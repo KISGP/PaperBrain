@@ -1,0 +1,81 @@
+import type { ReactNode } from 'react'
+import type { FileTreeNode, FileTreeProps } from './types'
+import { Fragment, useCallback, useEffect, useState } from 'react'
+
+/**
+ * @description 无 UI 文件树：负责递归渲染、目录深度与实例内折叠状态。
+ * @param props 节点树与目录、文件行渲染器。
+ */
+export default function FileTree<TData>({
+  nodes,
+  initiallyCollapsed = false,
+  revealPath,
+  renderDirectory,
+  renderFile,
+}: FileTreeProps<TData>) {
+  const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(() => {
+    const paths = new Set<string>()
+    if (initiallyCollapsed) {
+      const collect = (items: FileTreeNode<TData>[]): void => {
+        for (const node of items) {
+          if (node.kind !== 'directory')
+            continue
+          paths.add(node.path)
+          collect(node.children)
+        }
+      }
+      collect(nodes)
+    }
+    return paths
+  })
+
+  useEffect(() => {
+    if (!revealPath)
+      return
+    setCollapsedPaths((current) => {
+      const next = new Set(current)
+      for (const path of current) {
+        if (revealPath === path || revealPath.startsWith(`${path}/`))
+          next.delete(path)
+      }
+      return next.size === current.size
+        ? current
+        : next
+    })
+  }, [revealPath])
+
+  const toggleFolder = useCallback((path: string) => {
+    setCollapsedPaths((current) => {
+      const next = new Set(current)
+      if (next.has(path))
+        next.delete(path)
+      else next.add(path)
+      return next
+    })
+  }, [])
+
+  const renderNodes = (items: FileTreeNode<TData>[], depth: number): ReactNode =>
+    items.map((node) => {
+      if (node.kind === 'file') {
+        return <Fragment key={node.path}>{renderFile({ node, depth })}</Fragment>
+      }
+
+      const collapsed = collapsedPaths.has(node.path)
+      const children = collapsed
+        ? null
+        : renderNodes(node.children, depth + 1)
+      return (
+        <Fragment key={node.path}>
+          {renderDirectory({
+            node,
+            depth,
+            collapsed,
+            toggle: () => toggleFolder(node.path),
+            children,
+          })}
+        </Fragment>
+      )
+    })
+
+  return <>{renderNodes(nodes, 0)}</>
+}

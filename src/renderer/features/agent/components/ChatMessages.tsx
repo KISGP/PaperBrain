@@ -1,0 +1,168 @@
+import type { ChatCardItem, ChatCardState } from '../store/chat'
+import type { AgentMsg } from '../store/index'
+// 全局聊天页消息流：shadcn AI Elements 改造件渲染（Message/Bubble/Response/ChainOfThought）；
+// search_papers 工具消息经 renderToolBody 渲染为题录卡片（含卡片的过程块以 keepOpen 锁定展开）。
+import { memo } from 'react'
+import { Bubble, BubbleContent } from '../components/ai/bubble'
+import { ChainOfThought, GeneratingLine, toolInfo } from '../components/ai/chain-of-thought'
+import { CopyReplyButton } from '../components/ai/copy-reply-button'
+import { Message, MessageContent } from '../components/ai/message'
+import { Response } from '../components/ai/response'
+import { parseSearchCards, SearchCards } from './SearchCards'
+
+const PROSE_CLS
+  = 'select-text text-base leading-relaxed text-text '
+    + 'prose prose-sm max-w-none prose-p:my-1.5 prose-headings:mt-3 prose-headings:mb-1.5 prose-headings:text-text '
+    + 'prose-strong:text-text prose-code:rounded prose-code:bg-chipbg prose-code:px-1 prose-code:py-0.5 prose-code:text-sm '
+    + 'prose-pre:bg-chipbg prose-pre:text-sm prose-li:my-0.5 prose-a:text-accent prose-blockquote:border-l-hairline '
+    + 'prose-hr:border-hairline'
+
+/**
+ * @description 工具行是否为 search_papers 调用且有可解析结果（题录卡片渲染 + 过程块 keepOpen 判定）。
+ */
+function searchCardsOf(m: AgentMsg): { results: ChatCardItem[], source: string } | null {
+  if (!toolInfo(m.text).title.startsWith('search_papers'))
+    return null
+  const firstText = m.output?.find(b => b.type === 'text')
+  if (!firstText)
+    return null
+  return parseSearchCards(firstText.text)
+}
+
+type RenderItem
+  = | { key: number, group: true, items: AgentMsg[], active: boolean, keepOpen: boolean }
+    | { key: number, group: false, msg: AgentMsg, idx: number }
+
+/**
+ * @description 消息流渲染体：连续 thought/tool 聚合为 ChainOfThought 过程块，其余单条渲染。
+ */
+function ChatMessagesInner({
+  msgs,
+  busy,
+  cardStates,
+  onAddCard,
+  onLocate,
+}: {
+  msgs: AgentMsg[]
+  busy: boolean
+  cardStates: Record<string, ChatCardState>
+  onAddCard: (card: ChatCardItem, key: string) => void
+  onLocate: (paperId: string) => void
+}) {
+  const items: RenderItem[] = []
+  let i = 0
+  while (i < msgs.length) {
+    const m = msgs[i]
+    if (m.role === 'thought' || m.role === 'tool') {
+      const groupItems: AgentMsg[] = []
+      while (i < msgs.length && (msgs[i].role === 'thought' || msgs[i].role === 'tool')) {
+        groupItems.push(msgs[i])
+        i++
+      }
+      const keepOpen = groupItems.some(g => searchCardsOf(g)?.results.length)
+      // 活跃 = 仍在生成且该组是最后一段（同轮多段时只有当前段显示「正在执行…」，前段转完成态摘要）
+      items.push({
+        key: groupItems[0].id,
+        group: true,
+        items: groupItems,
+        active: busy && i - 1 === msgs.length - 1,
+        keepOpen,
+      })
+    }
+    else {
+      items.push({
+        key: m.id,
+        group: false,
+        msg: m,
+        idx: i,
+      })
+      i++
+    }
+  }
+
+  // 首事件到达前的忙碌占位：末条还是用户消息（无思考/工具/回复物）时显示等待行
+  const lastMsg = msgs[msgs.length - 1]
+  const waiting = busy && (msgs.length === 0 || lastMsg.role === 'user')
+
+  return (
+    <>
+      {items.map((it) => {
+        if (it.group) {
+          return (
+            <ChainOfThought
+              key={it.key}
+              items={it.items}
+              active={it.active}
+              keepOpen={it.keepOpen}
+              renderToolBody={(m) => {
+                const cards = searchCardsOf(m)
+                if (!cards || cards.results.length === 0)
+                  return null
+                return (
+                  <SearchCards
+                    cards={cards.results}
+                    msgId={m.id}
+                    cardStates={cardStates}
+                    onAdd={onAddCard}
+                    onLocate={onLocate}
+                  />
+                )
+              }}
+            />
+          )
+        }
+        const m = it.msg
+        const isLast = it.idx === msgs.length - 1
+        if (m.role === 'user') {
+          return (
+            <Message key={m.id} align="end">
+              <MessageContent>
+                <Bubble align="end" variant="muted" className="whitespace-pre-wrap">
+                  <BubbleContent className="select-text">{m.text}</BubbleContent>
+                </Bubble>
+              </MessageContent>
+            </Message>
+          )
+        }
+        if (m.role === 'assistant') {
+          return (
+            <Message key={m.id}>
+              <MessageContent className="group relative">
+                <Response className={PROSE_CLS}>{m.text}</Response>
+                {busy && isLast && (
+                  <span className="ml-0.5 inline-block h-3.5 w-[2px] animate-pulse bg-accent align-text-bottom" />
+                )}
+                <CopyReplyButton text={m.text} />
+              </MessageContent>
+            </Message>
+          )
+        }
+        if (m.role === 'error') {
+          return (
+            <div
+              key={m.id}
+              className="select-text self-stretch whitespace-pre-wrap rounded-lg border border-danger/40 px-3 py-2 text-sm leading-relaxed text-danger-text"
+            >
+              {m.text}
+            </div>
+          )
+        }
+        if (m.role === 'system') {
+          return (
+            <div key={m.id} className="self-center rounded-md border border-hairline px-3 py-1.5 text-xs text-faint">
+              {m.text}
+            </div>
+          )
+        }
+        return (
+          <div key={m.id} className="flex items-center gap-1.5 text-xs text-faint">
+            {m.text}
+          </div>
+        )
+      })}
+      {waiting && <GeneratingLine />}
+    </>
+  )
+}
+
+export const ChatMessages = memo(ChatMessagesInner)

@@ -1,0 +1,1655 @@
+import type { AnnColor } from '@shared/lib/annColors'
+import type {
+  Annotation,
+  AnnotationKind,
+  AnnotationSegment,
+  ChatAttachTarget,
+  FormulaItem,
+} from '@shared/types'
+import type React from 'react'
+import type { SidebarTab } from './Sidebar'
+import type { ChatSnapshot } from '@/features/agent'
+import type { OutlineNode, PdfDocClient, ViewMode } from '@/features/pdf'
+import type { PenSettings } from '@/lib/penStroke'
+import {
+
+  annColorsOf,
+  DEFAULT_ANN_COLOR,
+} from '@shared/lib/annColors'
+import { FileWarning } from 'lucide-react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import toast from 'react-hot-toast'
+import Zmage from 'react-zmage'
+import Tabs from '@/components/ui/Tabs'
+import {
+  AgentPanel,
+
+  collectAnchoredPages,
+  defaultAgentIdOf,
+  useAgentBridge,
+  useAgentStore,
+} from '@/features/agent'
+import { emitChatAttach } from '@/features/agent/lib/attachOps'
+import {
+  SelectionTranslationPanel,
+  useAnnotationCardLayouts,
+  useAnnotations,
+} from '@/features/annotations'
+import {
+  ANN_GUTTER_WIDTH,
+  FindBar,
+  FindHighlightLayer,
+
+  PageView,
+
+  PdfViewportEngine,
+  useFindSession,
+  usePdfDoc,
+  useReadingEvidence,
+  useViewport,
+
+} from '@/features/pdf'
+import { registerContextMenuItems } from '@/lib/appContextMenu'
+import { cn } from '@/lib/cn'
+import { pushEscHandler } from '@/lib/escStack'
+import { listen } from '@/lib/ipc'
+import { logger } from '@/lib/logger'
+import { pdfGapColor, usePdfTheme } from '@/lib/pdfTheme'
+import {
+  loadPenSettings,
+
+  savePenSettings,
+} from '@/lib/penStroke'
+import { readChatAttachPref, readFormulaPickPref, readImagePreviewPref, writeChatAttachPref, writeFormulaPickPref, writeImagePreviewPref } from '../lib/hitToolPrefs'
+import { startPanelResize, usePanelCollapse } from '../lib/panelFx'
+import FormulaPanel from './FormulaPanel'
+import LaserPointer from './LaserPointer'
+import PenLayer from './PenLayer'
+import ReaderToolbar from './ReaderToolbar'
+import Sidebar from './Sidebar'
+
+interface ActiveDoc {
+  key: string
+  kind: 'pdf'
+  paperId: string
+  fileName: string
+  title: string
+  /** PDF 文档 Worker 客户端（主线程不持有 pdf.js 文档） */
+  client: PdfDocClient | null
+  loading: boolean
+  error?: string
+}
+
+const NO_FORMULAS: FormulaItem[] = []
+
+/**
+ * @description 从当前选区锚点向上找页容器 data-page（选区引文的页码定位；页面外为 null）。
+ */
+function selectionPage(): number | null {
+  const node = window.getSelection()?.anchorNode
+  let el = node instanceof Element
+    ? node
+    : node?.parentElement
+  while (el) {
+    const dp = (el as HTMLElement).dataset?.page
+    if (dp)
+      return Number(dp)
+    el = el.parentElement
+  }
+  return null
+}
+
+/**
+ * @description 大纲检测进度事件。
+ */
+interface OutlineExtractProgress {
+  paperId: string
+  fileName: string
+  page: number
+  totalPages: number
+}
+
+/**
+ * @description PDF 阅读标签：页面渲染 + 批注 + 侧边栏 + 阅读进度采集。
+ */
+export default function ReaderPdf() {
+  const { docInfo, client, pagesMeta, docError, pageSizes } = usePdfDoc()
+  // PDF 页面主题：页面间留白取档位的留白色（底色向白浅化变体/近黑/原浅灰）
+  const pdfTheme = usePdfTheme()
+  const [annotationsVisible, setAnnotationsVisible] = useState(true)
+  const [cardDragPage, setCardDragPage] = useState<number | null>(null)
+  const cardDragOwnsPointer = useRef(false)
+  const onAnnotationCardDragChange = useCallback((page: number, dragging: boolean) => {
+    if (dragging) {
+      cardDragOwnsPointer.current = true
+      setCardDragPage(page)
+    }
+    else {
+      setCardDragPage(current => current === page
+        ? null
+        : current)
+    }
+  }, [])
+  // 连续标注激活态（会话内记忆）：none=未激活（拖选弹创建浮条）；互斥、再点已激活的退出。
+  // 记忆色由创建取色同步（工具栏激活时图标着该色），仅会话内沿用，重启回默认。
+  const [annMode, setAnnMode] = useState<AnnotationKind | 'none'>('none')
+  // 浮条创建类型（会话内记忆，与激活态独立）：浮条弹出即沿用上次所用类型
+  const [barKind, setBarKind] = useState<AnnotationKind>('highlight')
+  // 会话内记忆色（高亮/下划线共用一份）：激活态直建取色与浮条选中环、工具栏激活钮着色共用
+  const [lastColor, setLastColor] = useState<string>(DEFAULT_ANN_COLOR)
+  // 标注色板的用户色（settings.annotationColors）：启动拉取 + 主窗改色广播同步
+  const [userColors, setUserColors] = useState<AnnColor[]>([])
+  // 统一侧边栏（缩略图｜标注，栏内 tab 切换）：按钮开关，默认收起；tab 会话内记忆
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>('thumbs')
+  const [rightPanelTab, setRightPanelTab] = useState<'agent' | 'formula'>(
+    'agent',
+  )
+  const [formulaItems, setFormulaItems] = useState<FormulaItem[]>([])
+  const [formulaEditorLatex, setFormulaEditorLatex] = useState('')
+  const [isMainPdf, setIsMainPdf] = useState(false)
+  // 激光笔指读态（会话内记忆，不持久化）：工具栏开关；开启后页面区指针归激光笔，滚轮/滚动条照常滚页。
+  // 与画笔涂写互斥（页面区指针只能归一个工具），双向由下方两个 effect 保证。
+  const [laserOn, setLaserOn] = useState(false)
+  // 画笔设置（localStorage 持久化，跟随设备；损坏项逐键回落默认）：面板调整即回写
+  const [penSettings, setPenSettings] = useState<PenSettings>(loadPenSettings)
+  const patchPenSettings = useCallback((patch: Partial<PenSettings>) => {
+    setPenSettings((prev) => {
+      const next = {
+        ...prev,
+        ...patch,
+      }
+      savePenSettings(next)
+      return next
+    })
+  }, [])
+  // 画笔与激光互斥：页面区指针同一时刻只能归一个工具（激活画笔关激光，开激光退画笔）
+  useEffect(() => {
+    if (annMode === 'ink')
+      setLaserOn(false)
+  }, [annMode])
+  useEffect(() => {
+    if (laserOn) {
+      setAnnMode(m => (m === 'none'
+        ? m
+        : 'none'))
+    }
+  }, [laserOn])
+  // 公式点击识别开关（localStorage 持久化，跨会话记住），默认开启。
+  const [formulaPickEnabled, setFormulaPickEnabled] = useState(readFormulaPickPref)
+  // 「添加到聊天」区域入口开关（悬停高亮+右键菜单；localStorage 持久化），默认开启。
+  const [attachHitEnabled, setAttachHitEnabled] = useState(readChatAttachPref)
+  // 图表点击全屏预览开关（localStorage 持久化），默认开启。
+  const [imagePreviewEnabled, setImagePreviewEnabled] = useState(readImagePreviewPref)
+  const [formulaPickBusy, setFormulaPickBusy] = useState(false)
+  const formulaPickSequenceRef = useRef(0)
+  const activeFormulaPickRef = useRef<number | null>(null)
+  const sidebarRef = useRef<HTMLDivElement>(null)
+  // 侧栏手动调宽（拖右缘）：拖动期间冻结 fit 重算（调宽不改 PDF 大小）
+  const [sidebarW, setSidebarW] = useState(220)
+  const sidebarWRef = useRef(220)
+  sidebarWRef.current = sidebarW
+  const sidebarResizingRef = useRef(false)
+  // 从标注列表跳转定位时的高亮闪烁提示（key 变化可对同一 id 重触发）
+  const [flash, setFlash] = useState<{ id: string, key: number } | null>(null)
+  // 手动创建批注后的笔记聚焦提示（新建卡自动聚焦；1.2s 失效，避免卡重新挂载时重复聚焦）
+  const [focusAnn, setFocusAnn] = useState<{ id: string, key: number } | null>(
+    null,
+  )
+  /** PDF 内嵌大纲缓存：key = paperId::fileName，null = 已解析且无书签 */
+  const [outlines, setOutlines] = useState<
+    Record<string, OutlineNode[] | null>
+  >({})
+  const [outlineExtracting, setOutlineExtracting] = useState(false)
+  const [outlineProgress, setOutlineProgress] = useState<{
+    page: number
+    totalPages: number
+  } | null>(null)
+  const [outlineError, setOutlineError] = useState<string | null>(null)
+  // 色板用户色：启动拉取一次 + 监听主窗广播（色板）
+  useEffect(() => {
+    window.api
+      .getConfig()
+      .then((s) => {
+        setUserColors(annColorsOf(s))
+      })
+      .catch(() => {
+        /* ignore */
+      })
+    let un: (() => void) | undefined
+    void (() => {
+      try {
+        un = listen<{ colors?: AnnColor[] }>(
+          'ann-colors-changed',
+          (ev) => {
+            setUserColors(
+              annColorsOf({ annotationColors: ev.payload?.colors }),
+            )
+          },
+        )
+      }
+      catch {
+        /* ignore */
+      }
+    })()
+    return () => {
+      try {
+        if (un)
+          un()
+      }
+      catch {
+        /* ignore */
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    let alive = true
+    let unlisten: (() => void) | undefined
+    void (() => {
+      try {
+        unlisten = listen<OutlineExtractProgress>(
+          'outline-extract-progress',
+          ({ payload }) => {
+            if (
+              payload?.paperId !== docInfo.paperId
+              || payload.fileName !== docInfo.fileName
+            ) {
+              return
+            }
+            setOutlineProgress({
+              page: payload.page,
+              totalPages: payload.totalPages,
+            })
+          },
+        )
+        if (!alive)
+          unlisten()
+      }
+      catch (e) {
+        logger().warn(
+          `大纲检测进度订阅失败: ${String((e as Error)?.message ?? e)}`,
+        )
+      }
+    })()
+    return () => {
+      alive = false
+      unlisten?.()
+    }
+  }, [docInfo.paperId, docInfo.fileName])
+
+  /**
+   * 拖拽侧栏右缘调宽：直接写 style.width（不走 gsap），期间冻结 applyFit。
+   *  下限 230：标注操作条含计数的确认态在最窄档也要单行放得下；松手不触发 applyFit（PDF 尺寸只在显式 fit/缩放/窗口 resize 时变化）。
+   */
+  const startSidebarResize = (ev: React.PointerEvent) => {
+    startPanelResize(ev, {
+      resizeRef: sidebarResizingRef,
+      widthRef: sidebarWRef,
+      setWidth: setSidebarW,
+      el: sidebarRef,
+      min: 230,
+      max: 400,
+      dir: 1,
+    })
+  }
+
+  const active: ActiveDoc = {
+    key: `${docInfo.paperId}::${docInfo.fileName}`,
+    kind: 'pdf',
+    paperId: docInfo.paperId,
+    fileName: docInfo.fileName,
+    title: docInfo.fileName.replace(/\.pdf$/i, ''),
+    client,
+    loading: !client && !docError,
+    error: docError ?? undefined,
+  }
+  const {
+    anns,
+    addAnnotation,
+    updateAnnotation,
+    deleteAnnotation,
+    mergeAnnotations,
+    deleteAnnotations,
+  } = useAnnotations(active)
+  const cardLayouts = useAnnotationCardLayouts(active)
+
+  // 优先读取 PDF 内嵌大纲；没有时回退到按附件保存的生成大纲。
+  useEffect(() => {
+    const t = active
+    if (!t?.client || !t.paperId || !t.fileName)
+      return
+    const okey = `${t.paperId}::${t.fileName}`
+    if (outlines[okey] !== undefined)
+      return
+    let alive = true
+    void (async () => {
+      let nativeOutline: OutlineNode[] | null = null
+      try {
+        nativeOutline = await t.client!.outline()
+      }
+      catch {
+        logger().warn(`读取 PDF 内嵌大纲失败: ${t.paperId} :: ${t.fileName}`)
+      }
+      if (nativeOutline?.length) {
+        if (alive)
+          setOutlines(m => ({ ...m, [okey]: nativeOutline }))
+        return
+      }
+      try {
+        const generated = await window.api.getAttachmentOutline(
+          t.paperId,
+          t.fileName,
+        )
+        if (alive)
+          setOutlines(m => ({ ...m, [okey]: generated }))
+      }
+      catch (e) {
+        logger().error(
+          `读取已保存大纲失败: ${t.paperId} :: ${t.fileName}: ${String((e as Error)?.message ?? e)}`,
+        )
+        if (alive)
+          setOutlines(m => ({ ...m, [okey]: null }))
+      }
+    })()
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react/exhaustive-deps
+  }, [
+    active?.client,
+    active?.paperId,
+    active?.fileName,
+    outlines,
+  ])
+
+  const pageCount = pagesMeta?.numPages || 0
+  const pageCountRef = useRef(pageCount)
+  pageCountRef.current = pageCount
+  const [selectionTranslation, setSelectionTranslation] = useState<{
+    id: number
+    text: string
+    anchor: { x: number, top: number, bottom: number }
+  } | null>(null)
+  const [selectionTranslationPinned, setSelectionTranslationPinned]
+    = useState(false)
+  const selectionTranslationId = useRef(0)
+  const onTranslateSelection = useCallback(
+    (text: string, anchor: { x: number, top: number, bottom: number }) => {
+      selectionTranslationId.current += 1
+      setSelectionTranslation({
+        id: selectionTranslationId.current,
+        text,
+        anchor,
+      })
+    },
+    [],
+  )
+  const onSelectionChange = useCallback(() => {
+    if (!selectionTranslationPinned)
+      setSelectionTranslation(null)
+  }, [selectionTranslationPinned])
+  const closeSelectionTranslation = useCallback(() => {
+    setSelectionTranslation(null)
+    setSelectionTranslationPinned(false)
+  }, [])
+
+  // 视口引擎：测量/settle/fit/布局表/虚拟化/渲染调度全归引擎；本组件只按切片订阅 settled 状态，
+  // 侧栏挤压等宽度动画期间引擎冻结 settled 状态并以 transform 桥接页面——零逐帧重渲染。
+  const engine = useMemo(() => new PdfViewportEngine(), [])
+  useEffect(() => () => engine.destroy(), [engine])
+  useEffect(() => {
+    engine.setInputs({
+      pageSizes,
+      pageCount,
+      client,
+      annotationsVisible,
+    })
+  }, [
+    engine,
+    pageSizes,
+    pageCount,
+    client,
+    annotationsVisible,
+  ])
+
+  const scale = useViewport(engine, s => s.scale)
+  const page = useViewport(engine, s => s.page)
+  const viewMode = useViewport(engine, s => s.viewMode)
+  const fitMode = useViewport(engine, s => s.fitMode)
+  const layout = useViewport(engine, s => s.layout)
+  const renderPages = useViewport(engine, s => s.renderPages)
+
+  const setScale = useCallback<React.Dispatch<React.SetStateAction<number>>>(
+    v => engine.setScale(v),
+    [engine],
+  )
+  const setFitMode = useCallback<
+    React.Dispatch<React.SetStateAction<'none' | 'width' | 'height'>>
+  >(
+    (v) => {
+      engine.setFitMode(
+        typeof v === 'function'
+          ? v(engine.store.getState().fitMode)
+          : v,
+      )
+    },
+    [engine],
+  )
+  const switchMode = useCallback(
+    (m: ViewMode) => engine.setViewMode(m),
+    [engine],
+  )
+  const goPage = useCallback((n: number) => engine.goPage(n), [engine])
+  const goPageRef = useRef(goPage)
+  goPageRef.current = goPage
+  const pendingPageRef = useRef<number | null>(null)
+  const goToPos = useCallback(
+    (p: number, r: number) => engine.goToPos(p, r),
+    [engine],
+  )
+
+  useEffect(() => {
+    const unlisten = listen<{ page?: number }>('reader-page-jump', ({ payload }) => {
+      const target = Number(payload.page)
+      if (!Number.isInteger(target) || target < 1)
+        return
+      if (pageCountRef.current > 0)
+        goPageRef.current(target)
+      else pendingPageRef.current = target
+    })
+    return unlisten
+  }, [])
+
+  useEffect(() => {
+    if (pageCount <= 0)
+      return
+    const queryPage = Number(new URLSearchParams(window.location.search).get('page'))
+    const initialPage = Number.isInteger(queryPage) && queryPage > 0
+      ? queryPage
+      : null
+    const pendingPage = pendingPageRef.current
+    pendingPageRef.current = null
+    const target = pendingPage ?? initialPage
+    if (target != null)
+      goPage(target)
+    window.api.emit('reader-page-ready', {})
+  }, [pageCount, goPage])
+
+  // pages 容器：本地 ref（getPageSurface / 横向可见页计算用）+ 引擎接管观测与监听
+  const pagesRef = useRef<HTMLDivElement>(null)
+  const attachPages = useCallback(
+    (el: HTMLDivElement | null) => {
+      pagesRef.current = el
+      engine.setContainer(el)
+    },
+    [engine],
+  )
+
+  /** 当前页基准尺寸（gutter 计算用） */
+  const base = pageSizes[page - 1] ?? null
+
+  /** 可见页集合（双栏=当前行左右两页；横向=与视口相交的页；单栏=当前页），阅读证据按集合累计停留 */
+  const visiblePagesRef = useRef<number[]>([page])
+  visiblePagesRef.current = useMemo(() => {
+    if (viewMode === 'dual') {
+      const row = layout.rows.find(r => r.pages.includes(page))
+      return row
+        ? row.pages.filter(Boolean)
+        : [page]
+    }
+    if (viewMode === 'horizontal') {
+      const el = pagesRef.current
+      const { colOffsets, widths } = layout
+      if (!el || !colOffsets.length)
+        return [page]
+      // 与视口横向范围相交的页（fit-height 下通常两页）；集合在换页/缩放触发重渲染时刷新
+      const l = el.scrollLeft
+      const r = l + el.clientWidth
+      const out: number[] = []
+      for (let i = 0; i < colOffsets.length; i++) {
+        if (colOffsets[i] + widths[i] > l && colOffsets[i] < r)
+          out.push(i + 1)
+      }
+      return out.length
+        ? out
+        : [page]
+    }
+    return [page]
+  }, [viewMode, layout, page])
+
+  // 阅读进度证据采集（1s 心跳 + 10s 批量上报；门控与评分在主进程）
+  useReadingEvidence({ paperId: docInfo.paperId, client, visiblePagesRef })
+
+  const goToAnnotation = useCallback(
+    (a: Annotation) => {
+      const segs = a.segments ?? []
+      const pg = segs.length ? segs[0].page : a.page
+      const qs = segs.find(s => s.page === pg)?.quads ?? []
+      const minY = qs.length
+        ? Math.min(...qs.map(q => q.y))
+        : 0
+      goToPos(pg, minY)
+      setFlash({
+        id: a.id,
+        key: Date.now(),
+      })
+    },
+    [goToPos],
+  )
+
+  const onJumpOutline = useCallback(
+    (n: OutlineNode) => {
+      if (n.page >= 1)
+        goToPos(n.page, n.ratioY)
+    },
+    [goToPos],
+  )
+
+  // 闪烁提示 1.2s 后自动清除
+  useEffect(() => {
+    if (!flash)
+      return
+    const t = window.setTimeout(setFlash, 1200, null)
+    return () => window.clearTimeout(t)
+  }, [flash])
+
+  // 笔记聚焦提示 1.2s 后自动清除
+  useEffect(() => {
+    if (!focusAnn)
+      return
+    const t = window.setTimeout(setFocusAnn, 1200, null)
+    return () => window.clearTimeout(t)
+  }, [focusAnn])
+
+  // 侧边栏实际可见性：开关打开且当前文档可渲染（无文档时保持收起）
+  const sidebarShown
+    = sidebarOpen && !!active?.paperId && pageCount > 0 && pageSizes.length > 0
+
+  // 侧边栏挤压式动效：与主界面检查器一致（gsap 宽度+透明度，内容定宽不被压扁）
+  usePanelCollapse(sidebarRef, sidebarShown, sidebarWRef)
+
+  // 批注 gutter 宽度：显隐只跟随批注开关，宽度恒定；侧边空间不足时页面与卡列溢出，由横向滚动消化
+  const gutterWidth = annotationsVisible ? ANN_GUTTER_WIDTH : 0
+
+  const onToggleFitWidth = () => {
+    setFitMode(m => (m === 'width'
+      ? 'none'
+      : 'width'))
+  }
+
+  // 稳定回调（配合 PageView 的 React.memo，避免无关页重渲染）
+  const pid = active?.paperId
+  const fname = active?.fileName
+  const docKey = active.key
+  const docKeyRef = useRef(docKey)
+  docKeyRef.current = docKey
+  // 提取模型就绪态：默认视为可用（查询失败不惩罚，兜底交给主进程报错）；每次切换/重开
+  // 标签查一次，不订阅下载事件——下载完模型后已开标签要重开才解锁
+  const [layoutModelReady, setLayoutModelReady] = useState(true)
+  const [formulaModelReady, setFormulaModelReady] = useState(true)
+  useEffect(() => {
+    window.api
+      .extractModelsStatus()
+      .then((s) => {
+        setLayoutModelReady(s.models.layout.installed)
+        setFormulaModelReady(s.models.formula.installed)
+      })
+      .catch(e =>
+        logger().warn('模型状态查询失败:', e instanceof Error
+          ? e.message
+          : String(e)),
+      )
+  }, [docKey])
+  // 模型未装时对应开关按关闭参与派生（命中层不生效、按钮不显示激活态）；开关偏好本身不动
+  const formulaPickActive = formulaPickEnabled && layoutModelReady && formulaModelReady
+  const attachHitActive = attachHitEnabled && layoutModelReady
+  const imagePreviewActive = imagePreviewEnabled && layoutModelReady
+  // hover 命中目标（自定义右键菜单 provider 就地取用；菜单与页面同 renderer，无需主进程中转）
+  const attachTargetRef = useRef<ChatAttachTarget | null>(null)
+  const onHoverAttachTarget = useCallback((target: ChatAttachTarget | null) => {
+    attachTargetRef.current = target
+  }, [])
+  // 选区浮条/右键菜单「添加到聊天」生产端：归一发 op（主进程路由，undocked 落独立窗）
+  const onAddSelectionToChat = useCallback(
+    (text: string, page: number) => {
+      const t = text.trim()
+      if (!t || !pid || !fname)
+        return
+      const lines = t
+        .split('\n')
+        .map(l => `> ${l}`)
+        .join('\n')
+      void emitChatAttach(
+        docKey,
+        { type: 'citation', text: `> 引文（第 ${page} 页）：\n${lines}` },
+        { paperId: pid, fileName: fname },
+      )
+    },
+    [docKey, pid, fname],
+  )
+  const emitRegionAttach = useCallback(
+    (t: ChatAttachTarget) => {
+      if (!pid || !fname)
+        return
+      void emitChatAttach(docKey, { type: 'region', target: t }, { paperId: pid, fileName: fname })
+    },
+    [docKey, pid, fname],
+  )
+  // 自定义右键菜单追加项：选区（页面内）→引文；区域命中→截图；图表命中另有全屏预览
+  const openImagePreview = useCallback(
+    async (t: ChatAttachTarget) => {
+      if (!pid || !fname)
+        return
+      try {
+        const img = (await window.api.chatAttachImage(pid, fname, t.page, t.rect))
+        Zmage.browsing({
+          src: `data:${img.mimeType};base64,${img.data}`,
+          alt: t.label,
+          backdrop: 'rgba(0, 0, 0, 0.85)',
+          zIndex: 200,
+          controller: {
+            color: '#f1f0ee',
+            rotate: true,
+            zoom: true,
+            close: true,
+            download: false,
+          },
+        })
+      }
+      catch (e) {
+        toast.error(e instanceof Error
+          ? e.message
+          : String(e))
+      }
+    },
+    [pid, fname],
+  )
+  const attachHitEnabledRef = useRef(attachHitEnabled)
+  attachHitEnabledRef.current = attachHitEnabled
+  const imagePreviewEnabledRef = useRef(imagePreviewEnabled)
+  imagePreviewEnabledRef.current = imagePreviewEnabled
+  const addSelectionRef = useRef(onAddSelectionToChat)
+  addSelectionRef.current = onAddSelectionToChat
+  const attachRequestRef = useRef(emitRegionAttach)
+  attachRequestRef.current = emitRegionAttach
+  const imagePreviewRef = useRef(openImagePreview)
+  imagePreviewRef.current = openImagePreview
+  useEffect(() => {
+    const off = registerContextMenuItems(({ selectionText }) => {
+      const sel = selectionText.trim()
+      const page = sel
+        ? selectionPage()
+        : null
+      if (sel && page != null) {
+        return [
+          {
+            label: '添加到聊天',
+            onSelect: () => addSelectionRef.current(sel, page),
+          },
+        ]
+      }
+      const t = attachTargetRef.current
+      if (!t)
+        return []
+      const items = []
+      if (attachHitEnabledRef.current) {
+        items.push({
+          label: '添加到聊天',
+          onSelect: () => void attachRequestRef.current(t),
+        })
+      }
+      if (t.kind !== 'formula' && imagePreviewEnabledRef.current) {
+        items.push({
+          label: '全屏预览',
+          onSelect: () => void imagePreviewRef.current(t),
+        })
+      }
+      return items
+    })
+    return off
+  }, [])
+  useEffect(() => {
+    activeFormulaPickRef.current = null
+    setFormulaPickBusy(false)
+    setFormulaItems([])
+    setFormulaEditorLatex('')
+    setIsMainPdf(false)
+    if (!pid || !fname)
+      return
+    let alive = true
+    let mainPdf = false
+    const refresh = async () => {
+      if (!mainPdf)
+        return
+      try {
+        const result = await window.api.listFormulas(pid)
+        if (!alive)
+          return
+        const currentPdf = result.formulas.filter(
+          formula => formula.pdfName === fname,
+        )
+        setFormulaItems(currentPdf)
+      }
+      catch (error) {
+        logger().warn(
+          '读取公式结果失败:',
+          error instanceof Error
+            ? error.message
+            : String(error),
+        )
+        if (alive)
+          setFormulaItems([])
+      }
+    }
+    const loadMainPdf = async () => {
+      try {
+        const attachments = await window.api.listAttachments(pid)
+        if (!alive)
+          return
+        mainPdf = attachments.files.some(
+          file => file.fileName === fname && file.isMain === true,
+        )
+        setIsMainPdf(mainPdf)
+        if (mainPdf)
+          void refresh()
+      }
+      catch (error) {
+        logger().warn(
+          '读取 PDF 附件信息失败:',
+          error instanceof Error
+            ? error.message
+            : String(error),
+        )
+      }
+    }
+    const unlisten = listen<{ paperId: string, pdfName: string }>(
+      'formulas-extracted',
+      ({ payload }) => {
+        if (payload.paperId === pid && payload.pdfName === fname)
+          void refresh()
+      },
+    )
+    void loadMainPdf()
+    return () => {
+      alive = false
+      unlisten()
+    }
+  }, [pid, fname])
+  const formulasByPage = useMemo(() => {
+    const byPage = new Map<number, FormulaItem[]>()
+    for (const formula of formulaItems) {
+      if (
+        formula.paperId !== pid
+        || formula.pdfName !== fname
+        || !formula.region
+      ) {
+        continue
+      }
+      const pageFormulas = byPage.get(formula.page) ?? []
+      pageFormulas.push(formula)
+      byPage.set(formula.page, pageFormulas)
+    }
+    return byPage
+  }, [formulaItems, pid, fname])
+  const onCreateCb = useCallback(
+    async (seg: AnnotationSegment, color: string, kind: AnnotationKind) => {
+      if (!pid || !fname)
+        return null
+      const a = await addAnnotation(pid, fname, seg, color, kind)
+      // 仅手动创建设置聚焦提示：agent 链路直接调 addAnnotation 不经此处，批量落卡不抢焦点
+      if (a) {
+        setFocusAnn({
+          id: a.id,
+          key: Date.now(),
+        })
+      }
+      return a
+    },
+    [pid, fname, addAnnotation],
+  )
+  const onUpdateCb = useCallback(
+    (id: string, patch: { comment?: string, color?: string }) => {
+      if (pid && fname)
+        void updateAnnotation(docKey, id, patch)
+    },
+    [pid, fname, docKey, updateAnnotation],
+  )
+  // 画笔聚合提交：不打聚焦提示（聚合频繁落卡，抢焦点会打断连续涂写）
+  const onCreatePenCb = useCallback(
+    async (seg: AnnotationSegment, color: string) => {
+      if (!pid || !fname)
+        return null
+      return addAnnotation(pid, fname, seg, color, 'ink')
+    },
+    [pid, fname, addAnnotation],
+  )
+  // 标注列表：类型/样式 patch（改为高亮/下划线、下划线直线/波浪）
+  const onUpdateMetaCb = useCallback(
+    (id: string, patch: { kind?: string, style?: string | null }) => {
+      if (pid && fname)
+        void updateAnnotation(docKey, id, patch)
+    },
+    [pid, fname, docKey, updateAnnotation],
+  )
+  // 创建取色（激活态直建/浮条点色）→ 更新会话内记忆色（工具栏激活钮着色与浮条选中环共用）
+  const onPickColorCb = useCallback((color: string) => {
+    setLastColor(color)
+  }, [])
+  const onDeleteCb = useCallback(
+    (id: string) => {
+      if (pid && fname)
+        void deleteAnnotation(docKey, id)
+    },
+    [pid, fname, docKey, deleteAnnotation],
+  )
+  // 侧栏标注列表回调（稳定引用配合 AnnotationList 的 React.memo：几何状态更新不再波及列表）
+  const onMergeCb = useCallback(
+    (ids: string[]) => {
+      if (pid && fname)
+        void mergeAnnotations(pid, fname, ids)
+    },
+    [pid, fname, mergeAnnotations],
+  )
+  const onDeleteManyCb = useCallback(
+    (ids: string[]) => {
+      if (pid && fname)
+        void deleteAnnotations(docKey, ids)
+    },
+    [pid, fname, docKey, deleteAnnotations],
+  )
+  const onUpdateColorCb = useCallback(
+    (id: string, color: string) => {
+      if (pid && fname)
+        void updateAnnotation(docKey, id, { color })
+    },
+    [pid, fname, docKey, updateAnnotation],
+  )
+  const onUpdateCommentCb = useCallback(
+    (id: string, comment: string) => {
+      if (pid && fname)
+        void updateAnnotation(docKey, id, { comment })
+    },
+    [pid, fname, docKey, updateAnnotation],
+  )
+  const EMPTY_ANNS: Annotation[] = useMemo(() => [], [])
+  const activeAnns = (pid && fname && anns[docKey]) || EMPTY_ANNS
+  // 侧栏标注列表只列文本批注：画笔笔迹纯页面涂鸦，不进列表（页面上右键改色/删除）
+  const listAnns = useMemo(() => activeAnns.filter(a => a.kind !== 'ink'), [activeAnns])
+  // 当前文档的内嵌大纲（未解析完/无书签均为 null，侧栏显示空态）
+  const outlineKey
+    = active?.paperId && active?.fileName
+      ? `${active.paperId}::${active.fileName}`
+      : null
+  const activeOutline = outlineKey
+    ? (outlines[outlineKey] ?? null)
+    : null
+  const outlineLoading = Boolean(
+    outlineKey && outlines[outlineKey] === undefined,
+  )
+  const extractOutline = useCallback(async () => {
+    if (!pid || !fname || !outlineKey)
+      return
+    setOutlineExtracting(true)
+    setOutlineProgress(null)
+    setOutlineError(null)
+    try {
+      const generated = await window.api.extractOutline(pid, fname)
+      setOutlines(m => ({ ...m, [outlineKey]: generated }))
+    }
+    catch (e) {
+      const message = String((e as Error)?.message ?? e)
+      logger().error(`提取大纲失败: ${pid} :: ${fname}: ${message}`)
+      setOutlineError(message)
+    }
+    finally {
+      setOutlineExtracting(false)
+      setOutlineProgress(null)
+    }
+  }, [pid, fname, outlineKey])
+
+  // agent 批注面板：开关状态（会话级 store）+ 事件桥；会话历史持久化于 chats.sqlite（chatId 键）
+  const agentPanelOpen = useAgentStore(s => s.panelOpen)
+  const setAgentPanelOpen = useAgentStore(s => s.setPanelOpen)
+  const agentUndocked = useAgentStore(s => !!s.undockedDocs[docKey])
+  const agentChatId = useAgentStore(s => s.activeByDoc[docKey]) ?? null
+  const onFormulaClick = useCallback(
+    (formula: FormulaItem) => {
+      setFormulaEditorLatex(formula.latex)
+      setRightPanelTab('formula')
+      setAgentPanelOpen(true)
+    },
+    [setAgentPanelOpen],
+  )
+  const onFormulaAtClick = useCallback(
+    async (target: {
+      page: number
+      x: number
+      y: number
+      pageWidth: number
+      pageHeight: number
+    }) => {
+      if (!pid || !fname || !isMainPdf || activeFormulaPickRef.current !== null)
+        return
+      const requestId = ++formulaPickSequenceRef.current
+      activeFormulaPickRef.current = requestId
+      setFormulaPickBusy(true)
+      try {
+        const formula = await window.api.extractFormulaAt(
+          pid,
+          fname,
+          target.page,
+          target.x,
+          target.y,
+          target.pageWidth,
+          target.pageHeight,
+        )
+        if (
+          !formula
+          || activeFormulaPickRef.current !== requestId
+          || docKeyRef.current !== docKey
+        ) {
+          return
+        }
+        setFormulaItems(current =>
+          current.some(item => item.id === formula.id)
+            ? current
+            : [...current, formula],
+        )
+        onFormulaClick(formula)
+      }
+      catch (error) {
+        if (
+          activeFormulaPickRef.current === requestId
+          && docKeyRef.current === docKey
+        ) {
+          const message = error instanceof Error
+            ? error.message
+            : String(error)
+          logger().warn('按需识别公式失败:', message)
+          toast.error(message)
+        }
+      }
+      finally {
+        if (activeFormulaPickRef.current === requestId) {
+          activeFormulaPickRef.current = null
+          setFormulaPickBusy(false)
+        }
+      }
+    },
+    [
+      docKey,
+      fname,
+      isMainPdf,
+      onFormulaClick,
+      pid,
+    ],
+  )
+  // 按页取文本层表面：批注 DOM 精确定位用（页面容器 data-page 标记内找 .textLayer；未渲染返回 null 走回退）
+  const getPageSurface = useCallback((page: number) => {
+    const root = pagesRef.current
+    if (!root)
+      return null
+    const wrap = root.querySelector<HTMLElement>(`[data-page="${page}"]`)
+    const container = wrap?.querySelector<HTMLElement>(':scope > .textLayer')
+    if (!wrap || !container)
+      return null
+    return { wrap, container }
+  }, [])
+
+  // 查找会话（Ctrl+F）：浮条状态/渐进搜索/命中映射/滚动定位的单一归属；键位在下方统一接线
+  const find = useFindSession({
+    client,
+    pageCount,
+    page,
+    renderPages,
+    getPageSurface,
+    goToPos,
+  })
+  const findOpenRef = useRef(false)
+  findOpenRef.current = find.open
+  const { openFind, closeFind, goNext: findNext, goPrev: findPrev } = find
+
+  // 查找键位（浏览器同款）：Ctrl+F 唤出/回焦，F3·Shift+F3 上下命中（未开时唤出），Esc 关闭。
+  // Esc 关闭经仲裁栈接入（见下）；焦点在输入框内时 Esc 语义归该输入框自身。
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.code === 'KeyF' || e.key?.toLowerCase() === 'f')) {
+        e.preventDefault()
+        openFind()
+        return
+      }
+      if (e.key === 'F3' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        if (!findOpenRef.current)
+          openFind()
+        else if (e.shiftKey)
+          findPrev()
+        else findNext()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [
+    openFind,
+    findNext,
+    findPrev,
+  ])
+  // 查找栏 Esc 关闭走仲裁栈:多浮层并存时仅栈顶消费;焦点在输入框内时 Esc 归输入框
+  useEffect(() => {
+    if (!find.open)
+      return
+    return pushEscHandler(() => {
+      const ae = document.activeElement
+      const inField
+        = ae instanceof HTMLElement
+          && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)
+      if (!inField)
+        closeFind()
+    })
+  }, [find.open, closeFind])
+
+  // 桥内批注更新（稳定引用：几何状态高频重渲不得重建 agent 事件订阅）
+  const bridgeUpdateAnnotation = useCallback(
+    (id: string, patch: { comment?: string }) => {
+      if (!pid || !fname)
+        return Promise.resolve(false)
+      return updateAnnotation(docKey, id, patch)
+    },
+    [pid, fname, docKey, updateAnnotation],
+  )
+
+  useAgentBridge({
+    paperId: docInfo.paperId,
+    fileName: docInfo.fileName,
+    client,
+    pageCount,
+    addAnnotation,
+    updateAnnotation: bridgeUpdateAnnotation,
+    annotations: activeAnns,
+    getPageSurface,
+  })
+
+  // 弹出态校准：本 view（重载/切换标签后）向主进程核对聊天是否弹在独立窗
+  useEffect(() => {
+    if (!docKey)
+      return
+    window.api
+      .agentChatState(docKey)
+      .then(r => useAgentStore.getState().setUndocked(docKey, r.undocked))
+      .catch(e =>
+        logger().warn(
+          '[agent-chat] 状态校准失败:',
+          e instanceof Error
+            ? e.message
+            : String(e),
+        ),
+      )
+  }, [docKey])
+
+  // 收回完成：独立窗快照写回 + 面板恢复展开
+  useEffect(() => {
+    if (!docKey)
+      return
+    const un = listen<{ docKey: string, snapshot: ChatSnapshot }>(
+      'agent-chat-return',
+      (e) => {
+        if (!e.payload || e.payload.docKey !== docKey)
+          return
+        const st = useAgentStore.getState()
+        st.importSnapshot(docKey, e.payload.snapshot)
+        if (e.payload.snapshot.conv.chatId) {
+          void st.refreshSessionState(e.payload.snapshot.conv.chatId, e.payload.snapshot.pages)
+        }
+        st.setUndocked(docKey, false)
+        st.setPanelOpen(true)
+        setRightPanelTab('agent')
+      },
+    )
+    return un
+  }, [docKey])
+
+  // 弹出为独立聊天窗：全文锚点页文本随快照迁移；面板收起（会话流由独立窗承载，事件广播双端同享）。
+  // 失败（锚点提取/主进程侧）恢复面板展开并报错，不静默悬在「收起但没弹出」的中间态
+  const undockChat = useCallback(async () => {
+    try {
+      const st0 = useAgentStore.getState()
+      if (!agentChatId || !st0.convs[agentChatId]) {
+        toast.error('还没有可弹出的会话')
+        return
+      }
+      const pages = client
+        ? await collectAnchoredPages(client)
+        : []
+      const snapshot = useAgentStore.getState().exportSnapshot(docKey, pages)
+      if (!snapshot) {
+        toast.error('还没有可弹出的会话')
+        return
+      }
+      await window.api.agentChatUndock({
+        docKey,
+        title: docInfo.fileName.replace(/\.[^.]+$/, ''),
+        snapshot,
+      })
+      const st = useAgentStore.getState()
+      st.setUndocked(docKey, true)
+      st.setPanelOpen(false)
+    }
+    catch (e) {
+      toast.error(`弹出聊天窗失败：${String((e as Error)?.message ?? e)}`)
+      useAgentStore.getState().setPanelOpen(true)
+    }
+  }, [
+    agentChatId,
+    client,
+    docKey,
+    docInfo.fileName,
+  ])
+
+  // agent 面板回调（稳定引用配合 AgentPanel 的 React.memo：几何状态更新不再波及聊天面板）
+  const collectPages = useCallback(
+    () => (client
+      ? collectAnchoredPages(client)
+      : Promise.resolve([])),
+    [client],
+  )
+  const onAgentUndock = useCallback(() => void undockChat(), [undockChat])
+
+  // 面板展开即恢复/建立会话：优先激活本论文最近一条库内会话（能力协商恢复原生上下文），
+  // 无会话时按默认 agent 新建。client 未就绪不动作——空 pages 的会话会让全文锚点链路整体失效且无补取路径
+  useEffect(() => {
+    if (
+      !agentPanelOpen
+      || rightPanelTab !== 'agent'
+      || agentUndocked
+      || !client
+    ) {
+      return
+    }
+    void (async () => {
+      const st = useAgentStore.getState()
+      if (!st.agentsLoaded)
+        await st.loadAgents()
+      const cur = useAgentStore.getState()
+      const active = cur.activeByDoc[docKey]
+      const conv = active ? cur.convs[active] : undefined
+      if (conv && (conv.opened || conv.connecting || conv.connectError))
+        return
+      if (active) {
+        await cur.selectSession(docKey, active, {
+          pagesProvider: collectPages,
+        })
+        return
+      }
+      // 会话清单拉取失败不得伪装成「无历史会话」（会走新建会话分支多建一条空会话行）：报错收场
+      const rows = await window.api.chatSessionList().catch((e) => {
+        toast.error(
+          `会话清单读取失败：${e instanceof Error
+            ? e.message
+            : String(e)}`,
+        )
+        return null
+      })
+      if (!rows)
+        return
+      const mine = rows.filter(
+        r => r.paperId === docInfo.paperId && r.fileName === docInfo.fileName,
+      )
+      if (mine.length) {
+        await cur.selectSession(docKey, mine[0].id, {
+          pagesProvider: collectPages,
+        })
+        return
+      }
+      const agentId = defaultAgentIdOf(useAgentStore.getState())
+      if (agentId) {
+        await cur.createSession({
+          docKey,
+          agentId,
+          paperId: docInfo.paperId,
+          fileName: docInfo.fileName,
+          pagesProvider: collectPages,
+        })
+      }
+    })()
+  }, [
+    agentPanelOpen,
+    rightPanelTab,
+    agentUndocked,
+    agentChatId,
+    docKey,
+    docInfo.paperId,
+    docInfo.fileName,
+    client,
+  ])
+
+  const agentPanelRef = useRef<HTMLDivElement>(null)
+  // agent 面板手动调宽（拖左缘）：与左侧栏同模式——直接写 style.width 不走 gsap，期间冻结 gsap 动画
+  const [agentW, setAgentW] = useState(340)
+  const agentWRef = useRef(340)
+  agentWRef.current = agentW
+  const agentResizingRef = useRef(false)
+  usePanelCollapse(agentPanelRef, agentPanelOpen, agentWRef)
+
+  /**
+   * 拖拽 agent 面板左缘调宽：面板贴右缘，向左拖变宽；期间直接写 style.width，松手不改 PDF fit。
+   *  @remarks pointer capture 把 move/up 定向到把手元素本身，拖出窗口/元素销毁都不留全局监听。
+   */
+  const startAgentResize = (ev: React.PointerEvent) => {
+    startPanelResize(ev, {
+      resizeRef: agentResizingRef,
+      widthRef: agentWRef,
+      setWidth: setAgentW,
+      el: agentPanelRef,
+      min: 260,
+      max: 520,
+      dir: -1,
+    })
+  }
+
+  /** 单页槽位渲染（三视图同构）：未进渲染窗口显示占位，进入则挂 PageView；仅 priority 与占位附加类随形态不同 */
+  const renderPage = (n: number, priority: boolean, placeholderCls = '') => {
+    if (!client || !pagesMeta)
+      return null
+    const i = n - 1
+    const s = pageSizes[i]
+    const h = layout.heights[i]
+    const w = Math.round(s.w * scale)
+    const findHits = find.hitsByPage.get(n) ?? null
+    const findActive = find.activePage === n
+      ? find.activeIndexInPage
+      : -1
+    if (!renderPages.includes(n)) {
+      return (
+        <div
+          key={n}
+          data-page={n}
+          className={cn(
+            'relative flex flex-none items-center justify-center bg-chipbg text-sm text-faint',
+            placeholderCls,
+          )}
+          style={
+            {
+              width: w,
+              height: h,
+              contentVisibility: 'auto',
+              containIntrinsicSize: `${w}px ${h}px`,
+            }
+          }
+        >
+          {/* 占位页命中覆盖层：worker 近似框（滚到该页挂载后由 DOM 精确化替换） */}
+          <FindHighlightLayer hits={findHits} activeIndex={findActive} size={{ w, h }} />
+          第
+          {' '}
+          {n}
+          {' '}
+          页
+        </div>
+      )
+    }
+    const pendingLayout = cardLayouts.pending.get(`${active.key}::${n}`)
+    return (
+      <PageView
+        key={n}
+        engine={engine}
+        client={client}
+        pageInfo={pagesMeta.pages[i]}
+        pageNumber={n}
+        scale={scale}
+        priority={priority}
+        gutterWidth={gutterWidth}
+        annotationsVisible={annotationsVisible}
+        annotations={activeAnns}
+        annotationCardOrder={pendingLayout !== undefined
+          ? pendingLayout
+          : cardLayouts.saved?.[n] ?? null}
+        annotationCardDragEnabled={cardLayouts.saved !== undefined && pendingLayout === undefined}
+        annotationCardDragging={cardDragPage !== null}
+        annotationCardDragOwnsPointer={cardDragOwnsPointer}
+        onAnnotationCardDragChange={onAnnotationCardDragChange}
+        onSaveAnnotationCardOrder={(...args) => void cardLayouts.save(...args)}
+        annMode={annMode}
+        lastColor={lastColor}
+        barKind={barKind}
+        onBarKindChange={setBarKind}
+        onPickColor={onPickColorCb}
+        userColors={userColors}
+        focusAnnId={focusAnn?.id}
+        flashId={flash?.id}
+        flashKey={flash?.key}
+        onCreate={onCreateCb}
+        onUpdate={onUpdateCb}
+        onDelete={onDeleteCb}
+        onJumpDest={goToPos}
+        formulas={formulasByPage.get(n) ?? NO_FORMULAS}
+        onHoverAttachTarget={onHoverAttachTarget}
+        onAddSelectionToChat={onAddSelectionToChat}
+        onTranslateSelection={onTranslateSelection}
+        onSelectionChange={onSelectionChange}
+        onFormulaClick={onFormulaClick}
+        onFormulaAtClick={target => void onFormulaAtClick(target)}
+        formulaPickEnabled={formulaPickActive}
+        attachHitEnabled={attachHitActive}
+        imagePreviewEnabled={imagePreviewActive}
+        onFigurePreview={t => void openImagePreview(t)}
+        paperId={docInfo.paperId}
+        fileName={docInfo.fileName}
+        findHits={findHits}
+        findActiveIndex={findActive}
+      />
+    )
+  }
+
+  /** 页面区主体（早退式条件链）：无文档 → 错误 → 未就绪加载 → 按视图形态铺页 */
+  const renderPagesArea = () => {
+    if (!active) {
+      return (
+        <div className="p-10 text-center text-base text-faint">
+          从主窗口的附件列表点击 PDF 打开
+        </div>
+      )
+    }
+    if (active.error) {
+      return (
+        <div className="flex h-full flex-col items-center justify-center gap-2 px-10 text-center">
+          <FileWarning size={24} className="text-danger-text" />
+          <div className="text-base text-text">无法打开此 PDF</div>
+          <div className="max-w-xl break-words text-sm text-faint">
+            {active.error}
+          </div>
+        </div>
+      )
+    }
+    if (!(client && pagesMeta)) {
+      if (active.loading) {
+        return (
+          <div className="flex h-full items-center justify-center p-10 text-center text-base text-faint">
+            加载中…
+          </div>
+        )
+      }
+      return null
+    }
+    if (!pageSizes.length) {
+      return (
+        <div className="p-10 text-center text-base text-faint">加载中…</div>
+      )
+    }
+    if (viewMode === 'horizontal') {
+      // 横向滚动：单行从左到右（fit-height 整页可见；滚轮即横滚）
+      // safe 垂直居中：页高超出容器时回退顶对齐，纵向溢出保持滚达（普通居中会让顶部落在滚动原点外）
+      return (
+        <div className="flex h-full items-center-safe gap-3 px-6 py-6">
+          {pageSizes.map((_, i) => {
+            const n = i + 1
+            // 横向同屏两页：当前页与左右邻页都走快通道，可见页不排队
+            return renderPage(n, Math.abs(n - page) <= 1, ' h-full')
+          })}
+        </div>
+      )
+    }
+    if (viewMode === 'dual') {
+      // 纵向双栏：1-2/3-4 简单配对成行，行内顶对齐，纵向滚动
+      return (
+        <div className="flex flex-col items-center-safe gap-3 py-6">
+          {layout.rows.map(row => (
+            <div key={row.pages[0]} className="flex items-start gap-3">
+              {row.pages.map(n => renderPage(n, n === page))}
+            </div>
+          ))}
+        </div>
+      )
+    }
+    // 纵向单栏（safe 居中：页宽超出容器时回退起点对齐，横向溢出保持滚达，同双栏）
+    return (
+      <div className="flex flex-col items-center-safe gap-3 py-6">
+        {pageSizes.map((_, i) => renderPage(i + 1, i + 1 === page))}
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className="flex h-screen flex-col overflow-hidden bg-win text-text"
+      onPointerDownCapture={() => {
+        // 拖动结束事件可能先于 mouseup，按 Esc 取消时也可能尚未松手。
+        if (cardDragPage === null)
+          cardDragOwnsPointer.current = false
+      }}
+    >
+      <ReaderToolbar
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen(v => !v)}
+        pageCount={pageCount}
+        page={page}
+        goPage={goPage}
+        scale={scale}
+        setScale={setScale}
+        fitMode={fitMode}
+        setFitMode={setFitMode}
+        onToggleFitWidth={onToggleFitWidth}
+        fitDisabled={!base}
+        annotationsVisible={annotationsVisible}
+        onToggleAnnotations={() => setAnnotationsVisible(v => !v)}
+        viewMode={viewMode}
+        onToggleDual={() =>
+          switchMode(viewMode === 'dual'
+            ? 'vertical'
+            : 'dual')}
+        onToggleHorizontal={() =>
+          switchMode(viewMode === 'horizontal'
+            ? 'vertical'
+            : 'horizontal')}
+        annMode={annMode}
+        setAnnMode={setAnnMode}
+        lastColor={lastColor}
+        laserOn={laserOn}
+        onToggleLaser={() => setLaserOn(v => !v)}
+        penSettings={penSettings}
+        onPenSettingsChange={patchPenSettings}
+        userColors={userColors}
+        formulaPickEnabled={formulaPickActive}
+        onToggleFormulaPick={() =>
+          setFormulaPickEnabled((v) => {
+            writeFormulaPickPref(!v)
+            return !v
+          })}
+        attachHitEnabled={attachHitActive}
+        onToggleAttachHit={() =>
+          setAttachHitEnabled((v) => {
+            writeChatAttachPref(!v)
+            return !v
+          })}
+        imagePreviewEnabled={imagePreviewActive}
+        onToggleImagePreview={() =>
+          setImagePreviewEnabled((v) => {
+            writeImagePreviewPref(!v)
+            return !v
+          })}
+        layoutModelReady={layoutModelReady}
+        formulaModelReady={formulaModelReady}
+        rightPanelOpen={agentPanelOpen}
+        agentUndocked={agentUndocked}
+        onToggleRightPanel={() => {
+          // 聊天弹在独立窗时开关即收回（快照由独立窗按收回请求链回传）
+          if (agentUndocked) {
+            setRightPanelTab('agent')
+            window.api
+              .agentChatDock(docKey)
+              .catch(e =>
+                logger().warn(
+                  '[agent-chat] 收回请求失败:',
+                  e instanceof Error
+                    ? e.message
+                    : String(e),
+                ),
+              )
+          }
+          else {
+            setAgentPanelOpen(!agentPanelOpen)
+          }
+        }}
+      />
+
+      {/* 页面区（可带左侧统一侧边栏：挤压式动效，同主界面检查器；右缘可拖拽调宽，调宽不改 PDF 大小） */}
+      <div className="flex min-h-0 flex-1">
+        <div
+          ref={sidebarRef}
+          className="relative h-full flex-none overflow-hidden"
+          style={{ width: 0, opacity: 0 }}
+          aria-hidden={!sidebarShown}
+        >
+          {/* 拖拽调宽把手：贴侧栏右缘 5px，仅展开时可用（收起时被 overflow 裁掉） */}
+          <div
+            className="absolute right-0 top-0 z-40 h-full w-1.25 cursor-col-resize"
+            onPointerDown={startSidebarResize}
+          />
+          {client
+            && active?.paperId
+            && pageCount > 0
+            && pageSizes.length > 0
+            ? (
+                <div className="h-full" style={{ width: sidebarW }}>
+                  <Sidebar
+                    tab={sidebarTab}
+                    onTab={setSidebarTab}
+                    client={client}
+                    paperId={active.paperId}
+                    pageSizes={pageSizes}
+                    page={page}
+                    onJumpPage={goPage}
+                    annotations={listAnns}
+                    userColors={userColors}
+                    onJumpAnnotation={goToAnnotation}
+                    onMerge={onMergeCb}
+                    onDeleteMany={onDeleteManyCb}
+                    onUpdateColor={onUpdateColorCb}
+                    onUpdateMeta={onUpdateMetaCb}
+                    onUpdateComment={onUpdateCommentCb}
+                    outline={activeOutline}
+                    outlineLoading={outlineLoading}
+                    outlineExtracting={outlineExtracting}
+                    outlineProgress={outlineProgress}
+                    outlineError={outlineError}
+                    onExtractOutline={() => void extractOutline()}
+                    onJumpOutline={onJumpOutline}
+                  />
+                </div>
+              )
+            : null}
+        </div>
+        {/* 页面区定位壳：查找浮条锚定其右上角（不随页面滚动，尺寸随侧栏/面板挤压同步变化） */}
+        <div className="relative min-h-0 min-w-0 flex-1">
+          <div
+            ref={attachPages}
+            className="relative h-full w-full overflow-auto"
+            style={{
+              background: pdfGapColor(pdfTheme),
+            }}
+          >
+            {renderPagesArea()}
+            {/* 激光笔指读层：纯视觉轨迹（pointer-events-none）+ 接管页面区指针（容器捕获监听），滚轮零干预 */}
+            {laserOn
+              ? <LaserPointer containerRef={pagesRef} />
+              : null}
+            {/* 画笔涂写层：同容器接管方式采集笔迹并聚合落批注；key=docKey 换文档即重挂冲刷未提交组 */}
+            {client && annMode === 'ink'
+              ? (
+                  <PenLayer
+                    key={docKey}
+                    containerRef={pagesRef}
+                    settings={penSettings}
+                    annotations={activeAnns}
+                    onCreate={onCreatePenCb}
+                  />
+                )
+              : null}
+          </div>
+          {find.open && (
+            <FindBar
+              query={find.query}
+              onQueryChange={find.setQuery}
+              caseSensitive={find.caseSensitive}
+              onToggleCase={() => find.setCaseSensitive(v => !v)}
+              total={find.total}
+              current={find.active}
+              searching={find.searching}
+              onNext={findNext}
+              onPrev={findPrev}
+              onClose={closeFind}
+              focusEpoch={find.focusEpoch}
+            />
+          )}
+        </div>
+        {/* 右侧 Agent/公式面板；左缘可拖拽调宽 */}
+        <div
+          ref={agentPanelRef}
+          className="relative h-full flex-none overflow-hidden border-l border-hairline"
+          style={{ width: 0, opacity: 0 }}
+          aria-hidden={!agentPanelOpen}
+        >
+          {/* 拖拽调宽把手：贴面板左缘 5px，仅展开时可用（收起时被 overflow 裁掉） */}
+          <div
+            className="absolute left-0 top-0 z-40 h-full w-1.25 cursor-col-resize"
+            onPointerDown={startAgentResize}
+          />
+          <div className="flex h-full flex-col" style={{ width: agentW }}>
+            <div className="flex flex-none items-end gap-1 border-b border-hairline bg-panel p-2">
+              <Tabs
+                items={[
+                  { id: 'agent', label: 'Agent' },
+                  {
+                    id: 'formula',
+                    label: formulaPickBusy ? '公式（识别中）' : '公式',
+                  },
+                ]}
+                value={rightPanelTab}
+                onChange={setRightPanelTab}
+                label="右侧面板"
+                className="border-0 bg-transparent p-0"
+                cursorClassName="rounded-none bg-transparent shadow-none border-b-2 border-accent"
+                itemClassName="px-2 pb-1.5 pt-1 text-sm leading-none"
+              />
+            </div>
+            <div className="min-h-0 flex-1">
+              <div className="h-full" hidden={rightPanelTab !== 'agent'}>
+                <AgentPanel
+                  chatId={agentChatId}
+                  paperId={docInfo.paperId}
+                  fileName={docInfo.fileName}
+                  pagesProvider={collectPages}
+                  onUndock={onAgentUndock}
+                />
+              </div>
+              <div className="h-full" hidden={rightPanelTab !== 'formula'}>
+                <FormulaPanel
+                  latex={formulaEditorLatex}
+                  onLatexChange={setFormulaEditorLatex}
+                  formulaCount={formulaItems.length}
+                  locatedCount={
+                    formulaItems.filter(formula => formula.region).length
+                  }
+                  isMainPdf={isMainPdf}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {selectionTranslation && (
+        <SelectionTranslationPanel
+          request={selectionTranslation}
+          pinned={selectionTranslationPinned}
+          onPinnedChange={setSelectionTranslationPinned}
+          onClose={closeSelectionTranslation}
+        />
+      )}
+    </div>
+  )
+}

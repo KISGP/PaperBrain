@@ -1,0 +1,390 @@
+import type { LatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
+import type { LatexImportEntry, LatexWorkspaceEntry } from '@shared/types'
+import type { StoreApi } from 'zustand/vanilla'
+import {
+  AlertCircle,
+  ArrowUpRight,
+  Check,
+  Copy,
+  Settings2,
+  SquareTerminal,
+  X,
+} from 'lucide-react'
+import { createContext, useCallback, useContext } from 'react'
+import { useStore } from 'zustand'
+import { Button } from '@/components/ui/Button'
+import FileIcon from '@/components/ui/FileIcon'
+import { cn } from '@/lib/cn'
+import LatexEditor from './LatexEditor'
+import LatexFileTree from './LatexFileTree'
+import LatexPdfPreview from './LatexPdfPreview'
+import LatexWorkspaceAssetPreview from './LatexWorkspaceAssetPreview'
+
+/**
+ * @description 单个 LaTeX 源码文件在工作区中的编辑状态。
+ */
+export interface LatexDocumentState {
+  content: string
+  dirty: boolean
+  loading: boolean
+  error: string
+}
+
+/**
+ * @description 单个 LaTeX 文档状态的订阅接口。
+ */
+export type LatexDocumentStateStore = StoreApi<LatexDocumentState | null>
+
+/**
+ * @description LaTeX 工作区中打开的文件标签。
+ */
+export interface LatexWorkspaceTabItem {
+  fileName: string
+  previewKind?: LatexWorkspacePreviewInfo['kind']
+}
+
+/**
+ * @description 编译输出面板中显示的一行日志。
+ */
+export interface LatexCompileLogLine {
+  // 编译器原始日志文本。
+  text: string
+  // 按日志级别识别的显示类别。
+  category: 'error' | 'warning' | 'info' | 'other'
+  // 日志位置匹配到的工作区文件。
+  fileName?: string
+  // 匹配到的源码行号。
+  lineNumber?: number
+  // 匹配到的源码列号。
+  columnNumber?: number
+}
+
+/**
+ * @description LaTeX 编译工具栏、输出面板与 PDF 预览的独立显示状态。
+ */
+export interface LatexCompileViewState {
+  // 编译流程状态。
+  compileState: 'idle' | 'compiling' | 'success' | 'error'
+  // 当前编译器输出文本。
+  compileLog: string
+  // 用于输出面板显示和源码跳转的日志行。
+  logLines: LatexCompileLogLine[]
+  // 最近成功编译的入口文件。
+  compiledFile: string
+  // 成功编译后递增，用于刷新 PDF 预览。
+  previewVersion: number
+  // 引擎或引擎/宏包目录尚未配置，需要到设置页完成 LaTeX 环境配置。
+  needsSetup: boolean
+}
+
+/**
+ * @description LaTeX 编译视图状态的订阅接口。
+ */
+export type LatexCompileViewStore = StoreApi<LatexCompileViewState>
+
+/**
+ * @description LaTeX 工作区编辑面板共用的数据和操作。
+ */
+export interface LatexWorkspaceContextValue {
+  paperId: string
+  workspaceRoot: string
+  files: LatexWorkspaceEntry[]
+  activeFile: string
+  // 获取指定文件的独立状态订阅源。
+  getDocumentStore: (fileName: string) => LatexDocumentStateStore
+  navigationTarget: {
+    fileName: string
+    lineNumber: number
+    columnNumber: number
+    requestId: number
+  } | null
+  clipboardPath: string
+  busy: boolean
+  assetPreviewRevision: number
+  outputCollapsed: boolean
+  onSelect: (fileName: string) => void
+  onChange: (fileName: string, value: string) => void
+  onCreate: (kind: 'file' | 'directory', targetDirectory: string, name: string) => Promise<boolean>
+  onRename: (path: string, newName: string) => Promise<boolean>
+  onCopy: (path: string) => void
+  onPaste: (targetDirectory: string) => void
+  onDelete: (path: string, directory: boolean) => void
+  onMove: (sourcePath: string, targetDirectory: string) => void
+  onImport: (entries: LatexImportEntry[], targetDirectory: string) => void
+  onCopyLog: () => void
+  onNavigate: (entry: LatexCompileLogLine) => void
+  onOpenAppSettings: () => void
+  onToggleOutput: () => void
+  onOpenSettings: () => void
+}
+
+/**
+ * @description 为 LaTeX 工作区编辑面板提供共享状态。
+ */
+export const LatexWorkspaceContext = createContext<LatexWorkspaceContextValue | null>(null)
+
+/**
+ * @description 为编译输出与 PDF 预览提供独立的状态订阅源。
+ */
+export const LatexCompileViewContext = createContext<LatexCompileViewStore | null>(null)
+
+function useLatexWorkspace(): LatexWorkspaceContextValue {
+  const value = useContext(LatexWorkspaceContext)
+  if (!value)
+    throw new Error('LaTeX workspace context is missing')
+  return value
+}
+
+function useLatexCompileView<Value>(
+  selector: (state: LatexCompileViewState) => Value,
+): Value {
+  const store = useContext(LatexCompileViewContext)
+  if (!store)
+    throw new Error('LaTeX compile view context is missing')
+  return useStore(store, selector)
+}
+
+export function LatexWorkspaceTab({
+  fileName,
+  previewKind,
+  title,
+  active,
+  onActivate,
+  onClose,
+}: {
+  fileName: string
+  previewKind?: LatexWorkspaceTabItem['previewKind']
+  title: string
+  active: boolean
+  onActivate: () => void
+  onClose: () => void
+}) {
+  const context = useLatexWorkspace()
+  const baseName = fileName.slice(fileName.lastIndexOf('/') + 1)
+  const dirty = useStore(
+    context.getDocumentStore(fileName),
+    document => !previewKind && document?.dirty === true,
+  )
+
+  return (
+    <div className={cn('latex-workspace-tab', active && 'is-active')}>
+      <FileIcon fileName={baseName} size={14} className="flex-none text-accent" />
+      <button
+        type="button"
+        aria-current={active ? 'page' : undefined}
+        className="latex-workspace-tab-title"
+        title={fileName}
+        onClick={onActivate}
+      >
+        <span className="truncate">{title}</span>
+      </button>
+      <button
+        type="button"
+        data-tab-close
+        className={cn('latex-workspace-tab-close', dirty && 'is-dirty')}
+        aria-label={`关闭 ${title}`}
+        title={`关闭 ${title}`}
+        onPointerDown={event => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation()
+          onClose()
+        }}
+      >
+        {dirty
+          ? <span className="latex-workspace-tab-dirty" />
+          : <X size={13} />}
+      </button>
+    </div>
+  )
+}
+
+export function LatexWorkspaceHeaderActions() {
+  const context = useLatexWorkspace()
+  return (
+    <div className="flex h-full flex-none items-center gap-1 px-1">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={context.outputCollapsed ? '展开编译输出' : '折叠编译输出'}
+        aria-expanded={!context.outputCollapsed}
+        title={context.outputCollapsed ? '展开编译输出' : '折叠编译输出'}
+        onClick={context.onToggleOutput}
+      >
+        <SquareTerminal />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label="LaTeX 设置"
+        title="LaTeX 设置"
+        onClick={context.onOpenSettings}
+      >
+        <Settings2 />
+      </Button>
+    </div>
+  )
+}
+
+export function LatexSourcePanel({ fileName }: { fileName: string }) {
+  const context = useLatexWorkspace()
+  const document = useStore(context.getDocumentStore(fileName), value => value)
+  const onChange = useCallback(
+    (value: string) => context.onChange(fileName, value),
+    [context.onChange, fileName],
+  )
+  if (!document || document.loading) {
+    return <div className="latex-workspace-message">正在读取源码…</div>
+  }
+  if (document.error) {
+    return (
+      <div className="latex-workspace-message text-danger-text">
+        <AlertCircle size={16} />
+        <span>{document.error}</span>
+      </div>
+    )
+  }
+  return (
+    <LatexEditor
+      fileName={fileName}
+      value={document.content}
+      onChange={onChange}
+      navigationTarget={context.navigationTarget}
+    />
+  )
+}
+
+export function LatexAssetPreviewPanel({ fileName }: { fileName: string }) {
+  const context = useLatexWorkspace()
+  return (
+    <LatexWorkspaceAssetPreview
+      paperId={context.paperId}
+      workspaceRoot={context.workspaceRoot}
+      fileName={fileName}
+      refreshKey={context.assetPreviewRevision}
+    />
+  )
+}
+
+export function LatexFilesPanel() {
+  const context = useLatexWorkspace()
+  return (
+    <LatexFileTree
+      paperId={context.paperId}
+      workspaceRoot={context.workspaceRoot}
+      files={context.files}
+      activeFile={context.activeFile}
+      clipboardPath={context.clipboardPath}
+      busy={context.busy}
+      onSelect={context.onSelect}
+      onCreate={context.onCreate}
+      onRename={context.onRename}
+      onCopy={context.onCopy}
+      onPaste={context.onPaste}
+      onDelete={context.onDelete}
+      onMove={context.onMove}
+      onImport={context.onImport}
+    />
+  )
+}
+
+export function LatexOutputPanel() {
+  const context = useLatexWorkspace()
+  const compileState = useLatexCompileView(state => state.compileState)
+  const compileLog = useLatexCompileView(state => state.compileLog)
+  const logLines = useLatexCompileView(state => state.logLines)
+  const needsSetup = useLatexCompileView(state => state.needsSetup)
+  return (
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-hairline bg-panel">
+      <div className="flex h-8 flex-none items-center justify-between border-b border-hairline bg-panel-soft px-3 text-xs text-muted">
+        <span className="flex items-center gap-1.5">
+          <SquareTerminal size={14} />
+          编译输出
+        </span>
+        <div className="flex items-center gap-2">
+          <span className="flex items-center gap-1">
+            {compileState === 'success'
+              ? <Check size={13} className="text-success" />
+              : null}
+            {compileState === 'error'
+              ? <AlertCircle size={13} className="text-danger-text" />
+              : null}
+            {compileState === 'success'
+              ? '完成'
+              : compileState === 'error'
+                ? '错误'
+                : ''}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            disabled={!compileLog}
+            onClick={context.onCopyLog}
+            aria-label="复制编译输出"
+            title="复制编译输出"
+          >
+            <Copy />
+          </Button>
+        </div>
+      </div>
+      <pre className="min-h-0 flex-1 select-text overflow-auto whitespace-pre-wrap wrap-break-word px-3 py-2 font-mono text-[11px] leading-4 text-muted">
+        {needsSetup
+          ? '尚未安装 Tectonic 引擎或尚未配置引擎/宏包目录。请前往 设置 → LaTeX 完成配置后重新编译。'
+          : !compileLog
+              ? '等待编译。'
+              : logLines.map((entry, index) => (
+                  <span
+                    key={`${index}-${entry.text}`}
+                    className={cn('block min-h-4', {
+                      'text-danger-text': entry.category === 'error',
+                      'text-want-text': entry.category === 'warning',
+                      'text-accent': entry.category === 'info',
+                      'text-muted': entry.category === 'other',
+                    })}
+                  >
+                    {entry.fileName && entry.lineNumber
+                      ? (
+                          <button
+                            type="button"
+                            onClick={() => context.onNavigate(entry)}
+                            title={`跳转到 ${entry.fileName}:${entry.lineNumber}`}
+                            className="block w-full whitespace-pre-wrap wrap-break-word text-left font-[inherit] underline decoration-dotted underline-offset-2 hover:decoration-solid focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent"
+                          >
+                            {entry.text || '\u00A0'}
+                          </button>
+                        )
+                      : entry.text || '\u00A0'}
+                  </span>
+                ))}
+      </pre>
+      {needsSetup
+        ? (
+            <div className="flex flex-none items-center gap-2 border-t border-hairline px-3 py-2">
+              <Button type="button" size="sm" onClick={context.onOpenAppSettings}>
+                <ArrowUpRight />
+                前往设置
+              </Button>
+            </div>
+          )
+        : null}
+    </div>
+  )
+}
+
+export function LatexPreviewPanel() {
+  const context = useLatexWorkspace()
+  const compiledFile = useLatexCompileView(state => state.compiledFile)
+  const previewVersion = useLatexCompileView(state => state.previewVersion)
+  return (
+    <div className="h-full min-h-0 overflow-hidden bg-panel">
+      <LatexPdfPreview
+        paperId={context.paperId}
+        workspaceRoot={context.workspaceRoot}
+        entryFile={compiledFile}
+        version={previewVersion}
+      />
+    </div>
+  )
+}

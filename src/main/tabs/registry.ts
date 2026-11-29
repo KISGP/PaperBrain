@@ -1,0 +1,171 @@
+// 标签注册表：壳/标签/顺序/活动标签四张表 + 分屏状态 + 序号 + 退出门控 + 壳事件发送与页签列表推送。
+import type { BrowserWindow, WebContentsView } from 'electron'
+
+/**
+ * @description 标签条高度（px）——tabs.html 的标签条区高度，view 从其下方铺满。
+ */
+export const TABBAR_H = 44
+
+/**
+ * @description 分屏分隔缝宽度（px）：两 view 之间的留缝，壳渲染层的分隔条从缝里露出并承载拖拽手势。
+ */
+export const DIVIDER_W = 6
+
+/**
+ * @description 分屏默认左右比例（左槽宽度占可用宽度的份额）。
+ */
+export const DEFAULT_SPLIT_RATIO = 0.5
+
+/**
+ * @description 槽位（分屏时的左/右显示槽）。
+ */
+export type SplitSlot = 'left' | 'right'
+
+/**
+ * @description 每壳分屏状态：leftId/rightId 为两槽显示的标签；ratio 为左槽宽度占可用宽度的份额。
+ */
+export interface ShellSplit {
+  leftId: string
+  rightId: string
+  focusedSlot: SplitSlot
+  ratio: number
+}
+
+export interface ReaderTab {
+  id: string
+  view: WebContentsView
+  shellId: number // 窗壳 webContents.id
+  paperId: string
+  fileName: string
+  title: string
+  latexWorkspace?: string
+  readerReady?: boolean
+  pendingPage?: number
+}
+
+export const shells = new Map<number, BrowserWindow>() // shellId → 窗壳
+export const tabs = new Map<string, ReaderTab>() // tabId → 标签
+/**
+ * @description 每壳页签顺序（拖拽重排的来源；pushTabs 按此输出）。
+ */
+export const shellOrder = new Map<number, string[]>()
+/**
+ * @description 每壳的活动标签 = 焦点槽显示的标签（未分屏 = 唯一显示标签）。
+ */
+export const activeTab = new Map<number, string>() // shellId → tabId
+/**
+ * @description 每壳分屏状态（null = 未分屏）。
+ */
+export const splitState = new Map<number, ShellSplit>()
+
+let shellSeq = 0
+let tabSeq = 0
+/**
+ * @description 应用退出门控：置位后窗壳 close 放行（app before-quit 经 setQuitting 写入）。
+ */
+export const quitState = { quitting: false }
+/**
+ * @description 壳序号自增。
+ */
+export function nextShellSeq(): number {
+  return ++shellSeq
+}
+/**
+ * @description 标签序号自增。
+ */
+export function nextTabSeq(): number {
+  return ++tabSeq
+}
+
+/**
+ * @description 向壳窗渲染层发送事件（event + payload 信封；壳不存在或已销毁时静默丢弃）。
+ */
+export function sendToShell(shellId: number, event: string, payload: unknown): void {
+  const win = shells.get(shellId)
+  if (win && !win.isDestroyed())
+    win.webContents.send('event', { event, payload })
+}
+
+/**
+ * @description 推送标签列表变化给对应窗壳（壳据此渲染页签）。
+ */
+export function pushTabsFor(shellId: number): void {
+  pushTabs(shellId)
+}
+
+/**
+ * @description 组装并推送该壳的页签列表（顺序按 shellOrder、附分屏组；壳据此渲染页签条）。
+ */
+export function pushTabs(shellId: number): void {
+  const order = shellOrder.get(shellId) ?? []
+  const rank = (id: string): number => {
+    const i = order.indexOf(id)
+    return i < 0
+      ? 999
+      : i
+  }
+  const split = splitState.get(shellId) ?? null
+  const focusedId = activeTab.get(shellId) ?? ''
+  const list = [
+    ...tabs.values(),
+  ]
+    .filter(t => t.shellId === shellId)
+    .sort((a, b) => rank(a.id) - rank(b.id))
+    .map(t => ({
+      id: t.id,
+      title: t.title,
+      fileName: t.fileName,
+      active: focusedId === t.id,
+    }))
+  sendToShell(shellId, 'tabs-changed', {
+    tabs: list,
+    // 分屏组：壳渲染层把两槽标签合并渲染为一个页签条目（标题取焦点半，由壳组装）
+    split: split
+      ? {
+          leftId: split.leftId,
+          rightId: split.rightId,
+          ratio: split.ratio,
+          focusedSlot: split.focusedSlot,
+        }
+      : null,
+  })
+}
+
+/**
+ * @description 页签重排（壳内拖动松手提交）：按给定顺序更新该壳顺序表。
+ */
+export function reorderTabs(shellId: number, order: string[]): void {
+  const valid = new Set(
+    [
+      ...tabs.values(),
+    ].filter(t => t.shellId === shellId).map(t => t.id),
+  )
+  const next = order.filter(id => valid.has(id))
+  // 未覆盖到的标签（理论上不会有）保持末尾，防丢
+  for (const id of valid) {
+    if (!next.includes(id))
+      next.push(id)
+  }
+  shellOrder.set(shellId, next)
+  pushTabs(shellId)
+}
+
+/**
+ * @description 顺序表维护：追加 / 移除 / 迁移。
+ */
+export function orderAdd(shellId: number, tabId: string): void {
+  const arr = shellOrder.get(shellId) ?? []
+  if (!arr.includes(tabId))
+    arr.push(tabId)
+  shellOrder.set(shellId, arr)
+}
+
+/**
+ * @description 从壳顺序表移除页签。
+ */
+export function orderRemove(shellId: number, tabId: string): void {
+  shellOrder.set(
+    shellId,
+    (shellOrder.get(shellId) ?? []).filter(x => x !== tabId),
+  )
+}

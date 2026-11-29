@@ -1,0 +1,694 @@
+import type { TranslateCommercialCfgs } from '@shared/lib/translateEngines'
+import type {
+  TranslateBlockData,
+  TranslateDetectResult,
+  TranslatePageData,
+  TranslatePageRange,
+} from '@shared/types'
+import type { Core, Emitter } from '../../infra/core'
+import type { DbHandle } from '../../infra/db/client'
+import type { ExtractorService } from '../extract'
+import type { TranslateEngine } from './pipeline/engines'
+import type { TranslateLlmConfig, TranslateLlmItem } from './pipeline/llm'
+import { join } from 'node:path'
+import { LAYOUT_CLS } from '@shared/lib/layoutModel'
+import {
+  isCommercialTranslateEngine,
+  isWordEngineExtra,
+
+} from '@shared/lib/translateEngines'
+import log from 'electron-log/main'
+// translate 域编排：论文行右键触发 → 检测（提取引擎 translateDetect，秒级 CPU）→
+// 跳过规则/并段 → 术语（DB 复用或挖掘）→ 翻译（缓存优先；页间并发跑，全局并发闸跨论文限流，
+// 标题链为静态原文快照故各页零顺序依赖）→ 占位还原 → 等线即时子集回填 → 译文 PDF 挂附件。
+// 取消 = AbortController + 弃等检测桥；429 限流自动退避重试，其余失败整页保原文交用户重翻（缓存续翻）。
+import { readFileSync, writeFileSync } from 'fs-extra'
+import { attachmentPath, resolveFolder } from '../../infra/paths'
+import * as attachmentsRepo from '../attachments'
+import {
+  encodeTranslatePageRanges,
+
+  hasLatestPartialTranslateDetect,
+  insertTask,
+  requireModels,
+} from '../extract'
+import { buildTranslatedPdf } from './pipeline/backfill'
+import {
+  datamuseLookup,
+  detectSingleWord,
+  dictionaryLookup,
+  INDEX_CFG,
+  resolveTranslateChoice,
+  translateByEngine,
+  youdaoLookup,
+} from './pipeline/engines'
+import { restorePlaceholders, setLlmLogger, TRANSLATE_PROMPT_VER } from './pipeline/llm'
+import { applySkipRules, mergeSlivers } from './pipeline/skipMerge'
+import { buildGlossary, glossaryBlockFor } from './pipeline/terms'
+import * as repos from './repos'
+import { DynamicSemaphore } from './semaphore'
+
+const trLog = log.scope('translate')
+
+export interface TranslateDeps {
+  core: Core
+  emit: Emitter
+  getSettings: () => Record<string, unknown>
+}
+
+interface RunningJob {
+  paperId: string
+  attachmentId: string
+  fileName: string
+  zhName: string
+  engine: TranslateEngine
+  commercial: TranslateCommercialCfgs
+  abort: AbortController
+}
+
+export type TranslateStage = 'detect' | 'terms' | 'translate' | 'fill'
+
+/**
+ * @description 编排进度事件载荷（Rail 进度区消费；键 = 附件 id，同一论文多 PDF 互不干扰）。
+ */
+export interface TranslateProgress {
+  paperId: string
+  attachmentId: string
+  fileName: string
+  stage: TranslateStage
+  current: number
+  total: number
+}
+
+/**
+ * @description 编排级 LLM 单请求超时（毫秒）。
+ */
+const LLM_CALL_TIMEOUT_MS = 180_000
+/**
+ * @description 并发闸容量合法区间（与设置页并发数档位一致；读取侧兜底钳制）。
+ */
+const LLM_CONCURRENCY_MIN = 1
+const LLM_CONCURRENCY_MAX = 8
+const LLM_CONCURRENCY_DEFAULT = 4
+
+/**
+ * @description 翻译缓存有效期默认值（分钟；设置缺省与读侧兜底同值）。
+ */
+const TRANSLATE_CACHE_TTL_DEFAULT = 30
+
+/**
+ * @description 解析用户输入的页码范围；空白输入表示整册。
+ * @param value 英文逗号分隔的单页或闭区间，如 1-3,5；空白表示整册。
+ * @returns 归一化后的升序、无重叠页码范围；整册返回 undefined。
+ * @remarks 页码从 1 起算且仅接受半角阿拉伯数字组成的正整数；区间包含首尾且起始页不得大于结束页。
+ *   空格可出现在逗号和连字符两侧，PDF 页数上限在检测阶段校验。
+ */
+function parsePageRanges(value?: string): TranslatePageRange[] | undefined {
+  if (value === undefined || !value.trim())
+    return undefined
+  const ranges = value.split(',').map((part): TranslatePageRange => {
+    const match = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/)
+    if (!match)
+      throw new Error('页码范围格式无效，请输入如 1-3,5')
+    const from = Number(match[1])
+    const to = Number(match[2] ?? match[1])
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 1 || to < 1) {
+      throw new Error('页码必须是大于 0 的整数')
+    }
+    if (to < from)
+      throw new Error('页码范围结束页不能小于起始页')
+    return { from, to }
+  })
+  ranges.sort((a, b) => a.from - b.from || a.to - b.to)
+  const normalized: TranslatePageRange[] = []
+  for (const range of ranges) {
+    const last = normalized.at(-1)
+    if (last && range.from <= last.to + 1)
+      last.to = Math.max(last.to, range.to)
+    else normalized.push({ ...range })
+  }
+  return normalized
+}
+
+/**
+ * @description 翻译缓存键参数快照（prompt 语义变更需 bump TRANSLATE_PROMPT_VER；端点身份进键，
+ *  避免不同档案的同名模型共用缓存；不含术语表因子——术语表本身持久化复用，非确定性抽取若进键会让缓存全 miss 违背断点续翻初衷）。
+ */
+function cacheParams(cfg: TranslateLlmConfig): string {
+  return JSON.stringify({ model: cfg.model, baseUrl: cfg.baseUrl, pv: TRANSLATE_PROMPT_VER })
+}
+
+/**
+ * @description 缓存过期判定截止毫秒时间戳（写入时间早于它的条目视为过期）。
+ * @param ttlMin 有效期分钟数（0=永久；非法值回落默认档）。
+ * @returns 截止毫秒时间戳；null=不判过期。
+ */
+function cacheCutoff(ttlMin: number): number | null {
+  const n = Number.isFinite(ttlMin)
+    ? Math.round(ttlMin)
+    : TRANSLATE_CACHE_TTL_DEFAULT
+  return n > 0
+    ? Date.now() - n * 60_000
+    : null
+}
+
+/**
+ * @description 单文本引擎翻译（缓存优先）：先查全局翻译缓存，未命中按引擎翻译并回写缓存；目标语言固定中文。
+ * @param handle 数据库句柄。
+ * @param engine 解析后的内部引擎（调用方经 resolveTranslateChoice 得到）。
+ * @param text 待翻译文本。
+ * @param cfg LLM 配置（仅 openai-compat 使用；解析已保证字段完整）。
+ * @param commercial 商业引擎凭证表（仅商业引擎消费；解析整表透传）。
+ * @param signal 中止信号。
+ * @param cutoffMs 过期判定截止毫秒时间戳；null=不判过期。
+ * @returns 成功 { text }，失败 { error }。
+ */
+export async function translateText(
+  handle: DbHandle,
+  engine: TranslateEngine,
+  text: string,
+  cfg: TranslateLlmConfig,
+  commercial: TranslateCommercialCfgs,
+  signal: AbortSignal,
+  cutoffMs: number | null,
+): Promise<{ text?: string, error?: string }> {
+  const src = text.trim()
+  if (!src)
+    return { error: '内容为空' }
+  const ckey = {
+    engine,
+    params: engine === 'openai-compat'
+      ? cacheParams(cfg)
+      : JSON.stringify({ tl: 'zh-CN' }),
+  }
+  const hit = repos.cacheGet(handle, ckey, src, cutoffMs)
+  if (hit)
+    return { text: hit }
+  try {
+    const out = await translateByEngine(engine, cfg, [
+      { text: src, ctx: '' },
+    ], '', commercial, signal, true)
+    const t = out?.[0]
+    if (!t)
+      return { error: '翻译失败' }
+    repos.cacheSet(handle, ckey, src, t)
+    return { text: t }
+  }
+  catch (err) {
+    return {
+      error: err instanceof Error
+        ? err.message
+        : String(err),
+    }
+  }
+}
+
+/**
+ * @description 非 PDF 翻译点的统一入口：按文本语言单位路由引擎——单个英文单词走单词翻译引擎
+ *   （词典类附加引擎仅单词可选，先行分流），其余走句子翻译引擎。
+ * @param cacheHandle 翻译缓存库句柄（local.sqlite；查询与引擎翻译均缓存优先）。
+ * @param text 待翻译文本（内部去首尾空白）。
+ * @param settings 全量设置（读 wordTranslateEngine / sentenceTranslateEngine / translateProfiles / translateCacheTtl）。
+ * @param signal 中止信号。
+ * @returns ok=true 带译文；ok=false 带人话错误。
+ * @remarks 路由只看文本语言单位，与调用方场景无关；新增翻译点一律走本函数。
+ */
+export async function translate(
+  cacheHandle: DbHandle,
+  text: string,
+  settings: Record<string, unknown>,
+  signal: AbortSignal,
+): Promise<{ ok: true, text: string } | { ok: false, error: string }> {
+  const src = text.trim()
+  if (!src)
+    return { ok: false, error: '内容为空' }
+  const cutoff = cacheCutoff(Number(settings.translateCacheTtl))
+  const word = detectSingleWord(src)
+  const choice = word ? settings.wordTranslateEngine : settings.sentenceTranslateEngine
+  try {
+    // 词典类单词引擎在解析器值域之外，先行分流（查询成功落缓存，失败不缓存）
+    if (word && isWordEngineExtra(choice)) {
+      const ckey = {
+        engine: choice,
+        params: JSON.stringify({ tl: 'zh-CN' }),
+      }
+      const hit = repos.cacheGet(cacheHandle, ckey, word, cutoff)
+      if (hit)
+        return { ok: true, text: hit }
+      const out
+        = choice === 'dictionary'
+          ? await dictionaryLookup(word, signal)
+          : choice === 'datamuse'
+            ? await datamuseLookup(word, signal)
+            : await youdaoLookup(word, signal)
+      if (out) {
+        repos.cacheSet(cacheHandle, ckey, word, out)
+        return { ok: true, text: out }
+      }
+      return {
+        ok: false,
+        error: choice === 'datamuse'
+          ? '未找到相关词'
+          : '未找到该词释义',
+      }
+    }
+    const resolved = resolveTranslateChoice(choice, settings.translateProfiles, settings.translateCommercial)
+    if (!resolved) {
+      return {
+        ok: false,
+        error: isCommercialTranslateEngine(choice)
+          ? '该引擎凭证未配置完整，请在设置「翻译」页填写'
+          : '未找到所选模型，请在设置「模型」页添加并重新选择',
+      }
+    }
+    const r = await translateText(
+      cacheHandle,
+      resolved.engine,
+      src,
+      resolved.cfg,
+      resolved.commercial,
+      signal,
+      cutoff,
+    )
+    return r.text !== undefined
+      ? { ok: true, text: r.text }
+      : { ok: false, error: r.error ?? '翻译失败' }
+  }
+  catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error
+        ? err.message
+        : String(err),
+    }
+  }
+}
+
+/**
+ * @description 检测/编排取消信号与单请求超时的组合信号。
+ */
+function combined(signal: AbortSignal): AbortSignal {
+  return AbortSignal.any([
+    signal,
+    AbortSignal.timeout(LLM_CALL_TIMEOUT_MS),
+  ])
+}
+
+/**
+ * @description 块上下文（对齐 BabelDOC context_block）：全文首标题 + 最近标题 + 公式占位提示。
+ */
+function ctxFor(b: TranslateBlockData, docTitle: string | null, recentTitle: string | null): string {
+  const lines: string[] = []
+  if (docTitle)
+    lines.push(`1. First title in the full text: ${docTitle}`)
+  if (recentTitle && recentTitle !== docTitle)
+    lines.push(`2. The most recent title is: ${recentTitle}`)
+  if (b.spans.length) {
+    lines.push(
+      `3. Formula placeholder hint: ${b.spans.map(s => `{v${s.id}}`).join(' ')} are formula placeholders. Keep them exactly as-is.`,
+    )
+  }
+  return lines.join('\n')
+}
+
+export class TranslateService {
+  private deps: TranslateDeps
+  private extractor: ExtractorService | null = null
+  private running = new Map<string, RunningJob>()
+  private detectWaiters = new Map<string, (v: TranslateDetectResult) => void>()
+  /** LLM 并发闸：单实例跨论文任务共享额度（容量随设置在 start 时调整） */
+  private llmSlots = new DynamicSemaphore(LLM_CONCURRENCY_DEFAULT)
+
+  /**
+   * @description 组装翻译编排服务。
+   * @param deps 依赖包（事件广播与设置读取）。
+   * @remarks 构造即接线 LLM 内部警告日志出口（不接线则批失败完全静默）；构造即清扫过期缓存条目（TTL>0 时）。
+   */
+  constructor(deps: TranslateDeps) {
+    this.deps = deps
+    // LLM/管线内部失败经此出口落日志（不接线则批失败完全静默，排障无据）
+    setLlmLogger(msg => trLog.warn(msg))
+    // 启动清扫：过期缓存条目物理删除（0=永久时跳过）
+    const cutoff = cacheCutoff(Number(deps.getSettings().translateCacheTtl))
+    if (cutoff !== null)
+      repos.cachePurgeExpired(deps.core.localHandle, cutoff)
+  }
+
+  /**
+   * @description 装配期回填提取引擎引用（构造时引擎尚未创建；编排期才使用）。
+   */
+  attachExtractor(extractor: ExtractorService): void {
+    this.extractor = extractor
+  }
+
+  /**
+   * @description 检测任务回值桥（extract 引擎 runner.settled 回调进入）。
+   */
+  resolveDetect(rowId: string, result: TranslateDetectResult): void {
+    const resolve = this.detectWaiters.get(rowId)
+    if (!resolve)
+      return
+    this.detectWaiters.delete(rowId)
+    resolve(result)
+  }
+
+  /**
+   * @description 按附件启动 PDF 翻译，可选限制为指定页码范围。
+   * @param attachmentId PDF 附件 id。
+   * @param pageRange 英文逗号分隔的单页或闭区间，如 1-3,5；空白表示整册。
+   * @remarks 页码从 1 起算且仅接受半角阿拉伯数字组成的正整数；区间含首尾，起始页不得大于结束页。
+   *   空格可出现在分隔符两侧；范围会自动排序并合并重复、重叠或相邻项，PDF 页数上限由检测 worker 校验。
+   */
+  start(attachmentId: string, pageRange?: string): void {
+    if (this.running.has(attachmentId))
+      throw new Error('该附件正在翻译中')
+    const selectedRanges = parsePageRanges(pageRange)
+    const { core, getSettings } = this.deps
+    const s = getSettings()
+    const resolved = resolveTranslateChoice(s.pdfTranslateEngine, s.translateProfiles, s.translateCommercial)
+    if (!resolved) {
+      throw isCommercialTranslateEngine(s.pdfTranslateEngine)
+        ? new Error('所选引擎凭证未配置完整，请在设置「翻译」页填写')
+        : new Error('未找到所选模型，请在设置「模型」页添加并重新选择')
+    }
+    const { engine, cfg, commercial } = resolved
+    const concRaw = Number(s.translateConcurrency)
+    this.llmSlots.tune(
+      Number.isFinite(concRaw)
+        ? Math.min(LLM_CONCURRENCY_MAX, Math.max(LLM_CONCURRENCY_MIN, Math.round(concRaw)))
+        : LLM_CONCURRENCY_DEFAULT,
+    )
+    requireModels(core, 'layout')
+    const cacheCutoffMs = cacheCutoff(Number(s.translateCacheTtl))
+    const att = attachmentsRepo.getAttachment(core.handle, attachmentId)
+    if (!att)
+      throw new Error('附件不存在')
+    if (String(att.ext).toLowerCase() !== 'pdf')
+      throw new Error('仅支持 PDF 附件翻译')
+    const paperId = String(att.item_id)
+    const fileName = String(att.file_name)
+    const zhName = `${fileName.replace(/\.pdf$/i, '')}.zh.pdf`
+    const pdfPath = attachmentPath(core, paperId, fileName)
+    const refreshGlossary
+      = selectedRanges !== undefined || hasLatestPartialTranslateDetect(core.localHandle, attachmentId)
+    const rowId = insertTask(core.localHandle, {
+      kind: 'translateDetect',
+      paperId,
+      attachmentId,
+      pdfPath,
+      priority: 50,
+      outputs: selectedRanges
+        ? [
+            encodeTranslatePageRanges(selectedRanges),
+          ]
+        : undefined,
+    })
+    if (!rowId)
+      throw new Error('该附件已有翻译任务进行中')
+    const job: RunningJob = {
+      paperId,
+      attachmentId,
+      fileName,
+      zhName,
+      engine,
+      commercial,
+      abort: new AbortController(),
+    }
+    this.running.set(attachmentId, job)
+    this.emitProgress(job, 'detect', 0, 0)
+    void this.orchestrate(job, cfg, pdfPath, rowId, refreshGlossary, cacheCutoffMs).catch((err: unknown) => {
+      const message = err instanceof Error
+        ? err.message
+        : String(err)
+      if (job.abort.signal.aborted) {
+        trLog.info(`translate cancelled ${paperId} :: ${attachmentId}`)
+        this.deps.emit('translate-cancelled', { paperId, attachmentId, fileName: job.zhName })
+      }
+      else {
+        trLog.error(`translate FAILED ${paperId} :: ${message}`)
+        this.deps.emit('translate-failed', {
+          paperId,
+          attachmentId,
+          fileName: job.zhName,
+          error: message,
+        })
+      }
+    })
+  }
+
+  /**
+   * @description 取消：中止编排；检测任务数秒内自然终结，回值桥弃等即可。
+   */
+  cancel(attachmentId: string): void {
+    const job = this.running.get(attachmentId)
+    if (!job)
+      return
+    job.abort.abort()
+  }
+
+  /**
+   * @description 取消全部进行中的翻译编排（存储迁移冻结前调用）：已落库的缓存/术语保留，重开可续翻。
+   * @remarks abort 后编排的写路径（cacheSet/落附件）随信号中止，不再产生新写入。
+   */
+  cancelAll(): void {
+    for (const job of this.running.values()) job.abort.abort()
+  }
+
+  /**
+   * @description 论文删除后的本机表清理：清其术语表行（跨库无 FK 级联，删论文命令编排层调用）。
+   */
+  purgeGlossary(paperId: string): void {
+    repos.glossaryDeleteByPaper(this.deps.core.localHandle, paperId)
+  }
+
+  /**
+   * @description 编排主流程（后台异步）：检测 → 规则 → 术语 → 翻译 → 回填落附件。
+   * @param job 运行中的翻译任务。
+   * @param cfg 翻译端点配置（仅 LLM 类引擎消费）。
+   * @param pdfPath 源 PDF 路径。
+   * @param detectRowId 版面检测任务行 id。
+   * @param refreshGlossary 当前范围或最近一次部分翻译要求补充术语。
+   * @param cacheCutoffMs 缓存过期截止时间；null 表示不判过期。
+   */
+  private async orchestrate(
+    job: RunningJob,
+    cfg: TranslateLlmConfig,
+    pdfPath: string,
+    detectRowId: string,
+    refreshGlossary: boolean,
+    cacheCutoffMs: number | null,
+  ): Promise<void> {
+    const { core, emit } = this.deps
+    const extractor = this.extractor
+    if (!extractor)
+      throw new Error('提取引擎未就绪')
+    const signal = job.abort.signal
+    try {
+      // 1. 检测（提取引擎槽位，秒级；桥弃等 = 取消）
+      const wait = new Promise<TranslateDetectResult>((resolve) => {
+        this.detectWaiters.set(detectRowId, resolve)
+      })
+      extractor.notify()
+      const detected = await wait
+      if (signal.aborted)
+        return
+      if (!detected.pages || !detected.pages.length) {
+        throw new Error(detected.error || '版面检测失败')
+      }
+      const pages: TranslatePageData[] = detected.pages
+
+      // 2. 跳过规则 + 碎块并段（逐页），按阅读序铺平可翻译块
+      const translatable: TranslateBlockData[] = []
+      pages.forEach((pg, pi) => {
+        applySkipRules(pg.blocks, pi)
+        mergeSlivers(pg.blocks)
+        for (const b of pg.blocks.sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1)) {
+          if (!b.skip && !b.merged)
+            translatable.push(b)
+        }
+      })
+
+      // 3. 术语表：LLM 批翻译类引擎（openai-compat / index-translate）挖/复用；
+      //    谷歌/必应与商业引擎无术语机制，保持空表
+      this.emitProgress(job, 'terms', 0, 0)
+      let glossary: Array<{ src: string, tgt: string }> = []
+      if (job.engine === 'openai-compat' || job.engine === 'index-translate') {
+        glossary = repos.glossaryList(core.localHandle, job.paperId)
+        if (!glossary.length || refreshGlossary) {
+          const pureNoise = (t: string) => /^[\s0-9{v}[\]().,-]+$/.test(t)
+          await this.llmSlots.acquire(signal)
+          let mined: Array<{ src: string, tgt: string }>
+          try {
+            mined = await buildGlossary(
+              job.engine === 'index-translate'
+                ? INDEX_CFG
+                : cfg,
+              translatable.filter(b => !pureNoise(b.text)).map(b => b.text),
+              signal,
+            )
+          }
+          finally {
+            this.llmSlots.release()
+          }
+          const merged = new Map<string, { src: string, tgt: string }>()
+          for (const entry of glossary) {
+            const key = entry.src.toLowerCase().replace(/\s+/g, ' ').trim()
+            if (key && !merged.has(key))
+              merged.set(key, entry)
+          }
+          for (const entry of mined) {
+            const key = entry.src.toLowerCase().replace(/\s+/g, ' ').trim()
+            if (key && !merged.has(key))
+              merged.set(key, entry)
+          }
+          glossary = [
+            ...merged.values(),
+          ]
+          repos.glossaryReplace(core.localHandle, job.paperId, glossary)
+          trLog.info(`glossary updated ${job.paperId}: ${glossary.length} 条`)
+        }
+      }
+
+      // 4. 页间并发翻译（缓存优先；批失败整页保原文不中断）
+      const ckey = {
+        engine: job.engine,
+        params: job.engine === 'openai-compat'
+          ? cacheParams(cfg)
+          : JSON.stringify({ tl: 'zh-CN' }),
+      }
+      const total = translatable.length
+      this.emitProgress(job, 'translate', 0, total)
+      let done = 0
+      const docTitle
+        = pages
+          .flatMap(page => page.blocks)
+          .find(b => b.cls === LAYOUT_CLS.docTitle && !b.skip && !b.merged)
+          ?.text ?? null
+      // 4a. 上下文快照：标题链用原文按阅读序静态推进（标题块自身用推进前最近标题），
+      //     与逐页串行版的逐块上下文完全一致；各页翻译因此零顺序依赖，可并发
+      const ctxByBlock = new Map<TranslateBlockData, string>()
+      {
+        let recentTitle: string | null = null
+        for (const pg of pages) {
+          const blocks = pg.blocks
+            .filter(b => !b.skip && !b.merged)
+            .sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1)
+          for (const b of blocks) {
+            ctxByBlock.set(b, ctxFor(b, docTitle, recentTitle))
+            if (b.cls === LAYOUT_CLS.docTitle || b.cls === LAYOUT_CLS.paragraphTitle)
+              recentTitle = b.text
+          }
+        }
+      }
+      // 4b. 页任务：缓存命中直接结算；miss 打包一页一批请求，经全局并发闸限流后发出
+      let failedPages = 0
+      const runPage = async (pi: number): Promise<void> => {
+        const pageBlocks = pages[pi].blocks
+          .filter(b => !b.skip && !b.merged)
+          .sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1)
+        if (!pageBlocks.length)
+          return
+        const misses: Array<{ b: TranslateBlockData, ctx: string }> = []
+        for (const b of pageBlocks) {
+          const hit = repos.cacheGet(core.localHandle, ckey, b.text, cacheCutoffMs)
+          if (hit) {
+            b.zh = hit
+            done++
+          }
+          else {
+            misses.push({ b, ctx: ctxByBlock.get(b) ?? '' })
+          }
+        }
+        this.emitProgress(job, 'translate', done, total)
+        if (!misses.length)
+          return
+        const glossaryMd = glossaryBlockFor(
+          misses.map(({ b }) => b.text).join('\n'),
+          glossary,
+        )
+        const items: TranslateLlmItem[] = misses.map(({ b, ctx }) => ({ text: b.text, ctx }))
+        await this.llmSlots.acquire(signal)
+        let out: string[] | null
+        try {
+          out = await translateByEngine(job.engine, cfg, items, glossaryMd, job.commercial, combined(signal))
+        }
+        catch (error) {
+          // 仅用户取消中断整篇；单页超时/接口错误按页失败降级（整页保原文）
+          if (signal.aborted)
+            throw error
+          trLog.error(
+            `page ${pi + 1} 翻译失败（整页保原文）: ${error instanceof Error
+              ? error.message
+              : String(error)}`,
+          )
+          out = null
+        }
+        finally {
+          this.llmSlots.release()
+        }
+        if (!out) {
+          failedPages++
+          trLog.error(`page ${pi + 1} 翻译失败（整页保原文）`)
+        }
+        else {
+          misses.forEach(({ b }, i) => {
+            const t = out[i]
+            if (typeof t === 'string' && t) {
+              b.zh = restorePlaceholders(t, b.spans)
+              repos.cacheSet(core.localHandle, ckey, b.text, t)
+            }
+          })
+        }
+        done += misses.length
+        this.emitProgress(job, 'translate', done, total)
+      }
+      await Promise.all(pages.map((_, pi) => runPage(pi)))
+
+      // 取消即止：回填/写盘/落附件都是写路径，信号中止后不得再产生新写入
+      if (signal.aborted)
+        return
+
+      // 5. 回填（等线即时子集）+ 落附件（同名覆盖，行已存在则复用）
+      this.emitProgress(job, 'fill', 0, 0)
+      const usedChars = new Set<string>()
+      for (const b of translatable) {
+        if (b.zh) {
+          for (const ch of b.zh) usedChars.add(ch)
+        }
+      }
+      const bytes = await buildTranslatedPdf(readFileSync(pdfPath), pages, usedChars)
+      if (signal.aborted)
+        return
+      writeFileSync(join(resolveFolder(core, job.paperId), job.zhName), bytes)
+      const existing = attachmentsRepo.getAttachmentByItem(core.handle, job.paperId, job.zhName)
+      if (!existing)
+        attachmentsRepo.insertAttachment(core.handle, job.paperId, 'pdf', job.zhName)
+      trLog.info(`translate done ${job.paperId} :: ${job.zhName}`)
+      emit('translate-done', {
+        paperId: job.paperId,
+        attachmentId: job.attachmentId,
+        fileName: job.zhName,
+        // 页级失败随完成事件透出（整页保原文是既定降级，但调用方须能感知失败数）
+        failedPages,
+      })
+    }
+    finally {
+      this.detectWaiters.delete(detectRowId)
+      this.running.delete(job.attachmentId)
+    }
+  }
+
+  /**
+   * @description 广播翻译进度事件（translate-progress：stage + current/total）。
+   */
+  private emitProgress(job: RunningJob, stage: TranslateStage, current: number, total: number): void {
+    this.deps.emit('translate-progress', {
+      paperId: job.paperId,
+      attachmentId: job.attachmentId,
+      fileName: job.fileName,
+      stage,
+      current,
+      total,
+    } satisfies TranslateProgress)
+  }
+}

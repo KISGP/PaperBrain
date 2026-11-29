@@ -1,0 +1,660 @@
+import type { ExtractModelId } from '@shared/extractModels'
+import type {
+  R2ConnectionInput,
+  R2TargetSummary,
+  S3ConnectionInput,
+  S3TargetSummary,
+  SyncConfiguration,
+  SyncConflictResolution,
+  SyncHistoryEntry,
+  SyncMode,
+  SyncRunResult,
+  WebDavConnectionInput,
+} from '@shared/sync'
+import type { AnnotationCardOrder, AttachmentRevealTarget } from '@shared/types'
+import type { ZoteroSelection } from '@shared/zotero'
+import {
+  normalizeSchemePair,
+  normalizeThemeSchemeRef,
+  schemeCssVars,
+} from '@shared/lib/themeSchemes'
+// preload：contextBridge 暴露完整 window.api（渲染层唯一后端入口）。
+// 方法与 src/main/app/ipc.ts 的命令总表一一对应（invoke 命令名 = 域 commands 键）；
+// 类型契约见 src/shared/api.d.ts ——三处新增/改名须同步。
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+
+// 主题与配色方案开机同步：渲染层脚本执行前写入 html data-theme 与方案 CSS 变量，首帧即目标配色
+// （异步读设置会在首帧闪默认色）。主进程已按 system 档解析成 light/dark。
+// sandbox:false 下 preload 可触 DOM，但本包 tsconfig 无 DOM lib，经 globalThis 显式收窄。
+try {
+  const boot = ipcRenderer.sendSync('theme_boot') as unknown
+  const doc = (
+    globalThis as {
+      document?: {
+        documentElement: {
+          dataset: Record<string, string>
+          style: { setProperty: (name: string, value: string) => void }
+        }
+      }
+    }
+  ).document
+  if (doc && boot && typeof boot === 'object') {
+    const payload = boot as { theme?: unknown, scheme?: unknown, pair?: unknown }
+    const mode = payload.theme === 'dark'
+      ? 'dark'
+      : 'light'
+    doc.documentElement.dataset.theme = mode
+    const vars = schemeCssVars(
+      normalizeThemeSchemeRef(payload.scheme),
+      normalizeSchemePair(payload.pair),
+      mode,
+    )
+    for (const [name, value] of Object.entries(vars)) {
+      doc.documentElement.style.setProperty(name, value)
+    }
+  }
+}
+catch {
+  /* 主进程未就绪等异常保持浅色与默认方案 */
+}
+
+/**
+ * @description 调用主进程命令（命令名 = 域 commands 键）。
+ * @param cmd 命令名。
+ * @param args 参数包（缺省空包）。
+ * @returns 主进程返回值。
+ * @remarks 主进程错误契约 { invokeError } 在此转换为 reject——错误必须可见，静默对象会污染返回值类型。
+ */
+async function invoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
+  const out = (await ipcRenderer.invoke('invoke', cmd, args ?? {})) as unknown
+  if (out && typeof out === 'object' && 'invokeError' in (out as Record<string, unknown>)) {
+    throw new Error(String((out as Record<string, unknown>).invokeError))
+  }
+  return out
+}
+
+/**
+ * @description 二进制命令调用：主进程返回的 Buffer（structured clone 为 Uint8Array）还原为 ArrayBuffer。
+ */
+async function invokeBinary(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
+  const out = (await invoke(cmd, args))
+  if (out instanceof ArrayBuffer)
+    return out
+  if (out instanceof Uint8Array)
+    return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength)
+  return out
+}
+
+/**
+ * @description 事件订阅回调：主进程事件信封的载荷原样透传。
+ */
+type EventCallback = (e: { payload: unknown }) => void
+
+/**
+ * @description 事件通道订阅表：事件名 → 订阅记录。
+ * @remarks 同一回调重复订阅保留多条记录，与逐监听器注册语义一致。
+ */
+const eventSubs = new Map<string, Set<{ cb: EventCallback }>>()
+
+// 事件通道只保留一个监听器，业务订阅按事件名在表内分发；派发前快照，订阅增删不影响本轮。
+ipcRenderer.on('event', (_e: unknown, m: unknown) => {
+  const env = m as { event?: unknown, payload?: unknown } | null
+  if (!env || typeof env.event !== 'string')
+    return
+  const set = eventSubs.get(env.event)
+  if (!set || set.size === 0)
+    return
+  for (const entry of [...set]) entry.cb({ payload: env.payload })
+})
+
+const api = {
+  /* Zotero */
+  /**
+   * @description 选择 Zotero 数据目录。
+   * @returns 是否取消及选择的目录。
+   */
+  zoteroPickDirectory: () => invoke('zotero_pick_directory'),
+  /**
+   * @description 查询包含数据库的标准 Zotero 数据目录。
+   */
+  zoteroDefaultDirectory: () => invoke('zotero_default_directory'),
+  /**
+   * @description 只读扫描 Zotero 数据目录。
+   * @param directory Zotero 数据目录。
+   * @returns 扫描令牌及文献、附件摘要。
+   */
+  zoteroScan: (directory: string) => invoke('zotero_scan', { directory }),
+  /**
+   * @description 导入已扫描的 Zotero 文献与选中附件。
+   * @param scanId 扫描令牌。
+   * @param selections 论文与附件选择及重复字段来源。
+   * @returns 导入汇总。
+   */
+  zoteroImport: (scanId: string, selections: Array<ZoteroSelection>) =>
+    invoke('zotero_import', { scanId, selections }),
+  /**
+   * @description 启用或停用 Zotero Connector 服务。
+   * @param enabled 是否启用。
+   * @returns 当前开关、监听状态及可能的绑定错误。
+   */
+  connectorSetEnabled: (enabled: boolean) => invoke('connector_set_enabled', { enabled }),
+  /**
+   * @description 抓取网页入库题录。
+   * @param input 论文网页链接或 DOI。
+   */
+  fetchWebMetadata: (input: string) => invoke('fetch_web_metadata', { input }),
+  /* 论文与图谱 */
+  dictLoad: () => invoke('dict_load'),
+  graphLoad: () => invoke('graph_load'),
+  papersQuery: (query: unknown) =>
+    invoke('papers_query', { ...(query as Record<string, unknown>) }),
+  papersLocate: (query: unknown) =>
+    invoke('papers_locate', { ...(query as Record<string, unknown>) }),
+  paperGet: (id: string) => invoke('paper_get', { id }),
+  addPaper: (payload: Record<string, unknown>) => invoke('add_paper', { payload }),
+  downloadPdf: (id: string) => invoke('download_pdf', { id }),
+  downloadPdfFromUrl: (id: string, url: string) => invoke('download_pdf_from_url', { id, url }),
+  cancelDownload: (id: string) => invoke('cancel_download', { id }),
+  updatePaper: (id: string, patch: unknown) => invoke('update_paper', { id, patch }),
+  deletePaper: (id: string) => invoke('delete_paper', { id }),
+  bulkDelete: (spec: unknown) => invoke('bulk_delete', { spec }),
+  bulkAddGroup: (groupId: string, spec: unknown) => invoke('bulk_add_group', { groupId, spec }),
+  bulkAddTag: (tagId: string, spec: unknown) => invoke('bulk_add_tag', { tagId, spec }),
+  recomputeGraph: (opts: unknown) => invoke('recompute_graph', { opts }),
+  /** 取论文 BibTeX：库内已有直接返回，否则按 arXiv ID/DOI 联网获取并落库 */
+  fetchPaperBibtex: (id: string) => invoke('fetch_paper_bibtex', { id }),
+
+  /* 附件 */
+  listAttachments: (id: string) => invoke('list_attachments', { id }),
+  openAttachment: (id: string, name: string) => invoke('open_attachment', { id, name }),
+  attachFile: (id: string, srcPaths: string[]) => invoke('attach_file', { id, srcPaths }),
+  renameAttachment: (id: string, oldName: string, newName: string) =>
+    invoke('rename_attachment', { id, oldName, newName }),
+  /**
+   * @description 把附件移动到该论文的子文件夹。
+   * @param id 论文 id。
+   * @param oldName 附件根目录内的相对路径。
+   * @param folderName 目标子文件夹相对路径，空串表示附件根目录。
+   */
+  moveAttachment: (id: string, oldName: string, folderName: string) =>
+    invoke('move_attachment', { id, oldName, folderName }),
+  renameAttachmentFolder: (id: string, folderName: string, newName: string) =>
+    invoke('rename_attachment_folder', { id, folderName, newName }),
+  /**
+   * @description 将附件子文件夹递归移入系统回收站。
+   * @param id 论文 id。
+   * @param folderName 附件夹内的目录相对路径。
+   * @returns 成功结果；阅读中的附件、路径或回收站操作失败时返回 error。
+   */
+  deleteAttachmentFolder: (id: string, folderName: string) =>
+    invoke('delete_attachment_folder', { id, folderName }),
+  deleteAttachment: (id: string, name: string) => invoke('delete_attachment', { id, name }),
+  setMainAttachment: (id: string, attachmentId: string) =>
+    invoke('set_main_attachment', { id, attachmentId }),
+  /**
+   * @description 在系统资源管理器中显示附件文件或目录。
+   * @param id 论文 id。
+   * @param name 附件相对路径；目录目标为空串时表示该论文附件目录。
+   * @param target 定位对象类型，缺省为文件。
+   * @returns 成功结果；路径无效或目标不存在时返回 error。
+   */
+  revealAttachment: (id: string, name: string, target: AttachmentRevealTarget = 'file') =>
+    invoke('reveal_attachment', { id, name, target }),
+  readPdf: (id: string, name: string) => invokeBinary('read_pdf', { id, name }),
+  latexPickDirectory: () => invoke('latex_pick_directory'),
+  latexEngineStatus: () => invoke('latex_engine_status'),
+  latexEngineInstall: () => invoke('latex_engine_install'),
+  latexEngineCancel: () => invoke('latex_engine_cancel'),
+  latexProjectCreate: (paperId: string) => invoke('latex_project_create', { paperId }),
+  latexWorkspaceFiles: (paperId: string, workspaceRoot: string) =>
+    invoke('latex_workspace_files', { paperId, workspaceRoot }),
+  latexWorkspaceCreate: (
+    paperId: string,
+    workspaceRoot: string,
+    targetDirectory: string,
+    kind: 'file' | 'directory',
+    name: string,
+  ) => invoke('latex_workspace_create', {
+    paperId,
+    workspaceRoot,
+    targetDirectory,
+    kind,
+    name,
+  }),
+  latexWorkspaceRename: (paperId: string, workspaceRoot: string, entryPath: string, newName: string) =>
+    invoke('latex_workspace_rename', {
+      paperId,
+      workspaceRoot,
+      entryPath,
+      newName,
+    }),
+  latexWorkspaceCopy: (paperId: string, workspaceRoot: string, sourcePath: string, targetDirectory: string) =>
+    invoke('latex_workspace_copy', {
+      paperId,
+      workspaceRoot,
+      sourcePath,
+      targetDirectory,
+    }),
+  /**
+   * @description 将 LaTeX 工作区条目移动到另一个目录。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param sourcePath 工作区内的源文件或文件夹相对路径。
+   * @param targetDirectory 目标目录，空串表示工作区根目录。
+   */
+  latexWorkspaceMove: (paperId: string, workspaceRoot: string, sourcePath: string, targetDirectory: string) =>
+    invoke('latex_workspace_move', {
+      paperId,
+      workspaceRoot,
+      sourcePath,
+      targetDirectory,
+    }),
+  /**
+   * @description 将系统文件管理器拖入的文件和文件夹复制到 LaTeX 工作区。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param targetDirectory 目标目录，空串表示工作区根目录。
+   * @param entries 拖入的文件和目录清单。
+   * @param resolution 已确认时应用于本次全部冲突的处理方式。
+   * @returns 导入结果及可能需要确认的目标文件冲突。
+   */
+  latexWorkspaceImport: (
+    paperId: string,
+    workspaceRoot: string,
+    targetDirectory: string,
+    entries: import('@shared/types').LatexImportEntry[],
+    resolution?: import('@shared/types').LatexImportResolution,
+  ) => invoke('latex_workspace_import', {
+    paperId,
+    workspaceRoot,
+    targetDirectory,
+    entries,
+    resolution,
+  }) as Promise<import('@shared/types').LatexImportResult>,
+  latexWorkspaceDelete: (paperId: string, workspaceRoot: string, entryPath: string) =>
+    invoke('latex_workspace_delete', { paperId, workspaceRoot, entryPath }),
+  latexSourceRead: (paperId: string, workspaceRoot: string, fileName: string) =>
+    invoke('latex_source_read', { paperId, workspaceRoot, fileName }),
+  latexWorkspaceAssetRead: (paperId: string, workspaceRoot: string, fileName: string) =>
+    invokeBinary('latex_workspace_asset_read', { paperId, workspaceRoot, fileName }) as Promise<ArrayBuffer>,
+  latexSourceSave: (paperId: string, workspaceRoot: string, fileName: string, content: string) =>
+    invoke('latex_source_save', {
+      paperId,
+      workspaceRoot,
+      fileName,
+      content,
+    }),
+  latexCompile: (paperId: string, workspaceRoot: string, entryFile: string, skipImages: boolean) =>
+    invoke('latex_compile', {
+      paperId,
+      workspaceRoot,
+      entryFile,
+      skipImages,
+    }),
+  latexCompileCancel: (paperId: string, workspaceRoot: string) =>
+    invoke('latex_compile_cancel', { paperId, workspaceRoot }),
+  latexPreviewRead: (paperId: string, workspaceRoot: string, entryFile: string) =>
+    invokeBinary('latex_preview_read', { paperId, workspaceRoot, entryFile }),
+  latexPreviewSave: (paperId: string, workspaceRoot: string, entryFile: string) =>
+    invoke('latex_preview_save', { paperId, workspaceRoot, entryFile }),
+  exportPdfToMarkdown: (paperId: string, attachmentId: string) =>
+    invoke('export_pdf_markdown', { paperId, attachmentId }),
+  getAttachmentOutline: (paperId: string, fileName: string) =>
+    invoke('attachment_outline_get', { paperId, fileName }),
+  extractOutline: (paperId: string, fileName: string) =>
+    invoke('extract_outline', { paperId, fileName }),
+  readText: (id: string, name: string) => invoke('read_text', { id, name }),
+  writeText: (id: string, name: string, content: string) =>
+    invoke('write_text', { id, name, content }),
+  createNote: (id: string) => invoke('create_note', { id }),
+  createCanvas: (id: string) => invoke('create_canvas', { id }),
+  canvasRenderResolve: (args: { callId: string, ok: boolean, image?: { data: string, mimeType: string }, reason?: string }) =>
+    invoke('canvas_render_resolve', args),
+
+  /* 标注 */
+  listAnnotations: (paperId: string, fileName: string) =>
+    invoke('list_annotations', { paperId, fileName }),
+  addAnnotation: (payload: Record<string, unknown>) => invoke('add_annotation', { payload }),
+  updateAnnotation: (id: string, patch: unknown) => invoke('update_annotation', { id, patch }),
+  deleteAnnotation: (id: string) => invoke('delete_annotation', { id }),
+  /**
+   * @description 读取指定附件的各页手动批注卡片顺序。
+   */
+  listAnnotationCardLayouts: (paperId: string, fileName: string) =>
+    invoke('list_annotation_card_layouts', { paperId, fileName }),
+  /**
+   * @description 提交整页卡片顺序，附带读到的排布以检测并发修改。
+   */
+  saveAnnotationCardLayout: (
+    paperId: string,
+    fileName: string,
+    page: number,
+    expected: AnnotationCardOrder | null,
+    order: AnnotationCardOrder | null,
+  ) => invoke('save_annotation_card_layout', {
+    paperId,
+    fileName,
+    page,
+    expected,
+    order,
+  }),
+
+  /* 阅读进度 */
+  reportReading: (paperId: string, delta: unknown) => invoke('report_reading', { paperId, delta }),
+  resetReadingProgress: (paperId: string) => invoke('reset_reading_progress', { paperId }),
+
+  /* ACP agent（面板/独立聊天窗/全局聊天页共用） */
+  agentList: (deep?: boolean, refresh?: boolean) => invoke('agent_list', { deep, refresh }),
+  agentTest: (agentId: string) => invoke('agent_test', { agentId }),
+  agentPickEngineDir: () => invoke('agent_pick_engine_dir'),
+  agentVerifyEngineDir: (dir: string, agentId: string) => invoke('agent_verify_engine_dir', { dir, agentId }),
+  agentSetConfigOption: (sessionId: string, configId: string, value: string | boolean) =>
+    invoke('agent_set_config_option', { sessionId, configId, value }),
+  agentSetMode: (sessionId: string, modeId: string) => invoke('agent_set_mode', { sessionId, modeId }),
+  agentPermissionResolve: (requestId: string, optionId: string | null) =>
+    invoke('agent_permission_resolve', { requestId, optionId }),
+  agentPrompt: (sessionId: string, parts: Array<Record<string, unknown>>) =>
+    invoke('agent_prompt', { sessionId, parts }),
+  agentCancel: (sessionId: string) => invoke('agent_cancel', { sessionId }),
+  agentAnnotateResolve: (args: { callId: string, ok: boolean, annotationId?: string, reason?: string }) =>
+    invoke('agent_annotate_resolve', args),
+
+  /* agent 独立聊天窗 */
+  agentChatUndock: (args: { docKey: string, title: string, snapshot: unknown }) =>
+    invoke('agent_chat_undock', args),
+  agentChatDock: (docKey: string) => invoke('agent_chat_dock', { docKey }),
+  agentChatReturn: (args: { docKey: string, snapshot: unknown }) =>
+    invoke('agent_chat_return', args),
+  agentChatState: (docKey: string) => invoke('agent_chat_state', { docKey }),
+  agentChatSnapshotGet: (docKey: string) => invoke('agent_chat_snapshot_get', { docKey }),
+  /* 「添加到聊天」op 路由：undocked 转发独立窗（routed=true），否则生产端本地应用 */
+  chatAttachRoute: (args: { docKey: string, op: unknown }) =>
+    invoke('chat_attach_route', args),
+
+  /* 聊天会话（chats.sqlite 持久化；全局页与阅读窗面板共用；流式复用 agent-update 事件与 agent_prompt/agent_cancel） */
+  chatSessionCreate: (agentId: string, paperId?: string, fileName?: string) =>
+    invoke('chat_session_create', { agentId, paperId, fileName }),
+  chatSessionList: () => invoke('chat_session_list'),
+  chatSessionRename: (id: string, title: string) => invoke('chat_session_rename', { id, title }),
+  chatSessionSetAgent: (id: string, agentId: string) => invoke('chat_session_set_agent', { id, agentId }),
+  chatSessionDelete: (id: string) => invoke('chat_session_delete', { id }),
+  chatMessagesList: (sessionId: string) => invoke('chat_messages_list', { sessionId }),
+  chatMessagesSave: (sessionId: string, messages: unknown[]) =>
+    invoke('chat_messages_save', { sessionId, messages }),
+  agentChatOpen: (agentId: string, chatId: string, pages?: string[]) =>
+    invoke('agent_chat_open', { agentId, chatId, pages }),
+  agentChatClose: (chatId: string) => invoke('agent_chat_close', { chatId }),
+
+  /* RSS 订阅 */
+  rssListFeeds: () => invoke('rss_list_feeds'),
+  rssAddFeed: (url: string, title?: string) => invoke('rss_add_feed', { url, title }),
+  rssUpdateFeed: (id: string, patch: { enabled?: boolean, title?: string, url?: string }) =>
+    invoke('rss_update_feed', { id, patch }),
+  rssDeleteFeed: (id: string) => invoke('rss_delete_feed', { id }),
+  rssRefreshFeed: (id: string) => invoke('rss_refresh_feed', { id }),
+  rssRefreshAll: () => invoke('rss_refresh_all'),
+  rssListItems: (feedId?: string | null, opts?: { offset?: number, limit?: number, unreadOnly?: boolean }) =>
+    invoke('rss_list_items', {
+      feedId,
+      ...(opts ?? {}),
+    }),
+  rssMarkRead: (id: string) => invoke('rss_mark_read', { id }),
+  rssMarkAllRead: (feedId?: string | null) => invoke('rss_mark_all_read', { feedId }),
+  rssImportItem: (id: string) => invoke('rss_import_item', { id }),
+  rssTranslateItem: (id: string) => invoke('rss_translate_item', { id }),
+
+  /* 设置 */
+  getConfig: () => invoke('config_get'),
+  saveConfig: (s: unknown) => invoke('config_save', { settings: s }),
+
+  /* 同步 */
+  /**
+   * @description 查询当前同步目标设置，返回用于预填密码框的已保存密码。
+   * @returns 当前同步目标、启用状态和自动同步状态。
+   */
+  syncGetConfiguration: () => invoke('sync_get_configuration'),
+  /**
+   * @description 查询本机保存的最近 50 次同步历史。
+   * @returns 按完成时间从新到旧排列的同步记录。
+   */
+  syncGetHistory: () => invoke('sync_get_history') as Promise<SyncHistoryEntry[]>,
+  /**
+   * @description 检查 WebDAV 服务器和目标目录可访问后保存同步目标并返回其密码。
+   * @param connection WebDAV 地址、目录与凭据。
+   */
+  syncConfigureWebDav: (connection: WebDavConnectionInput) =>
+    invoke('sync_configure_webdav', { connection }),
+  /**
+   * @description 检查 S3 桶可访问后保存同步目标。
+   * @param connection S3 区域、桶、前缀和凭据。
+   * @returns 已保存的 S3 目标摘要。
+   */
+  syncConfigureS3: (connection: S3ConnectionInput) =>
+    invoke('sync_configure_s3', { connection }) as Promise<S3TargetSummary>,
+  /**
+   * @description 检查 R2 桶可访问后保存同步目标。
+   * @param connection R2 账号或端点、桶、前缀和凭据。
+   * @returns 已保存的 R2 目标摘要。
+   */
+  syncConfigureR2: (connection: R2ConnectionInput) =>
+    invoke('sync_configure_r2', { connection }) as Promise<R2TargetSummary>,
+  /**
+   * @description 开启或关闭本机自备存储同步并返回更新后的设置。
+   * @param enabled 是否启用同步。
+   * @returns 更新后的同步设置。
+   */
+  syncSetEnabled: (enabled: boolean) =>
+    invoke('sync_set_enabled', { enabled }) as Promise<SyncConfiguration>,
+  /**
+   * @description 手动执行一轮按本机方向配置的自备存储同步。
+   * @returns 本轮传输摘要和待处理冲突数。
+   */
+  syncRun: () => invoke('sync_run') as Promise<SyncRunResult>,
+  /**
+   * @description 保存本机的自备存储同步方向。
+   * @param mode 双向、只推送或只拉取模式。
+   * @returns 更新后的同步设置。
+   */
+  syncSetMode: (mode: SyncMode) =>
+    invoke('sync_set_mode', { mode }) as Promise<SyncConfiguration>,
+  /**
+   * @description 保存自动同步间隔并返回当前同步设置。
+   * @param intervalMinutes 自动同步间隔，单位为分钟。
+   * @returns 更新后的同步设置。
+   */
+  syncSetInterval: (intervalMinutes: number) =>
+    invoke('sync_set_interval', { intervalMinutes }) as Promise<SyncConfiguration>,
+  /**
+   * @description 应用用户选择的同步冲突值并重新同步。
+   * @param resolutions 用户提交的冲突裁决。
+   * @returns 裁决后同步的传输摘要。
+   */
+  syncResolveConflicts: (resolutions: SyncConflictResolution[]) =>
+    invoke('sync_resolve_conflicts', { resolutions }) as Promise<SyncRunResult>,
+
+  /* 存储位置 */
+  storageGet: () => invoke('storage_get'),
+  storageOpen: () => invoke('storage_open'),
+  storagePickDir: () => invoke('storage_pick_dir'),
+  storageProbe: (target: string) => invoke('storage_probe', { target }),
+  storageMigrate: (target: string) => invoke('storage_migrate', { target }),
+  storageMigrateCancel: () => invoke('storage_migrate_cancel'),
+  welcomeGet: () => invoke('welcome_get'),
+  welcomeInspectDir: (path: string) => invoke('welcome_inspect_dir', { path }),
+  welcomePickDir: () => invoke('welcome_pick_dir'),
+  welcomeUseDir: (path: string, createConfirmed?: boolean) =>
+    invoke('welcome_use_dir', { path, createConfirmed }),
+  welcomeReveal: (path: string) => invoke('welcome_reveal', { path }),
+
+  /* 搜索 */
+  searchPapers: (query: string, source: string, cursor: string | null, limit: number, filters?: unknown) =>
+    invoke('search_papers', {
+      query,
+      source,
+      cursor,
+      limit,
+      filters,
+    }),
+  /**
+   * @description 检索本机论文库的全文索引。
+   */
+  searchLibrary: (query: string, cursor: string | null, limit: number) =>
+    invoke('search_library', { query, cursor, limit }),
+  /**
+   * @description 请求刷新本机论文库全文索引。
+   */
+  refreshLibrarySearch: () => invoke('search_library_refresh'),
+  searchCacheCount: () => invoke('search_cache_count'),
+  searchCacheClear: () => invoke('search_cache_clear'),
+
+  /* 摘要检测：统一提取引擎单页版面推理（Add 页预填用） */
+  extractAbstract: (path: string) => invoke('extract_abstract', { path }),
+
+  /* 生成检测标注 PDF（附件右键）：后台生成，完成/失败经 layout-pdf-ready/failed 事件 */
+  generateLayoutPdf: (paperId: string, attachmentId: string) =>
+    invoke('generate_layout_pdf', { paperId, attachmentId }),
+
+  /**
+   * @description 触发 PDF 附件英译中回填；pageRange 可指定页码，空白时翻译整册。
+   * @param attachmentId PDF 附件 id。
+   * @param pageRange 逗号分隔的页码或闭区间；空白表示整册。
+   */
+  translateAttachment: (attachmentId: string, pageRange?: string) =>
+    invoke('translate_attachment', {
+      attachmentId,
+      ...(pageRange === undefined
+        ? {}
+        : { pageRange }),
+    }),
+  cancelTranslation: (attachmentId: string) => invoke('cancel_translation', { attachmentId }),
+  translateTest: (cfg: { baseUrl?: string, key?: string, model?: string }) => invoke('translate_test', cfg ?? {}),
+  translateEngineTest: (engine: string, config: unknown) => invoke('translate_engine_test', { engine, config }),
+  translateSelection: (text: string) => invoke('translate_selection', { text }),
+  translateStats: () => invoke('translate_stats'),
+  translateClearCache: () => invoke('translate_clear_cache'),
+  translateClearGlossary: () => invoke('translate_clear_glossary'),
+
+  /* 提取引擎抢占统计（会话累计；实时增量经 extract-stats 事件） */
+  extractStats: () => invoke('extract_stats'),
+
+  extractModelsStatus: () => invoke('extract_models_status'),
+  extractModelsPickDirectory: () => invoke('extract_models_pick_directory'),
+  extractModelDownload: (id: ExtractModelId) => invoke('extract_model_download', { id }),
+  extractModelCancelDownload: (id: ExtractModelId) => invoke('extract_model_cancel_download', { id }),
+
+  /* 提取记录（设置页：最近任务行） */
+  extractTasks: () => invoke('extract_tasks'),
+
+  /* 引用条目原文（正文引用点气泡） */
+  getReference: (paperId: string, fileName: string, num: string) =>
+    invoke('reference_get', { paperId, fileName, num }),
+
+  /* 词句收藏 */
+  wordbookList: () => invoke('wordbook_list'),
+  wordbookAdd: (text: string, meaning: string) => invoke('wordbook_add', { text, meaning }),
+  wordbookUpdate: (id: string, meaning: string) => invoke('wordbook_update', { id, meaning }),
+  wordbookDelete: (id: string) => invoke('wordbook_delete', { id }),
+
+  /* 代理连通性测试 */
+  proxyTest: (value: string) => invoke('proxy_test', { value }),
+
+  /* 字体 */
+  fonts_list: () => invoke('fonts_list'),
+  fonts_add: () => invoke('fonts_add'),
+  fonts_delete: (id: string) => invoke('fonts_delete', { id }),
+  fonts_read: (id: string) => invokeBinary('fonts_read', { id }),
+
+  /* 标签字典 */
+  addTag: (name: string, parentId?: string | null) => invoke('add_tag', { name, parentId }),
+  reorderTags: (parentId: string | null, ids: string[]) =>
+    invoke('reorder_tags', { parentId, ids }),
+
+  /* 分组（名义集合） */
+  addGroup: (name: string) => invoke('add_group', { name }),
+  renameGroup: (id: string, name: string) => invoke('rename_group', { id, name }),
+  deleteGroup: (id: string) => invoke('delete_group', { id }),
+  addToGroup: (groupId: string, itemIds: string[]) => invoke('add_to_group', { groupId, itemIds }),
+  removeFromGroup: (groupId: string, itemId: string) =>
+    invoke('remove_from_group', { groupId, itemId }),
+  reorderGroups: (ids: string[]) => invoke('reorder_groups', { ids }),
+
+  /* 图表 */
+  listFigures: (paperId: string) => invoke('list_figures', { paperId }),
+  /* 「添加到聊天」区域截图（页码 + pt 矩形现场裁剪）与单页检测框查询（页缓存直查） */
+  chatAttachImage: (paperId: string, fileName: string, page: number, rect: unknown) =>
+    invoke('chat_attach_image', { paperId, fileName, page, rect }),
+  pageRegions: (paperId: string, fileName: string, page: number) =>
+    invoke('page_regions', { paperId, fileName, page }),
+  extractFigures: (paperId: string) => invoke('extract_figures', { paperId }),
+  listFormulas: (paperId: string) => invoke('list_formulas', { paperId }),
+  extractFormulaAt: (
+    paperId: string,
+    fileName: string,
+    page: number,
+    x: number,
+    y: number,
+    pageWidth: number,
+    pageHeight: number,
+  ) => invoke('extract_formula_at', {
+    paperId,
+    fileName,
+    page,
+    x,
+    y,
+    pageWidth,
+    pageHeight,
+  }),
+  extractFormulas: (paperId: string) => invoke('extract_formulas', { paperId }),
+
+  /* 预览子视图 / 阅读窗 / 外链（主进程就地处理） */
+  openPreview: async (url: string, x: number, y: number, w: number, h: number) => {
+    await invoke('open_preview', { url, x, y, w, h })
+  },
+  resizePreview: (x: number, y: number, w: number, h: number) =>
+    invoke('resize_preview', { x, y, w, h }),
+  closePreview: () => invoke('close_preview'),
+  /**
+   * @description 打开阅读标签，可选指定 PDF 页码。
+   */
+  openReader: (paperId?: string, fileName?: string, page?: number) =>
+    invoke('open_reader', { paperId, fileName, page }),
+  openExternal: (url: string) => invoke('open_external', { url }),
+  openLogs: () => invoke('open_logs'),
+
+  /* 窗口控制 */
+  winMinimize: () => ipcRenderer.send('win', 'minimize'),
+  winMaximize: () => ipcRenderer.send('win', 'toggleMaximize'),
+  winClose: () => ipcRenderer.send('win', 'close'),
+  onMaximized: (cb: (max: boolean) => void) => {
+    const h = (_e: unknown, v: unknown) => cb(!!v)
+    ipcRenderer.on('maximized', h)
+    void ipcRenderer.invoke('isMaximized').then(v => cb(!!v))
+    return () => ipcRenderer.removeListener('maximized', h)
+  },
+
+  /* 事件：订阅（返回退订函数）与广播 */
+  on: (event: string, cb: EventCallback) => {
+    const subs = eventSubs.get(event) ?? new Set<{ cb: EventCallback }>()
+    eventSubs.set(event, subs)
+    const entry = { cb }
+    subs.add(entry)
+    return () => {
+      subs.delete(entry)
+      if (subs.size === 0)
+        eventSubs.delete(event)
+    }
+  },
+  emit: (event: string, payload?: unknown) => ipcRenderer.send('emit', event, payload),
+
+  /* 拖拽路径 */
+  pathForFile: (file: File): string => {
+    try {
+      return webUtils.getPathForFile(file)
+    }
+    catch {
+      return ''
+    }
+  },
+}
+
+contextBridge.exposeInMainWorld('api', api)

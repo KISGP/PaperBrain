@@ -1,0 +1,40 @@
+import { isCanvasAttachment, isNoteAttachment } from '@shared/lib/attachmentKinds'
+import { lazy, Suspense } from 'react'
+import ErrorBoundary from '@/components/widget/ErrorBoundary'
+import { docInfoOf } from '@/features/pdf'
+import ReaderExcalidraw from './ReaderExcalidraw'
+import ReaderMarkdown from './ReaderMarkdown'
+import ReaderPdf from './ReaderPdf'
+
+const LatexWorkspace = lazy(() => import('@/features/latex/components/LatexWorkspace'))
+/**
+ * @description 阅读窗入口：按 doc 参数的文件扩展名分流——Markdown 笔记 / excalidraw 画布走整页编辑，其余为 PDF 阅读。
+ */
+export default function ReaderApp() {
+  const docInfo = docInfoOf()
+  const params = new URLSearchParams(window.location.search)
+  if (params.has('latexWorkspace')) {
+    const workspaceRoot = params.get('latexWorkspace') ?? ''
+    const activeFile = workspaceRoot
+      ? docInfo.fileName.slice(workspaceRoot.length + 1)
+      : docInfo.fileName
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">正在加载 LaTeX 编辑器…</div>}>
+          <LatexWorkspace
+            paperId={docInfo.paperId}
+            workspaceRoot={workspaceRoot}
+            initialFile={activeFile}
+          />
+        </Suspense>
+      </ErrorBoundary>
+    )
+  }
+  if (isNoteAttachment(docInfo.fileName)) {
+    return <ReaderMarkdown paperId={docInfo.paperId} fileName={docInfo.fileName} />
+  }
+  if (isCanvasAttachment(docInfo.fileName)) {
+    return <ReaderExcalidraw paperId={docInfo.paperId} fileName={docInfo.fileName} />
+  }
+  return <ReaderPdf />
+}

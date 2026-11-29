@@ -1,0 +1,42 @@
+# IPC 契约（唯一通道）
+
+> 返回 [development-guide.md](./development-guide.md)（技术栈 / 目录树 / 渲染层约定）。
+
+`renderer → window.api.*（preload 方法表）→ ipcRenderer.invoke("invoke", cmd, args) → src/main/app/ipc.ts 命令总表 → 各域 commands.ts`
+
+搜索预览的 `open_preview` 等待 `WebContentsView` 完成网页导航后返回；导航失败以 invoke reject 传回渲染层，供预览面板显示错误并重试。
+
+同步进度事件：`sync-progress` 广播当前阶段、项目计数、项目名称和本轮收发字节；设置页通过 `syncGetConfiguration()` 读取当前快照，通过独立的 `syncGetHistory()` 查询本机最近 50 次同步记录，并可通过 `syncSetEnabled()` 开启或关闭本机同步、通过 `syncSetMode()` 保存本机同步方向。
+
+**新增/改名命令四处同步**：
+
+1. `src/main/app/ipc.ts` 命令总表（handler 实现在所属域 `commands.ts`）
+2. `src/preload/index.ts` 方法表
+3. `src/shared/api.d.ts` 类型
+4. renderer 调用方
+
+`reveal_attachment` 可定位附件文件或目录，目录的空相对路径表示论文附件目录；阅读标签右键菜单经 `tab-reveal-request` 事件请求壳渲染层调用该命令，载荷为 `{ paperId, name, target }`。
+
+Zotero 域统一注册 `zotero_default_directory`（查询标准本地目录）、`zotero_pick_directory`（选择本地数据目录）、`zotero_scan`（只读扫描并生成导入令牌）、`zotero_import`（按选择写入论文与附件）、`connector_set_enabled`（切换服务）以及 `fetch_web_metadata`（获取网页题录）。跨进程类型位于 `src/shared/zotero.ts`。
+
+附件命令由 `src/main/domains/attachments/commands.ts` 注册：`attach_file`、`list_attachments`、`read_pdf`、`read_text`、`write_text`、`create_note`、`create_canvas`、`open_attachment`、`rename_attachment`、`move_attachment`、`rename_attachment_folder`、`delete_attachment_folder`、`delete_attachment`、`reveal_attachment`、`set_main_attachment`；下载命令由 `src/main/domains/download/commands.ts` 注册：`download_pdf`、`download_pdf_from_url`、`cancel_download`。
+
+PDF 翻译命令 `translate_attachment` 接收附件 id 和可选页码范围（如 `1-3,5`）；范围为空时翻译整册，未选页面在完整译文 PDF 中保持原样。
+
+批注卡片排布由 `list_annotation_card_layouts` 按 PDF 附件读取。`save_annotation_card_layout` 原子提交一页的两栏 ID 顺序，请求携带读取时的排布用于并发检查，提交 `null` 时恢复自动排布。保存后通过 `annotation-card-layout-changed` 通知阅读窗重读，载荷为 `{ paperId, fileName }`；同步结束时阅读窗也重新读取批注和卡片排布。
+
+提取模型命令包含 `extract_models_status`、`extract_models_pick_directory`、`extract_model_download` 和 `extract_model_cancel_download`。下载和取消按 `layout` 或 `formula` 指定模型，`extract-model-download` 按组广播下载进度及结束状态。
+
+引导命令由 `src/main/app/welcome.ts` 实现：`welcome_get`（读取首次设置或启动恢复状态）、`welcome_inspect_dir`（只读检查候选存储目录）、`welcome_pick_dir`（系统目录选择器）、`welcome_use_dir`（校验并保存存储位置，就绪时主进程就地启动后端并返回 starting）、`welcome_reveal`（在文件管理器中定位配置或数据库文件）。存储未就绪或后端启动失败时，主窗带 `?boot=welcome` 查询参数加载，渲染层根部据此挂引导向导，完成后就地切回主界面。设置页通用分类的「打开引导」以弹窗复用同一向导换库：`welcome_use_dir` 在后端已装配时只写配置并由主进程延时自动重启（数据不复制，原库保留原位），返回 starting 由弹窗展示重启态。向导为三步（选择 → 存储目录 → 外观）：选库成功后进入外观步骤，主题/配色/字号选卡即写库内设置并实时预览，完成才进主界面；设置页入口可「保持当前库」跳过换库直达外观步骤。
+
+主进程错误契约：`{ invokeError: message }`（preload shim 转 reject）。通道：`invoke` / `emit` / `win` / `isMaximized`（无应用前缀）。`saveConfig` 为 patch 合并语义（渲染层只传变更键，主进程合并写，双窗并发互不覆盖）。提取工作进程与主进程之间用 UtilityProcess 的 `postMessage` 直连（`{type:"run",taskId,...}` 下发、`{taskId,type:...}` 回报），不经 IPC 广播。右键菜单：应用自有窗口用 renderer 全局自定义菜单（`@/lib/appContextMenu`，各入口 `installAppContextMenu()`，领域菜单以 preventDefault 优先，工具经 `registerContextMenuItems` 追加项）；阅读窗标签右键菜单使用主进程原生菜单，避免被 PDF `WebContentsView` 遮挡；仅预览子视图（外部网页无 preload）保留 electron-context-menu 原生菜单。
+
+事件（主进程 → 渲染层广播）：`event` 信封包裹 `{ event, payload }`；渲染层经 `@/lib/ipc` 的 `listen()/emit()`。事件名：`pdf-download-*`、`attach-copy-*`、`attachments-changed`（附件目录变化后按论文刷新附件清单）、`zotero-import-progress`（Zotero 导入进度）、`sync-progress`（当前同步阶段和逐项传输进度）、`layout-pdf-ready/failed`（版面 PDF 生成终态）、`latex-compile-output`（LaTeX 编译日志与终态）、`chat-attach-deliver`（「添加到聊天」投递到独立聊天窗）、`chat-attach-ready`（聊天窗监听就绪，主进程补发暂存投递）、`agent-permission-request/resolved`（ACP 权限请求与结算）、`figures-progress/extracted/failed/idle`、`figures-removed`、`formulas-progress/extracted/failed/idle`、`outline-extract-progress`（PDF 大纲逐页检测进度）、`extract-stats`（提取抢占统计增量）、`storage-migration-progress`（存储迁移进度：copy/verify/done）、`server-changed`（库级字典变更：标签/分组/venues，触发字典重取与论文窗口重置）、`rss-updated`（订阅源拉取完成，feedId=null 表示全部源汇总）、`rss-import-progress`（订阅源导入/刷新进度，200ms 合并）、`reading-progress-changed`（阅读进度增量）、`translate-progress/done/failed/cancelled`（翻译管线）、`pdf-theme-changed`（PDF 页面主题跨窗）、`agent-update`（ACP 流式过程）、`agent-annotate-request/update`（agent 批注执行请求/笔记更新）、`agent-chat-snapshot/dock-request/return`（聊天窗快照迁移）、`agent-presets-changed`、`canvas-changed`（画布文件已写回）、`canvas-render-request`（画布截图往返）、`ui-font-changed`、`ui-font-size-changed`、`ann-colors-changed`、`theme-changed`、`theme-scheme-changed`（配色方案跨窗，载荷 `{ scheme, pair }`）、`maximized`；阅读窗壳相关：`tabs-changed`、`tab-attach-preview`、`tab-drag-finish`、`split-changed`（分屏状态），壳 → 主进程手势事件 `tab-focus/close/reorder`、`tab-split-enter/exit/swap/focus/ratio/close/picker`、`tab-context-menu`（标签右键菜单请求，载荷 `{ tabId, selectionText, screenX, screenY }`）、`tab-drag-start/move/end`、`shell-ready`（emit 通道，app/events 拦截）、`open-settings`（emit 通道，阅读窗请求打开主窗设置，主进程聚焦主窗后定向转发，载荷 `{ section }`）、`theme-changed`（emit 通道，app/events 拦截并同步原生窗口底色）、`theme-scheme-changed`（emit 通道，载荷携带新引用与自定义配对，app/events 拦截并同步原生窗口底色）、`theme_boot`（preload 开机 sendSync，返回已解析主题与配色方案 `{ theme, scheme, pair }`）。
+
+LaTeX 工作区关闭确认先通过 `latex-workspace-ready` 标记关闭监听器就绪，再使用定向 `latex-close-request`（含请求 id）和 `latex-close-response` 事件；保存或丢弃后允许关闭，取消则中止标签、窗口或应用退出。
+
+本地文库全文检索由 `src/main/domains/search-local/commands.ts` 注册，执行体是独立检索 worker 进程（主进程侧 `client.ts` 为 RPC 门面）。`search_library` 查询本地 FTS 索引，`search_library_refresh` 请求后台刷新（强制重扫并重置失败门）。`searchLibrary(query, cursor, limit)` 返回论文分组结果、命中摘录与索引进度，`library-search-index-progress` 广播后台扫描进度。`open_reader` 可选接受 PDF `page` 参数。阅读器通过 `reader-page-ready` 确认可定位后接收 `reader-page-jump`。
+
+网络检索由 `src/main/domains/search-net/commands.ts` 注册。`search_papers` 查询单个网络来源，`search_cache_count` 和 `search_cache_clear` 管理网络响应缓存。
+
+LaTeX 环境命令由 `src/main/domains/latex/commands.ts` 注册：`latex_engine_status`、`latex_engine_install`、`latex_engine_cancel`、`latex_project_create`、`latex_workspace_files`、`latex_workspace_create`、`latex_workspace_rename`、`latex_workspace_copy`、`latex_workspace_move`、`latex_workspace_import`、`latex_workspace_delete`、`latex_workspace_asset_read` 等；`latex_workspace_asset_read` 只读取当前工作区内受支持的图片或 PDF，并拒绝越界路径与软链接；`latex_compile` 的 `skipImages` 控制普通图片占位预览，PDF 页面导入仍正常编译，引擎或引擎/宏包目录未配置时返回 `needsSetup` 由渲染层引导到 设置 → LaTeX；工作区文件操作限制在当前工作区，拒绝软链接，系统拖入的普通文件和文件夹会复制到工作区并保留目录结构，目标同名文件先返回冲突清单，再由渲染层选择统一覆盖或跳过，同名文件夹会合并；内部拖动会移动条目；`attach-copy-*` 复用附件复制进度事件，删除会永久清理磁盘文件和附件记录；`latex-engine-progress` 广播安装开始、下载字节数及完成、失败或取消状态。

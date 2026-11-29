@@ -1,0 +1,105 @@
+{
+  "fonts": [
+    {
+      "id": "HarmonyOS_Sans",
+      "name": "HarmonyOS Sans",
+      "css": "pb-preset-HarmonyOS_Sans",
+      "files": [
+        {
+          "file": "HarmonyOS_Sans_Black.woff2",
+          "weight": "900"
+        },
+        {
+          "file": "HarmonyOS_Sans_Bold.woff2",
+          "weight": "700"
+        },
+        {
+          "file": "HarmonyOS_Sans_Light.woff2",
+          "weight": "300"
+        },
+        {
+          "file": "HarmonyOS_Sans_Medium.woff2",
+          "weight": "500"
+        },
+        {
+          "file": "HarmonyOS_Sans_Regular.woff2",
+          "weight": "400"
+        },
+        {
+          "file": "HarmonyOS_Sans_Thin.woff2",
+          "weight": "100"
+        }
+      ]
+    },
+    {
+      "id": "HarmonyOS_Sans_SC",
+      "name": "HarmonyOS Sans SC",
+      "css": "pb-preset-HarmonyOS_Sans_SC",
+      "files": [
+        {
+          "file": "HarmonyOS_Sans_SC_Black.woff2",
+          "weight": "900"
+        },
+        {
+          "file": "HarmonyOS_Sans_SC_Bold.woff2",
+          "weight": "700"
+        },
+        {
+          "file": "HarmonyOS_Sans_SC_Light.woff2",
+          "weight": "300"
+        },
+        {
+          "file": "HarmonyOS_Sans_SC_Medium.woff2",
+          "weight": "500"
+        },
+        {
+          "file": "HarmonyOS_Sans_SC_Regular.woff2",
+          "weight": "400"
+        },
+        {
+          "file": "HarmonyOS_Sans_SC_Thin.woff2",
+          "weight": "100"
+        }
+      ]
+    },
+    {
+      "id": "NotoSerifSC",
+      "name": "NotoSerifSC",
+      "css": "pb-preset-NotoSerifSC",
+      "files": [
+        {
+          "file": "NotoSerifSC-Black.woff2",
+          "weight": "900"
+        },
+        {
+          "file": "NotoSerifSC-Bold.woff2",
+          "weight": "700"
+        },
+        {
+          "file": "NotoSerifSC-ExtraBold.woff2",
+          "weight": "800"
+        },
+        {
+          "file": "NotoSerifSC-ExtraLight.woff2",
+          "weight": "200"
+        },
+        {
+          "file": "NotoSerifSC-Light.woff2",
+          "weight": "300"
+        },
+        {
+          "file": "NotoSerifSC-Medium.woff2",
+          "weight": "500"
+        },
+        {
+          "file": "NotoSerifSC-Regular.woff2",
+          "weight": "400"
+        },
+        {
+          "file": "NotoSerifSC-SemiBold.woff2",
+          "weight": "600"
+        }
+      ]
+    }
+  ]
+}

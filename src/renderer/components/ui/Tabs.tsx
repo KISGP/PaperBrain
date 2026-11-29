@@ -1,0 +1,122 @@
+import type { KeyboardEvent, ReactNode } from 'react'
+// 页签：胶囊轨道 + 滑动指示条，内置 roving tabindex 方向键导航；面板由消费方自渲染。
+import { useRef } from 'react'
+import { cn } from '@/lib/cn'
+import { useTabIndicator } from '@/lib/useTabIndicator'
+
+interface TabsItem<T extends string> {
+  // 选项标识
+  id: T
+  // 显示内容
+  label: ReactNode
+}
+
+interface TabsProps<T extends string> {
+  // 选项清单
+  items: ReadonlyArray<TabsItem<T>>
+  // 当前选中项 id
+  value: T
+  // 选中变化回调
+  onChange: (id: T) => void
+  // 无可见文字，靠 aria-label 描述用途
+  label: string
+  // 轨道类名覆盖（如 reader 文字页签去轨道底色）
+  className?: string
+  // 指示条类名覆盖（如改为下划线形态）；经 twMerge 与胶囊基类按序合并
+  cursorClassName?: string
+  // 文字项类名覆盖（尺寸/内边距）
+  itemClassName?: string
+}
+
+// 指示条基类：胶囊色块（浅色胶囊压在灰轨道上）；过渡三属性全部以 data-initialized 门控，
+// 首挂/重挂定位不播动画（重挂续接由 useTabIndicator 按 cacheKey 处理）
+const CURSOR_BASE
+  = 'pointer-events-none absolute left-0 top-0 rounded bg-panel shadow-pb data-[initialized=true]:transition-[transform,width,height] data-[initialized=true]:duration-200 data-[initialized=true]:ease-out'
+
+/**
+ * @description 受控页签头：胶囊轨道 + 滑动指示条，含方向键/Home/End 键位导航与 tablist/tab 语义；不渲染面板，面板显隐与 aria-controls 由消费方自理。
+ */
+export default function Tabs<T extends string>({
+  items,
+  value,
+  onChange,
+  label,
+  className,
+  cursorClassName,
+  itemClassName,
+}: TabsProps<T>) {
+  const listRef = useRef<HTMLDivElement>(null)
+  const cursorRef = useRef<HTMLDivElement>(null)
+  useTabIndicator(listRef, cursorRef, value, label)
+
+  const onKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ): void => {
+    let nextIndex: number
+    switch (event.key) {
+      case 'ArrowLeft':
+        nextIndex = (index + items.length - 1) % items.length
+        break
+      case 'ArrowRight':
+        nextIndex = (index + 1) % items.length
+        break
+      case 'Home':
+        nextIndex = 0
+        break
+      case 'End':
+        nextIndex = items.length - 1
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+    const next = items[nextIndex].id
+    onChange(next)
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(next)}"]`)
+      ?.focus()
+  }
+
+  return (
+    <div
+      ref={listRef}
+      role="tablist"
+      aria-label={label}
+      className={cn(
+        'relative inline-flex flex-none items-stretch gap-0.5 rounded-md border border-chipborder bg-chipbg p-0.5',
+        className,
+      )}
+    >
+      <div
+        ref={cursorRef}
+        data-initialized={false}
+        className={cn(CURSOR_BASE, cursorClassName)}
+      />
+      {items.map(({ id, label: itemLabel }, index) => {
+        const active = value === id
+        return (
+          <button
+            key={id}
+            type="button"
+            data-tab-id={id}
+            role="tab"
+            aria-selected={active}
+            tabIndex={active
+              ? 0
+              : -1}
+            onKeyDown={event => onKeyDown(event, index)}
+            onClick={() => onChange(id)}
+            className={cn(
+              'relative cursor-pointer rounded border-0 bg-transparent px-3.5 py-1.25 text-base font-medium transition-colors',
+              active ? 'text-text' : 'text-muted hover:text-text',
+              itemClassName,
+            )}
+          >
+            {itemLabel}
+          </button>
+        )
+      })}
+    </div>
+  )
+}

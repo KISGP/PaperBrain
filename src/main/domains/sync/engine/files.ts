@@ -1,0 +1,601 @@
+import type { SyncConflict, SyncConflictValue, SyncMode } from '@shared/sync'
+import type { Core } from '../../../infra/core'
+import type { SyncRecord } from '../../merge/merge'
+import type { FileAsset, FileCheckpoint, FileChoice, FileSyncPlan, LocalFileState, RemoteFileRef, SyncProgressUpdate } from './types'
+import { createHash, randomUUID } from 'node:crypto'
+import { open as openFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import { createReadStream, mkdir, rename, rm, stat, writeFile } from 'fs-extra'
+import { attachmentPath } from '../../../infra/paths'
+import { classifyThreeWay } from '../../merge/merge'
+import { hashBytes, hashText, isRecord, stableStringify } from './codec'
+import { recordId } from './records'
+
+/**
+ * @description 合并文件资产内容版本，保留本地选择并输出内容冲突。
+ * @param assets 本轮仍有文库引用的文件资产。
+ * @param base 共同基准附件内容。
+ * @param local 当前本地附件内容。
+ * @param remote 当前远端附件内容。
+ * @param mode 本轮同步采用的方向。
+ * @param forceLocalFiles 用户明确选择保留本机版本的附件标识。
+ * @returns 每个文件资产最终选中的内容哈希与冲突。
+ */
+function mergeFiles(
+  assets: FileAsset[],
+  base: Record<string, FileCheckpoint>,
+  local: Map<string, LocalFileState>,
+  remote: Record<string, RemoteFileRef>,
+  mode: SyncMode,
+  forceLocalFiles: Set<string>,
+): { hashes: Map<string, FileChoice | null>, conflicts: SyncConflict[] } {
+  const hashes = new Map<string, FileChoice | null>()
+  const conflicts: SyncConflict[] = []
+  for (const asset of assets) {
+    const baseHash = base[asset.key]?.hash ?? null
+    const localFile = local.get(asset.key)
+    const localHash = localFile?.hash ?? null
+    const remoteFile = remote[asset.key]
+    const remoteHash = remoteFile?.hash ?? null
+    if (forceLocalFiles.has(asset.key)) {
+      if (!localFile)
+        throw new Error(`本机附件内容已不存在，无法保留本机版本: ${asset.displayName}`)
+      hashes.set(asset.key, { hash: localFile.hash, size: localFile.size, source: 'local' })
+      continue
+    }
+    if (!localFile) {
+      // 本机缺失不是“未变化”：只推送保持远端不动，其余方向从远端回填；两侧都缺才移除引用
+      if (mode === 'push-only') {
+        hashes.set(asset.key, { source: 'keep' })
+      }
+      else if (remoteFile) {
+        hashes.set(asset.key, { hash: remoteFile.hash, size: remoteFile.size, source: 'remote' })
+      }
+      else {
+        hashes.set(asset.key, null)
+      }
+      continue
+    }
+    if (mode === 'push-only') {
+      hashes.set(
+        asset.key,
+        localHash !== baseHash && localFile
+          ? { hash: localFile.hash, size: localFile.size, source: 'local' }
+          : { source: 'keep' },
+      )
+      continue
+    }
+    if (mode === 'pull-only') {
+      hashes.set(
+        asset.key,
+        remoteHash !== baseHash && remoteFile
+          ? { hash: remoteFile.hash, size: remoteFile.size, source: 'remote' }
+          : { source: 'keep' },
+      )
+      continue
+    }
+    const decision = classifyThreeWay(baseHash, localHash, remoteHash)
+    if (decision.kind === 'conflict') {
+      conflicts.push(makeFileConflict(asset, baseHash, localHash, remoteHash, remoteFile ?? undefined))
+      hashes.set(asset.key, { source: 'keep' })
+      continue
+    }
+    const chosen = decision.value
+    hashes.set(
+      asset.key,
+      chosen
+        ? {
+            hash: chosen,
+            size: chosen === localHash
+              ? localFile?.size ?? 0
+              : remoteFile?.size ?? 0,
+            source: decision.kind === 'local'
+              ? 'local'
+              : decision.kind === 'remote'
+                ? 'remote'
+                : 'local',
+          }
+        : null,
+    )
+  }
+  return { hashes, conflicts }
+}
+
+/**
+ * @description 检查本地附件内容并生成附件合并结果。
+ * @param core 当前文库数据库上下文。
+ * @param records 本轮合并后的文库记录。
+ * @param baseline 上次确认的附件内容基准。
+ * @param pathChanges 因记录路径变化而移动的文件标识。
+ * @param remoteFiles 远端清单中的附件引用。
+ * @param mode 本轮同步采用的方向。
+ * @param forceLocalFiles 用户明确选择推送本机版本的附件标识。
+ * @param report 逐项文件检查进度回调。
+ * @returns 可供传输阶段执行的附件选择及冲突。
+ */
+export async function prepareFileSync(
+  core: Core,
+  records: Map<string, SyncRecord>,
+  baseline: Record<string, FileCheckpoint>,
+  pathChanges: Set<string>,
+  remoteFiles: Record<string, RemoteFileRef>,
+  mode: SyncMode,
+  forceLocalFiles: string[],
+  report?: (progress: SyncProgressUpdate) => void,
+): Promise<FileSyncPlan> {
+  const assets = getFileAssets(core, records)
+  const forceLocalSet = new Set(forceLocalFiles)
+  const filesToRehash = new Set([
+    ...pathChanges,
+    ...forceLocalSet,
+  ])
+  const localFiles = await inspectLocalFiles(assets, baseline, filesToRehash, report)
+  const merged = mergeFiles(assets, baseline, localFiles, remoteFiles, mode, forceLocalSet)
+  return {
+    assets,
+    localFiles,
+    choices: merged.hashes,
+    conflicts: merged.conflicts,
+  }
+}
+
+/**
+ * @description 获取合并后仍存在的附件记录和安全本地路径。
+ * @param records 合并后的记录集合。
+ * @returns 附件标识、相对名及本地绝对路径。
+ */
+function getAttachmentRows(records: Map<string, SyncRecord>): Array<{
+  id: string
+  itemId: string
+  fileName: string
+}> {
+  const rows: Array<{ id: string, itemId: string, fileName: string }> = []
+  for (const record of records.values()) {
+    if (record.table !== 'attachments' || !record.row)
+      continue
+    const id = record.row.id
+    const itemId = record.row.item_id
+    const fileName = record.row.file_name
+    if (typeof id !== 'string' || typeof itemId !== 'string' || typeof fileName !== 'string') {
+      throw new TypeError('附件记录缺少必要字段')
+    }
+    rows.push({ id, itemId, fileName })
+  }
+  return rows
+}
+
+/**
+ * @description 收集登记附件及图表提取原图、缩略图的文件引用。
+ * @param core 当前文库数据库上下文。
+ * @param records 本轮合并后的文库记录。
+ * @returns 按稳定键索引的文件资产。
+ */
+export function getFileAssets(core: Core, records: Map<string, SyncRecord>): FileAsset[] {
+  const assets: FileAsset[] = []
+  for (const attachment of getAttachmentRows(records)) {
+    assets.push({
+      key: attachment.id,
+      recordId: recordId('attachments', [attachment.id]),
+      table: 'attachments',
+      primaryKey: [attachment.id],
+      displayName: attachment.fileName,
+      path: attachmentPath(core, attachment.itemId, attachment.fileName),
+      parentAttachmentId: attachment.id,
+    })
+  }
+  for (const record of records.values()) {
+    if (record.table !== 'figures' || !record.row)
+      continue
+    const row = record.row
+    const figureId = row.id
+    const paperId = row.paper_id
+    const attachmentId = row.attachment_id
+    if (row.kind !== 'figure' && row.kind !== 'table') {
+      throw new Error('图表提取记录类型无效')
+    }
+    const kind = row.kind
+    const fileName = row.file
+    if (
+      typeof figureId !== 'string'
+      || typeof paperId !== 'string'
+      || typeof attachmentId !== 'string'
+      || typeof fileName !== 'string'
+    ) {
+      throw new TypeError('图表提取记录缺少文件定位字段')
+    }
+    for (const variant of ['image', 'thumbnail'] as const) {
+      const name = variant === 'thumbnail'
+        ? `${fileName}.thumb.png`
+        : fileName
+      const key = figureAssetKey(record.id, variant)
+      assets.push({
+        key,
+        recordId: record.id,
+        table: 'figure_assets',
+        primaryKey: [figureId, variant],
+        displayName: `${fileName}${variant === 'thumbnail'
+          ? '（缩略图）'
+          : ''}`,
+        path: attachmentPath(core, paperId, `.${kind}/${attachmentId}/${name}`),
+        parentAttachmentId: attachmentId,
+      })
+    }
+  }
+  return assets
+}
+
+/**
+ * @description 删除远端裁决造成失去文库引用的本地文件。
+ * @param core 当前文库数据库上下文。
+ * @param before 同步前的记录集合。
+ * @param after 应用级联删除后的记录集合。
+ */
+export async function removeUnreferencedLocalAssets(
+  core: Core,
+  before: Map<string, SyncRecord>,
+  after: SyncRecord[],
+): Promise<void> {
+  const afterMap = new Map(after.map(record => [record.id, record]))
+  const retained = new Set(getFileAssets(core, afterMap).map(asset => asset.key))
+  const removed = getFileAssets(core, before).filter(asset => !retained.has(asset.key))
+  await Promise.all(removed.map(asset => rm(asset.path, { force: true })))
+}
+
+/**
+ * @description 读取文件资产本地路径并在内容未变化时复用共同基准哈希。
+ * @param assets 本轮仍有文库引用的文件资产。
+ * @param baseline 上次确认的文件属性。
+ * @param pathChanges 因远端重命名而移动的文件标识。
+ * @param report 逐项文件检查进度回调。
+ * @returns 本机现有文件内容状态。
+ */
+export async function inspectLocalFiles(
+  assets: FileAsset[],
+  baseline: Record<string, FileCheckpoint>,
+  pathChanges: Set<string>,
+  report?: (progress: SyncProgressUpdate) => void,
+): Promise<Map<string, LocalFileState>> {
+  const result = new Map<string, LocalFileState>()
+  let completed = 0
+  for (const asset of assets) {
+    report?.({
+      phase: 'preparingFiles',
+      currentItem: asset.displayName,
+      completed,
+      total: assets.length,
+      bytesUp: 0,
+      bytesDown: 0,
+    })
+    try {
+      const info = await stat(asset.path)
+      const old = baseline[asset.key]
+      const unchanged
+        = !pathChanges.has(asset.key)
+          && old?.size === info.size
+          && old.mtimeMs === info.mtimeMs
+      result.set(asset.key, {
+        hash: unchanged
+          ? old.hash
+          : await hashFile(asset.path),
+        size: info.size,
+        mtimeMs: info.mtimeMs,
+        path: asset.path,
+      })
+      completed += 1
+      report?.({
+        phase: 'preparingFiles',
+        currentItem: asset.displayName,
+        completed,
+        total: assets.length,
+        bytesUp: 0,
+        bytesDown: 0,
+      })
+    }
+    catch (error) {
+      if (isMissingFile(error)) {
+        result.set(asset.key, null)
+        completed += 1
+        report?.({
+          phase: 'preparingFiles',
+          currentItem: asset.displayName,
+          completed,
+          total: assets.length,
+          bytesUp: 0,
+          bytesDown: 0,
+        })
+        continue
+      }
+      throw error
+    }
+  }
+  return result
+}
+
+/**
+ * @description 按文件资产标识将本机路径改名与远端合并后的记录路径对齐。
+ * @param core 当前文库数据库上下文。
+ * @param before 同步前本机记录。
+ * @param merged 同步后的目标记录。
+ * @returns 已移动文件资产的标识集合。
+ */
+export async function reconcileAttachmentPaths(
+  core: Core,
+  before: Map<string, SyncRecord>,
+  merged: Map<string, SyncRecord>,
+): Promise<Set<string>> {
+  const oldAssets = new Map(getFileAssets(core, before).map(asset => [asset.key, asset]))
+  const newAssets = new Map(getFileAssets(core, merged).map(asset => [asset.key, asset]))
+  const moved = new Set<string>()
+  for (const [key, next] of newAssets) {
+    const previous = oldAssets.get(key)
+    if (!previous || previous.path === next.path)
+      continue
+    try {
+      await stat(previous.path)
+      let nextExists = true
+      try {
+        await stat(next.path)
+      }
+      catch (error) {
+        if (!isMissingFile(error))
+          throw error
+        nextExists = false
+      }
+      if (nextExists) {
+        // 新路径文件已就位而旧路径不再被任何记录引用:删除,避免改名/替换同步累积孤儿
+        await rm(previous.path, { force: true })
+        continue
+      }
+      await mkdir(dirname(next.path), { recursive: true })
+      await rename(previous.path, next.path)
+      moved.add(key)
+    }
+    catch (error) {
+      if (!isMissingFile(error))
+        throw error
+    }
+  }
+  return moved
+}
+
+/**
+ * @description 将文件内容冲突转换为设置页使用的数据结构。
+ * @param asset 文件资产身份及本机路径。
+ * @param base 共同基准哈希。
+ * @param local 本地哈希。
+ * @param remote 远端哈希。
+ * @returns 可持久化文件冲突。
+ */
+export function makeFileConflict(
+  asset: FileAsset,
+  base: string | null,
+  local: string | null,
+  remote: string | null,
+  remoteReference?: RemoteFileRef,
+): SyncConflict {
+  const values = {
+    base: fileConflictValue(base),
+    local: fileConflictValue(local),
+    remote: fileConflictValue(remote, remoteReference),
+  }
+  const id = hashText(stableStringify({ key: asset.key, field: '$content', ...values }))
+  return {
+    id,
+    table: asset.table,
+    recordId: asset.recordId,
+    displayName: asset.displayName,
+    primaryKey: asset.primaryKey,
+    field: '$content',
+    ...values,
+  }
+}
+
+/**
+ * @description 构造图表文件资产的稳定键。
+ * @param figureRecordId 图表记录标识。
+ * @param variant 原图或缩略图。
+ * @returns 可用于远端清单和本地基准的键。
+ */
+function figureAssetKey(figureRecordId: string, variant: 'image' | 'thumbnail'): string {
+  return `figure:${figureRecordId}:${variant}`
+}
+
+/**
+ * @description 从待处理文件冲突还原对应资产键。
+ * @param conflict 待处理的文件冲突。
+ * @returns 远端文件引用键。
+ */
+export function fileAssetKeyFromConflict(conflict: SyncConflict): string {
+  if (conflict.table === 'attachments' && typeof conflict.primaryKey[0] === 'string') {
+    return conflict.primaryKey[0]
+  }
+  if (
+    conflict.table === 'figure_assets'
+    && typeof conflict.primaryKey[0] === 'string'
+    && (conflict.primaryKey[1] === 'image' || conflict.primaryKey[1] === 'thumbnail')
+  ) {
+    return figureAssetKey(recordId('figures', [conflict.primaryKey[0]]), conflict.primaryKey[1])
+  }
+  throw new Error('同步文件冲突标识无效')
+}
+
+/**
+ * @description 将文件哈希转换为冲突值。
+ * @param hash 文件哈希；null 表示该侧没有内容。
+ * @returns 带内容存在状态的值。
+ */
+function fileConflictValue(hash: string | null, reference?: RemoteFileRef): SyncConflictValue {
+  return hash === null
+    ? { exists: false }
+    : { exists: true, value: reference ?? hash }
+}
+
+/**
+ * @description 流式计算本地附件摘要。
+ * @param path 本机附件路径。
+ * @returns 小写十六进制摘要。
+ */
+async function hashFile(path: string): Promise<string> {
+  const hash = createHash('sha256')
+  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer)
+  return hash.digest('hex')
+}
+
+/**
+ * @description 写入远端附件到安全路径并创建父目录。
+ * @param path 已经由 attachmentPath 校验的本地路径。
+ * @param bytes 远端附件字节。
+ */
+export async function writeAttachment(path: string, bytes: Uint8Array): Promise<void> {
+  await mkdir(dirname(path), { recursive: true })
+  const temporaryPath = `${path}.sync-${randomUUID()}.tmp`
+  try {
+    await writeFile(temporaryPath, bytes)
+    await rename(temporaryPath, path)
+  }
+  catch (error) {
+    await rm(temporaryPath, { force: true })
+    throw error
+  }
+}
+
+/**
+ * @description 以固定上限逐块读取本地文件。
+ * @param path 本机文件路径。
+ * @param chunkSize 单块最大字节数。
+ * @returns 文件内容块。
+ */
+export async function* readFileChunks(path: string, chunkSize: number): AsyncGenerator<Uint8Array> {
+  let pending = Buffer.alloc(0)
+  for await (const value of createReadStream(path, { highWaterMark: chunkSize })) {
+    const incoming = Buffer.from(value as Buffer)
+    if (pending.length === 0 && incoming.length === chunkSize) {
+      yield incoming
+      continue
+    }
+    pending = pending.length
+      ? Buffer.concat([pending, incoming])
+      : incoming
+    while (pending.length >= chunkSize) {
+      yield pending.subarray(0, chunkSize)
+      pending = pending.subarray(chunkSize)
+    }
+  }
+  if (pending.length)
+    yield pending
+}
+
+/**
+ * @description 校验附件的每个内容块并流式写入后原子替换目标文件。
+ * @param path 已经由 attachmentPath 校验的本地路径。
+ * @param reference 远端整体摘要、大小与块列表。
+ * @param download 按内容哈希读取远端块。
+ */
+export async function writeChunkedAttachment(
+  path: string,
+  reference: RemoteFileRef,
+  download: (hash: string) => Promise<Uint8Array>,
+): Promise<void> {
+  if (!reference.chunks?.length)
+    throw new Error('远端附件缺少分块清单')
+  await mkdir(dirname(path), { recursive: true })
+  const temporaryPath = `${path}.sync-${randomUUID()}.tmp`
+  const handle = await openFile(temporaryPath, 'wx')
+  const contentHash = createHash('sha256')
+  let totalSize = 0
+  try {
+    for (const chunk of reference.chunks) {
+      const bytes = await download(chunk.hash)
+      if (bytes.byteLength !== chunk.size || hashBytes(bytes) !== chunk.hash) {
+        throw new Error('远端附件分块摘要校验失败')
+      }
+      await handle.writeFile(bytes)
+      contentHash.update(bytes)
+      totalSize += bytes.byteLength
+    }
+    if (totalSize !== reference.size || contentHash.digest('hex') !== reference.hash) {
+      throw new Error('远端附件摘要校验失败')
+    }
+    await handle.sync()
+    await handle.close()
+    await rename(temporaryPath, path)
+  }
+  catch (error) {
+    await handle.close().catch(() => undefined)
+    await rm(temporaryPath, { force: true })
+    throw error
+  }
+}
+
+/**
+ * @description 判断文件操作错误是否表示路径不存在。
+ * @param error 捕获的错误。
+ * @returns 文件或目录不存在时为 true。
+ */
+function isMissingFile(error: unknown): boolean {
+  return isRecord(error) && error.code === 'ENOENT'
+}
+
+/**
+ * @description 根据冲突值读取附件哈希。
+ * @param value 冲突一侧的内容。
+ * @returns 合法哈希；无内容时返回 null。
+ */
+export function readHashValue(value: SyncConflictValue): string | null {
+  if (!value.exists)
+    return null
+  const hash = typeof value.value === 'string'
+    ? value.value
+    : isRecord(value.value) && typeof value.value.hash === 'string'
+      ? value.value.hash
+      : null
+  if (!hash || !/^[a-f0-9]{64}$/u.test(hash)) {
+    throw new Error('附件冲突包含无效内容摘要')
+  }
+  return hash
+}
+
+/**
+ * @description 从冲突值中读取附件对象引用。
+ * @param value 远端或本机冲突内容。
+ * @returns 分块引用；旧冲突仅含哈希时返回 null。
+ */
+export function readRemoteFileReference(value: SyncConflictValue): RemoteFileRef | null {
+  if (!value.exists || !isRecord(value.value) || !isRemoteFileReference(value.value))
+    return null
+  return value.value
+}
+
+/**
+ * @description 校验冲突值中的远端附件引用。
+ * @param value 未信任的附件引用对象。
+ * @returns 附件引用格式有效时为 true。
+ */
+/**
+ * @description 校验值是否为合法远端文件引用(哈希、大小与可选分块表自洽)。
+ * @param value 待校验值。
+ * @returns 合法文件引用时为 true。
+ */
+export function isRemoteFileReference(value: unknown): value is RemoteFileRef {
+  if (!isRecord(value))
+    return false
+  if (typeof value.hash !== 'string' || !/^[a-f0-9]{64}$/u.test(value.hash)
+    || typeof value.size !== 'number' || !Number.isSafeInteger(value.size) || value.size < 0) {
+    return false
+  }
+  if (value.chunks === undefined)
+    return true
+  if (!Array.isArray(value.chunks) || value.chunks.length === 0)
+    return false
+  let chunkTotal = 0
+  for (const chunk of value.chunks) {
+    if (!isRecord(chunk) || typeof chunk.hash !== 'string' || !/^[a-f0-9]{64}$/u.test(chunk.hash)
+      || typeof chunk.size !== 'number' || !Number.isSafeInteger(chunk.size) || chunk.size <= 0) {
+      return false
+    }
+    chunkTotal += chunk.size
+    if (!Number.isSafeInteger(chunkTotal))
+      return false
+  }
+  return chunkTotal === value.size
+}

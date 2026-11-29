@@ -1,0 +1,160 @@
+import type { CustomThemeScheme, ThemeSchemeCore, ThemeSchemeRef } from '@shared/lib/themeSchemes'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import {
+  customSchemeRef,
+
+  isCustomSchemeRef,
+  radixSchemeCore,
+  schemeCoresOf,
+  THEME_SCHEMES,
+
+} from '@shared/lib/themeSchemes'
+import { Check, ChevronDown, MoreHorizontal, Plus } from 'lucide-react'
+// 配色方案下拉：预设与自定义方案同列表展示，底部提供新建入口，自定义项可进入编辑弹窗。
+import { useRef, useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import { cn } from '@/lib/cn'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
+
+/** 方案四色在触发器与菜单条目中的展示顺序 */
+const SWATCH_KEYS = ['bg', 'accent', 'text', 'panel'] as const
+
+function Swatches({ colors, compact }: { colors: ThemeSchemeCore, compact?: boolean }) {
+  return (
+    <span className="flex flex-none items-center gap-0.75" aria-hidden>
+      {SWATCH_KEYS.map(key => (
+        <span
+          key={key}
+          className={cn('rounded border border-chipborder', compact ? 'size-2.75' : 'size-3')}
+          style={{ backgroundColor: colors[key] }}
+        />
+      ))}
+    </span>
+  )
+}
+
+export default function ThemeSchemeSelect({
+  value,
+  customs,
+  onChange,
+  onCreate,
+  onEdit,
+}: {
+  /** 当前方案引用 */
+  value: ThemeSchemeRef
+  /** 自定义方案列表 */
+  customs: readonly CustomThemeScheme[]
+  /** 选择回调 */
+  onChange: (value: ThemeSchemeRef) => void
+  /** 新建自定义方案 */
+  onCreate: () => void
+  /** 编辑自定义方案 */
+  onEdit: (scheme: CustomThemeScheme) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const manageRef = useRef<string | null>(null)
+  const currentName = isCustomSchemeRef(value)
+    ? (customs.find(scheme => customSchemeRef(scheme.id) === value)?.name
+      ?? THEME_SCHEMES[0].name)
+    : (THEME_SCHEMES.find(scheme => scheme.id === value)?.name ?? THEME_SCHEMES[0].name)
+
+  return (
+    <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+      <DropdownMenu.Trigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full justify-between gap-2 px-2.5 font-normal hover:border-accent-line hover:bg-panel"
+          aria-label="配色方案"
+        >
+          <Swatches colors={schemeCoresOf(value, customs).light} compact />
+          <span className="min-w-0 flex-1 truncate text-left">{currentName}</span>
+          <ChevronDown size={13} className="flex-none text-muted" />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="start"
+          sideOffset={4}
+          className={cn(
+            MENU_PANEL_CLS,
+            'max-h-[22rem] w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto',
+          )}
+        >
+          {THEME_SCHEMES.map((scheme) => {
+            const active = scheme.id === value
+            return (
+              <DropdownMenu.Item
+                key={scheme.id}
+                className={menuItemCls(active)}
+                onSelect={() => onChange(scheme.id)}
+              >
+                <Swatches colors={scheme.light} />
+                <span className="min-w-0 flex-1 truncate">{scheme.name}</span>
+                {active
+                  ? <Check size={13} className="flex-none text-accent" />
+                  : null}
+              </DropdownMenu.Item>
+            )
+          })}
+          <DropdownMenu.Separator className={MENU_SEPARATOR_CLS} />
+          {customs.map((custom) => {
+            const ref = customSchemeRef(custom.id)
+            const active = ref === value
+            return (
+              <DropdownMenu.Item
+                key={custom.id}
+                className={cn(menuItemCls(active), 'pr-1')}
+                onSelect={() => {
+                  /* 管理钮的点击优先在 onClick 处理；此处兜底打开编辑并拦掉选中 */
+                  if (manageRef.current === custom.id) {
+                    manageRef.current = null
+                    setOpen(false)
+                    onEdit(custom)
+                    return
+                  }
+                  onChange(ref)
+                }}
+              >
+                <Swatches
+                  colors={radixSchemeCore(custom.neutral, custom.accent, 'light')}
+                />
+                <span className="min-w-0 flex-1 truncate">{custom.name}</span>
+                {active
+                  ? <Check size={13} className="flex-none text-accent" />
+                  : null}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="size-5 flex-none text-faint hover:text-text"
+                  aria-label={`管理 ${custom.name}`}
+                  title={`管理 ${custom.name}`}
+                  onPointerDown={(event) => {
+                    event.stopPropagation()
+                    manageRef.current = custom.id
+                  }}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setOpen(false)
+                    onEdit(custom)
+                    window.setTimeout(() => {
+                      if (manageRef.current === custom.id)
+                        manageRef.current = null
+                    }, 0)
+                  }}
+                >
+                  <MoreHorizontal size={13} />
+                </Button>
+              </DropdownMenu.Item>
+            )
+          })}
+          <DropdownMenu.Item className={menuItemCls(false)} onSelect={onCreate}>
+            <Plus size={13} className="flex-none text-muted" />
+            <span className="min-w-0 flex-1 truncate">新建自定义…</span>
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  )
+}

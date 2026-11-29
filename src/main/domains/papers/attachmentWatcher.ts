@@ -1,0 +1,158 @@
+import type { FSWatcher } from 'chokidar'
+import type { Core, Emitter } from '../../infra/core'
+import { relative, sep } from 'node:path'
+import { sanitizeId } from '@shared/lib/sanitize'
+import { watch } from 'chokidar'
+import log from 'electron-log/main'
+// 附件目录监听：文件系统变化合并为论文级附件清单刷新事件。
+import { mkdirSync } from 'fs-extra'
+import { attachmentsRoot } from '../../infra/paths'
+import * as papersRepo from './repos/papers'
+
+const watcherLog = log.scope('attachments-watcher')
+
+/**
+ * @description 递归监听附件根目录，并将文件变化合并为论文级刷新事件。
+ * @param core PaperBrain 存储上下文。
+ * @param emit 主进程事件广播器。
+ */
+export class AttachmentWatcher {
+  private readonly root: string
+  private readonly watcher: FSWatcher
+  private readonly emit: Emitter
+  private paperIdsByFolder = new Map<string, string | null>()
+  private readonly paperTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly unknownFolderTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  private closed = false
+
+  /**
+   * @description 创建附件目录监听器，并载入论文附件目录索引。
+   * @param core PaperBrain 存储上下文。
+   * @param emit 主进程事件广播器。
+   */
+  constructor(core: Core, emit: Emitter) {
+    this.root = attachmentsRoot(core.dataDir)
+    this.emit = emit
+    mkdirSync(this.root, { recursive: true })
+    this.refreshPaperFolders(core)
+    this.watcher = watch(this.root, {
+      ignoreInitial: true,
+      followSymlinks: false,
+      awaitWriteFinish: { stabilityThreshold: 600, pollInterval: 100 },
+      ignored: (path) => {
+        const relativePath = relative(this.root, path)
+        return relativePath !== '' && relativePath.split(sep).some(part => part.startsWith('.'))
+      },
+    })
+    this.watcher.on('all', (_event, path) => this.handleChange(core, path))
+    this.watcher.on('error', (error) => {
+      watcherLog.error(`附件目录监听失败: ${error instanceof Error
+        ? error.message
+        : String(error)}`)
+    })
+  }
+
+  /**
+   * @description 停止监听并清理待处理的刷新定时器。
+   * @returns 监听器关闭完成后兑现。
+   */
+  close(): Promise<void> {
+    this.closed = true
+    for (const timer of this.paperTimers.values()) clearTimeout(timer)
+    for (const timer of this.unknownFolderTimers.values()) clearTimeout(timer)
+    this.paperTimers.clear()
+    this.unknownFolderTimers.clear()
+    return this.watcher.close()
+  }
+
+  /**
+   * @description 根据磁盘事件定位论文，并合并短时连续变化。
+   * @param core PaperBrain 存储上下文。
+   * @param path Chokidar 提供的变化路径。
+   */
+  private handleChange(core: Core, path: string): void {
+    if (this.closed)
+      return
+    const relativePath = relative(this.root, path)
+    if (!relativePath || relativePath.startsWith(`..${sep}`))
+      return
+    const parts = relativePath.split(sep)
+    if (parts.length < 2 || parts.some(part => part.startsWith('.')))
+      return
+
+    const paperId = this.paperIdsByFolder.get(parts[0])
+    if (typeof paperId === 'string') {
+      this.schedulePaperRefresh(paperId)
+      return
+    }
+    this.scheduleUnknownFolderRefresh(core, parts[0])
+  }
+
+  /**
+   * @description 重建论文 id 与磁盘目录名的索引；重复目录名会标记为不确定。
+   * @param core PaperBrain 存储上下文。
+   */
+  private refreshPaperFolders(core: Core): void {
+    try {
+      const folders = new Map<string, string | null>()
+      for (const paper of papersRepo.allPapers(core.handle)) {
+        const id = typeof paper.id === 'string'
+          ? paper.id
+          : ''
+        if (!id)
+          continue
+        const folder = sanitizeId(id, 'item')
+        if (folders.has(folder) && folders.get(folder) !== id) {
+          folders.set(folder, null)
+        }
+        else if (!folders.has(folder)) {
+          folders.set(folder, id)
+        }
+      }
+      this.paperIdsByFolder = folders
+    }
+    catch (error) {
+      watcherLog.error(`论文附件目录索引刷新失败: ${String((error as Error)?.message ?? error)}`)
+    }
+  }
+
+  /**
+   * @description 合并同一论文短时间内的多个文件系统事件。
+   * @param paperId 受影响论文 id。
+   */
+  private schedulePaperRefresh(paperId: string): void {
+    const previous = this.paperTimers.get(paperId)
+    if (previous)
+      clearTimeout(previous)
+    this.paperTimers.set(
+      paperId,
+      setTimeout(() => {
+        this.paperTimers.delete(paperId)
+        if (!this.closed)
+          this.emit('attachments-changed', { paperId })
+      }, 300),
+    )
+  }
+
+  /**
+   * @description 延迟检查尚未登记的附件目录，以覆盖新论文创建与目录写入的时序差。
+   * @param core PaperBrain 存储上下文。
+   * @param folder 磁盘目录名。
+   */
+  private scheduleUnknownFolderRefresh(core: Core, folder: string): void {
+    if (this.unknownFolderTimers.has(folder))
+      return
+    this.unknownFolderTimers.set(
+      folder,
+      setTimeout(() => {
+        this.unknownFolderTimers.delete(folder)
+        if (this.closed)
+          return
+        this.refreshPaperFolders(core)
+        const paperId = this.paperIdsByFolder.get(folder)
+        if (typeof paperId === 'string')
+          this.schedulePaperRefresh(paperId)
+      }, 300),
+    )
+  }
+}

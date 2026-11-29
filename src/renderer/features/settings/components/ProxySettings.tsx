@@ -1,0 +1,90 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { Activity, Loader } from 'lucide-react'
+// 文本编辑态为本地 state，失焦保存落库；输入非空时右侧图标按钮用当前值临时探测连通性，结果走 toast。
+import { useEffect, useState } from 'react'
+import toast from 'react-hot-toast'
+import { useApp } from '@/app/hooks/useApp'
+import IconButton from '@/components/ui/IconButton'
+import SectionCard from '@/components/ui/SectionCard'
+// 设置页「代理」分区：整个应用的网络请求使用的代理（HTTP/HTTPS/SOCKS5）；留空跟随系统代理。
+import { saveSetting } from '@/lib/settings'
+import { FIELD_CLS } from '@/styles/formField'
+import { GroupCaption, SettingRow } from '../ui'
+
+/**
+ * @description 设置页「代理」分区。
+ */
+export default function ProxySettings() {
+  const { settings } = useApp()
+  const qc = useQueryClient()
+  const [proxy, setProxy] = useState(String(settings.proxy ?? ''))
+  const [testing, setTesting] = useState(false)
+
+  // 外部设置刷新（其他分区保存触发的 config 失效）时同步本地编辑态初值
+  useEffect(() => {
+    setProxy(String(settings.proxy ?? ''))
+  }, [settings])
+
+  const save = async (value: string) => {
+    await saveSetting({ proxy: value })
+    void qc.invalidateQueries({
+      queryKey: ['config'],
+    })
+  }
+
+  const test = async () => {
+    setTesting(true)
+    try {
+      const r = await window.api.proxyTest(proxy.trim())
+      if (r.ok) {
+        toast.success(`代理可用（${r.ms ?? 0}ms）`)
+      }
+      else {
+        toast.error(`代理不可用：${r.error ?? (r.status != null
+          ? `状态 ${r.status}`
+          : '未知错误')}`)
+      }
+    }
+    catch (e) {
+      toast.error(`代理不可用：${String((e as Error)?.message || e)}`)
+    }
+    finally {
+      setTesting(false)
+    }
+  }
+
+  return (
+    <>
+      <GroupCaption>网络代理</GroupCaption>
+      <SectionCard>
+        <SettingRow
+          label="代理地址"
+          control={(
+            <>
+              <input
+                className={`${FIELD_CLS} min-w-0 flex-1`}
+                value={proxy}
+                placeholder="http://127.0.0.1:7890 或 socks5://127.0.0.1:1080"
+                onChange={e => setProxy(e.target.value)}
+                onBlur={() => {
+                  const v = proxy.trim()
+                  if (v !== String(settings.proxy ?? ''))
+                    void save(v)
+                }}
+              />
+              <IconButton
+                label="测试代理连通性"
+                onClick={() => void test()}
+                disabled={!proxy.trim() || testing}
+              >
+                {testing
+                  ? <Loader className="h-4 w-4 animate-spin" />
+                  : <Activity className="h-4 w-4" />}
+              </IconButton>
+            </>
+          )}
+        />
+      </SectionCard>
+    </>
+  )
+}

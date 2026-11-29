@@ -1,0 +1,69 @@
+import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
+// 标签视图：只读展示某标签（含全部子孙标签）下的论文，复用列表行组件；不提供加成员/移出。
+import { useCallback, useMemo } from 'react'
+import { useApp } from '@/app/hooks/useApp'
+import PaperRowsView from '@/components/widget/PaperRowsView'
+import { usePaperWindow } from '@/features/papers/hooks/usePaperWindow'
+import { useGroupToggle } from '@/hooks/useGroupToggle'
+
+export default function TagView() {
+  const {
+    tags,
+    sortKey,
+    sortDir,
+    selId,
+    setSelId,
+    activeTagId,
+  } = useApp()
+  const toggleGroup = useGroupToggle()
+  const tag = tags.find(t => t.id === activeTagId) ?? null
+  const tagIndex = useMemo(() => buildTagIndex(tags), [tags])
+
+  /** 成员窗口：筛选为当前标签（主进程展开整棵子树） */
+  const win = usePaperWindow({
+    sort: sortKey,
+    dir: sortDir,
+    filter: activeTagId
+      ? { tagId: activeTagId }
+      : null,
+  })
+
+  const onPaperClick = useCallback((id: string) => setSelId(id), [setSelId])
+
+  if (!tag) {
+    return (
+      <div className="absolute inset-0 flex items-center justify-center bg-panel">
+        <span className="text-sm text-faint">标签不存在或已被删除</span>
+      </div>
+    )
+  }
+
+  return (
+    <div className="absolute inset-0 flex flex-col overflow-hidden bg-panel">
+      {/* 顶栏：完整路径 + 聚合篇数（只读，无管理动作）。不带拖拽区：app-region 按树序并集结算，工具行的 drag 会盖回浮动窗控的 no-drag；条带拖拽由顶栏行兜底 */}
+      <div
+        className="relative z-[40] flex h-11 flex-none items-center gap-2 border-b border-chipborder bg-panel pl-pane-label pr-titlebar-reserve"
+      >
+        <span
+          className="min-w-0 truncate text-md font-semibold text-text"
+          title={tagPathIn(tagIndex, tag.id)}
+        >
+          {tagPathIn(tagIndex, tag.id)}
+        </span>
+        <span className="flex-none text-sm tabular-nums text-faint">
+          {win.total}
+        </span>
+      </div>
+
+      <div className="relative min-h-0 flex-1">
+        <PaperRowsView
+          win={win}
+          selId={selId}
+          onPaperClick={onPaperClick}
+          onToggleGroup={toggleGroup}
+          emptyText="此标签还没有论文"
+        />
+      </div>
+    </div>
+  )
+}

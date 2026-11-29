@@ -1,0 +1,36 @@
+// 论文删除确认对话框：单篇（行菜单）与批量（BatchBar）共用的同一确认 UI，文案按数量分单复数。
+import ConfirmDialog from '@/components/widget/ConfirmDialog'
+
+interface PaperDeleteDialogProps {
+  /** 待删论文篇数（决定标题与正文的单复数文案） */
+  count: number
+  /** 确认删除执行中：确认钮禁用防重复提交 */
+  busy?: boolean
+  /** 确认删除 */
+  onConfirm: () => void
+  /** 取消（仅按钮关闭） */
+  onCancel: () => void
+}
+
+/**
+ * @description 论文删除确认对话框：按篇数给出单复数文案，提醒删除连带附件与标注且不可撤销。
+ * @remarks 硬删语义（主进程删行并递归删附件夹），文案与行为必须同步保持「不可撤销」警示。
+ */
+export function PaperDeleteDialog({ count, busy, onConfirm, onCancel }: PaperDeleteDialogProps) {
+  return (
+    <ConfirmDialog
+      title={count === 1
+        ? '删除这篇论文？'
+        : `删除 ${count} 篇论文？`}
+      busy={busy}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    >
+      <div className="mt-2 text-sm leading-relaxed text-muted">
+        {count === 1
+          ? '将一并删除其附件与标注，操作不可撤销。'
+          : '将一并删除这些论文的附件与标注，操作不可撤销。'}
+      </div>
+    </ConfirmDialog>
+  )
+}

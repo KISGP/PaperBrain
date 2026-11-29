@@ -1,0 +1,427 @@
+import type {
+  BulkPaperSpec,
+  DictPayload,
+  Group,
+  Paper,
+  PaperDetail,
+  PaperPage,
+  Settings,
+  Tag,
+  Venue,
+} from '@shared/types'
+import type { QueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+// 统一的应用上下文 Hook：组合 Zustand（UI 状态）+ TanStack Query（字典与窗口数据）。
+import { useCallback, useEffect, useMemo } from 'react'
+import toast from 'react-hot-toast'
+import { useListColumnsStore } from '@/features/papers/store/listColumns'
+import { bumpPaperPatch, bumpPaperWindow } from '@/features/papers/store/windowRev'
+import { paperToListItem } from '@/lib/paper'
+import { useUiStore } from '@/store/store'
+
+/**
+ * @description 在所有已加载的窗口页缓存里按 id 打补丁；未命中任何页时不产生缓存写入。
+ * @param qc 查询客户端。
+ * @param id 论文 id。
+ * @param patch 待合并字段。
+ */
+function patchWindowRows(qc: QueryClient, id: string, patch: Partial<Paper>): void {
+  qc.setQueriesData<PaperPage>({
+    queryKey: ['paperPage'],
+  }, (old) => {
+    if (!old || !Array.isArray(old.rows))
+      return old
+    const rows = old.rows.map(r => (r.id === id
+      ? {
+          ...r,
+          ...patch,
+        }
+      : r))
+    return { ...old, rows }
+  })
+  const detail = qc.getQueryData<PaperDetail>(['paperDetail', id])
+  if (detail && detail.id === id) {
+    qc.setQueryData(['paperDetail', id], {
+      ...detail,
+      ...patch,
+    })
+  }
+  bumpPaperPatch()
+}
+
+/**
+ * @description 应用级数据门面 hook：字典查询、窗口刷新与论文/分组/标签动作的统一入口。
+ * @returns 字典数据、UI 状态与动作集合。
+ */
+export function useApp() {
+  const ui = useUiStore()
+  const qc = useQueryClient()
+
+  const dictQuery = useQuery({
+    queryKey: ['dict'],
+    queryFn: () => window.api.dictLoad(),
+  })
+  const configQuery = useQuery({
+    queryKey: ['config'],
+    queryFn: () => window.api.getConfig(),
+    retry: false,
+  })
+
+  const dict = dictQuery.data
+  const tags = useMemo<Tag[]>(() => (Array.isArray(dict?.tags)
+    ? dict.tags
+    : []), [dict])
+  const groups = useMemo<Group[]>(
+    () => (Array.isArray(dict?.groups)
+      ? dict.groups
+      : []),
+    [dict],
+  )
+  const venues = useMemo<Venue[]>(
+    () => (Array.isArray(dict?.venues)
+      ? dict.venues
+      : []),
+    [dict],
+  )
+  const groupCounts = useMemo<Record<string, number>>(() => dict?.groupCounts ?? {}, [dict])
+  const tagCounts = useMemo<Record<string, number>>(() => dict?.tagCounts ?? {}, [dict])
+
+  const settings: Settings = (configQuery.data as Settings) || {}
+  const loaded = dictQuery.isFetched || dictQuery.isError
+  const error = dictQuery.error
+    ? `加载失败：${String((dictQuery.error)?.message ?? dictQuery.error)}`
+    : ''
+
+  /* 列表排序状态：与列序/显隐同属列配置 store（表头气泡设置） */
+  const sortKey = useListColumnsStore(s => s.sortKey)
+  const sortDir = useListColumnsStore(s => s.sortDir)
+
+  /** 刷新字典与图谱载荷（标签/分组/来源/计数与论文挂接同源变化） */
+  const reloadDict = useCallback(() => {
+    void qc.invalidateQueries({
+      queryKey: ['dict'],
+    })
+    void qc.invalidateQueries({
+      queryKey: ['graph'],
+    })
+  }, [qc])
+
+  /** 刷新整包数据：字典重取 + 窗口回到首屏按可视区重取 */
+  const reload = useCallback(() => {
+    reloadDict()
+    bumpPaperWindow()
+  }, [reloadDict])
+
+  const patchPaper = useCallback(
+    async (id: string, patch: Partial<Paper>) => {
+      patchWindowRows(qc, id, patch)
+      try {
+        const updated = await window.api.updatePaper(id, patch)
+        if (updated && updated.id) {
+          // 写命令返回完整行：详情缓存直存，窗口缓存投影成列表行（剥摘要/附件重字段）
+          qc.setQueryData(['paperDetail', id], updated)
+          patchWindowRows(qc, id, paperToListItem(updated))
+          // 标签/来源变化会改字典与计数
+          if ('tags' in patch || 'venue' in patch)
+            reloadDict()
+          // 排序相关字段随主进程 papersVersion 失效重排:窗口必须同步重置,否则翻页按新 id 序切片与已加载旧页错位(重复/缺行)
+          if ('pinned' in patch || 'title' in patch || 'tags' in patch || 'venue' in patch)
+            bumpPaperWindow()
+        }
+      }
+      catch (e) {
+        // 持久化失败：乐观值不可信，整窗重取回滚 + 用户可见报错
+        toast.error(`保存修改失败：${String((e as Error)?.message ?? e)}`)
+        bumpPaperWindow()
+        reloadDict()
+      }
+    },
+    [qc, reloadDict],
+  )
+
+  /* ---------- 分组（名义集合；字典与计数随 dict 下发，改后重取字典并重置窗口） ---------- */
+
+  /** 新建分组；重名等错误向上抛给调用方提示 */
+  const addGroup = useCallback(
+    async (name: string): Promise<Group> => {
+      const g = await window.api.addGroup(name)
+      reloadDict()
+      return g
+    },
+    [reloadDict],
+  )
+
+  /** 重命名分组；重名等错误向上抛给调用方提示 */
+  const renameGroup = useCallback(
+    async (id: string, name: string): Promise<Group> => {
+      const g = await window.api.renameGroup(id, name)
+      reloadDict()
+      return g
+    },
+    [reloadDict],
+  )
+
+  /** 删除分组（成员论文保留）；删的是当前打开的分组时退回列表视图 */
+  const deleteGroup = useCallback(
+    async (id: string): Promise<boolean> => {
+      const ok = await window.api.deleteGroup(id)
+      reloadDict()
+      if (ok)
+        bumpPaperWindow()
+      if (ok && useUiStore.getState().activeGroupId === id) {
+        useUiStore.getState().setView('list')
+        useUiStore.setState({ activeGroupId: null })
+      }
+      return ok
+    },
+    [reloadDict],
+  )
+
+  /** 批量把条目加入分组（已在内的跳过）；完成后重取字典与窗口 */
+  const addToGroup = useCallback(
+    async (groupId: string, itemIds: string[]): Promise<void> => {
+      await window.api.addToGroup(groupId, itemIds)
+      reloadDict()
+      bumpPaperWindow()
+    },
+    [reloadDict],
+  )
+
+  /** 把条目移出分组（论文本体不动）；完成后重取字典与窗口 */
+  const removeFromGroup = useCallback(
+    async (groupId: string, itemId: string): Promise<void> => {
+      await window.api.removeFromGroup(groupId, itemId)
+      reloadDict()
+      bumpPaperWindow()
+    },
+    [reloadDict],
+  )
+
+  /** 按筛选范围批量加入分组；完成后重取字典与窗口 */
+  const bulkAddGroup = useCallback(
+    async (groupId: string, spec: BulkPaperSpec): Promise<number> => {
+      const r = await window.api.bulkAddGroup(groupId, spec)
+      reloadDict()
+      bumpPaperWindow()
+      return r.added
+    },
+    [reloadDict],
+  )
+
+  /** 按筛选范围批量套用标签；完成后重取字典与窗口 */
+  const bulkAddTag = useCallback(
+    async (tagId: string, spec: BulkPaperSpec): Promise<number> => {
+      const r = await window.api.bulkAddTag(tagId, spec)
+      reloadDict()
+      bumpPaperWindow()
+      return r.added
+    },
+    [reloadDict],
+  )
+
+  /** 按传入 id 顺序重排缓存中的 groups（仅内存，不落盘）；拖拽实时预览用 */
+  const previewGroupsOrder = useCallback(
+    (ids: string[]): void => {
+      qc.setQueryData<DictPayload>(['dict'], (old) => {
+        if (!old)
+          return old
+        const byId = new Map((old.groups ?? []).map(g => [g.id, g]))
+        const ordered = ids.map(id => byId.get(id)).filter((g): g is Group => !!g)
+        const rest = (old.groups ?? []).filter(g => !ids.includes(g.id))
+        return {
+          ...old,
+          groups: [
+            ...ordered,
+            ...rest,
+          ],
+        }
+      })
+    },
+    [qc],
+  )
+
+  /** 按传入 id 顺序重排分组：先乐观更新字典顺序，再持久化并重取字典 */
+  const reorderGroups = useCallback(
+    async (ids: string[]): Promise<void> => {
+      previewGroupsOrder(ids)
+      try {
+        await window.api.reorderGroups(ids)
+      }
+      finally {
+        reloadDict()
+      }
+    },
+    [previewGroupsOrder, reloadDict],
+  )
+
+  /* ---------- 标签排序（仅同父兄弟；字典随 dict 载荷下发） ---------- */
+
+  /** 按传入 id 顺序重排同父标签的 sortOrder（仅内存，不落盘）；拖拽实时预览用 */
+  const previewTagsOrder = useCallback(
+    (parentId: string | null, ids: string[]): void => {
+      qc.setQueryData<DictPayload>(['dict'], (old) => {
+        if (!old || !Array.isArray(old.tags))
+          return old
+        const rank = new Map(ids.map((id, i) => [id, i] as const))
+        return {
+          ...old,
+          tags: old.tags.map((t) => {
+            if ((t.parentId ?? null) !== parentId)
+              return t
+            const i = rank.get(t.id)
+            return i == null
+              ? t
+              : { ...t, sortOrder: i }
+          }),
+        }
+      })
+    },
+    [qc],
+  )
+
+  /** 按传入 id 顺序重排同父标签：先乐观更新 sortOrder，再持久化并重取字典 */
+  const reorderTags = useCallback(
+    async (parentId: string | null, ids: string[]): Promise<void> => {
+      previewTagsOrder(parentId, ids)
+      try {
+        await window.api.reorderTags(parentId, ids)
+      }
+      finally {
+        reloadDict()
+      }
+    },
+    [previewTagsOrder, reloadDict],
+  )
+
+  // 阅读进度自动更新广播：窗口已加载行与详情缓存就地更新（不进排序列，不重置窗口）
+  useEffect(() => {
+    const un = window.api.on('reading-progress-changed', (e) => {
+      const p = e.payload as { paperId?: string, progress?: number, progressSource?: string }
+      if (!p?.paperId || typeof p.progress !== 'number')
+        return
+      const source = p.progressSource === 'manual'
+        ? 'manual'
+        : 'auto'
+      patchWindowRows(qc, p.paperId, { progress: p.progress, progressSource: source })
+    })
+    return un
+  }, [qc])
+
+  const deletePaper = useCallback(
+    async (id: string) => {
+      try {
+        await window.api.deletePaper(id)
+      }
+      catch (e) {
+        // 删除失败保留行（乐观移除会让论文「消失后复活」）
+        toast.error(`删除论文失败：${String((e as Error)?.message ?? e)}`)
+        return false
+      }
+      qc.removeQueries({
+        queryKey: ['paperDetail', id],
+      })
+      reloadDict()
+      bumpPaperWindow()
+      ui.deactivatePaper(id)
+      return true
+    },
+    [qc, reloadDict, ui],
+  )
+
+  /** 按筛选范围批量删除（排除 id 生效）；返回实际删除条数 */
+  const bulkDelete = useCallback(
+    async (spec: BulkPaperSpec): Promise<number> => {
+      const r = await window.api.bulkDelete(spec)
+      qc.removeQueries({
+        queryKey: ['paperDetail'],
+      })
+      reloadDict()
+      bumpPaperWindow()
+      ui.clearPaperRows()
+      return r.deleted
+    },
+    [qc, reloadDict, ui],
+  )
+
+  const addPaper = useCallback(
+    async (payload: Record<string, unknown>): Promise<{ paper?: PaperDetail, error?: string }> => {
+      try {
+        const saved = await window.api.addPaper(payload)
+        if (saved && saved.error)
+          return { error: saved.error }
+        const paper = saved.paper
+        if (!paper)
+          return { error: '入库失败' }
+        qc.setQueryData(['paperDetail', paper.id], paper)
+        reloadDict()
+        bumpPaperWindow()
+        ui.setSelId(paper.id)
+        return { paper }
+      }
+      catch (e) {
+        return {
+          error: String((e as Error)?.message ?? e),
+        }
+      }
+    },
+    [ui, qc, reloadDict],
+  )
+
+  return {
+    tags,
+    groups,
+    venues,
+    groupCounts,
+    tagCounts,
+    settings,
+    loaded,
+    error,
+    // UI 状态（来自 Zustand）
+    selId: ui.selId,
+    setSelId: ui.setSelId,
+    clearPaperRows: ui.clearPaperRows,
+    sortKey,
+    sortDir,
+    view: ui.view,
+    setView: ui.setView,
+    toggleSettings: ui.toggleSettings,
+    popOpen: ui.popOpen,
+    setPopOpen: ui.setPopOpen,
+    sideOpen: ui.sideOpen,
+    setSideOpen: ui.setSideOpen,
+    inspectorOpen: ui.inspectorOpen,
+    setInspectorOpen: ui.setInspectorOpen,
+    graphSettingsOpen: ui.graphSettingsOpen,
+    setGraphSettingsOpen: ui.setGraphSettingsOpen,
+    groupsCollapsed: ui.groupsCollapsed,
+    toggleGroupsCollapsed: ui.toggleGroupsCollapsed,
+    tagsCollapsed: ui.tagsCollapsed,
+    toggleTagsCollapsed: ui.toggleTagsCollapsed,
+    tagExpanded: ui.tagExpanded,
+    toggleTagExpanded: ui.toggleTagExpanded,
+    railProgressCollapsed: ui.railProgressCollapsed,
+    toggleRailProgressCollapsed: ui.toggleRailProgressCollapsed,
+    activeGroupId: ui.activeGroupId,
+    openGroup: ui.openGroup,
+    activeTagId: ui.activeTagId,
+    openTag: ui.openTag,
+    // 动作
+    patchPaper,
+    deletePaper,
+    bulkDelete,
+    addPaper,
+    addGroup,
+    renameGroup,
+    deleteGroup,
+    addToGroup,
+    removeFromGroup,
+    bulkAddGroup,
+    bulkAddTag,
+    reorderGroups,
+    previewGroupsOrder,
+    reorderTags,
+    previewTagsOrder,
+    reload,
+    reloadDict,
+  }
+}

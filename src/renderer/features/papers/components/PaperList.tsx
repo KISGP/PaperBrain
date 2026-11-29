@@ -1,0 +1,788 @@
+import type { Paper, PaperFilter, PaperSortDir, PaperSortKey } from '@shared/types'
+import type React from 'react'
+import type { RefObject } from 'react'
+import type { PaperWindow } from '../hooks/usePaperWindow'
+import type { PaperTableHandle } from './PaperTable'
+import { buildTagIndex } from '@shared/lib/paperOrder'
+import { CheckSquare } from 'lucide-react'
+import {
+
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import toast from 'react-hot-toast'
+import { useApp } from '@/app/hooks/useApp'
+import { Button } from '@/components/ui/Button'
+import ConfirmDialog from '@/components/widget/ConfirmDialog'
+import { useDownloads } from '@/features/papers/store/downloads'
+import { useGroupToggle } from '@/hooks/useGroupToggle'
+import { cn } from '@/lib/cn'
+import { useUiStore } from '@/store/store'
+import useAttachments from '../hooks/useAttachments'
+import { usePaperWindow } from '../hooks/usePaperWindow'
+import BatchBar from './BatchBar'
+import DeleteConfirmDialog from './DeleteConfirmDialog'
+import ListLayoutSwitch from './ListLayoutToggle'
+import ListPane from './ListPane'
+import PaperCardList from './PaperCardList'
+import { PaperDeleteDialog } from './PaperDeleteDialog'
+import PaperTable from './PaperTable'
+import TranslateRangeDialog from './TranslateRangeDialog'
+
+/**
+ * @description 待选择翻译页码的 PDF 附件。
+ */
+interface TranslatePrompt { paperId: string, attachmentId: string, fileName: string }
+
+/**
+ * @description 消费检索页的论文跳转请求：选中已生效，这里负责滚动定位到该行
+ *  （不在已加载区间时经主进程求行号；滚动容器未就绪前不消费请求）。
+ */
+function PaperJumpController({
+  viewport,
+  win,
+  sortKey,
+  sortDir,
+  filter,
+  isCard,
+  tableRef,
+}: {
+  viewport: HTMLDivElement | null
+  win: PaperWindow
+  sortKey: PaperSortKey | null
+  sortDir: PaperSortDir
+  filter: PaperFilter | null
+  isCard: boolean
+  tableRef: RefObject<PaperTableHandle | null>
+}) {
+  const paperJump = useUiStore(s => s.paperJump)
+  const clearPaperJump = useUiStore(s => s.clearPaperJump)
+  useEffect(() => {
+    if (!paperJump || win.loading || !viewport)
+      return
+    if (isCard) {
+      // 卡片布局无表格滚动目标：跳转语义降级为仅选中，直接消费。
+      clearPaperJump()
+      return
+    }
+    let cancelled = false
+    const { id } = paperJump
+    void (async () => {
+      let index = win.paperIndexes.get(id)
+      if (index === undefined) {
+        try {
+          const located = await window.api.papersLocate({
+            sort: sortKey,
+            dir: sortDir,
+            filter,
+            paperId: id,
+          })
+          if (!cancelled && located !== null)
+            index = located
+        }
+        catch {
+          /* 定位失败按未定位处理：选中已生效，仅不滚动 */
+        }
+      }
+      if (cancelled)
+        return
+      clearPaperJump()
+      if (index !== undefined)
+        tableRef.current?.scrollToPaper(index, 'auto', id)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [
+    paperJump,
+    win.loading,
+    win.paperIndexes,
+    viewport,
+    isCard,
+    sortKey,
+    sortDir,
+    filter,
+    clearPaperJump,
+    tableRef,
+  ])
+  return null
+}
+
+export default function PaperList({
+  onBackground,
+  filter = null,
+  onRemoveFromGroup,
+  emptyText = '还没有论文，先从检索或网页入库添加',
+  emptyAction,
+  toolbarStart,
+  toolbarEnd,
+  showTotal = true,
+}: {
+  onBackground: () => void
+  filter?: PaperFilter | null
+  onRemoveFromGroup?: (paper: Paper) => void
+  emptyText?: string
+  emptyAction?: { label: string, onClick: () => void }
+  toolbarStart?: React.ReactNode
+  toolbarEnd?: React.ReactNode
+  showTotal?: boolean
+}) {
+  const {
+    tags,
+    groups,
+    selId,
+    setSelId,
+    deletePaper,
+    settings,
+    sortKey,
+    sortDir,
+    patchPaper,
+  } = useApp()
+  const togglePinnedPaper = useCallback(
+    (paper: Paper) => {
+      void patchPaper(paper.id, { pinned: !paper.pinned })
+    },
+    [patchPaper],
+  )
+  /** 窗口取数：总数撑开滚动条，可视区补页 */
+  const win = usePaperWindow({ sort: sortKey, dir: sortDir, filter })
+  /** 标签索引：标签列路径与排序取值一次构建复用 */
+  const tagIndex = useMemo(() => buildTagIndex(tags), [tags])
+  /** 列表布局：card=卡片，其他（默认）走表格 */
+  const isCard = settings.listLayout === 'card'
+  const toggleGroup = useGroupToggle()
+  const tasks = useDownloads(s => s.tasks)
+  const cancelDownload = useDownloads(s => s.cancel)
+  const activatePaper = useUiStore(s => s.activatePaper)
+  const togglePaperRow = useUiStore(s => s.togglePaperRow)
+  const clearPaperRows = useUiStore(s => s.clearPaperRows)
+  /** 展开态为列表视图状态（与 selId 同层存 uiStore）。 */
+  const expandedIds = useUiStore(s => s.expandedIds)
+  const allowMultipleExpanded = settings.listMultiExpand !== false
+  const previouslyExpanded = useRef<ReadonlySet<string>>(new Set())
+  const listRef = useRef<PaperTableHandle>(null)
+  /** 多选集合（逐行勾选；批量操作用，视图内临时态） */
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  /** 全选模式下的排除集合（按当前查询范围全选，逐行取消即记入排除） */
+  const [excluded, setExcluded] = useState<Set<string>>(new Set())
+  /** 是否按查询范围全选（跨页选中，不持有全库 id） */
+  const [selectAll, setSelectAll] = useState(false)
+  /** 多选模式（与卡片布局一致：默认不显示复选框，进入多选后行首才出现复选框） */
+  const [selectMode, setSelectMode] = useState(false)
+  const folderState = useRef(new Map<string, Set<string>>())
+  /** 待确认删除的论文（行菜单「删除论文」→ 对话框确认） */
+  const [delPrompt, setDelPrompt] = useState<Paper | null>(null)
+  const [translatePrompt, setTranslatePrompt] = useState<TranslatePrompt | null>(null)
+  const [folderDeletePrompt, setFolderDeletePrompt] = useState<{ paperId: string, path: string } | null>(null)
+  const [folderDeleteBusy, setFolderDeleteBusy] = useState(false)
+
+  const {
+    attach,
+    editing,
+    deletePrompt,
+    dontAsk,
+    setDontAsk,
+    dropTargetId,
+    load,
+    setEditing,
+    setDeletePrompt,
+    onFileClick,
+    createNote,
+    createCanvas,
+    createLatexProject,
+    translateFile,
+    generateLayoutFile,
+    exportMarkdown,
+    deleteFile,
+    confirmDelete,
+    retryDownload,
+    openWithDefault,
+    revealFile,
+    setMainFile,
+    startRename,
+    cancelRename,
+    commitRename,
+  } = useAttachments(expandedIds, activatePaper, allowMultipleExpanded)
+  const openTranslatePrompt = useCallback(
+    (paperId: string, attachmentId: string, fileName: string) => {
+      setTranslatePrompt({ paperId, attachmentId, fileName })
+    },
+    [],
+  )
+  useEffect(() => {
+    const previous = previouslyExpanded.current
+    previouslyExpanded.current = expandedIds
+    for (const id of expandedIds) {
+      if (!previous.has(id))
+        void load(id)
+    }
+  }, [expandedIds, load])
+
+  const onPaperClick = useCallback(
+    (id: string) => {
+      setEditing(null)
+      togglePaperRow(id, allowMultipleExpanded)
+    },
+    [setEditing, togglePaperRow, allowMultipleExpanded],
+  )
+
+  /** 卡片布局点击：只切换选中并打开详情，不展开附件（卡片无附件行） */
+  const onCardClick = useCallback(
+    (id: string) => {
+      setEditing(null)
+      setSelId(selId === id
+        ? null
+        : id)
+    },
+    [setSelId, selId, setEditing],
+  )
+
+  /** 切换单篇选中态（多选批量用）；全选模式下记入排除集合 */
+  const toggleSelect = useCallback(
+    (id: string) => {
+      if (selectAll) {
+        setExcluded((prev) => {
+          const next = new Set(prev)
+          if (next.has(id))
+            next.delete(id)
+          else next.add(id)
+          return next
+        })
+        return
+      }
+      setSelected((prev) => {
+        const next = new Set(prev)
+        if (next.has(id))
+          next.delete(id)
+        else next.add(id)
+        return next
+      })
+    },
+    [selectAll],
+  )
+
+  /** 切换全选：按当前查询范围选中全库，清空逐行选择 */
+  const toggleSelectAll = useCallback(() => {
+    setSelectAll((prev) => {
+      if (prev)
+        return false
+      setSelected(new Set())
+      setExcluded(new Set())
+      return true
+    })
+  }, [])
+
+  /** 清空多选 */
+  const clearSelect = useCallback(() => {
+    setSelected(new Set())
+    setExcluded(new Set())
+    setSelectAll(false)
+  }, [])
+
+  /** 从当前查询范围移出的论文不再占用多选集合。 */
+  const removeFromSelection = useCallback((paperId: string) => {
+    setSelected((prev) => {
+      if (!prev.has(paperId))
+        return prev
+      const next = new Set(prev)
+      next.delete(paperId)
+      return next
+    })
+    setExcluded((prev) => {
+      if (!prev.has(paperId))
+        return prev
+      const next = new Set(prev)
+      next.delete(paperId)
+      return next
+    })
+  }, [])
+
+  const handleToggleGroup = useCallback(
+    (paper: Paper, groupId: string, joined: boolean) => {
+      if (filter?.groupId === groupId && joined)
+        removeFromSelection(paper.id)
+      toggleGroup(paper, groupId, joined)
+    },
+    [filter?.groupId, removeFromSelection, toggleGroup],
+  )
+
+  const handleRemoveFromGroup = useCallback(
+    (paper: Paper) => {
+      removeFromSelection(paper.id)
+      onRemoveFromGroup?.(paper)
+    },
+    [onRemoveFromGroup, removeFromSelection],
+  )
+
+  /** 行是否处于选中态（全选模式下按排除集合判定） */
+  const isRowSelected = useCallback(
+    (id: string) => (selectAll
+      ? !excluded.has(id)
+      : selected.has(id)),
+    [selectAll, excluded, selected],
+  )
+
+  /** 批量操作范围：全选 → 查询范围 + 排除；逐行 → 显式 id */
+  const bulkSpec = useMemo(
+    () =>
+      selectAll
+        ? {
+            filter,
+            excludeIds: [...excluded],
+          }
+        : {
+            ids: [...selected],
+          },
+    [filter, selectAll, excluded, selected],
+  )
+
+  /** 已选条数（全选按全库总数减排除） */
+  const selectCount = selectAll
+    ? Math.max(0, win.total - excluded.size)
+    : selected.size
+
+  const renameAttachmentFolder = useCallback(
+    async (paperId: string, folderPath: string, newName: string): Promise<boolean> => {
+      if (!window.api || typeof window.api.renameAttachmentFolder !== 'function')
+        return false
+      try {
+        const result = await window.api.renameAttachmentFolder(paperId, folderPath, newName)
+        if (result?.error) {
+          toast.error(result.error)
+          return false
+        }
+        if (result?.warning)
+          toast.error(result.warning)
+        else toast.success('子文件夹已重命名')
+        void load(paperId)
+        return true
+      }
+      catch (e) {
+        toast.error(String((e as Error)?.message || e))
+        return false
+      }
+    },
+    [load],
+  )
+
+  const confirmDeleteAttachmentFolder = useCallback(async () => {
+    const prompt = folderDeletePrompt
+    if (!prompt)
+      return
+    setFolderDeleteBusy(true)
+    try {
+      const result = await window.api.deleteAttachmentFolder(prompt.paperId, prompt.path)
+      if (result?.error) {
+        toast.error(result.error)
+        return
+      }
+      toast.success('文件夹已移入回收站')
+      setFolderDeletePrompt(null)
+      void load(prompt.paperId)
+    }
+    catch (e) {
+      toast.error(String((e as Error)?.message || e))
+    }
+    finally {
+      setFolderDeleteBusy(false)
+    }
+  }, [folderDeletePrompt, load])
+
+  const moveAttachment = useCallback(
+    async (
+      sourcePaperId: string,
+      fileName: string,
+      targetPaperId: string,
+      folderPath: string,
+    ) => {
+      if (sourcePaperId !== targetPaperId) {
+        toast.error('附件只能移动到同一论文的文件夹')
+        return
+      }
+      const parent = fileName.includes('/')
+        ? fileName.slice(0, fileName.lastIndexOf('/'))
+        : ''
+      if (parent === folderPath)
+        return
+      try {
+        const result = await window.api.moveAttachment(sourcePaperId, fileName, folderPath)
+        if (result?.error) {
+          toast.error(result.error)
+          return
+        }
+        if (result?.warning)
+          toast.error(result.warning)
+        else toast.success('附件已移动')
+        void load(sourcePaperId)
+      }
+      catch (e) {
+        toast.error(String((e as Error)?.message || e))
+      }
+    },
+    [load],
+  )
+
+  const data = useMemo(
+    () => ({
+      selId,
+      onPaperClick,
+      onFileClick,
+      onCreateNote: createNote,
+      onCreateCanvas: createCanvas,
+      onCreateLatex: createLatexProject,
+      onTranslateFile: openTranslatePrompt,
+      onGenerateLayoutFile: generateLayoutFile,
+      onExportMarkdown: exportMarkdown,
+      onRetryDownload: retryDownload,
+      onCancelDownload: cancelDownload,
+      dropTargetId,
+      editing,
+      onRenameStart: startRename,
+      onRenameCommit: commitRename,
+      onRenameCancel: cancelRename,
+      onDeleteFile: deleteFile,
+      onOpenExternal: openWithDefault,
+      onRevealFile: revealFile,
+      onSetMainFile: setMainFile,
+      onRenameAttachmentFolder: renameAttachmentFolder,
+      onDeleteAttachmentFolder: (paperId: string, path: string) =>
+        setFolderDeletePrompt({ paperId, path }),
+      onRefreshAttachments: load,
+      onMoveAttachment: moveAttachment,
+      groups: groups.map(g => ({ id: g.id, name: g.name })),
+      onToggleGroup: handleToggleGroup,
+      onRemoveFromGroup: onRemoveFromGroup ? handleRemoveFromGroup : undefined,
+      onDeletePaper: setDelPrompt,
+      onTogglePin: togglePinnedPaper,
+      tagIndex,
+      isSelected: selectMode ? isRowSelected : undefined,
+      onToggleSelect: selectMode ? toggleSelect : undefined,
+    }),
+    [
+      selId,
+      onPaperClick,
+      onFileClick,
+      createNote,
+      createLatexProject,
+      openTranslatePrompt,
+      generateLayoutFile,
+      exportMarkdown,
+      retryDownload,
+      cancelDownload,
+      dropTargetId,
+      editing,
+      startRename,
+      commitRename,
+      cancelRename,
+      deleteFile,
+      openWithDefault,
+      revealFile,
+      setMainFile,
+      renameAttachmentFolder,
+      setFolderDeletePrompt,
+      load,
+      moveAttachment,
+      groups,
+      handleToggleGroup,
+      handleRemoveFromGroup,
+      onRemoveFromGroup,
+      togglePinnedPaper,
+      tagIndex,
+      isRowSelected,
+      selectMode,
+      toggleSelect,
+    ],
+  )
+
+  /** 列表键盘导航：方向键移动选中并滚动入视；Enter 执行论文行点击行为；Esc 清除选中并收起附件列表。 */
+  const onKeyDown = (e: React.KeyboardEvent): void => {
+    const t = e.target as HTMLElement | null
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))
+      return
+    if (
+      t
+      && t.tagName === 'BUTTON'
+      && e.key !== 'ArrowDown'
+      && e.key !== 'ArrowUp'
+    ) {
+      return
+    }
+    const total = win.total
+    if (e.key === 'Escape') {
+      clearPaperRows()
+      return
+    }
+    if (!listRef.current)
+      return
+    if (e.key === 'End') {
+      e.preventDefault()
+      const last = total - 1
+      if (last >= 0) {
+        listRef.current.scrollToPaper(last, 'end')
+        win.ensureRange(last, last)
+      }
+      return
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home')
+      return
+    e.preventDefault()
+    const indexes = win.loadedIndexes
+    const current = selId
+      ? win.paperIndexes.get(selId)
+      : undefined
+    let start = 0
+    let end = indexes.length
+    if (current !== undefined && e.key !== 'Home') {
+      while (start < end) {
+        const mid = Math.floor((start + end) / 2)
+        if (indexes[mid] < current)
+          start = mid + 1
+        else end = mid
+      }
+      start = e.key === 'ArrowDown'
+        ? start + 1
+        : Math.max(0, start - 1)
+    }
+    const index = e.key === 'Home'
+      ? 0
+      : indexes[start]
+    if (index === undefined)
+      return
+    const paper = win.paperAt(index)
+    if (paper)
+      setSelId(paper.id)
+    listRef.current.scrollToPaper(index, e.key === 'Home'
+      ? 'start'
+      : 'auto', paper?.id)
+  }
+
+  return (
+    <div
+      className="absolute inset-0 flex flex-col overflow-hidden bg-panel"
+      onKeyDown={onKeyDown}
+      onClick={(e) => {
+        if (e.target === e.currentTarget)
+          onBackground()
+      }}
+    >
+      {/* 不带拖拽区：app-region 按树序并集结算，工具行的 drag 会盖回浮动窗控的 no-drag；条带拖拽由顶栏行兜底 */}
+      <div
+        className={cn(
+          'relative z-40 flex h-11 flex-none items-center gap-1 border-b border-hairline pr-titlebar-reserve',
+          toolbarStart ? 'pl-pane-label' : 'pl-3',
+        )}
+      >
+        {toolbarStart}
+        <ListLayoutSwitch />
+        <Button
+          variant="ghost"
+          type="button"
+          aria-pressed={selectMode}
+          aria-label="多选"
+          title="多选"
+          onClick={() => {
+            setSelectMode((v) => {
+              const nv = !v
+              if (!nv)
+                clearSelect()
+              return nv
+            })
+          }}
+          className={cn(
+            'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border-0 [-webkit-app-region:no-drag]',
+            selectMode
+              ? 'bg-hover text-text'
+              : 'bg-transparent text-muted hover:bg-hover hover:text-text active:bg-active',
+          )}
+        >
+          <CheckSquare size={16} />
+        </Button>
+        {selectMode
+          ? (
+              <Button
+                variant="ghost"
+                type="button"
+                aria-pressed={selectAll}
+                className={cn(
+                  'h-7 cursor-pointer rounded-md border-0 px-2 text-sm [-webkit-app-region:no-drag]',
+                  selectAll
+                    ? 'bg-hover text-text'
+                    : 'bg-transparent text-muted hover:bg-hover hover:text-text active:bg-active',
+                )}
+                onClick={toggleSelectAll}
+              >
+                {selectAll ? '取消全选' : '全选'}
+              </Button>
+            )
+          : null}
+        <div className="ml-auto flex flex-none items-center gap-1">
+          {showTotal
+            ? (
+                <span className="pr-1 text-sm tabular-nums text-faint">
+                  共
+                  {' '}
+                  {win.total}
+                  {' '}
+                  篇
+                </span>
+              )
+            : null}
+          {toolbarEnd}
+        </div>
+      </div>
+      <div className="relative min-h-0 flex-1">
+        {win.total === 0
+          ? (
+              <div className="flex flex-col items-center gap-2 px-3 py-4.5 text-center text-sm text-faint">
+                <span>
+                  {win.error
+                    ? `加载失败：${win.error}`
+                    : win.loading
+                      ? '正在加载…'
+                      : emptyText}
+                </span>
+                {!win.error && !win.loading && emptyAction
+                  ? (
+                      <Button type="button" variant="outline" onClick={emptyAction.onClick}>
+                        {emptyAction.label}
+                      </Button>
+                    )
+                  : null}
+              </div>
+            )
+          : isCard
+            ? (
+                <PaperCardList
+                  key={`${sortKey ?? 'none'}:${sortDir}`}
+                  total={win.total}
+                  paperAt={win.paperAt}
+                  ensureRange={win.ensureRange}
+                  selId={selId}
+                  onPaperClick={onCardClick}
+                  groups={groups.map(g => ({ id: g.id, name: g.name }))}
+                  onToggleGroup={handleToggleGroup}
+                  onRemoveFromGroup={onRemoveFromGroup ? handleRemoveFromGroup : undefined}
+                  onDeletePaper={setDelPrompt}
+                  onTogglePin={togglePinnedPaper}
+                  onCreateLatex={createLatexProject}
+                  onRefreshAttachments={load}
+                  selectMode={selectMode}
+                  isSelected={selectMode ? isRowSelected : undefined}
+                  onToggleSelect={toggleSelect}
+                />
+              )
+            : (
+                <ListPane>
+                  {viewport => (
+                    <>
+                      <PaperJumpController
+                        viewport={viewport}
+                        win={win}
+                        sortKey={sortKey}
+                        sortDir={sortDir}
+                        filter={filter}
+                        isCard={isCard}
+                        tableRef={listRef}
+                      />
+                      <PaperTable
+                        viewport={viewport}
+                        win={win}
+                        resetKey={JSON.stringify([sortKey, sortDir, filter])}
+                        expanded={expandedIds}
+                        attachments={attach}
+                        tasks={tasks}
+                        folderState={folderState.current}
+                        actions={data}
+                        tableRef={listRef}
+                      />
+                    </>
+                  )}
+                </ListPane>
+              )}
+      </div>
+
+      {selectCount > 0
+        ? (
+            <BatchBar spec={bulkSpec} count={selectCount} onClear={clearSelect} />
+          )
+        : null}
+
+      {translatePrompt
+        ? (
+            <TranslateRangeDialog
+              fileName={translatePrompt.fileName}
+              onCancel={() => setTranslatePrompt(null)}
+              onConfirm={(pageRange) => {
+                translateFile(
+                  translatePrompt.paperId,
+                  translatePrompt.attachmentId,
+                  translatePrompt.fileName,
+                  pageRange,
+                )
+                setTranslatePrompt(null)
+              }}
+            />
+          )
+        : null}
+
+      {deletePrompt
+        ? (
+            <DeleteConfirmDialog
+              prompt={deletePrompt}
+              dontAsk={dontAsk}
+              onDontAsk={setDontAsk}
+              onCancel={() => setDeletePrompt(null)}
+              onConfirm={confirmDelete}
+            />
+          )
+        : null}
+
+      {delPrompt
+        ? (
+            <PaperDeleteDialog
+              count={1}
+              onConfirm={() => {
+                const id = delPrompt.id
+                setSelected((prev) => {
+                  if (!prev.has(id))
+                    return prev
+                  const next = new Set(prev)
+                  next.delete(id)
+                  return next
+                })
+                setExcluded((prev) => {
+                  if (!prev.has(id))
+                    return prev
+                  const next = new Set(prev)
+                  next.delete(id)
+                  return next
+                })
+                void deletePaper(id)
+                setDelPrompt(null)
+              }}
+              onCancel={() => setDelPrompt(null)}
+            />
+          )
+        : null}
+
+      {folderDeletePrompt
+        ? (
+            <ConfirmDialog
+              title="删除文件夹？"
+              confirmText="移入回收站"
+              busy={folderDeleteBusy}
+              onConfirm={() => void confirmDeleteAttachmentFolder()}
+              onCancel={() => setFolderDeletePrompt(null)}
+            >
+              <div className="mt-2 break-all text-base text-text">
+                {folderDeletePrompt.path}
+              </div>
+            </ConfirmDialog>
+          )
+        : null}
+    </div>
+  )
+}

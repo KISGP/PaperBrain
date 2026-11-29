@@ -1,0 +1,206 @@
+import type { AnnColor } from '@shared/lib/annColors'
+import type { Annotation } from '@shared/types'
+import type { OutlineNode, PdfDocClient } from '@/features/pdf'
+import gsap from 'gsap'
+// 阅读器左侧统一侧边栏：大纲｜缩略图｜标注 三 tab，在栏内切换（无各自的唤出按钮）。
+// 工具栏单按钮只负责整个侧栏的开关；tab 选择会话内记忆（由 ReaderApp 持有）。
+// tab 内容切换带方向感知的横向滑动过渡（0.22s；减少动效档下直接切换）。
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import Tabs from '@/components/ui/Tabs'
+import { AnnotationList } from '@/features/annotations'
+import { Outline, Thumbnails } from '@/features/pdf'
+import { isUiMotionReduced } from '@/lib/motion'
+
+export type SidebarTab = 'outline' | 'thumbs' | 'anns'
+
+const TAB_ORDER: Record<SidebarTab, number> = {
+  outline: 0,
+  thumbs: 1,
+  anns: 2,
+}
+const SLIDE_DUR = 0.22
+
+function Sidebar({
+  tab,
+  onTab,
+  client,
+  paperId,
+  pageSizes,
+  page,
+  onJumpPage,
+  outline,
+  outlineLoading,
+  outlineExtracting,
+  outlineProgress,
+  outlineError,
+  onExtractOutline,
+  onJumpOutline,
+  annotations,
+  userColors,
+  onJumpAnnotation,
+  onMerge,
+  onDeleteMany,
+  onUpdateColor,
+  onUpdateMeta,
+  onUpdateComment,
+}: {
+  tab: SidebarTab
+  onTab: (t: SidebarTab) => void
+  /** PDF 文档 Worker 客户端（缩略图渲染） */
+  client: PdfDocClient
+  paperId: string
+  pageSizes: { w: number, h: number }[]
+  page: number
+  onJumpPage: (n: number) => void
+  outline: OutlineNode[] | null
+  outlineLoading: boolean
+  outlineExtracting: boolean
+  outlineProgress: { page: number, totalPages: number } | null
+  outlineError: string | null
+  onExtractOutline: () => void
+  onJumpOutline: (n: OutlineNode) => void
+  annotations: Annotation[]
+  /** 标注色板（settings 整表；透传批注列表改色菜单） */
+  userColors: AnnColor[]
+  onJumpAnnotation: (a: Annotation) => void
+  onMerge: (ids: string[]) => void
+  onDeleteMany: (ids: string[]) => void
+  onUpdateColor: (id: string, color: string) => void
+  onUpdateMeta: (
+    id: string,
+    patch: { kind?: string, style?: string | null },
+  ) => void
+  onUpdateComment: (id: string, comment: string) => void
+}) {
+  // tab 切换滑动过渡的状态机：current 常驻渲染，leaving 在过渡期间挂载、动画完卸载
+  const [anim, setAnim] = useState<{
+    current: SidebarTab
+    leaving: SidebarTab | null
+    dir: 1 | -1
+  }>({ current: tab, leaving: null, dir: 1 })
+  const prevTabRef = useRef<SidebarTab>(tab)
+  const curRef = useRef<HTMLDivElement | null>(null)
+  const leaveRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (tab === prevTabRef.current)
+      return
+    const dir: 1 | -1 = TAB_ORDER[tab] > TAB_ORDER[prevTabRef.current]
+      ? 1
+      : -1
+    setAnim({ current: tab, leaving: prevTabRef.current, dir })
+    prevTabRef.current = tab
+  }, [tab])
+
+  useLayoutEffect(() => {
+    const leaving = anim.leaving
+    if (!leaving)
+      return
+    const cur = curRef.current
+    const leave = leaveRef.current
+    const settle = () =>
+      setAnim(r => (r.leaving === leaving
+        ? { ...r, leaving: null }
+        : r))
+    if (
+      !cur
+      || !leave
+      || isUiMotionReduced()
+    ) {
+      settle()
+      return
+    }
+    // dir=1（切到右侧 tab）：新面板从右侧滑入、旧面板向左滑出；dir=-1 相反
+    gsap.killTweensOf([cur, leave])
+    gsap.set(cur, { xPercent: 100 * anim.dir })
+    gsap.set(leave, { xPercent: 0 })
+    gsap.to(cur, { xPercent: 0, duration: SLIDE_DUR, ease: 'power2.out' })
+    gsap.to(leave, {
+      xPercent: -100 * anim.dir,
+      duration: SLIDE_DUR,
+      ease: 'power2.out',
+      onComplete: settle,
+    })
+  }, [anim])
+
+  const panel = (t: SidebarTab) =>
+    t === 'outline'
+      ? (
+          <Outline
+            outline={outline}
+            onJump={onJumpOutline}
+            loading={outlineLoading}
+            extracting={outlineExtracting}
+            progress={outlineProgress}
+            error={outlineError}
+            onExtract={onExtractOutline}
+          />
+        )
+      : t === 'thumbs'
+        ? (
+            <Thumbnails
+              client={client}
+              pageSizes={pageSizes}
+              page={page}
+              onJump={onJumpPage}
+            />
+          )
+        : (
+            <AnnotationList
+              key={paperId}
+              annotations={annotations}
+              userColors={userColors}
+              onJump={onJumpAnnotation}
+              onMerge={onMerge}
+              onDeleteMany={onDeleteMany}
+              onUpdateColor={onUpdateColor}
+              onUpdateMeta={onUpdateMeta}
+              onUpdateComment={onUpdateComment}
+            />
+          )
+
+  return (
+    <div className="flex h-full w-full flex-none flex-col border-r border-hairline bg-panel">
+      {/* tab 头 */}
+      <div className="flex flex-none border-b border-hairline p-2">
+        <Tabs
+          items={[
+            { id: 'outline', label: '大纲' },
+            { id: 'thumbs', label: '缩略图' },
+            {
+              id: 'anns',
+              label: (
+                <>
+                  标注
+                  {annotations.length > 0 && (
+                    <span className="ml-1 text-faint">{annotations.length}</span>
+                  )}
+                </>
+              ),
+            },
+          ]}
+          value={tab}
+          onChange={onTab}
+          label="侧栏视图"
+          className="border-0 bg-transparent p-0"
+          cursorClassName="rounded-none bg-transparent shadow-none border-b-2 border-accent"
+          itemClassName="px-2 py-1 text-sm leading-none"
+        />
+      </div>
+
+      {/* tab 内容：横向滑动过渡（方向感知：切到右侧 tab 整体左移，切回左侧整体右移） */}
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        {anim.leaving !== null && (
+          <div ref={leaveRef} className="absolute inset-0">
+            {panel(anim.leaving)}
+          </div>
+        )}
+        <div ref={curRef} className="absolute inset-0">
+          {panel(anim.current)}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default Sidebar

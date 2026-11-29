@@ -1,0 +1,223 @@
+import type { FigureItem } from '@shared/types'
+import { useQuery } from '@tanstack/react-query'
+// 图表区：figures 查询 + 两级分组（类型→来源 PDF）+ 提取任务进度 + Zmage 图集预览。
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import toast from 'react-hot-toast'
+import Zmage from 'react-zmage'
+import { Button } from '@/components/ui/Button'
+import { useFigureJobs } from '@/features/papers/store/figureJobs'
+import { figureCaption, figureImageUrl } from '../lib/figureUtils'
+import FigureThumb from './FigureThumb'
+import { Section } from './primitives'
+
+export default function FiguresSection({
+  paperId,
+  open,
+  showThumbs,
+  collapsed,
+  mainIsPdf,
+  onToggle,
+}: {
+  paperId: string
+  open: boolean
+  showThumbs: boolean
+  collapsed: boolean
+  mainIsPdf: boolean
+  onToggle: () => void
+}) {
+  // 自动提取的图表（状态式补齐：figures-extracted 事件触发失效重取）
+  const figuresQuery = useQuery({
+    queryKey: ['figures', paperId],
+    queryFn: () => window.api.listFigures(paperId),
+    enabled: !!paperId,
+  })
+  const figures = useMemo(() => figuresQuery.data?.figures ?? [], [figuresQuery.data])
+  // 两级分组：类型（Figure/Table）→ 来源 PDF；gallery 为预览翻页顺序（与界面一致）
+  const figureGroups = useMemo(() => {
+    const byKind: Record<string, FigureItem[]> = {}
+    for (const f of figures) (byKind[f.kind] = byKind[f.kind] || []).push(f)
+    const defs = [
+      { kind: 'figure', label: 'Figure' },
+      { kind: 'table', label: 'Table' },
+    ]
+    return defs
+      .map(({ kind, label }) => {
+        const items = byKind[kind] ?? []
+        const byPdf: Array<{ pdfName: string, items: FigureItem[] }> = []
+        for (const f of items) {
+          const g = byPdf.find(p => p.pdfName === f.pdfName)
+          if (g) {
+            g.items.push(f)
+          }
+          else {
+            byPdf.push({
+              pdfName: f.pdfName,
+              items: [f],
+            })
+          }
+        }
+        return { kind, label, byPdf }
+      })
+      .filter(g => g.byPdf.length > 0)
+  }, [figures])
+  const gallery = useMemo(
+    () => figureGroups.flatMap(g => g.byPdf.flatMap(p => p.items)),
+    [figureGroups],
+  )
+
+  const previewCloseRef = useRef<(() => void) | null>(null)
+  const closePreview = useCallback(() => {
+    previewCloseRef.current?.()
+    previewCloseRef.current = null
+  }, [])
+  // 选择切换/抽屉收起/图表列表变化时关闭预览
+  useEffect(() => {
+    closePreview()
+  }, [paperId, open, figures, closePreview])
+  // 卸载时关闭预览
+  useEffect(() => () => closePreview(), [closePreview])
+
+  // 图集预览：直接给 pbimg:// 原图地址，浏览器按需加载/解码
+  const openGallery = useCallback(
+    (figureId: string) => {
+      closePreview()
+      const items = gallery.map(f => ({
+        figure: f,
+        url: figureImageUrl(f, false),
+      }))
+      const index = items.findIndex(it => it.figure.id === figureId)
+      if (index < 0)
+        return
+      previewCloseRef.current = Zmage.browsing({
+        src: items[index].url,
+        set: items.map(it => ({
+          src: it.url,
+          alt: figureCaption(it.figure),
+          caption: figureCaption(it.figure),
+        })),
+        defaultPage: index,
+        backdrop: 'rgba(0, 0, 0, 0.85)',
+        zIndex: 200,
+        controller: {
+          color:
+            getComputedStyle(document.documentElement)
+              .getPropertyValue('--color-win')
+              .trim() || '#ffffff',
+          pagination: items.length > 1,
+          rotate: true,
+          zoom: true,
+          close: true,
+          download: false,
+        },
+        onBrowsing: (browsing) => {
+          if (!browsing)
+            previewCloseRef.current = null
+        },
+      })
+    },
+    [gallery, closePreview],
+  )
+  // 图表提取进行中状态（事件驱动）
+  const figureJob = useFigureJobs(st => (paperId ? st.byPaper[paperId] : undefined))
+  const extracting = !!figureJob
+
+  return (
+    <Section
+      label="图表"
+      collapsible
+      collapsed={collapsed}
+      onToggle={onToggle}
+      action={(
+        <Button
+          variant="link"
+          type="button"
+          disabled={extracting || !mainIsPdf}
+          className="cursor-pointer rounded border-0 bg-transparent px-1 text-xs text-accent hover:underline disabled:cursor-default disabled:text-muted disabled:no-underline"
+          onClick={() => {
+            if (!paperId || !mainIsPdf)
+              return
+            toast('已开始提取图表', { icon: '🖼️' })
+            useFigureJobs.getState().setPending(paperId)
+            window.api.extractFigures(paperId).catch((e) => {
+              toast(String((e as Error)?.message || e), { icon: '❌' })
+              useFigureJobs.getState().setIdle(paperId)
+            })
+          }}
+        >
+          {extracting
+            ? `提取中 ${figureJob.page}/${figureJob.totalPages} 页`
+            : figures.length > 0
+              ? '重新提取'
+              : '提取图表'}
+        </Button>
+      )}
+    >
+      {extracting && figureJob
+        ? (
+            <div className="mb-2">
+              <div className="mb-1 flex items-center justify-between gap-2 text-2xs text-muted">
+                <span className="min-w-0 truncate">
+                  {figureJob.totalPages > 0
+                    ? `提取中：${figureJob.pdfName}`
+                    : '已入队，等待提取…'}
+                </span>
+                <span className="flex-none tabular-nums">
+                  {figureJob.totalPages > 0
+                    ? `${figureJob.page}/${figureJob.totalPages} 页 · ${figureJob.figures} 张`
+                    : ''}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded bg-hairline">
+                <div
+                  className="h-full bg-accent transition-[width] duration-200"
+                  style={{
+                    width:
+                  `${Math.round((figureJob.page / Math.max(1, figureJob.totalPages)) * 100)}%`,
+                  }}
+                />
+              </div>
+              {figureJob.failed
+                ? (
+                    <div className="mt-1 text-2xs text-danger-text">上一来源提取失败，已跳过</div>
+                  )
+                : null}
+            </div>
+          )
+        : null}
+      {figureGroups.length > 0
+        ? (
+            figureGroups.map(({ kind, label, byPdf }) => (
+              <div key={kind} className="mb-3 last:mb-0">
+                <div className="text-xs font-medium text-accent">{label}</div>
+                {byPdf.map(({ pdfName, items: fs }) => (
+                  <div key={pdfName} className="mt-2">
+                    <div className="mb-1 truncate text-2xs text-faint" title={pdfName}>
+                      {pdfName}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {fs.map(f => (
+                        <FigureThumb
+                          key={f.id}
+                          figure={f}
+                          src={showThumbs
+                            ? figureImageUrl(f, true)
+                            : undefined}
+                          onOpen={() => openGallery(f.id)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ))
+          )
+        : (
+            <div className="text-xs leading-snug text-faint">
+              {mainIsPdf
+                ? '尚无提取的图表。'
+                : '主文件不是 PDF，无法提取图表。'}
+            </div>
+          )}
+    </Section>
+  )
+}

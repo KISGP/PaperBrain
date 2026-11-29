@@ -1,0 +1,312 @@
+// 论文表单字段组：同一组字段两种布局。grid = 单文件与网页就绪表单（标签在上、两列栅格，
+// 标题/作者/摘要/注释占整行）；row = 队列行展开态的紧凑属性行（提示并入标签行、不含标题——
+// 标题由队列行头行内编辑）。编辑统一经 onEdit 上报（视为手动修改，调用方清除对应「已自动提取」标记）；
+// 预填值直接来自 form，不经本组件。
+import type React from 'react'
+import type { FormState } from '../lib/form'
+import { useApp } from '@/app/hooks/useApp'
+import PartialDateInput from '@/components/ui/PartialDateInput'
+import VenueCombobox from '@/features/papers/components/VenueCombobox'
+import { cn } from '@/lib/cn'
+import { FIELD_LG_CLS, PROP_FIELD_CLS } from '@/styles/formField'
+
+/**
+ * @description 论文表单字段组属性布局：grid = 标签在上的两列栅格，row = 队列展开行（不含标题）。
+ */
+export type PaperFieldsLayout = 'grid' | 'row'
+
+/**
+ * @description 标签在上的栅格字段骨架：标签行（必填星、自动提取提示）在上，控件占满列宽。
+ */
+function GridField({
+  htmlFor,
+  label,
+  required,
+  auto,
+  full,
+  children,
+}: {
+  htmlFor: string
+  label: string
+  required?: boolean
+  auto?: boolean
+  full?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <div className={cn('flex min-w-0 flex-col gap-1.25', full && 'col-span-2')}>
+      <label htmlFor={htmlFor} className="text-sm text-muted">
+        {label}
+        {required
+          ? <span className="text-accent"> *</span>
+          : null}
+        {auto
+          ? (
+              <span className="ml-1.5 text-2xs text-faint">已自动提取，请核对</span>
+            )
+          : null}
+      </label>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * @description 属性行骨架（row 布局）：标签列 + 值列，自动提取提示并入标签行。
+ */
+function PropRow({
+  htmlFor,
+  label,
+  required,
+  auto,
+  start,
+  children,
+}: {
+  htmlFor: string
+  label: string
+  required?: boolean
+  auto?: boolean
+  /** 值列为多行控件（textarea）时标签顶端与输入顶端对齐 */
+  start?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        'grid grid-cols-[6rem_minmax(0,1fr)] gap-x-2 pl-3.5',
+        start ? 'items-start' : 'items-center',
+      )}
+    >
+      <label htmlFor={htmlFor} className={cn('text-sm text-muted', start ? 'py-2' : 'py-1.5')}>
+        {label}
+        {required
+          ? <span className="text-accent"> *</span>
+          : null}
+        {auto
+          ? (
+              <span className="ml-1.5 text-2xs font-normal text-faint">已提取，请核对</span>
+            )
+          : null}
+      </label>
+      <div className="min-w-0">{children}</div>
+    </div>
+  )
+}
+
+/**
+ * @description 论文表单字段组，编辑统一经 onEdit 上报（视为手动修改，调用方清除对应「已自动提取」标记）；预填值直接来自 form，不经本组件。
+ */
+export function PaperFields({
+  idPrefix,
+  form,
+  autoFields,
+  onEdit,
+  layout,
+}: {
+  idPrefix: string
+  form: FormState
+  autoFields: ReadonlySet<keyof FormState>
+  onEdit: (patch: Partial<FormState>) => void
+  layout: PaperFieldsLayout
+}) {
+  const { venues } = useApp()
+  const set
+    = (key: keyof FormState) =>
+      (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const patch: Partial<FormState> = {}
+        patch[key] = e.target.value
+        onEdit(patch)
+      }
+
+  if (layout === 'grid') {
+    return (
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+        <GridField
+          htmlFor={`${idPrefix}-title`}
+          label="标题"
+          required
+          auto={autoFields.has('title')}
+          full
+        >
+          <input
+            id={`${idPrefix}-title`}
+            className={FIELD_LG_CLS}
+            value={form.title}
+            onChange={set('title')}
+            placeholder="论文标题（必填）"
+          />
+        </GridField>
+        <GridField
+          htmlFor={`${idPrefix}-authors`}
+          label="作者"
+          auto={autoFields.has('authors')}
+          full
+        >
+          <input
+            id={`${idPrefix}-authors`}
+            className={FIELD_LG_CLS}
+            value={form.authors}
+            onChange={set('authors')}
+            placeholder="逗号分隔，如 Ada Lovelace, Alan Turing"
+          />
+        </GridField>
+        <GridField htmlFor={`${idPrefix}-date`} label="出版日期">
+          <PartialDateInput
+            idPrefix={idPrefix}
+            value={{ year: form.year, month: form.month, day: form.day }}
+            onChange={d => onEdit({ year: d.year, month: d.month, day: d.day })}
+            className={cn(FIELD_LG_CLS, 'w-full pr-9 tabular-nums')}
+          />
+        </GridField>
+        <GridField htmlFor={`${idPrefix}-venue`} label="出处 / 期刊">
+          <VenueCombobox
+            id={`${idPrefix}-venue`}
+            value={form.venue}
+            venues={venues}
+            onChange={name => onEdit({ venue: name })}
+            placeholder="输入筛选已有出处，或输入新名字新建"
+            className={FIELD_LG_CLS}
+          />
+        </GridField>
+        <GridField htmlFor={`${idPrefix}-doi`} label="DOI" auto={autoFields.has('doi')}>
+          <input
+            id={`${idPrefix}-doi`}
+            className={FIELD_LG_CLS}
+            value={form.doi}
+            onChange={set('doi')}
+            placeholder="10.xxxx/xxxxx"
+          />
+        </GridField>
+        <GridField htmlFor={`${idPrefix}-url`} label="链接">
+          <input
+            id={`${idPrefix}-url`}
+            className={FIELD_LG_CLS}
+            value={form.url}
+            onChange={set('url')}
+            placeholder="论文主页 / 出版社页面"
+          />
+        </GridField>
+        <GridField
+          htmlFor={`${idPrefix}-abstract`}
+          label="摘要"
+          auto={autoFields.has('abstract')}
+          full
+        >
+          <textarea
+            id={`${idPrefix}-abstract`}
+            className={cn(FIELD_LG_CLS, 'h-auto resize-y py-2 leading-relaxed')}
+            value={form.abstract}
+            onChange={set('abstract')}
+            placeholder="论文摘要"
+            rows={4}
+          />
+        </GridField>
+        <GridField htmlFor={`${idPrefix}-comment`} label="注释" full>
+          <textarea
+            id={`${idPrefix}-comment`}
+            className={cn(FIELD_LG_CLS, 'h-auto resize-y py-2 leading-relaxed')}
+            value={form.comment}
+            onChange={set('comment')}
+            placeholder="arXiv 注释（页数、录用信息等）或随手记"
+            rows={2}
+          />
+        </GridField>
+      </div>
+    )
+  }
+
+  const fieldCls = cn(PROP_FIELD_CLS, 'py-1 text-sm')
+  const row = (
+    props: Omit<Parameters<typeof PropRow>[0], 'children'>,
+    children: React.ReactNode,
+  ) => <PropRow {...props}>{children}</PropRow>
+  return (
+    <>
+      {row(
+        {
+          htmlFor: `${idPrefix}-authors`,
+          label: '作者',
+          auto: autoFields.has('authors'),
+        },
+        <input
+          id={`${idPrefix}-authors`}
+          className={fieldCls}
+          value={form.authors}
+          onChange={set('authors')}
+          placeholder="逗号分隔，如 Ada Lovelace, Alan Turing"
+        />,
+      )}
+      {row(
+        { htmlFor: `${idPrefix}-date`, label: '出版日期' },
+        <PartialDateInput
+          idPrefix={idPrefix}
+          value={{ year: form.year, month: form.month, day: form.day }}
+          onChange={d => onEdit({ year: d.year, month: d.month, day: d.day })}
+          className={cn(fieldCls, 'pr-9 tabular-nums')}
+        />,
+      )}
+      {row(
+        { htmlFor: `${idPrefix}-venue`, label: '出处 / 期刊' },
+        <VenueCombobox
+          id={`${idPrefix}-venue`}
+          value={form.venue}
+          venues={venues}
+          onChange={name => onEdit({ venue: name })}
+          placeholder="输入筛选已有出处，或输入新名字新建"
+          className={fieldCls}
+        />,
+      )}
+      {row(
+        {
+          htmlFor: `${idPrefix}-doi`,
+          label: 'DOI',
+          auto: autoFields.has('doi'),
+        },
+        <input
+          id={`${idPrefix}-doi`}
+          className={fieldCls}
+          value={form.doi}
+          onChange={set('doi')}
+          placeholder="10.xxxx/xxxxx"
+        />,
+      )}
+      {row(
+        { htmlFor: `${idPrefix}-url`, label: '链接' },
+        <input
+          id={`${idPrefix}-url`}
+          className={fieldCls}
+          value={form.url}
+          onChange={set('url')}
+          placeholder="论文主页 / 出版社页面"
+        />,
+      )}
+      {row(
+        {
+          htmlFor: `${idPrefix}-abstract`,
+          label: '摘要',
+          auto: autoFields.has('abstract'),
+          start: true,
+        },
+        <textarea
+          id={`${idPrefix}-abstract`}
+          className={cn(fieldCls, 'resize-y leading-relaxed')}
+          value={form.abstract}
+          onChange={set('abstract')}
+          placeholder="论文摘要"
+          rows={3}
+        />,
+      )}
+      {row(
+        { htmlFor: `${idPrefix}-comment`, label: '注释', start: true },
+        <textarea
+          id={`${idPrefix}-comment`}
+          className={cn(fieldCls, 'resize-y leading-relaxed')}
+          value={form.comment}
+          onChange={set('comment')}
+          placeholder="arXiv 注释（页数、录用信息等）或随手记"
+          rows={2}
+        />,
+      )}
+    </>
+  )
+}

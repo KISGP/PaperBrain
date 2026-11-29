@@ -1,0 +1,84 @@
+import type { CaptureAttachment, PaperMeta } from './types'
+
+/**
+ * @description Zotero 文库扫描结果与可选附件。
+ */
+export interface ZoteroScanResult {
+  scanId: string
+  directory: string
+  attachmentCount: number
+  papers: Array<{
+    id: string
+    itemType: string
+    title: string
+    authors: string[]
+    year: number | null
+    venue: string
+    doi: string
+    metadata: Record<string, unknown>
+    tags: string[]
+    attachments: Array<{ path: string, size: number }>
+    duplicate: null | { id: string, title: string | null, match: 'doi' | 'title', fields: Record<string, unknown> }
+  }>
+}
+
+/**
+ * @description Zotero 文献导入选择与重复字段决策。
+ */
+export interface ZoteroSelection { id: string, files: string[], fields?: Record<string, 'library' | 'zotero'>, asNew?: boolean }
+
+/**
+ * @description Zotero 文库导入汇总。
+ */
+export interface ZoteroImportResult { imported: number, merged: number, skipped: number, failed: number, files: number, paperIds: string[], errors: string[] }
+
+/**
+ * @description Connector 的启用设置与监听状态。
+ */
+export interface ZoteroConnectorStatus { enabled: boolean, running: boolean }
+
+/**
+ * @description Zotero 导入与 Connector 的跨进程接口。
+ */
+export interface ZoteroApi {
+  /**
+   * @description 查询标准 Zotero 数据目录是否包含本地数据库。
+   * @returns 可用目录；未找到时为空字符串。
+   */
+  zoteroDefaultDirectory: () => Promise<{ path: string }>
+  /**
+   * @description 选择 Zotero 数据目录。
+   * @returns 是否取消及选择的目录。
+   */
+  zoteroPickDirectory: () => Promise<{ canceled: boolean, path: string }>
+  /**
+   * @description 只读扫描 Zotero 文库，返回文献、重复项与附件清单。
+   * @param directory Zotero 数据目录。
+   * @returns 扫描令牌及文献摘要。
+   */
+  zoteroScan: (directory: string) => Promise<ZoteroScanResult>
+  /**
+   * @description 导入已扫描文献、选择的附件与重复字段决策。
+   * @param scanId 扫描令牌。
+   * @param selections 文献 id、附件相对路径与字段来源。
+   * @returns 导入汇总。
+   */
+  zoteroImport: (
+    scanId: string,
+    selections: ZoteroSelection[],
+  ) => Promise<ZoteroImportResult>
+  /**
+   * @description 启用或停用 Zotero Connector 服务。
+   * @param enabled 是否启用。
+   * @returns 当前开关、监听状态及可能的绑定错误。
+   */
+  connectorSetEnabled: (enabled: boolean) => Promise<ZoteroConnectorStatus & { error?: string }>
+  /**
+   * @description 抓取网页入库题录，接受论文网页链接或 DOI。
+   * @param input 论文网页链接或 DOI。
+   * @returns 题录元数据、可用的 PDF 直链与附件信息。
+   */
+  fetchWebMetadata: (
+    input: string,
+  ) => Promise<PaperMeta & { pdfUrl?: string, attachments?: CaptureAttachment[] }>
+}

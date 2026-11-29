@@ -1,0 +1,670 @@
+@import "tailwindcss";
+
+@plugin "@tailwindcss/typography";
+
+/* react-zmage 全屏预览层的定位/遮罩样式（多窗共用组件，样式随全局样式进全部窗口） */
+@import "react-zmage/style.css";
+
+/* 默认配色方案（Gray · Blue）的方案令牌，由 electron.vite.config.ts 生成，勿手改 */
+@import "./theme-default.generated.css";
+
+/* streamdown 运行时拼接的 class 需要显式纳入扫描（相对本文件：styles → renderer → src → 仓库根） */
+@source "../../../node_modules/streamdown/dist/*.js";
+
+/* ===== PaperBrain 设计令牌（Tailwind v4 @theme，单一事实来源） ===== */
+/* 组件样式通过 var(--color-*) 读取同名变量；新代码优先用 utility。 */
+@theme {
+  /* 方案令牌（中性/强调/图谱）由 theme-default.generated.css 提供 */
+  /* 语义色：Radix amber/green 固定阶，跨方案不变 */
+  --color-want: #ffc53d;
+  --color-want-text: #ab6400;
+  --color-green: #218358;
+  /* 语义色：Radix red 固定阶；9 填充、10 悬停、11 文字、3 软底 */
+  --color-danger: #e5484d;
+  --color-danger-hover: #dc3e42;
+  --color-danger-active: #dc3e42;
+  --color-danger-soft: #feebec;
+  --color-danger-text: #ce2c31;
+
+  /* 阴影（轻柔） */
+  --shadow-pb: 0 1px 2px rgba(15, 15, 15, 0.06);
+  --shadow-pb-md: 0 3px 10px rgba(15, 15, 15, 0.1);
+  --shadow-pb-float: 0 4px 14px rgba(15, 15, 15, 0.12);
+
+  /* 圆角口径（圈选定案）：ghost 图标钮 rounded(4px)、面板/输入/文字钮 rounded-md(6px)、
+     大面板 rounded-lg(8px)；全库任意值圆角 [0.25rem]/[0.3125rem]/[0.375rem]/[0.5rem]/
+     [0.1875rem] 全部归并这三档，不设独立小档。 */
+
+  /* 字号 scale（rem 随根字号被 uiFontSize 缩放；7 档为全库 15 个任意值的最近值收敛，
+     每档偏差 ≤0.5px。utility：text-2xs/xs/sm/base/md/lg/xl） */
+  --text-2xs: 0.625rem;
+  --text-xs: 0.6875rem;
+  --text-sm: 0.75rem;
+  --text-base: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 0.9375rem;
+  --text-xl: 1.0625rem;
+
+  /* 间距具名契约（跨文件数值契约的单一事实源；其余小间距用 v4 动态分数倍 utility，
+     如 py-1.25 = 0.3125rem） */
+  --spacing-pane-label: 1.875rem;
+  --spacing-pane-attach: 2.75rem;
+  --spacing-titlebar-reserve: 14rem;
+
+  /* 字体：系统字体栈（--font-pb 可被 lib/fonts.ts 的 applyUiFont 运行时覆盖） */
+  --font-pb:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei",
+    "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
+  --font-pb-mono:
+    ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, "Courier New",
+    monospace;
+
+  /* 折叠高度动画（ai/trace 折叠体；高度锚定 radix collapsible 的内容高度变量） */
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-collapsible-content-height);
+    }
+  }
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-collapsible-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+}
+
+/* ===== ai 组件（shadcn AI Elements 改造）：running 态标题流光 ===== */
+@utility shimmer {
+  background: linear-gradient(
+    110deg,
+    var(--color-muted) 40%,
+    var(--color-text) 50%,
+    var(--color-muted) 60%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: pb-shimmer 2.5s linear infinite;
+}
+html[data-motion="reduce"] .shimmer {
+  animation: none;
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: inherit;
+}
+@keyframes pb-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ===== 主题切换：html[data-theme] 驱动，深色仅覆盖变量值，utility 与组件层零改动 =====
+   解析链路单一：设置三态值由 theme.ts 解析出 light/dark 写属性，
+   prefers-color-scheme 只作 system 档的监听源，不直接驱动样式。 */
+:root {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  /* 方案令牌由 theme-default.generated.css 的深色块提供 */
+  /* 语义色：Radix amber/green 深色固定阶 */
+  --color-want: #ffc53d;
+  --color-want-text: #ffca16;
+  --color-green: #3dd68c;
+  /* 语义色：Radix red 深色固定阶 */
+  --color-danger: #e5484d;
+  --color-danger-hover: #ec5d5e;
+  --color-danger-active: #ec5d5e;
+  --color-danger-soft: #3b1219;
+  --color-danger-text: #ff9592;
+
+  /* 阴影：暗底下加大不透明度保证可辨 */
+  --shadow-pb: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-pb-md: 0 3px 10px rgba(0, 0, 0, 0.45);
+  --shadow-pb-float: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme="dark"] .sync-target-s3-icon {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* ===== 预置界面字体：public/fonts 目录即真相（vite 插件生成 fonts/manifest.json，
+   启动时 renderer/lib/fonts.ts 按清单 FontFace 动态注册、惰性下载）——此处不再写 @font-face ===== */
+
+/* ===== 全局基元 ===== */
+@layer components {
+  * {
+    box-sizing: border-box;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  /* 无边框窗口拖拽区：data-drag-region 属性全局转 -webkit-app-region；按钮区已有 no-drag 工具类 */
+  [data-drag-region] {
+    -webkit-app-region: drag;
+  }
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--color-win);
+    font-family: var(--font-pb);
+    color: var(--color-text);
+    overflow: hidden;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  input,
+  textarea,
+  select {
+    user-select: text;
+  }
+  button {
+    font-family: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+    outline-offset: 1px;
+  }
+
+  kbd {
+    font-family: inherit;
+    font-size: 0.625rem;
+    border: 1px solid var(--color-chipborder);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--color-faint);
+    background: var(--color-chipbg);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-scrollbar);
+    border-radius: 6px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-scrollbar-hover);
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* 隐藏滚动条但保留滚轮/触控板滚动（rail 窄栏列表避免滚动条挤占宽度） */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  #root {
+    height: 100vh;
+  }
+
+  /* 减少动效时关闭 CSS 过渡与动画 */
+  html[data-motion="reduce"] *,
+  html[data-motion="reduce"] *::before,
+  html[data-motion="reduce"] *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  /* ===== KaTeX 公式 ===== */
+  .math-inline .katex {
+    font-size: 1em;
+  }
+  .math-block {
+    display: block;
+    margin: 2px 0;
+  }
+  .math-block .katex {
+    font-size: 1.02em;
+  }
+
+  /* ===== 搜索骨架脉冲 ===== */
+  @keyframes skel-pulse {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 0.95;
+    }
+  }
+
+  /* ===== 标注定位闪烁（标注列表跳转到高亮时的提示，PageView 使用） ===== */
+  @keyframes ann-flash {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    25%,
+    75% {
+      opacity: 0.12;
+    }
+  }
+  .ann-flash {
+    animation: ann-flash 1s ease-in-out 1;
+  }
+  html[data-motion="reduce"] .ann-flash {
+    animation: none;
+  }
+
+  /* ===== 拖入落位 ghost 的呼吸（box-shadow 脉冲，不动透明度） ===== */
+  @keyframes attach-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 0%, transparent);
+    }
+    50% {
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 12%, transparent);
+    }
+  }
+  .attach-pulse {
+    animation: attach-pulse 1.5s ease-in-out infinite;
+  }
+
+  /* ===== Markdown 预览（批注卡 / 详情备注共用，基础语法排版） ===== */
+  .md-preview {
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+  .md-preview > :first-child {
+    margin-top: 0;
+  }
+  .md-preview > :last-child {
+    margin-bottom: 0;
+  }
+  .md-preview p {
+    margin: 2px 0;
+  }
+  .md-preview h1,
+  .md-preview h2,
+  .md-preview h3,
+  .md-preview h4 {
+    font-weight: 600;
+    margin: 4px 0 2px;
+  }
+  .md-preview h1 {
+    font-size: 0.8125rem;
+  }
+  .md-preview h2 {
+    font-size: 0.78125rem;
+  }
+  .md-preview h3,
+  .md-preview h4 {
+    font-size: 0.75rem;
+  }
+  .md-preview ul,
+  .md-preview ol {
+    margin: 2px 0;
+    padding-left: 18px;
+  }
+  /* Tailwind Preflight 会重置 list-style，这里按嵌套层级恢复标记 */
+  .md-preview ul {
+    list-style: disc;
+  }
+  .md-preview ol {
+    list-style: decimal;
+  }
+  .md-preview ul ul {
+    list-style: circle;
+  }
+  .md-preview ol ol {
+    list-style: lower-alpha;
+  }
+  .md-preview li {
+    margin: 1px 0;
+  }
+  .md-preview code {
+    border-radius: 3px;
+    background: var(--color-chipbg);
+    padding: 0 3px;
+    font-family: var(--font-pb-mono);
+    font-size: 0.6875rem;
+  }
+  .md-preview pre {
+    margin: 3px 0;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: var(--color-chipbg);
+    overflow-x: auto;
+  }
+  .md-preview pre code {
+    background: transparent;
+    padding: 0;
+  }
+  .md-preview blockquote {
+    margin: 3px 0;
+    padding-left: 8px;
+    border-left: 3px solid var(--color-chipborder);
+    color: var(--color-muted);
+  }
+  .md-preview a {
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+  .md-preview img {
+    max-width: 100%;
+  }
+  .md-preview hr {
+    border: 0;
+    border-top: 1px solid var(--color-hairline);
+  }
+
+  /* ===== md 扩展元素：表格 / 折叠块 / 公式 ===== */
+  .md-preview table {
+    border-collapse: collapse;
+    margin: 3px 0;
+    width: 100%;
+  }
+  .md-preview th,
+  .md-preview td {
+    border: 1px solid var(--color-hairline);
+    padding: 2px 6px;
+    text-align: left;
+    vertical-align: top;
+    position: relative;
+  }
+  .md-preview th {
+    background: var(--color-chipbg);
+    font-weight: 600;
+  }
+  .md-preview .selectedCell {
+    background: var(--color-hover);
+  }
+  .md-preview .column-resize-handle {
+    position: absolute;
+    right: -2px;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--color-accent);
+  }
+  .md-preview .resize-cursor {
+    cursor: col-resize;
+  }
+  .md-preview [data-type="details"] {
+    margin: 3px 0;
+  }
+  .md-preview [data-type="details"] > button {
+    cursor: pointer;
+    border: 0;
+    background: transparent;
+    padding: 0 3px;
+    margin-right: 4px;
+    color: var(--color-muted);
+    font-size: 0.625rem;
+  }
+  .md-preview [data-type="details"] > button:hover {
+    color: var(--color-text);
+  }
+  .md-preview [data-type="details"] > div > [data-type="detailsSummary"] {
+    font-weight: 600;
+  }
+  .md-preview .tiptap-mathematics-render--editable {
+    cursor: pointer;
+  }
+  .md-preview .tiptap-mathematics-render[data-latex=""]::after {
+    content: "⋯";
+    color: var(--color-faint);
+  }
+  .md-preview .md-math-live-preview {
+    display: inline-block;
+    margin-inline-start: 0.5em;
+    vertical-align: middle;
+    user-select: none;
+  }
+  .md-preview .md-math-source-block {
+    white-space: pre-wrap;
+  }
+  .md-preview .md-math-live-preview[data-type="block-math"] {
+    display: block;
+    margin-block: 0.5em;
+  }
+  .md-preview .md-math-live-preview--error {
+    color: var(--color-faint);
+    font-family: var(--font-pb-mono);
+  }
+  .md-preview .katex {
+    font-size: 1.05em;
+  }
+  .md-preview.annotation-comment .math-node.math-select .math-render {
+    background-color: transparent;
+  }
+
+  /* Typora 式编辑器（MarkdownInput）空内容占位 */
+  .md-preview p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    color: var(--color-faint);
+    float: left;
+    height: 0;
+    pointer-events: none;
+  }
+
+  /* ===== 笔记整页编辑（阅读窗 md 标签）：在 md-preview 排版上放大到文档尺度 ===== */
+  .md-note-page {
+    font-size: 0.9375rem;
+    line-height: 1.75;
+    /* 视口高减上下内边距：内容不足一屏时点击空白处光标也能就近落点 */
+    min-height: calc(100vh - 80px);
+  }
+  .md-note-drag-handle {
+    display: flex;
+    width: 1.25rem;
+    height: 1.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    color: var(--color-faint);
+    font-size: 1.125rem;
+    line-height: 1;
+    cursor: grab;
+    user-select: none;
+  }
+  .md-note-drag-handle:hover {
+    background: var(--color-hover);
+    color: var(--color-muted);
+  }
+  .md-note-drag-handle:active {
+    cursor: grabbing;
+  }
+  .md-note-page p {
+    margin: 0.45em 0;
+  }
+  .md-note-page h1,
+  .md-note-page h2,
+  .md-note-page h3 {
+    font-weight: 600;
+  }
+  .md-note-page h1 {
+    font-size: 1.5rem;
+    margin: 1em 0 0.4em;
+  }
+  .md-note-page h2 {
+    font-size: 1.25rem;
+    margin: 0.9em 0 0.35em;
+  }
+  .md-note-page h3 {
+    font-size: 1.0625rem;
+    margin: 0.8em 0 0.3em;
+  }
+  .md-note-page ul,
+  .md-note-page ol {
+    margin: 0.45em 0;
+    padding-left: 24px;
+  }
+  .md-note-page blockquote {
+    margin: 0.7em 0;
+    padding-left: 14px;
+  }
+  .md-note-page pre {
+    margin: 0.7em 0;
+    padding: 10px 12px;
+  }
+  .md-note-page code {
+    font-size: 0.875rem;
+  }
+  .md-note-page hr {
+    margin: 1.2em 0;
+  }
+
+  /* ===== 链接 hover 气泡淡入（LinkPreview 使用） ===== */
+  @keyframes bubble-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .bubble-in {
+    animation: bubble-in 0.15s ease-out both;
+  }
+  html[data-motion="reduce"] .bubble-in {
+    animation: none;
+  }
+
+}
+
+/* ===== PDF 文本层（pdf.js TextLayer）===== */
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  user-select: text;
+  -webkit-user-select: text;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 1;
+}
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+  transform-origin: 0% 0%;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+}
+.textLayer span.markedContent {
+  top: 0;
+  height: 0;
+}
+.textLayer span[role="img"] {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  cursor: default;
+}
+[data-formula-hover="true"] .textLayer :is(span, br) {
+  cursor: pointer;
+}
+.textLayer br {
+  /* br 零尺寸盒会被拖选/光标 caret 映射吸附成选区端点（绝对定位 span 的 DOM 序≠视觉序，
+     点落入 span 盒间隙时焦点被吸进 DOM 靠前的区段），整段拖选因此塌缩；
+     文本序列化本就跳过 user-select:none 的 br，去盒无文本语义损失。 */
+  display: none;
+}
+.textLayer ::selection {
+  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+.textLayer br::-moz-selection,
+.textLayer br::selection {
+  background: transparent;
+}
+.textLayer .highlight {
+  background: transparent;
+}
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+}
+.textLayer.selecting .endOfContent {
+  top: 0;
+}
+
+/* 标注颜色编辑卡：压低 Sketch 渐变面高度（组件内联 150px 定高，仅 !important 能覆盖） */
+.ann-picker .w-color-saturation {
+  height: 118px !important;
+}
+
+/* 激光笔指读态：页面滚动容器内全部元素强制激光光标（压过链接等元素自带的 pointer 光标），
+   光标图由 LaserPointer 以 CSS 变量 --pb-laser-cursor 注入（明/暗主题两版 data URL）。 */
+.pb-laser-active,
+.pb-laser-active * {
+  cursor: var(--pb-laser-cursor), auto !important;
+}
+
+/* 画笔涂写态：页面滚动容器内全部元素强制十字光标（压过链接等元素自带的 pointer 光标） */
+.pb-pen-active,
+.pb-pen-active * {
+  cursor: crosshair !important;
+}
+
+/* 画笔面板滑条：细轨 + 填充渐变 + 圆点拇指（覆盖原生 range 的粗轨默认外观）；
+   填充比例由 PenSlider 以 --pb-fill 内联注入 */
+.pen-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  background: transparent;
+}
+.pen-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--color-accent) var(--pb-fill, 50%),
+    var(--color-hairline) var(--pb-fill, 50%)
+  );
+}
+.pen-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 1.5px solid var(--color-accent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+}

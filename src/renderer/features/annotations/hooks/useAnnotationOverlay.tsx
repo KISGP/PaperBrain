@@ -1,0 +1,374 @@
+import type { AnnColor } from '@shared/lib/annColors'
+import type { Annotation, AnnotationCardOrder, AnnotationKind, AnnotationSegment } from '@shared/types'
+import type {
+  MouseEvent as ReactMouseEvent,
+  ReactNode,
+  RefObject,
+} from 'react'
+import type { Rect, SelBar } from '@/lib/pageGeometry'
+// 页内批注上屏编排 hook：单页批注的状态与交互中枢——选区创建、卡片列避让重排、命中钉住、
+// 页内右键菜单、把手拖动与高亮几何；由 pdf/PageView 编排进页面表面，呈现交给本域组件。
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { buildSelectionQuads } from '@/lib/pageGeometry'
+import { inkHitAt } from '@/lib/penStroke'
+import { firstPageOf, layoutAnnotationCards, quadsForOf } from '../lib/annotationLayout'
+import useEdgeDrag from './useEdgeDrag'
+
+/**
+ * @description 选区文本规范化：PDF 跨行句子整理为连续可粘贴文本——行尾连字符先接回整词。
+ *              剩余换行按 CJK 感知拼接，两侧均为中日韩字符直接相接，否则并入单个空格。
+ * @param text 选区原文（各行文本首尾相接，行间无分隔符）。
+ * @returns 拼接后的单行文本；公式、表格等结构化文本会被错误拍平（规范化的固有代价）。
+ */
+function normalizeSelectionText(text: string): string {
+  return text
+    // 西文断字接回（knowl-\nedge → knowledge）
+    .replace(/(\p{L})-\n(?=\p{L})/gu, '$1')
+    // 中日韩字符间的换行（含段落连换行）直接拼接，不插空格
+    .replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])\n+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])/gu, '')
+    .replace(/\n+/g, ' ')
+}
+
+/**
+ * @description 编排 PDF 单页的批注交互、卡片排布与原文连线。
+ */
+export default function useAnnotationOverlay(opts: {
+  pageNumber: number
+  wrapRef: RefObject<HTMLDivElement | null>
+  textLayerRef: RefObject<HTMLDivElement | null>
+  /** 该页当前渲染尺寸（几何换算、卡片与连线定位的基准） */
+  size: { w: number, h: number }
+  annotations: Annotation[]
+  cardOrder: AnnotationCardOrder | null
+  cardDragging: boolean
+  showAnns: boolean
+  gutterWidth: number
+  annMode: AnnotationKind | 'none'
+  // 会话内记忆色（高亮/下划线共用一份）：激活态直建取色与浮条选中环共用
+  lastColor: string
+  barKind: AnnotationKind
+  onBarKindChange: (kind: AnnotationKind) => void
+  // 创建取色 → 更新会话内记忆色
+  onPickColor: (color: string) => void
+  userColors: AnnColor[]
+  onCreate: (segment: AnnotationSegment, color: string, kind: AnnotationKind) => Promise<Annotation | null>
+  onUpdate: (id: string, patch: { comment?: string, color?: string, kind?: string, style?: string | null, segments?: AnnotationSegment[] }) => void
+  onDelete: (id: string) => void
+}) {
+  const {
+    pageNumber,
+    wrapRef,
+    textLayerRef,
+    size,
+    annotations,
+    cardOrder,
+    cardDragging,
+    showAnns,
+    gutterWidth,
+    annMode,
+    lastColor,
+    barKind,
+    onBarKindChange,
+    onPickColor,
+    userColors,
+    onCreate,
+    onUpdate,
+    onDelete,
+  } = opts
+  const cardRefs = useRef(new Map<string, HTMLDivElement>())
+
+  const [selBar, setSelBar] = useState<SelBar | null>(null)
+  /** 点击高亮后的钉住态：把手常驻显示，不随卡片悬停消失；点空白处取消 */
+  const [pinnedId, setPinnedId] = useState<string | null>(null)
+  const [highlightedId, setActiveId] = useState<string | null>(null)
+  const [heights, setHeights] = useState(new Map<string, number>())
+  const activeId = cardDragging ? null : highlightedId
+
+  useLayoutEffect(() => {
+    if (cardDragging)
+      setActiveId(null)
+  }, [cardDragging])
+
+  const quadsFor = (a: Annotation) => quadsForOf(a, pageNumber)
+
+  // 边缘拖动：批注交互 hook，依赖页面表面的 wrap/textLayer refs
+  const { dragQuads, startHandleDrag } = useEdgeDrag({
+    wrapRef,
+    textLayerRef,
+    pageNumber,
+    onUpdate,
+  })
+
+  const pageAnns = useMemo(() => annotations.filter(a => quadsForOf(a, pageNumber).length > 0), [annotations, pageNumber])
+  const H = size.h || 0
+  /** 页内高亮右键菜单状态：命中的批注 + 菜单锚点（视口坐标，portal 渲染避免被裁剪） */
+  const [pageMenu, setPageMenu] = useState<{ a: Annotation, cx: number, cy: number } | null>(null)
+
+  /**
+   * 归一化坐标命中的最上层批注（绘制序越后越靠上；容差 0.4% 页宽便于点边缘细下划线；
+      ink 批注走笔画点距判定而非包围盒）
+   */
+  const hitAnn = (nx: number, ny: number): Annotation | null => {
+    const sw = size.w || 600
+    const sh = size.h || 800
+    for (let i = pageAnns.length - 1; i >= 0; i--) {
+      const a = pageAnns[i]
+      if (a.kind === 'ink') {
+        if (inkHitAt(a, pageNumber, nx * sw, ny * sh, sw, sh))
+          return a
+        continue
+      }
+      for (const q of quadsFor(a)) {
+        if (nx >= q.x - 0.004 && nx <= q.x + q.w + 0.004 && ny >= q.y - 0.004 && ny <= q.y + q.h + 0.004)
+          return a
+      }
+    }
+    return null
+  }
+
+  /**
+   * @description 页面右键：命中高亮 → 接管出删除/改色菜单；未命中放行原生菜单（复制等）。
+      批注隐藏态标记不可见，一律放行原生菜单并清掉残留菜单状态。
+   */
+  const onPageContextMenu = (ev: ReactMouseEvent) => {
+    const wrap = wrapRef.current
+    if (!wrap || !showAnns) {
+      setPageMenu(null)
+      return
+    }
+    const r = wrap.getBoundingClientRect()
+    const hit = hitAnn((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height)
+    if (!hit) {
+      setPageMenu(null)
+      return
+    }
+    ev.preventDefault()
+    ev.stopPropagation()
+    setActiveId(hit.id)
+    setPageMenu({ a: hit, cx: ev.clientX, cy: ev.clientY })
+  }
+
+  // 批注卡只服务文本批注：画笔笔迹纯页面涂鸦，不出卡（右键改色/删除管理）
+  const cardAnns = useMemo(
+    () => pageAnns.filter(a => a.kind !== 'ink' && firstPageOf(a) === pageNumber),
+    [pageAnns, pageNumber],
+  )
+  const cardLayout = useMemo(
+    () => layoutAnnotationCards(cardAnns, pageNumber, H, heights, cardOrder),
+    [
+      cardAnns,
+      pageNumber,
+      H,
+      heights,
+      cardOrder,
+    ],
+  )
+
+  const hitTest = (nx: number, ny: number): string | null => {
+    const sw = size.w || 600
+    const sh = size.h || 800
+    for (const a of annotations) {
+      if (a.kind === 'ink') {
+        if (inkHitAt(a, pageNumber, nx * sw, ny * sh, sw, sh))
+          return a.id
+        continue
+      }
+      for (const q of quadsFor(a)) {
+        if (nx >= q.x && nx <= q.x + q.w && ny >= q.y && ny <= q.y + q.h)
+          return a.id
+      }
+    }
+    return null
+  }
+
+  /** 从选区 quads 创建批注：记忆色同步 + 落库 + 清选区/浮条 + 选中新批注（卡内聚焦由 focusAnnId 驱动） */
+  const createAt = async (quads: Rect[], text: string, color: string, kind: AnnotationKind) => {
+    onPickColor(color)
+    const a = await onCreate({ page: pageNumber, quads, text }, color, kind)
+    setSelBar(null)
+    try {
+      window.getSelection()?.removeAllRanges()
+    }
+    catch {
+      /* ignore */
+    }
+    if (a) {
+      setActiveId(a.id)
+    }
+  }
+
+  // 鼠标抬起：拖选 → 直建（激活态）或弹创建浮条；批注隐藏态下选区交互同样可用，
+  // 仅命中/钉住不参与（隐藏态标记不可见即不可点）
+  const onMouseUp = (e: ReactMouseEvent) => {
+    const wrap = wrapRef.current
+    if (!wrap)
+      return
+    const r = wrap.getBoundingClientRect()
+    const sel = window.getSelection()
+    const container = textLayerRef.current
+    if (sel && !sel.isCollapsed && sel.rangeCount && container) {
+      const range = sel.getRangeAt(0)
+      if (container.contains(range.startContainer) && container.contains(range.endContainer)) {
+        // 逐文本节点收集 + 行分组 + 区间并集（见 buildSelectionQuads）——
+        // 行尾短词不丢、紧字框/行高框成对矩形被并集消化
+        const { quads, rects } = buildSelectionQuads(range, container, r)
+        const text = sel.toString().trim()
+        if (quads.length && text && rects.length) {
+          const first = rects[0]
+          const last = rects[rects.length - 1]
+          if (annMode === 'highlight' || annMode === 'underline') {
+            // 激活态：拖选即建（当前类型 + 当前色），浮条不弹、激活保持
+            void createAt(quads, text, lastColor, annMode)
+          }
+          else if (annMode === 'none') {
+            // 未激活：弹创建浮条（选区保持自绘蓝色直至点色创建）；画笔态选中文字不参与标注链路
+            setSelBar({
+              quads,
+              text,
+              px: (first.left + last.right) / 2 - r.left,
+              py: first.top - r.top,
+              by: last.bottom - r.top,
+            })
+          }
+          return
+        }
+      }
+    }
+    const p = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }
+    const hit = showAnns
+      ? hitTest(p.x, p.y)
+      : null
+    if (hit) {
+      // 点亮选中态并**钉住**（把手常驻，不随鼠标离开卡片消失）；不滚动页面
+      setActiveId(hit)
+      setPinnedId(hit)
+      setSelBar(null)
+    }
+    else {
+      setActiveId(null)
+      setPinnedId(null)
+      setSelBar(null)
+    }
+  }
+
+  /** 复制浮条选中文本：规范化后写剪贴板，随即按创建链路同款收尾（关浮条 + 清选区）。 */
+  const copySelection = () => {
+    if (!selBar)
+      return
+    void navigator.clipboard.writeText(normalizeSelectionText(selBar.text))
+    setSelBar(null)
+    try {
+      window.getSelection()?.removeAllRanges()
+    }
+    catch {
+      /* ignore */
+    }
+  }
+
+  const saveComment = (id: string, value: string) => {
+    const a = annotations.find(x => x.id === id)
+    if (a && (a.comment || '') !== value)
+      onUpdate(id, { comment: value })
+  }
+
+  const gw = gutterWidth
+  const showGutters = showAnns && gw > 0 && cardAnns.length > 0
+  const cardW = gw - 14
+  const pageLeft = showGutters ? gw : 0
+
+  // 编辑器挂载或内容换行会改变卡片高度，量取边框盒后重新排布两栏。
+  useLayoutEffect(() => {
+    if (!showGutters)
+      return
+    const measure = () => {
+      const next = new Map<string, number>()
+      for (const [id, el] of cardRefs.current) next.set(id, el.offsetHeight)
+      setHeights(prev => prev.size === next.size
+        && [...next].every(([id, height]) => prev.get(id) === height)
+        ? prev
+        : next)
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    for (const el of cardRefs.current.values()) ro.observe(el, { box: 'border-box' })
+    return () => ro.disconnect()
+  }, [showGutters, cardAnns, gutterWidth])
+
+  // 悬浮批注卡时画红色虚线，从卡片真实位置斜连到对应高亮——卡片在下方时线是斜的，而非在高亮行横飘。
+  let conn: ReactNode = null
+  if (showGutters && activeId) {
+    const a = annotations.find(x => x.id === activeId)
+    const q = a
+      ? quadsFor(a)[0]
+      : undefined
+    const position = cardLayout.positions.get(activeId)
+    if (q && position) {
+      const W = size.w || 600
+      const { side, top, height } = position
+      const cy = top + height / 2
+      const hy = (q.y + q.h / 2) * H
+      let x1: number, y1: number, x2: number, y2: number
+      if (side === 'left') {
+        x1 = cardW // 左 gutter 卡片右缘
+        y1 = cy
+        x2 = pageLeft + q.x * W // 高亮左缘
+        y2 = hy
+      }
+      else {
+        x1 = pageLeft + W + 14 // 右 gutter 卡片左缘
+        y1 = cy
+        x2 = pageLeft + (q.x + q.w) * W // 高亮右缘
+        y2 = hy
+      }
+      conn = (
+        <>
+          <path
+            d={`M ${x1} ${y1} C ${x1 + (x2 - x1) * 0.5} ${y1}, ${x1 + (x2 - x1) * 0.5} ${y2}, ${x2} ${y2}`}
+            fill="none"
+            stroke="#eb5757"
+            strokeWidth={1}
+            strokeDasharray="4 3"
+          />
+          <circle cx={x2} cy={y2} r={2.5} fill="#eb5757" />
+        </>
+      )
+    }
+  }
+
+  return {
+    showAnns,
+    showGutters,
+    cardW,
+    annotations,
+    selBar,
+    pageMenu,
+    setPageMenu,
+    pinnedId,
+    activeId,
+    setActiveId,
+    cardDragging,
+    cardRefs,
+    cardAnns,
+    cardLayout,
+    dragQuads,
+    startHandleDrag,
+    quadsFor,
+    conn,
+    createAt,
+    copySelection,
+    saveComment,
+    onMouseUp,
+    onPageContextMenu,
+    palette: userColors,
+    lastColor,
+    barKind,
+    onBarKindChange,
+    onUpdate,
+    onDelete,
+  }
+}
+
+/**
+ * @description 单页批注上屏编排契约：useAnnotationOverlay 的返回值，上屏组件与宿主 pdf/PageView 共用。
+ */
+export type PageAnnotationOverlay = ReturnType<typeof useAnnotationOverlay>

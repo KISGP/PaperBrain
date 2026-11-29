@@ -1,0 +1,10 @@
+export { default as AnnotationGutter } from './components/AnnotationGutter'
+// 批注域门面：批注状态、页内上屏与侧栏列表对外的唯一出口。
+export { default as AnnotationList } from './components/AnnotationList'
+export { default as HighlightLayer } from './components/HighlightLayer'
+export { default as PageContextMenu } from './components/PageContextMenu'
+export { default as PageOverlayControls } from './components/PageOverlayControls'
+export { default as SelectionTranslationPanel } from './components/SelectionTranslationPanel'
+export { default as useAnnotationCardLayouts } from './hooks/useAnnotationCardLayouts'
+export { type PageAnnotationOverlay, default as useAnnotationOverlay } from './hooks/useAnnotationOverlay'
+export { default as useAnnotations } from './hooks/useAnnotations'

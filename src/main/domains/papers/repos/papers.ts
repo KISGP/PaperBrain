@@ -1,0 +1,790 @@
+import type { DbHandle, Json } from '../../../infra/db/client'
+import { normalizeDoi } from '@shared/arxiv/domain'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+// 条目域（items + papers 同事务双行）与标签字典域；论文详情行内联 attachments 域的附件行。
+import log from 'electron-log/main'
+import { newId, nowTs } from '../../../infra/db/client'
+import {
+  groups,
+  itemGroups,
+  items,
+  itemTags,
+  papers,
+  tags,
+} from '../../../infra/db/drizzle'
+import { parseLoose, rowToPaper } from '../../../infra/db/mappers'
+import { bumpPapersVersion } from '../../../infra/papersVersion'
+import { attachmentsOf } from '../../attachments'
+import { groupIdsOf } from './groups'
+import { ensureVenue, venueNameMap } from './venues'
+
+/**
+ * @description drizzle 事务对象类型（transaction 回调入参），供同事务内复用的清理语句使用。
+ */
+type Tx = Parameters<Parameters<DbHandle['db']['transaction']>[0]>[0]
+
+/**
+ * @description 零引用标签清理（幂等）：删除「无任何直接挂载、且不是任何被引用标签祖先」的字典行。
+ * 仅经子级被引用的结构性父节点保留（否则子标签的父链断裂）。
+ */
+function pruneZeroRefTags(tx: Tx): void {
+  tx.run(sql`
+    WITH RECURSIVE ref(id) AS (
+      SELECT DISTINCT tag_id FROM item_tags
+    ),
+    up(id) AS (
+      SELECT id FROM ref
+      UNION
+      SELECT t.parent_id FROM tags t JOIN up ON t.id = up.id WHERE t.parent_id IS NOT NULL
+    )
+    DELETE FROM tags WHERE id NOT IN (SELECT id FROM up)
+  `)
+}
+
+/**
+ * @description 全部论文行（按条目创建时间升序），带标签/分组/venue 展示名；list 形态不含摘要与附件。
+ */
+export function allPapers(handle: DbHandle): Json[] {
+  const names = venueNameMap(handle)
+  const rows = handle.db
+    .select({ paper: papers, createdAt: items.createdAt })
+    .from(papers)
+    .innerJoin(items, eq(papers.id, items.id))
+    .where(eq(items.type, 'paper'))
+    .orderBy(items.createdAt)
+    .all()
+  // 挂载聚合整表取回分组：查询数从逐篇 3N+1 降到常数条
+  const tagsByItem = new Map<string, string[]>()
+  for (const t of itemTagsOfAll(handle)) {
+    const arr = tagsByItem.get(t.itemId)
+    if (arr)
+      arr.push(t.tagId)
+    else tagsByItem.set(t.itemId, [t.tagId])
+  }
+  const groupsByItem = new Map<string, string[]>()
+  for (const g of itemGroupsOfAll(handle)) {
+    const arr = groupsByItem.get(g.itemId)
+    if (arr)
+      arr.push(g.groupId)
+    else groupsByItem.set(g.itemId, [g.groupId])
+  }
+  return rows.map(r =>
+    rowToPaper(
+      r.paper,
+      r.createdAt ?? null,
+      'list',
+      [],
+      tagsByItem.get(r.paper.id) ?? [],
+      groupsByItem.get(r.paper.id) ?? [],
+      r.paper.venueId
+        ? names.get(r.paper.venueId) ?? null
+        : null,
+    ),
+  )
+}
+
+/**
+ * @description 分页论文精简清单（agent 工具面）：主行精简字段 + 标签/分组展示名一次成型。
+ * @param handle 数据库句柄。
+ * @param offset 偏移（按条目创建时间升序）。
+ * @param limit 页大小。
+ * @returns rows 与 hasMore（多取一行判定，翻页由调用方 offset 推进）。
+ */
+export function listPapersBrief(handle: DbHandle, offset: number, limit: number): { rows: Json[], hasMore: boolean } {
+  const rows = handle.db
+    .select({
+      id: papers.id,
+      title: papers.title,
+      authors: papers.authors,
+      year: papers.year,
+      createdAt: items.createdAt,
+    })
+    .from(papers)
+    .innerJoin(items, eq(papers.id, items.id))
+    .where(eq(items.type, 'paper'))
+    .orderBy(items.createdAt)
+    .offset(offset)
+    .limit(limit + 1)
+    .all()
+  const hasMore = rows.length > limit
+  const page = hasMore
+    ? rows.slice(0, limit)
+    : rows
+  const ids = new Set(page.map(r => r.id))
+  const tagNames = new Map<string, string[]>()
+  if (ids.size) {
+    for (const t of handle.db
+      .select({ itemId: itemTags.itemId, name: tags.name })
+      .from(itemTags)
+      .innerJoin(tags, eq(itemTags.tagId, tags.id))
+      .all()) {
+      if (!ids.has(t.itemId))
+        continue
+      const arr = tagNames.get(t.itemId)
+      if (arr)
+        arr.push(t.name)
+      else tagNames.set(t.itemId, [t.name])
+    }
+  }
+  const groupNames = new Map<string, string[]>()
+  if (ids.size) {
+    for (const g of handle.db
+      .select({ itemId: itemGroups.itemId, name: groups.name })
+      .from(itemGroups)
+      .innerJoin(groups, eq(itemGroups.groupId, groups.id))
+      .all()) {
+      if (!ids.has(g.itemId))
+        continue
+      const arr = groupNames.get(g.itemId)
+      if (arr)
+        arr.push(g.name)
+      else groupNames.set(g.itemId, [g.name])
+    }
+  }
+  return {
+    hasMore,
+    rows: page.map(r => ({
+      id: r.id,
+      title: r.title ?? '',
+      authors: parseLoose(r.authors, []),
+      year: r.year,
+      createdAt: r.createdAt,
+      tags: tagNames.get(r.id) ?? [],
+      groups: groupNames.get(r.id) ?? [],
+    })),
+  }
+}
+
+/**
+ * @description 单篇论文完整行（含摘要/附件/标签/分组/venue 展示名）；不存在返回 null。
+ */
+export function getPaper(handle: DbHandle, id: string): Json | null {
+  const r = handle.db
+    .select({ paper: papers, createdAt: items.createdAt })
+    .from(papers)
+    .innerJoin(items, eq(papers.id, items.id))
+    .where(eq(papers.id, id))
+    .get()
+  if (!r)
+    return null
+  const names = venueNameMap(handle)
+  return rowToPaper(
+    r.paper,
+    r.createdAt ?? null,
+    'detail',
+    attachmentsOf(handle, r.paper.id),
+    tagIdsOf(handle, r.paper.id),
+    groupIdsOf(handle, r.paper.id),
+    r.paper.venueId
+      ? names.get(r.paper.venueId) ?? null
+      : null,
+  )
+}
+
+/**
+ * @description 读取论文 BibTeX 文本。
+ * @param handle 数据库句柄。
+ * @param id 论文 id。
+ * @returns BibTeX 文本；尚未获取时为 null。
+ */
+export function getPaperBibtex(handle: DbHandle, id: string): string | null {
+  const r = handle.db.select({ bibtex: papers.bibtex }).from(papers).where(eq(papers.id, id)).get()
+  return r?.bibtex ?? null
+}
+
+/**
+ * @description 写入论文 BibTeX 文本（联网获取成功后落库）。
+ * @param handle 数据库句柄。
+ * @param id 论文 id。
+ * @param bibtex BibTeX 文本。
+ */
+export function setPaperBibtex(handle: DbHandle, id: string, bibtex: string): void {
+  handle.db.update(papers).set({ bibtex }).where(eq(papers.id, id)).run()
+}
+
+/**
+ * @description 该条目挂载的标签 id（按挂载顺序）。
+ */
+function tagIdsOf(handle: DbHandle, itemId: string): string[] {
+  return handle.db
+    .select({ tagId: itemTags.tagId })
+    .from(itemTags)
+    .where(eq(itemTags.itemId, itemId))
+    .orderBy(sql`rowid`)
+    .all()
+    .map(r => r.tagId)
+}
+
+/**
+ * @description 全部条目-标签挂载（整表，rowid 序 = 挂载序）；allPapers 分组聚合用。
+ */
+function itemTagsOfAll(handle: DbHandle): Array<{ itemId: string, tagId: string }> {
+  return handle.db
+    .select({ itemId: itemTags.itemId, tagId: itemTags.tagId })
+    .from(itemTags)
+    .orderBy(sql`rowid`)
+    .all()
+}
+
+/**
+ * @description 全部条目-分组挂载（整表，rowid 序）；allPapers 分组聚合用。
+ */
+function itemGroupsOfAll(handle: DbHandle): Array<{ itemId: string, groupId: string }> {
+  return handle.db
+    .select({ itemId: itemGroups.itemId, groupId: itemGroups.groupId })
+    .from(itemGroups)
+    .orderBy(sql`rowid`)
+    .all()
+}
+
+/**
+ * @description 把同一标签批量挂到给定条目（已挂的跳过）。
+ * @param handle 数据库句柄。
+ * @param tagId 标签 id。
+ * @param itemIds 目标条目 id。
+ * @returns 新增挂载行数。
+ * @remarks 标签 id 不存在时外键抛错；写后递增数据版本（计数与标签列排序受影响）。
+ */
+export function attachTagToItems(handle: DbHandle, tagId: string, itemIds: string[]): number {
+  if (!itemIds.length)
+    return 0
+  let added = 0
+  handle.db.transaction((tx) => {
+    for (let i = 0; i < itemIds.length; i += 400) {
+      const chunk = itemIds.slice(i, i + 400)
+      added += tx
+        .insert(itemTags)
+        .values(chunk.map(itemId => ({ itemId, tagId })))
+        .onConflictDoNothing()
+        .run()
+        .changes
+    }
+  })
+  bumpPapersVersion()
+  return added
+}
+
+/**
+ * @description 全库论文 id（条目创建时间升序）；text 非空时只返回题名或作者原文命中该子串的行。
+ * @param handle 数据库句柄。
+ * @param text 子串（大小写不敏感，% 与 _ 按字面匹配）。
+ * @returns 论文 id 数组。
+ */
+export function paperIds(handle: DbHandle, text?: string | null): string[] {
+  const q = text?.trim()
+  if (!q) {
+    return handle.db
+      .select({ id: papers.id })
+      .from(papers)
+      .innerJoin(items, eq(papers.id, items.id))
+      .where(eq(items.type, 'paper'))
+      .orderBy(items.createdAt)
+      .all()
+      .map(r => r.id)
+  }
+  // instr 做字面子串匹配：用户输入里的 % 与 _ 不再当通配符，也无需转义
+  const needle = q.toLowerCase()
+  return handle.db
+    .all<{ id: string }>(sql`
+      SELECT p.id AS id FROM papers p JOIN items i ON i.id = p.id
+      WHERE i.type = 'paper'
+        AND (instr(lower(coalesce(p.title, '')), ${needle}) > 0
+          OR instr(lower(coalesce(p.authors, '')), ${needle}) > 0)
+      ORDER BY i.created_at
+    `)
+    .map(r => r.id)
+}
+
+/**
+ * @description 返回全部置顶论文 id。
+ * @param handle 数据库句柄。
+ * @returns 置顶论文 id 数组。
+ */
+export function pinnedPaperIds(handle: DbHandle): string[] {
+  return handle.db
+    .select({ id: papers.id })
+    .from(papers)
+    .where(eq(papers.pinned, 1))
+    .all()
+    .map(row => row.id)
+}
+
+/**
+ * @description 按给定 id 顺序取列表行（标签/分组/来源展示名一次成型）；缺失 id 跳过。
+ * @param handle 数据库句柄。
+ * @param ids 目标 id，返回顺序与之一致（窗口区段）。
+ * @returns 列表行数组（不含摘要与附件）。
+ */
+export function papersByIds(handle: DbHandle, ids: string[]): Json[] {
+  if (!ids.length)
+    return []
+  const names = venueNameMap(handle)
+  const rows = handle.db
+    .select({ paper: papers, createdAt: items.createdAt })
+    .from(papers)
+    .innerJoin(items, eq(papers.id, items.id))
+    .where(inArray(papers.id, ids))
+    .all()
+  const byId = new Map(rows.map(r => [r.paper.id, r] as const))
+  const tagsByItem = new Map<string, string[]>()
+  for (const t of handle.db
+    .select({ itemId: itemTags.itemId, tagId: itemTags.tagId })
+    .from(itemTags)
+    .where(inArray(itemTags.itemId, ids))
+    .orderBy(sql`rowid`)
+    .all()) {
+    const arr = tagsByItem.get(t.itemId)
+    if (arr)
+      arr.push(t.tagId)
+    else tagsByItem.set(t.itemId, [t.tagId])
+  }
+  const groupsByItem = new Map<string, string[]>()
+  for (const g of handle.db
+    .select({ itemId: itemGroups.itemId, groupId: itemGroups.groupId })
+    .from(itemGroups)
+    .where(inArray(itemGroups.itemId, ids))
+    .orderBy(sql`rowid`)
+    .all()) {
+    const arr = groupsByItem.get(g.itemId)
+    if (arr)
+      arr.push(g.groupId)
+    else groupsByItem.set(g.itemId, [g.groupId])
+  }
+  const out: Json[] = []
+  for (const id of ids) {
+    const r = byId.get(id)
+    if (!r)
+      continue
+    out.push(
+      rowToPaper(
+        r.paper,
+        r.createdAt ?? null,
+        'list',
+        [],
+        tagsByItem.get(id) ?? [],
+        groupsByItem.get(id) ?? [],
+        r.paper.venueId
+          ? names.get(r.paper.venueId) ?? null
+          : null,
+      ),
+    )
+  }
+  return out
+}
+
+/**
+ * @description 分组与标签的成员计数：分组为直接成员数，标签为整棵子树内的去重论文数。
+ * @param handle 数据库句柄。
+ * @returns 分组 id → 成员数、标签 id → 子树去重论文数。
+ */
+export function membershipCounts(handle: DbHandle): {
+  groupCounts: Record<string, number>
+  tagCounts: Record<string, number>
+} {
+  const groupCounts: Record<string, number> = {}
+  for (const r of handle.db.all<{ id: string, n: number }>(sql`
+    SELECT g.group_id AS id, count(*) AS n
+    FROM item_groups g JOIN items i ON i.id = g.item_id AND i.type = 'paper'
+    GROUP BY g.group_id
+  `))
+    groupCounts[r.id] = Number(r.n)
+  const tagCounts: Record<string, number> = {}
+  for (const r of handle.db.all<{ id: string, n: number }>(sql`
+    WITH RECURSIVE up(tag_id, item_id) AS (
+      SELECT it.tag_id, it.item_id
+      FROM item_tags it JOIN items i ON i.id = it.item_id AND i.type = 'paper'
+      UNION
+      SELECT t.parent_id, up.item_id FROM tags t JOIN up ON t.id = up.tag_id
+      WHERE t.parent_id IS NOT NULL
+    )
+    SELECT tag_id AS id, count(DISTINCT item_id) AS n FROM up GROUP BY tag_id
+  `))
+    tagCounts[r.id] = Number(r.n)
+  return { groupCounts, tagCounts }
+}
+
+/**
+ * @description 某分组的成员论文 id（加入顺序）。
+ * @param handle 数据库句柄。
+ * @param groupId 分组 id。
+ * @returns 成员 id 数组。
+ */
+export function groupMemberIds(handle: DbHandle, groupId: string): string[] {
+  return handle.db
+    .select({ itemId: itemGroups.itemId })
+    .from(itemGroups)
+    .innerJoin(items, eq(itemGroups.itemId, items.id))
+    .where(and(eq(itemGroups.groupId, groupId), eq(items.type, 'paper')))
+    .orderBy(sql`item_groups.rowid`)
+    .all()
+    .map(r => r.itemId)
+}
+
+/**
+ * @description 命中任一给定标签（含子树）的论文 id 集合。
+ * @param handle 数据库句柄。
+ * @param tagIds 标签 id 集合（调用方已展开子树）。
+ * @returns 去重后的论文 id 数组（挂载顺序）。
+ */
+export function tagMemberIds(handle: DbHandle, tagIds: string[]): string[] {
+  if (!tagIds.length)
+    return []
+  return handle.db
+    .selectDistinct({ itemId: itemTags.itemId })
+    .from(itemTags)
+    .innerJoin(items, eq(itemTags.itemId, items.id))
+    .where(and(inArray(itemTags.tagId, tagIds), eq(items.type, 'paper')))
+    .all()
+    .map(r => r.itemId)
+}
+
+/**
+ * @description 新建条目：items + papers 两行同事务（父行先行）；venue 传名字先 upsert 字典再引用；返回落库后的完整对象。
+ */
+export function insertPaper(handle: DbHandle, p: Json): Json {
+  const id = String(p.id ?? '')
+  if (!id)
+    throw new Error('paper id 为空')
+  const created = String(p.createdAt ?? Date.now())
+  const venueId = typeof p.venue === 'string'
+    ? ensureVenue(handle, p.venue)
+    : null
+  handle.db.transaction((tx) => {
+    tx.insert(items)
+      .values({ id, type: 'paper', createdAt: created })
+      .run()
+    tx.insert(papers)
+      .values({
+        id,
+        title: (p.title as string) ?? null,
+        authors: JSON.stringify(p.authors ?? []),
+        year: (p.year as number) ?? null,
+        month: (p.month as number) ?? null,
+        day: (p.day as number) ?? null,
+        venueId,
+        abstract: (p.abstract as string) ?? null,
+        doi: (p.doi as string) ?? null,
+        volume: (p.volume as string) ?? null,
+        issue: (p.issue as string) ?? null,
+        pages: (p.pages as string) ?? null,
+        url: (p.url as string) ?? null,
+        comment: (p.comment as string) ?? null,
+        bibtex: (p.bibtex as string) ?? null,
+        progress: Number(p.progress) || 0,
+      })
+      .run()
+  })
+  bumpPapersVersion()
+  return getPaper(handle, id)!
+}
+
+/**
+ * @description 会改变窗口排序、成员筛选或字典计数的 patch 字段。
+ */
+const SORT_AFFECTING_KEYS = [
+  'title',
+  'authors',
+  'year',
+  'month',
+  'day',
+  'venue',
+  'pinned',
+  'tags',
+  'groupIds',
+] as const
+
+/**
+ * @description 论文字段 patch 合并更新并返回最新行（不存在返回 null）。
+ * @remarks venue 传名字先 upsert 字典（事务外同一连接）再引用 id，空串置 NULL 清除出处；tags/groupIds 数组整体替换，tags 字典外 id 丢弃并告警、groupIds 字典外 id 抛错；月/日有日必有月约束；挂载写路径顺带清零引用标签。
+ */
+export function updatePaper(handle: DbHandle, id: string, patch: Json): Json | null {
+  if ('pinned' in patch && typeof patch.pinned !== 'boolean')
+    throw new Error('pinned 必须是布尔值')
+  const venueId
+    = 'venue' in patch && typeof patch.venue === 'string'
+      ? ensureVenue(handle, patch.venue)
+      : null
+  handle.db.transaction((tx) => {
+    const set: Partial<typeof papers.$inferInsert> = {}
+    // 文本字段：null/undefined → 置 NULL；字符串 → 更新；其余类型跳过
+    for (const jk of [
+      'title',
+      'abstract',
+      'comment',
+      'url',
+      'doi',
+      'volume',
+      'issue',
+      'pages',
+    ] as const) {
+      if (!(jk in patch))
+        continue
+      const v = patch[jk]
+      if (v === null || v === undefined) {
+        set[jk] = null
+      }
+      else if (typeof v === 'string') {
+        // DOI 与新增路径同口径规范化；非法形态置 NULL，避免判重口径分裂
+        set[jk] = jk === 'doi'
+          ? normalizeDoi(v) || null
+          : v
+      }
+    }
+    if ('venue' in patch) {
+      set.venueId = venueId
+    }
+    if ('year' in patch) {
+      set.year = typeof patch.year === 'number'
+        ? patch.year
+        : null
+    }
+    // 月/日：数字（含有效区间）落库，其余置 NULL；有日必有月（清月连带清日；
+    // patch 只带 day 时以库内现 month 为准）
+    const curMonth
+      = 'day' in patch && !('month' in patch)
+        ? tx.select({ month: papers.month }).from(papers).where(eq(papers.id, id)).get()?.month
+        ?? null
+        : null
+    if ('month' in patch) {
+      const m = patch.month
+      set.month = typeof m === 'number' && m >= 1 && m <= 12
+        ? Math.round(m)
+        : null
+      if (set.month == null && !('day' in patch))
+        set.day = null
+    }
+    if ('day' in patch) {
+      const d = patch.day
+      const m = 'month' in patch
+        ? set.month
+        : curMonth
+      set.day = typeof d === 'number' && d >= 1 && d <= 31 && m != null
+        ? Math.round(d)
+        : null
+    }
+    if ('progress' in patch) {
+      set.progress = Math.max(0, Math.min(1, Number(patch.progress) || 0))
+    }
+    if ('progressSource' in patch) {
+      set.progressSource = patch.progressSource === 'manual'
+        ? 'manual'
+        : 'auto'
+    }
+    if ('pinned' in patch) {
+      set.pinned = patch.pinned ? 1 : 0
+    }
+    if ('authors' in patch) {
+      set.authors = JSON.stringify(patch.authors ?? [])
+    }
+    if (Object.keys(set).length > 0) {
+      tx.update(papers).set(set).where(eq(papers.id, id)).run()
+    }
+    // 标签：tag id 数组整体替换；字典外 id 丢弃并告警（返回的 paper 反映过滤后的真实挂载，
+    // 前端缓存随之自动纠正）
+    if ('tags' in patch && Array.isArray(patch.tags)) {
+      for (const t of patch.tags) {
+        if (typeof t !== 'string')
+          throw new TypeError('tags 必须是 tag id 数组')
+      }
+      const requested = patch.tags as string[]
+      let wanted = requested
+      if (requested.length > 0) {
+        const known = new Set(
+          tx
+            .select({ id: tags.id })
+            .from(tags)
+            .where(inArray(tags.id, requested))
+            .all()
+            .map(r => r.id),
+        )
+        wanted = requested.filter((t) => {
+          if (known.has(t))
+            return true
+          log.warn(`updatePaper 丢弃不存在的标签 id: ${t}（paper=${id}）`)
+          return false
+        })
+      }
+      tx.delete(itemTags).where(eq(itemTags.itemId, id)).run()
+      for (const t of wanted) {
+        tx.insert(itemTags)
+          .values({ itemId: id, tagId: t })
+          .onConflictDoNothing()
+          .run()
+      }
+      // 挂载写路径顺带清零引用标签（如摘掉某标签的最后一个引用）
+      pruneZeroRefTags(tx)
+    }
+    // 分组：group id 数组整体替换；字典外 id 报错（外键兜底）
+    if ('groupIds' in patch && Array.isArray(patch.groupIds)) {
+      for (const g of patch.groupIds) {
+        if (typeof g !== 'string')
+          throw new TypeError('groupIds 必须是分组 id 数组')
+      }
+      const wanted = patch.groupIds as string[]
+      if (wanted.length > 0) {
+        const known = tx
+          .select({ id: groups.id })
+          .from(groups)
+          .where(inArray(groups.id, wanted))
+          .all()
+          .map(r => r.id)
+        for (const g of wanted) {
+          if (!known.includes(g))
+            throw new Error(`分组不存在: ${g}`)
+        }
+      }
+      tx.delete(itemGroups).where(eq(itemGroups.itemId, id)).run()
+      for (const g of wanted) {
+        tx.insert(itemGroups)
+          .values({ itemId: id, groupId: g })
+          .onConflictDoNothing()
+          .run()
+      }
+    }
+  })
+
+  // 只在这些字段变化时递增版本：它们参与排序、计数或标签/分组筛选；进度、DOI 等不触发全库重排
+  if (SORT_AFFECTING_KEYS.some(k => k in patch))
+    bumpPapersVersion()
+  return getPaper(handle, id)
+}
+
+/**
+ * @description 级联删除条目：items 行删除经 ON DELETE CASCADE 连带 papers/attachments/annotations/figures/paper_refs/reading_trace/item_tags/item_groups 各表行。
+ * @remarks 删除顺带清零引用标签（仅被该条目引用的标签随删）；extract_tasks/layout_page_cache/paper_glossary 在本机库，跨库无 FK，由删论文命令编排层清理。
+ */
+export function deletePaper(handle: DbHandle, id: string): boolean {
+  const gone = handle.db.transaction((tx) => {
+    const removed = tx.delete(papers).where(eq(papers.id, id)).run().changes > 0
+    tx.delete(items).where(eq(items.id, id)).run()
+    // 条目删除顺带清零引用标签（仅被该条目引用的标签随删）
+    if (removed)
+      pruneZeroRefTags(tx)
+    return removed
+  })
+  if (gone)
+    bumpPapersVersion()
+  return gone
+}
+
+/* ---------- 标签字典 ---------- */
+
+/**
+ * @description 图谱全库载荷：论文 id/标题/挂接标签 id（无标签论文也返回，孤儿过滤由 renderer 决定）。
+ * @param handle 数据库句柄。
+ * @returns 论文节点数组（按条目创建时间升序）。
+ */
+export function graphPapers(
+  handle: DbHandle,
+): Array<{ id: string, title: string | null, tagIds: string[] }> {
+  const tagsByItem = new Map<string, string[]>()
+  for (const r of handle.db
+    .select({ itemId: itemTags.itemId, tagId: itemTags.tagId })
+    .from(itemTags)
+    .innerJoin(items, eq(itemTags.itemId, items.id))
+    .where(eq(items.type, 'paper'))
+    .all()) {
+    const arr = tagsByItem.get(r.itemId)
+    if (arr)
+      arr.push(r.tagId)
+    else tagsByItem.set(r.itemId, [r.tagId])
+  }
+  return handle.db
+    .select({ id: papers.id, title: papers.title })
+    .from(papers)
+    .innerJoin(items, eq(papers.id, items.id))
+    .where(eq(items.type, 'paper'))
+    .orderBy(items.createdAt)
+    .all()
+    .map(r => ({ id: r.id, title: r.title, tagIds: tagsByItem.get(r.id) ?? [] }))
+}
+
+/**
+ * @description 标签字典全量（按名称排序）。
+ */
+export function allTags(handle: DbHandle): Json[] {
+  return handle.db
+    .select({
+      id: tags.id,
+      parentId: tags.parentId,
+      name: tags.name,
+      sortOrder: tags.sortOrder,
+    })
+    .from(tags)
+    .orderBy(tags.name)
+    .all()
+}
+
+/**
+ * @description 建标签，同父下同名幂等返回现有行：parentId=null 建顶级，非 null 必须是已存在标签 id。
+ * （自引用外键守门，父不存在时外键抛错）；新行排到同父末尾（max sortOrder + 1）。
+ */
+export function addTag(handle: DbHandle, name: string, parentId?: string | null): Json {
+  const parent = parentId ?? null
+  const dup = handle.db
+    .select({
+      id: tags.id,
+      parentId: tags.parentId,
+      name: tags.name,
+      sortOrder: tags.sortOrder,
+    })
+    .from(tags)
+    .where(and(eq(tags.name, name), parent === null
+      ? isNull(tags.parentId)
+      : eq(tags.parentId, parent)))
+    .get()
+  if (dup)
+    return dup
+  const id = newId()
+  const maxRow = handle.db
+    .select({ m: sql<number>`coalesce(max(${tags.sortOrder}), -1)` })
+    .from(tags)
+    .where(parent === null
+      ? isNull(tags.parentId)
+      : eq(tags.parentId, parent))
+    .get()
+  const sortOrder = (maxRow?.m ?? -1) + 1
+  handle.db
+    .insert(tags)
+    .values({
+      id,
+      parentId: parent,
+      name,
+      createdAt: nowTs(),
+      sortOrder,
+    })
+    .run()
+  bumpPapersVersion()
+  return {
+    id,
+    parentId: parent,
+    name,
+    sortOrder,
+  }
+}
+
+/**
+ * @description 按传入 id 顺序重写同一父下兄弟标签的 sortOrder（0..n-1）。
+ * @param handle 数据库句柄。
+ * @param parentId 兄弟组所属父标签 id（null=顶级）。
+ * @param ids 该父下按目标顺序排列的标签 id 全集。
+ * @remarks 只改排序位，不改变 parent_id；跨父 id 不在此函数过滤，由调用方保证传入全集。
+ */
+export function reorderTags(handle: DbHandle, parentId: string | null, ids: string[]): void {
+  handle.db.transaction((tx) => {
+    ids.forEach((id, i) => {
+      tx.update(tags)
+        .set({ sortOrder: i })
+        .where(
+          and(
+            eq(tags.id, id),
+            parentId === null
+              ? isNull(tags.parentId)
+              : eq(tags.parentId, parentId),
+          ),
+        )
+        .run()
+    })
+  })
+  bumpPapersVersion()
+}

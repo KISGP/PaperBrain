@@ -1,0 +1,134 @@
+.latex-workspace-tabs-scroll {
+  scrollbar-color: var(--color-hairline) transparent;
+  scrollbar-width: thin;
+}
+
+.latex-workspace-tabs-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.latex-workspace-tabs-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.latex-workspace-tabs-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--color-hairline);
+}
+
+.latex-workspace-tab-drag {
+  flex: none;
+  max-width: 320px;
+  cursor: grab;
+}
+
+.latex-workspace-tab-drag:active {
+  cursor: grabbing;
+}
+
+.latex-workspace-tab-drag.is-drop-target {
+  border-radius: 6px;
+  box-shadow: inset 2px 0 var(--color-accent);
+}
+
+.latex-workspace-tab {
+  display: flex;
+  min-width: 0;
+  max-width: 320px;
+  height: 32px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.latex-workspace-tab.is-active {
+  background: var(--color-panel);
+  box-shadow: var(--shadow-pb);
+  color: var(--color-text);
+}
+
+.latex-workspace-tab-drag:hover .latex-workspace-tab:not(.is-active) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.latex-workspace-tab-title {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.latex-workspace-tab-title:focus-visible,
+.latex-workspace-tab-close:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+.latex-workspace-tab-close {
+  display: flex;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.latex-workspace-tab-close.is-dirty {
+  opacity: 1;
+}
+
+.latex-workspace-tab-drag:hover .latex-workspace-tab-close,
+.latex-workspace-tab:focus-within .latex-workspace-tab-close {
+  opacity: 1;
+}
+
+.latex-workspace-tab-close:hover {
+  color: var(--color-text);
+}
+
+.latex-workspace-tab-dirty {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.latex-workspace-tab-close.is-dirty:hover .latex-workspace-tab-dirty,
+.latex-workspace-tab-close.is-dirty:focus-visible .latex-workspace-tab-dirty {
+  display: none;
+}
+
+.latex-workspace-tab-close.is-dirty:hover::after,
+.latex-workspace-tab-close.is-dirty:focus-visible::after {
+  content: "×";
+  font-size: 16px;
+  line-height: 1;
+}
+
+.latex-workspace-message {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--color-muted);
+  font-size: var(--text-base);
+}

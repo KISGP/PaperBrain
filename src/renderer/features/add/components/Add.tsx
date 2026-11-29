@@ -1,0 +1,58 @@
+// 添加论文页：网页入库 / PDF 入库 / Zotero 迁移三种方式，顶部页签切换。页面底色与内容区
+// 其他页面一致（bg-panel），内容为双栏工作台：左侧录入，右侧预览卡承载摘要与主操作。
+// 全页状态常驻 features/add/store.ts，切视图卸载不丢。
+import { useState } from 'react'
+import Tabs from '@/components/ui/Tabs'
+import { ZoteroMigrate } from '@/features/zotero'
+import { useAddStore } from '../store/index'
+import PdfPanel from './PdfPanel'
+import WebPanel from './WebPanel'
+
+const MODE_TABS: ReadonlyArray<{ id: 'pdf' | 'web' | 'migration', label: string }> = [
+  { id: 'pdf', label: 'PDF 入库' },
+  { id: 'web', label: '网页入库' },
+  { id: 'migration', label: '迁移' },
+]
+
+export default function Add() {
+  const mode = useAddStore(s => s.mode)
+  const [showMigration, setShowMigration] = useState(false)
+  /** 入库方式切换（与标题同行，右侧对齐）；迁移视图叠加在 mode 之上 */
+  const modeTabs = (
+    <Tabs
+      items={MODE_TABS}
+      value={showMigration ? 'migration' : mode}
+      onChange={(id) => {
+        if (id === 'migration') {
+          setShowMigration(true)
+        }
+        else {
+          setShowMigration(false)
+          useAddStore.getState().setMode(id)
+        }
+      }}
+      label="入库方式"
+    />
+  )
+  return (
+    <div className="absolute inset-0 overflow-auto bg-panel">
+      {/* 标题栏高度遮罩带：页面内容滚上来被它盖住，不进入浮动窗控区域（与列表等页的 h-11 顶条同高） */}
+      <div aria-hidden className="sticky top-0 z-20 h-11 flex-none bg-panel" />
+      <div className="@container mx-auto flex w-full max-w-280 flex-col gap-5 px-7 pb-6 pt-3">
+        <header className="flex items-start justify-between gap-4 [-webkit-app-region:no-drag]">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1 className="m-0 text-xl font-semibold text-text">添加论文</h1>
+            <p className="m-0 text-base text-muted">抓取元数据或本地提取，确认后入库</p>
+          </div>
+          {modeTabs}
+        </header>
+
+        {showMigration
+          ? <ZoteroMigrate />
+          : mode === 'pdf'
+            ? <PdfPanel />
+            : <WebPanel />}
+      </div>
+    </div>
+  )
+}

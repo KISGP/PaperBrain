@@ -1,0 +1,397 @@
+import { Search } from 'lucide-react'
+// 设置页壳：左侧目录（含设置搜索）+ 右侧单列卡片内容区。
+// 目录选中态是会话内组件状态；切换分类时内容区滚回顶部。
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import ScrollPane from '@/components/ui/ScrollPane'
+import SectionCard from '@/components/ui/SectionCard'
+import {
+  connectorDescription,
+  connectorLabel,
+  ConnectorSwitch,
+} from '@/features/zotero'
+import { cn } from '@/lib/cn'
+import { GroupCaption, SettingRow } from '../ui'
+import AgentSettingsPanel from './AgentSettings'
+import AnnColors from './AnnColors'
+import LatexSettings from './LatexSettings'
+import MdShortcutsCard from './MdShortcuts'
+import MdToolbarCard from './MdToolbar'
+import ModelSettings from './ModelSettings'
+import {
+  AdvancedPanel,
+  AppearancePanel,
+  ExtractPanel,
+  GeneralPanel,
+  SearchPanel,
+} from './panels'
+import ProxySettings from './ProxySettings'
+import RssSources from './RssSources'
+import SyncSettings from './SyncSettings'
+import TranslateSettings from './TranslateSettings'
+
+/**
+ * @description 设置分类，数组顺序决定目录展示顺序。
+ */
+const SECTIONS = [
+  { id: 'general', label: '通用' },
+  { id: 'sync', label: '同步' },
+  { id: 'appearance', label: '外观' },
+  { id: 'reading', label: '阅读' },
+  { id: 'extract', label: '文档处理' },
+  { id: 'search', label: '检索' },
+  { id: 'rss', label: '订阅源' },
+  { id: 'translate', label: '翻译' },
+  { id: 'models', label: '模型' },
+  { id: 'proxy', label: '代理' },
+  { id: 'editor', label: '编辑器' },
+  { id: 'latex', label: 'LaTeX' },
+  { id: 'agent', label: 'Agent' },
+  { id: 'advanced', label: '高级' },
+] as const
+
+type SectionId = (typeof SECTIONS)[number]['id']
+
+/**
+ * @description 其他窗口（阅读窗「前往设置」）请求打开的设置分类；id 递增以区分重复请求。
+ */
+export interface SettingsSectionRequest {
+  section: SectionId
+  id: number
+}
+
+/** 分类目录的分组：只影响左侧导航的视觉分组 */
+const NAV_GROUPS: ReadonlyArray<{
+  title: string
+  items: ReadonlyArray<SectionId>
+}> = [
+  {
+    title: '基础',
+    items: ['general', 'sync', 'appearance', 'rss'],
+  },
+  {
+    title: '阅读与翻译',
+    items: [
+      'reading',
+      'extract',
+      'search',
+      'translate',
+      'editor',
+      'latex',
+    ],
+  },
+  {
+    title: '智能',
+    items: ['models', 'agent'],
+  },
+  {
+    title: '系统',
+    items: ['proxy', 'advanced'],
+  },
+]
+
+/**
+ * @description 各分类的设置项关键词，供设置搜索按「分类名 + 项名」命中（不逐控件高亮）。
+ */
+const SECTION_KEYWORDS: Record<SectionId, string[]> = {
+  general: [
+    '自动下载',
+    '附件',
+    '删除提醒',
+    '下载 pdf',
+    'zotero',
+    'connector',
+    '集成',
+  ],
+  sync: ['同步', '备份', 'webdav', '账号', '远端', '增量'],
+  appearance: [
+    '字体',
+    '字号',
+    'logo',
+    '列表布局',
+    '多篇展开',
+    '附件列表',
+    '表格',
+    '卡片',
+    '圆角面板',
+    '主题',
+    '配色',
+    '配色方案',
+    '自定义',
+    'custom',
+    'radix',
+    'gray',
+    'blue',
+    'sand',
+    'amber',
+    'slate',
+    'indigo',
+    'sage',
+    'grass',
+    '侧边栏',
+    '分组',
+    '标签',
+    '显示',
+  ],
+  reading: ['标注颜色', '颜色', '色板', '语义描述', '高亮'],
+  extract: [
+    '检测',
+    '提取',
+    '模型下载',
+    '模型目录',
+    '公式识别',
+    '并发',
+    '进程',
+    '图表',
+    '参考文献',
+    '自动提取',
+    '任务记录',
+    'CPU',
+    'GPU',
+    '显卡',
+    '硬件加速',
+  ],
+  search: ['搜索缓存', '缓存时长', '搜索源', '来源'],
+  rss: [
+    'rss',
+    '订阅',
+    '订阅源',
+    'feed',
+    'arxiv',
+    'atom',
+  ],
+  translate: [
+    '翻译引擎',
+    '整篇',
+    '划词',
+    '词语选区',
+    '短语选区',
+    '并发',
+    '术语表',
+    '缓存',
+  ],
+  models: [
+    '模型',
+    '接入',
+    '端点',
+    'base url',
+    'key',
+    'api',
+  ],
+  proxy: ['代理', 'http', 'socks'],
+  editor: ['markdown', '格式栏', '快捷键', '编辑器'],
+  latex: [
+    'latex',
+    'tectonic',
+    '引擎',
+    '宏包缓存',
+    '预览 pdf',
+  ],
+  agent: ['agent', '命令行'],
+  advanced: ['存储位置', '日志', '目录'],
+}
+
+const SECTION_MAP = Object.fromEntries(
+  SECTIONS.map(s => [s.id, s]),
+) as Record<SectionId, (typeof SECTIONS)[number]>
+
+/**
+ * @description 分类是否命中搜索词：匹配分类名或设置项关键词。
+ */
+function sectionMatches(id: SectionId, q: string): boolean {
+  if (!q)
+    return true
+  const s = SECTION_MAP[id]
+  return [s.label, ...SECTION_KEYWORDS[id]].some(t =>
+    t.toLowerCase().includes(q),
+  )
+}
+
+export default function Settings({
+  request,
+  onRequestHandled,
+}: {
+  request?: SettingsSectionRequest | null
+  onRequestHandled?: () => void
+}) {
+  const [section, setSection] = useState<SectionId>(request?.section ?? 'general')
+  const [query, setQuery] = useState('')
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const consumedRequestIdRef = useRef(request?.id ?? 0)
+
+  // 其他窗口请求定位分类：消费后清空搜索词，避免目标分类被过滤隐藏；请求由宿主立即回收，重进设置仍默认「通用」
+  useEffect(() => {
+    if (!request)
+      return
+    if (request.id !== consumedRequestIdRef.current) {
+      consumedRequestIdRef.current = request.id
+      setSection(request.section)
+      setQuery('')
+    }
+    onRequestHandled?.()
+  }, [request, onRequestHandled])
+
+  // 切分类后内容区回到顶部，避免沿用上一分类的滚动位置
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 })
+  }, [section])
+
+  const q = query.trim().toLowerCase()
+  const visibleGroups = useMemo(
+    () =>
+      NAV_GROUPS.map(g => ({
+        title: g.title,
+        items: g.items.filter(id => sectionMatches(id, q)),
+      })).filter(g => g.items.length > 0),
+    [q],
+  )
+
+  return (
+    <div className="absolute inset-0 bg-panel">
+      <div className="flex h-full w-full">
+        <nav
+          className="flex w-59 flex-none flex-col border-r border-hairline pt-3"
+          aria-label="设置分类"
+        >
+          <div className="relative z-40 px-3 pb-2 [-webkit-app-region:no-drag]">
+            <div className="flex items-center gap-2 rounded-lg border border-chipborder bg-panel-soft px-2.5 py-1.5 text-muted">
+              <Search size={14} className="flex-none" />
+              <input
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder="搜索设置"
+                aria-label="搜索设置"
+                className="min-w-0 flex-1 border-0 bg-transparent text-base text-text outline-none placeholder:text-faint"
+              />
+            </div>
+          </div>
+          <ScrollPane className="min-h-0 flex-1">
+            <div className="px-2 pb-3">
+              {visibleGroups.length === 0
+                ? (
+                    <div className="px-3 py-6 text-center text-sm text-faint">
+                      无匹配设置
+                    </div>
+                  )
+                : (
+                    visibleGroups.map(group => (
+                      <div key={group.title} className="flex flex-col space-y-0.5">
+                        <div className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-faint">
+                          {group.title}
+                        </div>
+                        {group.items.map((id) => {
+                          const active = section === id
+                          return (
+                            <Button
+                              variant="ghost"
+                              key={id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => setSection(id)}
+                              className={cn(
+                                'relative h-8 w-full cursor-pointer border-0 px-3 text-left text-base transition-colors justify-start',
+                                active
+                                  ? 'bg-selected font-medium text-text'
+                                  : 'bg-transparent text-muted hover:bg-hover hover:text-text',
+                              )}
+                            >
+                              {active
+                                ? (
+                                    <span className="absolute left-0 top-1/2 h-4.5 w-0.75 -translate-y-1/2 rounded-full bg-accent" />
+                                  )
+                                : null}
+                              {SECTION_MAP[id].label}
+                            </Button>
+                          )
+                        })}
+                      </div>
+                    ))
+                  )}
+            </div>
+          </ScrollPane>
+        </nav>
+        <ScrollPane viewportRef={scrollRef} className="min-w-0 flex-1">
+          <div className="px-8 py-16">
+            <div className="mx-auto w-full max-w-150">
+              <div>
+                {section === 'general'
+                  ? (
+                      <>
+                        <GeneralPanel />
+                        <GroupCaption>Zotero Connector</GroupCaption>
+                        <SectionCard>
+                          <SettingRow
+                            label={connectorLabel}
+                            description={connectorDescription}
+                            control={<ConnectorSwitch />}
+                          />
+                        </SectionCard>
+                      </>
+                    )
+                  : section === 'sync'
+                    ? (
+                        <SyncSettings />
+                      )
+                    : section === 'reading'
+                      ? (
+                          <>
+                            <GroupCaption>标注颜色</GroupCaption>
+                            <SectionCard>
+                              <AnnColors />
+                            </SectionCard>
+                          </>
+                        )
+                      : section === 'agent'
+                        ? (
+                            <AgentSettingsPanel />
+                          )
+                        : section === 'appearance'
+                          ? (
+                              <AppearancePanel />
+                            )
+                          : section === 'extract'
+                            ? (
+                                <ExtractPanel />
+                              )
+                            : section === 'search'
+                              ? (
+                                  <SearchPanel />
+                                )
+                              : section === 'translate'
+                                ? (
+                                    <TranslateSettings />
+                                  )
+                                : section === 'models'
+                                  ? (
+                                      <ModelSettings />
+                                    )
+                                  : section === 'proxy'
+                                    ? (
+                                        <ProxySettings />
+                                      )
+                                    : section === 'editor'
+                                      ? (
+                                          <>
+                                            <MdToolbarCard />
+                                            <MdShortcutsCard />
+                                          </>
+                                        )
+                                      : section === 'latex'
+                                        ? (
+                                            <LatexSettings />
+                                          )
+                                        : section === 'rss'
+                                          ? (
+                                              <RssSources />
+                                            )
+                                          : (
+                                              <AdvancedPanel />
+                                            )}
+              </div>
+            </div>
+          </div>
+        </ScrollPane>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,1277 @@
+import type { SearchFilters } from './arxiv/domain'
+import type { ExtractModelId, ExtractModelsStatus } from './extractModels'
+import type {
+  LibrarySearchProgress,
+  LibrarySearchResult,
+} from './search-local/types'
+import type { SearchResult } from './search-net/types'
+import type {
+  R2ConnectionInput,
+  R2TargetSummary,
+  S3ConnectionInput,
+  S3TargetSummary,
+  SyncConfiguration,
+  SyncConflictResolution,
+  SyncHistoryEntry,
+  SyncMode,
+  SyncRunResult,
+  WebDavConnectionInput,
+  WebDavTargetSummary,
+} from './sync'
+
+// window.api 全局类型：preload（contextBridge）暴露面的唯一契约。
+// main / preload / renderer 三方共同引用；实现表在 src/preload/index.ts，
+// 命令路由在 src/main/app/ipc.ts（handler 实现在各域 commands.ts）——三处新增/改名须同步。
+import type {
+  AgentModeState,
+  AgentPermissionRequest,
+  Annotation,
+  AnnotationCardOrder,
+  AnnotationSegment,
+  AttachmentResult,
+  AttachmentRevealTarget,
+  AttachRegion,
+  BulkPaperSpec,
+  ChatMessage,
+  ChatSession,
+  DictPayload,
+  Feed,
+  FeedItem,
+  FigureItem,
+  FontEntry,
+  FormulaItem,
+  GraphPayload,
+  Group,
+  LatexCompileResult,
+  LatexEngineStatus,
+  LatexImportEntry,
+  LatexImportResolution,
+  LatexImportResult,
+  LatexWorkspaceEntry,
+  Paper,
+  PaperDetail,
+  PaperLocateQuery,
+  PaperPage,
+  PaperQuery,
+  PdfOutlineNode,
+  PromptPart,
+  Settings,
+  Tag,
+  WelcomeStatus,
+  WordbookEntry,
+} from './types'
+import type { ZoteroApi } from './zotero'
+
+export interface Api extends ZoteroApi {
+  /** 字典载荷（标签树 / 分组 / 来源 / 分组与标签计数；论文行按窗口另取） */
+  dictLoad: () => Promise<DictPayload>
+  /** 图谱全库载荷：论文 id/标题/挂接标签 id（节点与边由 renderer 组装） */
+  graphLoad: () => Promise<GraphPayload>
+  /** 论文窗口查询：筛选 + 排序后的区段行与总数（全库排序在主进程完成） */
+  papersQuery: (query: PaperQuery) => Promise<PaperPage>
+  /** 论文定位：求论文在窗口查询排序下的全局行号；不在筛选结果内时为 null */
+  papersLocate: (query: PaperLocateQuery) => Promise<number | null>
+  /** 单篇论文完整行（摘要+附件）：详情面板按需取 */
+  paperGet: (id: string) => Promise<PaperDetail>
+  /** 检索结果或网页条目入库（判重后建条目与附件登记）；返回入库完整行或 error（列表缓存由调用方投影瘦身） */
+  addPaper: (
+    payload: Record<string, unknown>,
+  ) => Promise<{ paper?: PaperDetail, error?: string, paperId?: string }>
+  /** 触发该论文的 PDF 下载（arXiv 直链）；进度/取消经 pdf-download-* 事件 */
+  downloadPdf: (
+    id: string,
+  ) => Promise<{
+    ok?: boolean
+    file?: string
+    size?: number
+    error?: string
+    cancelled?: boolean
+  }>
+  /**
+   * @description 按直链下载论文 PDF（网页入库自动下载用）：校验 PDF 魔数后入附件链路；进度/取消经 pdf-download-* 事件。
+   */
+  downloadPdfFromUrl: (
+    id: string,
+    url: string,
+  ) => Promise<{
+    ok?: boolean
+    file?: string
+    size?: number
+    error?: string
+    cancelled?: boolean
+  }>
+  /**
+   * @description 取消该论文进行中的 PDF 下载；任务不存在（已完成/未开始）为 no-op，仍返回 ok。
+   */
+  cancelDownload: (id: string) => Promise<{ ok: boolean }>
+  /**
+   * @description 把外部文件复制到该论文附件文件夹（白名单 + 同名自动重命名；流式复制，进度随 attach-copy-* 事件）。
+   */
+  attachFile: (
+    id: string,
+    srcPaths: string[],
+  ) => Promise<{
+    queued?: number
+    skipped?: Array<{ path: string, reason: string }>
+    folder?: string
+    error?: string
+  }>
+  /**
+   * @description 重命名附件（保持所在目录，不覆盖同名；同步表行）。
+   */
+  renameAttachment: (
+    id: string,
+    oldName: string,
+    newName: string,
+  ) => Promise<{ ok?: boolean, name?: string, error?: string }>
+  /**
+   * @description 把附件移动到该论文的子文件夹并保留附件记录。
+   * @param id 论文 id。
+   * @param oldName 附件根目录内的相对路径。
+   * @param folderName 目标子文件夹相对路径，空串表示附件根目录。
+   * @returns 新附件相对路径；目标冲突或移动失败时返回 error。
+   * @remarks 目标路径已存在时返回 error；附件在阅读窗打开时拒绝移动。
+   */
+  moveAttachment: (
+    id: string,
+    oldName: string,
+    folderName: string,
+  ) => Promise<{
+    ok?: boolean
+    name?: string
+    warning?: string
+    error?: string
+  }>
+  /** 重命名附件子文件夹并同步更新其后代附件相对路径。 */
+  renameAttachmentFolder: (
+    id: string,
+    folderName: string,
+    newName: string,
+  ) => Promise<{
+    ok?: boolean
+    name?: string
+    error?: string
+    warning?: string
+  }>
+  /**
+   * @description 将附件子文件夹递归移入系统回收站并清理关联记录。
+   * @param id 论文 id。
+   * @param folderName 附件夹内的目录相对路径。
+   * @returns 成功结果；阅读中的附件、路径或回收站操作失败时返回 error。
+   */
+  deleteAttachmentFolder: (
+    id: string,
+    folderName: string,
+  ) => Promise<{ ok?: boolean, error?: string }>
+  /**
+   * @description 删除附件文件（进系统回收站）并删表行。
+   */
+  deleteAttachment: (
+    id: string,
+    name: string,
+  ) => Promise<{ ok?: boolean, error?: string }>
+  /**
+   * @description 把该论文的某个附件设为主文件（切换主：清旧主产物、新主按设置重提取，返回最新附件列表）。
+   */
+  setMainAttachment: (
+    id: string,
+    attachmentId: string,
+  ) => Promise<AttachmentResult>
+  /**
+   * @description 在系统资源管理器中显示附件文件或目录。
+   * @param id 论文 id。
+   * @param name 附件相对路径；目录目标为空串时表示该论文附件目录。
+   * @param target 定位对象类型，缺省为文件。
+   * @returns 成功结果；路径无效或目标不存在时返回 error。
+   */
+  revealAttachment: (
+    id: string,
+    name: string,
+    target?: AttachmentRevealTarget,
+  ) => Promise<{ ok?: boolean, error?: string }>
+  /**
+   * @description 该论文已提取的图表列表（自动截取的 Figure/Table PNG）。
+   */
+  listFigures: (paperId: string) => Promise<{ figures: FigureItem[] }>
+  /**
+   * @description 取「添加到聊天」区域截图（页码 + pt 矩形现场裁剪）。
+   */
+  chatAttachImage: (
+    paperId: string,
+    fileName: string,
+    page: number,
+    rect: { x1: number, y1: number, x2: number, y2: number },
+  ) => Promise<{ data: string, mimeType: string }>
+  /**
+   * @description 单页「添加到聊天」候选区域（页缓存检测框同族合并；缺缓存返回空数组，不触发检测）。
+   */
+  pageRegions: (
+    paperId: string,
+    fileName: string,
+    page: number,
+  ) => Promise<{ regions: AttachRegion[] }>
+  /** 手动触发该论文图表提取（入统一提取队列） */
+  extractFigures: (
+    paperId: string,
+  ) => Promise<{ ok?: boolean, queued?: number }>
+  /**
+   * @description 读取该论文主 PDF 中已保存的独立公式识别结果。
+   */
+  listFormulas: (paperId: string) => Promise<{ formulas: FormulaItem[] }>
+  /**
+   * @description 按阅读窗点击位置识别并保存单条展示公式。
+   * @param paperId 论文 id。
+   * @param fileName 主 PDF 附件文件名。
+   * @param page 页码。
+   * @param x 点击位置的页面横向比例，范围为 0 到 1。
+   * @param y 点击位置的页面纵向比例，范围为 0 到 1。
+   * @param pageWidth 页面宽度（PDF 点）。
+   * @param pageHeight 页面高度（PDF 点）。
+   * @returns 命中的公式；点击位置没有展示公式时返回 null。
+   */
+  extractFormulaAt: (
+    paperId: string,
+    fileName: string,
+    page: number,
+    x: number,
+    y: number,
+    pageWidth: number,
+    pageHeight: number,
+  ) => Promise<FormulaItem | null>
+  /**
+   * @description 手动触发或重跑该论文主 PDF 的独立公式提取任务。
+   */
+  extractFormulas: (
+    paperId: string,
+  ) => Promise<{ ok?: boolean, queued?: number }>
+  /** 全部可用字体条目（预置 + 自定义） */
+  fonts_list: () => Promise<{ fonts: FontEntry[] }>
+  /** 打开字体文件选择对话框并导入所选字体 */
+  fonts_add: () => Promise<{
+    ok?: boolean
+    cancelled?: boolean
+    fonts?: FontEntry[]
+  }>
+  /** 删除自定义字体；resetToSystem=正使用该字体、需回退系统字体 */
+  fonts_delete: (
+    id: string,
+  ) => Promise<{ ok?: boolean, resetToSystem?: boolean }>
+  /** 读取字体文件原始字节（@font-face 字节注册用） */
+  fonts_read: (id: string) => Promise<ArrayBuffer>
+  /**
+   * @description 标签字典：新增（同父下同名幂等返回既有行；parentId=null 建顶级，父不存在外键报错）/ 改名（同父唯一名冲突报错）/ 删除（级联清引用，存在子标签时外键报错）。
+   */
+  addTag: (name: string, parentId?: string | null) => Promise<Tag>
+  /** 标签改名（同父下唯一，冲突报错） */
+  /** 删除标签（级联清条目引用；存在子标签时报错） */
+  /**
+   * @description 按传入 id 顺序持久化同一父下兄弟标签排序（rail 拖拽；parentId=null 为顶级）。
+   */
+  reorderTags: (
+    parentId: string | null,
+    ids: string[],
+  ) => Promise<{ ok: boolean }>
+  /**
+   * @description 分组（名义集合）：新增 / 改名（唯一名冲突报错）/ 删除（级联清成员关系，条目不受影响）。
+   */
+  addGroup: (name: string) => Promise<Group>
+  /** 分组改名（唯一名冲突报错） */
+  renameGroup: (id: string, name: string) => Promise<Group>
+  /** 删除分组（级联清成员关系，论文条目不动） */
+  deleteGroup: (id: string) => Promise<boolean>
+  /**
+   * @description 批量把条目加入分组（已在内的跳过）；移出单条。
+   */
+  addToGroup: (groupId: string, itemIds: string[]) => Promise<{ ok: boolean }>
+  /** 把单个条目移出分组 */
+  removeFromGroup: (
+    groupId: string,
+    itemId: string,
+  ) => Promise<{ ok: boolean }>
+  /**
+   * @description 按传入 id 顺序持久化分组排序（rail 拖拽）。
+   */
+  reorderGroups: (ids: string[]) => Promise<{ ok: boolean }>
+  /** 打开预览子视图并等待网页导航完成；加载失败时 Promise 拒绝。 */
+  openPreview: (
+    url: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ) => Promise<void>
+  /** 更新预览子视图位置与尺寸 */
+  resizePreview: (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ) => Promise<unknown>
+  /** 关闭预览子视图 */
+  closePreview: () => Promise<unknown>
+  /** 更新论文字段（patch 合并）并返回最新完整行（含摘要/附件；列表缓存由调用方投影瘦身） */
+  updatePaper: (id: string, patch: Partial<Paper>) => Promise<PaperDetail>
+  /** 删除论文条目（标注随外键级联，附件文件夹整目录移除） */
+  deletePaper: (id: string) => Promise<unknown>
+  /** 按筛选范围批量删除论文（排除 id 生效）；返回实际删除条数 */
+  bulkDelete: (spec: BulkPaperSpec) => Promise<{ deleted: number }>
+  /** 按筛选范围批量加入分组（已在内的跳过）；返回新加入条数 */
+  bulkAddGroup: (
+    groupId: string,
+    spec: BulkPaperSpec,
+  ) => Promise<{ added: number }>
+  /** 按筛选范围批量套用标签（已带的跳过）；返回新挂载条数 */
+  bulkAddTag: (
+    tagId: string,
+    spec: BulkPaperSpec,
+  ) => Promise<{ added: number }>
+  /** 图谱重算（内核重写延后；主进程返回明确提示错误） */
+  recomputeGraph: (opts: unknown) => Promise<{ ok: boolean }>
+  /**
+   * @description 取论文 BibTeX：库内已有直接返回；否则按 arXiv ID/DOI 经本地转换器联网获取并落库。reason=no-id 表示无标识符无法获取，error 表示联网/解析失败。
+   */
+  fetchPaperBibtex: (
+    id: string,
+  ) => Promise<{
+    bibtex: string | null
+    reason?: 'no-id' | 'error'
+    error?: string
+  }>
+  /** 用系统默认浏览器打开外链 */
+  openExternal: (url: string) => Promise<unknown>
+  /**
+   * @description 在系统资源管理器中打开日志文件夹（userData/logs）。
+   */
+  openLogs: () => Promise<unknown>
+  /** 该论文附件登记列表 */
+  listAttachments: (id: string) => Promise<AttachmentResult>
+  /** 用系统默认程序打开附件相对路径 */
+  openAttachment: (id: string, name: string) => Promise<unknown>
+  /**
+   * @description 论文检索：filters 为结构化筛选，各源按共享能力表消费（不支持的维度不执行并在 UI 标明）；query 与筛选至少其一生效；cursor 为上次响应的 next（null=第一页）。
+   */
+  searchPapers: (
+    query: string,
+    source: string,
+    cursor: string | null,
+    limit: number,
+    filters?: SearchFilters,
+  ) => Promise<SearchResult>
+  /**
+   * @description 检索本机论文库的题录、附件与已保存文字，并返回索引进度。
+   * @param query 空白分隔的检索词；每个词都须在同一篇论文中命中。
+   * @param cursor 上一页响应中的偏移游标；首屏传 null。
+   * @param limit 每页最多返回论文数。
+   */
+  searchLibrary: (
+    query: string,
+    cursor: string | null,
+    limit: number,
+  ) => Promise<LibrarySearchResult>
+  /**
+   * @description 请求刷新本机论文库的全文索引。
+   * @returns 当前索引进度。
+   */
+  refreshLibrarySearch: () => Promise<LibrarySearchProgress>
+  /** 搜索缓存条数（设置页清理区展示）。 */
+  searchCacheCount: () => Promise<number>
+  /** 清空搜索缓存（设置页清理按钮）。 */
+  searchCacheClear: () => Promise<{ ok: boolean }>
+  /**
+   * @description 摘要检测：统一提取引擎对本地 PDF 首页做版面推理，返回摘要文本（null = 未检出/失败）。
+   */
+  extractAbstract: (path: string) => Promise<{ abstract: string | null }>
+
+  /**
+   * @description 生成检测标注 PDF：按当前所选版面模型逐页取框（缺页经检测池补检），
+   *  画类别色框与英文标签后写 `<原名>.layout.pdf` 并复用/插入非主附件行；本调用后台触发
+   *  （重复触发/校验失败抛错），完成与失败经 layout-pdf-ready/layout-pdf-failed 事件。
+   */
+  generateLayoutPdf: (
+    paperId: string,
+    attachmentId: string,
+  ) => Promise<{ ok: boolean }>
+
+  /* 翻译管线：检测进提取引擎、翻译编排+回填在 translate 域；进度经 translate-progress 事件 */
+  /**
+   * @description 触发该 PDF 附件的英译中回填；可用页码范围限制翻译页面，译文 PDF 自动挂同一论文，同名覆盖。
+   * @param attachmentId PDF 附件 id。
+   * @param pageRange 英文逗号分隔的单页或闭区间，如 1-3,5；空白表示整册。
+   * @remarks 页码从 1 起算且仅接受半角阿拉伯数字组成的正整数；区间含首尾，起始页不得大于结束页。
+   *   空格可出现在分隔符两侧；PDF 页数上限由检测阶段校验。
+   */
+  translateAttachment: (
+    attachmentId: string,
+    pageRange?: string,
+  ) => Promise<{ ok: boolean }>
+  /**
+   * @description 取消进行中的翻译（按附件 id；编排中止，检测任务数秒内自然终结）。
+   */
+  cancelTranslation: (attachmentId: string) => Promise<{ ok: boolean }>
+  /**
+   * @description 连接测试：一次最小 chat 请求（真实 token 消耗个位数）；cfg 传待测端点的当前编辑值（模型管理页逐档调用）。
+   */
+  translateTest: (cfg?: {
+    baseUrl?: string
+    key?: string
+    model?: string
+  }) => Promise<{ ok: boolean, elapsedMs?: number, error?: string }>
+  /**
+   * @description 商业翻译引擎连接测试：以凭证卡当前编辑值发一次最小试译（消耗极少量额度）；失败带人话错误。
+   * @param engine 商业引擎值（deepl/azure/google-cloud/aliyun/tencent/volcano/youdao-zhiyun）。
+   * @param config 该引擎的凭证字段包（当前编辑草稿，未落盘也生效）。
+   */
+  translateEngineTest: (
+    engine: string,
+    config: unknown,
+  ) => Promise<{ ok: boolean, elapsedMs?: number, error?: string }>
+  /**
+   * @description 划词翻译：对选中文本即时翻译（临时不落库）；引擎取「划词引擎」设置（内置免费引擎/凭证齐备的商业引擎/模型档案）。
+   */
+  translateSelection: (
+    text: string,
+  ) => Promise<{ ok: boolean, text?: string, error?: string }>
+  /**
+   * @description 清理区统计（缓存条数 / 有术语表的论文数）；实时增量订阅 translate-* 事件。
+   */
+  translateStats: () => Promise<{ cacheCount: number, glossaryPapers: number }>
+  /**
+   * @description 清空块级翻译缓存（术语表不动）。
+   */
+  translateClearCache: () => Promise<{ ok: boolean }>
+  /**
+   * @description 清空全部术语表（重翻会重新挖掘）。
+   */
+  translateClearGlossary: () => Promise<{ ok: boolean }>
+
+  /**
+   * @description 提取引擎抢占统计（会话累计，重启归零）；实时增量订阅 extract-stats 事件。
+   */
+  extractStats: () => Promise<{ count: number, wastedMs: number }>
+  /**
+   * @description 查询模型目录、安装状态和下载进度。
+   */
+  extractModelsStatus: () => Promise<ExtractModelsStatus>
+  /**
+   * @description 打开系统目录选择器并保存所选模型目录。
+   */
+  extractModelsPickDirectory: () => Promise<{ canceled: boolean }>
+  /**
+   * @description 下载指定提取模型组。
+   */
+  extractModelDownload: (id: ExtractModelId) => Promise<{ cancelled: boolean }>
+  /**
+   * @description 取消指定提取模型组的下载。
+   */
+  extractModelCancelDownload: (id: ExtractModelId) => Promise<{ ok: boolean }>
+
+  /**
+   * @description 提取记录（设置页）：最近的提取任务行，新 → 旧。
+   */
+  extractTasks: () => Promise<{
+    tasks: Array<{
+      id: string
+      kind: string
+      state: string
+      title: string | null
+      pdfPath: string
+      resultCount: number | null
+      lastError: string | null
+      createdAt: string | null
+      finishedAt: string | null
+    }>
+  }>
+
+  /**
+   * @description 引用条目原文（正文引用点气泡）：按论文 + 附件文件名 + 编号回查已提取的参考文献条目。
+   */
+  getReference: (
+    paperId: string,
+    fileName: string,
+    num: string,
+  ) => Promise<{ raw: string } | null>
+
+  /**
+   * @description 词句收藏：列出全部（最新在前）。
+   */
+  wordbookList: () => Promise<{ entries: WordbookEntry[] }>
+  /**
+   * @description 收藏一条词/短语（trim + 忽略大小写去重；已存在返回 exists 供提示）。
+   */
+  wordbookAdd: (
+    text: string,
+    meaning: string,
+  ) => Promise<{ ok: boolean, exists?: boolean, error?: string }>
+  /**
+   * @description 更新某条释义。
+   */
+  wordbookUpdate: (
+    id: string,
+    meaning: string,
+  ) => Promise<{ ok: boolean, error?: string }>
+  /**
+   * @description 删除某条。
+   */
+  wordbookDelete: (id: string) => Promise<{ ok: boolean, error?: string }>
+
+  /**
+   * @description 代理连通性测试：用给定代理值临时探测，返回是否可用 + 状态/耗时或错误。
+   */
+  proxyTest: (
+    value: string,
+  ) => Promise<{ ok: boolean, status?: number, ms?: number, error?: string }>
+
+  /**
+   * @description 显示/聚焦阅读窗；带论文与附件时打开对应阅读标签，并可指定 PDF 页码。
+   */
+  openReader: (
+    paperId?: string,
+    fileName?: string,
+    page?: number,
+  ) => Promise<unknown>
+  /**
+   * @description 读取附件原始字节（ArrayBuffer），供阅读窗 pdf.js 使用；name 为附件夹内相对路径。
+   */
+  readPdf: (id: string, name: string) => Promise<ArrayBuffer>
+  /**
+   * @description 打开目录选择器，设置 Tectonic 引擎或宏包缓存位置。
+   * @returns 用户取消状态与所选目录路径。
+   */
+  latexPickDirectory: () => Promise<{ canceled: boolean, path: string }>
+  /**
+   * @description 查询 Tectonic 安装状态与当前目录配置。
+   * @returns 引擎版本、引擎目录和宏包缓存目录。
+   */
+  latexEngineStatus: () => Promise<LatexEngineStatus>
+  /**
+   * @description 下载并安装或升级 Windows x64 Tectonic。
+   * @returns 安装后的引擎版本；用户取消时标记 cancelled。
+   */
+  latexEngineInstall: () => Promise<{ version: string, cancelled: boolean }>
+  /**
+   * @description 取消正在进行的 Tectonic 引擎安装。
+   * @returns 是否有安装任务收到取消请求。
+   */
+  latexEngineCancel: () => Promise<{ ok: true, cancelled: boolean }>
+  /**
+   * @description 为条目创建默认 LaTeX 项目并登记 `main.tex`。
+   * @param paperId 论文条目 id。
+   * @returns 自动生成的项目目录与主文件附件路径。
+   */
+  latexProjectCreate: (
+    paperId: string,
+  ) => Promise<{ directory: string, fileName: string }>
+  /**
+   * @description 列出指定 LaTeX 工作区的文件树。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @returns 工作区中的文件与目录条目。
+   */
+  latexWorkspaceFiles: (
+    paperId: string,
+    workspaceRoot: string,
+  ) => Promise<LatexWorkspaceEntry[]>
+  /**
+   * @description 在 LaTeX 工作区中新建文件或文件夹。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param targetDirectory 新条目所在的工作区相对目录，空串表示工作区根目录。
+   * @param kind 新建类型。
+   * @param name 单个文件或文件夹名称。
+   * @returns 新条目的工作区相对路径。
+   */
+  latexWorkspaceCreate: (
+    paperId: string,
+    workspaceRoot: string,
+    targetDirectory: string,
+    kind: 'file' | 'directory',
+    name: string,
+  ) => Promise<{ path: string }>
+  /**
+   * @description 重命名 LaTeX 工作区内的文件或文件夹。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param entryPath 工作区内的条目相对路径。
+   * @param newName 新名称。
+   * @returns 新条目的工作区相对路径或错误信息。
+   */
+  latexWorkspaceRename: (
+    paperId: string,
+    workspaceRoot: string,
+    entryPath: string,
+    newName: string,
+  ) => Promise<{ path: string, warning?: string } | { error: string }>
+  /**
+   * @description 将 LaTeX 工作区内的文件或文件夹复制到目标目录。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param sourcePath 工作区内的源条目相对路径。
+   * @param targetDirectory 粘贴目标目录，空串表示工作区根目录。
+   * @returns 新复制条目的工作区相对路径。
+   */
+  latexWorkspaceCopy: (
+    paperId: string,
+    workspaceRoot: string,
+    sourcePath: string,
+    targetDirectory: string,
+  ) => Promise<{ path: string }>
+  /**
+   * @description 将 LaTeX 工作区条目移动到另一个目录。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param sourcePath 工作区内的源文件或文件夹相对路径。
+   * @param targetDirectory 目标目录，空串表示工作区根目录。
+   * @returns 移动后的工作区相对路径。
+   */
+  latexWorkspaceMove: (
+    paperId: string,
+    workspaceRoot: string,
+    sourcePath: string,
+    targetDirectory: string,
+  ) => Promise<{ path: string, warning?: string } | { error: string }>
+  /**
+   * @description 将系统文件管理器拖入的文件和文件夹复制到 LaTeX 工作区。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param targetDirectory 目标目录，空串表示工作区根目录。
+   * @param entries 拖入的文件和目录清单。
+   * @param resolution 已确认时应用于本次全部冲突的处理方式。
+   * @returns 导入结果；首次发现冲突时只返回清单，不写入文件。
+   */
+  latexWorkspaceImport: (
+    paperId: string,
+    workspaceRoot: string,
+    targetDirectory: string,
+    entries: LatexImportEntry[],
+    resolution?: LatexImportResolution,
+  ) => Promise<LatexImportResult>
+  /**
+   * @description 永久删除 LaTeX 工作区内的文件或文件夹。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param entryPath 工作区内的条目相对路径。
+   * @returns 删除结果或错误信息。
+   */
+  latexWorkspaceDelete: (
+    paperId: string,
+    workspaceRoot: string,
+    entryPath: string,
+  ) => Promise<{ ok: true } | { error: string }>
+  /**
+   * @description 读取 LaTeX 工作区中的源码。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param fileName 工作区内的源码相对路径。
+   * @returns UTF-8 文本内容。
+   */
+  latexSourceRead: (
+    paperId: string,
+    workspaceRoot: string,
+    fileName: string,
+  ) => Promise<string>
+  /**
+   * @description 读取 LaTeX 工作区中允许预览的图片或 PDF。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param fileName 工作区内的图片或 PDF 相对路径。
+   * @returns 文件原始字节。
+   */
+  latexWorkspaceAssetRead: (
+    paperId: string,
+    workspaceRoot: string,
+    fileName: string,
+  ) => Promise<ArrayBuffer>
+  /**
+   * @description 保存 LaTeX 工作区中的源码。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param fileName 工作区内的源码相对路径。
+   * @param content 完整 UTF-8 文本内容。
+   * @returns 保存结果。
+   */
+  latexSourceSave: (
+    paperId: string,
+    workspaceRoot: string,
+    fileName: string,
+    content: string,
+  ) => Promise<{ ok: boolean }>
+  /**
+   * @description 编译 LaTeX 源码并返回状态与临时 PDF 文件名。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param entryFile 工作区内的 `.tex` 编译入口。
+   * @param skipImages 是否以占位框跳过普通图片编译。
+   * @returns 编译结果与日志。
+   */
+  latexCompile: (
+    paperId: string,
+    workspaceRoot: string,
+    entryFile: string,
+    skipImages: boolean,
+  ) => Promise<LatexCompileResult>
+  /**
+   * @description 取消工作区正在运行的编译。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @returns 是否取消了运行中的任务。
+   */
+  latexCompileCancel: (
+    paperId: string,
+    workspaceRoot: string,
+  ) => Promise<{ cancelled: boolean }>
+  /**
+   * @description 读取当前编译入口对应的临时 PDF 字节。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param entryFile 工作区内的 `.tex` 编译入口。
+   * @returns PDF 文件字节。
+   */
+  latexPreviewRead: (
+    paperId: string,
+    workspaceRoot: string,
+    entryFile: string,
+  ) => Promise<ArrayBuffer>
+  /**
+   * @description 将临时 PDF 保存到附件目录并登记为附件。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param entryFile 工作区内的 `.tex` 编译入口。
+   * @returns 已登记 PDF 的附件相对路径。
+   */
+  latexPreviewSave: (
+    paperId: string,
+    workspaceRoot: string,
+    entryFile: string,
+  ) => Promise<{ fileName: string }>
+  /** 将指定 PDF 附件导出为 Markdown，并保存在同一论文附件目录。 */
+  exportPdfToMarkdown: (
+    paperId: string,
+    attachmentId: string,
+  ) => Promise<{ fileName: string }>
+  /**
+   * @description 读取 PDF 附件已保存的生成大纲；没有结果时返回 null。
+   */
+  getAttachmentOutline: (
+    paperId: string,
+    fileName: string,
+  ) => Promise<PdfOutlineNode[] | null>
+  /**
+   * @description 手动扫描 PDF 全文并保存 `paragraph_title` 检测结果。
+   */
+  extractOutline: (
+    paperId: string,
+    fileName: string,
+  ) => Promise<PdfOutlineNode[]>
+  /**
+   * @description 读取文本附件全文（utf8）：Markdown 笔记或 excalidraw 画布。
+   */
+  readText: (id: string, name: string) => Promise<string>
+  /**
+   * @description 文本附件自动保存：把编辑器内容写回附件文件。
+   */
+  writeText: (
+    id: string,
+    name: string,
+    content: string,
+  ) => Promise<{ ok: boolean }>
+  /**
+   * @description 新建笔记：自动命名「笔记.md」（重名追加序号）、登记为附件并返回实际文件名。
+   */
+  createNote: (id: string) => Promise<{ ok: boolean, name: string }>
+  /**
+   * @description 新建画布：自动命名「画布.excalidraw」（重名追加序号）、登记为附件并返回实际文件名。
+   */
+  createCanvas: (id: string) => Promise<{ ok: boolean, name: string }>
+  /**
+   * @description 画布截图渲染应答：阅读窗把 canvas-render-request 的渲染结果回填主进程（callId 结算等待）。
+   */
+  canvasRenderResolve: (args: {
+    callId: string
+    ok: boolean
+    image?: { data: string, mimeType: string }
+    reason?: string
+  }) => Promise<unknown>
+  /**
+   * @description 标注按附件文件取出：paperId + 附件夹内相对路径（同一论文多 PDF 互不共享）。
+   */
+  listAnnotations: (paperId: string, fileName: string) => Promise<Annotation[]>
+  /**
+   * @description 读取附件各页的手动批注卡片顺序，以页码为键。
+   */
+  listAnnotationCardLayouts: (
+    paperId: string,
+    fileName: string,
+  ) => Promise<Record<number, AnnotationCardOrder>>
+  /**
+   * @description 当该页排布仍等于读取值时，提交两栏顺序或恢复自动排布。
+   * @param expected 操作开始时读取的手动顺序，自动排布时为 null。
+   * @param order 提交的两栏顺序，null 表示恢复自动排布。
+   */
+  saveAnnotationCardLayout: (
+    paperId: string,
+    fileName: string,
+    page: number,
+    expected: AnnotationCardOrder | null,
+    order: AnnotationCardOrder | null,
+  ) => Promise<void>
+  /** 新建标注行并返回 */
+  addAnnotation: (payload: Record<string, unknown>) => Promise<Annotation>
+  /** 更新标注字段（仅 patch 指定键）并返回最新行 */
+  updateAnnotation: (
+    id: string,
+    patch: {
+      comment?: string
+      color?: string
+      kind?: string
+      style?: string | null
+      segments?: AnnotationSegment[]
+    },
+  ) => Promise<Annotation>
+  /** 删除标注行 */
+  deleteAnnotation: (id: string) => Promise<boolean>
+
+  /**
+   * @description 上报阅读证据增量（主进程按「活跃阅读」门控后合并 trace 并重算自动进度；手动值不受影响）。
+   */
+  reportReading: (
+    paperId: string,
+    delta: {
+      doc?: { totalPages: number, pageChars: number[] }
+      /** 聚焦阅读时长（秒），每个心跳仅计一次。 */
+      activeSeconds?: number
+      dwell?: Record<string, number>
+    },
+  ) => Promise<{
+    accepted: boolean
+    progress?: number
+    progressSource?: string
+  }>
+  /**
+   * @description 弃用手动值：从持久化 trace 重算自动进度并写回（progress_source='auto'）。
+   */
+  resetReadingProgress: (paperId: string) => Promise<Paper>
+
+  /* ACP agent（阅读窗面板/独立聊天窗/全局聊天页共用；流式经 agent-update 事件，标注定位请求经 agent-annotate-request 事件） */
+  /**
+   * @description 已知 agent 清单与引擎可用性（deep=true 的探测结果落本机缓存 cache.json 跨重启复用；refresh=true 忽略缓存强制重探；enabled 读 settings.agentConfig）。
+   */
+  agentList: (
+    deep?: boolean,
+    refresh?: boolean,
+  ) => Promise<
+    Array<{
+      id: string
+      name: string
+      available: boolean
+      enabled: boolean
+      /** 引擎文件在但 --version 跑不出（装了却跑不起来；仅 deep=true 判定） */
+      broken?: boolean
+      source?: string
+      reason?: string
+      engineVersion?: string
+      /** 探测到的引擎可执行文件路径 */
+      enginePath?: string
+      /** 手动选择引擎目录时展示的目录与入口说明。 */
+      engineDirHint?: string
+    }>
+  >
+  /**
+   * @description 连接测试：spawn 适配器 → initialize 握手 → 立即结束适配器进程；全程无模型调用零 token。
+   */
+  agentTest: (
+    agentId: string,
+  ) => Promise<{
+    ok: boolean
+    elapsedMs: number
+    engineVersion?: string
+    error?: string
+  }>
+  /**
+   * @description 弹出目录选择对话框（agent 引擎目录手动指定）。
+   */
+  agentPickEngineDir: () => Promise<{ canceled: boolean, filePaths: string[] }>
+  /**
+   * @description 手动引擎目录落库前验证：按目标 Agent 的已知布局定位入口并检查可运行性；失败不落库。
+   */
+  agentVerifyEngineDir: (
+    dir: string,
+    agentId: string,
+  ) => Promise<{
+    ok: boolean
+    enginePath?: string
+    engineVersion?: string
+    error?: string
+  }>
+  /**
+   * @description 更新会话配置选项（模型选择等；select 传选项 value，boolean 传 true/false）；返回更新后的完整选项状态。
+   */
+  agentSetConfigOption: (
+    sessionId: string,
+    configId: string,
+    value: string | boolean,
+  ) => Promise<{ configOptions: unknown[] }>
+  /**
+   * @description 切换 ACP v1 Agent 会话模式。
+   * @param sessionId ACP 会话标识。
+   * @param modeId Agent 提供的模式标识。
+   * @returns 当前模式状态；切换完成由 agent-update 通知确认。
+   */
+  agentSetMode: (
+    sessionId: string,
+    modeId: string,
+  ) => Promise<{ modes: AgentModeState | null }>
+  /**
+   * @description 回传 Agent 单次操作权限选择。
+   * @param requestId PaperBrain 内部权限请求标识。
+   * @param optionId Agent 提供的选项标识；null 表示取消。
+   * @returns 请求是否仍有效并已回传。
+   */
+  agentPermissionResolve: (
+    requestId: string,
+    optionId: string | null,
+  ) => Promise<{ ok: boolean }>
+  /**
+   * @description 发送用户消息（内容块数组：文本与 base64 图片；图片按引擎能力直读或降级剔除）。
+   * 流式更新走 agent-update 事件，返回即本轮回合结束。
+   */
+  agentPrompt: (
+    sessionId: string,
+    parts: PromptPart[],
+  ) => Promise<{ ok: boolean }>
+  /**
+   * @description 取消在途回合。
+   */
+  agentCancel: (sessionId: string) => Promise<{ ok: boolean }>
+  /**
+   * @description 标注应答：阅读窗按 anchorId+keyword 定位 quads 落库后回填（agent-annotate-request 的 callId）。
+   */
+  agentAnnotateResolve: (args: {
+    callId: string
+    ok: boolean
+    annotationId?: string
+    reason?: string
+  }) => Promise<{ ok: boolean }>
+
+  /* agent 独立聊天窗（停靠面板 ↔ 独立窗；快照在活跃承载方间迁移，弹出窗拉取接管快照，收回走 agent-chat-dock-request / agent-chat-return） */
+  /**
+   * @description 弹出聊天窗：按 docKey 建窗（已有则聚焦），快照挂起待弹出窗拉取。
+   */
+  agentChatUndock: (args: {
+    docKey: string
+    title: string
+    snapshot: unknown
+  }) => Promise<null>
+  /**
+   * @description 请求收回：向该文档的聊天窗发收回请求，由聊天窗出快照走 return 流程。
+   */
+  agentChatDock: (docKey: string) => Promise<null>
+  /**
+   * @description 收回完成：快照转发给承载该文档的阅读标签并关闭聊天窗（聊天窗调用）。
+   */
+  agentChatReturn: (args: {
+    docKey: string
+    snapshot: unknown
+  }) => Promise<null>
+  /**
+   * @description 查询该文档聊天是否弹在独立窗（阅读窗重载/切标签后校准用）。
+   */
+  agentChatState: (docKey: string) => Promise<{ undocked: boolean }>
+  /**
+   * @description 拉取该文档的待接管快照（弹出聊天窗挂载时调用；无挂起快照返回 null）。
+   */
+  agentChatSnapshotGet: (docKey: string) => Promise<unknown>
+  /**
+   * @description 「添加到聊天」op 路由：undocked 转发独立窗（routed=true），否则生产端本地应用。
+   */
+  chatAttachRoute: (args: {
+    docKey: string
+    op: unknown
+  }) => Promise<{ routed: boolean }>
+
+  /* 聊天会话（chats.sqlite 持久化；全局页与阅读窗面板共用；流式复用 agent-update 事件与 agent_prompt/agent_cancel/agent_set_config_option） */
+  /**
+   * @description 新建聊天会话（agent 须已启用）；cwd 记当前存储根；paperId/fileName 带值为论文绑定会话（全局页不传）。
+   */
+  chatSessionCreate: (
+    agentId: string,
+    paperId?: string,
+    fileName?: string,
+  ) => Promise<ChatSession>
+  /**
+   * @description 全部聊天会话（updatedAt 降序 = 最近活跃在前）。
+   */
+  chatSessionList: () => Promise<ChatSession[]>
+  /**
+   * @description 会话改名；不存在抛错。
+   */
+  chatSessionRename: (id: string, title: string) => Promise<ChatSession>
+  /**
+   * @description 空会话原地换绑 agent（一条消息未发时才允许）；同时弃置内存中的 ACP 会话映射。
+   * @throws 会话不存在、已开始或 agent 停用时抛错。
+   */
+  chatSessionSetAgent: (id: string, agentId: string) => Promise<ChatSession>
+  /**
+   * @description 删除会话（消息级联清除，并弃置内存中的 ACP 会话映射）。
+   */
+  chatSessionDelete: (id: string) => Promise<{ ok: boolean }>
+  /**
+   * @description 会话消息（seq 升序）。
+   */
+  chatMessagesList: (sessionId: string) => Promise<ChatMessage[]>
+  /**
+   * @description turn 终态整批落库（会话内全量替换，seq 按数组序重排）；会话不存在抛错。
+   */
+  chatMessagesSave: (
+    sessionId: string,
+    messages: ChatMessage[],
+  ) => Promise<{ ok: boolean }>
+  /**
+   * @description 打开聊天会话：按 initialize 能力协商原生恢复（resume 优先、load 兜底，load 回放被抑制），
+   *   全部失败或无原生会话时新建；resumed=false 表示原生上下文重建（界面提示上下文已重建）。
+   * @param pages 论文绑定会话的锚点页文本（懒取；批注定位与 get_page_text 依赖）；全局会话不传。
+   */
+  agentChatOpen: (
+    agentId: string,
+    chatId: string,
+    pages?: string[],
+  ) => Promise<{
+    sessionId: string
+    configOptions: unknown[]
+    modes: AgentModeState | null
+    pendingPermissions: AgentPermissionRequest[]
+    resumed: boolean
+  }>
+  /**
+   * @description 离开聊天页时弃置该会话的内存 ACP 映射（库内持久化不受影响）。
+   */
+  agentChatClose: (chatId: string) => Promise<{ ok: boolean }>
+
+  /* RSS 订阅：源管理 / 拉取 / 条目 / 入库 */
+  /**
+   * @description 订阅源列表（含各源未读数）。
+   */
+  rssListFeeds: () => Promise<{ feeds: Feed[] }>
+  /**
+   * @description 添加自定义 feed（先拉取校验并取标题，成功即回填条目）；existed=该地址此前已在订阅列表；url 非 http(s) 或解析失败返回 error。
+   */
+  rssAddFeed: (
+    url: string,
+    title?: string,
+  ) => Promise<{ feed?: Feed, existed?: boolean, error?: string }>
+  /**
+   * @description 更新源：启停 / 改名 / 改址（改址先试拉校验，成功后单事务换址重拉并按 guid 保留旧条目状态）。
+   */
+  rssUpdateFeed: (
+    id: string,
+    patch: { enabled?: boolean, title?: string, url?: string },
+  ) => Promise<{ feed?: Feed, error?: string }>
+  /**
+   * @description 删除源（连带其条目）。
+   */
+  rssDeleteFeed: (id: string) => Promise<{ ok: boolean }>
+  /**
+   * @description 手动刷新单个源。
+   */
+  rssRefreshFeed: (id: string) => Promise<{ added: number, error?: string }>
+  /**
+   * @description 刷新全部启用源。
+   */
+  rssRefreshAll: () => Promise<{
+    added: number
+    errors: number
+    feeds: number
+  }>
+  /**
+   * @description 条目分页列表（feedId 为空=全部启用源；按发布时间倒序；offset/limit 分页，unreadOnly 仅未读）。
+   */
+  rssListItems: (
+    feedId?: string | null,
+    opts?: { offset?: number, limit?: number, unreadOnly?: boolean },
+  ) => Promise<{ items: FeedItem[], total: number }>
+  /**
+   * @description 标记单条已读。
+   */
+  rssMarkRead: (itemId: string) => Promise<{ ok: boolean }>
+  /**
+   * @description 标记全部已读（feedId 为空=全部启用源）。
+   */
+  rssMarkAllRead: (feedId?: string | null) => Promise<{ ok: boolean }>
+  /**
+   * @description 条目入库为论文（复用 addPaper 判重；命中「已在库」返回 error 并标记已入库）。
+   */
+  rssImportItem: (
+    itemId: string,
+  ) => Promise<{ paper?: Paper, error?: string, paperId?: string }>
+  /**
+   * @description 翻译条目摘要（复用全局翻译缓存；成功返回译文，失败返回 error）。
+   */
+  rssTranslateItem: (
+    itemId: string,
+  ) => Promise<{ ok: boolean, text?: string, error?: string }>
+
+  /** 读设置键值包 */
+  getConfig: () => Promise<Settings>
+  /**
+   * @description 保存设置（patch 合并语义）：只传变更键，主进程合并写（双窗并发写不同键互不覆盖）。
+   */
+  saveConfig: (patch: Partial<Settings>) => Promise<unknown>
+
+  /**
+   * @description 查询当前同步目标设置，返回用于预填密码框的已保存密码。
+   * @returns 当前同步目标、启用状态和自动同步状态。
+   */
+  syncGetConfiguration: () => Promise<SyncConfiguration>
+  /**
+   * @description 查询本机保存的最近 50 次同步历史。
+   * @returns 按完成时间从新到旧排列的同步记录。
+   */
+  syncGetHistory: () => Promise<SyncHistoryEntry[]>
+  /**
+   * @description 检查 WebDAV 服务器和目标目录可访问后保存同步目标并返回其密码。
+   * @param connection WebDAV 地址、目录与凭据。
+   * @returns 已保存的目标摘要。
+   */
+  syncConfigureWebDav: (
+    connection: WebDavConnectionInput,
+  ) => Promise<WebDavTargetSummary>
+  /**
+   * @description 检查 S3 桶可访问后保存同步目标。
+   * @param connection S3 区域、桶、前缀和凭据。
+   * @returns 已保存的 S3 目标摘要。
+   */
+  syncConfigureS3: (connection: S3ConnectionInput) => Promise<S3TargetSummary>
+  /**
+   * @description 检查 R2 桶可访问后保存同步目标。
+   * @param connection R2 账号或端点、桶、前缀和凭据。
+   * @returns 已保存的 R2 目标摘要。
+   */
+  syncConfigureR2: (connection: R2ConnectionInput) => Promise<R2TargetSummary>
+  /**
+   * @description 开启或关闭本机自备存储同步并返回更新后的设置。
+   * @param enabled 是否启用同步。
+   * @returns 更新后的同步设置。
+   */
+  syncSetEnabled: (enabled: boolean) => Promise<SyncConfiguration>
+  /**
+   * @description 手动执行一轮按本机方向配置的自备存储同步。
+   * @returns 本轮记录、附件传输量和冲突数。
+   */
+  syncRun: () => Promise<SyncRunResult>
+  /**
+   * @description 保存本机的自备存储同步方向。
+   * @param mode 双向、只推送或只拉取模式。
+   * @returns 更新后的同步设置。
+   */
+  syncSetMode: (mode: SyncMode) => Promise<SyncConfiguration>
+  /**
+   * @description 保存自动同步间隔并从当前时间重新计时。
+   * @param intervalMinutes 1 至 10080 分钟的整数间隔。
+   * @returns 更新后的同步设置。
+   */
+  syncSetInterval: (intervalMinutes: number) => Promise<SyncConfiguration>
+  /**
+   * @description 应用用户选择的冲突值并重新执行同步。
+   * @param resolutions 用户针对冲突标识提交的选择。
+   * @returns 冲突裁决后的同步结果。
+   */
+  syncResolveConflicts: (
+    resolutions: SyncConflictResolution[],
+  ) => Promise<SyncRunResult>
+
+  /* 存储位置（迁移 = 复制到新目录 → 核对 → 写配置 → 重启） */
+  /**
+   * @description 当前存储根、默认位置与是否处于默认位置。
+   */
+  storageGet: () => Promise<{
+    dataDir: string
+    defaultDir: string
+    isDefault: boolean
+  }>
+  /**
+   * @description 在系统资源管理器中打开当前存储根。
+   */
+  storageOpen: () => Promise<null>
+  /**
+   * @description 目录选择对话框（选上级文件夹）；取消时 path/suggested 为空串，suggested = 上级文件夹 + 预设子文件夹名。
+   */
+  storagePickDir: () => Promise<{
+    canceled: boolean
+    path: string
+    suggested: string
+  }>
+  /**
+   * @description 迁移前探测：校验目标并统计源文件数/体积/目标磁盘剩余空间。
+   */
+  storageProbe: (
+    target: string,
+  ) => Promise<{
+    target: string
+    files: number
+    bytes: number
+    freeBytes: number
+  }>
+  /**
+   * @description 执行迁移（冻结写入 → 复制 → 文件数与字节核对 → 写配置）；成功后主进程自动重启。
+   */
+  storageMigrate: (target: string) => Promise<{ ok: true }>
+  /**
+   * @description 取消进行中的迁移（删除目标副本，留在原位置）。
+   */
+  storageMigrateCancel: () => Promise<null>
+
+  /**
+   * @description 读取首次设置或启动存储恢复状态。
+   */
+  welcomeGet: () => Promise<WelcomeStatus>
+  /**
+   * @description 只读检查候选存储目录，不写配置、不创建数据库或启动应用。
+   */
+  welcomeInspectDir: (path: string) => Promise<WelcomeStatus>
+  /**
+   * @description 打开系统目录选择器选择现有存储目录。
+   */
+  welcomePickDir: () => Promise<{ canceled: boolean, path: string }>
+  /**
+   * @description 校验所选存储目录，并在用户确认时于空目录新建数据库。
+   */
+  welcomeUseDir: (
+    path: string,
+    createConfirmed?: boolean,
+  ) => Promise<WelcomeStatus>
+  /**
+   * @description 在系统文件管理器中定位存储配置或数据库位置。
+   */
+  welcomeReveal: (path: string) => Promise<null>
+
+  /** 最小化主窗 */
+  winMinimize: () => void
+  /** 最大化/还原主窗（切换） */
+  winMaximize: () => void
+  /** 关闭主窗 */
+  winClose: () => void
+  /**
+   * @description 订阅最大化状态（首帧回当前值）；返回退订函数。
+   */
+  onMaximized: (cb: (max: boolean) => void) => () => void
+
+  /**
+   * @description 订阅主进程/其他窗口事件；cb 收到 { payload }，返回退订函数。
+   */
+  on: (event: string, cb: (e: { payload: unknown }) => void) => () => void
+  /**
+   * @description 广播事件到全部窗口。
+   */
+  emit: (event: string, payload?: unknown) => void
+  /**
+   * @description HTML5 拖入的 File 对象 → 磁盘绝对路径（拖拽入库用）。
+   */
+  pathForFile: (file: File) => string
+}
+
+declare global {
+  interface Window {
+    api: Api
+  }
+}
+
+export {}

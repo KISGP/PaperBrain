@@ -1,0 +1,1251 @@
+import type { AttachmentRevealTarget } from '@shared/types'
+import type { Dirent } from 'fs-extra'
+import type { Core, Emitter } from '../../infra/core'
+import type { Json } from '../../infra/db/client'
+import type { AttachmentDeps } from './types'
+import { extname, isAbsolute, join, relative, sep } from 'node:path'
+import {
+  ATTACH_EXTS,
+  isCanvasAttachment,
+  isNoteAttachment,
+} from '@shared/lib/attachmentKinds'
+import { shell } from 'electron'
+import log from 'electron-log/main'
+// 附件文件与表行同步：入库复制、清单扫描、改名/移动/删除、笔记/画布读写、启动修复，
+// 以及跨域副作用编排。
+// 不变量：DB 事务是唯一提交点，磁盘动作围绕提交点先暂存、后生效——任何失败只落在
+// 孤儿文件方向（文件多于行），残留由启动修复收敛；禁止产生「行在文件无」的死行。
+import {
+
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFile,
+  readFileSync,
+  realpathSync,
+  remove,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'fs-extra'
+import { isUnsafePathPart } from '../../infra/core'
+import { isStorageFrozen } from '../../infra/freeze'
+import { attachmentPath, attachmentsRoot, resolveFolder } from '../../infra/paths'
+import * as repo from './repos'
+
+export type { AttachmentDeps } from './types'
+
+const attLog = log.scope('attachments')
+
+/**
+ * @description 附件行补文件字节数（stat 失败时省略 size 字段）。
+ */
+function entryWithSize(core: Core, id: string, e: Json): Json {
+  let size: number | undefined
+  try {
+    size = statSync(attachmentPath(core, id, String(e.fileName))).size
+  }
+  catch {
+    size = undefined
+  }
+  return size === undefined
+    ? e
+    : { ...e, size }
+}
+
+/**
+ * @description 该论文附件列表：folder + 带字节数的登记行。
+ */
+export function listAttachments(core: Core, id: string): Json {
+  const folder = resolveFolder(core, id)
+  discoverUnregisteredAttachments(core, id, folder)
+  const files = (repo.listAttachments(core.handle, id)).map(e => entryWithSize(core, id, e))
+  return { folder, files }
+}
+
+/**
+ * @description 收集可见附件文件并转换为以正斜杠分隔的相对路径。
+ * @param folder 当前扫描目录。
+ * @param prefix 相对附件根目录的路径前缀。
+ * @returns 普通文件路径与修改时间；隐藏目录、符号链接及不支持的根目录文件会跳过。
+ */
+function scanAttachmentFiles(
+  folder: string,
+  prefix = '',
+): Array<{ fileName: string, mtime: number }> {
+  if (!existsSync(folder))
+    return []
+  let entries: Dirent[]
+  try {
+    entries = readdirSync(folder, { withFileTypes: true })
+  }
+  catch (e) {
+    attLog.warn(`附件目录扫描失败: ${folder}: ${String((e as Error)?.message ?? e)}`)
+    return []
+  }
+  const files: Array<{ fileName: string, mtime: number }> = []
+  for (const entry of entries) {
+    if (entry.name.startsWith('.'))
+      continue
+    const fileName = prefix
+      ? `${prefix}/${entry.name}`
+      : entry.name
+    const path = join(folder, entry.name)
+    if (entry.isDirectory()) {
+      files.push(...scanAttachmentFiles(path, fileName))
+      continue
+    }
+    if (!entry.isFile())
+      continue
+    if (!prefix && !ATTACH_EXTS.includes(extname(fileName).slice(1).toLowerCase()))
+      continue
+    let mtime = 0
+    try {
+      mtime = statSync(path).mtimeMs
+    }
+    catch (e) {
+      attLog.debug(`附件文件状态读取失败: ${path}: ${String((e as Error)?.message ?? e)}`)
+    }
+    files.push({ fileName, mtime })
+  }
+  return files
+}
+
+/**
+ * @description 扫描附件目录并登记其中尚未入库的可见文件。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param folder 论文附件目录。
+ * @remarks 根目录只接纳支持的附件类型，子目录接纳普通文件；隐藏目录与符号链接不纳入扫描。
+ */
+function discoverUnregisteredAttachments(core: Core, id: string, folder: string): void {
+  const known = new Set(
+    (repo.listAttachments(core.handle, id) as Array<{ fileName: string }>).map(row => row.fileName),
+  )
+  const scannedFiles = scanAttachmentFiles(folder)
+    .sort((a, b) => a.mtime - b.mtime || a.fileName.localeCompare(b.fileName))
+  for (const file of scannedFiles) {
+    if (known.has(file.fileName))
+      continue
+    try {
+      attachmentPath(core, id, file.fileName)
+    }
+    catch (e) {
+      attLog.warn(`附件列表：文件路径无效，跳过: item=${id} file=${file.fileName}: ${String((e as Error)?.message ?? e)}`)
+      continue
+    }
+    const ext = extname(file.fileName).slice(1).toLowerCase()
+    try {
+      repo.insertAttachment(core.handle, id, ext, file.fileName)
+      known.add(file.fileName)
+      attLog.info(`附件列表：采纳扫描文件为附件: item=${id} file=${file.fileName}`)
+    }
+    catch (e) {
+      attLog.warn(`附件列表：子目录文件登记失败: item=${id} file=${file.fileName}: ${String((e as Error)?.message ?? e)}`)
+    }
+  }
+}
+
+/**
+ * @description 用系统默认程序打开附件相对路径。
+ * @remarks 相对路径与存在性各做一道边界校验；shell.openPath 失败串转为抛错。
+ */
+export async function openAttachment(core: Core, id: string, name: string): Promise<void> {
+  const path = attachmentPath(core, id, name)
+  if (!existsSync(path))
+    throw new Error(`文件不存在：${name}`)
+  const err = await shell.openPath(path)
+  if (err)
+    throw new Error(err)
+}
+
+/* ---------- 拖拽/选择入库（流式复制 + 复制进度事件） ---------- */
+
+/** 附件复制链串行化：itemId → 在途链尾（并发 attach_file 排队，目标名去重与落行互斥）。 */
+const attachChains = new Map<string, Promise<void>>()
+
+/**
+ * @description 目标路径去重：已存在同名时追加 " (n)" 序号。
+ */
+function uniqueTarget(folder: string, name: string): string {
+  const direct = join(folder, name)
+  if (!existsSync(direct))
+    return direct
+  const i = name.lastIndexOf('.')
+  const stem = i > 0
+    ? name.slice(0, i)
+    : name
+  const ext = i > 0
+    ? name.slice(i)
+    : ''
+  let n = 1
+  while (existsSync(join(folder, `${stem} (${n})${ext}`))) n++
+  return join(folder, `${stem} (${n})${ext}`)
+}
+
+/**
+ * @description cpy 的 source 是 glob 模式：分隔符转正斜杠、魔法字符转义，避免文件名里的 []()! 被当模式解析。
+ */
+function globLiteral(p: string): string {
+  return p.replace(/\\/g, '/').replace(/[*?!(){}[\]]/g, '\\$&')
+}
+
+/**
+ * @description 校验并把外部文件流式复制进附件夹：复制中逐包发 attach-copy-progress，
+ * 复制完成才落附件行；失败发 attach-copy-failed 且不落行。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param srcPaths 待入库的外部文件路径；不支持的类型与不存在的文件进入 skipped。
+ * @param emit 事件广播（attach-copy-progress/done/failed）。
+ * @returns 即时摘要（queued/skipped/folder），复制在后台按论文串行推进。
+ * @remarks 同一论文的复制链排队执行，目标名在复制时刻现算；存储迁移冻结后放弃后续批次。
+ */
+export function attachFile(core: Core, id: string, srcPaths: string[], emit: Emitter): Json {
+  if (!repo.paperExists(core.handle, id))
+    throw new Error('论文不存在')
+  const folder = resolveFolder(core, id)
+  mkdirSync(folder, { recursive: true })
+  const skipped: Json[] = []
+  const jobs: Array<{ src: string, name: string }> = []
+  for (const src of srcPaths) {
+    const ext = src.split('.').pop()?.toLowerCase() ?? ''
+    if (!ATTACH_EXTS.includes(ext)) {
+      skipped.push({ path: src, reason: '不支持的文件类型' })
+      continue
+    }
+    if (!existsSync(src)) {
+      skipped.push({ path: src, reason: '文件不存在' })
+      continue
+    }
+    const name = src.split(/[\\/]/).pop() ?? ''
+    if (!name) {
+      skipped.push({ path: src, reason: '非法文件名' })
+      continue
+    }
+    jobs.push({ src, name })
+  }
+
+  const copyChain = async (): Promise<void> => {
+    const { default: cpy } = await import('cpy')
+    for (let i = 0; i < jobs.length; i++) {
+      // 迁移冻结期放弃后续批次（本批已入队不再补发）：复制链是 IPC 之外的后台写链，
+      // 冻结感知走 infra/freeze 统一门；已在途的单文件复制由迁移核对兜底
+      if (isStorageFrozen()) {
+        attLog.info(`存储迁移冻结，附件复制链提前收束（跳过 ${jobs.length - i} 个）`)
+        return
+      }
+      const job = jobs[i]
+      const { src } = job
+      // 目标名在复制时刻现算：复制链路串行推进，前一个 job 落盘后同名文件才参与去重
+      // （排队时统一求值会让批内同名文件撞到同一目标，覆盖文件且落重复附件行）
+      const target = uniqueTarget(folder, job.name)
+      const name = target.split(/[\\/]/).pop() ?? job.name
+      const ext = name.split('.').pop()?.toLowerCase() ?? ''
+      try {
+        const total = statSync(src).size
+        let lastEmit = 0
+        await cpy(globLiteral(src), folder, {
+          dot: true,
+          rename: (_source, destination) => {
+            destination.name = name
+          },
+          onProgress: (p) => {
+            if (p.completedSize - lastEmit >= 65536) {
+              lastEmit = p.completedSize
+              emit('attach-copy-progress', {
+                itemId: id,
+                fileName: name,
+                received: p.completedSize,
+                total,
+              })
+            }
+          },
+        })
+        repo.insertAttachment(core.handle, id, ext, name)
+        emit('attach-copy-done', { itemId: id, fileName: name, size: total })
+      }
+      catch (e) {
+        try {
+          rmSync(target, { force: true })
+        }
+        catch {
+          /* ignore */
+        }
+        emit('attach-copy-failed', {
+          itemId: id,
+          fileName: name,
+          error: String(e),
+        })
+      }
+    }
+  }
+  // 并发 attach_file 各链按条目排队：目标名去重只查磁盘，不排队则两链会撞同名目标互相覆盖
+  const prev = attachChains.get(id) ?? Promise.resolve()
+  const next = prev.then(copyChain, copyChain).catch((e) => {
+    attLog.error(`附件复制链异常: item=${id}: ${String((e as Error)?.message ?? e)}`)
+  })
+  attachChains.set(id, next)
+  void next.finally(() => {
+    if (attachChains.get(id) === next)
+      attachChains.delete(id)
+  })
+
+  return { queued: jobs.length, skipped, folder }
+}
+
+/* ---------- 附件文件读取 ---------- */
+
+/**
+ * @description 读取附件原始字节（阅读窗 pdf.js 用）。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param name 附件相对路径。
+ * @returns 文件字节。
+ * @remarks 仅放行附件夹内相对路径；路径与存在性各做一道边界校验；异步读避免大文件阻塞主进程。
+ */
+export async function readPdf(core: Core, id: string, name: string): Promise<Buffer> {
+  const path = attachmentPath(core, id, name)
+  if (!existsSync(path))
+    throw new Error(`文件不存在：${name}`)
+  return readFile(path)
+}
+
+/* ---------- 笔记（Markdown 附件）读写与新建 ---------- */
+
+/**
+ * @description 判定文件名是否属于文本附件（笔记或画布；扩展名清单与阅读窗分流同源）。
+ */
+function isTextAttachmentName(name: string): boolean {
+  return isNoteAttachment(name) || isCanvasAttachment(name)
+}
+
+/**
+ * @description 读取文本附件全文（utf8）：Markdown 笔记或 excalidraw 画布。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param name 附件相对路径。
+ * @returns 文件文本。
+ * @remarks 仅接受笔记/画布扩展名；文件名与磁盘存在性各做一道边界校验。
+ */
+export function readText(core: Core, id: string, name: string): string {
+  if (!isTextAttachmentName(name))
+    throw new Error('仅支持文本附件（笔记/画布）')
+  const path = attachmentPath(core, id, name)
+  if (!existsSync(path))
+    throw new Error(`文件不存在：${name}`)
+  return readFileSync(path, 'utf8')
+}
+
+/**
+ * @description 把编辑器内容写回文本附件文件（自动保存链路）。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param name 附件相对路径。
+ * @param content 编辑器产出的完整文本串。
+ * @returns 写入成功标志。
+ * @remarks 须已登记为附件，防止写入未纳管路径。
+ */
+export function writeText(core: Core, id: string, name: string, content: string): Json {
+  if (!isTextAttachmentName(name))
+    throw new Error('仅支持文本附件（笔记/画布）')
+  const path = attachmentPath(core, id, name)
+  const row = repo.getAttachmentByItem(core.handle, id, name)
+  if (!row)
+    throw new Error('附件不存在')
+  writeFileSync(path, content, 'utf8')
+  return { ok: true }
+}
+
+/**
+ * @description 新建笔记：自动命名「笔记.md」（重名追加序号）、建空文件并登记为附件。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @returns 实际文件名，渲染层据此直接进入阅读窗编辑。
+ */
+export function createNote(core: Core, id: string): Json {
+  if (!repo.paperExists(core.handle, id))
+    throw new Error('论文不存在')
+  const folder = resolveFolder(core, id)
+  mkdirSync(folder, { recursive: true })
+  const target = uniqueTarget(folder, '笔记.md')
+  const name = target.split(/[\\/]/).pop() ?? '笔记.md'
+  writeFileSync(target, '', 'utf8')
+  repo.insertAttachment(core.handle, id, 'md', name)
+  return { ok: true, name }
+}
+
+/**
+ * @description excalidraw 空画布初始 scene（官方文件格式：elements 空 + appState/files 空对象）。
+ */
+const EMPTY_SCENE
+  = '{"type":"excalidraw","version":2,"source":"PaperBrain","elements":[],"appState":{},"files":{}}'
+
+/**
+ * @description 新建画布：自动命名「画布.excalidraw」（重名追加序号）、写入空 scene 并登记为附件。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @returns 实际文件名，渲染层据此直接进入阅读窗编辑。
+ */
+export function createCanvas(core: Core, id: string): Json {
+  if (!repo.paperExists(core.handle, id))
+    throw new Error('论文不存在')
+  const folder = resolveFolder(core, id)
+  mkdirSync(folder, { recursive: true })
+  const target = uniqueTarget(folder, '画布.excalidraw')
+  const name = target.split(/[\\/]/).pop() ?? '画布.excalidraw'
+  writeFileSync(target, EMPTY_SCENE, 'utf8')
+  repo.insertAttachment(core.handle, id, 'excalidraw', name)
+  return { ok: true, name }
+}
+
+/**
+ * @description 附件改名：磁盘改名成功后更新行；行更新失败时回滚磁盘改名。
+ * @remarks 提交点在 DB——磁盘改名先行属于可回滚暂存，任一失败都保持行与文件同名。
+ */
+export function renameAttachment(core: Core, id: string, oldName: string, newName: string): Json {
+  if (isUnsafePathPart(newName))
+    return { error: '文件名非法' }
+  const parent = oldName.includes('/')
+    ? oldName.slice(0, oldName.lastIndexOf('/') + 1)
+    : ''
+  const nextName = `${parent}${newName}`
+  let src: string
+  let dst: string
+  try {
+    src = attachmentPath(core, id, oldName)
+    dst = attachmentPath(core, id, nextName)
+  }
+  catch {
+    return { error: '文件名非法' }
+  }
+  if (oldName === nextName)
+    return { ok: true, name: nextName }
+  const row = repo.getAttachmentByItem(core.handle, id, oldName)
+  if (!row)
+    return { error: '附件不存在' }
+  if (existsSync(dst))
+    return { error: '已存在同名文件' }
+  try {
+    renameSync(src, dst)
+  }
+  catch (e) {
+    return {
+      error: String(e),
+    }
+  }
+  try {
+    repo.renameAttachmentRow(core.handle, row.id, nextName)
+  }
+  catch (e) {
+    try {
+      renameSync(dst, src)
+    }
+    catch (re) {
+      attLog.error(`附件改名行更新失败且回滚失败: ${src} -> ${dst}: ${String((re as Error)?.message ?? re)}`)
+    }
+    return {
+      error: String(e),
+    }
+  }
+  return { ok: true, name: nextName }
+}
+
+/**
+ * @description 把单个附件移动到该论文的子文件夹并保留附件记录 id。
+ * @param deps 附件业务依赖。
+ * @param id 论文 id。
+ * @param oldName 附件根目录内的旧相对路径。
+ * @param folderName 目标子文件夹相对路径。
+ * @param ignoredLatexWorkspaceRoot 判定阅读标签占用时放行的 LaTeX 工作区根。
+ * @returns 新附件相对路径；附件正在阅读、同名或路径无效时返回 error，提取路径改写失败时附 warning。
+ * @remarks 磁盘移动成功后更新附件行；行更新失败时回滚磁盘移动。
+ */
+export function moveAttachment(
+  deps: AttachmentDeps,
+  id: string,
+  oldName: string,
+  folderName: string,
+  ignoredLatexWorkspaceRoot?: string,
+): Json {
+  if (deps.usage.isDocTabOpen(id, oldName, ignoredLatexWorkspaceRoot)) {
+    return { error: '该附件正在阅读，请先关闭相关标签' }
+  }
+  const oldPath = attachmentPath(deps.core, id, oldName)
+  const result = moveEntry(deps.core, id, oldName, folderName)
+  if (result && !('error' in result) && typeof result.name === 'string') {
+    const newPath = attachmentPath(deps.core, id, result.name)
+    try {
+      deps.hooks.rewritePdfPath(deps.core.localHandle, oldPath, newPath)
+    }
+    catch (e) {
+      const message = String((e as Error)?.message ?? e)
+      attLog.error(`附件移动后提取任务路径更新失败: item=${id} file=${result.name}: ${message}`)
+      return { ...result, warning: '附件已移动，但部分提取任务路径未更新' }
+    }
+  }
+  return result
+}
+
+/**
+ * @description 把单个附件移动到该论文的子文件夹并同步附件行。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param oldName 附件根目录内的旧相对路径。
+ * @param folderName 目标子文件夹相对路径。
+ * @returns 新附件相对路径；同名或路径无效时返回 error。
+ * @remarks 磁盘移动成功后更新附件行；行更新失败时回滚磁盘移动。
+ */
+function moveEntry(core: Core, id: string, oldName: string, folderName: string): Json {
+  const oldParts = oldName.split('/')
+  const folderParts = folderName
+    ? folderName.split('/')
+    : []
+  if (
+    !oldName
+    || oldParts.some(part => part.startsWith('.'))
+    || folderParts.some(part => part.startsWith('.'))
+  ) {
+    return { error: '附件路径非法' }
+  }
+  let source: string
+  let destination: string
+  let targetFolder: string
+  const fileName = oldParts.at(-1) ?? ''
+  const nextName = folderName
+    ? `${folderName}/${fileName}`
+    : fileName
+  try {
+    source = attachmentPath(core, id, oldName)
+    destination = attachmentPath(core, id, nextName)
+    targetFolder = folderName
+      ? attachmentPath(core, id, folderName)
+      : resolveFolder(core, id)
+  }
+  catch {
+    return { error: '附件路径非法' }
+  }
+  const row = repo.getAttachmentByItem(core.handle, id, oldName)
+  if (!row)
+    return { error: '附件不存在' }
+  if (oldName === nextName)
+    return { ok: true, name: nextName }
+  try {
+    if (!lstatSync(source).isFile())
+      return { error: '附件不是普通文件' }
+  }
+  catch {
+    return { error: '附件文件不存在' }
+  }
+  try {
+    if (!lstatSync(targetFolder).isDirectory())
+      return { error: '目标不是文件夹' }
+  }
+  catch {
+    return { error: '目标文件夹不存在' }
+  }
+  try {
+    lstatSync(destination)
+    return { error: '目标文件夹已存在同名文件' }
+  }
+  catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+      return {
+        error: String(e),
+      }
+    }
+  }
+  if (repo.getAttachmentByItem(core.handle, id, nextName)) {
+    return { error: '目标文件夹已存在同名附件记录' }
+  }
+  try {
+    renameSync(source, destination)
+  }
+  catch (e) {
+    return {
+      error: String((e as Error)?.message ?? e),
+    }
+  }
+  try {
+    repo.renameAttachmentRow(core.handle, row.id, nextName)
+  }
+  catch (e) {
+    try {
+      renameSync(destination, source)
+    }
+    catch (rollbackError) {
+      const message = String((rollbackError as Error)?.message ?? rollbackError)
+      attLog.error(`附件移动数据库失败且文件回滚失败: ${source} -> ${destination}: ${message}`)
+      return { error: `附件记录更新失败，且文件回滚失败：${message}` }
+    }
+    return {
+      error: String((e as Error)?.message ?? e),
+    }
+  }
+  return { ok: true, name: nextName }
+}
+
+/**
+ * @description 将附件子文件夹移动到另一个附件目录并同步后代记录。
+ * @param deps 附件业务依赖。
+ * @param id 论文 id。
+ * @param folderName 附件夹内的源目录相对路径。
+ * @param targetFolderName 目标目录相对路径，空串表示附件根目录。
+ * @param ignoredLatexWorkspaceRoot 判定阅读标签占用时放行的 LaTeX 工作区根。
+ * @returns 新目录相对路径；目标冲突、路径无效、移动失败或有文件正在阅读时返回 error，提取路径改写失败时附 warning。
+ * @remarks 数据库更新失败时会尝试回滚磁盘目录移动。
+ */
+export function moveAttachmentFolder(
+  deps: AttachmentDeps,
+  id: string,
+  folderName: string,
+  targetFolderName: string,
+  ignoredLatexWorkspaceRoot?: string,
+): Json {
+  const oldPath = attachmentPath(deps.core, id, folderName)
+  const descendants = (repo.listAttachments(deps.core.handle, id) as Array<{ fileName: string }>)
+    .filter(row => row.fileName.startsWith(`${folderName}/`))
+  if (descendants.some(row => deps.usage.isDocTabOpen(id, row.fileName, ignoredLatexWorkspaceRoot))) {
+    return { error: '该文件夹内有附件正在阅读，请先关闭相关标签' }
+  }
+  const result = moveFolderEntry(deps.core, id, folderName, targetFolderName)
+  if (!('error' in result) && typeof result.name === 'string') {
+    const newPath = attachmentPath(deps.core, id, result.name)
+    try {
+      deps.hooks.rewritePdfPathPrefix(deps.core.localHandle, `${oldPath}${sep}`, `${newPath}${sep}`)
+    }
+    catch (e) {
+      const message = String((e as Error)?.message ?? e)
+      attLog.error(`工作区文件夹移动后提取路径更新失败: item=${id} folder=${result.name}: ${message}`)
+      return { ...result, warning: '目录已移动，但部分附件任务路径未更新' }
+    }
+  }
+  return result
+}
+
+/**
+ * @description 将附件子文件夹移动到另一个附件目录并同步后代记录。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param folderName 附件夹内的源目录相对路径。
+ * @param targetFolderName 目标目录相对路径，空串表示附件根目录。
+ * @returns 新目录相对路径；目标冲突、路径无效或移动失败时返回 error。
+ * @remarks 数据库更新失败时会尝试回滚磁盘目录移动。
+ */
+function moveFolderEntry(
+  core: Core,
+  id: string,
+  folderName: string,
+  targetFolderName: string,
+): Json {
+  const sourceParts = folderName.split('/')
+  const targetParts = targetFolderName
+    ? targetFolderName.split('/')
+    : []
+  if (
+    !folderName
+    || sourceParts.some(part => isUnsafePathPart(part) || part.startsWith('.'))
+    || targetParts.some(part => isUnsafePathPart(part) || part.startsWith('.'))
+  ) {
+    return { error: '文件夹路径非法' }
+  }
+  const name = sourceParts.at(-1) ?? ''
+  const nextFolder = targetFolderName
+    ? `${targetFolderName}/${name}`
+    : name
+  if (
+    targetFolderName === folderName
+    || targetFolderName.startsWith(`${folderName}/`)
+  ) {
+    return { error: '文件夹不能移动到自身或其子文件夹' }
+  }
+
+  let source: string
+  let destination: string
+  let targetFolder: string
+  try {
+    source = attachmentPath(core, id, folderName)
+    destination = attachmentPath(core, id, nextFolder)
+    targetFolder = targetFolderName
+      ? attachmentPath(core, id, targetFolderName)
+      : resolveFolder(core, id)
+  }
+  catch {
+    return { error: '文件夹路径非法' }
+  }
+  try {
+    if (!lstatSync(source).isDirectory())
+      return { error: '源路径不是文件夹' }
+    if (!lstatSync(targetFolder).isDirectory())
+      return { error: '目标路径不是文件夹' }
+  }
+  catch {
+    return { error: '源文件夹或目标文件夹不存在' }
+  }
+  if (folderName === nextFolder)
+    return { ok: true, name: nextFolder }
+  if (existsSync(destination))
+    return { error: '目标文件夹已存在同名条目' }
+  const rows = repo.listAttachments(core.handle, id) as Array<{ fileName: string }>
+  const sourcePrefix = `${folderName}/`
+  const targetPrefix = `${nextFolder}/`
+  if (rows.some(row =>
+    !row.fileName.startsWith(sourcePrefix)
+    && (row.fileName === nextFolder || row.fileName.startsWith(targetPrefix)),
+  )) {
+    return { error: '目标位置已存在附件记录' }
+  }
+
+  try {
+    renameSync(source, destination)
+  }
+  catch (e) {
+    return {
+      error: String((e as Error)?.message ?? e),
+    }
+  }
+  try {
+    repo.renameAttachmentFolderRows(core.handle, id, folderName, nextFolder)
+  }
+  catch (e) {
+    try {
+      renameSync(destination, source)
+    }
+    catch (rollbackError) {
+      const message = String((rollbackError as Error)?.message ?? rollbackError)
+      attLog.error(`子文件夹移动后记录更新失败且目录回滚失败: ${source} -> ${destination}: ${message}`)
+      return { error: `附件记录更新失败，且目录回滚失败：${message}` }
+    }
+    return {
+      error: String((e as Error)?.message ?? e),
+    }
+  }
+  return { ok: true, name: nextFolder }
+}
+
+/**
+ * @description 重命名附件子目录并同步更新所有后代附件路径。
+ * @param deps 附件业务依赖。
+ * @param id 论文 id。
+ * @param folderName 附件夹内的旧目录相对路径。
+ * @param newName 新目录名（单个路径片段）。
+ * @param ignoredLatexWorkspaceRoot 判定阅读标签占用时放行的 LaTeX 工作区根。
+ * @returns 新目录相对路径；目标目录冲突、登记路径冲突或有文件正在阅读时返回 error，提取路径改写失败时附 warning。
+ * @remarks 先重命名磁盘目录，再事务更新附件行；数据库失败时回滚目录名。
+ */
+export function renameAttachmentFolder(
+  deps: AttachmentDeps,
+  id: string,
+  folderName: string,
+  newName: string,
+  ignoredLatexWorkspaceRoot?: string,
+): Json {
+  const oldPath = attachmentPath(deps.core, id, folderName)
+  const descendants = (repo.listAttachments(deps.core.handle, id) as Array<{ fileName: string }>)
+    .filter(row => row.fileName.startsWith(`${folderName}/`))
+  if (descendants.some(row => deps.usage.isDocTabOpen(id, row.fileName, ignoredLatexWorkspaceRoot))) {
+    return { error: '该文件夹内有附件正在阅读，请先关闭相关标签' }
+  }
+  const result = renameFolderEntry(deps.core, id, folderName, newName)
+  if (result && !('error' in result) && typeof result.name === 'string') {
+    const newPath = attachmentPath(deps.core, id, result.name)
+    try {
+      deps.hooks.rewritePdfPathPrefix(
+        deps.core.localHandle,
+        `${oldPath}${sep}`,
+        `${newPath}${sep}`,
+      )
+    }
+    catch (e) {
+      const message = String((e as Error)?.message ?? e)
+      attLog.error(`子文件夹改名后提取任务路径更新失败: item=${id} folder=${result.name}: ${message}`)
+      return { ...result, warning: '目录已改名，但部分提取任务路径未更新' }
+    }
+  }
+  return result
+}
+
+/**
+ * @description 重命名附件子目录并同步更新所有后代附件路径。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param folderName 附件夹内的旧目录相对路径。
+ * @param newName 新目录名（单个路径片段）。
+ * @returns 新目录相对路径；目标目录或登记路径冲突时返回 error。
+ * @remarks 先重命名磁盘目录，再事务更新附件行；数据库失败时回滚目录名。
+ */
+function renameFolderEntry(core: Core, id: string, folderName: string, newName: string): Json {
+  const parts = folderName.split('/')
+  if (
+    !folderName
+    || parts.some(part => part.startsWith('.'))
+    || isUnsafePathPart(newName)
+    || newName.startsWith('.')
+  ) {
+    return { error: '文件夹名称非法' }
+  }
+  const parent = folderName.includes('/')
+    ? folderName.slice(0, folderName.lastIndexOf('/'))
+    : ''
+  const nextFolder = parent
+    ? `${parent}/${newName}`
+    : newName
+  let source: string
+  let destination: string
+  try {
+    source = attachmentPath(core, id, folderName)
+    destination = attachmentPath(core, id, nextFolder)
+  }
+  catch {
+    return { error: '文件夹路径非法' }
+  }
+  let sourceStat
+  try {
+    sourceStat = lstatSync(source)
+  }
+  catch {
+    return { error: '子文件夹不存在' }
+  }
+  if (!sourceStat.isDirectory())
+    return { error: '目标不是文件夹' }
+  if (folderName === nextFolder)
+    return { ok: true, name: nextFolder }
+  if (existsSync(destination))
+    return { error: '同名子文件夹已存在' }
+
+  try {
+    renameSync(source, destination)
+  }
+  catch (e) {
+    return {
+      error: String((e as Error)?.message ?? e),
+    }
+  }
+  try {
+    repo.renameAttachmentFolderRows(core.handle, id, folderName, nextFolder)
+  }
+  catch (e) {
+    try {
+      renameSync(destination, source)
+    }
+    catch (rollbackError) {
+      const rollbackMessage = String((rollbackError as Error)?.message ?? rollbackError)
+      attLog.error(`子文件夹重命名数据库失败且目录回滚失败: ${source} -> ${destination}: ${rollbackMessage}`)
+      return { error: `附件记录更新失败，且目录回滚失败：${rollbackMessage}` }
+    }
+    return {
+      error: String((e as Error)?.message ?? e),
+    }
+  }
+  return { ok: true, name: nextFolder }
+}
+
+/**
+ * @description 删除附件子文件夹，清理后代附件行与本机提取数据。
+ * @param deps 附件业务依赖。
+ * @param id 论文 id。
+ * @param folderName 附件夹内的目录相对路径。
+ * @param permanent 是否直接永久删除。
+ * @param ignoredLatexWorkspaceRoot 判定阅读标签占用时放行的 LaTeX 工作区根。
+ * @returns 成功结果；路径非法、目标不存在、有文件正在阅读或文件删除失败时返回 error。
+ * @remarks 永久模式直接删除文件夹；普通模式会将文件夹移入系统回收站。主附件被删后提升剩余最早 PDF 并补提取。
+ */
+export async function deleteAttachmentFolder(
+  deps: AttachmentDeps,
+  id: string,
+  folderName: string,
+  permanent: boolean,
+  ignoredLatexWorkspaceRoot?: string,
+): Promise<Json> {
+  if (!folderName || folderName.split('/').some(part => part.startsWith('.'))) {
+    return { error: '文件夹路径非法' }
+  }
+  try {
+    attachmentPath(deps.core, id, folderName)
+  }
+  catch {
+    return { error: '文件夹路径非法' }
+  }
+  const descendants = (repo.listAttachments(deps.core.handle, id) as Array<{
+    id: string
+    fileName: string
+    isMain: boolean
+  }>).filter(row => row.fileName.startsWith(`${folderName}/`))
+  if (descendants.some(row => deps.usage.isDocTabOpen(id, row.fileName, ignoredLatexWorkspaceRoot))) {
+    return { error: '该文件夹内有附件正在阅读，请先关闭相关标签' }
+  }
+  if (descendants.length === 0 && !permanent)
+    return { error: '子文件夹不存在或没有附件' }
+
+  const wasMain = descendants.some(row => row.isMain)
+  for (const row of descendants) {
+    deps.hooks.cancelForFile(id, row.fileName)
+    deps.trans.cancel(row.id)
+  }
+  const result = await deleteFolderEntry(deps.core, id, folderName, permanent)
+  if (result && 'error' in result) {
+    deps.hooks.onAttachmentsChanged(id)
+    return result
+  }
+
+  for (const row of descendants) {
+    deps.extractor.purgeAttachmentData(row.id)
+    deps.hooks.removeSourceDir(deps.core, id, row.id)
+  }
+  deps.emit('figures-removed', { paperId: id })
+  deps.emit('attachments-changed', { paperId: id })
+  if (wasMain) {
+    const promoted = repo.getMainAttachment(deps.core.handle, id) as { ext?: string } | null
+    if (promoted?.ext === 'pdf')
+      deps.hooks.onAttachmentsChanged(id)
+    deps.emit('server-changed', null)
+  }
+  return result
+}
+
+/**
+ * @description 删除附件子文件夹的磁盘内容并清理其后代附件记录。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param folderName 附件夹内的目录相对路径。
+ * @param permanent 是否直接永久删除。
+ * @returns 成功结果；路径、目标或文件删除失败时返回 error。
+ * @remarks 永久模式直接删除文件夹；普通模式会将文件夹移入系统回收站。
+ */
+async function deleteFolderEntry(
+  core: Core,
+  id: string,
+  folderName: string,
+  permanent: boolean,
+): Promise<Json> {
+  const parts = folderName.split('/')
+  if (!folderName || parts.some(part => part.startsWith('.'))) {
+    return { error: '文件夹路径非法' }
+  }
+
+  let path: string
+  try {
+    path = attachmentPath(core, id, folderName)
+    const attachmentRoot = realpathSync(attachmentsRoot(core.dataDir))
+    const itemRoot = realpathSync(resolveFolder(core, id))
+    const folderRealPath = realpathSync(path)
+    const itemRelative = relative(attachmentRoot, itemRoot)
+    const folderRelative = relative(itemRoot, folderRealPath)
+    if (
+      !itemRelative
+      || itemRelative.startsWith('..')
+      || isAbsolute(itemRelative)
+      || !folderRelative
+      || folderRelative.startsWith('..')
+      || isAbsolute(folderRelative)
+      || !lstatSync(path).isDirectory()
+    ) {
+      return { error: '目标不是有效的附件文件夹' }
+    }
+  }
+  catch {
+    return { error: '子文件夹不存在' }
+  }
+
+  const prefix = `${folderName}/`
+  const descendants = (repo.listAttachments(core.handle, id) as Array<{ fileName: string }>).filter(
+    row => row.fileName.startsWith(prefix),
+  )
+  if (!permanent && descendants.length === 0)
+    return { error: '子文件夹不存在或没有附件' }
+
+  try {
+    if (permanent) {
+      await remove(path)
+    }
+    else {
+      const { default: trash } = await import('trash')
+      await trash(path)
+    }
+  }
+  catch (e) {
+    const message = String((e as Error)?.message ?? e)
+    attLog.warn(`附件文件夹删除失败: ${path}: ${message}`)
+    return { error: `${permanent ? '永久删除' : '移入系统回收站'}失败：${message}` }
+  }
+
+  try {
+    repo.deleteAttachmentFolderRows(core.handle, id, folderName)
+    attLog.info(`附件文件夹删除完成: item=${id} folder=${folderName} count=${descendants.length} permanent=${permanent}`)
+    return { ok: true }
+  }
+  catch (e) {
+    const message = String((e as Error)?.message ?? e)
+    attLog.error(`附件文件夹已删除但记录清理失败: item=${id} folder=${folderName} permanent=${permanent}: ${message}`)
+    return { error: `文件夹已删除，但附件记录清理失败：${message}` }
+  }
+}
+
+/**
+ * @description 删除附件文件，清理附件行与本机提取数据。
+ * @param deps 附件业务依赖。
+ * @param id 论文 id。
+ * @param name 附件相对路径。
+ * @param permanent 是否直接永久删除。
+ * @returns 成功结果；文件名非法、附件不存在或文件删除失败时返回 error 或带 warning 的成功态。
+ * @remarks 永久模式先删除文件再清理记录；普通模式先清理记录，再尝试移入系统回收站。主附件被删后提升剩余最早 PDF 并补提取。
+ */
+export async function deleteAttachment(
+  deps: AttachmentDeps,
+  id: string,
+  name: string,
+  permanent: boolean,
+): Promise<Json> {
+  const before = repo.getAttachmentByItem(deps.core.handle, id, name) as { isMain?: boolean } | null
+  const wasMain = before?.isMain === true
+  const attachmentId = deps.hooks.cancelForFile(id, name)
+  const result = await deleteFileEntry(deps.core, id, name, permanent)
+  const ok = !result || !('error' in result)
+  if (ok && attachmentId) {
+    // 本机表随删（extract_tasks/layout_page_cache 跨库无 FK 级联）
+    deps.extractor.purgeAttachmentData(attachmentId)
+    deps.hooks.removeSourceDir(deps.core, id, attachmentId)
+    // 通知渲染层：该附件的图表登记行已删、目录已清，需重取图表列表（侧边栏即时消失）
+    deps.emit('figures-removed', { paperId: id })
+  }
+  // 删掉的是主文件：删除流程已把剩余最早 PDF 提升为主，这里为新主按设置重新提取
+  if (ok && wasMain) {
+    const promoted = repo.getMainAttachment(deps.core.handle, id) as { ext?: string } | null
+    if (promoted?.ext === 'pdf')
+      deps.hooks.onAttachmentsChanged(id)
+    deps.emit('server-changed', null)
+  }
+  return result
+}
+
+/**
+ * @description 删除附件文件并清理附件记录。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param name 附件相对路径。
+ * @param permanent 是否直接永久删除。
+ * @returns 成功结果；文件删除或附件记录不存在时返回 error。
+ * @remarks 永久模式先删除文件再清理记录；普通模式先清理记录，再尝试移入系统回收站。
+ */
+async function deleteFileEntry(
+  core: Core,
+  id: string,
+  name: string,
+  permanent: boolean,
+): Promise<Json> {
+  let path: string
+  try {
+    path = attachmentPath(core, id, name)
+  }
+  catch {
+    return { error: '文件名非法' }
+  }
+  const row = repo.getAttachmentByItem(core.handle, id, name)
+  if (!row)
+    return { error: '附件不存在' }
+  if (permanent) {
+    try {
+      await remove(path)
+    }
+    catch (e) {
+      return { error: `永久删除失败：${String((e as Error)?.message ?? e)}` }
+    }
+    repo.deleteAttachmentRow(core.handle, row.id)
+    if (row.isMain) {
+      const candidate = repo.firstPdfAttachment(core.handle, id)
+      if (candidate)
+        repo.switchMainAttachment(core.handle, id, String(candidate.id))
+    }
+    attLog.info(`附件永久删除完成: item=${id} attachment=${row.id} count=1`)
+    return { ok: true }
+  }
+  repo.deleteAttachmentRow(core.handle, row.id)
+  // 删除的是主附件时，把剩余最早 PDF 提升为主（无剩余 PDF 则进入无主态）
+  if (row.isMain) {
+    const candidate = repo.firstPdfAttachment(core.handle, id)
+    if (candidate)
+      repo.switchMainAttachment(core.handle, id, String(candidate.id))
+  }
+  let purged = true
+  return import('trash')
+    .then(({ default: trash }) => trash(path))
+    .catch((e) => {
+      try {
+        rmSync(path, { force: true })
+        attLog.warn(`附件移入回收站失败，已直接删除: ${path}: ${String((e as Error)?.message ?? e)}`)
+      }
+      catch (re) {
+        purged = false
+        attLog.warn(`附件删除失败（行已删，残留孤儿文件）: ${path}: ${String((re as Error)?.message ?? re)}`)
+      }
+    })
+    .then(() => {
+      if (purged) {
+        attLog.info(`附件删除完成: item=${id} attachment=${row.id} count=1`)
+        return { ok: true }
+      }
+      return { ok: true, warning: '文件删除失败，已残留孤儿文件（下次启动会被重新登记）' }
+    })
+}
+
+/**
+ * @description 在系统资源管理器中显示附件文件或目录。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param name 附件相对路径；目录目标为空串时表示该论文附件目录。
+ * @param target 定位对象类型，缺省为文件。
+ * @returns 成功结果；路径无效或目标不存在时返回 error。
+ */
+export function revealAttachment(
+  core: Core,
+  id: string,
+  name: string,
+  target: AttachmentRevealTarget = 'file',
+): Json {
+  let path: string
+  if (target === 'directory') {
+    const root = resolveFolder(core, id)
+    try {
+      path = name
+        ? attachmentPath(core, id, name)
+        : root
+    }
+    catch {
+      return { error: '文件夹路径非法' }
+    }
+    try {
+      let current = root
+      const rootStat = lstatSync(current)
+      if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) {
+        return { error: '附件文件夹不存在或不是普通文件夹' }
+      }
+      for (const part of name
+        ? name.split('/')
+        : []) {
+        current = join(current, part)
+        const stat = lstatSync(current)
+        if (!stat.isDirectory() || stat.isSymbolicLink()) {
+          return { error: '附件文件夹不存在或不是普通文件夹' }
+        }
+      }
+    }
+    catch {
+      return { error: '附件文件夹不存在或不是普通文件夹' }
+    }
+    shell.showItemInFolder(path)
+    return { ok: true }
+  }
+  try {
+    path = attachmentPath(core, id, name)
+  }
+  catch {
+    return { error: '文件名非法' }
+  }
+  if (!existsSync(path))
+    return { error: '附件不存在' }
+  shell.showItemInFolder(path)
+  return { ok: true }
+}
+
+/**
+ * @description 用新下载的 PDF 替换同名附件行：删旧行与插新行在同一事务内，新行沿用旧行主附件标记。
+ * @param core 存储上下文。
+ * @param itemId 论文 id。
+ * @param fileName 附件相对路径。
+ * @remarks 文件已由下载侧落到正式路径；替换失败时旧行原样保留。
+ */
+export function replacePdf(core: Core, itemId: string, fileName: string): void {
+  const prev = repo.getAttachmentByItem(core.handle, itemId, fileName)
+  const prevWasMain = prev?.isMain === true
+  core.handle.raw.transaction(() => {
+    if (prev)
+      repo.deleteAttachmentRow(core.handle, prev.id)
+    repo.insertAttachment(core.handle, itemId, 'pdf', fileName, prevWasMain
+      ? { isMain: true }
+      : undefined)
+  })()
+  if (prev)
+    attLog.info(`同名 PDF 覆盖完成: paper=${itemId} attachment=${prev.id} count=1`)
+}
+
+/**
+ * @description 双向核对 attachments 行与附件夹文件，把上次会话残留的不一致收敛到不变量上。
+ * 行无文件 → 连依赖行同事务删除（死行自愈）；文件无行 → 采纳补行（写类操作中断残留的
+ * 孤儿文件不丢）；无 paper 行的孤儿文件夹只记日志，不自动清理用户文件。
+ * @remarks 须在任何 renderer 查询前调用；幂等，重复执行无副作用。启动修复期间阅读窗尚未打开，
+ * 不会命中被锁定的文件。
+ */
+export function repairAttachments(core: Core): void {
+  const root = attachmentsRoot(core.dataDir)
+  const rows = repo.allAttachments(core.handle)
+  const known = new Set(rows.map(r => `${r.item_id}\n${r.file_name}`))
+  for (const r of rows) {
+    let present = false
+    try {
+      present = existsSync(attachmentPath(core, r.item_id, r.file_name))
+    }
+    catch {
+      present = false
+    }
+    if (present)
+      continue
+    // 读取侧按不可信输入处理：单行清理失败记日志跳过，不让修复中断启动
+    try {
+      repo.deleteAttachmentRow(core.handle, r.id)
+      attLog.warn(`启动修复：附件行无对应文件，已删行: item=${r.item_id} file=${r.file_name}`)
+    }
+    catch (e) {
+      attLog.error(`启动修复：死行清理失败（保留待下次）: item=${r.item_id} file=${r.file_name}: ${String((e as Error)?.message ?? e)}`)
+    }
+  }
+  let folders: string[]
+  try {
+    folders = readdirSync(root)
+  }
+  catch {
+    return // 附件根目录不存在（全新库）
+  }
+  for (const entry of folders) {
+    if (entry.startsWith('.'))
+      continue
+    const dir = join(root, entry)
+    if (!repo.paperExists(core.handle, entry)) {
+      attLog.warn(`启动修复：附件夹无对应论文行（不自动清理）: ${dir}`)
+      continue
+    }
+    const orphans = scanAttachmentFiles(dir)
+      .filter(({ fileName }) => !known.has(`${entry}\n${fileName}`))
+      // 按修改时间升序采纳，保证最早文件先落库并被自动设为主
+      .sort((a, b) => a.mtime - b.mtime || a.fileName.localeCompare(b.fileName))
+    for (const { fileName } of orphans) {
+      const ext = extname(fileName).slice(1).toLowerCase()
+      try {
+        attachmentPath(core, entry, fileName)
+        repo.insertAttachment(core.handle, entry, ext, fileName)
+        known.add(`${entry}\n${fileName}`)
+        attLog.info(`启动修复：采纳无行文件为附件: item=${entry} file=${fileName}`)
+      }
+      catch (e) {
+        attLog.warn(`启动修复：孤儿文件采纳失败（保持无行状态）: item=${entry} file=${fileName}: ${String((e as Error)?.message ?? e)}`)
+      }
+    }
+  }
+}
+
+/**
+ * @description 切换论文主附件，新主为 PDF 时补提取任务。
+ * @param deps 附件业务依赖。
+ * @param id 论文 id。
+ * @param attachmentId 目标附件 id。
+ * @returns 切换后的附件清单。
+ * @remarks 其它 PDF 的既有提取产物保留。
+ */
+export function setMainAttachment(deps: AttachmentDeps, id: string, attachmentId: string): Json {
+  repo.switchMainAttachment(deps.core.handle, id, attachmentId)
+  const next = repo.getAttachment(deps.core.handle, attachmentId)
+  if (next?.ext === 'pdf')
+    deps.hooks.onAttachmentsChanged(id)
+  deps.emit('server-changed', null) // 附件主标记刷新
+  return listAttachments(deps.core, id)
+}

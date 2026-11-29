@@ -1,0 +1,13 @@
+# 双窗口与浏览器式阅读窗
+
+> 返回 [development-guide.md](./development-guide.md)（技术栈 / 目录树 / 渲染层约定）。
+
+- main（1400×900）为主窗；存储未就绪或后端启动失败时主窗带 `?boot=welcome` 参数加载引导页（渲染层根部进 Welcome 三步向导（选择 → 存储目录 → 外观），完成后就地切回主界面）；阅读窗 = 窗壳（BrowserWindow 加载 tabs.html，只画标签条+窗控）
+  + 每个 PDF 标签一个 WebContentsView（独立进程/主线程，加载 reader.html?doc=<paperId>::<fileName>）
+- 标签注册表在 `src/main/tabs/`（registry/shell/drag 三模块，index 为门面）：tabId → {view, 窗壳, doc}；切换=换挂 view（不重载）；
+  关闭=销毁 view；窗壳无标签时直接销毁，不留后台
+- 拖出/拖入：窗内拖动=重排（松手提交顺序）；光标离开原窗边界才 detach——单标签窗=移动原窗，
+  多标签窗=新建承载壳；松手落在其他壳标签条内则挂靠合并（webContents 跨窗迁移，页面不重载）
+- 壳 → 主进程手势命令复用 emit 通道：`shell-ready`、`tab-focus/close/reorder/drag-start/drag-move/drag-end`（main 路由拦截）
+- 页签动效用 gsap（重排走 Flip 插件）；换页/关活动页时 `capturePage` 截旧页，新页渲染层按 `switch-fade` 淡出快照层
+- 预览抽屉 = WebContentsView 子视图（open_preview/resize_preview/close_preview）

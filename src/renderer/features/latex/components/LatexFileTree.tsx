@@ -1,0 +1,631 @@
+import type { LatexImportEntry, LatexWorkspaceEntry } from '@shared/types'
+import type { ChangeEvent, KeyboardEvent, MouseEvent, DragEvent as ReactDragEvent } from 'react'
+import type { FileTreeDirectoryNode, FileTreeNode } from '@/components/widget/file-tree/types'
+import * as ContextMenu from '@radix-ui/react-context-menu'
+import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
+import {
+  ChevronDown,
+  ChevronRight,
+  ClipboardPaste,
+  Copy,
+  FilePlus2,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  Pencil,
+  Trash2,
+} from 'lucide-react'
+import {
+
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import toast from 'react-hot-toast'
+import FileIcon from '@/components/ui/FileIcon'
+import FileTree from '@/components/widget/file-tree/FileTree'
+import { cn } from '@/lib/cn'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
+
+type MenuTarget = { path: string, directory: boolean } | null
+const INTERNAL_DND_TYPE = 'application/x-paperbrain-latex-entry'
+
+type InlineEdit
+  = | { kind: 'rename', path: string, value: string }
+    | { kind: 'create', fileKind: 'file' | 'directory', targetDirectory: string, value: string }
+
+interface DroppedEntry {
+  name: string
+  fullPath: string
+  isFile: boolean
+  isDirectory: boolean
+  file?: (success: (file: File) => void, failure: (error: DOMException) => void) => void
+  createReader?: () => {
+    readEntries: (success: (entries: DroppedEntry[]) => void, failure: (error: DOMException) => void) => void
+  }
+}
+
+function fileSystemEntryPath(entry: DroppedEntry): string {
+  return entry.fullPath.replace(/^\/+/, '')
+}
+
+async function collectExternalEntries(dataTransfer: DataTransfer): Promise<LatexImportEntry[]> {
+  const result: LatexImportEntry[] = []
+  type ExternalDropItem
+    = | { rootIndex: number, entry: DroppedEntry }
+      | { rootIndex: number, file: File }
+  const visit = async (entry: DroppedEntry, rootIndex: number): Promise<void> => {
+    const relativePath = fileSystemEntryPath(entry)
+    if (!relativePath || relativePath.split('/').some(part => part.startsWith('.')))
+      return
+    if (entry.isDirectory) {
+      result.push({ rootIndex, relativePath, kind: 'directory' })
+      if (!entry.createReader)
+        throw new Error(`无法读取文件夹：${relativePath}`)
+      const reader = entry.createReader()
+      while (true) {
+        const children = await new Promise<DroppedEntry[]>((resolve, reject) => {
+          reader.readEntries(resolve, reject)
+        })
+        if (children.length === 0)
+          break
+        for (const child of children) await visit(child, rootIndex)
+      }
+      return
+    }
+    if (!entry.isFile || !entry.file)
+      return
+    const file = await new Promise<File>((resolve, reject) => entry.file!(resolve, reject))
+    const sourcePath = window.api.pathForFile(file)
+    if (!sourcePath)
+      throw new Error(`无法读取拖入文件路径：${relativePath}`)
+    result.push({
+      rootIndex,
+      relativePath,
+      kind: 'file',
+      sourcePath,
+    })
+  }
+
+  const items = Array.from(dataTransfer.items)
+  const roots: ExternalDropItem[] = []
+  for (const [rootIndex, item] of items.entries()) {
+    if (item.kind !== 'file')
+      continue
+    const entry = item.webkitGetAsEntry?.() as DroppedEntry | null
+    if (entry) {
+      roots.push({ rootIndex, entry })
+      continue
+    }
+    const file = item.getAsFile()
+    if (file)
+      roots.push({ rootIndex, file })
+  }
+
+  for (const root of roots) {
+    if ('entry' in root) {
+      await visit(root.entry, root.rootIndex)
+      continue
+    }
+    const sourcePath = window.api.pathForFile(root.file)
+    if (!sourcePath)
+      throw new Error(`无法读取拖入文件路径：${root.file.name}`)
+    result.push({
+      rootIndex: root.rootIndex,
+      relativePath: root.file.name,
+      kind: 'file',
+      sourcePath,
+    })
+  }
+  return result
+}
+
+/**
+ * @description LaTeX 工作区文件树：显示文件层级并提供基础文件操作菜单。
+ */
+export default function LatexFileTree({
+  paperId,
+  workspaceRoot,
+  files,
+  activeFile,
+  clipboardPath,
+  busy,
+  onSelect,
+  onCreate,
+  onRename,
+  onCopy,
+  onPaste,
+  onDelete,
+  onMove,
+  onImport,
+}: {
+  paperId: string
+  workspaceRoot: string
+  files: LatexWorkspaceEntry[]
+  activeFile: string
+  clipboardPath: string
+  busy: boolean
+  onSelect: (fileName: string) => void
+  onCreate: (kind: 'file' | 'directory', targetDirectory: string, name: string) => Promise<boolean>
+  onRename: (path: string, newName: string) => Promise<boolean>
+  onCopy: (path: string) => void
+  onPaste: (targetDirectory: string) => void
+  onDelete: (path: string, directory: boolean) => void
+  onMove: (sourcePath: string, targetDirectory: string) => void
+  onImport: (entries: LatexImportEntry[], targetDirectory: string) => void
+}) {
+  const [menuTarget, setMenuTarget] = useState<MenuTarget>(null)
+  const [dropTarget, setDropTarget] = useState<string | null>(null)
+  const [editing, setEditing] = useState<InlineEdit | null>(null)
+  const [renameSubmitting, setRenameSubmitting] = useState(false)
+  const renameSubmittingRef = useRef(false)
+  const tree = useMemo(() => {
+    const root: FileTreeDirectoryNode<LatexWorkspaceEntry> = {
+      kind: 'directory',
+      path: '',
+      name: '',
+      children: [],
+    }
+    const directories = new Map<string, FileTreeDirectoryNode<LatexWorkspaceEntry>>([
+      ['', root],
+    ])
+
+    for (const entry of files) {
+      const separator = entry.path.lastIndexOf('/')
+      const parentPath = separator >= 0
+        ? entry.path.slice(0, separator)
+        : ''
+      const parent = directories.get(parentPath)
+      if (!parent)
+        throw new Error(`LaTeX 文件树缺少父目录：${parentPath}`)
+
+      if (entry.directory) {
+        const directory: FileTreeDirectoryNode<LatexWorkspaceEntry> = {
+          kind: 'directory',
+          path: entry.path,
+          name: entry.name,
+          children: [],
+        }
+        parent.children.push(directory)
+        directories.set(entry.path, directory)
+      }
+      else {
+        const file: FileTreeNode<LatexWorkspaceEntry> = {
+          kind: 'file',
+          path: entry.path,
+          name: entry.name,
+          data: entry,
+        }
+        parent.children.push(file)
+      }
+    }
+
+    return root.children
+  }, [files])
+
+  const onContextMenuCapture = (event: MouseEvent<HTMLDivElement>): void => {
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-tree-entry]')
+    setMenuTarget(
+      row
+        ? {
+            path: row.dataset.treePath ?? '',
+            directory: row.dataset.treeDirectory === 'true',
+          }
+        : null,
+    )
+  }
+
+  const startRename = (path: string): void => {
+    setEditing({
+      kind: 'rename',
+      path,
+      value: path.slice(path.lastIndexOf('/') + 1),
+    })
+  }
+
+  const startCreate = (fileKind: 'file' | 'directory', targetDirectory: string): void => {
+    setEditing({
+      kind: 'create',
+      fileKind,
+      targetDirectory,
+      value: fileKind === 'file'
+        ? 'new.tex'
+        : '新建文件夹',
+    })
+  }
+
+  const cancelRename = (): void => {
+    if (renameSubmittingRef.current)
+      return
+    setEditing(null)
+  }
+
+  const submitEdit = async (): Promise<void> => {
+    const target = editing
+    if (!target || busy || renameSubmittingRef.current)
+      return
+    const name = target.value.trim()
+    if (!name) {
+      toast.error('名称不能为空')
+      return
+    }
+    if (target.kind === 'rename' && name === target.path.slice(target.path.lastIndexOf('/') + 1)) {
+      setEditing(null)
+      return
+    }
+
+    renameSubmittingRef.current = true
+    setRenameSubmitting(true)
+    try {
+      const success = target.kind === 'rename'
+        ? await onRename(target.path, name)
+        : await onCreate(target.fileKind, target.targetDirectory, name)
+      if (success)
+        setEditing(null)
+    }
+    catch (error) {
+      const action = target.kind === 'rename'
+        ? '重命名'
+        : '创建'
+      toast.error(`${action}失败：${String((error as Error)?.message ?? error)}`)
+    }
+    finally {
+      renameSubmittingRef.current = false
+      setRenameSubmitting(false)
+    }
+  }
+
+  const onRenameKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      event.stopPropagation()
+      void submitEdit()
+    }
+    else if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      cancelRename()
+    }
+  }
+
+  const renameInputProps = {
+    'autoFocus': true,
+    'className': 'min-w-0 flex-1 rounded border border-accent bg-win px-1.5 py-0.5 text-sm text-text outline-none',
+    'value': editing?.value ?? '',
+    'disabled': busy || renameSubmitting,
+    'onChange': (event: ChangeEvent<HTMLInputElement>) => {
+      if (editing)
+        setEditing({ ...editing, value: event.target.value })
+    },
+    'onKeyDown': onRenameKeyDown,
+    'onBlur': cancelRename,
+    'aria-label': editing?.kind === 'create'
+      ? editing.fileKind === 'file'
+        ? '新建文件'
+        : '新建文件夹'
+      : '重命名',
+  }
+
+  const renderCreateInput = (depth: number) => {
+    if (editing?.kind !== 'create')
+      return null
+    return (
+      <div
+        className="flex h-7 w-full items-center gap-1.5 truncate pr-2 text-sm"
+        style={{ paddingLeft: 8 + depth * 14 }}
+      >
+        <span className="w-[13px] flex-none" />
+        {editing.fileKind === 'directory'
+          ? (
+              <Folder size={14} className="flex-none" />
+            )
+          : (
+              <FileIcon fileName={editing.value} size={14} className="flex-none" />
+            )}
+        <input {...renameInputProps} />
+      </div>
+    )
+  }
+
+  const targetDirectory = menuTarget
+    ? menuTarget.directory
+      ? menuTarget.path
+      : menuTarget.path.includes('/')
+        ? menuTarget.path.slice(0, menuTarget.path.lastIndexOf('/'))
+        : ''
+    : ''
+
+  const directoryForTarget = (target: EventTarget | null): string | null => {
+    const row = target instanceof HTMLElement
+      ? target.closest<HTMLElement>('[data-tree-entry]')
+      : null
+    if (!row)
+      return ''
+    return row.dataset.treeDirectory === 'true'
+      ? row.dataset.treePath ?? ''
+      : null
+  }
+
+  const onDragStart = (event: ReactDragEvent, path: string, directory: boolean): void => {
+    if (busy || !event.dataTransfer) {
+      event.preventDefault()
+      return
+    }
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData(
+      INTERNAL_DND_TYPE,
+      JSON.stringify({
+        paperId,
+        workspaceRoot,
+        path,
+        directory,
+      }),
+    )
+  }
+
+  const onDragOverCapture = (event: ReactDragEvent<HTMLDivElement>): void => {
+    const types = Array.from(event.dataTransfer.types)
+    if (!types.includes(INTERNAL_DND_TYPE) && !types.includes('Files'))
+      return
+    event.preventDefault()
+    event.stopPropagation()
+    const target = directoryForTarget(event.target)
+    if (busy || target === null) {
+      event.dataTransfer.dropEffect = 'none'
+      setDropTarget(null)
+      return
+    }
+    event.dataTransfer.dropEffect = types.includes(INTERNAL_DND_TYPE)
+      ? 'move'
+      : 'copy'
+    setDropTarget(target)
+  }
+
+  const onDragEnterCapture = (event: ReactDragEvent<HTMLDivElement>): void => {
+    const types = Array.from(event.dataTransfer.types)
+    if (!types.includes(INTERNAL_DND_TYPE) && !types.includes('Files'))
+      return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
+  const onDropCapture = (event: ReactDragEvent<HTMLDivElement>): void => {
+    const types = Array.from(event.dataTransfer.types)
+    if (!types.includes(INTERNAL_DND_TYPE) && !types.includes('Files'))
+      return
+    event.preventDefault()
+    event.stopPropagation()
+    const target = directoryForTarget(event.target)
+    setDropTarget(null)
+    if (busy || target === null)
+      return
+    const internal = event.dataTransfer.getData(INTERNAL_DND_TYPE)
+    if (internal) {
+      try {
+        const payload = JSON.parse(internal) as {
+          paperId?: string
+          workspaceRoot?: string
+          path?: string
+        }
+        if (
+          payload.paperId === paperId
+          && payload.workspaceRoot === workspaceRoot
+          && typeof payload.path === 'string'
+        ) {
+          onMove(payload.path, target)
+        }
+      }
+      catch {
+        toast.error('无法读取拖动的 LaTeX 条目')
+      }
+      return
+    }
+    void collectExternalEntries(event.dataTransfer)
+      .then((entries) => {
+        if (entries.length === 0) {
+          toast.error('没有读取到可导入的文件或文件夹')
+          return
+        }
+        onImport(entries, target)
+      })
+      .catch(error => toast.error(`无法读取拖入内容：${String((error as Error)?.message ?? error)}`))
+  }
+
+  const onDragLeave = (event: ReactDragEvent<HTMLDivElement>): void => {
+    if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))
+      return
+    event.stopPropagation()
+    setDropTarget(null)
+  }
+
+  return (
+    <ContextMenu.Root>
+      <ContextMenu.Trigger asChild>
+        <div
+          className={cn(
+            'h-full min-h-0 w-full overflow-auto py-2',
+            dropTarget === '' && 'outline outline-1 -outline-offset-1 outline-accent',
+          )}
+          onContextMenuCapture={onContextMenuCapture}
+          onDragEnterCapture={onDragEnterCapture}
+          onDragOverCapture={onDragOverCapture}
+          onDropCapture={onDropCapture}
+          onDragLeave={onDragLeave}
+        >
+          {tree.length === 0
+            ? (
+                editing?.kind === 'create' && editing.targetDirectory === ''
+                  ? null
+                  : (
+                      <div className="px-3 py-4 text-sm text-faint">文件夹为空</div>
+                    )
+              )
+            : (
+                <FileTree
+                  nodes={tree}
+                  revealPath={editing?.kind === 'create'
+                    ? editing.targetDirectory
+                    : undefined}
+                  renderDirectory={({ node, depth, collapsed, toggle, children }) => {
+                    const FolderIcon = collapsed ? Folder : FolderOpen
+                    return (
+                      <div data-tree-entry data-tree-path={node.path} data-tree-directory="true">
+                        {editing?.kind === 'rename' && editing.path === node.path
+                          ? (
+                              <div
+                                className="flex h-7 w-full items-center gap-1.5 truncate pr-2 text-sm"
+                                style={{ paddingLeft: 8 + depth * 14 }}
+                              >
+                                {collapsed
+                                  ? <ChevronRight size={13} />
+                                  : <ChevronDown size={13} />}
+                                <FolderIcon size={14} className="flex-none" />
+                                <input {...renameInputProps} />
+                              </div>
+                            )
+                          : (
+                              <button
+                                type="button"
+                                draggable={!busy}
+                                aria-expanded={!collapsed}
+                                title={node.path}
+                                onClick={toggle}
+                                onDragStart={event => onDragStart(event, node.path, true)}
+                                className={cn(
+                                  'flex h-7 w-full items-center gap-1.5 truncate pr-2 text-left text-sm text-muted hover:bg-hover',
+                                  dropTarget === node.path && 'bg-accent/15 outline outline-1 -outline-offset-1 outline-accent',
+                                )}
+                                style={{ paddingLeft: 8 + depth * 14 }}
+                              >
+                                {collapsed
+                                  ? <ChevronRight size={13} />
+                                  : <ChevronDown size={13} />}
+                                <FolderIcon size={14} className="flex-none" />
+                                <span className="truncate">{node.name}</span>
+                              </button>
+                            )}
+                        {children}
+                        {editing?.kind === 'create' && editing.targetDirectory === node.path
+                          ? renderCreateInput(depth + 1)
+                          : null}
+                      </div>
+                    )
+                  }}
+                  renderFile={({ node, depth }) => {
+                    const entry = node.data
+                    const previewable = getLatexWorkspacePreviewInfo(entry.path) !== null
+                    const openable = entry.editable || previewable
+                    return (
+                      <div
+                        data-tree-entry
+                        data-tree-path={entry.path}
+                        data-tree-directory="false"
+                        draggable={!busy && !(editing?.kind === 'rename' && editing.path === entry.path)}
+                        onDragStart={event => onDragStart(event, entry.path, false)}
+                      >
+                        {editing?.kind === 'rename' && editing.path === entry.path
+                          ? (
+                              <div
+                                className={cn(
+                                  'flex h-7 w-full items-center gap-1.5 truncate pr-2 text-sm',
+                                  activeFile === entry.path
+                                    ? 'bg-selected text-text'
+                                    : 'text-muted',
+                                )}
+                                style={{ paddingLeft: 8 + depth * 14 }}
+                              >
+                                <span className="w-[13px] flex-none" />
+                                <FileIcon fileName={entry.name} size={14} className="flex-none" />
+                                <input {...renameInputProps} />
+                              </div>
+                            )
+                          : (
+                              <button
+                                type="button"
+                                aria-disabled={!openable}
+                                aria-current={activeFile === entry.path
+                                  ? 'page'
+                                  : undefined}
+                                title={openable
+                                  ? entry.path
+                                  : `${entry.path}（仅查看文件名）`}
+                                onClick={() => {
+                                  if (openable)
+                                    onSelect(entry.path)
+                                }}
+                                className={cn(
+                                  'flex h-7 w-full items-center gap-1.5 truncate pr-2 text-left text-sm',
+                                  openable ? 'cursor-pointer hover:bg-hover' : 'cursor-default opacity-55',
+                                  activeFile === entry.path
+                                    ? 'bg-selected text-text'
+                                    : 'text-muted',
+                                )}
+                                style={{ paddingLeft: 8 + depth * 14 }}
+                              >
+                                <span className="w-[13px] flex-none" />
+                                <FileIcon fileName={entry.name} size={14} className="flex-none" />
+                                <span className="truncate">{entry.name}</span>
+                              </button>
+                            )}
+                      </div>
+                    )
+                  }}
+                />
+              )}
+          {editing?.kind === 'create' && editing.targetDirectory === ''
+            ? renderCreateInput(0)
+            : null}
+        </div>
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content className={MENU_PANEL_CLS}>
+          <ContextMenu.Item className={menuItemCls(false)} onSelect={() => startCreate('file', targetDirectory)}>
+            <FilePlus2 size={14} />
+            新建文件
+          </ContextMenu.Item>
+          <ContextMenu.Item className={menuItemCls(false)} onSelect={() => startCreate('directory', targetDirectory)}>
+            <FolderPlus size={14} />
+            新建文件夹
+          </ContextMenu.Item>
+          {menuTarget
+            ? (
+                <>
+                  <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
+                  <ContextMenu.Item className={menuItemCls(false)} onSelect={() => startRename(menuTarget.path)}>
+                    <Pencil size={14} />
+                    重命名
+                  </ContextMenu.Item>
+                  <ContextMenu.Item className={menuItemCls(false)} onSelect={() => onCopy(menuTarget.path)}>
+                    <Copy size={14} />
+                    复制
+                  </ContextMenu.Item>
+                </>
+              )
+            : null}
+          {clipboardPath
+            ? (
+                <ContextMenu.Item className={menuItemCls(false)} onSelect={() => onPaste(targetDirectory)}>
+                  <ClipboardPaste size={14} />
+                  粘贴
+                </ContextMenu.Item>
+              )
+            : null}
+          {menuTarget
+            ? (
+                <>
+                  <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
+                  <ContextMenu.Item
+                    className={cn(menuItemCls(false), 'text-danger-text data-[highlighted]:text-danger-text')}
+                    onSelect={() => onDelete(menuTarget.path, menuTarget.directory)}
+                  >
+                    <Trash2 size={14} />
+                    删除
+                  </ContextMenu.Item>
+                </>
+              )
+            : null}
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  )
+}

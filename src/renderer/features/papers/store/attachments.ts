@@ -1,0 +1,79 @@
+import type { AttachEntry } from '../components/PaperListRow'
+// 附件集合缓存单点（列表行与 Inspector 附件区共读同一份）：读侧直接订阅本 store，
+// 所有增删改入口统一走 invalidateAttachments 重读 listAttachments——双缓存靠约定式
+// 手工双写同步的形态就此消灭。重读不清空已缓存条目：列表展开行正在显示这份数据，
+// 先清后拉会让可见的文件行闪成「正在读取附件…」再复原。
+import { create } from 'zustand'
+
+// 同一论文的并发 load 合并为一次请求（选中切换与展开会同时触发重读）
+const pendingLoads = new Set<string>()
+
+interface AttachmentsState {
+  /** 论文 id → 附件清单态（列表行与详情附件区同源） */
+  byId: Record<string, AttachEntry>
+  /** 拉取（或重读）一个论文的附件清单；无缓存走 loading 态（行内「正在读取附件…」），已有缓存静默重读、失败保留旧数据，仅首次失败置 err（行内人话提示） */
+  load: (id: string) => Promise<void>
+}
+
+export const useAttachmentsStore = create<AttachmentsState>((set, get) => ({
+  byId: {},
+  load: async (id) => {
+    if (pendingLoads.has(id))
+      return
+    pendingLoads.add(id)
+    const cached = get().byId[id]?.status === 'ok'
+    if (!cached) {
+      set(s => ({
+        byId: {
+          ...s.byId,
+          [id]: { status: 'loading', files: [], folder: '' },
+        },
+      }))
+    }
+    try {
+      if (!window.api || typeof window.api.listAttachments !== 'function') {
+        throw new Error('当前环境不支持附件读取')
+      }
+      const res = await window.api.listAttachments(id)
+      if (res && 'error' in res && res.error)
+        throw new Error(res.error)
+      set(s => ({
+        byId: {
+          ...s.byId,
+          [id]: { status: 'ok', files: res?.files || [], folder: res?.folder || '' },
+        },
+      }))
+    }
+    catch (e) {
+      if (cached) {
+        // 静默重读失败：旧数据继续显示，不打断列表
+        console.warn(`附件重读失败（保留旧数据）${id}:`, e)
+      }
+      else {
+        set(s => ({
+          byId: {
+            ...s.byId,
+            [id]: {
+              status: 'err',
+              files: [],
+              folder: '',
+              error: String((e as Error)?.message || e),
+            },
+          },
+        }))
+      }
+    }
+    finally {
+      pendingLoads.delete(id)
+    }
+  },
+}))
+
+/**
+ * @description 附件集合变更后的统一刷新入口：重读该论文附件（列表行与 Inspector 同源生效）。
+ * @param id 论文 id。
+ * @remarks 所有增删改附件集合的入口（新建笔记/画布、删除、重命名、设主文件、任务落盘）都必须走此函数。
+ */
+export function invalidateAttachments(id: string): void {
+  void useAttachmentsStore.getState().load(id)
+}

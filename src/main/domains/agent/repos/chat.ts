@@ -1,0 +1,169 @@
+import type { ChatMessage, ChatSession } from '@shared/types'
+import type { DbHandle } from '../../../infra/db/client'
+// 聊天持久化仓库：chat_sessions 会话 CRUD + chat_messages 整批替换式读写（独立 chats.sqlite）。
+// 消息落库只在 turn 终态发生（渲染层整包提交），无流式增量写路径。
+import { desc, eq } from 'drizzle-orm'
+import { newId, nowTs } from '../../../infra/db/client'
+import { parseLoose } from '../../../infra/db/mappers'
+import { chatMessages, chatSessions } from './chatsDb'
+
+/**
+ * @description 新建会话行（title 固定「新会话」，改名走 renameChatSession）；paperId/fileName 带值为论文绑定会话。
+ */
+export function createChatSession(
+  handle: DbHandle,
+  agentId: string,
+  cwd: string,
+  paperId?: string | null,
+  fileName?: string | null,
+): ChatSession {
+  const row = {
+    id: newId(),
+    title: '新会话',
+    agentId,
+    acpSessionId: null as string | null,
+    cwd,
+    paperId: paperId ?? null,
+    fileName: paperId
+      ? fileName ?? null
+      : null,
+    createdAt: nowTs(),
+    updatedAt: nowTs(),
+  }
+  handle.db.insert(chatSessions).values(row).run()
+  return row
+}
+
+/**
+ * @description 全部会话（updatedAt 降序 = 最近活跃在前）；全局页/面板各自按 paperId 过滤。
+ */
+export function listChatSessions(handle: DbHandle): ChatSession[] {
+  return handle.db.select().from(chatSessions).orderBy(desc(chatSessions.updatedAt)).all()
+}
+
+/**
+ * @description 某篇论文绑定的会话（updatedAt 降序）。
+ */
+export function listPaperChatSessions(handle: DbHandle, paperId: string, fileName: string): ChatSession[] {
+  return handle.db
+    .select()
+    .from(chatSessions)
+    .where(eq(chatSessions.paperId, paperId))
+    .orderBy(desc(chatSessions.updatedAt))
+    .all()
+    .filter(r => r.fileName === fileName)
+}
+
+/**
+ * @description 按 id 取会话行；不存在返回 null。
+ */
+export function getChatSession(handle: DbHandle, id: string): ChatSession | null {
+  return handle.db.select().from(chatSessions).where(eq(chatSessions.id, id)).get() ?? null
+}
+
+/**
+ * @description 会话改名；不存在返回 null。
+ */
+export function renameChatSession(handle: DbHandle, id: string, title: string): ChatSession | null {
+  handle.db.update(chatSessions).set({ title }).where(eq(chatSessions.id, id)).run()
+  return getChatSession(handle, id)
+}
+
+/**
+ * @description 删除会话（消息经 FK 级联清除）。
+ */
+export function deleteChatSession(handle: DbHandle, id: string): boolean {
+  return handle.db.delete(chatSessions).where(eq(chatSessions.id, id)).run().changes > 0
+}
+
+/**
+ * @description 删除某篇论文的全部绑定会话（删论文级联；返回删除行数）。
+ */
+export function deletePaperChatSessions(handle: DbHandle, paperId: string): number {
+  return handle.db.delete(chatSessions).where(eq(chatSessions.paperId, paperId)).run().changes
+}
+
+/**
+ * @description 空会话原地换绑 agent（仅改 agent_id；调用方须先校验会话无消息）。
+ */
+export function setChatAgentId(handle: DbHandle, id: string, agentId: string): void {
+  handle.db.update(chatSessions).set({ agentId }).where(eq(chatSessions.id, id)).run()
+}
+
+/**
+ * @description 绑定原生 ACP 会话 id 并对齐 cwd / updatedAt（openChatSession 成功后调用）。
+ */
+export function bindAcpSession(handle: DbHandle, id: string, acpSessionId: string, cwd: string): void {
+  handle.db
+    .update(chatSessions)
+    .set({
+      acpSessionId,
+      cwd,
+      updatedAt: nowTs(),
+    })
+    .where(eq(chatSessions.id, id))
+    .run()
+}
+
+/**
+ * @description 刷新 updatedAt（消息落库时调用，驱动会话列表排序）。
+ */
+export function touchChatSession(handle: DbHandle, id: string): void {
+  handle.db.update(chatSessions).set({
+    updatedAt: nowTs(),
+  }).where(eq(chatSessions.id, id)).run()
+}
+
+/**
+ * @description 会话消息（seq 升序）；会话不存在返回空数组。
+ */
+export function listChatMessages(handle: DbHandle, sessionId: string): ChatMessage[] {
+  const rows = handle.db
+    .select()
+    .from(chatMessages)
+    .where(eq(chatMessages.sessionId, sessionId))
+    .orderBy(chatMessages.seq)
+    .all()
+  return rows.map(r => ({
+    id: r.id,
+    sessionId: r.sessionId,
+    seq: r.seq,
+    role: r.role as ChatMessage['role'],
+    text: r.text,
+    toolCallId: r.toolCallId,
+    output: (parseLoose(r.output, null) as ChatMessage['output']) ?? null,
+    startedAt: r.startedAt,
+    dur: r.dur,
+    createdAt: r.createdAt,
+  }))
+}
+
+/**
+ * @description 整批替换会话消息（单事务：旧行全删 + 按 seq 重写）；output 为 null 时存 NULL。
+ * @remarks 消息数超上限（500）时截断保留最新，防止长会话把 IPC 载荷与整批重写拖大。
+ */
+export function saveChatMessages(handle: DbHandle, sessionId: string, messages: ChatMessage[]): void {
+  const capped = messages.slice(-500)
+  handle.db.transaction((tx) => {
+    tx.delete(chatMessages).where(eq(chatMessages.sessionId, sessionId)).run()
+    capped.forEach((m, i) => {
+      tx.insert(chatMessages)
+        .values({
+          id: m.id,
+          sessionId,
+          seq: i,
+          role: m.role,
+          text: m.text,
+          toolCallId: m.toolCallId,
+          output: m.output
+            ? JSON.stringify(m.output)
+            : null,
+          startedAt: m.startedAt,
+          dur: m.dur,
+          createdAt: m.createdAt,
+        })
+        .run()
+    })
+  })
+  touchChatSession(handle, sessionId)
+}

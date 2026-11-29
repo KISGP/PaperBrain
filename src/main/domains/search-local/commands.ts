@@ -1,0 +1,17 @@
+import type { Cmd } from '../../app/backend'
+
+/**
+ * @description 本地文库检索 IPC 命令表；服务实例挂在 Deps（检索 worker 的主进程 RPC 门面）。
+ */
+export const commands: Record<string, Cmd> = {
+  search_library: (d, a) =>
+    d.librarySearch.search(
+      String(a.query ?? ''),
+      a.cursor == null || a.cursor === ''
+        ? null
+        : String(a.cursor),
+      Number(a.limit ?? 20),
+    ),
+
+  search_library_refresh: d => d.librarySearch.refresh(),
+}

@@ -1,0 +1,2318 @@
+import type {
+  LatexCompileResult,
+  LatexImportEntry,
+  LatexImportResolution,
+  LatexImportResult,
+  LatexWorkspaceEntry,
+} from '@shared/types'
+import type { GridImperativeHandle } from 'react-resizable-panels'
+import type { LatexCompileLogLine, LatexCompileViewState, LatexCompileViewStore, LatexDocumentState, LatexDocumentStateStore, LatexWorkspaceTabItem } from './LatexDockviewPanels'
+import * as ContextMenu from '@radix-ui/react-context-menu'
+import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
+import { sanitizeId } from '@shared/lib/sanitize'
+import {
+  ChevronLeft,
+  ChevronRight,
+  LoaderCircle,
+  Play,
+  Save,
+  Square,
+  X,
+} from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import toast from 'react-hot-toast'
+import {
+  Cell,
+  Grid,
+
+  Gridline,
+  useGridRef,
+} from 'react-resizable-panels'
+import { useStore } from 'zustand'
+import { createStore } from 'zustand/vanilla'
+import { Button } from '@/components/ui/Button'
+import ModalShell from '@/components/ui/ModalShell'
+import Switch from '@/components/ui/Switch'
+import ConfirmDialog from '@/components/widget/ConfirmDialog'
+import { cn } from '@/lib/cn'
+import { emit } from '@/lib/ipc'
+import { logger } from '@/lib/logger'
+import { saveSetting } from '@/lib/settings'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
+import { OVERLAY_Z } from '@/styles/overlayZ'
+import {
+  LatexAssetPreviewPanel,
+
+  LatexCompileViewContext,
+
+  LatexFilesPanel,
+  LatexOutputPanel,
+  LatexPreviewPanel,
+  LatexSourcePanel,
+  LatexWorkspaceContext,
+  LatexWorkspaceHeaderActions,
+  LatexWorkspaceTab,
+
+} from './LatexDockviewPanels'
+import { disposeLatexEditorModel } from './LatexEditor'
+import './LatexWorkspace.css'
+
+const AUTOSAVE_MS = 800
+const MAX_LOG_LENGTH = 50_000
+
+interface Props {
+  paperId: string
+  workspaceRoot: string
+  initialFile: string
+}
+
+/**
+ * @description 编译日志筛选类别。
+ */
+type CompileLogCategory = 'error' | 'warning' | 'info' | 'other'
+
+/**
+ * @description Monaco 中等待定位的编译诊断位置。
+ */
+interface LatexNavigationTarget {
+  // 工作区内的相对文件路径。
+  fileName: string
+  // Monaco 使用的一基行号。
+  lineNumber: number
+  // Monaco 使用的一基列号。
+  columnNumber: number
+  // 区分重复定位请求。
+  requestId: number
+}
+
+function normalizeLogPath(value: string): string {
+  return value.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/\/$/, '').toLowerCase()
+}
+
+function getTabTitle(fileName: string, tabs: LatexWorkspaceTabItem[]): string {
+  const separatorIndex = fileName.lastIndexOf('/')
+  const baseName = fileName.slice(fileName.lastIndexOf('/') + 1)
+  const duplicateName = tabs.some(
+    tab => tab.fileName !== fileName
+      && tab.fileName.slice(tab.fileName.lastIndexOf('/') + 1) === baseName,
+  )
+  const parent = separatorIndex < 0
+    ? '.'
+    : fileName.slice(0, separatorIndex) || '.'
+  return duplicateName
+    ? `${baseName} · ${parent}`
+    : baseName
+}
+
+function toggleGridTrack(
+  grid: GridImperativeHandle | null,
+  axis: 'column' | 'row',
+  id: string,
+  setCollapsed: (collapsed: boolean) => void,
+): void {
+  if (!grid)
+    return
+  const track = grid.getTrackById(axis, id)
+  if (track.isCollapsed())
+    track.expand()
+  else track.collapse()
+  setCollapsed(track.isCollapsed())
+}
+
+function findWorkspaceFile(
+  reportedPath: string,
+  files: LatexWorkspaceEntry[],
+  paperId: string,
+  workspaceRoot: string,
+): string | undefined {
+  const path = normalizeLogPath(reportedPath)
+  const editableFiles = files.filter(file => !file.directory && file.editable)
+  const exactMatch = editableFiles.find(file => normalizeLogPath(file.path) === path)
+  if (exactMatch)
+    return exactMatch.path
+  if (!/^(?:[a-z]:\/|\/)/i.test(path))
+    return undefined
+
+  const attachmentPrefix = [
+    'attachments',
+    sanitizeId(paperId, 'item'),
+    workspaceRoot,
+  ]
+    .filter(Boolean)
+    .join('/')
+  const isStagedSource = path.includes('/.paperbrain-source-')
+  const matches = editableFiles.filter((file) => {
+    const filePath = normalizeLogPath(file.path)
+    const attachmentPath = normalizeLogPath(`${attachmentPrefix}/${file.path}`)
+    return isStagedSource
+      ? path.endsWith(`/${filePath}`)
+      : path.endsWith(`/${attachmentPath}`)
+  })
+  if (matches.length === 0)
+    return undefined
+  const longestPathLength = Math.max(...matches.map(file => file.path.length))
+  const bestMatches = matches.filter(file => file.path.length === longestPathLength)
+  return bestMatches.length === 1
+    ? bestMatches[0].path
+    : undefined
+}
+
+function parseCompileLog(
+  log: string,
+  files: LatexWorkspaceEntry[],
+  paperId: string,
+  workspaceRoot: string,
+): LatexCompileLogLine[] {
+  return log.split(/\r?\n/).map((text) => {
+    // 只识别 Tectonic 输出行首的明确级别前缀，其余内容保持为普通日志。
+    const diagnostic = /^(error|warning|note):\s+(\S.*)$/i.exec(text)
+    const category: CompileLogCategory = diagnostic
+      ? diagnostic[1].toLowerCase() === 'error'
+        ? 'error'
+        : diagnostic[1].toLowerCase() === 'warning'
+          ? 'warning'
+          : 'info'
+      : 'other'
+    if (!diagnostic)
+      return { text, category }
+
+    const location = /^(.*?):(\d+)(?::(\d+))?:\s*(?:\S.*)?$/.exec(diagnostic[2])
+    if (!location)
+      return { text, category }
+    const lineNumber = Number(location[2])
+    const columnNumber = location[3]
+      ? Number(location[3])
+      : 1
+    const fileName = findWorkspaceFile(
+      location[1],
+      files,
+      paperId,
+      workspaceRoot,
+    )
+    if (!fileName || !Number.isSafeInteger(lineNumber) || lineNumber < 1) {
+      return { text, category }
+    }
+    return {
+      text,
+      category,
+      fileName,
+      lineNumber,
+      columnNumber,
+    }
+  })
+}
+
+/**
+ * @description PDF 预览工具栏接收的工作区操作和显示状态存储。
+ */
+interface LatexPreviewToolbarProps {
+  store: LatexCompileViewStore
+  manualEntry: string
+  loading: boolean
+  onCompile: () => void
+  onCancel: () => void
+  onSave: () => void
+  onToggle: () => void
+}
+
+function LatexPreviewToolbar({
+  store,
+  manualEntry,
+  loading,
+  onCompile,
+  onCancel,
+  onSave,
+  onToggle,
+}: LatexPreviewToolbarProps) {
+  const compileState = useStore(store, state => state.compileState)
+  const compiledFile = useStore(store, state => state.compiledFile)
+  const previewVersion = useStore(store, state => state.previewVersion)
+  const compileLabel
+    = compileState === 'compiling'
+      ? '正在编译'
+      : compileState === 'success'
+        ? '编译完成'
+        : compileState === 'error'
+          ? '编译失败'
+          : '编译'
+
+  return (
+    <div className="flex min-h-10 flex-none items-center justify-between gap-2 border-b border-hairline bg-panel-soft px-2 py-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <Button
+          type="button"
+          size="sm"
+          disabled={!manualEntry || compileState === 'compiling' || loading}
+          onClick={onCompile}
+          title={!manualEntry
+            ? '工作区根目录需要有 main.tex'
+            : `编译 ${manualEntry}`}
+        >
+          {compileState === 'compiling'
+            ? <LoaderCircle className="animate-spin" />
+            : <Play />}
+          {compileLabel}
+        </Button>
+        {compileState === 'compiling'
+          ? (
+              <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+                <Square />
+                取消
+              </Button>
+            )
+          : null}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!compiledFile || previewVersion < 1}
+          onClick={onSave}
+          title="将当前 PDF 复制到附件目录并登记为附件"
+        >
+          <Save />
+          保存到附件
+        </Button>
+      </div>
+      <Button type="button" variant="ghost" size="icon-sm" onClick={onToggle} aria-label="折叠 PDF 预览" title="折叠 PDF 预览">
+        <ChevronRight />
+      </Button>
+    </div>
+  )
+}
+
+/**
+ * @description 未保存源码离开当前编辑状态时的用户选择。
+ */
+type DirtyDecision = 'save' | 'discard' | 'cancel'
+
+/**
+ * @description 等待用户处理目标文件冲突的拖入批次。
+ */
+interface PendingImport {
+  // 当前批次的源文件清单。
+  entries: LatexImportEntry[]
+  // 接收拖入内容的工作区目录。
+  targetDirectory: string
+  // 本批次需要统一处理的目标文件路径。
+  conflicts: string[]
+}
+
+/**
+ * @description LaTeX 工作区：管理源码编辑、自动保存、Tectonic 编译与 PDF 预览。
+ */
+export default function LatexWorkspace({
+  paperId,
+  workspaceRoot,
+  initialFile,
+}: Props) {
+  const layoutId = `latex-dockview-editor:${paperId}:${workspaceRoot || 'root'}`
+  const [compileViewStore] = useState(() => createStore<LatexCompileViewState>(() => ({
+    compileState: 'idle',
+    compileLog: '',
+    logLines: [],
+    compiledFile: '',
+    previewVersion: 0,
+    needsSetup: false,
+  })))
+  const [documentStores] = useState(() => new Map<string, LatexDocumentStateStore>())
+  const [files, setFiles] = useState<LatexWorkspaceEntry[]>([])
+  const [openTabs, setOpenTabs] = useState<LatexWorkspaceTabItem[]>([])
+  const [assetPreviewRevision, setAssetPreviewRevision] = useState(0)
+  const [filesLoaded, setFilesLoaded] = useState(false)
+  const [activeFile, setActiveFile] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [autoCompile, setAutoCompile] = useState(true)
+  const [autoSave, setAutoSave] = useState(true)
+  const [skipImages, setSkipImages] = useState(false)
+  const [continueOnError, setContinueOnError] = useState(true)
+  const [autoCompileReady, setAutoCompileReady] = useState(false)
+  const [settingsSaving, setSettingsSaving] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [dirtyPromptOpen, setDirtyPromptOpen] = useState(false)
+  const [dirtyPromptBusy, setDirtyPromptBusy] = useState(false)
+  const [dirtyPromptFile, setDirtyPromptFile] = useState('')
+  const [navigationTarget, setNavigationTarget] = useState<LatexNavigationTarget | null>(null)
+  const [fileClipboardPath, setFileClipboardPath] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<{
+    path: string
+    directory: boolean
+  } | null>(null)
+  const [fileOperationBusy, setFileOperationBusy] = useState(false)
+  const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
+  const [filesCollapsed, setFilesCollapsed] = useState(false)
+  const [outputCollapsed, setOutputCollapsed] = useState(false)
+  const [previewCollapsed, setPreviewCollapsed] = useState(false)
+  const [dropTargetFile, setDropTargetFile] = useState('')
+  const activeFileRef = useRef('')
+  const navigationSequenceRef = useRef(0)
+  const tabSelectionSequenceRef = useRef(0)
+  const openFilesRef = useRef<string[]>([])
+  const openTabsRef = useRef<LatexWorkspaceTabItem[]>([])
+  const tabFilesRef = useRef(new Set<string>())
+  const documentsRef = useRef<Record<string, LatexDocumentState>>({})
+  const workspaceGridRef = useGridRef()
+  const editorGridRef = useGridRef()
+  const autoSaveRef = useRef(true)
+  const skipImagesRef = useRef(false)
+  const timerRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const draggedTabRef = useRef('')
+  const tabScrollRef = useRef<HTMLDivElement | null>(null)
+  const initialTabsOpenedRef = useRef(false)
+  const pendingOpenFileRef = useRef('')
+  const compileSequenceRef = useRef(0)
+  const autoCompileRef = useRef(true)
+  const autoCompileReadyRef = useRef(false)
+  const dirtyDecisionResolversRef = useRef(new Map<string, (decision: DirtyDecision) => void>())
+  const dirtyDecisionPromisesRef = useRef(new Map<string, Promise<DirtyDecision>>())
+  const dirtyPromptQueueRef = useRef<string[]>([])
+  const dirtyPromptActiveRef = useRef(false)
+  const fileTreeRef = useRef(files)
+  fileTreeRef.current = files
+  const getDocumentStore = useCallback((fileName: string): LatexDocumentStateStore => {
+    let store = documentStores.get(fileName)
+    if (!store) {
+      store = createStore<LatexDocumentState | null>(() => null)
+      documentStores.set(fileName, store)
+    }
+    return store
+  }, [documentStores])
+  const updateCompileLog = useCallback((compileLog: string): void => {
+    compileViewStore.setState({
+      compileLog,
+      logLines: parseCompileLog(compileLog, fileTreeRef.current, paperId, workspaceRoot),
+    })
+  }, [compileViewStore, paperId, workspaceRoot])
+  useEffect(() => {
+    const compileLog = compileViewStore.getState().compileLog
+    compileViewStore.setState({
+      logLines: parseCompileLog(compileLog, files, paperId, workspaceRoot),
+    })
+  }, [
+    compileViewStore,
+    files,
+    paperId,
+    workspaceRoot,
+  ])
+  const settingsTitleId = useId()
+  const dirtyPromptTitleId = useId()
+  const importPromptTitleId = useId()
+
+  useEffect(() => {
+    let active = true
+    void window.api
+      .getConfig()
+      .then((settings) => {
+        if (!active)
+          return
+        const enabled = settings.latexAutoCompile !== false
+        const autoSaveEnabled = settings.latexAutoSave !== false
+        const skipImagesEnabled = settings.latexSkipImages === true
+        const continueOnErrorEnabled = settings.latexContinueOnError !== false
+        autoCompileRef.current = enabled
+        autoSaveRef.current = autoSaveEnabled
+        skipImagesRef.current = skipImagesEnabled
+        autoCompileReadyRef.current = true
+        setAutoCompile(enabled)
+        setAutoSave(autoSaveEnabled)
+        setSkipImages(skipImagesEnabled)
+        setContinueOnError(continueOnErrorEnabled)
+        setAutoCompileReady(true)
+      })
+      .catch((error: unknown) => {
+        if (!active)
+          return
+        logger().error(
+          `[latex] 自动编译设置读取失败: ${String((error as Error)?.message ?? error)}`,
+        )
+        autoCompileRef.current = true
+        autoSaveRef.current = true
+        skipImagesRef.current = false
+        autoCompileReadyRef.current = true
+        setAutoCompile(true)
+        setAutoSave(true)
+        setSkipImages(false)
+        setContinueOnError(true)
+        setAutoCompileReady(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const updateLatexSetting = useCallback(async (
+    key: 'latexAutoCompile' | 'latexAutoSave' | 'latexSkipImages' | 'latexContinueOnError',
+  ) => {
+    if (!autoCompileReadyRef.current || settingsSaving)
+      return
+    const current = key === 'latexAutoCompile'
+      ? autoCompileRef.current
+      : key === 'latexAutoSave'
+        ? autoSaveRef.current
+        : key === 'latexSkipImages'
+          ? skipImagesRef.current
+          : continueOnError
+    const next = !current
+    setSettingsSaving(true)
+    try {
+      if (!(await saveSetting({ [key]: next })))
+        return
+      if (key === 'latexAutoCompile') {
+        autoCompileRef.current = next
+        setAutoCompile(next)
+      }
+      else if (key === 'latexAutoSave') {
+        autoSaveRef.current = next
+        setAutoSave(next)
+        for (const timer of timerRef.current.values()) clearTimeout(timer)
+        timerRef.current.clear()
+      }
+      else {
+        if (key === 'latexSkipImages') {
+          skipImagesRef.current = next
+          setSkipImages(next)
+        }
+        else {
+          setContinueOnError(next)
+        }
+      }
+    }
+    finally {
+      setSettingsSaving(false)
+    }
+  }, [continueOnError, settingsSaving])
+
+  const copyText = useCallback(
+    async (text: string, label: string): Promise<void> => {
+      try {
+        await navigator.clipboard.writeText(text)
+        toast.success(`${label}已复制`)
+      }
+      catch (e) {
+        const message = String((e as Error)?.message ?? e)
+        logger().error(`[latex] 复制${label}失败: ${message}`)
+        toast.error(`复制${label}失败`)
+      }
+    },
+    [],
+  )
+
+  const updateDocument = useCallback(
+    (fileName: string, update: (current: LatexDocumentState) => LatexDocumentState) => {
+      const current = documentsRef.current[fileName] ?? {
+        content: '',
+        dirty: false,
+        loading: false,
+        error: '',
+      }
+      const next = update(current)
+      documentsRef.current[fileName] = next
+      getDocumentStore(fileName).setState(next, true)
+      if (activeFileRef.current === fileName) {
+        const documentState = next
+        setLoading(documentState.loading)
+        setLoadError(documentState.error)
+      }
+    },
+    [getDocumentStore],
+  )
+
+  const setDirtyValue = useCallback(
+    (fileName: string, value: boolean) => {
+      updateDocument(fileName, current => ({ ...current, dirty: value }))
+    },
+    [updateDocument],
+  )
+
+  const replaceOpenTabs = useCallback((nextTabs: LatexWorkspaceTabItem[]) => {
+    openTabsRef.current = nextTabs
+    openFilesRef.current = nextTabs.map(tab => tab.fileName)
+    setOpenTabs(nextTabs)
+  }, [])
+
+  useEffect(() => {
+    const nextFiles = new Set(openTabs.map(tab => tab.fileName))
+    for (const fileName of tabFilesRef.current) {
+      if (!nextFiles.has(fileName))
+        disposeLatexEditorModel(fileName)
+    }
+    tabFilesRef.current = nextFiles
+  }, [openTabs])
+
+  useEffect(() => () => {
+    const fileNames = new Set([
+      ...tabFilesRef.current,
+      ...openTabsRef.current.map(tab => tab.fileName),
+    ])
+    window.setTimeout(() => {
+      for (const fileName of fileNames) disposeLatexEditorModel(fileName)
+    }, 0)
+  }, [])
+
+  useEffect(() => {
+    if (!activeFile)
+      return
+    const activeTab = [
+      ...(tabScrollRef.current?.querySelectorAll<HTMLElement>('[data-tab-file]') ?? []),
+    ]
+      .find(tab => tab.dataset.tabFile === activeFile)
+    activeTab?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
+  }, [activeFile])
+
+  const clearSaveTimer = useCallback((fileName: string): void => {
+    const timer = timerRef.current.get(fileName)
+    if (timer)
+      clearTimeout(timer)
+    timerRef.current.delete(fileName)
+  }, [])
+
+  const persist = useCallback(
+    async (fileName: string, text: string, force = false): Promise<boolean> => {
+      const current = documentsRef.current[fileName]
+      if (!current?.dirty || current.content !== text)
+        return true
+      if (!autoSaveRef.current && !force)
+        return false
+      const task = saveQueueRef.current
+        .catch(() => undefined)
+        .then(() =>
+          window.api.latexSourceSave(paperId, workspaceRoot, fileName, text),
+        )
+        .then(() => undefined)
+      saveQueueRef.current = task
+      try {
+        await task
+        const latest = documentsRef.current[fileName]
+        if (latest?.content === text)
+          setDirtyValue(fileName, false)
+        return true
+      }
+      catch (e) {
+        const message = String((e as Error)?.message ?? e)
+        logger().error(`[latex] 源码保存失败 ${fileName}: ${message}`)
+        toast.error(`保存失败：${message}`)
+        return false
+      }
+    },
+    [paperId, workspaceRoot, setDirtyValue],
+  )
+
+  const persistCurrentExplicitly = useCallback(async (): Promise<boolean> => {
+    const fileName = activeFileRef.current
+    const current = documentsRef.current[fileName]
+    if (!fileName || !current?.dirty)
+      return true
+    return persist(fileName, current.content, true)
+  }, [persist])
+
+  const persistDirtyDocuments = useCallback(async (): Promise<boolean> => {
+    const dirtyFiles = Object.entries(documentsRef.current).filter(([, value]) => value.dirty)
+    const results = await Promise.all(dirtyFiles.map(([fileName, value]) => persist(fileName, value.content, true)))
+    return results.every(Boolean)
+  }, [persist])
+
+  const openNextDirtyPrompt = useCallback((): void => {
+    if (dirtyPromptActiveRef.current)
+      return
+    const next = dirtyPromptQueueRef.current.shift()
+    if (!next)
+      return
+    dirtyPromptActiveRef.current = true
+    setDirtyPromptFile(next)
+    setDirtyPromptOpen(true)
+  }, [])
+
+  const requestDirtyDecision = useCallback((fileName: string): Promise<DirtyDecision> => {
+    if (!documentsRef.current[fileName]?.dirty)
+      return Promise.resolve('discard')
+    const existing = dirtyDecisionPromisesRef.current.get(fileName)
+    if (existing)
+      return existing
+    // 每个文件独立 Promise；提示框串行展示，回答只解析对应文件
+    const promise = new Promise<DirtyDecision>((resolveDecision) => {
+      dirtyDecisionResolversRef.current.set(fileName, resolveDecision)
+    })
+    dirtyDecisionPromisesRef.current.set(fileName, promise)
+    dirtyPromptQueueRef.current.push(fileName)
+    openNextDirtyPrompt()
+    return promise
+  }, [openNextDirtyPrompt])
+
+  const answerDirtyDecision = useCallback(async (decision: DirtyDecision) => {
+    if (dirtyPromptBusy)
+      return
+    const fileName = dirtyPromptFile
+    if (!fileName)
+      return
+    if (decision === 'save') {
+      setDirtyPromptBusy(true)
+      const documentState = documentsRef.current[fileName]
+      const saved = documentState
+        ? await persist(fileName, documentState.content, true)
+        : true
+      setDirtyPromptBusy(false)
+      if (!saved)
+        return
+    }
+    else if (decision === 'discard') {
+      setDirtyValue(fileName, false)
+    }
+    if (decision === 'cancel') {
+      // 取消整条转换链：所有排队文件一并取消，避免后台提示继续弹出
+      for (const resolveDecision of dirtyDecisionResolversRef.current.values()) {
+        resolveDecision('cancel')
+      }
+      dirtyDecisionResolversRef.current.clear()
+      dirtyDecisionPromisesRef.current.clear()
+      dirtyPromptQueueRef.current = []
+    }
+    else {
+      const resolveDecision = dirtyDecisionResolversRef.current.get(fileName)
+      dirtyDecisionResolversRef.current.delete(fileName)
+      dirtyDecisionPromisesRef.current.delete(fileName)
+      resolveDecision?.(decision)
+    }
+    dirtyPromptActiveRef.current = false
+    setDirtyPromptOpen(false)
+    setDirtyPromptFile('')
+    openNextDirtyPrompt()
+  }, [
+    dirtyPromptBusy,
+    dirtyPromptFile,
+    persist,
+    setDirtyValue,
+    openNextDirtyPrompt,
+  ])
+
+  const prepareFileForTransition = useCallback(async (fileName: string): Promise<boolean> => {
+    clearSaveTimer(fileName)
+    if (!documentsRef.current[fileName]?.dirty)
+      return true
+    if (autoCompileReadyRef.current && autoSaveRef.current)
+      return persist(fileName, documentsRef.current[fileName].content, true)
+    return (await requestDirtyDecision(fileName)) !== 'cancel'
+  }, [clearSaveTimer, persist, requestDirtyDecision])
+
+  const prepareFilesForTransition = useCallback(async (fileNames: string[]): Promise<boolean> => {
+    for (const fileName of fileNames) {
+      if (!(await prepareFileForTransition(fileName)))
+        return false
+    }
+    return true
+  }, [prepareFileForTransition])
+
+  const compileFile = useCallback(
+    async (entryFile: string): Promise<LatexCompileResult | null> => {
+      if (!entryFile)
+        return null
+      const sequence = ++compileSequenceRef.current
+      compileViewStore.setState({
+        needsSetup: false,
+        compileState: 'compiling',
+        compileLog: '',
+        logLines: [],
+        compiledFile: '',
+        previewVersion: 0,
+      })
+      try {
+        const result = await window.api.latexCompile(
+          paperId,
+          workspaceRoot,
+          entryFile,
+          skipImagesRef.current,
+        )
+        if (sequence !== compileSequenceRef.current)
+          return result
+        if (result.needsSetup) {
+          const outputTrack = editorGridRef.current?.getTrackById('row', 'output')
+          if (outputTrack?.isCollapsed())
+            outputTrack.expand()
+          compileViewStore.setState({ needsSetup: true, compileState: 'idle' })
+          return result
+        }
+        const compileLog = result.log ?? ''
+        const logLines = parseCompileLog(
+          compileLog,
+          fileTreeRef.current,
+          paperId,
+          workspaceRoot,
+        )
+        if (result.ok) {
+          compileViewStore.setState(state => ({
+            compileLog,
+            logLines,
+            compiledFile: entryFile,
+            previewVersion: state.previewVersion + 1,
+            compileState: 'success',
+          }))
+        }
+        else {
+          compileViewStore.setState({ compileLog, logLines, compileState: 'error' })
+        }
+        return result
+      }
+      catch (e) {
+        const message = String((e as Error)?.message ?? e)
+        if (sequence !== compileSequenceRef.current)
+          return { ok: false, log: message }
+        logger().error(`[latex] 编译失败 ${entryFile}: ${message}`)
+        compileViewStore.setState({
+          compileLog: message,
+          logLines: parseCompileLog(message, fileTreeRef.current, paperId, workspaceRoot),
+          compileState: 'error',
+        })
+        return { ok: false, log: message }
+      }
+    },
+    [compileViewStore, paperId, workspaceRoot],
+  )
+
+  const saveCurrent = useCallback(async (): Promise<void> => {
+    const fileName = activeFileRef.current
+    if (!fileName || !documentsRef.current[fileName]?.dirty)
+      return
+    clearSaveTimer(fileName)
+    if (!(await persistCurrentExplicitly()))
+      return
+    if (
+      autoCompileReadyRef.current
+      && autoCompileRef.current
+      && fileName.toLowerCase().endsWith('.tex')
+    ) {
+      await compileFile(fileName)
+    }
+  }, [clearSaveTimer, compileFile, persistCurrentExplicitly])
+
+  const saveAfterEdit = useCallback(async (fileName: string, text: string) => {
+    const saved = await persist(fileName, text)
+    if (
+      saved
+      && autoCompileReadyRef.current
+      && autoCompileRef.current
+      && fileName.toLowerCase().endsWith('.tex')
+    ) {
+      await compileFile(fileName)
+    }
+  }, [compileFile, persist])
+
+  const flushAndCompile = useCallback(
+    async (entryFile: string): Promise<void> => {
+      for (const fileName of timerRef.current.keys()) clearSaveTimer(fileName)
+      if (!(await persistDirtyDocuments()))
+        return
+      await compileFile(entryFile)
+    },
+    [clearSaveTimer, compileFile, persistDirtyDocuments],
+  )
+
+  const documentReadsRef = useRef(new Map<string, Promise<void>>())
+  const loadDocument = useCallback(async (fileName: string): Promise<void> => {
+    if (documentsRef.current[fileName] && !documentsRef.current[fileName].loading)
+      return
+    const pending = documentReadsRef.current.get(fileName)
+    if (pending)
+      return pending
+    updateDocument(fileName, current => ({ ...current, loading: true, error: '' }))
+    const task = window.api
+      .latexSourceRead(paperId, workspaceRoot, fileName)
+      .then(text => updateDocument(fileName, () => ({
+        content: text,
+        dirty: false,
+        loading: false,
+        error: '',
+      })))
+      .catch((error: unknown) => updateDocument(fileName, current => ({
+        ...current,
+        loading: false,
+        error: String((error as Error)?.message ?? error),
+      })))
+      .finally(() => documentReadsRef.current.delete(fileName))
+    documentReadsRef.current.set(fileName, task)
+    await task
+  }, [paperId, updateDocument, workspaceRoot])
+
+  const activateOpenFile = useCallback((fileName: string): boolean => {
+    const tab = openTabsRef.current.find(item => item.fileName === fileName)
+    if (!tab)
+      return false
+    activeFileRef.current = fileName
+    setActiveFile(fileName)
+    if (tab.previewKind) {
+      setLoading(false)
+      setLoadError('')
+    }
+    else {
+      const documentState = documentsRef.current[fileName]
+      setLoading(documentState?.loading ?? false)
+      setLoadError(documentState?.error ?? '')
+    }
+    return true
+  }, [])
+
+  const addFileTab = useCallback((
+    fileName: string,
+    previewKind: LatexWorkspaceTabItem['previewKind'] = undefined,
+  ): LatexWorkspaceTabItem => {
+    const existing = openTabsRef.current.find(tab => tab.fileName === fileName)
+    if (existing)
+      return existing
+    const tab = {
+      fileName,
+      ...(previewKind
+        ? { previewKind }
+        : {}),
+    }
+    replaceOpenTabs([...openTabsRef.current, tab])
+    return tab
+  }, [replaceOpenTabs])
+
+  const reorderOpenTabs = useCallback((
+    fileName: string,
+    targetFileName: string,
+    insertAfter: boolean,
+  ): void => {
+    if (fileName === targetFileName)
+      return
+    const nextTabs = [...openTabsRef.current]
+    const fromIndex = nextTabs.findIndex(tab => tab.fileName === fileName)
+    const targetIndex = nextTabs.findIndex(tab => tab.fileName === targetFileName)
+    if (fromIndex < 0 || targetIndex < 0)
+      return
+    const [moved] = nextTabs.splice(fromIndex, 1)
+    let insertIndex = targetIndex + (insertAfter ? 1 : 0)
+    if (fromIndex < insertIndex)
+      insertIndex--
+    nextTabs.splice(insertIndex, 0, moved)
+    replaceOpenTabs(nextTabs)
+  }, [replaceOpenTabs])
+
+  const selectFile = useCallback(
+    async (fileName: string, shouldCompile = true): Promise<void> => {
+      const entry = fileTreeRef.current.find(candidate => candidate.path === fileName)
+      const previewInfo = getLatexWorkspacePreviewInfo(fileName)
+      if (!entry || (!entry.editable && !previewInfo))
+        return
+      const selectionSequence = ++tabSelectionSequenceRef.current
+      const existing = openTabsRef.current.find(tab => tab.fileName === fileName)
+      if (existing) {
+        const wasActive = activeFileRef.current === existing.fileName
+        activateOpenFile(fileName)
+        if (entry.editable && shouldCompile && !wasActive && autoCompileReadyRef.current && autoCompileRef.current && fileName.toLowerCase().endsWith('.tex')) {
+          if (selectionSequence === tabSelectionSequenceRef.current)
+            await compileFile(fileName)
+        }
+        return
+      }
+      if (entry.editable) {
+        await loadDocument(fileName)
+        const documentState = documentsRef.current[fileName]
+        if (documentState?.error) {
+          addFileTab(fileName)
+          if (selectionSequence === tabSelectionSequenceRef.current)
+            activateOpenFile(fileName)
+          toast.error(`读取源码失败：${documentState.error}`)
+          return
+        }
+      }
+      addFileTab(fileName, entry.editable ? undefined : previewInfo?.kind)
+      if (selectionSequence === tabSelectionSequenceRef.current)
+        activateOpenFile(fileName)
+      // 选择已被后续点击取代时不再发起编译，避免旧文件结果覆盖当前预览
+      if (selectionSequence === tabSelectionSequenceRef.current && entry.editable && shouldCompile && autoCompileReadyRef.current && autoCompileRef.current && fileName.toLowerCase().endsWith('.tex'))
+        await compileFile(fileName)
+    },
+    [
+      activateOpenFile,
+      addFileTab,
+      compileFile,
+      loadDocument,
+    ],
+  )
+
+  const navigateToDiagnostic = async (entry: LatexCompileLogLine): Promise<void> => {
+    if (!entry.fileName || !entry.lineNumber)
+      return
+    await selectFile(entry.fileName, false)
+    if (activeFileRef.current !== entry.fileName)
+      return
+    setNavigationTarget({
+      fileName: entry.fileName,
+      lineNumber: entry.lineNumber,
+      columnNumber: entry.columnNumber ?? 1,
+      requestId: ++navigationSequenceRef.current,
+    })
+  }
+
+  const refreshWorkspaceFiles = useCallback(async (): Promise<LatexWorkspaceEntry[]> => {
+    const next = await window.api.latexWorkspaceFiles(paperId, workspaceRoot)
+    setFiles(next)
+    return next
+  }, [paperId, workspaceRoot])
+
+  // 外部新增/改名/删除文件后刷新树（附件目录允许用户自由组织）
+  useEffect(() => {
+    const off = window.api.on('attachments-changed', () => void refreshWorkspaceFiles())
+    const onFocus = (): void => void refreshWorkspaceFiles()
+    window.addEventListener('focus', onFocus)
+    return () => {
+      off()
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [refreshWorkspaceFiles])
+
+  const closeFileTab = useCallback(async (fileName: string): Promise<boolean> => {
+    if (!(await prepareFileForTransition(fileName)))
+      return false
+    const index = openTabsRef.current.findIndex(tab => tab.fileName === fileName)
+    if (index < 0)
+      return true
+    const wasActive = activeFileRef.current === fileName
+    const nextTabs = openTabsRef.current.filter(tab => tab.fileName !== fileName)
+    replaceOpenTabs(nextTabs)
+    if (wasActive) {
+      const nextActive = nextTabs[index]?.fileName ?? nextTabs[index - 1]?.fileName ?? ''
+      if (nextActive) {
+        activateOpenFile(nextActive)
+      }
+      else {
+        activeFileRef.current = ''
+        setActiveFile('')
+        setLoading(false)
+        setLoadError('')
+      }
+    }
+    const nextDocuments = { ...documentsRef.current }
+    delete nextDocuments[fileName]
+    documentsRef.current = nextDocuments
+    documentStores.delete(fileName)
+    clearSaveTimer(fileName)
+    return true
+  }, [
+    activateOpenFile,
+    clearSaveTimer,
+    documentStores,
+    prepareFileForTransition,
+    replaceOpenTabs,
+  ])
+
+  const closeFileTabs = useCallback(async (
+    fileNames: string[],
+    activateAfterClose?: string,
+  ): Promise<void> => {
+    for (const fileName of fileNames) {
+      if (!(await closeFileTab(fileName)))
+        return
+    }
+    if (activateAfterClose && activeFileRef.current !== activateAfterClose)
+      activateOpenFile(activateAfterClose)
+  }, [activateOpenFile, closeFileTab])
+
+  const createWorkspaceEntry = async (
+    fileKind: 'file' | 'directory',
+    targetDirectory: string,
+    name: string,
+  ): Promise<boolean> => {
+    if (!name.trim() || fileOperationBusy)
+      return false
+    setFileOperationBusy(true)
+    try {
+      const result = await window.api.latexWorkspaceCreate(
+        paperId,
+        workspaceRoot,
+        targetDirectory,
+        fileKind,
+        name.trim(),
+      )
+      const tree = await refreshWorkspaceFiles()
+      toast.success(fileKind === 'file'
+        ? '文件已创建'
+        : '文件夹已创建')
+      if (
+        fileKind === 'file'
+        && tree.some(entry => entry.path === result.path && entry.editable)
+      ) {
+        await selectFile(result.path, false)
+      }
+      return true
+    }
+    catch (e) {
+      const message = String((e as Error)?.message ?? e)
+      logger().error(`[latex] 文件操作失败: ${message}`)
+      toast.error(`文件操作失败：${message}`)
+      return false
+    }
+    finally {
+      setFileOperationBusy(false)
+    }
+  }
+
+  const prepareAffectedSourceFiles = async (
+    path: string,
+    directory: boolean,
+  ): Promise<boolean> => {
+    const affected = openFilesRef.current.filter(
+      fileName => fileName === path || (directory && fileName.startsWith(`${path}/`)),
+    )
+    return prepareFilesForTransition(affected)
+  }
+
+  const remapOpenFileTabs = async (
+    transformPath: (path: string) => string,
+    tree: LatexWorkspaceEntry[],
+  ): Promise<void> => {
+    const currentPath = activeFileRef.current
+    const currentIndex = openTabsRef.current.findIndex(tab => tab.fileName === currentPath)
+    const nextDocuments = { ...documentsRef.current }
+    const nextTabs: LatexWorkspaceTabItem[] = []
+    const reloadPaths: string[] = []
+    for (const tab of openTabsRef.current) {
+      const oldPath = tab.fileName
+      const nextPath = transformPath(oldPath)
+      if (nextPath === oldPath) {
+        nextTabs.push(tab)
+        continue
+      }
+      const nextEntry = tree.find(entry => entry.path === nextPath)
+      const nextPreviewInfo = nextEntry
+        ? getLatexWorkspacePreviewInfo(nextEntry.path)
+        : null
+      if (tab.previewKind) {
+        if (!nextPreviewInfo) {
+          delete nextDocuments[oldPath]
+          continue
+        }
+        delete nextDocuments[oldPath]
+        nextTabs.push({ fileName: nextPath, previewKind: nextPreviewInfo.kind })
+        continue
+      }
+      if (!nextEntry?.editable) {
+        delete nextDocuments[oldPath]
+        continue
+      }
+      const documentState = nextDocuments[oldPath]
+      delete nextDocuments[oldPath]
+      if (documentState) {
+        nextDocuments[nextPath] = { ...documentState, loading: true, error: '' }
+      }
+      nextTabs.push({ fileName: nextPath })
+      reloadPaths.push(nextPath)
+    }
+    documentsRef.current = nextDocuments
+    const nextDocumentPaths = new Set(Object.keys(nextDocuments))
+    for (const fileName of documentStores.keys()) {
+      if (!nextDocumentPaths.has(fileName))
+        documentStores.delete(fileName)
+    }
+    for (const [fileName, document] of Object.entries(nextDocuments)) {
+      getDocumentStore(fileName).setState(document, true)
+    }
+    replaceOpenTabs(nextTabs)
+    if (currentPath) {
+      const mappedCurrent = transformPath(currentPath)
+      const nextActive = nextTabs.some(tab => tab.fileName === mappedCurrent)
+        ? mappedCurrent
+        : nextTabs[currentIndex]?.fileName ?? nextTabs[currentIndex - 1]?.fileName ?? ''
+      if (nextActive) {
+        activateOpenFile(nextActive)
+      }
+      else {
+        activeFileRef.current = ''
+        setActiveFile('')
+        setLoading(false)
+        setLoadError('')
+      }
+    }
+    await Promise.all(reloadPaths.map(async (fileName) => {
+      try {
+        const text = await window.api.latexSourceRead(paperId, workspaceRoot, fileName)
+        updateDocument(fileName, () => ({
+          content: text,
+          dirty: false,
+          loading: false,
+          error: '',
+        }))
+      }
+      catch (error) {
+        updateDocument(fileName, current => ({
+          ...current,
+          dirty: false,
+          loading: false,
+          error: String((error as Error)?.message ?? error),
+        }))
+      }
+    }))
+  }
+
+  const renameWorkspaceEntry = async (
+    path: string,
+    newName: string,
+  ): Promise<boolean> => {
+    if (fileOperationBusy || !newName.trim())
+      return false
+    const isDirectory = fileTreeRef.current.some(
+      entry => entry.path === path && entry.directory,
+    )
+    setFileOperationBusy(true)
+    try {
+      if (!(await prepareAffectedSourceFiles(path, isDirectory)))
+        return false
+      const result = await window.api.latexWorkspaceRename(
+        paperId,
+        workspaceRoot,
+        path,
+        newName.trim(),
+      )
+      if ('error' in result)
+        throw new Error(result.error)
+      const tree = await refreshWorkspaceFiles()
+      if (fileClipboardPath === path) {
+        setFileClipboardPath(result.path)
+      }
+      else if (isDirectory && fileClipboardPath.startsWith(`${path}/`)) {
+        setFileClipboardPath(
+          `${result.path}${fileClipboardPath.slice(path.length)}`,
+        )
+      }
+      await remapOpenFileTabs(
+        fileName =>
+          fileName === path || (isDirectory && fileName.startsWith(`${path}/`))
+            ? `${result.path}${fileName.slice(path.length)}`
+            : fileName,
+        tree,
+      )
+      const compiled = compileViewStore.getState().compiledFile
+      if (compiled && (compiled === path || (isDirectory && compiled.startsWith(`${path}/`)))) {
+        compileViewStore.setState({ compiledFile: `${result.path}${compiled.slice(path.length)}` })
+      }
+      if (result.warning)
+        toast(`名称已更新，但部分附件任务路径未更新：${result.warning}`)
+      else toast.success('名称已更新')
+      return true
+    }
+    catch (e) {
+      const message = String((e as Error)?.message ?? e)
+      logger().error(`[latex] 文件重命名失败: ${message}`)
+      toast.error(`重命名失败：${message}`)
+      return false
+    }
+    finally {
+      setFileOperationBusy(false)
+    }
+  }
+
+  const copyWorkspaceEntry = (path: string): void => {
+    setFileClipboardPath(path)
+    toast.success('已复制，可在目标文件夹中粘贴')
+  }
+
+  const pasteWorkspaceEntry = async (
+    targetDirectory: string,
+  ): Promise<void> => {
+    if (!fileClipboardPath || fileOperationBusy)
+      return
+    setFileOperationBusy(true)
+    try {
+      await window.api.latexWorkspaceCopy(
+        paperId,
+        workspaceRoot,
+        fileClipboardPath,
+        targetDirectory,
+      )
+      await refreshWorkspaceFiles()
+      toast.success('文件副本已创建')
+    }
+    catch (e) {
+      const message = String((e as Error)?.message ?? e)
+      logger().error(`[latex] 文件粘贴失败: ${message}`)
+      toast.error(`粘贴失败：${message}`)
+    }
+    finally {
+      setFileOperationBusy(false)
+    }
+  }
+
+  const moveWorkspaceEntry = async (
+    sourcePath: string,
+    targetDirectory: string,
+  ): Promise<void> => {
+    if (fileOperationBusy)
+      return
+    const sourceName = sourcePath.slice(sourcePath.lastIndexOf('/') + 1)
+    const expectedPath = targetDirectory
+      ? `${targetDirectory}/${sourceName}`
+      : sourceName
+    if (expectedPath === sourcePath) {
+      toast('条目已位于目标文件夹')
+      return
+    }
+    setFileOperationBusy(true)
+    try {
+      const isDirectory = fileTreeRef.current.some(
+        entry => entry.path === sourcePath && entry.directory,
+      )
+      if (!(await prepareAffectedSourceFiles(sourcePath, isDirectory)))
+        return
+      if (compileViewStore.getState().compileState === 'compiling') {
+        compileSequenceRef.current += 1
+        await window.api.latexCompileCancel(paperId, workspaceRoot)
+        compileViewStore.setState({ compileState: 'idle' })
+      }
+      const result = await window.api.latexWorkspaceMove(
+        paperId,
+        workspaceRoot,
+        sourcePath,
+        targetDirectory,
+      )
+      if ('error' in result)
+        throw new Error(result.error)
+      const tree = await refreshWorkspaceFiles()
+      if (result.path === sourcePath) {
+        toast('条目已位于目标文件夹')
+        return
+      }
+      if (fileClipboardPath === sourcePath) {
+        setFileClipboardPath(result.path)
+      }
+      else if (
+        isDirectory
+        && fileClipboardPath.startsWith(`${sourcePath}/`)
+      ) {
+        setFileClipboardPath(
+          `${result.path}${fileClipboardPath.slice(sourcePath.length)}`,
+        )
+      }
+      await remapOpenFileTabs(
+        fileName =>
+          fileName === sourcePath || (isDirectory && fileName.startsWith(`${sourcePath}/`))
+            ? `${result.path}${fileName.slice(sourcePath.length)}`
+            : fileName,
+        tree,
+      )
+      compileViewStore.setState({
+        compiledFile: '',
+        previewVersion: 0,
+        compileLog: '',
+        logLines: [],
+        compileState: 'idle',
+      })
+      if (result.warning)
+        toast(`条目已移动，但部分附件任务路径未更新：${result.warning}`)
+      else toast.success('条目已移动')
+    }
+    catch (e) {
+      const message = String((e as Error)?.message ?? e)
+      logger().error(`[latex] 文件移动失败: ${message}`)
+      toast.error(`移动失败：${message}`)
+    }
+    finally {
+      setFileOperationBusy(false)
+    }
+  }
+
+  const reportImportResult = (result: LatexImportResult): void => {
+    if (result.imported.length > 0) {
+      toast.success(`已导入 ${result.imported.length} 个文件或文件夹`)
+    }
+    if (result.skipped.length > 0) {
+      const first = result.skipped[0]
+      toast.error(
+        `有 ${result.skipped.length} 个条目未导入：${first.path}（${first.reason}）`,
+      )
+    }
+    else if (result.imported.length === 0) {
+      toast.error('没有可导入的文件或文件夹')
+    }
+  }
+
+  const importWorkspaceEntries = async (
+    entries: LatexImportEntry[],
+    targetDirectory: string,
+  ): Promise<void> => {
+    if (fileOperationBusy || pendingImport || entries.length === 0)
+      return
+    setFileOperationBusy(true)
+    try {
+      const result = await window.api.latexWorkspaceImport(
+        paperId,
+        workspaceRoot,
+        targetDirectory,
+        entries,
+      )
+      if (result.requiresResolution) {
+        setPendingImport({ entries, targetDirectory, conflicts: result.conflicts })
+        return
+      }
+      await refreshWorkspaceFiles()
+      reportImportResult(result)
+    }
+    catch (e) {
+      const message = String((e as Error)?.message ?? e)
+      logger().error(`[latex] 外部文件导入失败: ${message}`)
+      toast.error(`导入失败：${message}`)
+    }
+    finally {
+      setFileOperationBusy(false)
+    }
+  }
+
+  const resolvePendingImport = async (
+    resolution: LatexImportResolution,
+  ): Promise<void> => {
+    const pending = pendingImport
+    if (!pending || fileOperationBusy)
+      return
+    setFileOperationBusy(true)
+    const overwrittenFiles = resolution === 'overwrite'
+      ? pending.conflicts.filter(fileName => openFilesRef.current.includes(fileName))
+      : []
+    const overwrittenSourceFiles = overwrittenFiles.filter(fileName =>
+      fileTreeRef.current.some(entry => entry.path === fileName && entry.editable),
+    )
+    const overwrittenPreviewFiles = overwrittenFiles.filter(fileName =>
+      getLatexWorkspacePreviewInfo(fileName) !== null,
+    )
+    try {
+      if (!(await prepareFilesForTransition(overwrittenFiles)))
+        return
+      const result = await window.api.latexWorkspaceImport(
+        paperId,
+        workspaceRoot,
+        pending.targetDirectory,
+        pending.entries,
+        resolution,
+      )
+      if (result.requiresResolution) {
+        setPendingImport({ ...pending, conflicts: result.conflicts })
+        return
+      }
+      await refreshWorkspaceFiles()
+      await Promise.all(overwrittenSourceFiles.filter(fileName => result.imported.includes(fileName)).map(async (fileName) => {
+        try {
+          const importedContent = await window.api.latexSourceRead(paperId, workspaceRoot, fileName)
+          updateDocument(fileName, () => ({
+            content: importedContent,
+            dirty: false,
+            loading: false,
+            error: '',
+          }))
+        }
+        catch (error) {
+          updateDocument(fileName, current => ({
+            ...current,
+            loading: false,
+            error: String((error as Error)?.message ?? error),
+          }))
+        }
+      }))
+      if (overwrittenPreviewFiles.some(fileName => result.imported.includes(fileName))) {
+        setAssetPreviewRevision(revision => revision + 1)
+      }
+      setPendingImport(null)
+      reportImportResult(result)
+    }
+    catch (e) {
+      const message = String((e as Error)?.message ?? e)
+      logger().error(`[latex] 外部文件导入失败: ${message}`)
+      toast.error(`导入失败：${message}`)
+    }
+    finally {
+      setFileOperationBusy(false)
+    }
+  }
+
+  const cancelPendingImport = (): void => {
+    if (fileOperationBusy)
+      return
+    setPendingImport(null)
+  }
+
+  const confirmDeleteEntry = async (): Promise<void> => {
+    const target = deleteTarget
+    if (!target || fileOperationBusy)
+      return
+    setFileOperationBusy(true)
+    try {
+      if (!(await prepareAffectedSourceFiles(target.path, target.directory)))
+        return
+      const result = await window.api.latexWorkspaceDelete(
+        paperId,
+        workspaceRoot,
+        target.path,
+      )
+      if ('error' in result)
+        throw new Error(result.error)
+      await refreshWorkspaceFiles()
+      setDeleteTarget(null)
+      toast.success('已永久删除')
+      if (
+        fileClipboardPath === target.path
+        || (target.directory && fileClipboardPath.startsWith(`${target.path}/`))
+      ) {
+        setFileClipboardPath('')
+      }
+      const removedFiles = openFilesRef.current.filter(
+        fileName => fileName === target.path || (target.directory && fileName.startsWith(`${target.path}/`)),
+      )
+      const activeIndex = openTabsRef.current.findIndex(tab => tab.fileName === activeFileRef.current)
+      const activeWasRemoved = removedFiles.includes(activeFileRef.current)
+      const nextTabs = openTabsRef.current.filter(tab => !removedFiles.includes(tab.fileName))
+      replaceOpenTabs(nextTabs)
+      if (activeWasRemoved) {
+        const nextActive = nextTabs[activeIndex]?.fileName ?? nextTabs[activeIndex - 1]?.fileName ?? ''
+        if (nextActive) {
+          activateOpenFile(nextActive)
+        }
+        else {
+          activeFileRef.current = ''
+          setActiveFile('')
+          setLoading(false)
+          setLoadError('')
+        }
+      }
+      for (const fileName of removedFiles) {
+        delete documentsRef.current[fileName]
+        documentStores.delete(fileName)
+        clearSaveTimer(fileName)
+      }
+      const compiled = compileViewStore.getState().compiledFile
+      if (
+        compiled === target.path
+        || (target.directory && compiled.startsWith(`${target.path}/`))
+      ) {
+        compileViewStore.setState({ compiledFile: '', previewVersion: 0 })
+      }
+    }
+    catch (e) {
+      const message = String((e as Error)?.message ?? e)
+      logger().error(`[latex] 文件删除失败: ${message}`)
+      toast.error(`删除失败：${message}`)
+    }
+    finally {
+      setFileOperationBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    let alive = true
+    setFilesLoaded(false)
+    setLoading(true)
+    void window.api
+      .latexWorkspaceFiles(paperId, workspaceRoot)
+      .then((tree) => {
+        if (!alive)
+          return
+        setFiles(tree)
+        setFilesLoaded(true)
+        if (!tree.some(entry => entry.path === initialFile && entry.editable)
+          && !tree.some(entry => entry.path === 'main.tex' && entry.editable)) {
+          setLoadError('此文件夹中没有可编辑的 LaTeX 源码文件。')
+          setLoading(false)
+        }
+      })
+      .catch((e) => {
+        if (!alive)
+          return
+        setLoadError(String((e as Error)?.message ?? e))
+        setLoading(false)
+        setFilesLoaded(true)
+      })
+    return () => {
+      alive = false
+      compileSequenceRef.current++
+      for (const timer of timerRef.current.values()) clearTimeout(timer)
+      timerRef.current.clear()
+      if (autoSaveRef.current)
+        void persistDirtyDocuments()
+      void window.api.latexCompileCancel(paperId, workspaceRoot)
+    }
+  }, [
+    initialFile,
+    paperId,
+    persistDirtyDocuments,
+    workspaceRoot,
+  ])
+
+  const initialSourceFile = useMemo(() => {
+    if (files.some(entry => entry.path === initialFile && entry.editable))
+      return initialFile
+    return files.find(entry => entry.path === 'main.tex' && entry.editable)?.path ?? ''
+  }, [files, initialFile])
+
+  useEffect(() => {
+    if (!filesLoaded || initialTabsOpenedRef.current)
+      return
+    initialTabsOpenedRef.current = true
+    void (async () => {
+      if (initialSourceFile) {
+        const initialTask = selectFile(initialSourceFile, false)
+        const initialSequence = tabSelectionSequenceRef.current
+        await initialTask
+        // 保留期内重新打开：先尝试复用已有预览，缺失时保持未编译态等待用户编译
+        try {
+          await window.api.latexPreviewRead(paperId, workspaceRoot, initialSourceFile)
+          compileViewStore.setState({
+            compiledFile: initialSourceFile,
+            previewVersion: 1,
+            compileState: 'idle',
+          })
+        }
+        catch {
+          /* 预览已过期或被清理，等待本次编译 */
+        }
+        const pendingFile = pendingOpenFileRef.current
+        if (pendingFile && pendingFile !== initialSourceFile) {
+          pendingOpenFileRef.current = ''
+          if (tabSelectionSequenceRef.current === initialSequence)
+            await selectFile(pendingFile)
+        }
+        else if (pendingFile) {
+          pendingOpenFileRef.current = ''
+        }
+        return
+      }
+      else {
+        activeFileRef.current = ''
+        setActiveFile('')
+        setLoading(false)
+      }
+      const pendingFile = pendingOpenFileRef.current
+      if (pendingFile) {
+        pendingOpenFileRef.current = ''
+        if (tabSelectionSequenceRef.current === 0)
+          await selectFile(pendingFile)
+      }
+    })()
+  }, [
+    filesLoaded,
+    initialSourceFile,
+    paperId,
+    selectFile,
+    workspaceRoot,
+  ])
+
+  useEffect(() => {
+    const offCompile = window.api.on('latex-compile-output', (event) => {
+      const item = event.payload as {
+        paperId?: string
+        workspaceRoot?: string
+        text?: string
+      }
+      if (
+        item.paperId !== paperId
+        || item.workspaceRoot !== workspaceRoot
+        || !item.text
+      ) {
+        return
+      }
+      updateCompileLog(
+        `${compileViewStore.getState().compileLog}${item.text}`.slice(-MAX_LOG_LENGTH),
+      )
+    })
+    const onVisibilityChange = () => {
+      if (autoSaveRef.current && document.visibilityState === 'hidden')
+        void persistDirtyDocuments()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      offCompile()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [
+    compileViewStore,
+    paperId,
+    persistDirtyDocuments,
+    updateCompileLog,
+    workspaceRoot,
+  ])
+
+  useEffect(() => {
+    const off = window.api.on('latex-open-file', (event) => {
+      const payload = event.payload as { fileName?: string }
+      const fileName = payload.fileName
+      if (!fileName)
+        return
+      void (async () => {
+        let entry = fileTreeRef.current.find(candidate => candidate.path === fileName)
+        if (!entry) {
+          // 外部新增的文件可能尚未进树：先刷新再定位
+          await refreshWorkspaceFiles()
+          entry = fileTreeRef.current.find(candidate => candidate.path === fileName)
+        }
+        if (!entry && !filesLoaded) {
+          pendingOpenFileRef.current = fileName
+          return
+        }
+        if (!entry || (!entry.editable && !getLatexWorkspacePreviewInfo(fileName)))
+          return
+        if (filesLoaded)
+          await selectFile(fileName)
+        else pendingOpenFileRef.current = fileName
+      })()
+    })
+    return off
+  }, [filesLoaded, refreshWorkspaceFiles, selectFile])
+
+  useEffect(() => {
+    const off = window.api.on('latex-close-request', (event) => {
+      const payload = event.payload as { requestId?: string }
+      const requestId = payload.requestId
+      if (!requestId)
+        return
+      const respond = (action: DirtyDecision) =>
+        window.api.emit('latex-close-response', { requestId, action })
+      void (async () => {
+        const dirtyFiles = Object.keys(documentsRef.current).filter(
+          fileName => documentsRef.current[fileName].dirty,
+        )
+        if (dirtyFiles.length === 0) {
+          respond('discard')
+          return
+        }
+        if (autoCompileReadyRef.current && autoSaveRef.current) {
+          respond(await persistDirtyDocuments()
+            ? 'save'
+            : 'cancel')
+          return
+        }
+        let aggregate: DirtyDecision = 'save'
+        for (const fileName of dirtyFiles) {
+          const decision = await requestDirtyDecision(fileName)
+          if (decision === 'cancel') {
+            aggregate = 'cancel'
+            break
+          }
+          if (decision === 'discard')
+            aggregate = 'discard'
+        }
+        respond(aggregate)
+      })()
+    })
+    window.api.emit('latex-workspace-ready', { paperId, workspaceRoot })
+    return off
+  }, [
+    paperId,
+    persistDirtyDocuments,
+    requestDirtyDecision,
+    workspaceRoot,
+  ])
+
+  const onChange = useCallback((fileName: string, next: string): void => {
+    updateDocument(fileName, current => ({
+      ...current,
+      content: next,
+      dirty: true,
+      error: '',
+    }))
+    clearSaveTimer(fileName)
+    if (!autoSaveRef.current)
+      return
+    timerRef.current.set(fileName, setTimeout(() => {
+      timerRef.current.delete(fileName)
+      void saveAfterEdit(fileName, next)
+    }, AUTOSAVE_MS))
+  }, [clearSaveTimer, saveAfterEdit, updateDocument])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault()
+        void saveCurrent()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [saveCurrent])
+
+  const activeIsTex = activeFile.toLowerCase().endsWith('.tex')
+  const mainFileExists = files.some(
+    entry => entry.path === 'main.tex' && entry.editable,
+  )
+  const manualEntry = activeIsTex
+    ? activeFile
+    : mainFileExists
+      ? 'main.tex'
+      : ''
+
+  const savePreview = async () => {
+    try {
+      const compiledFile = compileViewStore.getState().compiledFile
+      const result = await window.api.latexPreviewSave(
+        paperId,
+        workspaceRoot,
+        compiledFile,
+      )
+      toast.success(`已保存到附件：${result.fileName}`)
+    }
+    catch (e) {
+      const message = String((e as Error)?.message ?? e)
+      logger().error(`[latex] 保存预览 PDF 失败: ${message}`)
+      toast.error(`保存 PDF 失败：${message}`)
+    }
+  }
+
+  const cancelCompile = () => {
+    compileSequenceRef.current++
+    compileViewStore.setState({ compileState: 'idle' })
+    void window.api.latexCompileCancel(paperId, workspaceRoot)
+  }
+
+  const toggleFilesPanel = useCallback(() => {
+    toggleGridTrack(workspaceGridRef.current, 'column', 'files', setFilesCollapsed)
+  }, [workspaceGridRef])
+
+  const toggleOutputPanel = useCallback(() => {
+    toggleGridTrack(editorGridRef.current, 'row', 'output', setOutputCollapsed)
+  }, [editorGridRef])
+
+  const togglePreviewPanel = useCallback(() => {
+    toggleGridTrack(workspaceGridRef.current, 'column', 'preview', setPreviewCollapsed)
+  }, [workspaceGridRef])
+
+  const syncCollapsedPanels = useCallback(() => {
+    const outerGrid = workspaceGridRef.current
+    const editorGrid = editorGridRef.current
+    if (outerGrid) {
+      setFilesCollapsed(outerGrid.getTrackById('column', 'files').isCollapsed())
+      setPreviewCollapsed(outerGrid.getTrackById('column', 'preview').isCollapsed())
+    }
+    if (editorGrid)
+      setOutputCollapsed(editorGrid.getTrackById('row', 'output').isCollapsed())
+  }, [editorGridRef, workspaceGridRef])
+
+  const panelContext = useMemo(() => ({
+    paperId,
+    workspaceRoot,
+    files,
+    activeFile,
+    getDocumentStore,
+    navigationTarget,
+    clipboardPath: fileClipboardPath,
+    busy: fileOperationBusy || pendingImport !== null,
+    assetPreviewRevision,
+    outputCollapsed,
+    onSelect: (fileName: string) => { void selectFile(fileName) },
+    onChange,
+    onCreate: createWorkspaceEntry,
+    onRename: renameWorkspaceEntry,
+    onCopy: copyWorkspaceEntry,
+    onPaste: (directory: string) => { void pasteWorkspaceEntry(directory) },
+    onDelete: (path: string, directory: boolean) => setDeleteTarget({ path, directory }),
+    onMove: (sourcePath: string, targetDirectory: string) => { void moveWorkspaceEntry(sourcePath, targetDirectory) },
+    onImport: (entries: LatexImportEntry[], targetDirectory: string) => { void importWorkspaceEntries(entries, targetDirectory) },
+    onCopyLog: () => {
+      void copyText(compileViewStore.getState().compileLog, '编译输出')
+    },
+    onNavigate: (entry: LatexCompileLogLine) => { void navigateToDiagnostic(entry) },
+    onOpenAppSettings: () => emit('open-settings', { section: 'latex' }),
+    onToggleOutput: toggleOutputPanel,
+    onOpenSettings: () => setSettingsOpen(true),
+  }), [
+    activeFile,
+    compileViewStore,
+    copyText,
+    createWorkspaceEntry,
+    getDocumentStore,
+    fileClipboardPath,
+    fileOperationBusy,
+    files,
+    importWorkspaceEntries,
+    moveWorkspaceEntry,
+    navigationTarget,
+    navigateToDiagnostic,
+    onChange,
+    pasteWorkspaceEntry,
+    outputCollapsed,
+    pendingImport,
+    paperId,
+    assetPreviewRevision,
+    renameWorkspaceEntry,
+    selectFile,
+    toggleOutputPanel,
+    workspaceRoot,
+  ])
+  const activeTab = openTabs.find(tab => tab.fileName === activeFile) ?? null
+
+  return (
+    <LatexCompileViewContext.Provider value={compileViewStore}>
+      <LatexWorkspaceContext.Provider value={panelContext}>
+        <div className="relative h-full min-h-0 min-w-0 bg-win p-1 text-text">
+          <Grid
+            id={`${layoutId}:panels`}
+            columns={[
+              {
+                id: 'files',
+                defaultSize: '20%',
+                minSize: 150,
+                collapsedSize: 44,
+                collapsible: true,
+              },
+              { id: 'editor', defaultSize: '45%', minSize: 280 },
+              {
+                id: 'preview',
+                defaultSize: '35%',
+                minSize: 220,
+                collapsedSize: 44,
+                collapsible: true,
+              },
+            ]}
+            rows={[
+              { id: 'body', minSize: '0%' },
+            ]}
+            gridRef={workspaceGridRef}
+            onLayoutChanged={syncCollapsedPanels}
+            resizeTargetMinimumSize={{ coarse: 14, fine: 8 }}
+            className="h-full min-h-0 min-w-0 overflow-hidden"
+          >
+            <Cell row={0} column={0} className="min-h-0 min-w-0 overflow-hidden">
+              <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-hairline bg-panel">
+                {filesCollapsed
+                  ? (
+                      <div className="flex h-full justify-center pt-1">
+                        <Button type="button" variant="ghost" size="icon-sm" onClick={toggleFilesPanel} aria-label="展开文件树" title="展开文件树">
+                          <ChevronRight />
+                        </Button>
+                      </div>
+                    )
+                  : (
+                      <>
+                        <div className="flex h-9 flex-none items-center justify-between border-b border-hairline bg-panel-soft px-3 text-sm text-muted">
+                          <span>文件</span>
+                          <Button type="button" variant="ghost" size="icon-xs" onClick={toggleFilesPanel} aria-label="折叠文件树" title="折叠文件树">
+                            <ChevronLeft />
+                          </Button>
+                        </div>
+                        <div className="min-h-0 flex-1 overflow-hidden">
+                          <LatexFilesPanel />
+                        </div>
+                      </>
+                    )}
+              </div>
+            </Cell>
+            <Gridline
+              type="column"
+              column={1}
+              row={0}
+              className="z-10 w-1 justify-self-center bg-transparent transition-colors data-[separator=hover]:bg-accent data-[separator=active]:bg-accent"
+            />
+            <Cell row={0} column={1} className="min-h-0 min-w-0 overflow-hidden">
+              <Grid
+                id={`${layoutId}:editor`}
+                columns={[
+                  { id: 'content', minSize: '0%' },
+                ]}
+                rows={[
+                  { id: 'source', defaultSize: '68%', minSize: 120 },
+                  {
+                    id: 'output',
+                    defaultSize: '32%',
+                    minSize: 96,
+                    collapsedSize: 0,
+                    collapsible: true,
+                  },
+                ]}
+                gridRef={editorGridRef}
+                onLayoutChanged={syncCollapsedPanels}
+                resizeTargetMinimumSize={{ coarse: 14, fine: 8 }}
+                className="h-full min-h-0 min-w-0 overflow-hidden"
+              >
+                <Cell row={0} column={0} className="min-h-0 min-w-0 overflow-hidden rounded-lg border border-hairline bg-panel">
+                  <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-lg bg-panel">
+                    <div className="flex h-10 min-w-0 flex-none items-center border-b border-hairline bg-panel-soft">
+                      <div
+                        ref={tabScrollRef}
+                        className="latex-workspace-tabs-scroll min-w-0 flex-1 overflow-x-auto"
+                      >
+                        <div
+                          className="flex h-full w-max min-w-full items-center gap-1 px-2"
+                          role="group"
+                          aria-label="打开的文件"
+                        >
+                          {openTabs.map((tab, tabIndex) => (
+                            <ContextMenu.Root key={tab.fileName}>
+                              <ContextMenu.Trigger asChild>
+                                <div
+                                  role="presentation"
+                                  data-tab-file={tab.fileName}
+                                  draggable
+                                  className={cn(
+                                    'latex-workspace-tab-drag',
+                                    dropTargetFile === tab.fileName && 'is-drop-target',
+                                  )}
+                                  onDragStart={(event) => {
+                                    if ((event.target as HTMLElement).closest('[data-tab-close]')) {
+                                      event.preventDefault()
+                                      return
+                                    }
+                                    draggedTabRef.current = tab.fileName
+                                    event.dataTransfer.effectAllowed = 'move'
+                                    event.dataTransfer.setData('text/plain', tab.fileName)
+                                  }}
+                                  onDragOver={(event) => {
+                                    if (!draggedTabRef.current)
+                                      return
+                                    event.preventDefault()
+                                    event.dataTransfer.dropEffect = 'move'
+                                    setDropTargetFile(tab.fileName)
+                                  }}
+                                  onDragLeave={(event) => {
+                                    if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+                                      setDropTargetFile('')
+                                  }}
+                                  onDrop={(event) => {
+                                    event.preventDefault()
+                                    const fileName = draggedTabRef.current || event.dataTransfer.getData('text/plain')
+                                    const bounds = event.currentTarget.getBoundingClientRect()
+                                    reorderOpenTabs(
+                                      fileName,
+                                      tab.fileName,
+                                      event.clientX >= bounds.left + bounds.width / 2,
+                                    )
+                                    draggedTabRef.current = ''
+                                    setDropTargetFile('')
+                                  }}
+                                  onDragEnd={() => {
+                                    draggedTabRef.current = ''
+                                    setDropTargetFile('')
+                                  }}
+                                >
+                                  <LatexWorkspaceTab
+                                    fileName={tab.fileName}
+                                    previewKind={tab.previewKind}
+                                    title={getTabTitle(tab.fileName, openTabs)}
+                                    active={activeFile === tab.fileName}
+                                    onActivate={() => { void selectFile(tab.fileName) }}
+                                    onClose={() => { void closeFileTab(tab.fileName) }}
+                                  />
+                                </div>
+                              </ContextMenu.Trigger>
+                              <ContextMenu.Portal>
+                                <ContextMenu.Content className={MENU_PANEL_CLS}>
+                                  <ContextMenu.Item
+                                    disabled={tabIndex >= openTabs.length - 1}
+                                    className={cn(menuItemCls(false), 'data-[disabled]:pointer-events-none data-[disabled]:opacity-40')}
+                                    onSelect={() => {
+                                      void closeFileTabs(openTabs.slice(tabIndex + 1).map(item => item.fileName))
+                                    }}
+                                  >
+                                    关闭右侧标签
+                                  </ContextMenu.Item>
+                                  <ContextMenu.Item
+                                    disabled={openTabs.length <= 1}
+                                    className={cn(menuItemCls(false), 'data-[disabled]:pointer-events-none data-[disabled]:opacity-40')}
+                                    onSelect={() => {
+                                      void closeFileTabs(
+                                        openTabs.filter(item => item.fileName !== tab.fileName).map(item => item.fileName),
+                                        tab.fileName,
+                                      )
+                                    }}
+                                  >
+                                    关闭其他标签
+                                  </ContextMenu.Item>
+                                  <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
+                                  <ContextMenu.Item
+                                    className={cn(menuItemCls(false), 'data-[disabled]:pointer-events-none data-[disabled]:opacity-40')}
+                                    onSelect={() => {
+                                      void closeFileTabs(openTabs.map(item => item.fileName))
+                                    }}
+                                  >
+                                    关闭所有标签
+                                  </ContextMenu.Item>
+                                </ContextMenu.Content>
+                              </ContextMenu.Portal>
+                            </ContextMenu.Root>
+                          ))}
+                        </div>
+                      </div>
+                      <LatexWorkspaceHeaderActions />
+                    </div>
+                    <div className="min-h-0 flex-1 overflow-hidden">
+                      {activeTab?.previewKind
+                        ? (
+                            <LatexAssetPreviewPanel key={activeTab.fileName} fileName={activeTab.fileName} />
+                          )
+                        : activeTab
+                          ? (
+                              <LatexSourcePanel key={activeTab.fileName} fileName={activeTab.fileName} />
+                            )
+                          : null}
+                    </div>
+                  </div>
+                </Cell>
+                <Gridline
+                  type="row"
+                  row={1}
+                  column={0}
+                  className="z-10 h-1 w-full justify-self-center bg-transparent transition-colors data-[separator=hover]:bg-accent data-[separator=active]:bg-accent"
+                />
+                <Cell row={1} column={0} className="min-h-0 min-w-0 overflow-hidden">
+                  <LatexOutputPanel />
+                </Cell>
+              </Grid>
+            </Cell>
+            <Gridline
+              type="column"
+              column={2}
+              row={0}
+              className="z-10 w-1 justify-self-center bg-transparent transition-colors data-[separator=hover]:bg-accent data-[separator=active]:bg-accent"
+            />
+            <Cell row={0} column={2} className="min-h-0 min-w-0 overflow-hidden">
+              <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-hairline bg-panel">
+                {previewCollapsed
+                  ? (
+                      <div className="flex h-full justify-center pt-1">
+                        <Button type="button" variant="ghost" size="icon-sm" onClick={togglePreviewPanel} aria-label="展开 PDF 预览" title="展开 PDF 预览">
+                          <ChevronLeft />
+                        </Button>
+                      </div>
+                    )
+                  : (
+                      <>
+                        <LatexPreviewToolbar
+                          store={compileViewStore}
+                          manualEntry={manualEntry}
+                          loading={loading}
+                          onCompile={() => { void flushAndCompile(manualEntry) }}
+                          onCancel={cancelCompile}
+                          onSave={() => { void savePreview() }}
+                          onToggle={togglePreviewPanel}
+                        />
+                        <div className="min-h-0 flex-1 overflow-hidden">
+                          <LatexPreviewPanel />
+                        </div>
+                      </>
+                    )}
+              </div>
+            </Cell>
+          </Grid>
+          {loadError && !activeFile
+            ? (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted">
+                  {loadError}
+                </div>
+              )
+            : null}
+          {dirtyPromptOpen
+            ? (
+                <ModalShell
+                  z={OVERLAY_Z.flow}
+                  ariaLabelledBy={dirtyPromptTitleId}
+                  panelClassName="w-[min(28rem,calc(100vw-3rem))] p-5"
+                >
+                  <h2 id={dirtyPromptTitleId} className="text-md font-semibold text-text">
+                    保存更改？
+                  </h2>
+                  <p className="mt-3 break-all text-sm leading-6 text-muted">
+                    「
+                    {dirtyPromptFile}
+                    」有尚未保存的更改。保存后继续、丢弃更改，或取消当前操作。
+                  </p>
+                  <div className="mt-5 flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={dirtyPromptBusy}
+                      onClick={() => void answerDirtyDecision('cancel')}
+                    >
+                      取消
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={dirtyPromptBusy}
+                      onClick={() => void answerDirtyDecision('discard')}
+                    >
+                      丢弃
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={dirtyPromptBusy}
+                      onClick={() => void answerDirtyDecision('save')}
+                    >
+                      保存
+                    </Button>
+                  </div>
+                </ModalShell>
+              )
+            : null}
+          {pendingImport
+            ? (
+                <ModalShell
+                  z={OVERLAY_Z.flow}
+                  onDismiss={cancelPendingImport}
+                  dismissOnBackdrop
+                  escClose
+                  ariaLabelledBy={importPromptTitleId}
+                  panelClassName="flex max-h-[min(42rem,calc(100vh-3rem))] w-[min(36rem,calc(100vw-3rem))] flex-col p-5"
+                >
+                  <h2 id={importPromptTitleId} className="text-md font-semibold text-text">
+                    拖入内容存在同名文件
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-muted">
+                    检测到
+                    {' '}
+                    {pendingImport.conflicts.length}
+                    {' '}
+                    个同名文件。选择覆盖这些文件，或跳过它们并继续导入其他内容。相同名称的文件夹会合并。
+                  </p>
+                  <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-md border border-hairline bg-panel-soft px-3 py-2">
+                    <ul className="space-y-1 text-sm text-text">
+                      {pendingImport.conflicts.map(path => (
+                        <li key={path} className="break-all py-1 font-mono text-xs">
+                          {path}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="mt-5 flex flex-wrap justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={fileOperationBusy}
+                      onClick={cancelPendingImport}
+                    >
+                      取消导入
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={fileOperationBusy}
+                      onClick={() => void resolvePendingImport('skip')}
+                    >
+                      跳过冲突
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={fileOperationBusy}
+                      onClick={() => void resolvePendingImport('overwrite')}
+                    >
+                      {fileOperationBusy
+                        ? <LoaderCircle className="animate-spin" />
+                        : null}
+                      覆盖冲突
+                    </Button>
+                  </div>
+                </ModalShell>
+              )
+            : null}
+          {deleteTarget
+            ? (
+                <ConfirmDialog
+                  title={`永久删除${deleteTarget.directory ? '文件夹' : '文件'}`}
+                  busy={fileOperationBusy}
+                  confirmText="永久删除"
+                  onCancel={() => setDeleteTarget(null)}
+                  onConfirm={() => void confirmDeleteEntry()}
+                >
+                  <div className="mt-3 break-all text-sm text-muted">
+                    将永久删除「
+                    {deleteTarget.path}
+                    」
+                    {deleteTarget.directory ? '及其全部内容' : ''}
+                    ，此操作无法撤销。
+                  </div>
+                </ConfirmDialog>
+              )
+            : null}
+          {settingsOpen
+            ? (
+                <ModalShell
+                  z={OVERLAY_Z.modal}
+                  onDismiss={() => setSettingsOpen(false)}
+                  dismissOnBackdrop
+                  escClose
+                  ariaLabelledBy={settingsTitleId}
+                  panelClassName="w-[30rem] p-5"
+                >
+                  <div className="flex items-center justify-between">
+                    <h2
+                      id={settingsTitleId}
+                      className="text-md font-semibold text-text"
+                    >
+                      LaTeX 设置
+                    </h2>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => setSettingsOpen(false)}
+                      aria-label="关闭 LaTeX 设置"
+                      title="关闭"
+                    >
+                      <X />
+                    </Button>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-text">自动编译</div>
+                      <p className="mt-1 text-xs leading-5 text-muted">
+                        切换或保存 `.tex` 文件时自动编译。
+                      </p>
+                    </div>
+                    <Switch
+                      checked={autoCompile}
+                      label="自动编译"
+                      disabled={!autoCompileReady || settingsSaving}
+                      onChange={() => void updateLatexSetting('latexAutoCompile')}
+                    />
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-text">自动保存</div>
+                      <p className="mt-1 text-xs leading-5 text-muted">
+                        编辑后自动保存；关闭后按 Ctrl+S 保存。
+                      </p>
+                    </div>
+                    <Switch
+                      checked={autoSave}
+                      label="自动保存"
+                      disabled={!autoCompileReady || settingsSaving}
+                      onChange={() => void updateLatexSetting('latexAutoSave')}
+                    />
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-text">跳过图片编译</div>
+                      <p className="mt-1 text-xs leading-5 text-muted">
+                        普通图片显示占位框；PDF 整页和绘图照常编译。
+                      </p>
+                    </div>
+                    <Switch
+                      checked={skipImages}
+                      label="跳过图片编译"
+                      disabled={!autoCompileReady || settingsSaving}
+                      onChange={() => void updateLatexSetting('latexSkipImages')}
+                    />
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-text">编译错误处理</div>
+                      <p className="mt-1 text-xs leading-5 text-muted">
+                        开启后出错仍继续；生成 PDF 就预览。关闭后遇到首个错误停止。
+                      </p>
+                    </div>
+                    <Switch
+                      checked={continueOnError}
+                      label="忽略错误并继续"
+                      disabled={!autoCompileReady || settingsSaving}
+                      onChange={() => void updateLatexSetting('latexContinueOnError')}
+                    />
+                  </div>
+                  {!autoCompileReady
+                    ? (
+                        <div className="mt-2 text-xs text-muted">正在读取设置…</div>
+                      )
+                    : null}
+                  {settingsSaving
+                    ? (
+                        <div className="mt-2 text-xs text-muted">正在保存…</div>
+                      )
+                    : null}
+                </ModalShell>
+              )
+            : null}
+        </div>
+      </LatexWorkspaceContext.Provider>
+    </LatexCompileViewContext.Provider>
+  )
+}

@@ -1,0 +1,11 @@
+models
+out
+node_modules
+.VSCodeCounter
+/resources/*
+!/resources/icons/
+!/resources/translator-server/
+.tmp
+.zcode
+.qoder
+.agents
