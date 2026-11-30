@@ -1,11 +1,11 @@
 import type { DbHandle, Json } from '../../../infra/db/client'
 // 图表域（figures，附件关联 attachment_id）。
-import { and, count, eq, inArray } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { newId, nowTs } from '../../../infra/db/client'
 import { attachments, figures } from '../../../infra/db/drizzle'
 
 /**
- * @description 清该论文 + 附件键的全部图表行（重跑清理用）。
+ * @description 清除指定附件的图表记录，供提交事务替换结果。
  */
 export function clearFiguresFor(handle: DbHandle, paperId: string, attachmentId: string): void {
   handle.db
@@ -15,24 +15,7 @@ export function clearFiguresFor(handle: DbHandle, paperId: string, attachmentId:
 }
 
 /**
- * @description 该附件是否已有图表提取结果（启动修复「缺任务行但有结果」判据）。
- */
-export function hasFiguresFor(handle: DbHandle, attachmentId: string): boolean {
-  const n
-    = handle.db
-      .select({
-        n: count(),
-      })
-      .from(figures)
-      .where(eq(figures.attachmentId, attachmentId))
-      .get()
-      ?.n ?? 0
-  return n > 0
-}
-
-/**
- * @description 插入图表行（工作进程 figure 事件落库）。
- * @returns 新行 id（失败/取消结算回滚本次运行行用）。
+ * @description 写入一条已完成裁剪的图表记录。
  */
 export function insertFigure(
   handle: DbHandle,
@@ -43,12 +26,11 @@ export function insertFigure(
   num: number,
   caption: string,
   file: string,
-): string {
-  const id = newId()
+): void {
   handle.db
     .insert(figures)
     .values({
-      id,
+      id: newId(),
       paperId,
       attachmentId,
       page,
@@ -59,16 +41,6 @@ export function insertFigure(
       createdAt: nowTs(),
     })
     .run()
-  return id
-}
-
-/**
- * @description 按 id 删除图表行（失败/取消结算回滚本次运行插入的行，防死行指向已删 PNG）。
- */
-export function deleteByIds(handle: DbHandle, ids: string[]): void {
-  if (!ids.length)
-    return
-  handle.db.delete(figures).where(inArray(figures.id, ids)).run()
 }
 
 /**
@@ -105,7 +77,7 @@ export function listFiguresForAttachment(
   handle: DbHandle,
   paperId: string,
   attachmentId: string,
-): Json[] {
+) {
   return handle.db
     .select({
       page: figures.page,

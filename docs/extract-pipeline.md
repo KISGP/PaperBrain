@@ -23,9 +23,11 @@ Add 页摘要 = insertTask(kind=pageLayout, priority=50) + Promise 桥接 rowId�
   → 槽位（UtilityProcess）postMessage 下发 {type:"run",taskId,kind,...载荷}
 工作进程：pdfium wasm 光栅（整页 scale1 → 推理；区域 8× 负偏移窗口裁剪）+ FPDFText 行框
   + onnxruntime-node 推理 + grouping 纯函数分组 + node:zlib PNG 落盘（原图 + 160px 缩略图）；翻译检测与大纲提取逐页回传文本块
-结算：{taskId,type:done|error|cancelled|figure|progress|result} 回主进程 → 任务行 done/failed/cancelled
-  + figures 落库 + figures-* 事件广播
+结算：图表与参考文献记录在主进程暂存，PNG 保存在临时目录
+  → 按任务产物提交记录和目录 → 写入任务终态 → 广播 figures-* 事件并兑现等待结果
 ```
+
+图和表的正式目录一起提交，任一目录替换或落库失败时回滚本次提交。遇到目录无法恢复时保留备份，后续导出会请求重提。只补提参考文献时保留图表目录和记录。Markdown 导出会在发现图表产物缺失时请求重提，并在写入附件前检查所引用的图片。
 
 ## 优先级与抢占
 

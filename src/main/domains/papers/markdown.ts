@@ -5,7 +5,6 @@ import { basename, extname, join } from 'node:path'
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
 import log from 'electron-log/main'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs-extra'
-import { isUnsafePathPart } from '../../infra/core'
 import { attachmentPath, resolveFolder } from '../../infra/paths'
 import * as attachmentsRepo from '../attachments'
 import {
@@ -13,9 +12,9 @@ import {
   ensureAttachmentResults,
 
   installedLayoutFile,
-  listFiguresForAttachment,
   listFormulasForAttachment,
   listReferencesForAttachment,
+  readFiguresForMarkdown,
 } from '../extract'
 import * as papersRepo from './repos/papers'
 
@@ -35,13 +34,10 @@ const TEXT_REGION_CLASSES = new Set<number>([
 const TEXT_REGION_SCORE_MIN = 0.4
 
 type FormulaRow = ReturnType<typeof listFormulasForAttachment>[number]
-interface FigureRow {
-  page: number
-  kind: string
-  num: number
-  caption: string | null
-  file: string
-}
+/**
+ * @description 已确认正式图片存在的图表记录。
+ */
+type FigureRow = ReturnType<typeof readFiguresForMarkdown>[number]
 interface ReferenceRow { page: number, num: string, raw: string }
 interface PaperInfo { title?: string | null, authors?: string | string[] | null }
 interface PdfText {
@@ -77,7 +73,7 @@ interface MarkdownBlock { kind: 'heading' | 'paragraph' | 'equation', text: stri
  * @param paperId 论文 id。
  * @param attachmentId PDF 附件 id。
  * @returns 新建的 Markdown 附件文件名。
- * @remarks 缺少图表或公式产物时等待现有提取任务完成；图片继续引用 PDF 旁的裁剪目录。
+ * @remarks 等待所需产物就绪，并在写入前确认引用的裁剪图片可用。
  */
 export async function exportPdfToMarkdown(
   core: Core,
@@ -91,7 +87,6 @@ export async function exportPdfToMarkdown(
   if (!attachment || attachment.item_id !== paperId || attachment.ext !== 'pdf') {
     throw new Error('PDF 附件不存在')
   }
-  const folder = resolveFolder(core, paperId)
   const pdfPath = attachmentPath(core, paperId, attachment.file_name)
   if (!existsSync(pdfPath))
     throw new Error(`PDF 文件不存在：${attachment.file_name}`)
@@ -111,9 +106,7 @@ export async function exportPdfToMarkdown(
     ),
   ])
 
-  const figureRows = listFiguresForAttachment(core.handle, paperId, attachmentId) as unknown as FigureRow[]
   const formulaRows = listFormulasForAttachment(core.handle, attachmentId, core.localHandle)
-  const referenceRows = listReferencesForAttachment(core.handle, attachmentId)
   const paper = papersRepo.getPaper(core.handle, paperId) as PaperInfo | null
   const modelPath = installedLayoutFile(core)
   const pages = await extractPdfPages(pdfPath, formulaRows, page =>
@@ -123,8 +116,10 @@ export async function exportPdfToMarkdown(
       page,
       modelPath,
     }, 50))
+  const figureRows = readFiguresForMarkdown(core, paperId, attachmentId)
+  const referenceRows = listReferencesForAttachment(core.handle, attachmentId)
   const markdown = buildMarkdown(pages, paper, attachmentId, figureRows, referenceRows)
-  const fileName = writeMarkdownAttachment(core, paperId, folder, attachment.file_name, markdown)
+  const fileName = writeMarkdownAttachment(core, paperId, resolveFolder(core, paperId), attachment.file_name, markdown)
   exportLog.info(`导出完成 paper=${paperId} attachment=${attachmentId} file=${fileName}`)
   return { fileName }
 }
@@ -647,8 +642,6 @@ function renderFigure(figure: FigureRow, attachmentId: string): string {
     ? `Table ${figure.num}`
     : `Figure ${figure.num}`
   const caption = cleanText(figure.caption ?? '').replace(/\s+/g, ' ').trim()
-  if (isUnsafePathPart(figure.file))
-    return ''
   const alt = escapeMarkdownLabel(caption || label)
   const src = `./.${kind}/${encodeURIComponent(attachmentId)}/${encodeURIComponent(figure.file)}`
   const visibleCaption = caption
@@ -735,20 +728,19 @@ function stripReferenceNumber(raw: string): string {
 }
 
 /**
- * @description 去重图表记录并排除不支持的路径或类型。
+ * @description 去重已验证的图表记录。
  * @param rows 附件的图表裁剪记录。
  * @returns 按页码和编号排序的图表记录。
  */
 function uniqueFigures(rows: FigureRow[]): FigureRow[] {
   const seen = new Set<string>()
   return rows
-    .filter(row => row.kind === 'figure' || row.kind === 'table')
     .filter((row) => {
       const key = `${row.kind}:${row.num}:${row.file}`
       if (seen.has(key))
         return false
       seen.add(key)
-      return !isUnsafePathPart(row.file)
+      return true
     })
     .sort((a, b) => a.page - b.page || a.num - b.num || a.kind.localeCompare(b.kind))
 }

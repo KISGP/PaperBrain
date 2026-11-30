@@ -679,8 +679,6 @@ async function withDocument<T>(
  */
 async function runFigures(taskId: number, job: FiguresJob): Promise<void> {
   await withDocument(job.pdfPath, taskId, async (P, doc, pageCount) => {
-    mkdirSync(job.figureDir, { recursive: true })
-    mkdirSync(job.tableDir, { recursive: true })
     let figures = 0
     let references = 0
     let figNum = 0
@@ -690,6 +688,10 @@ async function runFigures(taskId: number, job: FiguresJob): Promise<void> {
       : ['figures']
     const wantFig = outputs.includes('figures')
     const wantRef = outputs.includes('reference')
+    if (wantFig) {
+      mkdirSync(job.figureDir, { recursive: true })
+      mkdirSync(job.tableDir, { recursive: true })
+    }
     const pageLoop = async (pi: number): Promise<boolean> => {
       // false = 已取消
       if (isCancelled(taskId))

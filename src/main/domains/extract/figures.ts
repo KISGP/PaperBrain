@@ -4,6 +4,7 @@ import type { ExtractTaskRow } from '../../infra/db/drizzle'
 import type { AttachmentFiles } from './attachmentFiles'
 import type { DetectPool } from './detectPool'
 import type {
+  ExtractEvent,
   ExtractorService,
   ExtractResult,
   PageLayoutResult,
@@ -12,9 +13,9 @@ import type {
 import { basename, isAbsolute, join, relative } from 'node:path'
 import log from 'electron-log/main'
 // 图表提取业务层：任务行化——入库/手动提取插 extract_tasks 行（auto=0、手动/摘要=50），
-// 引擎认领执行；本层负责载荷目录构造、重跑清理、流式事件落库、figures-* 事件结算、
+// 引擎认领执行；本层负责构造裁剪目录、提交结果与广播 figures-* 事件、
 // 启动修复（存量附件补行，已有结果补 done 免重提取）。调度（队列/抢占/进程池）在本域 service.ts。
-import { existsSync, readdirSync, renameSync, rmSync } from 'fs-extra'
+import { existsSync, lstatSync, readdirSync, renameSync, rmSync, statSync } from 'fs-extra'
 import { isUnsafePathPart } from '../../infra/core'
 import { isStorageFrozen } from '../../infra/freeze'
 import { attachmentPath, resolveFolder } from '../../infra/paths'
@@ -27,6 +28,18 @@ import * as formulasRepo from './repos/formulas'
 import * as referencesRepo from './repos/references'
 
 const figLog = log.scope('figures')
+/**
+ * @description 需要一起发布的裁剪目录类型。
+ */
+const FIGURE_KINDS = ['figure', 'table'] as const
+
+/**
+ * @description 工作进程生成、尚未发布的图表与参考文献记录。
+ */
+interface FigureRun {
+  figures: Extract<ExtractEvent, { type: 'figure' }>[]
+  references: Extract<ExtractEvent, { type: 'reference' }>[]
+}
 
 /**
  * @description 图表任务业务的依赖包（存储上下文 + 提取引擎 + 检测池 + 事件广播）。
@@ -82,103 +95,204 @@ function formulaJob(core: Core, row: ExtractTaskRow, directory: string): Record<
  * @description 正式裁剪目录（供 pbimg/图库读取，任务完成后才完整）。
  */
 function figureFinalDir(itemDir: string, kind: 'figure' | 'table', attachmentId: string): string {
-  return join(itemDir, kind === 'table'
-    ? '.table'
-    : '.figure', attachmentId)
+  return join(itemDir, `.${kind}`, attachmentId)
 }
 
 /**
  * @description 本次运行的临时裁剪目录：同附件并发/重跑互不覆盖，完成时整体换名到正式目录。
  */
-function figureTmpDir(itemDir: string, kind: 'figure' | 'table', row: ExtractTaskRow): string {
-  return join(
-    itemDir,
-    kind === 'table'
-      ? '.table'
-      : '.figure',
-    `${row.attachmentId ?? ''}.tmp-${row.id}`,
-  )
+function figureTmpDir(itemDir: string, kind: 'figure' | 'table', row: Pick<ExtractTaskRow, 'id' | 'attachmentId'>): string {
+  return figureFinalDir(itemDir, kind, `${row.attachmentId ?? ''}.tmp-${row.id}`)
 }
 
 /**
- * @description 完成：tmp → 正式目录替换。旧正式目录先整体让位为退场名，tmp 进位成功后删退场名；进位失败回滚让位——换名全程旧成果可恢复，无先删后建的受损窗口。
+ * @description 裁剪目录让位时使用的路径，每次任务认领有独立备份。
  */
-function commitFigureDirs(itemDir: string, row: ExtractTaskRow): void {
-  for (const kind of ['figure', 'table'] as const) {
+function figureRetiredDir(finalDir: string, taskId: string, attempt: number): string {
+  return `${finalDir}.retired-${taskId}-${attempt}`
+}
+
+/**
+ * @description 找出无法从正式目录读取的图表记录。
+ */
+function findUnavailableFigure(
+  itemDir: string,
+  attachmentId: string,
+  rows: ReturnType<typeof figuresRepo.listFiguresForAttachment>,
+) {
+  return rows.find(({ kind, file }) => (kind !== 'figure' && kind !== 'table')
+    || isUnsafePathPart(file)
+    || !statSync(join(figureFinalDir(itemDir, kind, attachmentId), file), { throwIfNoEntry: false })?.isFile())
+}
+
+/**
+ * @description 检查最近提交的图表记录、正式文件以及可能中断的目录替换。
+ */
+function inspectFigureOutput(core: Core, paperId: string, attachmentId: string) {
+  const { completed, unfinishedFigures } = tasksRepo.figureTasksByOutputFor(core.localHandle, attachmentId)
+  const figureTask = completed.get('figures')
+  const itemDir = resolveFolder(core, paperId)
+  const rows = figuresRepo.listFiguresForAttachment(core.handle, paperId, attachmentId)
+  const missing = findUnavailableFigure(itemDir, attachmentId, rows)
+  let error: string | undefined
+  if (missing) {
+    error = `图表图片不可用：${missing.file}`
+  }
+  else if (figureTask && (figureTask.resultCount === null
+    ? rows.length === 0
+    : figureTask.resultCount !== rows.length)) {
+    error = '已完成任务的图表记录不完整'
+  }
+  else if (figureTask && FIGURE_KINDS.some(kind => existsSync(figureTmpDir(itemDir, kind, figureTask)))) {
+    error = '已完成任务仍有未提交的图表目录'
+  }
+  else {
+    for (const task of unfinishedFigures) {
+      for (let attempt = task.attempts; attempt > 0; attempt--) {
+        if (FIGURE_KINDS.some(kind => existsSync(figureRetiredDir(figureFinalDir(itemDir, kind, attachmentId), task.id, attempt))))
+          return { completed, rows, error: '图表目录有未恢复的提交备份' }
+      }
+    }
+  }
+  return { completed, rows, error }
+}
+
+/**
+ * @description 读取已验证的导出图表记录；产物未就绪或文件不可用时抛错。
+ */
+export function readFiguresForMarkdown(core: Core, paperId: string, attachmentId: string) {
+  const { completed, rows, error } = inspectFigureOutput(core, paperId, attachmentId)
+  if (error)
+    throw new Error(error)
+  if (!completed.has('figures') || !completed.has('reference'))
+    throw new Error('图表或参考文献尚未提取完成')
+  return rows
+}
+
+/**
+ * @description 重试裁剪目录换名，最后一次失败交由提交方处理。
+ */
+function renameFigureDir(from: string, to: string): void {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      renameSync(from, to)
+      return
+    }
+    catch (error) {
+      if (attempt === 3)
+        throw error
+    }
+  }
+}
+
+/**
+ * @description 提交本次任务的产物，数据库事务失败时一并撤回目录替换。
+ * @remarks 退场目录按认领次数命名，避免重跑时删除中断提交留下的备份。
+ */
+function commitFigureResults(core: Core, row: ExtractTaskRow, run: FigureRun): void {
+  const { paperId, attachmentId } = row
+  if (!paperId || !attachmentId)
+    throw new Error('图表任务缺少来源附件')
+  const outputs = tasksRepo.parseTaskOutputs(row.outputs, row.kind)
+  const itemDir = resolveFolder(core, paperId)
+  const dirs = outputs.includes('figures')
+    ? FIGURE_KINDS.map((kind) => {
+        const finalDir = figureFinalDir(itemDir, kind, attachmentId)
+        return {
+          tmp: figureTmpDir(itemDir, kind, row),
+          finalDir,
+          retired: figureRetiredDir(finalDir, row.id, row.attempts),
+          backedUp: false,
+          published: false,
+        }
+      })
+    : []
+  for (const { tmp, retired } of dirs) {
+    if (!lstatSync(tmp, { throwIfNoEntry: false })?.isDirectory())
+      throw new Error(`图表临时目录不可用：${tmp}`)
+    if (lstatSync(retired, { throwIfNoEntry: false }))
+      throw new Error(`图表退场目录已存在：${retired}`)
+  }
+  for (const { kind, file } of run.figures) {
+    if ((kind !== 'figure' && kind !== 'table') || isUnsafePathPart(file))
+      throw new Error(`图表文件名无效：${file}`)
     const tmp = figureTmpDir(itemDir, kind, row)
-    if (!existsSync(tmp))
+    if (!statSync(join(tmp, file), { throwIfNoEntry: false })?.isFile()
+      || !statSync(join(tmp, `${file}.thumb.png`), { throwIfNoEntry: false })?.isFile()) {
+      throw new Error(`图表临时文件不完整：${file}`)
+    }
+  }
+
+  try {
+    core.handle.raw.transaction(() => {
+      if (dirs.length) {
+        figuresRepo.clearFiguresFor(core.handle, paperId, attachmentId)
+        for (const { page, kind, num, caption, file } of run.figures)
+          figuresRepo.insertFigure(core.handle, paperId, attachmentId, page, kind, num, caption, file)
+      }
+      if (outputs.includes('reference')) {
+        referencesRepo.clearReferencesFor(core.handle, attachmentId)
+        for (const { page, num, raw } of run.references)
+          referencesRepo.insertReference(core.handle, paperId, attachmentId, page, num, raw)
+      }
+      for (const dir of dirs) {
+        if (lstatSync(dir.finalDir, { throwIfNoEntry: false })) {
+          renameFigureDir(dir.finalDir, dir.retired)
+          dir.backedUp = true
+        }
+        renameFigureDir(dir.tmp, dir.finalDir)
+        dir.published = true
+      }
+    })()
+  }
+  catch (error) {
+    const rollbackErrors: string[] = []
+    for (const dir of dirs.reverse()) {
+      try {
+        if (dir.published)
+          renameFigureDir(dir.finalDir, dir.tmp)
+        if (dir.backedUp)
+          renameFigureDir(dir.retired, dir.finalDir)
+      }
+      catch (rollbackError) {
+        rollbackErrors.push(String(rollbackError))
+      }
+    }
+    if (rollbackErrors.length)
+      throw new Error(`图表提交失败：${String(error)}。目录回滚失败：${rollbackErrors.join('；')}`, { cause: error })
+    throw error
+  }
+  for (const { retired, backedUp } of dirs) {
+    if (!backedUp)
       continue
-    const finalDir = figureFinalDir(itemDir, kind, row.attachmentId ?? '')
-    const retired = `${finalDir}.retired-${row.id}`
-    let retiredOld = false
     try {
       rmSync(retired, { recursive: true, force: true })
-      if (existsSync(finalDir)) {
-        renameSync(finalDir, retired)
-        retiredOld = true
-      }
     }
-    catch (e) {
-      figLog.warn(
-        `旧图表目录让位失败（保持旧成果，本次成果留临时目录）: ${finalDir}: ${String((e as Error)?.message ?? e)}`,
-      )
-      continue
-    }
-    let ok = false
-    let lastErr: unknown = null
-    for (let i = 0; i < 3 && !ok; i++) {
-      try {
-        renameSync(tmp, finalDir)
-        ok = true
-      }
-      catch (e) {
-        lastErr = e
-      }
-    }
-    if (ok) {
-      if (retiredOld)
-        rmSync(retired, { recursive: true, force: true })
-    }
-    else {
-      if (retiredOld) {
-        try {
-          renameSync(retired, finalDir)
-        }
-        catch {
-          /* 回滚失败极罕见：旧成果留退场名下，重跑成功后随退场名清理兜底 */
-        }
-      }
-      figLog.warn(
-        `图表目录换名失败（已回滚旧成果）: ${finalDir}: ${String((lastErr as Error)?.message ?? lastErr)}`,
-      )
+    catch (error) {
+      figLog.warn(`清理图表退场目录失败：${retired}：${String(error)}`)
     }
   }
 }
 
 /**
- * @description 失败/取消：丢弃本次临时目录（旧正式目录在下次成功前保持可见）。
+ * @description 丢弃本次任务的暂存目录。
  */
 function discardFigureDirs(itemDir: string, row: ExtractTaskRow): void {
-  for (const kind of ['figure', 'table'] as const) {
-    rmSync(figureTmpDir(itemDir, kind, row), { recursive: true, force: true })
+  const errors: string[] = []
+  for (const kind of FIGURE_KINDS) {
+    try {
+      rmSync(figureTmpDir(itemDir, kind, row), { recursive: true, force: true })
+    }
+    catch (error) {
+      errors.push(String(error))
+    }
   }
+  if (errors.length)
+    throw new Error(errors.join('；'))
 }
 
 /**
- * @description 重跑清理：清记录与本次临时目录（不动正式目录，成功换名才替换）。
- */
-function clearForRun(core: Core, row: ExtractTaskRow): void {
-  if (!row.paperId || !row.attachmentId)
-    return
-  figuresRepo.clearFiguresFor(core.handle, row.paperId, row.attachmentId)
-  referencesRepo.clearReferencesFor(core.handle, row.attachmentId)
-  const itemDir = resolveFolder(core, row.paperId)
-  rmSync(figureTmpDir(itemDir, 'figure', row), { recursive: true, force: true })
-  rmSync(figureTmpDir(itemDir, 'table', row), { recursive: true, force: true })
-}
-
-/**
- * @description 引擎业务回调：figures 的载荷/页框供给/清理/事件落库/结算事件；检测类任务回值桥。
+ * @description 为任务引擎提供载荷、页框、产物提交、结算通知和检测结果回调。
  */
 export function createRunner(
   deps: Pick<FigureDeps, 'core' | 'detectPool' | 'emit' | 'taskWaiters' | 'markLibraryDirty'>,
@@ -186,8 +300,7 @@ export function createRunner(
   onTranslateDetect: (rowId: string, result: TranslateDetectResult) => void,
 ): RowRunner {
   const { core, detectPool, emit, taskWaiters, markLibraryDirty } = deps
-  // 本次运行逐事件落库的行 id（按任务行分组）：失败/取消结算时回滚，防死行指向已删临时 PNG
-  const runRows = new Map<string, { figures: string[], references: string[] }>()
+  const figureRuns = new WeakMap<ExtractTaskRow, FigureRun>()
   const formulaAtRows = new Map<string, string>()
   return {
     job(row, models) {
@@ -218,10 +331,8 @@ export function createRunner(
       )
     },
     onStart(row) {
-      if (row.kind === 'figures') {
-        clearForRun(core, row)
-        runRows.delete(row.id)
-      }
+      if (row.kind === 'figures')
+        discardFigureDirs(resolveFolder(core, row.paperId ?? ''), row)
       if (row.kind === 'formulas' && row.paperId && row.attachmentId) {
         if (reusesStoredFormulas(row.outputs)) {
           formulasRepo.clearFormulasWithoutRegion(core.handle, row.paperId, row.attachmentId)
@@ -292,24 +403,23 @@ export function createRunner(
           figures: ev.figures,
         })
       }
-      else if (ev.type === 'figure') {
-        const id = figuresRepo.insertFigure(core.handle, paperId, row.attachmentId ?? '', ev.page, ev.kind, ev.num, ev.caption, ev.file)
-        let rec = runRows.get(row.id)
-        if (!rec) {
-          rec = { figures: [], references: [] }
-          runRows.set(row.id, rec)
+      else if (ev.type === 'figure' || ev.type === 'reference') {
+        let run = figureRuns.get(row)
+        if (!run) {
+          run = { figures: [], references: [] }
+          figureRuns.set(row, run)
         }
-        rec.figures.push(id)
+        if (ev.type === 'figure')
+          run.figures.push(ev)
+        else
+          run.references.push(ev)
       }
-      else if (ev.type === 'reference') {
-        const id = referencesRepo.insertReference(core.handle, paperId, row.attachmentId ?? '', ev.page, ev.num, ev.raw)
-        let rec = runRows.get(row.id)
-        if (!rec) {
-          rec = { figures: [], references: [] }
-          runRows.set(row.id, rec)
-        }
-        rec.references.push(id)
-      }
+    },
+    commitFigures(row, result) {
+      const run = figureRuns.get(row) ?? { figures: [], references: [] }
+      if (run.figures.length !== result.count || run.references.length !== (result.references ?? 0))
+        throw new Error('图表或参考文献回报的记录数不完整')
+      commitFigureResults(core, row, run)
     },
     settled(row, result) {
       if (row.kind === 'pageLayout') {
@@ -385,34 +495,33 @@ export function createRunner(
       const paperId = row.paperId ?? ''
       const pdfName = basename(row.pdfPath)
       const r = result as ExtractResult
-      const itemDir = resolveFolder(core, paperId)
-      const collected = runRows.get(row.id)
-      runRows.delete(row.id)
-      if (r.type === 'done') {
-        commitFigureDirs(itemDir, row)
-        figLog.info(`extract done ${paperId} :: ${pdfName} figures=${r.count}`)
-        emit('figures-extracted', { paperId, pdfName, count: r.count })
-        markLibraryDirty(paperId
-          ? [paperId]
-          : undefined)
-      }
-      else {
-        // 失败/取消：临时目录将被丢弃，逐事件插入的行一并回滚（否则残留指向不存在 PNG 的死行）
-        if (collected) {
-          figuresRepo.deleteByIds(core.handle, collected.figures)
-          referencesRepo.deleteByIds(core.handle, collected.references)
+      figureRuns.delete(row)
+      try {
+        if (r.type === 'done') {
+          figLog.info(`extract done ${paperId} :: ${pdfName} figures=${r.count}`)
+          emit('figures-extracted', { paperId, pdfName, count: r.count })
+          markLibraryDirty(paperId
+            ? [paperId]
+            : undefined)
         }
-        discardFigureDirs(itemDir, row)
-        if (r.type === 'error') {
-          figLog.error(`extract FAILED ${paperId} :: ${pdfName} err=${r.message}`)
-          emit('figures-failed', { paperId, pdfName })
+        else {
+          try {
+            discardFigureDirs(resolveFolder(core, paperId), row)
+          }
+          catch (error) {
+            figLog.warn(`清理图表临时目录失败 ${paperId} :: ${pdfName}：${String(error)}`)
+          }
+          if (r.type === 'error') {
+            figLog.error(`extract FAILED ${paperId} :: ${pdfName} err=${r.message}`)
+            emit('figures-failed', { paperId, pdfName })
+          }
         }
+        if (!tasksRepo.hasActiveForPaper(core.localHandle, paperId))
+          emit('figures-idle', { paperId })
       }
-      // cancelled（附件删除/取代）：不写状态不发完成/失败事件，仅收尾进度态
-      if (!tasksRepo.hasActiveForPaper(core.localHandle, paperId)) {
-        emit('figures-idle', { paperId })
+      finally {
+        resolveTaskWaiters(taskWaiters, row.id, r)
       }
-      resolveTaskWaiters(taskWaiters, row.id, r)
     },
   }
 }
@@ -464,9 +573,9 @@ function enqueuePaperAttachments(
     if (tasksRepo.hasActiveDocTask(local, attachmentId))
       continue
     const covered = force
-      ? new Set<string>()
-      : tasksRepo.doneOutputsFor(local, attachmentId)
-    const missing = desiredOutputs.filter(o => !covered.has(o))
+      ? null
+      : tasksRepo.figureTasksByOutputFor(local, attachmentId).completed
+    const missing = desiredOutputs.filter(o => !covered?.has(o))
     if (!missing.length)
       continue
     const pdfPath = attachmentPath(core, paperId, att.fileName)
@@ -571,18 +680,22 @@ export function repair(deps: FigureDeps): number {
       continue
     // 缺任务行但已有图表结果（任务行被单独清理的残局）：补 done 行免重提取；
     // 只声明图表已覆盖，参考文献仍按实际结果在下一轮补提
-    if (!e.hasTaskRow && figuresRepo.hasFiguresFor(handle, attachmentId)) {
+    if (!e.hasTaskRow) {
       let pdfPath: string
+      let reusable = false
       try {
         pdfPath = attachmentPath(deps.core, e.paperId, e.fileName)
+        const rows = figuresRepo.listFiguresForAttachment(handle, e.paperId, attachmentId)
+        reusable = rows.length > 0
+          && !findUnavailableFigure(resolveFolder(deps.core, e.paperId), attachmentId, rows)
       }
       catch (error) {
-        figLog.warn(`启动修复跳过非法附件路径 ${attachmentId}: ${error instanceof Error
+        figLog.warn(`启动修复无法检查附件 ${attachmentId}: ${error instanceof Error
           ? error.message
           : String(error)}`)
         continue
       }
-      if (existsSync(pdfPath)) {
+      if (reusable && existsSync(pdfPath)) {
         if (
           tasksRepo.insertTask(deps.core.localHandle, {
             kind: 'figures',
@@ -720,14 +833,21 @@ export async function ensureAttachmentResults(
   if (!existsSync(pdfPath))
     throw new Error(`PDF 文件不存在：${attachment.file_name}`)
   const desired = ['figures', 'reference']
+  let completedTaskId: string | undefined
   while (true) {
-    const covered = tasksRepo.doneOutputsFor(deps.core.localHandle, attachmentId)
-    const missing = desired.filter(output => !covered.has(output))
-    if (!missing.length)
+    const { completed, error } = inspectFigureOutput(deps.core, paperId, attachmentId)
+    if (error) {
+      if (completedTaskId && completed.get('figures')?.id === completedTaskId)
+        throw new Error(error)
+      figLog.warn(`图表产物不完整，重新提取 ${paperId} :: ${attachmentId}：${error}`)
+      completed.delete('figures')
+    }
+    const missing = desired.filter(output => !completed.has(output))
+    let task = tasksRepo.findActiveFigures(deps.core.localHandle, paperId, attachmentId)
+    if (!missing.length && !task)
       return
     requireModels(deps.core, 'layout')
 
-    let task = tasksRepo.findActiveFigures(deps.core.localHandle, paperId, attachmentId)
     if (!task) {
       const taskId = tasksRepo.insertTask(deps.core.localHandle, {
         kind: 'figures',
@@ -746,14 +866,15 @@ export async function ensureAttachmentResults(
     if (!task)
       throw new Error('无法创建图表提取任务')
 
-    const wait = waitForTask(deps, task.id)
     tasksRepo.setPriority(deps.core.localHandle, task.id, 50)
+    const wait = waitForTask(deps, task.id)
     deps.extractor.notify()
     const result = await wait
     if (result.type === 'error')
       throw new Error(result.message || '图表提取失败')
     if (result.type === 'cancelled')
       throw new Error('图表提取已取消')
+    completedTaskId = task.id
   }
 }
 

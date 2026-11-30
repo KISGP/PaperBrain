@@ -4,6 +4,7 @@ export {
   ensureAttachmentResults,
   type FigureDeps,
   onAttachmentsChanged,
+  readFiguresForMarkdown,
   removeSourceDir,
 } from './figures'
 export { ensureAttachmentFormulas } from './formulas'
@@ -20,7 +21,6 @@ export { rewritePdfPathPrefix } from './repos/extractTasks'
  * @description 把提取任务中指定附件的绝对 PDF 路径改写到新位置。
  */
 export { rewritePdfPath } from './repos/extractTasks'
-export { listFiguresForAttachment } from './repos/figures'
 export { listFormulasForAttachment } from './repos/formulas'
 export { get as getLayoutBox } from './repos/layoutCache'
 export { listReferencesForAttachment } from './repos/references'

@@ -479,7 +479,9 @@ export function parseTaskOutputs(outputs: string | null | undefined, kind: strin
     try {
       const a = JSON.parse(outputs) as unknown
       if (Array.isArray(a)) {
-        return a.filter((x): x is string => x === 'figures' || x === 'reference')
+        const parsed = a.filter((x): x is 'figures' | 'reference' => x === 'figures' || x === 'reference')
+        if (parsed.length)
+          return parsed
       }
     }
     catch {
@@ -492,19 +494,39 @@ export function parseTaskOutputs(outputs: string | null | undefined, kind: strin
 }
 
 /**
- * @description 某附件已完成任务覆盖的产物集合（历史行 outputs=NULL 视同 figures）。
+ * @description 返回附件各产物最近的完成记录，以及此后可能中断提交的图表任务。
  */
-export function doneOutputsFor(handle: DbHandle, attachmentId: string): Set<string> {
+export function figureTasksByOutputFor(handle: DbHandle, attachmentId: string) {
   const rows = handle.db
-    .select({ outputs: extractTasks.outputs, kind: extractTasks.kind })
+    .select({
+      id: extractTasks.id,
+      attachmentId: extractTasks.attachmentId,
+      attempts: extractTasks.attempts,
+      resultCount: extractTasks.resultCount,
+      outputs: extractTasks.outputs,
+      state: extractTasks.state,
+    })
     .from(extractTasks)
-    .where(and(eq(extractTasks.attachmentId, attachmentId), eq(extractTasks.state, 'done')))
+    .where(and(eq(extractTasks.attachmentId, attachmentId), eq(extractTasks.kind, 'figures')))
+    .orderBy(desc(extractTasks.seq))
     .all()
-  const out = new Set<string>()
-  for (const r of rows) {
-    for (const o of parseTaskOutputs(r.outputs, r.kind)) out.add(o)
+  const completed = new Map<string, typeof rows[number]>()
+  const unfinishedFigures: typeof rows = []
+  for (const row of rows) {
+    const outputs = parseTaskOutputs(row.outputs, 'figures')
+    if (row.state === 'done') {
+      for (const output of outputs) {
+        if (!completed.has(output))
+          completed.set(output, row)
+      }
+      if (completed.size === 2)
+        break
+    }
+    else if (row.attempts && !completed.has('figures') && outputs.includes('figures')) {
+      unfinishedFigures.push(row)
+    }
   }
-  return out
+  return { completed, unfinishedFigures }
 }
 
 /**

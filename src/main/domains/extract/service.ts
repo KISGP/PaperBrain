@@ -167,8 +167,7 @@ interface Slot {
 type Msg = Record<string, unknown>
 
 /**
- * @description 引擎注入的业务回调：载荷构造、重跑清理、事件转发、页框供给、终态结算
- *  （figures 落库/摘要与翻译检测回值）。
+ * @description 提取引擎的任务载荷、事件、页框、成果提交和结算回调。
  */
 export interface RowRunner {
   job: (row: ExtractTaskRow, models: ExtractModelPaths) => Record<string, unknown>
@@ -176,6 +175,8 @@ export interface RowRunner {
   onEvent?: (row: ExtractTaskRow, ev: ExtractEvent) => void
   /** 业务任务的页框供给：缓存命中直回，缺页经检测池推理（页级重试耗尽后 reject → 任务失败） */
   boxFor: (row: ExtractTaskRow, page: number, models: ExtractModelPaths, signal: AbortSignal) => Promise<LayoutBox[]>
+  // 图表提交抛错时，引擎将工作进程的成功回报转换为任务失败。
+  commitFigures: (row: ExtractTaskRow, result: Extract<ExtractResult, { type: 'done' }>) => void
   settled: (row: ExtractTaskRow, result: ExtractResult | PageLayoutResult | TranslateDetectResult) => void
 }
 
@@ -616,9 +617,14 @@ export class ExtractorService {
       p.onStart?.()
     }
     catch (e) {
-      engLog.error(`onStart 失败 ${p.label}: ${e instanceof Error
+      const message = e instanceof Error
         ? e.message
-        : String(e)}`)
+        : String(e)
+      engLog.error(`onStart 失败 ${p.label}: ${message}`)
+      if (kind === 'figures') {
+        this.settle(p, errorValue(p, `准备图表临时目录失败：${message}`))
+        return
+      }
     }
     let child: UtilityProcess
     try {
@@ -744,6 +750,10 @@ export class ExtractorService {
         this.finishCancel(p)
         return
       }
+      if (p.kind === 'figures' && p.cancelling && (msg.type === 'done' || msg.type === 'error')) {
+        this.finishCancel(p)
+        return
+      }
       if (p.kind === 'pageLayout') {
         if (msg.type === 'result') {
           const abstract = String(msg.abstract ?? '').trim()
@@ -793,7 +803,7 @@ export class ExtractorService {
         })
       }
       else {
-        // 事件落库含真外键写（figures/paper_refs）：删除论文等并发下 FK 抛错不能击穿消息循环
+        // 事件处理可能执行公式落库或广播，单次异常由消息循环记录。
         try {
           this.runner.onEvent?.(p.row, msg as unknown as ExtractEvent)
         }
@@ -820,7 +830,7 @@ export class ExtractorService {
   }
 
   /**
-   * @description 结算任务（幂等）：行终态落库（done 记图表数 / failed 记错误 / cancelled 关行）→ runner.settled 业务结算（figures 落库事件 / 摘要与翻译检测回值）→ 释放槽位并继续派发。
+   * @description 提交图表产物后写入任务终态，再通知业务层并继续派发。
    */
   private settle(p: Running, result: ExtractResult | PageLayoutResult | TranslateDetectResult): void {
     if (p.settled)
@@ -851,11 +861,42 @@ export class ExtractorService {
       }
     }
     p.entry = null
-    if ('type' in result && result.type === 'done') {
-      tasksRepo.settleTask(this.localHandle, p.rowId, 'done', { resultCount: result.count })
+    if (p.kind === 'figures' && 'type' in result && result.type === 'done') {
+      try {
+        this.runner.commitFigures(p.row, result)
+      }
+      catch (error) {
+        result = errorValue(p, `图表产物提交失败：${error instanceof Error
+          ? error.message
+          : String(error)}`)
+      }
     }
-    else if ('type' in result && result.type === 'error') {
-      tasksRepo.settleTask(this.localHandle, p.rowId, 'failed', { lastError: result.message })
+    if ('type' in result && (result.type === 'done' || result.type === 'error')) {
+      try {
+        if (result.type === 'done')
+          tasksRepo.settleTask(this.localHandle, p.rowId, 'done', { resultCount: result.count })
+        else
+          tasksRepo.settleTask(this.localHandle, p.rowId, 'failed', { lastError: result.message })
+      }
+      catch (error) {
+        if (p.kind !== 'figures')
+          throw error
+        const message = `图表任务状态写入失败：${error instanceof Error
+          ? error.message
+          : String(error)}`
+        if (result.type === 'error') {
+          engLog.error(`${p.label}: ${message}`)
+        }
+        else {
+          result = { type: 'error', message }
+          try {
+            tasksRepo.settleTask(this.localHandle, p.rowId, 'failed', { lastError: message })
+          }
+          catch (settleError) {
+            engLog.error(`写入图表任务失败状态出错 ${p.label}: ${String(settleError)}`)
+          }
+        }
+      }
     }
     else if ('pages' in result) {
       // translateDetect 终态：带 error = 跑失败（记真因）；无 error 的 pages null 由编排层整篇报错
@@ -881,12 +922,10 @@ export class ExtractorService {
       this.runner.settled(p.row, result)
     }
     catch (e) {
-      // 业务结算失败不回传引擎状态：行已终态、槽位已释放，派发照常推进；
-      // done 行此时可能与实际产物不一致（tmp 未换名/落库事件未发尽），改记 failed 留真因防假成功
       engLog.error(`结算回调失败 ${p.label}: ${e instanceof Error
         ? e.message
         : String(e)}`)
-      if ('type' in result && result.type === 'done') {
+      if (p.kind !== 'figures' && 'type' in result && result.type === 'done') {
         try {
           tasksRepo.settleTask(this.localHandle, p.rowId, 'failed', {
             lastError: `业务结算失败: ${e instanceof Error

@@ -1,11 +1,11 @@
 import type { DbHandle } from '../../../infra/db/client'
 // 引用条目域（paper_refs，附件关联 attachment_id）：正文引用点气泡回查条目原文。
-import { and, asc, eq, inArray, like } from 'drizzle-orm'
+import { and, asc, eq, like } from 'drizzle-orm'
 import { newId, nowTs } from '../../../infra/db/client'
 import { paperRefs } from '../../../infra/db/drizzle'
 
 /**
- * @description 清某附件的全部引用条目（任务重跑前）。
+ * @description 清除指定附件的引用条目，供提交事务替换结果。
  */
 export function clearReferencesFor(handle: DbHandle, attachmentId: string): void {
   handle.db.delete(paperRefs).where(eq(paperRefs.attachmentId, attachmentId)).run()
@@ -13,7 +13,6 @@ export function clearReferencesFor(handle: DbHandle, attachmentId: string): void
 
 /**
  * @description 写入一条引用条目原文。
- * @returns 新行 id（失败/取消结算回滚本次运行行用）。
  */
 export function insertReference(
   handle: DbHandle,
@@ -22,12 +21,11 @@ export function insertReference(
   page: number,
   num: string,
   raw: string,
-): string {
-  const id = newId()
+): void {
   handle.db
     .insert(paperRefs)
     .values({
-      id,
+      id: newId(),
       attachmentId,
       paperId,
       num,
@@ -36,16 +34,6 @@ export function insertReference(
       createdAt: nowTs(),
     })
     .run()
-  return id
-}
-
-/**
- * @description 按 id 删除引用条目（失败/取消结算回滚本次运行插入的行）。
- */
-export function deleteByIds(handle: DbHandle, ids: string[]): void {
-  if (!ids.length)
-    return
-  handle.db.delete(paperRefs).where(inArray(paperRefs.id, ids)).run()
 }
 
 /**
