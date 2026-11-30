@@ -112,6 +112,30 @@ npm run lint        # ESLint，antfu 预设 + 类型感知档（提交前必过�
 
 - 批量文本替换必须把脚本落盘执行（临时 Node 脚本，用后删除），禁止 shell 内联多行正则；执行后检索残留特征并运行 typecheck。
 
+### 提交规范
+
+- 标题格式为 `<type>: <summary>`。类型用小写，摘要用简短英文，以动词原形开头，直接说明主要改动，末尾省略句号。
+- 默认只写标题。需要交代原因、兼容影响或回滚注意事项时，空一行补充英文正文。
+- 按提交的主要目的选一个类型。随功能或修复一起更新的文档和测试，沿用主改动的类型。
+
+| 类型 | 用途 |
+| --- | --- |
+| `feat` | 新增或扩展用户可用的能力 |
+| `fix` | 修复错误行为或回归 |
+| `docs` | 仅修改文档或仓库规范 |
+| `refactor` | 调整代码结构，保持对外行为 |
+| `perf` | 改善运行性能 |
+| `test` | 仅新增或调整测试 |
+| `build` | 调整构建、打包或依赖配置 |
+| `ci` | 调整 CI 工作流 |
+| `chore` | 其他仓库维护，例如更新发布版本号 |
+
+示例：
+
+- `feat: add plain text fallback in the LaTeX editor`
+- `fix: show port binding errors and limit retries`
+- `docs: define commit message guidelines`
+
 ### 会话纪律
 
 生成最终产物及其包装（标题、文件名、正文、注释、标签、commit、PR、交付说明）时，只描述最终采用的状态，假设读者没看过本次会话。
