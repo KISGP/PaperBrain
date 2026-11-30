@@ -41,7 +41,7 @@ const METADATA_KINDS = [
   'reference',
   'outline',
 ]
-/** 连续扫描失败达到该次数后停止自动触发，仅 refresh(force) 手动重置。 */
+/** 连续扫描失败达到该次数后停止自动触发，手动刷新成功后恢复。 */
 const FAIL_STREAK_MAX = 2
 /** 页内 References/Bibliography 标题（命中即其后文本不入正文索引）。 */
 const REFS_HEADING = /(?:^|\n)[ \t]*(?:references|bibliography|参考文献)[ \t]*(?=\n|$)/i
@@ -212,7 +212,6 @@ export class LibrarySearch {
   private ready = false
   private suggest: TypoSuggest | undefined
   private scanRunning = false
-  private scanAgain = false
   private scanFinished = false
   private failStreak = 0
   private blocked = false
@@ -243,9 +242,9 @@ export class LibrarySearch {
   ) {}
 
   /**
-   * @description 登记文库变更：指定论文走增量脏集，无参为全库重扫；登记后立即后台重扫。
+   * @description 登记文库变更：指定论文走增量脏集，无参为全库重扫。
    * @param paperIds 受影响论文 id；缺省视为全库变更。
-   * @remarks worker 未完成过全量扫描时增量登记无意义，全量扫描会整体覆盖。
+   * @remarks 扫描期间的变更合并到下一轮；连续失败被阻断时只登记变更。
    */
   markDirty(paperIds?: string[]): void {
     if (paperIds == null) {
@@ -257,7 +256,8 @@ export class LibrarySearch {
           this.dirtyIds.add(id)
       }
     }
-    this.kickScan()
+    if (!this.blocked)
+      this.kickScan()
   }
 
   /**
@@ -424,20 +424,19 @@ export class LibrarySearch {
   }
 
   /**
-   * @description 是否需要（重新）扫描：从未完成过，或扫描后文库又发生了变更。
+   * @description 是否还有尚未纳入扫描的文库变更。
    */
-  private get scanPending(): boolean {
-    return !this.scanFinished || this.dirtyAll || this.dirtyIds.size > 0
+  private get hasDirtyChanges(): boolean {
+    return this.dirtyAll || this.dirtyIds.size > 0
   }
 
   /**
-   * @description 启动一次索引刷新；正在运行时合并为后续一轮。
+   * @description 启动一次索引刷新，并在结束后处理期间累积的变更。
    */
   private kickScan(): void {
-    if (this.scanRunning || !this.scanPending)
+    if (this.scanRunning || (this.scanFinished && !this.hasDirtyChanges))
       return
     this.scanRunning = true
-    this.scanFinished = false
     this.progress = {
       indexing: true,
       total: 0,
@@ -450,6 +449,7 @@ export class LibrarySearch {
         const message = error instanceof Error
           ? error.message
           : String(error)
+        this.scanFinished = false
         this.failStreak += 1
         if (this.failStreak >= FAIL_STREAK_MAX)
           this.blocked = true
@@ -459,15 +459,13 @@ export class LibrarySearch {
       })
       .finally(() => {
         this.scanRunning = false
-        if (this.scanAgain) {
-          this.scanAgain = false
+        if (!this.blocked && this.hasDirtyChanges)
           this.kickScan()
-        }
       })
   }
 
   /**
-   * @description 按脏标记分流：全库变更或首次建索引走全量扫描，否则只重建脏集论文。
+   * @description 首次建索引、全库变更或上一轮扫描异常退出时全量扫描，否则只重建脏集论文。
    */
   private async runScan(): Promise<void> {
     const full = !this.scanFinished || this.dirtyAll
@@ -567,7 +565,7 @@ export class LibrarySearch {
   }
 
   /**
-   * @description 增量扫描：只重建脏集内论文的元数据与附件文本；已删除的论文清行。
+   * @description 增量扫描：刷新脏集内论文的元数据与附件文本，并清理失效索引。
    * @param ids 受影响论文 id。
    */
   private async runIncrementalScan(ids: string[]): Promise<void> {
@@ -592,10 +590,18 @@ export class LibrarySearch {
        ORDER BY a.item_id, a.file_name`,
     ).all(...ids) as AttachmentRow[]
     const supportedAttachments = attachments.filter(row => INDEXED_EXTS.has(row.ext.toLowerCase()))
+    const attachmentIds = new Set(supportedAttachments.map(row => row.id))
     const foundIds = new Set(papers.map(paper => paper.id))
     for (const id of ids) {
       if (!foundIds.has(id))
         this.deletePaperIndex(id)
+    }
+    const knownFiles = this.localDb.prepare<string[], { attachment_id: string }>(
+      `SELECT attachment_id FROM library_search_files WHERE paper_id IN (${placeholders})`,
+    ).all(...ids)
+    for (const row of knownFiles) {
+      if (!attachmentIds.has(row.attachment_id))
+        this.deleteAttachmentIndex(row.attachment_id)
     }
     this.progress = {
       indexing: true,
