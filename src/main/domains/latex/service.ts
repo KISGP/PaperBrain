@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto'
 import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { TextDecoder } from 'node:util'
 import { inflateRawSync } from 'node:zlib'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { sanitizeId } from '@shared/lib/sanitize'
@@ -177,9 +178,9 @@ function workspaceFile(root: string, fileName: string): string {
 }
 
 /**
- * @description 检查扩展名是否允许在源码编辑器中保存。
+ * @description 判断文件是否命中内建源码与文本扩展名集合。
  * @param fileName 工作区相对文件路径。
- * @returns 可编辑文本源码时为真。
+ * @returns 命中集合时为真。
  */
 function isSourceFile(fileName: string): boolean {
   return SOURCE_EXTENSIONS.has(extname(fileName).slice(1).toLowerCase())
@@ -663,7 +664,7 @@ export function listWorkspaceFiles(core: Core, paperId: string, workspaceRoot: s
           path,
           name: child.name,
           directory: false,
-          editable: isSourceFile(path),
+          editable: isSourceFile(path) || !getLatexWorkspacePreviewInfo(path),
         })
       }
     }
@@ -1553,17 +1554,30 @@ export async function deleteUnregisteredWorkspaceFile(
 }
 
 /**
- * @description 读取工作区中的文本源码。
+ * @description 读取工作区中的文本文件。
  * @param core 存储上下文。
  * @param paperId 条目 id。
  * @param workspaceRoot 工作区相对附件目录的路径。
- * @param fileName 工作区内的源码相对路径。
+ * @param fileName 工作区内的文本相对路径。
  * @returns UTF-8 文件内容。
  */
 export async function readSource(core: Core, paperId: string, workspaceRoot: string, fileName: string): Promise<string> {
-  if (!isSourceFile(fileName))
-    throw new Error('该文件类型不支持源码编辑')
-  return readFile(workspaceFile(workspaceDirectory(core, paperId, workspaceRoot), fileName), 'utf8')
+  if (!isSourceFile(fileName) && getLatexWorkspacePreviewInfo(fileName))
+    throw new Error('该文件类型使用资源预览打开')
+  const bytes = await readFile(workspaceFile(workspaceDirectory(core, paperId, workspaceRoot), fileName))
+  if (isSourceFile(fileName))
+    return bytes.toString('utf8')
+
+  let content: string
+  try {
+    content = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  }
+  catch {
+    throw new Error('该文件不是有效的 UTF-8 文本，无法以纯文本打开')
+  }
+  if (content.includes('\0'))
+    throw new Error('该文件包含空字符，无法以纯文本打开')
+  return content
 }
 
 /**
@@ -1588,11 +1602,11 @@ export async function readWorkspaceAsset(
 }
 
 /**
- * @description 将源码安全写回当前附件文件。
+ * @description 将文本安全写回当前附件文件。
  * @param core 存储上下文。
  * @param paperId 条目 id。
  * @param workspaceRoot 工作区相对附件目录的路径。
- * @param fileName 工作区内的源码相对路径。
+ * @param fileName 工作区内的文本相对路径。
  * @param content 编辑器中的完整文本。
  * @returns 是否保存成功。
  */
@@ -1603,8 +1617,10 @@ export async function saveSource(
   fileName: string,
   content: string,
 ): Promise<{ ok: boolean }> {
-  if (!isSourceFile(fileName))
-    throw new Error('该文件类型不支持源码编辑')
+  if (!isSourceFile(fileName) && getLatexWorkspacePreviewInfo(fileName))
+    throw new Error('该文件类型使用资源预览打开')
+  if (content.includes('\0'))
+    throw new Error('文本内容不能包含空字符')
   const target = workspaceFile(workspaceDirectory(core, paperId, workspaceRoot), fileName)
   const temp = join(dirname(target), `.${basename(target)}.${Date.now()}.tmp`)
   try {

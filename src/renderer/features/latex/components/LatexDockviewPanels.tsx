@@ -21,7 +21,7 @@ import LatexPdfPreview from './LatexPdfPreview'
 import LatexWorkspaceAssetPreview from './LatexWorkspaceAssetPreview'
 
 /**
- * @description 单个 LaTeX 源码文件在工作区中的编辑状态。
+ * @description 单个工作区文本文件的编辑状态。
  */
 export interface LatexDocumentState {
   content: string
@@ -235,7 +235,7 @@ export function LatexSourcePanel({ fileName }: { fileName: string }) {
     [context.onChange, fileName],
   )
   if (!document || document.loading) {
-    return <div className="latex-workspace-message">正在读取源码…</div>
+    return <div className="latex-workspace-message">正在读取文本…</div>
   }
   if (document.error) {
     return (

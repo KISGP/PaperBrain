@@ -911,7 +911,7 @@ export default function LatexWorkspace({
           addFileTab(fileName)
           if (selectionSequence === tabSelectionSequenceRef.current)
             activateOpenFile(fileName)
-          toast.error(`读取源码失败：${documentState.error}`)
+          toast.error(`读取文本失败：${documentState.error}`)
           return
         }
       }

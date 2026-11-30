@@ -22,6 +22,7 @@ const LATEX_EDITOR_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions =
   wordWrap: 'on',
   padding: { top: 12, bottom: 12 },
 }
+const LATEX_LANGUAGE_EXTENSIONS = ['.tex', '.bib', '.sty', '.cls', '.bst'] as const
 
 /**
  * @description 释放指定 LaTeX 文件保留的 Monaco 文本模型。
@@ -36,7 +37,7 @@ function configureLatexLanguage(instance: typeof monaco): void {
     return
   instance.languages.register({
     id: 'latex',
-    extensions: ['.tex', '.bib', '.sty', '.cls', '.bst'],
+    extensions: [...LATEX_LANGUAGE_EXTENSIONS],
   })
   instance.languages.setMonarchTokensProvider('latex', {
     defaultToken: '',
@@ -81,6 +82,9 @@ function LatexEditor({
   const handleChange = useCallback((next: string | undefined) => {
     onChange(next ?? '')
   }, [onChange])
+  const language = LATEX_LANGUAGE_EXTENSIONS.some(extension => fileName.toLowerCase().endsWith(extension))
+    ? 'latex'
+    : 'plaintext'
 
   useEffect(() => {
     const observer = new MutationObserver(() => {
@@ -140,7 +144,7 @@ function LatexEditor({
     <Editor
       height="100%"
       path={fileName}
-      language="latex"
+      language={language}
       theme={theme}
       value={value}
       beforeMount={configureLatexLanguage}

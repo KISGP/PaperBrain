@@ -672,10 +672,10 @@ export interface Api extends ZoteroApi {
     entryPath: string,
   ) => Promise<{ ok: true } | { error: string }>
   /**
-   * @description 读取 LaTeX 工作区中的源码。
+   * @description 读取 LaTeX 工作区中的文本文件。
    * @param paperId 论文条目 id。
    * @param workspaceRoot 附件目录中的工作区相对路径。
-   * @param fileName 工作区内的源码相对路径。
+   * @param fileName 工作区内的文本相对路径。
    * @returns UTF-8 文本内容。
    */
   latexSourceRead: (
@@ -696,10 +696,10 @@ export interface Api extends ZoteroApi {
     fileName: string,
   ) => Promise<ArrayBuffer>
   /**
-   * @description 保存 LaTeX 工作区中的源码。
+   * @description 保存 LaTeX 工作区中的文本文件。
    * @param paperId 论文条目 id。
    * @param workspaceRoot 附件目录中的工作区相对路径。
-   * @param fileName 工作区内的源码相对路径。
+   * @param fileName 工作区内的文本相对路径。
    * @param content 完整 UTF-8 文本内容。
    * @returns 保存结果。
    */
