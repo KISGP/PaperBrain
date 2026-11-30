@@ -1191,7 +1191,7 @@ async function deleteFolderEntry(
 }
 
 /**
- * @description 删除附件文件，清理附件行与本机提取数据。
+ * @description 删除附件文件，清理附件行与本机提取数据，并广播文库变更。
  * @param deps 附件业务依赖。
  * @param id 论文 id。
  * @param name 附件相对路径。
@@ -1212,6 +1212,8 @@ export async function deleteAttachment(
     deps.trans.cancel(attachmentId)
   const result = await deleteFileEntry(deps.core, id, name, permanent)
   const ok = !result || !('error' in result)
+  if (ok && !wasMain)
+    deps.emit('attachments-changed', { paperId: id })
   if (ok && attachmentId) {
     // 本机表随删（extract_tasks/layout_page_cache 跨库无 FK 级联）
     deps.extractor.purgeAttachmentData(attachmentId)

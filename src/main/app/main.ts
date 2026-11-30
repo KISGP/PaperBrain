@@ -25,7 +25,7 @@ import {
   syncWindowBackgrounds,
 } from '../windows/theme'
 import { initBackend } from './backend'
-import { broadcast, installEventChannel } from './events'
+import { broadcast, broadcastBackendEvent, installEventChannel } from './events'
 import { invokeRoute } from './ipc'
 import { installPbimgProtocol } from './protocol'
 import {
@@ -116,7 +116,7 @@ function startApplication(storage: WelcomeStorage): boolean {
           if (docKey && chatWindow.deliverAgentEvent(docKey, event, payload))
             return
         }
-        broadcast('event', { event, payload })
+        broadcastBackendEvent(event, payload)
       },
       {
         showFontPicker: () =>

@@ -21,19 +21,25 @@ export function setLibraryDirtyHook(fn: ((paperIds?: string[]) => void) | null):
 }
 
 /**
- * @description 向全部窗口广播；阅读标签是 WebContentsView（不在 BrowserWindow 列表），单独遍历。
+ * @description 广播主进程业务事件，并将文库变更交给本地全文索引处理。
  */
-export function broadcast(channel: string, payload: unknown, only?: BrowserWindow): void {
-  // 库变更事件单点置脏：本地全文索引据此判定重扫时机。
-  if (channel === 'server-changed') {
+export function broadcastBackendEvent(event: string, payload: unknown): void {
+  if (event === 'server-changed') {
     libraryDirtyHook?.()
   }
-  else if (channel === 'attachments-changed') {
+  else if (event === 'attachments-changed') {
     const id = (payload as { paperId?: unknown } | null)?.paperId
     libraryDirtyHook?.(typeof id === 'string' && id
       ? [id]
       : undefined)
   }
+  broadcast('event', { event, payload })
+}
+
+/**
+ * @description 向全部窗口广播；阅读标签是 WebContentsView（不在 BrowserWindow 列表），单独遍历。
+ */
+export function broadcast(channel: string, payload: unknown, only?: BrowserWindow): void {
   const targets = only
     ? [only]
     : BrowserWindow.getAllWindows()

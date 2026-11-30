@@ -173,16 +173,18 @@ export const commands: Record<string, Cmd> = {
     const paperId = String(a.paperId ?? '')
     const workspaceRoot = String(a.workspaceRoot ?? '')
     const info = latex.getWorkspaceEntryInfo(d.core, paperId, workspaceRoot, String(a.entryPath ?? ''))
-    const result = info.directory
-      ? await attachments.deleteAttachmentFolder(d.attachmentDeps, paperId, info.fileName, true, workspaceRoot)
-      : attachments.getAttachmentByItem(d.core.handle, paperId, info.fileName)
-        ? await attachments.deleteAttachment(d.attachmentDeps, paperId, info.fileName, true)
-        : await latex.deleteUnregisteredWorkspaceFile(d.core, paperId, workspaceRoot, info.path).then(() => ({ ok: true }))
-    if (hasCommandError(result))
+    if (info.directory)
+      return attachments.deleteAttachmentFolder(d.attachmentDeps, paperId, info.fileName, true, workspaceRoot)
+    const attachment = attachments.getAttachmentByItem(d.core.handle, paperId, info.fileName)
+    if (attachment) {
+      const result = await attachments.deleteAttachment(d.attachmentDeps, paperId, info.fileName, true)
+      if (attachment.isMain && !hasCommandError(result))
+        d.emit('attachments-changed', { paperId })
       return result
-    if (!info.directory)
-      d.emit('attachments-changed', { paperId })
-    return result
+    }
+    await latex.deleteUnregisteredWorkspaceFile(d.core, paperId, workspaceRoot, info.path)
+    d.emit('attachments-changed', { paperId })
+    return { ok: true }
   },
   latex_source_read: (d, a) =>
     latex.readSource(d.core, String(a.paperId ?? ''), String(a.workspaceRoot ?? ''), String(a.fileName ?? '')),
