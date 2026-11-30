@@ -389,11 +389,11 @@ export interface LatexEngineStatus {
  * @description LaTeX 编译结果。
  */
 export interface LatexCompileResult {
-  /** 是否编译成功。 */
+  /** 是否生成了未报告编译错误的 PDF。 */
   ok: boolean
   /** 引擎或引擎/宏包目录尚未配置完整，需要用户到设置页完成 LaTeX 环境配置。 */
   needsSetup?: boolean
-  /** 编译后 PDF 在预览目录中的文件名。 */
+  /** 引擎以零退出码生成的预览 PDF 文件名，可与编译错误同时返回。 */
   pdfName?: string
   /** 编译输出或失败原因。 */
   log?: string

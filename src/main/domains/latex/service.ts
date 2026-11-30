@@ -12,9 +12,10 @@ import type { Core, Emitter } from '../../infra/core'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
+import { createInterface } from 'node:readline'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { TextDecoder } from 'node:util'
+import { stripVTControlCharacters, TextDecoder } from 'node:util'
 import { inflateRawSync } from 'node:zlib'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { sanitizeId } from '@shared/lib/sanitize'
@@ -1643,7 +1644,7 @@ export async function saveSource(
  * @param entryFile 工作区内的 `.tex` 编译入口。
  * @param skipImages 是否在编译副本中跳过普通图片。
  * @param emit 主进程事件发射器。
- * @returns 编译状态、PDF 文件名与有限长度编译日志；引擎或目录未配置时返回 `needsSetup` 且不启动编译。
+ * @returns 编译状态与有限长度日志；引擎以零退出码生成 PDF 时返回文件名，引擎或目录未配置时返回 `needsSetup`。
  * @remarks 子进程使用 `--untrusted` 禁止文档启用 shell-escape；错误继续策略由全局设置控制。
  */
 export async function compile(
@@ -1717,7 +1718,7 @@ export async function compile(
     if (continueOnError)
       args.push('-Z', 'continue-on-errors')
     args.push('--outdir', outputDir, input)
-    return new Promise((finish) => {
+    const result = await new Promise<LatexCompileResult>((finish) => {
       const child = spawn(executable, args, {
         cwd: root,
         env,
@@ -1731,6 +1732,7 @@ export async function compile(
       const task = { child, cancelled: false, done }
       activeCompiles.set(key, task)
       let logText = ''
+      let hasErrors = false
       let settled = false
       const complete = (result: LatexCompileResult): void => {
         if (settled)
@@ -1752,8 +1754,19 @@ export async function compile(
       }
       if (child.stdout)
         consume(child.stdout)
-      if (child.stderr)
+      if (child.stderr) {
         consume(child.stderr)
+        // Tectonic 将可恢复错误的汇总写为 stderr 警告，此时仍可能成功退出。
+        const diagnostics = createInterface({ input: child.stderr, crlfDelay: Infinity })
+        diagnostics.on('line', (line) => {
+          if (/^(?:error:|warning: errors were issued by (?:the TeX engine|BibTeX), but were ignored\b)/i.test(stripVTControlCharacters(line)))
+            hasErrors = true
+        })
+        diagnostics.on('error', (error) => {
+          hasErrors = true
+          latexLog.warn(`读取 Tectonic 错误诊断失败：${String(error)}`)
+        })
+      }
       child.once('error', (e) => {
         if (activeCompiles.get(key) === task)
           activeCompiles.delete(key)
@@ -1772,13 +1785,13 @@ export async function compile(
             ok: false,
             log: task.cancelled
               ? '编译已取消'
-              : logText.trim(),
+              : logText.trim() || `Tectonic 被信号终止：${signal}`,
           })
           return
         }
-        if (existsSync(output)) {
+        if (code === 0 && existsSync(output)) {
           complete({
-            ok: true,
+            ok: !hasErrors,
             pdfName: basename(output),
             log: logText.trim(),
           })
@@ -1794,6 +1807,12 @@ export async function compile(
         }
       })
     })
+    if (!result.pdfName) {
+      await rm(output, { force: true }).catch((error: unknown) => {
+        latexLog.warn(`清理未完成的编译 PDF 失败：${String(error)}`)
+      })
+    }
+    return result
   })
 }
 

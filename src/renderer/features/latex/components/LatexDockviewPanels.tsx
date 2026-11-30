@@ -64,14 +64,14 @@ export interface LatexCompileLogLine {
  */
 export interface LatexCompileViewState {
   // 编译流程状态。
-  compileState: 'idle' | 'compiling' | 'success' | 'error'
+  compileState: 'idle' | 'compiling' | 'success' | 'partial' | 'error'
   // 当前编译器输出文本。
   compileLog: string
   // 用于输出面板显示和源码跳转的日志行。
   logLines: LatexCompileLogLine[]
-  // 最近成功编译的入口文件。
+  // 当前预览 PDF 对应的入口文件。
   compiledFile: string
-  // 成功编译后递增，用于刷新 PDF 预览。
+  // 收到新 PDF 后递增，用于刷新预览。
   previewVersion: number
   // 引擎或引擎/宏包目录尚未配置，需要到设置页完成 LaTeX 环境配置。
   needsSetup: boolean
@@ -295,6 +295,13 @@ export function LatexOutputPanel() {
   const compileLog = useLatexCompileView(state => state.compileLog)
   const logLines = useLatexCompileView(state => state.logLines)
   const needsSetup = useLatexCompileView(state => state.needsSetup)
+  const statusLabel = {
+    idle: '',
+    compiling: '',
+    success: '完成',
+    partial: '有错误，已生成 PDF',
+    error: '失败',
+  }[compileState]
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-hairline bg-panel">
       <div className="flex h-8 flex-none items-center justify-between border-b border-hairline bg-panel-soft px-3 text-xs text-muted">
@@ -310,11 +317,10 @@ export function LatexOutputPanel() {
             {compileState === 'error'
               ? <AlertCircle size={13} className="text-danger-text" />
               : null}
-            {compileState === 'success'
-              ? '完成'
-              : compileState === 'error'
-                ? '错误'
-                : ''}
+            {compileState === 'partial'
+              ? <AlertCircle size={13} className="text-want-text" />
+              : null}
+            {statusLabel}
           </span>
           <Button
             type="button"

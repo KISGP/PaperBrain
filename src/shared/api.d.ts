@@ -716,7 +716,7 @@ export interface Api extends ZoteroApi {
    * @param workspaceRoot 附件目录中的工作区相对路径。
    * @param entryFile 工作区内的 `.tex` 编译入口。
    * @param skipImages 是否以占位框跳过普通图片编译。
-   * @returns 编译结果与日志。
+   * @returns 编译结果与日志；可恢复的编译错误可与预览 PDF 文件名同时返回。
    */
   latexCompile: (
     paperId: string,

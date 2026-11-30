@@ -50,3 +50,5 @@ LaTeX 工作区关闭确认先通过 `latex-workspace-ready` 标记关闭监听�
 网络检索由 `src/main/domains/search-net/commands.ts` 注册。`search_papers` 查询单个网络来源，`search_cache_count` 和 `search_cache_clear` 管理网络响应缓存。
 
 LaTeX 环境命令由 `src/main/domains/latex/commands.ts` 注册：`latex_engine_status`、`latex_engine_install`、`latex_engine_cancel`、`latex_project_create`、`latex_workspace_files`、`latex_workspace_create`、`latex_workspace_rename`、`latex_workspace_copy`、`latex_workspace_move`、`latex_workspace_import`、`latex_workspace_delete`、`latex_workspace_asset_read` 等；`latex_workspace_asset_read` 只读取当前工作区内受支持的图片或 PDF，并拒绝越界路径与软链接；`latex_compile` 的 `skipImages` 控制普通图片占位预览，PDF 页面导入仍正常编译，引擎或引擎/宏包目录未配置时返回 `needsSetup` 由渲染层引导到 设置 → LaTeX；工作区文件操作限制在当前工作区，拒绝软链接，系统拖入的普通文件和文件夹会复制到工作区并保留目录结构，目标同名文件先返回冲突清单，再由渲染层选择统一覆盖或跳过，同名文件夹会合并；内部拖动会移动条目；`attach-copy-*` 复用附件复制进度事件，删除会永久清理磁盘文件和附件记录；`latex-engine-progress` 广播安装开始、下载字节数及完成、失败或取消状态。
+
+`latex_compile` 在引擎以零退出码生成 PDF 时返回 `pdfName`。若引擎报告了可恢复的编译错误，同时返回 `ok: false`，渲染层显示错误状态并加载 PDF。非零退出时返回失败并清理残留 PDF。

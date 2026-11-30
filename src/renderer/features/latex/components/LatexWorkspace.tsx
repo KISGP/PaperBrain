@@ -227,14 +227,13 @@ function LatexPreviewToolbar({
   const compileState = useStore(store, state => state.compileState)
   const compiledFile = useStore(store, state => state.compiledFile)
   const previewVersion = useStore(store, state => state.previewVersion)
-  const compileLabel
-    = compileState === 'compiling'
-      ? '正在编译'
-      : compileState === 'success'
-        ? '编译完成'
-        : compileState === 'error'
-          ? '编译失败'
-          : '编译'
+  const compileLabel = {
+    idle: '编译',
+    compiling: '正在编译',
+    success: '编译完成',
+    partial: '编译有错误',
+    error: '编译失败',
+  }[compileState]
 
   return (
     <div className="flex min-h-10 flex-none items-center justify-between gap-2 border-b border-hairline bg-panel-soft px-2 py-1">
@@ -738,13 +737,13 @@ export default function LatexWorkspace({
           paperId,
           workspaceRoot,
         )
-        if (result.ok) {
+        if (result.pdfName) {
           compileViewStore.setState(state => ({
             compileLog,
             logLines,
             compiledFile: entryFile,
             previewVersion: state.previewVersion + 1,
-            compileState: 'success',
+            compileState: result.ok ? 'success' : 'partial',
           }))
         }
         else {
@@ -2288,7 +2287,7 @@ export default function LatexWorkspace({
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-text">编译错误处理</div>
                       <p className="mt-1 text-xs leading-5 text-muted">
-                        开启后出错仍继续；生成 PDF 就预览。关闭后遇到首个错误停止。
+                        开启后遇到可恢复错误时继续编译，仍可预览生成的 PDF。关闭后遇到首个 TeX 错误即停止。
                       </p>
                     </div>
                     <Switch
