@@ -739,6 +739,7 @@ export class PdfViewportEngine {
     this.staged = []
     const s = this.store.getState()
     const bitmaps = { ...s.bitmaps }
+    const replacedBitmaps: ImageBitmap[] = []
     let dirty = false
     for (const { page, scale, res } of staged) {
       if (scale !== s.scale) {
@@ -746,6 +747,8 @@ export class PdfViewportEngine {
         continue
       }
       const prev = bitmaps[page]
+      if (prev?.bitmap)
+        replacedBitmaps.push(prev.bitmap)
       const bmp: PageBitmapState = {
         bitmap: res.bitmap,
         drawnScale: scale,
@@ -763,6 +766,8 @@ export class PdfViewportEngine {
     if (!dirty)
       return
     this.store.setState({ bitmaps })
+    for (const bitmap of replacedBitmaps)
+      bitmap.close()
     this.applySurfaceTransforms()
   }
 
@@ -1052,6 +1057,7 @@ export class PdfViewportEngine {
             [page]: bmp,
           },
         })
+        prev?.bitmap?.close()
         const els = this.surfaces.get(page)
         if (els)
           this.paintBitmap(page, els, bmp)
@@ -1077,6 +1083,7 @@ export class PdfViewportEngine {
             },
           },
         })
+        prev?.bitmap?.close()
       })
   }
 
