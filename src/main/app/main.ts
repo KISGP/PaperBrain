@@ -6,7 +6,7 @@ import { performance } from 'node:perf_hooks'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT } from '@shared/zotero'
 import { app, BrowserWindow, crashReporter, dialog, ipcMain, nativeTheme, protocol } from 'electron'
 import log from 'electron-log/main'
-import { stopModelDownloads } from '../domains/extract'
+import { stopAnnotatedPdfExports, stopModelDownloads } from '../domains/extract'
 import * as latexService from '../domains/latex/service'
 import { AttachmentWatcher } from '../domains/papers/attachmentWatcher'
 import * as settingsRepo from '../domains/settings/service'
@@ -329,6 +329,7 @@ app.on('before-quit', (event) => {
         watcher?.close(),
         deps?.connector.dispose(),
         stopModelDownloads(),
+        stopAnnotatedPdfExports(),
       ])
       for (const result of results) {
         if (result.status === 'rejected')

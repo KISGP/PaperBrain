@@ -1,3 +1,4 @@
+export { stopAnnotatedPdfExports } from './annotatedPdf'
 export {
   cancelForFile,
   ensureAttachmentResults,

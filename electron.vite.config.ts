@@ -156,6 +156,7 @@ export default defineConfig({
           index: r('./src/main/app/main.ts'),
           extractWorker: r('./src/main/domains/extract/pipeline/worker.ts'),
           detectWorker: r('./src/main/domains/extract/pipeline/detectWorker.ts'),
+          annotatedPdfWorker: r('./src/main/domains/extract/pipeline/annotatedPdfWorker.ts'),
           libraryWorker: r('./src/main/domains/search-local/worker.ts'),
           zoteroScanWorker: r('./src/main/domains/zotero/scanWorker.ts'),
           agentMcpServer: r('./src/main/domains/agent/mcpServer.ts'),

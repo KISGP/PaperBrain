@@ -1,6 +1,5 @@
 import type { OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
-import type { PdfiumRawModule } from '../../../infra/pdfiumText'
-import { PDFiumLibrary } from '@hyzyla/pdfium'
+import type { PdfiumFileDocument, PdfiumFileModule } from '../../../infra/pdfiumFile'
 import {
   normalizeOnnxGpuDeviceId,
   normalizeOnnxInferenceDevice,
@@ -8,10 +7,9 @@ import {
 } from '@shared/lib/inferenceDevice'
 import { buildFeeds, LAYOUT_MODEL, parseDetections } from '@shared/lib/layoutModel'
 // 版面检测工作进程（UtilityProcess 宿主）：整页渲染为模型输入图 + 版面模型推理 +
-// 统一类别解析，按 reqId 回报单页检测框。文档按进程缓存复用（同附件多页请求不重复
-// 读字节）；模型会话进程级单例。调度与缓存写入在主进程检测池（detectPool.ts）。
-import { readFileSync } from 'fs-extra'
+// 统一类别解析，按 reqId 回报单页检测框。打开的文档和模型会话按进程缓存复用。
 import * as ort from 'onnxruntime-node'
+import { getPdfiumFileModule, openPdfiumFile } from '../../../infra/pdfiumFile'
 import { createInferenceSession } from './session'
 
 /**
@@ -30,19 +28,6 @@ const post = (msg: Msg): void => parentPort.postMessage(msg)
 let inferenceDevice: OnnxInferenceDevice = 'cpu'
 let gpuDeviceId = 0
 
-// pdfium wasm 原始模块：进程级单例（PDFium 非线程安全，宿主进程内仅此一处使用）
-let pdfiumModule: PdfiumRawModule | null = null
-/**
- * @description 取 pdfium wasm 原始模块（进程级单例）。
- */
-async function getPdfium(): Promise<PdfiumRawModule> {
-  if (!pdfiumModule) {
-    const lib = await PDFiumLibrary.init()
-    pdfiumModule = (lib as unknown as { module: PdfiumRawModule }).module
-  }
-  return pdfiumModule
-}
-
 // 模型推理会话：同一路径只建一次
 const sessions = new Map<string, ort.InferenceSession>()
 /**
@@ -59,55 +44,30 @@ async function getSession(modelPath: string, reqId: number): Promise<ort.Inferen
   return session
 }
 
-/**
- * @description 进程内缓存的打开文档（字节内存 + 文档句柄须同生命周期）。
- */
-interface CachedDoc { bytes: Buffer, docPtr: number, doc: number }
-// 同进程最多保留 2 份打开文档（LRU；大 PDF 字节 + 文档结构内存可观）
-const docCache = new Map<string, CachedDoc>()
+// 文档和文件句柄随 LRU 条目一起关闭。
+const docCache = new Map<string, PdfiumFileDocument>()
 
 /**
- * @description 取打开文档（缓存未命中时读字节并加载）。
+ * @description 取得可按需读盘的文档，并更新缓存访问顺序。
  */
-async function getDoc(pdfPath: string): Promise<CachedDoc> {
+function getDoc(P: PdfiumFileModule, pdfPath: string): PdfiumFileDocument {
   const hit = docCache.get(pdfPath)
   if (hit) {
     docCache.delete(pdfPath)
     docCache.set(pdfPath, hit)
     return hit
   }
-  const P = await getPdfium()
-  const bytes = readFileSync(pdfPath)
-  const docPtr = P._malloc(bytes.length)
-  new Uint8Array(P.HEAPU8.buffer, docPtr, bytes.length).set(bytes)
-  const doc = P._FPDF_LoadMemDocument(docPtr, bytes.length, 0)
-  if (!doc) {
-    P._free(docPtr)
-    throw new Error(`PDF 打开失败 err=${P._FPDF_GetLastError()}`)
-  }
-  const entry: CachedDoc = { bytes, docPtr, doc }
+  const entry = openPdfiumFile(P, pdfPath)
   docCache.set(pdfPath, entry)
   while (docCache.size > 2) {
     const oldest = docCache.keys().next().value
     if (oldest === undefined)
       break
-    closeDoc(docCache.get(oldest))
+    const evicted = docCache.get(oldest)
     docCache.delete(oldest)
+    evicted?.close()
   }
   return entry
-}
-
-/**
- * @description 关闭文档并释放字节内存。
- */
-function closeDoc(entry: CachedDoc | undefined): void {
-  if (!entry)
-    return
-  const P = pdfiumModule
-  if (!P)
-    return
-  P._FPDF_CloseDocument(entry.doc)
-  P._free(entry.docPtr)
 }
 
 /**
@@ -124,49 +84,71 @@ function bgrxToRgb(buf: Uint8Array): Uint8Array {
 }
 
 /**
- * @description 单页检测：按模型定义的目标尺寸直接渲染位图，构造输入张量推理后解析为
- *  统一类别检测框（页面坐标，含掩码外接框）。
+ * @description 按模型输入尺寸渲染，并在返回 RGB 前释放页面和位图句柄。
  */
-async function detectPage(reqId: number, pdfPath: string, page: number, modelPath: string): Promise<void> {
-  const P = await getPdfium()
-  const ses = await getSession(modelPath, reqId)
-  const { doc } = await getDoc(pdfPath)
-  const pageIndex = page - 1
-  const pagePtr = P._FPDF_LoadPage(doc, pageIndex)
-  if (!pagePtr)
-    throw new Error(`页面加载失败 page=${page}`)
+function renderLayoutPage(P: PdfiumFileModule, pdfPath: string, page: number) {
+  const source = getDoc(P, pdfPath)
   try {
-    const pageW = P._FPDF_GetPageWidth(pagePtr)
-    const pageH = P._FPDF_GetPageHeight(pagePtr)
-    const S = LAYOUT_MODEL.inputSize
-    const bitmap = P._FPDFBitmap_Create(S, S, 0)
-    let det: Float32Array
-    let mask: Float32Array | null = null
+    const pagePtr = P._FPDF_LoadPage(source.doc, page - 1)
     try {
-      P._FPDFBitmap_FillRect(bitmap, 0, 0, S, S, 0xFFFFFFFF)
-      P._FPDF_RenderPageBitmap(bitmap, pagePtr, 0, 0, S, S, 0, 0)
-      const rgb = bgrxToRgb(new Uint8Array(P.HEAPU8.buffer, P._FPDFBitmap_GetBuffer(bitmap), S * S * 4).slice())
-      const results = await runModel(ses, buildFeeds(rgb, pageW, pageH))
-      det = findDetOutput(results).data as Float32Array
-      // 掩码栈输出（3 维 [N,200,200]）；缺失时框不带 maskBBox
-      for (const nm of ses.outputNames) {
-        const t = results[nm]
-        if (t.dims.length === 3)
-          mask = t.data as Float32Array
+      source.checkRead()
+      if (!pagePtr)
+        throw new Error(`页面加载失败 page=${page}`)
+      const pageW = P._FPDF_GetPageWidth(pagePtr)
+      const pageH = P._FPDF_GetPageHeight(pagePtr)
+      const size = LAYOUT_MODEL.inputSize
+      const bitmap = P._FPDFBitmap_Create(size, size, 0)
+      if (!bitmap)
+        throw new Error('无法分配版面检测位图')
+      try {
+        P._FPDFBitmap_FillRect(bitmap, 0, 0, size, size, 0xFFFFFFFF)
+        P._FPDF_RenderPageBitmap(bitmap, pagePtr, 0, 0, size, size, 0, 0)
+        source.checkRead()
+        const buffer = new Uint8Array(P.HEAPU8.buffer, P._FPDFBitmap_GetBuffer(bitmap) >>> 0, size * size * 4)
+        return {
+          rgb: bgrxToRgb(buffer),
+          pageW,
+          pageH,
+        }
+      }
+      finally {
+        P._FPDFBitmap_Destroy(bitmap)
       }
     }
     finally {
-      P._FPDFBitmap_Destroy(bitmap)
+      if (pagePtr)
+        P._FPDF_ClosePage(pagePtr)
     }
-    post({
-      reqId,
-      type: 'result',
-      boxes: parseDetections(det, mask, pageH / S, pageW / S),
-    })
   }
-  finally {
-    P._FPDF_ClosePage(pagePtr)
+  catch (error) {
+    docCache.delete(pdfPath)
+    source.close()
+    throw error
   }
+}
+
+/**
+ * @description 推理单页版面并按页面坐标回传检测框。
+ */
+async function detectPage(reqId: number, pdfPath: string, page: number, modelPath: string): Promise<void> {
+  const P = await getPdfiumFileModule()
+  const ses = await getSession(modelPath, reqId)
+  const { rgb, pageW, pageH } = renderLayoutPage(P, pdfPath, page)
+  const results = await runModel(ses, buildFeeds(rgb, pageW, pageH))
+  const det = findDetOutput(results).data as Float32Array
+  // 掩码栈输出为三维张量，缺失时检测框不带 maskBBox。
+  let mask: Float32Array | null = null
+  for (const name of ses.outputNames) {
+    const tensor = results[name]
+    if (tensor.dims.length === 3)
+      mask = tensor.data as Float32Array
+  }
+  const size = LAYOUT_MODEL.inputSize
+  post({
+    reqId,
+    type: 'result',
+    boxes: parseDetections(det, mask, pageH / size, pageW / size),
+  })
 }
 
 /**

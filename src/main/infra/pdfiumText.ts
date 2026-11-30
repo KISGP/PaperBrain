@@ -1,7 +1,7 @@
 // PDF 文本层提取单点（pdfium wasm 原始模块直调）：逐字符取 Unicode 与字符盒，水平间隙
 // 超阈值合成词间空格——PDF 常把空格编码为字形定位而非空格字形，逐段取文会得到粘连词，
 // 显示破相且短语查询失配；同时剥除字形映射失败回吐的破损码点（判定源 @shared/lib/pdfiumChars）。
-// 消费方：检索 worker 全文索引、聊天 read_paper_text；区域裁剪与标注 PDF 的渲染共用本单点 wasm 实例。
+// 消费方：检索 worker 全文索引、聊天 read_paper_text 和区域裁剪。
 import { PDFiumLibrary } from '@hyzyla/pdfium'
 import { isBrokenCodepoint } from '@shared/lib/pdfiumChars'
 
