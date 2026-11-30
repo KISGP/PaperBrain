@@ -3,11 +3,10 @@ import type { DeletePrompt } from '../components/DeleteConfirmDialog'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
 import { opensInReader } from '@shared/lib/attachmentKinds'
 import { useQueryClient } from '@tanstack/react-query'
-// 附件操作域：列表加载、打开/定位/删除（统计确认）、重命名、外部文件拖入、任务结束自动重读。
+// 附件操作域：列表加载、打开/定位/删除（统计确认）、重命名、外部文件拖入。
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
-import { useDownloads } from '@/features/papers/store/downloads'
 import { useTranslations } from '@/features/translate/store/index'
 import { onDragDropEvent } from '@/lib/ipc'
 import { saveSetting } from '@/lib/settings'
@@ -16,13 +15,11 @@ import { invalidateAttachments, useAttachmentsStore } from '../store/attachments
 
 /**
  * @description 提供论文附件列表、文件操作与相关任务回调。
- * @param expandedIds 当前展开论文的 id 集合。
  * @param activatePaper 激活论文行：选中并确保附件列表展开（自动展开场景连带选中）。
  * @param allowMultipleExpanded 是否允许多篇论文同时展开。
  * @returns 附件状态及附件操作回调。
  */
 export default function useAttachments(
-  expandedIds: Set<string>,
   activatePaper: (id: string, allowMultiple: boolean) => void,
   allowMultipleExpanded: boolean,
 ) {
@@ -35,7 +32,6 @@ export default function useAttachments(
   /** 新建笔记/画布的在飞守卫：请求期间再点直接忽略（双击会建出「笔记 (1).md」第二份空文件） */
   const creatingRef = useRef(false)
   const { settings } = useApp()
-  const tasks = useDownloads(s => s.tasks)
 
   /** 重读一个论文的附件清单（缓存单点在 attachments store，列表行与 Inspector 共读） */
   const load = useCallback((id: string) => useAttachmentsStore.getState().load(id), [])
@@ -45,7 +41,6 @@ export default function useAttachments(
   /**
    * @description 附件集合变更后的统一刷新：重读附件缓存单点（列表行与 Inspector 附件区同源生效）。
    * @param id 论文 id。
-   * @remarks 所有增删改附件集合的入口（新建笔记/画布、删除、重命名、设主文件、任务落盘）都必须走此函数，禁止旁路自刷。
    */
   const refreshAttachments = useCallback((id: string) => invalidateAttachments(id), [])
 
@@ -94,7 +89,6 @@ export default function useAttachments(
         })
     },
     [
-      expandedIds,
       activatePaper,
       allowMultipleExpanded,
       refreshAttachments,
@@ -124,7 +118,6 @@ export default function useAttachments(
         })
     },
     [
-      expandedIds,
       activatePaper,
       allowMultipleExpanded,
       refreshAttachments,
@@ -154,7 +147,6 @@ export default function useAttachments(
         })
     },
     [
-      expandedIds,
       activatePaper,
       allowMultipleExpanded,
       refreshAttachments,
@@ -382,7 +374,7 @@ export default function useAttachments(
         toast.error(String((e as Error)?.message || e))
       }
     },
-    [expandedIds, activatePaper, allowMultipleExpanded],
+    [activatePaper, allowMultipleExpanded],
   )
 
   useEffect(() => {
@@ -431,31 +423,6 @@ export default function useAttachments(
       }
     }
   }, [rowAt, handleDrop])
-
-  /* 下载/复制任务结束后（完成/失败清除），重读所有展开论文的附件列表（表行已同步）。 */
-  const hadTask = useRef<Record<string, boolean>>({})
-  useEffect(() => {
-    for (const id of expandedIds) {
-      const present = Object.values(tasks).some(task => task.paperId === id)
-      const prev = hadTask.current[id] || false
-      if (prev && !present)
-        refreshAttachments(id)
-      hadTask.current[id] = present
-    }
-  }, [tasks, expandedIds, refreshAttachments])
-
-  /* 翻译任务结束（译文 PDF 已写盘挂行）同规则重读所有展开论文的附件列表。 */
-  const transTasks = useTranslations(s => s.tasks)
-  const hadTrans = useRef<Record<string, boolean>>({})
-  useEffect(() => {
-    for (const id of expandedIds) {
-      const present = Object.values(transTasks).some(t => t.paperId === id)
-      const prev = hadTrans.current[id] || false
-      if (prev && !present)
-        refreshAttachments(id)
-      hadTrans.current[id] = present
-    }
-  }, [transTasks, expandedIds, refreshAttachments])
 
   /** 翻译页码范围确认后，乐观登记进度任务并触发后端编排；失败摘行并 toast */
   const translateFile = useCallback(

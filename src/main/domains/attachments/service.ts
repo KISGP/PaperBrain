@@ -402,12 +402,13 @@ export function attachFile(
         temporaryDirectory = await mkdtemp(join(destinationFolder, '.paperbrain-copy-'))
         const temporaryPath = join(temporaryDirectory, 'file')
         let received = 0
-        let lastEmit = 0
+        let lastEmit = performance.now()
         const meter = new Transform({
           transform(chunk: Buffer, _encoding, callback) {
             received += chunk.length
-            if (received - lastEmit >= 65536) {
-              lastEmit = received
+            const now = performance.now()
+            if (now - lastEmit >= 200) {
+              lastEmit = now
               emit('attach-copy-progress', {
                 itemId: id,
                 batchId,

@@ -2,12 +2,13 @@ import type { TranslateStage } from '../store/index'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import toast from 'react-hot-toast'
+import { invalidateAttachments } from '@/features/papers/store/attachments'
 import { listen } from '@/lib/ipc'
 import { logger } from '@/lib/logger'
 import { useTranslations } from '../store/index'
 
 /**
- * @description 订阅翻译管线的进度与终态事件，写入翻译任务表并刷新译文附件所在论文的详情。
+ * @description 订阅翻译管线的进度与终态事件，写入翻译任务表并刷新译文附件所在论文的附件清单与详情。
  * @remarks 监听同步注册，StrictMode 双挂载与卸载都由 cleanup 完整退订；任一注册失败时释放已注册项并记录日志。
  */
 export function useTranslateEvents(): void {
@@ -40,6 +41,7 @@ export function useTranslateEvents(): void {
           (e) => {
             const p = e.payload
             useTranslations.getState().done(p.attachmentId)
+            invalidateAttachments(p.paperId)
             if (p.failedPages)
               toast(`${p.failedPages} 页翻译失败，对应页保留原文`, { icon: '⚠️' })
             // 译文 PDF 已登记附件行：详情载荷（附件挂载）随事件刷新

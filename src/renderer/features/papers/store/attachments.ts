@@ -5,22 +5,25 @@ import type { AttachEntry } from '../components/PaperListRow'
 // 先清后拉会让可见的文件行闪成「正在读取附件…」再复原。
 import { create } from 'zustand'
 
-// 同一论文的并发 load 合并为一次请求（选中切换与展开会同时触发重读）
-const pendingLoads = new Set<string>()
+// 同一论文的并发读取合并；读取期间发生的变更合并为一次后续重读。
+const pendingLoads = new Map<string, boolean>()
 
 interface AttachmentsState {
   /** 论文 id → 附件清单态（列表行与详情附件区同源） */
   byId: Record<string, AttachEntry>
-  /** 拉取（或重读）一个论文的附件清单；无缓存走 loading 态（行内「正在读取附件…」），已有缓存静默重读、失败保留旧数据，仅首次失败置 err（行内人话提示） */
-  load: (id: string) => Promise<void>
+  // 拉取论文附件清单；变更触发的重读需覆盖已经发出的读取。
+  load: (id: string, invalidated?: boolean) => Promise<void>
 }
 
 export const useAttachmentsStore = create<AttachmentsState>((set, get) => ({
   byId: {},
-  load: async (id) => {
-    if (pendingLoads.has(id))
+  load: async (id, invalidated = false) => {
+    if (pendingLoads.has(id)) {
+      if (invalidated)
+        pendingLoads.set(id, true)
       return
-    pendingLoads.add(id)
+    }
+    pendingLoads.set(id, false)
     const cached = get().byId[id]?.status === 'ok'
     if (!cached) {
       set(s => ({
@@ -75,7 +78,10 @@ export const useAttachmentsStore = create<AttachmentsState>((set, get) => ({
       }
     }
     finally {
+      const invalidatedWhileLoading = pendingLoads.get(id)
       pendingLoads.delete(id)
+      if (invalidatedWhileLoading)
+        void get().load(id)
     }
   },
 }))
@@ -83,8 +89,8 @@ export const useAttachmentsStore = create<AttachmentsState>((set, get) => ({
 /**
  * @description 附件集合变更后的统一刷新入口：重读该论文附件（列表行与 Inspector 同源生效）。
  * @param id 论文 id。
- * @remarks 所有增删改附件集合的入口（新建笔记/画布、删除、重命名、设主文件、任务落盘）都必须走此函数。
+ * @remarks 若读取在途，当前请求结束后再重读一次。
  */
 export function invalidateAttachments(id: string): void {
-  void useAttachmentsStore.getState().load(id)
+  void useAttachmentsStore.getState().load(id, true)
 }

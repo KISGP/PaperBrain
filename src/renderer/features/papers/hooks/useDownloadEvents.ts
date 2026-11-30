@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { listen } from '@/lib/ipc'
 import { logger } from '@/lib/logger'
+import { invalidateAttachments } from '../store/attachments'
 import { useDownloads } from '../store/downloads'
 
 /**
@@ -32,6 +33,7 @@ export function useDownloadEvents(): void {
         listen<{ paperId: string }>('pdf-download-done', (e) => {
           const { paperId } = e.payload
           useDownloads.getState().clear(paperId)
+          invalidateAttachments(paperId)
           // 登记行已换：详情载荷（附件挂载）随事件刷新
           void queryClient.invalidateQueries({
             queryKey: ['paperDetail', paperId],
@@ -82,8 +84,10 @@ export function useDownloadEvents(): void {
       unlistens.push(
         listen<{ itemId: string, batchId?: string, taskId?: string }>('attach-copy-done', (e) => {
           const { itemId, batchId, taskId } = e.payload
-          if (taskId)
+          if (taskId) {
             useDownloads.getState().clearTask(`latex:${taskId}`)
+            invalidateAttachments(itemId)
+          }
           if (!batchId && !taskId)
             return
           void queryClient.invalidateQueries({
@@ -97,6 +101,7 @@ export function useDownloadEvents(): void {
       const finishAttachmentCopy = (cancelled: boolean) => (e: { payload: { itemId: string, batchId: string } }): void => {
         const { itemId, batchId } = e.payload
         useDownloads.getState().finishAttachmentCopy(batchId, cancelled)
+        invalidateAttachments(itemId)
         void queryClient.invalidateQueries({
           queryKey: ['papers'],
         })

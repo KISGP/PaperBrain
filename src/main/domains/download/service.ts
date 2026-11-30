@@ -117,7 +117,7 @@ async function downloadPdfToAttachment(
 
   let total = 0
   let received = 0
-  let lastEmit = 0
+  let lastEmit = performance.now()
   emit('pdf-download-progress', { paperId: id, received: 0, total })
 
   const ws = createWriteStream(tmpDest)
@@ -139,7 +139,7 @@ async function downloadPdfToAttachment(
   }
 
   try {
-    // 经应用代理出口拉流，按块计数转发进度；HTTP 非 2xx 抛错
+    // 经应用代理出口拉流，按块累计字节并限频广播进度；HTTP 非 2xx 抛错。
     const res = await appFetch(url, {
       method: 'GET',
       headers: { 'user-agent': APP_UA },
@@ -153,8 +153,9 @@ async function downloadPdfToAttachment(
     const counter = new Transform({
       transform(chunk, _enc, cb) {
         received += (chunk as Buffer).length
-        if (received - lastEmit >= 65536) {
-          lastEmit = received
+        const now = performance.now()
+        if (now - lastEmit >= 200) {
+          lastEmit = now
           emit('pdf-download-progress', { paperId: id, received, total })
         }
         cb(null, chunk)

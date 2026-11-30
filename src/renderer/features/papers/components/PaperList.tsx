@@ -213,7 +213,7 @@ export default function PaperList({
     startRename,
     cancelRename,
     commitRename,
-  } = useAttachments(expandedIds, activatePaper, allowMultipleExpanded)
+  } = useAttachments(activatePaper, allowMultipleExpanded)
   const openTranslatePrompt = useCallback(
     (paperId: string, attachmentId: string, fileName: string) => {
       setTranslatePrompt({ paperId, attachmentId, fileName })

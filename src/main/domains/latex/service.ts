@@ -1304,7 +1304,7 @@ export async function importWorkspaceEntries(
         }
       }
       let received = 0
-      let lastReported = 0
+      let lastReported = performance.now()
       emit('attach-copy-progress', {
         itemId: paperId,
         taskId,
@@ -1315,8 +1315,9 @@ export async function importWorkspaceEntries(
       const meter = new Transform({
         transform(chunk: Buffer, _encoding, callback) {
           received += chunk.length
-          if (received - lastReported >= 65536 || received === sourceInfo.size) {
-            lastReported = received
+          const now = performance.now()
+          if (now - lastReported >= 200 || received === sourceInfo.size) {
+            lastReported = now
             emit('attach-copy-progress', {
               itemId: paperId,
               taskId,
