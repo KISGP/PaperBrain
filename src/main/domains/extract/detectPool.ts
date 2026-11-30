@@ -37,6 +37,8 @@ const IDLE_DESTROY_MS = 10 * 60_000
  * @description 合并页请求中可独立取消的等待者。
  */
 interface PageWaiter {
+  attachmentId: string | null
+  priority: number
   resolve: (boxes: LayoutBox[]) => void
   reject: (error: Error) => void
   release?: () => void
@@ -51,7 +53,7 @@ interface PageRequest {
   pdfPath: string
   modelPath: string
   page: number
-  attachmentId: string | null
+  // 所有活跃等待者中的最高优先级。
   priority: number
   /** 全局单调序号（同优先级保持插入序） */
   seq: number
@@ -126,20 +128,19 @@ export class DetectPool {
     const key = `${args.pdfPath}\u001F${args.modelPath}\u001F${args.page}`
     const existing = this.pending.get(key)
     if (existing)
-      return this.waitForPage(existing, signal)
+      return this.waitForPage(existing, args.attachmentId, priority, signal)
     const req: PageRequest = {
       key,
       pdfPath: args.pdfPath,
       modelPath: args.modelPath,
       page: args.page,
-      attachmentId: args.attachmentId,
       priority,
       seq: ++this.seq,
       attempts: 0,
       waiters: new Set(),
       timer: null,
     }
-    const promise = this.waitForPage(req, signal)
+    const promise = this.waitForPage(req, args.attachmentId, priority, signal)
     this.pending.set(key, req)
     this.queue.push(req)
     this.dispatch()
@@ -147,18 +148,35 @@ export class DetectPool {
   }
 
   /**
-   * @description 登记页结果等待者，最后一个等待者取消时回收页请求。
+   * @description 按等待者登记缓存归属和优先级，最后一个等待者取消时回收页请求。
    */
-  private waitForPage(req: PageRequest, signal?: AbortSignal): Promise<LayoutBox[]> {
+  private waitForPage(
+    req: PageRequest,
+    attachmentId: string | null,
+    priority: number,
+    signal?: AbortSignal,
+  ): Promise<LayoutBox[]> {
     return new Promise((resolve, reject) => {
-      const waiter: PageWaiter = { resolve, reject }
+      const waiter: PageWaiter = {
+        attachmentId,
+        priority,
+        resolve,
+        reject,
+      }
       req.waiters.add(waiter)
+      req.priority = Math.max(req.priority, priority)
       if (signal) {
         const onAbort = (): void => {
           req.waiters.delete(waiter)
           reject(new Error('页面检测已取消'))
-          if (!req.waiters.size)
+          if (!req.waiters.size) {
             this.cancelPage(req)
+          }
+          else if (priority === req.priority) {
+            req.priority = -Infinity
+            for (const remaining of req.waiters)
+              req.priority = Math.max(req.priority, remaining.priority)
+          }
         }
         signal.addEventListener('abort', onAbort, { once: true })
         waiter.release = () => signal.removeEventListener('abort', onAbort)
@@ -312,8 +330,7 @@ export class DetectPool {
   }
 
   /**
-   * @description 结算单请求：成功写缓存（有附件归属时）并 resolve 全部等待者；失败重试
-   *  （未达上限重新入队）或 reject 全部等待者。
+   * @description 成功时按活跃等待者的附件写缓存并返回检测框，重试耗尽后拒绝剩余等待者。
    */
   private finish(req: PageRequest, boxes: LayoutBox[] | null, error?: string): void {
     if (this.pending.get(req.key) !== req)
@@ -340,12 +357,17 @@ export class DetectPool {
     }
     this.pending.delete(req.key)
     if (boxes) {
-      if (req.attachmentId) {
+      const attachmentIds = new Set<string>()
+      for (const { attachmentId } of req.waiters) {
+        if (attachmentId)
+          attachmentIds.add(attachmentId)
+      }
+      for (const attachmentId of attachmentIds) {
         try {
-          layoutCache.put(this.localHandle, req.attachmentId, LAYOUT_MODEL.id, req.page, boxes)
+          layoutCache.put(this.localHandle, attachmentId, LAYOUT_MODEL.id, req.page, boxes)
         }
         catch (e) {
-          poolLog.warn(`缓存写入失败 ${req.pdfPath}#${req.page}: ${e instanceof Error
+          poolLog.warn(`缓存写入失败 ${attachmentId} ${req.pdfPath}#${req.page}: ${e instanceof Error
             ? e.message
             : String(e)}`)
         }

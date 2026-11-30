@@ -39,7 +39,7 @@ Add 页摘要 = insertTask(kind=pageLayout, priority=50) + Promise 桥接 rowId�
 ## 进程池与恢复
 
 - 槽位 = UtilityProcess，懒 fork，上限 = 设置项 `extractConcurrency`（1–4，config_save 即时生效）；`onnxInferenceDevice` 选择 ONNX 模型使用 CPU 或本机 GPU，`onnxGpuDeviceId` 选择 DirectML 适配器；GPU 会话关闭内存模式并使用顺序执行，会话初始化失败时记警告并回退 CPU；设备切换后空闲工作进程立即回收，运行任务完成后回收旧设备进程。
-- 版面检测独立进程池（`detectPool.ts` → `pipeline/detectWorker.ts`）：只跑 PP-DocLayoutV3 整页推理，并发由 `detectConcurrency`（1–4）控制。文档按需读盘，检测结果按页缓存。同页请求共用推理，各自等待结果。最后一个等待者取消时移除排队请求，或终止运行中的推理并释放槽位。仍有等待者时，页级超时销毁槽进程后重试或失败。
+- 版面检测独立进程池（`detectPool.ts` → `pipeline/detectWorker.ts`）：只跑 PP-DocLayoutV3 整页推理，并发由 `detectConcurrency`（1–4）控制。文档按需读盘。同页请求共用推理，各自等待结果。排队按活跃等待者中的最高优先级调度，成功后为仍在等待的附件写入页面缓存。最后一个等待者取消时移除排队请求，或终止运行中的推理并释放槽位。仍有等待者时，页级超时销毁槽进程后重试或失败。
 - 检测标注 PDF 导出全局串行。独立工作进程逐页请求检测框并以矢量图层写入源页，PDFium 按需读盘并增量写入暂存文件。主进程发布成品后登记附件。
 - GPU 池全部槽位空闲后立即关闭工作进程以释放显存；CPU 池全部槽位空闲持续 10 分钟后关闭工作进程。下次任务会冷启动并加载模型。
 - 启动时，`extractor.recoverQueue()` 在后端装配期间把中断的 running 行恢复为 pending。主进程发布后端后，`figures.repair` 为缺任务行的 PDF 附件补 done 或 pending，随后提取引擎开始派发。运行中工作进程异常退出时，该行按 failed 结算。
