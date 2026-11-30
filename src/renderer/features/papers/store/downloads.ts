@@ -1,17 +1,26 @@
 import { create } from 'zustand'
 
+/**
+ * @description 列表中显示的单个 PDF 下载或文件复制任务。
+ */
 export interface DownloadTask {
-  status: 'downloading' | 'error'
+  id: string
+  paperId: string
+  kind: 'pdf' | 'attachment-copy' | 'latex-copy'
+  batchId?: string
+  status: 'queued' | 'downloading' | 'copying' | 'cancelling' | 'error'
   name: string
   received: number
   total: number
-  // 瞬时速度（字节/秒，progress 事件指数平滑）
   speed: number
-  // 最近一次 progress 时刻（performance.now 毫秒；速度增量计算用）
   lastTs?: number
   error?: string
+  failures?: Array<{ fileName: string, error: string }>
 }
 
+/**
+ * @description 列表后台任务状态与操作。
+ */
 interface DownloadsState {
   tasks: Record<string, DownloadTask>
   start: (paperId: string, name: string) => void
@@ -19,18 +28,94 @@ interface DownloadsState {
   fail: (paperId: string, error?: string) => void
   cancel: (paperId: string) => void
   clear: (paperId: string) => void
+  startAttachmentCopy: (batchId: string, paperId: string, fileName: string) => void
+  progressAttachmentCopy: (batchId: string, paperId: string, fileName: string, received: number, total: number) => void
+  failAttachmentCopy: (batchId: string, paperId: string, fileName: string, error: string) => void
+  finishAttachmentCopy: (batchId: string, cancelled: boolean) => void
+  cancelAttachmentCopy: (batchId: string) => Promise<void>
+  progressLatexCopy: (taskId: string, paperId: string, fileName: string, received: number, total: number) => void
+  failLatexCopy: (taskId: string, paperId: string, fileName: string, error: string) => void
+  clearTask: (taskId: string) => void
+}
+
+function pdfTaskId(paperId: string): string {
+  return `pdf:${paperId}`
+}
+
+function copyTaskId(batchId: string): string {
+  return `copy:${batchId}`
+}
+
+function latexTaskId(taskId: string): string {
+  return `latex:${taskId}`
+}
+
+function updatedProgress(
+  task: DownloadTask,
+  name: string,
+  received: number,
+  total: number,
+  status: DownloadTask['status'],
+): DownloadTask {
+  const newFile = name !== task.name
+  const nextReceived = newFile
+    ? received
+    : Math.max(task.received, received)
+  const now = performance.now()
+  const dt = task.lastTs !== undefined
+    ? (now - task.lastTs) / 1000
+    : Infinity
+  const instant = dt > 0.1
+    ? Math.max(0, nextReceived - (newFile ? 0 : task.received)) / dt
+    : task.speed
+  return {
+    ...task,
+    name,
+    status: task.status === 'cancelling'
+      ? 'cancelling'
+      : status,
+    received: nextReceived,
+    total: newFile
+      ? total
+      : total || task.total,
+    speed: newFile
+      ? 0
+      : task.lastTs !== undefined
+        ? instant * 0.5 + task.speed * 0.5
+        : instant,
+    lastTs: now,
+  }
 }
 
 /**
- * @description 前端内存态的 PDF 下载任务表：paperId → 下载中/失败。仅本次运行有效。
+ * @description 按论文索引进度任务，供虚拟列表构建每篇论文的任务行。
+ * @param tasks 以唯一任务标识为键的进度任务表。
+ * @returns 论文 id 到任务数组的映射。
+ */
+export function tasksByPaper(tasks: Readonly<Record<string, DownloadTask>>): Record<string, DownloadTask[]> {
+  const result: Record<string, DownloadTask[]> = {}
+  for (const task of Object.values(tasks)) {
+    const paperTasks = result[task.paperId] ?? []
+    paperTasks.push(task)
+    result[task.paperId] = paperTasks
+  }
+  return result
+}
+
+/**
+ * @description 前端内存态的后台任务表：PDF 下载、附件复制批次与 LaTeX 单文件导入各自使用唯一任务标识。
  */
 export const useDownloads = create<DownloadsState>(set => ({
   tasks: {},
-  start: (paperId, name) =>
+  start: (paperId, name) => {
+    const id = pdfTaskId(paperId)
     set(s => ({
       tasks: {
         ...s.tasks,
-        [paperId]: {
+        [id]: {
+          id,
+          paperId,
+          kind: 'pdf',
           status: 'downloading',
           name,
           received: 0,
@@ -38,65 +123,222 @@ export const useDownloads = create<DownloadsState>(set => ({
           speed: 0,
         },
       },
-    })),
+    }))
+  },
   progress: (paperId, received, total) =>
     set((s) => {
-      const t = s.tasks[paperId]
-      if (!t || t.status !== 'downloading')
+      const id = pdfTaskId(paperId)
+      const task = s.tasks[id]
+      if (!task || task.status !== 'downloading')
         return s
-      const now = performance.now()
-      // 增量速度指数平滑：dt 过短（事件过密）时沿用上一次速度，防抖动
-      const dt = t.lastTs !== undefined
-        ? (now - t.lastTs) / 1000
-        : Infinity
-      const inst = dt > 0.1
-        ? Math.max(0, received - t.received) / dt
-        : t.speed
-      const speed = t.lastTs !== undefined
-        ? inst * 0.5 + t.speed * 0.5
-        : inst
+      const updated = updatedProgress(task, task.name, received, total, 'downloading')
       return {
-        tasks: {
-          ...s.tasks,
-          [paperId]: {
-            ...t,
-            received,
-            total: total || t.total,
-            speed,
-            lastTs: now,
-          },
-        },
+        tasks: { ...s.tasks, [id]: updated },
       }
     }),
   fail: (paperId, error) =>
     set((s) => {
-      const t = s.tasks[paperId]
-      if (!t)
+      const id = pdfTaskId(paperId)
+      const task = s.tasks[id]
+      if (!task)
         return s
       return {
         tasks: {
           ...s.tasks,
-          [paperId]: { ...t, status: 'error', error },
+          [id]: { ...task, status: 'error', error },
         },
       }
     }),
-  // 先乐观摘行再 invoke：主进程取消完成后的 cancelled 事件 clear 为 no-op
   cancel: (paperId) => {
     void window.api.cancelDownload(paperId)
     set((s) => {
-      if (!s.tasks[paperId])
-        return s
       const next = { ...s.tasks }
-      delete next[paperId]
+      delete next[pdfTaskId(paperId)]
       return { tasks: next }
     })
   },
   clear: paperId =>
     set((s) => {
-      if (!s.tasks[paperId])
-        return s
       const next = { ...s.tasks }
-      delete next[paperId]
+      delete next[pdfTaskId(paperId)]
+      return { tasks: next }
+    }),
+  startAttachmentCopy: (batchId, paperId, fileName) =>
+    set((s) => {
+      const id = copyTaskId(batchId)
+      if (s.tasks[id])
+        return s
+      return {
+        tasks: {
+          ...s.tasks,
+          [id]: {
+            id,
+            paperId,
+            batchId,
+            kind: 'attachment-copy',
+            status: 'queued',
+            name: fileName,
+            received: 0,
+            total: 0,
+            speed: 0,
+            failures: [],
+          },
+        },
+      }
+    }),
+  progressAttachmentCopy: (batchId, paperId, fileName, received, total) =>
+    set((s) => {
+      const id = copyTaskId(batchId)
+      const task = s.tasks[id] ?? {
+        id,
+        paperId,
+        batchId,
+        kind: 'attachment-copy' as const,
+        status: 'queued' as const,
+        name: fileName,
+        received: 0,
+        total: 0,
+        speed: 0,
+        failures: [],
+      }
+      if (task.status === 'cancelling' || task.status === 'error')
+        return s
+      return {
+        tasks: {
+          ...s.tasks,
+          [id]: updatedProgress(task, fileName, received, total, 'copying'),
+        },
+      }
+    }),
+  failAttachmentCopy: (batchId, paperId, fileName, error) =>
+    set((s) => {
+      const id = copyTaskId(batchId)
+      const task = s.tasks[id] ?? {
+        id,
+        paperId,
+        batchId,
+        kind: 'attachment-copy' as const,
+        status: 'copying' as const,
+        name: fileName,
+        received: 0,
+        total: 0,
+        speed: 0,
+        failures: [],
+      }
+      return {
+        tasks: {
+          ...s.tasks,
+          [id]: {
+            ...task,
+            failures: [
+              ...(task.failures ?? []),
+              { fileName, error },
+            ],
+          },
+        },
+      }
+    }),
+  finishAttachmentCopy: (batchId, cancelled) =>
+    set((s) => {
+      const id = copyTaskId(batchId)
+      const task = s.tasks[id]
+      if (!task)
+        return s
+      if (!task.failures?.length) {
+        const next = { ...s.tasks }
+        delete next[id]
+        return { tasks: next }
+      }
+      const failures = task.failures
+      return {
+        tasks: {
+          ...s.tasks,
+          [id]: {
+            ...task,
+            status: 'error',
+            name: failures.at(-1)?.fileName ?? task.name,
+            error: `${cancelled ? '复制已取消，' : ''}${failures.length} 个文件复制失败：\n${failures.map(failure => `${failure.fileName}：${failure.error}`).join('\n')}`,
+          },
+        },
+      }
+    }),
+  cancelAttachmentCopy: async (batchId) => {
+    const id = copyTaskId(batchId)
+    set((s) => {
+      const task = s.tasks[id]
+      if (!task || task.status === 'error')
+        return s
+      return {
+        tasks: {
+          ...s.tasks,
+          [id]: { ...task, status: 'cancelling' },
+        },
+      }
+    })
+    try {
+      await window.api.cancelAttachmentCopy(batchId)
+    }
+    catch (error) {
+      set((s) => {
+        const task = s.tasks[id]
+        if (!task || task.status !== 'cancelling')
+          return s
+        return {
+          tasks: {
+            ...s.tasks,
+            [id]: { ...task, status: 'copying' },
+          },
+        }
+      })
+      throw error
+    }
+  },
+  progressLatexCopy: (taskId, paperId, fileName, received, total) =>
+    set((s) => {
+      const id = latexTaskId(taskId)
+      const task = s.tasks[id] ?? {
+        id,
+        paperId,
+        kind: 'latex-copy' as const,
+        status: 'copying' as const,
+        name: fileName,
+        received: 0,
+        total: 0,
+        speed: 0,
+      }
+      if (task.status === 'error')
+        return s
+      return {
+        tasks: {
+          ...s.tasks,
+          [id]: updatedProgress(task, fileName, received, total, 'copying'),
+        },
+      }
+    }),
+  failLatexCopy: (taskId, paperId, fileName, error) =>
+    set((s) => {
+      const id = latexTaskId(taskId)
+      const task = s.tasks[id] ?? {
+        id,
+        paperId,
+        kind: 'latex-copy' as const,
+        status: 'copying' as const,
+        name: fileName,
+        received: 0,
+        total: 0,
+        speed: 0,
+      }
+      return {
+        tasks: {
+          ...s.tasks,
+          [id]: { ...task, status: 'error', error },
+        },
+      }
+    }),
+  clearTask: taskId =>
+    set((s) => {
+      const next = { ...s.tasks }
+      delete next[taskId]
       return { tasks: next }
     }),
 }))

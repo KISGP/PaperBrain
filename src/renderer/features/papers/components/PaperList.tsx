@@ -17,7 +17,7 @@ import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
 import ConfirmDialog from '@/components/widget/ConfirmDialog'
-import { useDownloads } from '@/features/papers/store/downloads'
+import { tasksByPaper, useDownloads } from '@/features/papers/store/downloads'
 import { useGroupToggle } from '@/hooks/useGroupToggle'
 import { cn } from '@/lib/cn'
 import { useUiStore } from '@/store/store'
@@ -156,6 +156,8 @@ export default function PaperList({
   const toggleGroup = useGroupToggle()
   const tasks = useDownloads(s => s.tasks)
   const cancelDownload = useDownloads(s => s.cancel)
+  const cancelCopy = useDownloads(s => s.cancelAttachmentCopy)
+  const tasksByPaperId = useMemo(() => tasksByPaper(tasks), [tasks])
   const activatePaper = useUiStore(s => s.activatePaper)
   const togglePaperRow = useUiStore(s => s.togglePaperRow)
   const clearPaperRows = useUiStore(s => s.clearPaperRows)
@@ -179,6 +181,12 @@ export default function PaperList({
   const [folderDeletePrompt, setFolderDeletePrompt] = useState<{ paperId: string, path: string } | null>(null)
   const [folderDeleteBusy, setFolderDeleteBusy] = useState(false)
 
+  const cancelAttachmentCopy = useCallback((batchId: string) => {
+    void cancelCopy(batchId).catch((error: unknown) => {
+      toast.error(String((error as Error)?.message ?? error))
+    })
+  }, [cancelCopy])
+
   const {
     attach,
     editing,
@@ -200,7 +208,7 @@ export default function PaperList({
     confirmDelete,
     retryDownload,
     openWithDefault,
-    revealFile,
+    revealAttachment,
     setMainFile,
     startRename,
     cancelRename,
@@ -438,6 +446,7 @@ export default function PaperList({
       onExportMarkdown: exportMarkdown,
       onRetryDownload: retryDownload,
       onCancelDownload: cancelDownload,
+      onCancelAttachmentCopy: cancelAttachmentCopy,
       dropTargetId,
       editing,
       onRenameStart: startRename,
@@ -445,7 +454,7 @@ export default function PaperList({
       onRenameCancel: cancelRename,
       onDeleteFile: deleteFile,
       onOpenExternal: openWithDefault,
-      onRevealFile: revealFile,
+      onRevealAttachment: revealAttachment,
       onSetMainFile: setMainFile,
       onRenameAttachmentFolder: renameAttachmentFolder,
       onDeleteAttachmentFolder: (paperId: string, path: string) =>
@@ -472,6 +481,7 @@ export default function PaperList({
       exportMarkdown,
       retryDownload,
       cancelDownload,
+      cancelAttachmentCopy,
       dropTargetId,
       editing,
       startRename,
@@ -479,7 +489,7 @@ export default function PaperList({
       cancelRename,
       deleteFile,
       openWithDefault,
-      revealFile,
+      revealAttachment,
       setMainFile,
       renameAttachmentFolder,
       setFolderDeletePrompt,
@@ -693,7 +703,7 @@ export default function PaperList({
                         resetKey={JSON.stringify([sortKey, sortDir, filter])}
                         expanded={expandedIds}
                         attachments={attach}
-                        tasks={tasks}
+                        tasks={tasksByPaperId}
                         folderState={folderState.current}
                         actions={data}
                         tableRef={listRef}

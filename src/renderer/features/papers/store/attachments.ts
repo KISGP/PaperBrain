@@ -26,7 +26,12 @@ export const useAttachmentsStore = create<AttachmentsState>((set, get) => ({
       set(s => ({
         byId: {
           ...s.byId,
-          [id]: { status: 'loading', files: [], folder: '' },
+          [id]: {
+            status: 'loading',
+            files: [],
+            directories: [],
+            folder: '',
+          },
         },
       }))
     }
@@ -40,7 +45,12 @@ export const useAttachmentsStore = create<AttachmentsState>((set, get) => ({
       set(s => ({
         byId: {
           ...s.byId,
-          [id]: { status: 'ok', files: res?.files || [], folder: res?.folder || '' },
+          [id]: {
+            status: 'ok',
+            files: res?.files || [],
+            directories: res?.directories || [],
+            folder: res?.folder || '',
+          },
         },
       }))
     }
@@ -56,6 +66,7 @@ export const useAttachmentsStore = create<AttachmentsState>((set, get) => ({
             [id]: {
               status: 'err',
               files: [],
+              directories: [],
               folder: '',
               error: String((e as Error)?.message || e),
             },

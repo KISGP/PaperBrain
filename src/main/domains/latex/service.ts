@@ -10,6 +10,7 @@ import type { Dirent } from 'fs-extra'
 import type { ChildProcess } from 'node:child_process'
 import type { Core, Emitter } from '../../infra/core'
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -1273,6 +1274,7 @@ export async function importWorkspaceEntries(
 
   const files = importableEntries.filter(entry => entry.kind === 'file')
   for (const entry of files) {
+    const taskId = randomUUID()
     const fileName = entry.workspacePath
     const fullName = workspaceAttachmentName(workspaceRoot, fileName)
     const destination = join(target, ...entry.destinationPath.split('/'))
@@ -1304,6 +1306,7 @@ export async function importWorkspaceEntries(
       let lastReported = 0
       emit('attach-copy-progress', {
         itemId: paperId,
+        taskId,
         fileName: fullName,
         received,
         total: sourceInfo.size,
@@ -1315,6 +1318,7 @@ export async function importWorkspaceEntries(
             lastReported = received
             emit('attach-copy-progress', {
               itemId: paperId,
+              taskId,
               fileName: fullName,
               received,
               total: sourceInfo.size,
@@ -1346,7 +1350,12 @@ export async function importWorkspaceEntries(
         registered.add(pathKey(fullName))
       }
       imported.push(fileName)
-      emit('attach-copy-done', { itemId: paperId, fileName: fullName, size: sourceInfo.size })
+      emit('attach-copy-done', {
+        itemId: paperId,
+        taskId,
+        fileName: fullName,
+        size: sourceInfo.size,
+      })
     }
     catch (e) {
       if (destinationReplaced) {
@@ -1371,7 +1380,12 @@ export async function importWorkspaceEntries(
       }
       const reason = String((e as Error)?.message ?? e)
       skipped.push({ path: entry.relativePath, reason })
-      emit('attach-copy-failed', { itemId: paperId, fileName: fullName, error: reason })
+      emit('attach-copy-failed', {
+        itemId: paperId,
+        taskId,
+        fileName: fullName,
+        error: reason,
+      })
     }
     finally {
       if (temporaryDirectory && !preserveTemporaryDirectory) {

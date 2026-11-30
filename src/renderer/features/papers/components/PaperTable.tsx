@@ -44,7 +44,7 @@ export default function PaperTable({
   resetKey: string
   expanded: ReadonlySet<string>
   attachments: Readonly<Partial<Record<string, AttachEntry>>>
-  tasks: Readonly<Partial<Record<string, DownloadTask>>>
+  tasks: Readonly<Partial<Record<string, DownloadTask[]>>>
   folderState: Map<string, Set<string>>
   actions: Omit<RowProps, 'row' | 'style' | 'ariaAttributes' | 'exiting' | 'onToggleAttachmentFolder'>
   tableRef: Ref<PaperTableHandle>

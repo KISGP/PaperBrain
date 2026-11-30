@@ -291,12 +291,32 @@ export interface AttachmentFile {
 }
 
 /**
+ * @description 待复制到论文附件目录的外部文件及其目标相对路径。
+ */
+export interface AttachmentSource {
+  /** 外部文件的磁盘绝对路径。 */
+  sourcePath: string
+  /** 附件目录内的目标相对路径，目录分隔符为正斜杠。 */
+  relativePath: string
+}
+
+/**
  * @description 附件登记结果（成功给 files+folder，失败给 error）。
  */
 export interface AttachmentResult {
   files: AttachmentFile[]
+  /** 附件目录内可见子目录的正斜杠相对路径。 */
+  directories: string[]
   folder: string
   error?: string
+}
+
+/**
+ * @description 一次拖放解析出的文件和目录相对路径。
+ */
+export interface AttachmentDropSources {
+  files: AttachmentSource[]
+  directories: string[]
 }
 
 /**

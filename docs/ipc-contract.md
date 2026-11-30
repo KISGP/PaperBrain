@@ -15,11 +15,15 @@
 3. `src/shared/api.d.ts` 类型
 4. renderer 调用方
 
-`reveal_attachment` 可定位附件文件或目录，目录的空相对路径表示论文附件目录；阅读标签右键菜单经 `tab-reveal-request` 事件请求壳渲染层调用该命令，载荷为 `{ paperId, name, target }`。
+`reveal_attachment` 在资源管理器中选中附件文件或打开指定附件目录，目录的空相对路径表示论文附件目录；阅读标签右键菜单经 `tab-reveal-request` 事件请求壳渲染层调用该命令，载荷为 `{ paperId, name, target }`。
 
 Zotero 域统一注册 `zotero_default_directory`（查询标准本地目录）、`zotero_pick_directory`（选择本地数据目录）、`zotero_scan`（只读扫描并生成导入令牌）、`zotero_import`（按选择写入论文与附件）、`connector_set_enabled`（切换服务）以及 `fetch_web_metadata`（获取网页题录）。跨进程类型位于 `src/shared/zotero.ts`。
 
-附件命令由 `src/main/domains/attachments/commands.ts` 注册：`attach_file`、`list_attachments`、`read_pdf`、`read_text`、`write_text`、`create_note`、`create_canvas`、`open_attachment`、`rename_attachment`、`move_attachment`、`rename_attachment_folder`、`delete_attachment_folder`、`delete_attachment`、`reveal_attachment`、`set_main_attachment`；下载命令由 `src/main/domains/download/commands.ts` 注册：`download_pdf`、`download_pdf_from_url`、`cancel_download`。
+附件命令由 `src/main/domains/attachments/commands.ts` 注册：`attach_file`、`cancel_attachment_copy`、`list_attachments`、`read_pdf`、`read_text`、`write_text`、`create_note`、`create_canvas`、`open_attachment`、`rename_attachment`、`move_attachment`、`rename_attachment_folder`、`delete_attachment_folder`、`delete_attachment`、`reveal_attachment`、`set_main_attachment`；下载命令由 `src/main/domains/download/commands.ts` 注册：`download_pdf`、`download_pdf_from_url`、`cancel_download`。
+
+`attach_file` 接收 `{ sources: Array<{ sourcePath, relativePath }>, directories: string[] }`；路径均为附件目录内的正斜杠相对路径，文件夹拖入时保留目录名、内部层级及空目录；返回值有文件待复制时还包含 `batchId`。`cancel_attachment_copy` 接收 `{ batchId }`，中止当前文件流并跳过该批次剩余文件；已完成文件与目录保留。普通文件不限制扩展名；阅读窗不支持的类型通过系统默认程序打开。`list_attachments` 返回文件清单和附件目录下的可见子目录清单。
+
+`attach-copy-started/progress/failed/done/batch-done/batch-cancelled` 广播附件复制进度。附件批次事件带 `batchId`；LaTeX 单文件复制事件带独立 `taskId`，避免与 PDF 下载或附件批次共享状态。
 
 PDF 翻译命令 `translate_attachment` 接收附件 id 和可选页码范围（如 `1-3,5`）；范围为空时翻译整册，未选页面在完整译文 PDF 中保持原样。
 

@@ -30,6 +30,7 @@ import type {
   AnnotationSegment,
   AttachmentResult,
   AttachmentRevealTarget,
+  AttachmentSource,
   AttachRegion,
   BulkPaperSpec,
   ChatMessage,
@@ -105,13 +106,26 @@ export interface Api extends ZoteroApi {
    */
   cancelDownload: (id: string) => Promise<{ ok: boolean }>
   /**
-   * @description 把外部文件复制到该论文附件文件夹（白名单 + 同名自动重命名；流式复制，进度随 attach-copy-* 事件）。
+   * @description 取消指定附件复制批次；已完成文件保留，尚未复制的文件跳过。
+   * @param batchId 附件复制批次标识。
+   * @returns 取消请求结果；批次已结束时不产生副作用。
+   */
+  cancelAttachmentCopy: (batchId: string) => Promise<{ ok: boolean, cancelled?: boolean }>
+  /**
+   * @description 把外部文件和目录复制到该论文附件文件夹；文件流式复制，进度随 attach-copy-* 事件。
+   * @param id 论文 id。
+   * @param sources 外部文件与附件目录内的目标相对路径。
+   * @param directories 附件目录内的目标相对目录路径。
+   * @returns 排队文件数、新建目录数、跳过项、附件目录与复制批次标识。
    */
   attachFile: (
     id: string,
-    srcPaths: string[],
+    sources: AttachmentSource[],
+    directories?: string[],
   ) => Promise<{
     queued?: number
+    batchId?: string
+    directoriesCreated?: number
     skipped?: Array<{ path: string, reason: string }>
     folder?: string
     error?: string
@@ -178,11 +192,11 @@ export interface Api extends ZoteroApi {
     attachmentId: string,
   ) => Promise<AttachmentResult>
   /**
-   * @description 在系统资源管理器中显示附件文件或目录。
+   * @description 在系统资源管理器中定位附件文件或打开附件目录。
    * @param id 论文 id。
    * @param name 附件相对路径；目录目标为空串时表示该论文附件目录。
-   * @param target 定位对象类型，缺省为文件。
-   * @returns 成功结果；路径无效或目标不存在时返回 error。
+   * @param target 文件定位或目录打开方式，缺省为文件。
+   * @returns 成功结果；路径无效、目标不存在或目录无法打开时返回 error。
    */
   revealAttachment: (
     id: string,

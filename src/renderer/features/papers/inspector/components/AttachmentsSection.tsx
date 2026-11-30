@@ -1,4 +1,4 @@
-import type { AttachmentFile } from '@shared/types'
+import type { AttachmentFile, AttachmentRevealTarget, AttachmentSource } from '@shared/types'
 // 详情面板「附件」分区：列出论文附件登记行（详情载荷注入），支持打开/定位/重命名/删除，右上「添加」与拖入添加。
 import type React from 'react'
 
@@ -7,14 +7,15 @@ import * as ContextMenu from '@radix-ui/react-context-menu'
 import { opensInReader } from '@shared/lib/attachmentKinds'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, Plus, Star, Trash2 } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
 import FileIcon from '@/components/ui/FileIcon'
 import ConfirmDialog from '@/components/widget/ConfirmDialog'
 import FileTree from '@/components/widget/file-tree/FileTree'
-import { invalidateAttachments } from '@/features/papers/store/attachments'
+import { invalidateAttachments, useAttachmentsStore } from '@/features/papers/store/attachments'
+import { attachmentSourcesFromDataTransfer } from '@/lib/ipc'
 import { MENU_PANEL_CLS, menuItemCls } from '@/styles/menu'
 import {
   ATTACHMENT_DRAG_TYPE,
@@ -22,6 +23,8 @@ import {
   setAttachmentDrag,
 } from '../../components/attachmentDrag'
 import { IconBtn, Section } from './primitives'
+
+const EMPTY_DIRECTORIES: string[] = []
 
 /**
  * @description 论文详情抽屉里的附件分区。
@@ -44,6 +47,11 @@ export default function AttachmentsSection({
 }) {
   const { settings } = useApp()
   const qc = useQueryClient()
+  const directories = useAttachmentsStore(s => s.byId[paperId]?.directories ?? EMPTY_DIRECTORIES)
+
+  useEffect(() => {
+    void useAttachmentsStore.getState().load(paperId)
+  }, [paperId])
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [editing, setEditing] = useState<{ name: string, value: string } | null>(null)
@@ -67,16 +75,11 @@ export default function AttachmentsSection({
     const folders = new Map<string, FileTreeDirectoryNode<AttachmentFile>>([
       ['', root],
     ])
-    const list = [...attachments].sort(
-      (a, b) =>
-        String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? ''))
-        || a.fileName.localeCompare(b.fileName),
-    )
-    for (const file of list) {
-      const parts = file.fileName.split(/[\\/]/).filter(Boolean)
+    const ensureFolder = (path: string): FileTreeDirectoryNode<AttachmentFile> => {
+      const parts = path.split(/[\\/]/).filter(Boolean)
       let parent = root
       let prefix = ''
-      for (const part of parts.slice(0, -1)) {
+      for (const part of parts) {
         prefix = prefix
           ? `${prefix}/${part}`
           : part
@@ -93,6 +96,18 @@ export default function AttachmentsSection({
         }
         parent = folder
       }
+      return parent
+    }
+    for (const directory of directories)
+      ensureFolder(directory)
+    const list = [...attachments].sort(
+      (a, b) =>
+        String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? ''))
+        || a.fileName.localeCompare(b.fileName),
+    )
+    for (const file of list) {
+      const parts = file.fileName.split(/[\\/]/).filter(Boolean)
+      const parent = ensureFolder(parts.slice(0, -1).join('/'))
       const name = parts.at(-1) ?? file.fileName
       const fileNode: FileTreeNode<AttachmentFile> = {
         kind: 'file',
@@ -118,7 +133,7 @@ export default function AttachmentsSection({
     }
     sortChildren(root)
     return root.children
-  }, [attachments])
+  }, [attachments, directories])
 
   const reload = () => invalidateAttachments(paperId)
 
@@ -136,9 +151,9 @@ export default function AttachmentsSection({
     }
   }
 
-  const reveal = (name: string) => {
+  const reveal = (name: string, target: AttachmentRevealTarget = 'file') => {
     window.api
-      .revealAttachment(paperId, name)
+      .revealAttachment(paperId, name, target)
       .then((r) => {
         if (r?.error)
           toast.error(r.error)
@@ -262,24 +277,27 @@ export default function AttachmentsSection({
     void doDelete(name)
   }
 
-  const addPaths = async (paths: string[]): Promise<void> => {
-    if (!paths.length)
+  const addSources = async (sources: AttachmentSource[], directoryPaths: string[] = []): Promise<void> => {
+    if (!sources.length && !directoryPaths.length)
       return
     try {
-      const r = await window.api.attachFile(paperId, paths)
+      const r = await window.api.attachFile(paperId, sources, directoryPaths)
       if (r?.error) {
         toast.error(r.error)
         return
       }
       const n = r?.queued ?? 0
+      const d = r?.directoriesCreated ?? 0
       const s = r?.skipped?.length ?? 0
-      if (n > 0) {
-        toast.success(`已添加 ${n} 个附件`)
+      if (n > 0 || d > 0) {
+        toast.success(d > 0
+          ? `已添加 ${n} 个附件和 ${d} 个文件夹`
+          : `已添加 ${n} 个附件`)
         reload()
       }
       if (s > 0)
         toast.error(`${s} 个文件被跳过`)
-      if (n === 0 && s === 0)
+      if (n === 0 && d === 0 && s === 0)
         toast.error('未添加任何附件')
     }
     catch (e) {
@@ -321,20 +339,27 @@ export default function AttachmentsSection({
     const fl = e.target.files
     if (!fl)
       return
-    const paths = Array.from(fl)
-      .map(f => window.api.pathForFile(f))
-      .filter(Boolean)
+    const sources = Array.from(fl)
+      .map((file) => {
+        const sourcePath = window.api.pathForFile(file)
+        return sourcePath
+          ? { sourcePath, relativePath: file.name }
+          : null
+      })
+      .filter((source): source is AttachmentSource => source !== null)
     e.target.value = ''
-    void addPaths(paths)
+    void addSources(sources)
   }
 
   const onDrop = (e: React.DragEvent) => {
+    if (!Array.from(e.dataTransfer.types).includes('Files'))
+      return
     e.preventDefault()
+    e.stopPropagation()
     setDragOver(false)
-    const paths = Array.from(e.dataTransfer.files)
-      .map(f => window.api.pathForFile(f))
-      .filter(Boolean)
-    void addPaths(paths)
+    void attachmentSourcesFromDataTransfer(e.dataTransfer)
+      .then(({ files, directories }) => addSources(files, directories))
+      .catch(error => toast.error(String((error as Error)?.message || error)))
   }
 
   const addButton = (
@@ -394,6 +419,8 @@ export default function AttachmentsSection({
             if (Array.from(e.dataTransfer.types).includes(ATTACHMENT_DRAG_TYPE))
               return
             e.preventDefault()
+            if (Array.from(e.dataTransfer.types).includes('Files'))
+              e.stopPropagation()
             if (!dragOver)
               setDragOver(true)
           }}
@@ -498,6 +525,13 @@ export default function AttachmentsSection({
                           >
                             <Pencil size={13} className="text-muted" />
                             重命名
+                          </ContextMenu.Item>
+                          <ContextMenu.Item
+                            className={menuItemCls(false)}
+                            onSelect={() => reveal(node.path, 'directory')}
+                          >
+                            <FolderOpen size={13} className="text-muted" />
+                            资源管理器打开
                           </ContextMenu.Item>
                         </ContextMenu.Content>
                       </ContextMenu.Portal>

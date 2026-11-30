@@ -1,4 +1,4 @@
-import type { Paper, Tag } from '@shared/types'
+import type { AttachmentRevealTarget, Paper, Tag } from '@shared/types'
 import type { DownloadTask } from '@/features/papers/store/downloads'
 import type { ColumnDef } from '@/features/papers/store/listColumns'
 import * as ContextMenu from '@radix-ui/react-context-menu'
@@ -76,6 +76,7 @@ export interface AttachEntry {
     size?: number
     isMain?: boolean
   }>
+  directories: string[]
   folder: string
   error?: string
 }
@@ -481,6 +482,8 @@ export interface RowProps {
   onRetryDownload: (p: Paper) => void
   /** 取消该论文进行中的下载（下载行 × 按钮） */
   onCancelDownload: (id: string) => void
+  /** 取消指定附件复制批次。 */
+  onCancelAttachmentCopy: (batchId: string) => void
   dropTargetId: string | null
   editing: { ownerId: string, name: string } | null
   onRenameStart: (ownerId: string, name: string) => void
@@ -489,7 +492,8 @@ export interface RowProps {
   onDeleteFile: (ownerId: string, name: string) => void
   /** 附件右键「使用默认应用打开」：交给系统默认程序打开该附件（缺省 = 菜单不出该项） */
   onOpenExternal?: (ownerId: string, name: string) => void
-  onRevealFile: (ownerId: string, name: string) => void
+  /** 在资源管理器中定位附件文件或打开附件目录。 */
+  onRevealAttachment: (ownerId: string, name: string, target?: AttachmentRevealTarget) => void
   /** 附件右键「设为主文件」：把该附件设为论文主文件（缺省 = 菜单不出该项） */
   onSetMainFile?: (paperId: string, attachmentId: string) => void
   onToggleAttachmentFolder: (paperId: string, path: string) => void
@@ -558,6 +562,7 @@ function FolderRow({
   onToggle,
   onRename,
   onDelete,
+  onRevealAttachment,
   onMoveAttachment,
 }: {
   row: Extract<RowItem, { type: 'folder' }>
@@ -566,6 +571,7 @@ function FolderRow({
   onToggle: RowProps['onToggleAttachmentFolder']
   onRename: RowProps['onRenameAttachmentFolder']
   onDelete?: RowProps['onDeleteAttachmentFolder']
+  onRevealAttachment: RowProps['onRevealAttachment']
   onMoveAttachment: RowProps['onMoveAttachment']
 }) {
   const [dragOverFolder, setDragOverFolder] = useState(false)
@@ -680,6 +686,13 @@ function FolderRow({
               <Pencil size={13} className="text-muted" />
               重命名
             </ContextMenu.Item>
+            <ContextMenu.Item
+              className={MENU_ITEM_CLS}
+              onSelect={() => onRevealAttachment(row.ownerId, row.path, 'directory')}
+            >
+              <FolderOpen size={13} className="text-muted" />
+              资源管理器打开
+            </ContextMenu.Item>
             {onDelete
               ? (
                   <>
@@ -707,11 +720,13 @@ function DownloadRow({
   style,
   onRetryDownload,
   onCancelDownload,
+  onCancelAttachmentCopy,
 }: {
   row: Extract<RowItem, { type: 'download' }>
   style: React.CSSProperties
   onRetryDownload: RowProps['onRetryDownload']
   onCancelDownload: RowProps['onCancelDownload']
+  onCancelAttachmentCopy: RowProps['onCancelAttachmentCopy']
 }) {
   const t = row.task
   const pct
@@ -719,26 +734,39 @@ function DownloadRow({
       ? Math.min(100, Math.max(0, (t.received / t.total) * 100))
       : 0
   const isErr = t.status === 'error'
+  const canRetry = isErr && t.kind === 'pdf'
+  const actionName = t.kind === 'pdf'
+    ? '下载'
+    : '复制'
+  const statusName = t.kind === 'pdf'
+    ? '下载'
+    : t.kind === 'attachment-copy'
+      ? '复制'
+      : '导入'
   return (
     <div
       style={style}
       data-paper-id={row.ownerId}
       className={cn(
         'relative overflow-hidden border-b border-hairline bg-panel-soft ',
-        isErr ? 'cursor-pointer hover:bg-danger-soft' : 'cursor-default',
+        canRetry
+          ? 'cursor-pointer hover:bg-danger-soft'
+          : isErr ? 'bg-danger-soft/30' : 'cursor-default',
       )}
-      role={isErr ? 'button' : undefined}
-      tabIndex={isErr ? 0 : undefined}
+      role={canRetry ? 'button' : undefined}
+      tabIndex={canRetry ? 0 : undefined}
       title={isErr
-        ? `${t.name}（失败，点击重试）`
-        : t.name}
+        ? `${t.name}（${statusName}失败：${t.error ?? '未知错误'}）${canRetry ? '，点击重试' : ''}`
+        : t.status === 'queued'
+          ? `${t.name}（等待复制）`
+          : t.name}
       onClick={(e) => {
         e.stopPropagation()
-        if (isErr)
+        if (canRetry)
           onRetryDownload(row.p)
       }}
       onKeyDown={(e) => {
-        if (isErr && (e.key === 'Enter' || e.key === ' ')) {
+        if (canRetry && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault()
           e.stopPropagation()
           onRetryDownload(row.p)
@@ -775,27 +803,45 @@ function DownloadRow({
         </span>
         <span className="min-w-0 flex-1 truncate">{t.name}</span>
         <span className="flex-none tabular-nums text-sm text-faint">
-          {t.total > 0
-            ? `${fmtSize(t.total)} · `
-            : ''}
-          {t.speed > 0
-            ? `${fmtSize(t.speed)}/s`
-            : ''}
+          {isErr
+            ? `${statusName}失败`
+            : t.total > 0
+              ? `${fmtSize(t.total)} · `
+              : ''}
+          {t.status === 'cancelling'
+            ? '正在取消…'
+            : t.speed > 0
+              ? `${fmtSize(t.speed)}/s`
+              : t.status === 'queued'
+                ? '等待复制'
+                : ''}
         </span>
-        <Button
-          type="button"
-          aria-label="取消下载"
-          title="取消下载"
-          onClick={(e) => {
-            e.stopPropagation()
-            onCancelDownload(row.p.id)
-          }}
-          variant="ghost"
-          size="icon-xs"
-          className="size-5 p-0 [&_svg]:size-3 flex-none"
-        >
-          <X size={12} />
-        </Button>
+        {t.kind === 'latex-copy' || isErr
+          ? null
+          : (
+              <Button
+                type="button"
+                aria-label={t.status === 'cancelling'
+                  ? '正在取消…'
+                  : `取消${actionName}`}
+                title={t.status === 'cancelling'
+                  ? '正在取消…'
+                  : `取消${actionName}`}
+                disabled={t.status === 'cancelling'}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (t.kind === 'attachment-copy' && t.batchId)
+                    onCancelAttachmentCopy(t.batchId)
+                  else if (t.kind === 'pdf')
+                    onCancelDownload(row.p.id)
+                }}
+                variant="ghost"
+                size="icon-xs"
+                className="size-5 p-0 [&_svg]:size-3 flex-none"
+              >
+                <X size={12} />
+              </Button>
+            )}
       </div>
     </div>
   )
@@ -816,7 +862,7 @@ function FileRow({
   onRenameCancel,
   onDeleteFile,
   onOpenExternal,
-  onRevealFile,
+  onRevealAttachment,
   onSetMainFile,
 }: {
   row: Extract<RowItem, { type: 'file' }>
@@ -832,7 +878,7 @@ function FileRow({
   onRenameCancel: RowProps['onRenameCancel']
   onDeleteFile: RowProps['onDeleteFile']
   onOpenExternal: RowProps['onOpenExternal']
-  onRevealFile: RowProps['onRevealFile']
+  onRevealAttachment: RowProps['onRevealAttachment']
   onSetMainFile?: RowProps['onSetMainFile']
   onMoveAttachment: RowProps['onMoveAttachment']
 }) {
@@ -983,7 +1029,7 @@ function FileRow({
               : null}
             <ContextMenu.Item
               className={MENU_ITEM_CLS}
-              onSelect={() => onRevealFile(row.ownerId, f.fileName)}
+              onSelect={() => onRevealAttachment(row.ownerId, f.fileName)}
             >
               <FolderOpen size={13} className="text-muted" />
               资源管理器打开
@@ -1022,6 +1068,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
     onExportMarkdown,
     onRetryDownload,
     onCancelDownload,
+    onCancelAttachmentCopy,
     dropTargetId,
     editing,
     onRenameStart,
@@ -1029,7 +1076,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
     onRenameCancel,
     onDeleteFile,
     onOpenExternal,
-    onRevealFile,
+    onRevealAttachment,
     onSetMainFile,
     onToggleAttachmentFolder,
     onRenameAttachmentFolder,
@@ -1236,6 +1283,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
         style={style}
         onRetryDownload={onRetryDownload}
         onCancelDownload={onCancelDownload}
+        onCancelAttachmentCopy={onCancelAttachmentCopy}
       />
     )
   }
@@ -1248,6 +1296,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
         onToggle={onToggleAttachmentFolder}
         onRename={onRenameAttachmentFolder}
         onDelete={onDeleteAttachmentFolder}
+        onRevealAttachment={onRevealAttachment}
         onMoveAttachment={onMoveAttachment}
       />
     )
@@ -1267,7 +1316,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
       onRenameCancel={onRenameCancel}
       onDeleteFile={onDeleteFile}
       onOpenExternal={onOpenExternal}
-      onRevealFile={onRevealFile}
+      onRevealAttachment={onRevealAttachment}
       onSetMainFile={onSetMainFile}
       onMoveAttachment={onMoveAttachment}
     />

@@ -11,7 +11,7 @@ import type {
   SyncRunResult,
   WebDavConnectionInput,
 } from '@shared/sync'
-import type { AnnotationCardOrder, AttachmentRevealTarget } from '@shared/types'
+import type { AnnotationCardOrder, AttachmentRevealTarget, AttachmentSource } from '@shared/types'
 import type { ZoteroSelection } from '@shared/zotero'
 import {
   normalizeSchemePair,
@@ -167,7 +167,20 @@ const api = {
   /* 附件 */
   listAttachments: (id: string) => invoke('list_attachments', { id }),
   openAttachment: (id: string, name: string) => invoke('open_attachment', { id, name }),
-  attachFile: (id: string, srcPaths: string[]) => invoke('attach_file', { id, srcPaths }),
+  /**
+   * @description 把外部文件复制到论文附件目录，并保留给定的相对目录结构。
+   * @param id 论文 id。
+   * @param sources 外部文件路径与附件目标相对路径。
+   * @param directories 附件目标相对目录路径。
+   */
+  attachFile: (id: string, sources: AttachmentSource[], directories: string[] = []) =>
+    invoke('attach_file', { id, sources, directories }),
+  /**
+   * @description 取消指定附件复制批次。
+   * @param batchId 附件复制批次标识。
+   * @returns 取消请求结果。
+   */
+  cancelAttachmentCopy: (batchId: string) => invoke('cancel_attachment_copy', { batchId }),
   renameAttachment: (id: string, oldName: string, newName: string) =>
     invoke('rename_attachment', { id, oldName, newName }),
   /**
@@ -192,11 +205,11 @@ const api = {
   setMainAttachment: (id: string, attachmentId: string) =>
     invoke('set_main_attachment', { id, attachmentId }),
   /**
-   * @description 在系统资源管理器中显示附件文件或目录。
+   * @description 在系统资源管理器中定位附件文件或打开附件目录。
    * @param id 论文 id。
    * @param name 附件相对路径；目录目标为空串时表示该论文附件目录。
-   * @param target 定位对象类型，缺省为文件。
-   * @returns 成功结果；路径无效或目标不存在时返回 error。
+   * @param target 文件定位或目录打开方式，缺省为文件。
+   * @returns 成功结果；路径无效、目标不存在或目录无法打开时返回 error。
    */
   revealAttachment: (id: string, name: string, target: AttachmentRevealTarget = 'file') =>
     invoke('reveal_attachment', { id, name, target }),

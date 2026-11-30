@@ -1,3 +1,4 @@
+import type { AttachmentSource } from '@shared/types'
 import type { FigureDeps } from '../../domains/extract'
 import type { Core, Emitter } from '../../infra/core'
 import type { Json } from '../../infra/db/client'
@@ -18,16 +19,18 @@ export interface AttachFilesDeps {
  * @description 把外部文件加入论文附件夹，并按入库结果触发提取任务补行。
  * @param deps 编排依赖。
  * @param paperId 论文 id。
- * @param srcPaths 待入库的外部文件路径。
+ * @param sources 待入库的外部文件及附件目标相对路径。
+ * @param directories 待创建的附件目录相对路径。
  * @returns 附件服务的即时摘要（排队数、跳过项与目标目录）。
  * @remarks 复制链在后台按论文串行推进；错误结果不触发提取补行。
  */
 export function attachFiles(
   deps: AttachFilesDeps,
   paperId: string,
-  srcPaths: string[],
+  sources: AttachmentSource[],
+  directories: string[],
 ): Json {
-  const result = attachments.attachFile(deps.core, paperId, srcPaths, deps.emit)
+  const result = attachments.attachFile(deps.core, paperId, sources, directories, deps.emit)
   if (result && !('error' in result))
     onAttachmentsChanged(deps.figDeps, paperId)
   return result

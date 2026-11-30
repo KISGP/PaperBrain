@@ -1,4 +1,4 @@
-import type { Paper } from '@shared/types'
+import type { AttachmentDropSources, AttachmentRevealTarget, Paper } from '@shared/types'
 import type { DeletePrompt } from '../components/DeleteConfirmDialog'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
 import { opensInReader } from '@shared/lib/attachmentKinds'
@@ -170,12 +170,12 @@ export default function useAttachments(
       .catch(e => toast.error(String((e as Error)?.message || e)))
   }, [])
 
-  /** 资源管理器打开：在系统文件管理器中定位该附件文件 */
-  const revealFile = useCallback((id: string, name: string) => {
+  /** 在资源管理器中定位附件文件或打开附件目录。 */
+  const revealAttachment = useCallback((id: string, name: string, target: AttachmentRevealTarget = 'file') => {
     if (!window.api || typeof window.api.revealAttachment !== 'function')
       return
     window.api
-      .revealAttachment(id, name)
+      .revealAttachment(id, name, target)
       .then((res) => {
         if (res && 'error' in res && res.error)
           toast.error(res.error)
@@ -350,24 +350,32 @@ export default function useAttachments(
   }, [])
 
   const handleDrop = useCallback(
-    async (id: string, paths: string[]) => {
+    async (id: string, drop: AttachmentDropSources) => {
       if (!window.api || typeof window.api.attachFile !== 'function') {
         toast.error('当前环境不支持拖拽添加')
         return
       }
       try {
-        const res = await window.api.attachFile(id, paths)
+        const res = await window.api.attachFile(id, drop.files, drop.directories)
         if (res?.error) {
           toast.error(res.error)
           return
         }
         const n = res?.queued || 0
+        const d = res?.directoriesCreated || 0
         const s = res?.skipped?.length || 0
-        if (n > 0)
+        if (n > 0 || d > 0)
           activatePaper(id, allowMultipleExpanded)
+        if (d > 0) {
+          invalidateAttachments(id)
+          const message = n > 0
+            ? `已添加 ${n} 个附件和 ${d} 个文件夹`
+            : `已添加 ${d} 个文件夹`
+          toast.success(message)
+        }
         if (s > 0)
           toast.error(`${s} 个文件被跳过`)
-        if (n === 0 && s === 0)
+        if (n === 0 && d === 0 && s === 0)
           toast.error('未添加任何附件')
       }
       catch (e) {
@@ -388,16 +396,22 @@ export default function useAttachments(
             setDropTargetId(rowAt(pl.position))
           }
           else if (pl.type === 'drop') {
-            const target = rowAt(pl.position) || dropIdRef.current
+            const target = pl.targetId
             setDropTargetId(null)
-            const paths: string[] = pl.paths || []
-            if (target && paths.length)
-              void handleDrop(target, paths)
+            void pl.sources
+              .then((sources) => {
+                if (target && (sources.files.length || sources.directories.length))
+                  void handleDrop(target, sources)
+              })
+              .catch((error: unknown) => {
+                if (target)
+                  toast.error(String((error as Error)?.message ?? error))
+              })
           }
           else {
             setDropTargetId(null)
           }
-        })
+        }, position => rowAt(position) || dropIdRef.current)
         if (disposed)
           unlisten()
         else un = unlisten
@@ -422,7 +436,7 @@ export default function useAttachments(
   const hadTask = useRef<Record<string, boolean>>({})
   useEffect(() => {
     for (const id of expandedIds) {
-      const present = !!tasks[id]
+      const present = Object.values(tasks).some(task => task.paperId === id)
       const prev = hadTask.current[id] || false
       if (prev && !present)
         refreshAttachments(id)
@@ -542,7 +556,7 @@ export default function useAttachments(
     generateLayoutFile,
     exportMarkdown,
     openWithDefault,
-    revealFile,
+    revealAttachment,
     setMainFile,
     deleteFile,
     confirmDelete,

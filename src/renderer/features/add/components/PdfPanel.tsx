@@ -11,6 +11,7 @@ import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/cn'
+import { attachmentSourcesFromPaths } from '@/lib/ipc'
 import { startArxivPdfDownload } from '@/store/arxivDownload'
 import { arxivIdFromUrl } from '../../../../shared/arxiv/domain'
 import { buildPayload } from '../lib/form'
@@ -65,7 +66,7 @@ export default function PdfPanel() {
     const arxivId = arxivIdFromUrl(res.paper.url ?? '')
     if (st.pdf?.path) {
       try {
-        const att = await window.api.attachFile(pid, [st.pdf.path])
+        const att = await window.api.attachFile(pid, attachmentSourcesFromPaths([st.pdf.path]))
         if (att.skipped?.length) {
           toast.error(`PDF 未挂载：${att.skipped[0]?.reason ?? '未知原因'}`)
         }
@@ -123,7 +124,7 @@ export default function PdfPanel() {
         continue
       }
       try {
-        const att = await window.api.attachFile(res.paper.id, [row.path])
+        const att = await window.api.attachFile(res.paper.id, attachmentSourcesFromPaths([row.path]))
         if (att.skipped?.length) {
           toast.error(`《${row.form.title.trim()}》PDF 未挂载：${att.skipped[0]?.reason ?? '未知原因'}`)
         }

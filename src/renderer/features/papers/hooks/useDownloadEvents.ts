@@ -5,7 +5,7 @@ import { logger } from '@/lib/logger'
 import { useDownloads } from '../store/downloads'
 
 /**
- * @description 订阅 PDF 下载与附件复制的进度、失败和终态事件，写入任务表并刷新受影响的论文查询。
+ * @description 订阅 PDF 下载、附件复制与 LaTeX 文件复制事件，按独立任务标识更新状态并刷新受影响论文。
  * @remarks 监听同步注册，StrictMode 双挂载与卸载都由 cleanup 完整退订；任一注册失败时释放已注册项并记录日志。
  */
 export function useDownloadEvents(): void {
@@ -45,27 +45,47 @@ export function useDownloadEvents(): void {
       )
       // 附件复制进度：形态同下载（itemId + fileName + received/total）
       unlistens.push(
-        listen<{ itemId: string, fileName: string, received: number, total: number }>(
-          'attach-copy-progress',
+        listen<{ itemId: string, batchId: string, fileName: string }>(
+          'attach-copy-started',
           (e) => {
             const p = e.payload
-            const st = useDownloads.getState()
-            if (!st.tasks[p.itemId])
-              st.start(p.itemId, p.fileName)
-            st.progress(p.itemId, p.received, p.total)
+            useDownloads.getState().startAttachmentCopy(p.batchId, p.itemId, p.fileName)
           },
         ),
       )
       unlistens.push(
-        listen<{ itemId: string, fileName: string, error?: string }>('attach-copy-failed', (e) => {
+        listen<{ itemId: string, batchId?: string, taskId?: string, fileName: string, received: number, total: number }>(
+          'attach-copy-progress',
+          (e) => {
+            const p = e.payload
+            const st = useDownloads.getState()
+            if (p.batchId) {
+              st.progressAttachmentCopy(p.batchId, p.itemId, p.fileName, p.received, p.total)
+            }
+            else if (p.taskId) {
+              st.progressLatexCopy(p.taskId, p.itemId, p.fileName, p.received, p.total)
+            }
+          },
+        ),
+      )
+      unlistens.push(
+        listen<{ itemId: string, batchId?: string, taskId?: string, fileName: string, error?: string }>('attach-copy-failed', (e) => {
           const p = e.payload
-          useDownloads.getState().fail(p.itemId, p.error || '复制失败')
+          if (p.batchId) {
+            useDownloads.getState().failAttachmentCopy(p.batchId, p.itemId, p.fileName, p.error || '复制失败')
+          }
+          else if (p.taskId) {
+            useDownloads.getState().failLatexCopy(p.taskId, p.itemId, p.fileName, p.error || '复制失败')
+          }
         }),
       )
       unlistens.push(
-        listen<{ itemId: string }>('attach-copy-done', (e) => {
-          const { itemId } = e.payload
-          useDownloads.getState().clear(itemId)
+        listen<{ itemId: string, batchId?: string, taskId?: string }>('attach-copy-done', (e) => {
+          const { itemId, batchId, taskId } = e.payload
+          if (taskId)
+            useDownloads.getState().clearTask(`latex:${taskId}`)
+          if (!batchId && !taskId)
+            return
           void queryClient.invalidateQueries({
             queryKey: ['papers'],
           })
@@ -73,6 +93,28 @@ export function useDownloadEvents(): void {
             queryKey: ['paperDetail', itemId],
           })
         }),
+      )
+      const finishAttachmentCopy = (cancelled: boolean) => (e: { payload: { itemId: string, batchId: string } }): void => {
+        const { itemId, batchId } = e.payload
+        useDownloads.getState().finishAttachmentCopy(batchId, cancelled)
+        void queryClient.invalidateQueries({
+          queryKey: ['papers'],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['paperDetail', itemId],
+        })
+      }
+      unlistens.push(
+        listen<{ itemId: string, batchId: string, failures: Array<{ fileName: string, error: string }> }>(
+          'attach-copy-batch-done',
+          finishAttachmentCopy(false),
+        ),
+      )
+      unlistens.push(
+        listen<{ itemId: string, batchId: string, failures: Array<{ fileName: string, error: string }> }>(
+          'attach-copy-batch-cancelled',
+          finishAttachmentCopy(true),
+        ),
       )
     }
     catch (error) {

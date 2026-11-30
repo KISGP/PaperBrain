@@ -7,14 +7,16 @@ import type React from 'react'
 import type { DownloadTask } from '@/features/papers/store/downloads'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { normalizeAuthors } from '@shared/lib/paperOrder'
-import { Pin } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Pin, X } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
+import toast from 'react-hot-toast'
 import { List, useDynamicRowHeight } from 'react-window'
+import { Button } from '@/components/ui/Button'
 import Checkbox from '@/components/ui/Checkbox'
 import MathText from '@/components/ui/MathText'
 import ScrollPane from '@/components/ui/ScrollPane'
 import {
-
+  tasksByPaper,
   useDownloads,
 } from '@/features/papers/store/downloads'
 import { cn } from '@/lib/cn'
@@ -91,28 +93,83 @@ function authorsText(p: Paper): string {
 /**
  * @description 下载状态右端展示：下载中小进度条 + 百分比，失败红字。
  */
-function DownloadStatus({ task }: { task: DownloadTask }): React.JSX.Element {
-  if (task.status === 'error') {
-    return <span className="flex-none pr-1 text-xs text-danger-text">下载失败</span>
-  }
-  const pct
-    = task.total > 0
-      ? Math.min(100, Math.max(0, (task.received / task.total) * 100))
-      : 0
+function DownloadStatus({
+  tasks,
+  onCancelAttachmentCopy,
+}: {
+  tasks: DownloadTask[]
+  onCancelAttachmentCopy: (batchId: string) => void
+}): React.JSX.Element {
   return (
-    <div className="flex w-24 flex-none flex-col items-end gap-1 pr-1">
-      <span className="text-xs tabular-nums text-accent">
-        下载中 ·
-        {' '}
-        {Math.round(pct)}
-        %
-      </span>
-      <span className="h-[0.1875rem] w-full overflow-hidden rounded-full bg-chipbg">
-        <span
-          className="block h-full bg-accent/70"
-          style={{ width: `${pct}%` }}
-        />
-      </span>
+    <div className="flex flex-none flex-col items-end gap-1 pr-1">
+      {tasks.map((task) => {
+        const noun = task.kind === 'pdf'
+          ? '下载'
+          : task.kind === 'attachment-copy'
+            ? '复制'
+            : '导入'
+        if (task.status === 'error') {
+          return (
+            <span key={task.id} className="max-w-28 truncate text-xs text-danger-text" title={task.error}>
+              {noun}
+              失败
+            </span>
+          )
+        }
+        const pct = task.total > 0
+          ? Math.min(100, Math.max(0, (task.received / task.total) * 100))
+          : 0
+        const batchId = task.kind === 'attachment-copy'
+          ? task.batchId
+          : undefined
+        return (
+          <div key={task.id} className="flex items-center gap-1">
+            <div className="flex w-20 flex-col items-end gap-1">
+              <span className="text-xs tabular-nums text-accent">
+                {task.status === 'queued'
+                  ? '等待复制'
+                  : task.status === 'cancelling'
+                    ? '正在取消…'
+                    : `${noun}中 · ${Math.round(pct)}%`}
+              </span>
+              {task.status === 'queued'
+                ? null
+                : (
+                    <span className="h-[0.1875rem] w-full overflow-hidden rounded-full bg-chipbg">
+                      <span
+                        className="block h-full bg-accent/70"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </span>
+                  )}
+            </div>
+            {batchId
+              ? (
+                  <Button
+                    type="button"
+                    aria-label={task.status === 'cancelling'
+                      ? '正在取消…'
+                      : '取消复制'}
+                    title={task.status === 'cancelling'
+                      ? '正在取消…'
+                      : '取消复制'}
+                    disabled={task.status === 'cancelling'}
+                    variant="ghost"
+                    size="icon-xs"
+                    className="size-5 p-0 [&_svg]:size-3"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onCancelAttachmentCopy(batchId)
+                    }}
+                    onKeyDown={event => event.stopPropagation()}
+                  >
+                    <X size={12} />
+                  </Button>
+                )
+              : null}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -122,7 +179,8 @@ function DownloadStatus({ task }: { task: DownloadTask }): React.JSX.Element {
  */
 interface CardRowData {
   paperAt: (index: number) => Paper | null
-  tasks: Record<string, DownloadTask>
+  tasks: Record<string, DownloadTask[]>
+  onCancelAttachmentCopy: (batchId: string) => void
   selId: string | null
   onPaperClick: (id: string) => void
   groups: Array<{ id: string, name: string }>
@@ -160,6 +218,7 @@ function CardRow({
   ariaAttributes,
   paperAt,
   tasks,
+  onCancelAttachmentCopy,
   selId,
   onPaperClick,
   groups,
@@ -183,7 +242,7 @@ function CardRow({
       </div>
     )
   }
-  const task = tasks[p.id]
+  const paperTasks = tasks[p.id] ?? []
   const active = p.id === selId
   const body = (
     <div
@@ -248,8 +307,8 @@ function CardRow({
             : null}
         </div>
       </div>
-      {task
-        ? <DownloadStatus task={task} />
+      {paperTasks.length
+        ? <DownloadStatus tasks={paperTasks} onCancelAttachmentCopy={onCancelAttachmentCopy} />
         : null}
     </div>
   )
@@ -284,7 +343,7 @@ function CardRow({
 }
 
 /**
- * @description 论文卡片列表：纯文字无边框条目，多选由工具栏按钮进入（进入后行内才渲染复选框），下载状态显示于行右端。
+ * @description 论文卡片列表：纯文字无边框条目，多选由工具栏按钮进入（进入后行内才渲染复选框），后台任务状态显示于行右端。
  * @param papers 已筛选并排序的论文列表。
  * @param selId 当前选中（打开详情）的论文 id。
  * @param onPaperClick 选中某篇论文并打开右侧详情。
@@ -314,6 +373,13 @@ export default function PaperCardList({
   onToggleSelect,
 }: PaperCardListProps): React.JSX.Element {
   const tasks = useDownloads(s => s.tasks)
+  const cancelCopy = useDownloads(s => s.cancelAttachmentCopy)
+  const tasksByPaperId = useMemo(() => tasksByPaper(tasks), [tasks])
+  const onCancelAttachmentCopy = useCallback((batchId: string) => {
+    void cancelCopy(batchId).catch((error: unknown) => {
+      toast.error(String((error as Error)?.message ?? error))
+    })
+  }, [cancelCopy])
   /** 覆盖式滚动容器的 Viewport：react-window 以它为滚动元素测量可视区 */
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
   /** 根字号使用值：行高估算与测量缓存都以它为基准 */
@@ -330,7 +396,8 @@ export default function PaperCardList({
   const rowProps = useMemo<CardRowData>(
     () => ({
       paperAt,
-      tasks,
+      tasks: tasksByPaperId,
+      onCancelAttachmentCopy,
       selId,
       onPaperClick,
       groups,
@@ -348,7 +415,8 @@ export default function PaperCardList({
     }),
     [
       paperAt,
-      tasks,
+      tasksByPaperId,
+      onCancelAttachmentCopy,
       selId,
       onPaperClick,
       groups,

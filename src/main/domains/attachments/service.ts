@@ -1,11 +1,15 @@
-import type { AttachmentRevealTarget } from '@shared/types'
+import type { AttachmentRevealTarget, AttachmentSource } from '@shared/types'
 import type { Dirent } from 'fs-extra'
 import type { Core, Emitter } from '../../infra/core'
 import type { Json } from '../../infra/db/client'
 import type { AttachmentDeps } from './types'
-import { extname, isAbsolute, join, relative, sep } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { createReadStream, createWriteStream } from 'node:fs'
+import { mkdtemp } from 'node:fs/promises'
+import { basename, extname, isAbsolute, join, relative, sep } from 'node:path'
+import { Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import {
-  ATTACH_EXTS,
   isCanvasAttachment,
   isNoteAttachment,
 } from '@shared/lib/attachmentKinds'
@@ -56,20 +60,53 @@ function entryWithSize(core: Core, id: string, e: Json): Json {
 }
 
 /**
- * @description 该论文附件列表：folder + 带字节数的登记行。
+ * @description 该论文附件列表：附件根目录、可见子目录与带字节数的登记行。
  */
 export function listAttachments(core: Core, id: string): Json {
   const folder = resolveFolder(core, id)
   discoverUnregisteredAttachments(core, id, folder)
   const files = (repo.listAttachments(core.handle, id)).map(e => entryWithSize(core, id, e))
-  return { folder, files }
+  return {
+    folder,
+    files,
+    directories: scanAttachmentDirectories(folder),
+  }
+}
+
+/**
+ * @description 收集附件根目录下的可见子目录路径。
+ * @param folder 当前扫描目录。
+ * @param prefix 相对附件根目录的路径前缀。
+ * @returns 以正斜杠分隔的子目录相对路径；隐藏目录与符号链接会跳过。
+ */
+function scanAttachmentDirectories(folder: string, prefix = ''): string[] {
+  if (!existsSync(folder))
+    return []
+  let entries: Dirent[]
+  try {
+    entries = readdirSync(folder, { withFileTypes: true })
+  }
+  catch (e) {
+    attLog.warn(`附件目录扫描失败: ${folder}: ${String((e as Error)?.message ?? e)}`)
+    return []
+  }
+  const directories: string[] = []
+  for (const entry of entries) {
+    if (entry.name.startsWith('.') || !entry.isDirectory())
+      continue
+    const directory = prefix
+      ? `${prefix}/${entry.name}`
+      : entry.name
+    directories.push(directory, ...scanAttachmentDirectories(join(folder, entry.name), directory))
+  }
+  return directories
 }
 
 /**
  * @description 收集可见附件文件并转换为以正斜杠分隔的相对路径。
  * @param folder 当前扫描目录。
  * @param prefix 相对附件根目录的路径前缀。
- * @returns 普通文件路径与修改时间；隐藏目录、符号链接及不支持的根目录文件会跳过。
+ * @returns 普通文件路径与修改时间；隐藏目录与符号链接会跳过。
  */
 function scanAttachmentFiles(
   folder: string,
@@ -99,8 +136,6 @@ function scanAttachmentFiles(
     }
     if (!entry.isFile())
       continue
-    if (!prefix && !ATTACH_EXTS.includes(extname(fileName).slice(1).toLowerCase()))
-      continue
     let mtime = 0
     try {
       mtime = statSync(path).mtimeMs
@@ -118,7 +153,7 @@ function scanAttachmentFiles(
  * @param core 存储上下文。
  * @param id 论文 id。
  * @param folder 论文附件目录。
- * @remarks 根目录只接纳支持的附件类型，子目录接纳普通文件；隐藏目录与符号链接不纳入扫描。
+ * @remarks 所有扩展名的普通文件都会登记；隐藏目录与符号链接不纳入扫描。
  */
 function discoverUnregisteredAttachments(core: Core, id: string, folder: string): void {
   const known = new Set(
@@ -167,6 +202,32 @@ export async function openAttachment(core: Core, id: string, name: string): Prom
 const attachChains = new Map<string, Promise<void>>()
 
 /**
+ * @description 单次附件导入批次的取消控制与失败摘要。
+ */
+interface AttachmentCopyBatch {
+  cancelRequested: boolean
+  controller?: AbortController
+  failures: Array<{ fileName: string, error: string }>
+}
+
+const attachmentCopyBatches = new Map<string, AttachmentCopyBatch>()
+
+/**
+ * @description 请求取消单次附件复制批次；当前文件流中止，尚未开始的文件不再复制。
+ * @param batchId 附件复制批次标识。
+ * @returns 取消请求是否命中仍在运行的批次。
+ * @remarks 已完成的文件与批次创建的目录保留；批次已结束时返回 ok。
+ */
+export function cancelAttachmentCopy(batchId: string): Json {
+  const batch = attachmentCopyBatches.get(batchId)
+  if (!batch)
+    return { ok: true, cancelled: false }
+  batch.cancelRequested = true
+  batch.controller?.abort()
+  return { ok: true, cancelled: true }
+}
+
+/**
  * @description 目标路径去重：已存在同名时追加 " (n)" 序号。
  */
 function uniqueTarget(folder: string, name: string): string {
@@ -186,99 +247,245 @@ function uniqueTarget(folder: string, name: string): string {
 }
 
 /**
- * @description cpy 的 source 是 glob 模式：分隔符转正斜杠、魔法字符转义，避免文件名里的 []()! 被当模式解析。
+ * @description 创建附件目标子目录，并拒绝沿途的符号链接。
+ * @param root 论文附件根目录。
+ * @param parts 目标目录的安全路径片段。
+ * @returns 已确认位于普通目录链中的目标目录。
  */
-function globLiteral(p: string): string {
-  return p.replace(/\\/g, '/').replace(/[*?!(){}[\]]/g, '\\$&')
+function ensureAttachmentDirectory(root: string, parts: string[]): string {
+  let current = root
+  for (const part of parts) {
+    current = join(current, part)
+    try {
+      const stat = lstatSync(current)
+      if (!stat.isDirectory() || stat.isSymbolicLink())
+        throw new Error('附件目标目录无效')
+    }
+    catch (e) {
+      const code = (e as NodeJS.ErrnoException).code
+      if (code === 'EEXIST') {
+        const stat = lstatSync(current)
+        if (!stat.isDirectory() || stat.isSymbolicLink())
+          throw new Error('附件目标目录无效')
+        continue
+      }
+      if (code !== 'ENOENT')
+        throw e
+      mkdirSync(current)
+    }
+  }
+  return current
 }
 
 /**
- * @description 校验并把外部文件流式复制进附件夹：复制中逐包发 attach-copy-progress，
- * 复制完成才落附件行；失败发 attach-copy-failed 且不落行。
+ * @description 校验并把外部文件流式复制进附件夹：复制完成才落附件行，批次事件携带取消状态与失败摘要。
  * @param core 存储上下文。
  * @param id 论文 id。
- * @param srcPaths 待入库的外部文件路径；不支持的类型与不存在的文件进入 skipped。
- * @param emit 事件广播（attach-copy-progress/done/failed）。
- * @returns 即时摘要（queued/skipped/folder），复制在后台按论文串行推进。
+ * @param sources 待入库的外部文件与附件目标相对路径；无效路径与非普通文件进入 skipped。
+ * @param directories 待创建的附件子目录相对路径。
+ * @param emit 事件广播（attach-copy-started/progress/done/failed/batch-done/batch-cancelled）。
+ * @returns 即时摘要（queued/skipped/directoriesCreated/folder/batchId），复制在后台按论文串行推进。
  * @remarks 同一论文的复制链排队执行，目标名在复制时刻现算；存储迁移冻结后放弃后续批次。
  */
-export function attachFile(core: Core, id: string, srcPaths: string[], emit: Emitter): Json {
+export function attachFile(
+  core: Core,
+  id: string,
+  sources: AttachmentSource[],
+  directories: string[],
+  emit: Emitter,
+): Json {
   if (!repo.paperExists(core.handle, id))
     throw new Error('论文不存在')
   const folder = resolveFolder(core, id)
   mkdirSync(folder, { recursive: true })
   const skipped: Json[] = []
-  const jobs: Array<{ src: string, name: string }> = []
-  for (const src of srcPaths) {
-    const ext = src.split('.').pop()?.toLowerCase() ?? ''
-    if (!ATTACH_EXTS.includes(ext)) {
-      skipped.push({ path: src, reason: '不支持的文件类型' })
+  const directorySet = new Set(directories)
+  const uniqueDirectories = Array.from(directorySet)
+  const directoryParts = uniqueDirectories.map((directory) => {
+    const parts = directory.replace(/\\/g, '/').split('/')
+    if (
+      !directory
+      || parts.some(part => isUnsafePathPart(part) || part.startsWith('.') || /[<>:"|?*\u0000-\u001F]/.test(part))
+    ) {
+      throw new TypeError('附件目录路径无效')
+    }
+    attachmentPath(core, id, parts.join('/'))
+    return parts
+  })
+  let directoriesCreated = 0
+  for (const parts of directoryParts) {
+    const destination = join(folder, ...parts)
+    const existed = existsSync(destination)
+    ensureAttachmentDirectory(folder, parts)
+    if (!existed)
+      directoriesCreated++
+  }
+  const jobs: Array<{ src: string, parts: string[] }> = []
+  for (const source of sources) {
+    const { sourcePath, relativePath } = source
+    const parts = relativePath.replace(/\\/g, '/').split('/')
+    const name = parts.at(-1) ?? ''
+    if (
+      !isAbsolute(sourcePath)
+      || !relativePath
+      || parts.some(part => isUnsafePathPart(part) || part.startsWith('.') || /[<>:"|?*\u0000-\u001F]/.test(part))
+      || sourcePath.split(/[\\/]/).pop() !== name
+    ) {
+      skipped.push({ path: sourcePath, reason: '附件路径无效' })
       continue
     }
-    if (!existsSync(src)) {
-      skipped.push({ path: src, reason: '文件不存在' })
+    let sourceStat
+    try {
+      sourceStat = lstatSync(sourcePath)
+    }
+    catch {
+      skipped.push({ path: sourcePath, reason: '文件不存在' })
       continue
     }
-    const name = src.split(/[\\/]/).pop() ?? ''
-    if (!name) {
-      skipped.push({ path: src, reason: '非法文件名' })
+    if (!sourceStat.isFile() || sourceStat.isSymbolicLink()) {
+      skipped.push({ path: sourcePath, reason: '来源不是普通文件' })
       continue
     }
-    jobs.push({ src, name })
+    try {
+      attachmentPath(core, id, parts.join('/'))
+    }
+    catch {
+      skipped.push({ path: sourcePath, reason: '附件路径无效' })
+      continue
+    }
+    jobs.push({ src: sourcePath, parts })
+  }
+
+  const batchId = jobs.length > 0
+    ? randomUUID()
+    : undefined
+  const batch: AttachmentCopyBatch | undefined = batchId
+    ? { cancelRequested: false, failures: [] }
+    : undefined
+  if (batchId && batch) {
+    attachmentCopyBatches.set(batchId, batch)
+    emit('attach-copy-started', {
+      itemId: id,
+      batchId,
+      fileName: jobs[0].parts.join('/'),
+    })
   }
 
   const copyChain = async (): Promise<void> => {
-    const { default: cpy } = await import('cpy')
     for (let i = 0; i < jobs.length; i++) {
+      if (batch?.cancelRequested)
+        break
       // 迁移冻结期放弃后续批次（本批已入队不再补发）：复制链是 IPC 之外的后台写链，
       // 冻结感知走 infra/freeze 统一门；已在途的单文件复制由迁移核对兜底
       if (isStorageFrozen()) {
         attLog.info(`存储迁移冻结，附件复制链提前收束（跳过 ${jobs.length - i} 个）`)
-        return
+        batch?.failures.push({
+          fileName: jobs[i].parts.join('/'),
+          error: '存储迁移期间复制已停止',
+        })
+        break
       }
       const job = jobs[i]
-      const { src } = job
-      // 目标名在复制时刻现算：复制链路串行推进，前一个 job 落盘后同名文件才参与去重
-      // （排队时统一求值会让批内同名文件撞到同一目标，覆盖文件且落重复附件行）
-      const target = uniqueTarget(folder, job.name)
-      const name = target.split(/[\\/]/).pop() ?? job.name
-      const ext = name.split('.').pop()?.toLowerCase() ?? ''
+      const { src, parts } = job
+      const folders = parts.slice(0, -1)
+      const sourceName = parts[parts.length - 1]
+      let temporaryDirectory = ''
+      let publishedPath = ''
+      let fileName = parts.join('/')
+      const controller = new AbortController()
+      if (batch)
+        batch.controller = controller
       try {
+        const destinationFolder = ensureAttachmentDirectory(folder, folders)
         const total = statSync(src).size
+        // 附件扫描忽略点目录，避免在流式复制完成前登记文件。
+        temporaryDirectory = await mkdtemp(join(destinationFolder, '.paperbrain-copy-'))
+        const temporaryPath = join(temporaryDirectory, 'file')
+        let received = 0
         let lastEmit = 0
-        await cpy(globLiteral(src), folder, {
-          dot: true,
-          rename: (_source, destination) => {
-            destination.name = name
-          },
-          onProgress: (p) => {
-            if (p.completedSize - lastEmit >= 65536) {
-              lastEmit = p.completedSize
+        const meter = new Transform({
+          transform(chunk: Buffer, _encoding, callback) {
+            received += chunk.length
+            if (received - lastEmit >= 65536) {
+              lastEmit = received
               emit('attach-copy-progress', {
                 itemId: id,
-                fileName: name,
-                received: p.completedSize,
+                batchId,
+                fileName,
+                received,
                 total,
               })
             }
+            callback(null, chunk)
           },
         })
-        repo.insertAttachment(core.handle, id, ext, name)
-        emit('attach-copy-done', { itemId: id, fileName: name, size: total })
+        emit('attach-copy-progress', {
+          itemId: id,
+          batchId,
+          fileName,
+          received,
+          total,
+        })
+        await pipeline(createReadStream(src), meter, createWriteStream(temporaryPath), {
+          signal: controller.signal,
+        })
+        if (batch?.cancelRequested)
+          continue
+
+        // 发布前再计算重名序号，覆盖复制期间新出现的同名文件这一情况。
+        const target = uniqueTarget(destinationFolder, sourceName)
+        const name = basename(target)
+        fileName = [...folders, name].join('/')
+        attachmentPath(core, id, fileName)
+        renameSync(temporaryPath, target)
+        publishedPath = target
+        repo.insertAttachment(core.handle, id, extname(name).slice(1).toLowerCase(), fileName)
+        publishedPath = ''
+        emit('attach-copy-done', {
+          itemId: id,
+          batchId,
+          fileName,
+          size: received,
+        })
       }
       catch (e) {
-        try {
-          rmSync(target, { force: true })
-        }
-        catch {
-          /* ignore */
+        const reason = String((e as Error)?.message ?? e)
+        if (batch?.cancelRequested)
+          continue
+        batch?.failures.push({ fileName, error: reason })
+        attLog.warn(`附件复制失败：item=${id} file=${fileName}：${reason}`)
+        if (publishedPath) {
+          try {
+            rmSync(publishedPath, { force: true })
+          }
+          catch (cleanupError) {
+            attLog.warn(`附件复制失败后的残留清理失败：${publishedPath}：${String((cleanupError as Error)?.message ?? cleanupError)}`)
+          }
         }
         emit('attach-copy-failed', {
           itemId: id,
-          fileName: name,
-          error: String(e),
+          batchId,
+          fileName,
+          error: reason,
         })
       }
+      finally {
+        if (batch?.controller === controller)
+          batch.controller = undefined
+        if (temporaryDirectory) {
+          await remove(temporaryDirectory).catch((e: unknown) => {
+            attLog.warn(`附件复制临时目录清理失败：${temporaryDirectory}：${String((e as Error)?.message ?? e)}`)
+          })
+        }
+      }
+    }
+    if (batchId && batch) {
+      emit(batch.cancelRequested ? 'attach-copy-batch-cancelled' : 'attach-copy-batch-done', {
+        itemId: id,
+        batchId,
+        failures: batch.failures,
+      })
+      attachmentCopyBatches.delete(batchId)
     }
   }
   // 并发 attach_file 各链按条目排队：目标名去重只查磁盘，不排队则两链会撞同名目标互相覆盖
@@ -292,7 +499,13 @@ export function attachFile(core: Core, id: string, srcPaths: string[], emit: Emi
       attachChains.delete(id)
   })
 
-  return { queued: jobs.length, skipped, folder }
+  return {
+    queued: jobs.length,
+    batchId,
+    skipped,
+    folder,
+    directoriesCreated,
+  }
 }
 
 /* ---------- 附件文件读取 ---------- */
@@ -875,9 +1088,6 @@ export async function deleteAttachmentFolder(
   if (descendants.some(row => deps.usage.isDocTabOpen(id, row.fileName, ignoredLatexWorkspaceRoot))) {
     return { error: '该文件夹内有附件正在阅读，请先关闭相关标签' }
   }
-  if (descendants.length === 0 && !permanent)
-    return { error: '子文件夹不存在或没有附件' }
-
   const wasMain = descendants.some(row => row.isMain)
   for (const row of descendants) {
     deps.hooks.cancelForFile(id, row.fileName)
@@ -952,9 +1162,6 @@ async function deleteFolderEntry(
   const descendants = (repo.listAttachments(core.handle, id) as Array<{ fileName: string }>).filter(
     row => row.fileName.startsWith(prefix),
   )
-  if (!permanent && descendants.length === 0)
-    return { error: '子文件夹不存在或没有附件' }
-
   try {
     if (permanent) {
       await remove(path)
@@ -1090,19 +1297,19 @@ async function deleteFileEntry(
 }
 
 /**
- * @description 在系统资源管理器中显示附件文件或目录。
+ * @description 在系统资源管理器中定位附件文件或打开附件目录。
  * @param core 存储上下文。
  * @param id 论文 id。
  * @param name 附件相对路径；目录目标为空串时表示该论文附件目录。
- * @param target 定位对象类型，缺省为文件。
- * @returns 成功结果；路径无效或目标不存在时返回 error。
+ * @param target 文件定位或目录打开方式，缺省为文件。
+ * @returns 成功结果；路径无效、目标不存在或目录无法打开时返回 error。
  */
-export function revealAttachment(
+export async function revealAttachment(
   core: Core,
   id: string,
   name: string,
   target: AttachmentRevealTarget = 'file',
-): Json {
+): Promise<Json> {
   let path: string
   if (target === 'directory') {
     const root = resolveFolder(core, id)
@@ -1133,7 +1340,9 @@ export function revealAttachment(
     catch {
       return { error: '附件文件夹不存在或不是普通文件夹' }
     }
-    shell.showItemInFolder(path)
+    const error = await shell.openPath(path)
+    if (error)
+      return { error }
     return { ok: true }
   }
   try {

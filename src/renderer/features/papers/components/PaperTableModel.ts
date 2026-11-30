@@ -101,10 +101,11 @@ interface PaperBlock extends Fold {
   tree: Siblings
   nodes: Map<string, AttachmentNode>
   files: AttachEntry['files']
-  tail: RowItem | null
+  directories: AttachEntry['directories']
+  tail: RowItem[]
   entry?: AttachEntry
   displayedEntry?: AttachEntry
-  task?: DownloadTask
+  tasks: DownloadTask[]
   folderMotions: number
 }
 
@@ -144,6 +145,8 @@ export interface TableRow extends RowLocation {
 type Cell = TableRow | { index: number, row: null, top: number, height: number }
 
 const EMPTY_FILES: AttachEntry['files'] = []
+const EMPTY_DIRECTORIES: AttachEntry['directories'] = []
+const EMPTY_TASKS: DownloadTask[] = []
 const SKELETON: RowItem = { type: 'skeleton' }
 const TAIL_KEY = 'tail'
 const DURATION = 200
@@ -160,7 +163,7 @@ function nodeHeight(node: AttachmentNode): number {
 }
 
 function blockHeight(block: PaperBlock): number {
-  return block.tree.heights.total + (block.tail ? ROW_HEIGHT : 0)
+  return block.tree.heights.total + block.tail.length * ROW_HEIGHT
 }
 
 function updateNode(node: AttachmentNode): void {
@@ -182,11 +185,11 @@ interface SourceNode {
 function buildTree(block: PaperBlock, expanded: ReadonlySet<string> | undefined): void {
   const root: SourceNode = { name: '', path: '', children: [] }
   const folders = new Map<string, SourceNode>()
-  for (const file of block.files) {
-    const parts = file.fileName.split(/[\\/]/).filter(Boolean)
+  const ensureFolder = (folderPath: string): SourceNode => {
+    const parts = folderPath.split(/[\\/]/).filter(Boolean)
     let parent = root
     let path = ''
-    for (const part of parts.slice(0, -1)) {
+    for (const part of parts) {
       path = path
         ? `${path}/${part}`
         : part
@@ -198,6 +201,13 @@ function buildTree(block: PaperBlock, expanded: ReadonlySet<string> | undefined)
       }
       parent = folder
     }
+    return parent
+  }
+  for (const directory of block.directories)
+    ensureFolder(directory)
+  for (const file of block.files) {
+    const parts = file.fileName.split(/[\\/]/).filter(Boolean)
+    const parent = ensureFolder(parts.slice(0, -1).join('/'))
     parent.children.push({
       name: parts.at(-1) ?? file.fileName,
       path: file.fileName,
@@ -247,29 +257,43 @@ function buildTree(block: PaperBlock, expanded: ReadonlySet<string> | undefined)
   block.tree = build(root.children, 0)
 }
 
-function tailRow(paper: Paper, entry: AttachEntry | undefined, task: DownloadTask | undefined): RowItem | null {
+function tailRows(paper: Paper, entry: AttachEntry | undefined, tasks: DownloadTask[]): RowItem[] {
   const ownerId = paper.id
-  if (task) {
-    return {
+  if (tasks.length) {
+    return tasks.map(task => ({
       type: 'download',
       ownerId,
       p: paper,
       task,
-    }
+    }))
   }
-  if (!entry || entry.status === 'loading')
-    return { type: 'state', ownerId, text: '正在读取附件…' }
-  if (entry.status === 'err')
-    return { type: 'state', ownerId, text: `读取失败：${entry.error}` }
+  if (!entry || entry.status === 'loading') {
+    return [
+      { type: 'state', ownerId, text: '正在读取附件…' },
+    ]
+  }
+  if (entry.status === 'err') {
+    return [
+      { type: 'state', ownerId, text: `读取失败：${entry.error}` },
+    ]
+  }
   if (entry.files.length === 0) {
-    return {
-      type: 'empty',
-      ownerId,
-      text: '暂无附件（拖入文件即可添加）',
-      title: entry.folder,
-    }
+    return [
+      {
+        type: 'empty',
+        ownerId,
+        text: '暂无附件（拖入文件即可添加）',
+        title: entry.folder,
+      },
+    ]
   }
-  return null
+  return []
+}
+
+function tailKey(row: RowItem): string {
+  return row.type === 'download'
+    ? `${TAIL_KEY}:${row.task.id}`
+    : `${TAIL_KEY}:${row.type}`
 }
 
 /**
@@ -306,7 +330,7 @@ export class PaperTableModel {
     win: PaperWindow,
     expanded: ReadonlySet<string>,
     entries: Readonly<Partial<Record<string, AttachEntry>>>,
-    tasks: Readonly<Partial<Record<string, DownloadTask>>>,
+    tasks: Readonly<Partial<Record<string, DownloadTask[]>>>,
     reduceMotion: boolean,
     now: number,
   ): void {
@@ -332,7 +356,7 @@ export class PaperTableModel {
       if (open !== block.expanded)
         this.animate(block, block, open, now)
       if (open)
-        this.refresh(block, win.paperAt(index) ?? block.paper, entries[id], tasks[id], now)
+        this.refresh(block, win.paperAt(index) ?? block.paper, entries[id], tasks[id] ?? EMPTY_TASKS, now)
       if (reindex)
         this.writeHeight(block)
     }
@@ -347,28 +371,32 @@ export class PaperTableModel {
       if (index === undefined || !paper)
         continue
       const entry = entries[id]
-      const task = tasks[id]
+      const paperTasks = tasks[id] ?? EMPTY_TASKS
       const files = entry?.status === 'ok'
         ? entry.files
         : EMPTY_FILES
+      const directories = entry?.status === 'ok'
+        ? entry.directories
+        : EMPTY_DIRECTORIES
       const block: PaperBlock = {
         index,
         paper,
         entry,
         displayedEntry: entry,
-        task,
+        tasks: paperTasks,
         files,
+        directories,
         nodes: new Map(),
         tree: {
           items: [],
           heights: new HeightIndex(0),
         },
-        tail: tailRow(paper, entry, task),
+        tail: tailRows(paper, entry, paperTasks),
         expanded: true,
         scale: 1,
         folderMotions: 0,
       }
-      if (files.length)
+      if (files.length || directories.length)
         buildTree(block, this.openFolders.get(id))
       this.blocks.set(id, block)
       this.byIndex.set(index, block)
@@ -385,30 +413,34 @@ export class PaperTableModel {
     block: PaperBlock,
     paper: Paper,
     entry: AttachEntry | undefined,
-    task: DownloadTask | undefined,
+    tasks: DownloadTask[],
     now: number,
   ): void {
     const files = entry?.status === 'ok'
       ? entry.files
       : EMPTY_FILES
-    const filesChanged = files !== block.files
+    const directories = entry?.status === 'ok'
+      ? entry.directories
+      : EMPTY_DIRECTORIES
+    const filesChanged = files !== block.files || directories !== block.directories
     const deferFiles = filesChanged && block.folderMotions > 0
     const displayedEntry = deferFiles ? block.displayedEntry : entry
     const rebuild = filesChanged && !deferFiles
-    const updateTail = displayedEntry !== block.displayedEntry || task !== block.task || (task && paper !== block.paper)
+    const updateTail = displayedEntry !== block.displayedEntry || tasks !== block.tasks || (tasks.length > 0 && paper !== block.paper)
     block.entry = entry
     if (!rebuild && !updateTail)
       return
     const oldHeight = blockHeight(block)
     block.paper = paper
     block.displayedEntry = displayedEntry
-    block.task = task
+    block.tasks = tasks
     if (rebuild) {
       block.files = files
+      block.directories = directories
       buildTree(block, this.openFolders.get(paper.id))
     }
     if (updateTail)
-      block.tail = tailRow(paper, displayedEntry, task)
+      block.tail = tailRows(paper, displayedEntry, tasks)
     const newHeight = blockHeight(block)
     if (newHeight > 0 && oldHeight !== newHeight) {
       block.scale *= oldHeight / newHeight
@@ -437,7 +469,7 @@ export class PaperTableModel {
     updateNode(node)
     this.writeHeight(block)
     if (block.folderMotions === 0)
-      this.refresh(block, block.paper, block.entry, block.task, now)
+      this.refresh(block, block.paper, block.entry, block.tasks, now)
   }
 
   private animate(fold: PaperBlock | AttachmentNode, block: PaperBlock, open: boolean, now: number): void {
@@ -504,7 +536,7 @@ export class PaperTableModel {
     for (const block of changed) {
       this.writeHeight(block)
       if (block.expanded && block.folderMotions === 0) {
-        this.refresh(block, block.paper, block.entry, block.task, now)
+        this.refresh(block, block.paper, block.entry, block.tasks, now)
       }
     }
   }
@@ -543,14 +575,24 @@ export class PaperTableModel {
     let exiting = !block.expanded
     let siblings = block.tree
     const treeHeight = siblings.heights.total * scale
-    if (offset >= top + treeHeight && block.tail && scale * ROW_HEIGHT >= MIN_HEIGHT) {
+    if (offset >= top + treeHeight && block.tail.length && scale * ROW_HEIGHT >= MIN_HEIGHT) {
+      const tailIndex = Math.floor((offset - top - treeHeight) / (scale * ROW_HEIGHT))
+      const row = block.tail[tailIndex]
+      if (!row) {
+        return {
+          index,
+          row: null,
+          top: top + treeHeight,
+          height: block.tail.length * ROW_HEIGHT * scale,
+        }
+      }
       return {
         index,
         paperId,
-        key: `${paperId}:${TAIL_KEY}:${block.tail.type}`,
-        attachment: TAIL_KEY,
-        row: block.tail,
-        top: top + treeHeight,
+        key: `${paperId}:${tailKey(row)}`,
+        attachment: tailKey(row),
+        row,
+        top: top + treeHeight + tailIndex * ROW_HEIGHT * scale,
         height: ROW_HEIGHT * scale,
         exiting,
       }
@@ -625,9 +667,10 @@ export class PaperTableModel {
       : undefined
     if (!block || block.scale === 0)
       return top
-    if (location.attachment === TAIL_KEY) {
-      return block.tail
-        ? top + ROW_HEIGHT + block.tree.heights.total * block.scale + Math.min(inset, ROW_HEIGHT * block.scale)
+    if (location.attachment.startsWith(`${TAIL_KEY}:`)) {
+      const tailIndex = block.tail.findIndex(row => tailKey(row) === location.attachment)
+      return tailIndex >= 0
+        ? top + ROW_HEIGHT + block.tree.heights.total * block.scale + tailIndex * ROW_HEIGHT * block.scale + Math.min(inset, ROW_HEIGHT * block.scale)
         : top
     }
     const node = block.nodes.get(location.attachment)
