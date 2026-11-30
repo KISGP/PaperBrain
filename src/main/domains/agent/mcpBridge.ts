@@ -48,6 +48,7 @@ interface BridgeLink { session: Session | null, docKey: string, agentId: string 
 
 export class McpBridge {
   private bridge: Server | null = null
+  private closed = false
   private bridgeName = ''
   private bridgeSeq = 0
   private bridgeSockets = new Map<Socket, BridgeLink>()
@@ -63,9 +64,7 @@ export class McpBridge {
     private deps: McpBridgeDeps,
     /** SQLite 句柄（list_annotations 直查标注表；新增仍走渲染层契约为上屏唯一入口） */
     private handle: DbHandle,
-  ) {
-    this.start()
-  }
+  ) {}
 
   /**
    * @description 启动管道桥：mcpServer 连入按 hello 携带的 docKey 记归属（session 待绑定）；工具 call 时按 docKey 结算。
@@ -128,9 +127,13 @@ export class McpBridge {
   }
 
   /**
-   * @description 桥的管道名（session/new 组装 mcpServers env 的 BRIDGE_PIPE 用）。
+   * @description 返回会话使用的管道名，首次请求时开始监听。
    */
   get pipeName(): string {
+    if (this.closed)
+      throw new Error('MCP 管道桥已关闭')
+    if (!this.bridge)
+      this.start()
     return this.bridgeName
   }
 
@@ -159,6 +162,7 @@ export class McpBridge {
    * @description 应用退出：关闭管道桥。
    */
   close(): void {
+    this.closed = true
     this.bridge?.close()
   }
 

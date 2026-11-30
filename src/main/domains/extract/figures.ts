@@ -504,14 +504,23 @@ export function onAttachmentsChanged(deps: FigureDeps, paperId: string): void {
   deps.extractor.notify()
 }
 
-const repairRuns = new WeakMap<FigureDeps, object>()
+const repairRuns = new WeakMap<FigureDeps, { timer?: NodeJS.Timeout }>()
+
+/**
+ * @description 停止当前附件补行批次并释放其后续调度。
+ */
+export function stopRepair(deps: FigureDeps): void {
+  clearTimeout(repairRuns.get(deps)?.timer)
+  repairRuns.delete(deps)
+}
 
 /**
  * @description 版面模型就绪后补建缺失的图表任务；已有图表结果的补 done 免重提取。
  * @returns 插入任务行数。
  */
 export function repair(deps: FigureDeps): number {
-  const run = {}
+  stopRepair(deps)
+  const run: { timer?: NodeJS.Timeout } = {}
   repairRuns.set(deps, run)
   if (!installedModel(deps.core, 'layout'))
     return 0
@@ -608,7 +617,7 @@ export function repair(deps: FigureDeps): number {
     // 迁移冻结期暂停补行泵（原地重试等待解冻）：队列不丢弃——迁移失败回滚解冻后，
     // 本批存量附件仍需补行，丢弃要等下次启动修复才收敛
     if (isStorageFrozen()) {
-      setTimeout(pump, 2_000)
+      run.timer = setTimeout(pump, 2_000)
       return
     }
     let guard = 0
@@ -645,7 +654,7 @@ export function repair(deps: FigureDeps): number {
     }
     deps.extractor.notify()
     if (queue.length) {
-      setTimeout(pump, 300)
+      run.timer = setTimeout(pump, 300)
     }
     else {
       figLog.info(`启动修复：分批补建 ${inserted} 条任务行`)

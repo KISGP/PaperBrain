@@ -5,6 +5,7 @@ import type { CanvasService } from '../domains/canvas/service'
 import type { AttachmentFiles } from '../domains/extract/attachmentFiles'
 import type { ExtractResult, PageLayoutResult } from '../domains/extract/service'
 import type { Core, Emitter } from '../infra/core'
+import type { DbHandle } from '../infra/db/client'
 import type { DownloadWorkflowDeps } from './workflows/downloadPdf'
 import { performance } from 'node:perf_hooks'
 import {
@@ -34,7 +35,7 @@ import { recoverConflictResolutionOnStartup } from '../domains/sync/service'
 import { TranslateService } from '../domains/translate/service'
 import { ConnectorService, TranslatorServerService } from '../domains/zotero'
 import { initCache } from '../infra/cache'
-import { openLocalConn, openServerConn } from '../infra/db/client'
+import { closeSqlite, openLocalConn, openServerConn } from '../infra/db/client'
 import { extraIndexSql, localTables, serverSchemaTables } from '../infra/db/drizzle'
 import { createSchema } from '../infra/db/schema'
 import { resolveFolder } from '../infra/paths'
@@ -105,14 +106,25 @@ export interface Deps {
 }
 
 /**
- * @description 装配后端：连接、schema、提取引擎、agent 服务与启动修复。
+ * @description 交给主进程管理的后端实例。
+ */
+export interface Backend {
+  deps: Deps
+  // 主进程发布依赖后启动后台工作。
+  start: () => void
+  // 停止提取和检索，并关闭数据库连接。
+  close: () => void
+}
+
+/**
+ * @description 装配后端并恢复提取队列，失败时关闭本次打开的 SQLite 连接。
  * @param dataDir 存储根目录（userData/storage 或用户指定的自定义位置）。
  * @param emit 事件广播引用（app/events.ts broadcast）。
  * @param dialog 原生对话框封装。
  * @param isReadingActive 活跃阅读门控。
  * @param previousDir 存储迁移前的旧根（仅迁移后首次启动传入，用于改写任务表路径）。
  * @param onStartupTiming 启动阶段耗时回调。
- * @returns 全局 Deps（应用生命周期内单例）。
+ * @returns 已装配的依赖及启动、关闭入口。
  */
 export function initBackend(
   dataDir: string,
@@ -121,7 +133,57 @@ export function initBackend(
   isReadingActive: Deps['isReadingActive'],
   previousDir: string | undefined,
   onStartupTiming: (phase: StartupPhase, durationMs: number) => void,
-): Deps {
+): Backend {
+  const handles: DbHandle[] = []
+  const closeDatabases = (): void => {
+    for (const { raw } of handles.reverse())
+      closeSqlite(raw)
+    handles.length = 0
+  }
+  try {
+    const prepared = prepareBackend(dataDir, emit, dialog, isReadingActive, previousDir, onStartupTiming, handles)
+    const { extractor, detectPool, figDeps, librarySearch } = prepared.deps
+    return {
+      ...prepared,
+      close: () => {
+        setLibraryDirtyHook(null)
+        figures.stopRepair(figDeps)
+        for (const stop of [
+          () => extractor.destroy(),
+          () => detectPool.dispose(),
+          () => librarySearch.dispose(),
+        ]) {
+          try {
+            stop()
+          }
+          catch (error) {
+            log.scope('backend').error('关闭后端服务失败', error)
+          }
+        }
+        closeDatabases()
+      },
+    }
+  }
+  catch (error) {
+    closeDatabases()
+    throw error
+  }
+}
+
+/**
+ * @description 打开库、装配服务并修复持久化状态。
+ * @returns 依赖和启动入口；调用启动入口前，各后台服务保持停用。
+ * @remarks 打开的连接按顺序加入 handles，交由调用方关闭。
+ */
+function prepareBackend(
+  dataDir: string,
+  emit: Emitter,
+  dialog: Deps['dialog'],
+  isReadingActive: Deps['isReadingActive'],
+  previousDir: string | undefined,
+  onStartupTiming: (phase: StartupPhase, durationMs: number) => void,
+  handles: DbHandle[],
+): Omit<Backend, 'close'> {
   const measureStartupPhase = <T>(phase: StartupPhase, action: () => T): T => {
     const startedAt = performance.now()
     try {
@@ -133,18 +195,12 @@ export function initBackend(
   }
   const { handle, localHandle } = measureStartupPhase('sqliteSchema', () => {
     const server = openServerConn(dataDir)
+    handles.push(server)
     createSchema(server, serverSchemaTables, extraIndexSql)
     const local = openLocalConn(dataDir)
+    handles.push(local)
     createSchema(local, localTables)
-    try {
-      recoverConflictResolutionOnStartup({ dataDir, handle: server, localHandle: local })
-    }
-    catch (error) {
-      local.raw.close()
-      server.raw.close()
-      throw error
-    }
-    initCache(dataDir)
+    recoverConflictResolutionOnStartup({ dataDir, handle: server, localHandle: local })
     return { handle: server, localHandle: local }
   })
   const backendAssemblyStartedAt = performance.now()
@@ -202,7 +258,6 @@ export function initBackend(
     emit,
     id => papersRepo.getPaper(handle, id) as PaperDetail | null,
   )
-  setLibraryDirtyHook(paperIds => librarySearch.markDirty(paperIds))
 
   const runner = figures.createRunner(
     {
@@ -253,15 +308,8 @@ export function initBackend(
     s => emit('extract-stats', s),
     resolveCancelledWaiters,
   )
-  extractor.start()
   // 并行进程数按设置初值装配
   const settings = settingsRepo.getSettings(core)
-  // 应用级代理初值（在启动修复/派发前就绪）；启动装配路径的失败不能无人知晓——代理静默不生效无任何其他报错出口
-  void setAppProxy(String(settings.proxy ?? '')).catch((e) => {
-    log.scope('proxy').error(`应用级代理设置失败（代理不生效）: ${e instanceof Error
-      ? e.message
-      : String(e)}`)
-  })
   const inferenceDevice = normalizeOnnxInferenceDevice(settings.onnxInferenceDevice)
   const gpuDeviceId = normalizeOnnxGpuDeviceId(settings.onnxGpuDeviceId)
   extractor.setInferenceDevice(inferenceDevice, gpuDeviceId)
@@ -388,6 +436,8 @@ export function initBackend(
     },
   }
   let chatReconciliationMs = 0
+  const chatsHandle = openChatsConn(dataDir)
+  handles.push(chatsHandle)
   const deps: Deps = {
     core,
     extractor,
@@ -401,7 +451,7 @@ export function initBackend(
     agent: new AgentService(
       emit,
       core,
-      openChatsConn(dataDir),
+      chatsHandle,
       dataDir,
       () => settingsRepo.getSettings(core),
       imageSource,
@@ -427,7 +477,6 @@ export function initBackend(
     'backendAssembly',
     Math.max(0, performance.now() - backendAssemblyStartedAt - chatReconciliationMs),
   )
-  // 启动修复：附件行/文件双向收敛 → 崩溃遗留 running 行回卷 → 存量附件补任务行 → 首轮派发（无周期扫描）
   measureStartupPhase('attachmentRepair', () => {
     try {
       const missing = readIntentionallyMissingAttachments(core)
@@ -441,17 +490,31 @@ export function initBackend(
         .error(`启动修复失败（跳过，残留待下次启动）: ${String((e as Error)?.message ?? e)}`)
     }
   })
-  measureStartupPhase('extractionRepair', () => {
-    extractor.startup()
-    try {
-      figures.repair(figDeps)
-    }
-    catch (e) {
-      // 单条坏附件行不能阻断启动；修复泵下一轮仍会尝试其余附件
-      log
-        .scope('extract')
-        .error(`提取启动修复失败（跳过，残留待下次启动）: ${String((e as Error)?.message ?? e)}`)
-    }
-  })
-  return deps
+  const queueRecoveryStartedAt = performance.now()
+  extractor.recoverQueue()
+  const queueRecoveryMs = performance.now() - queueRecoveryStartedAt
+  return {
+    deps,
+    start: () => {
+      initCache(dataDir)
+      setLibraryDirtyHook(deps.markLibraryDirty)
+      void setAppProxy(String(settings.proxy ?? '')).catch((error) => {
+        log.scope('proxy').error('应用级代理设置失败', error)
+      })
+      const startedAt = performance.now()
+      try {
+        figures.repair(figDeps)
+      }
+      catch (error) {
+        log.scope('extract').error('提取启动修复失败', error)
+      }
+      try {
+        extractor.start()
+      }
+      catch (error) {
+        log.scope('extract').error('首次派发提取任务失败', error)
+      }
+      onStartupTiming('extractionRepair', queueRecoveryMs + performance.now() - startedAt)
+    },
+  }
 }

@@ -12,7 +12,7 @@ import { LAYOUT_MODEL } from '@shared/lib/layoutModel'
 // 传导，交互任务不排在批量自动检测后面）+ 失败重试 1 次 + 独立 UtilityProcess 槽位池
 // （懒 fork、全部空闲 10 分钟 kill）。检测结果按附件写入页面缓存（无附件关联的请求只
 // 回框不写缓存），业务任务经 request() 等待单页检测框。
-import { app, utilityProcess } from 'electron'
+import { utilityProcess } from 'electron'
 import log from 'electron-log/main'
 import { missingModelsError } from './modelAssets'
 import * as layoutCache from './repos/layoutCache'
@@ -82,12 +82,12 @@ export class DetectPool {
   private gpuDeviceId = 0
   private seq = 0
   private idleTimer: NodeJS.Timeout | null = null
+  private disposed = false
   private dispatching = false
   private wantDispatch = false
 
   constructor(deps: DetectPoolDeps) {
     this.localHandle = deps.localHandle
-    app.on('will-quit', () => this.dispose())
   }
 
   /**
@@ -101,6 +101,8 @@ export class DetectPool {
     priority: number,
     taskId: string,
   ): Promise<LayoutBox[]> {
+    if (this.disposed)
+      return Promise.reject(new Error('页面检测池已关闭'))
     if (args.attachmentId) {
       const cached = layoutCache.get(this.localHandle, args.attachmentId, LAYOUT_MODEL.id, args.page)
       if (cached)
@@ -195,6 +197,8 @@ export class DetectPool {
    * @description 派发循环：空闲槽按优先级取队首请求；重入合并（microtask 补派发）。
    */
   private dispatch(): void {
+    if (this.disposed)
+      return
     if (this.dispatching) {
       this.wantDispatch = true
       return
@@ -454,9 +458,10 @@ export class DetectPool {
   }
 
   /**
-   * @description 退出清算：reject 全部等待者（进程将随应用退出，无需逐个 kill）。
+   * @description 停止派发、拒绝全部等待者并终止工作进程。
    */
   dispose(): void {
+    this.disposed = true
     if (this.idleTimer) {
       clearTimeout(this.idleTimer)
       this.idleTimer = null

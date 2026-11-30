@@ -1,4 +1,4 @@
-import type { Deps } from './backend'
+import type { Backend, Deps } from './backend'
 import type { WelcomeStorage } from './welcome'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
@@ -59,10 +59,9 @@ log.transports.file.maxSize = 1024 * 1024
 log.transports.console.level = app.isPackaged ? 'error' : 'info'
 rootLog.info(`crash dump directory=${app.getPath('crashDumps')}`)
 
-let deps: Deps | null = null
+let backend: Backend | null = null
 let attachmentWatcher: AttachmentWatcher | null = null
 let stopSyncScheduler: (() => void) | null = null
-let applicationStarted = false
 let quitPreparationStarted = false
 let quitCanProceed = false
 let startupStatusOverride: { kind: 'directory-unavailable', path: string, error: string, configured: boolean } | null = null
@@ -83,7 +82,7 @@ const CONFLICT_RECOVERY_COMMANDS = new Set([
  * @description 依赖句柄只读访问（装配完成前为 null）。
  * @returns 已装配的依赖；装配前返回 null。
  */
-const getDeps = (): Deps | null => deps
+const getDeps = (): Deps | null => backend?.deps ?? null
 
 /**
  * @description 初始化后端；主窗不存在时创建。
@@ -91,12 +90,13 @@ const getDeps = (): Deps | null => deps
  * @returns 初始化成功时返回 true；失败时置启动状态覆盖并返回 false。
  */
 function startApplication(storage: WelcomeStorage): boolean {
-  if (applicationStarted)
+  if (backend)
     return true
   const backendStartedAt = performance.now()
   const dataDir = storage.dataDir
+  let prepared: Backend
   try {
-    deps = initBackend(
+    prepared = initBackend(
       dataDir,
       (event, payload) => {
         if (event === ZOTERO_CONNECTOR_BIND_FAILURE_EVENT) {
@@ -162,38 +162,34 @@ function startApplication(storage: WelcomeStorage): boolean {
     return false
   }
 
-  const currentDeps = deps
-  if (currentDeps) {
-    const settings = settingsRepo.getSettings(currentDeps.core) as Record<string, unknown>
+  backend = prepared
+  startupStatusOverride = null
+  const { deps: currentDeps } = prepared
+  prepared.start()
+  try {
+    const settings = settingsRepo.getSettings(currentDeps.core)
     latexService.cleanupPreviews(settings.latexPreviewRetentionDays)
-    latexService.cleanupEngineArtifacts(currentDeps.core)
-    try {
-      attachmentWatcher = new AttachmentWatcher(currentDeps.core, currentDeps.emit)
+    if (settings.zoteroConnectorEnabled !== false) {
+      void currentDeps.connector.setEnabled(true).catch((error: unknown) => {
+        rootLog.error('Zotero Connector 启动失败', error)
+      })
     }
-    catch (err) {
-      rootLog.error(`attachment watcher startup failed: ${String((err as Error)?.message ?? err)}`)
-    }
-    if (settingsRepo.getSettings(currentDeps.core).zoteroConnectorEnabled !== false) {
-      void currentDeps.connector.setEnabled(true)
-    }
-    stopSyncScheduler = syncService.startScheduler(currentDeps.core, currentDeps.emit)
+  }
+  catch (error) {
+    rootLog.error('应用后台服务设置初始化失败', error)
+  }
+  latexService.cleanupEngineArtifacts(currentDeps.core)
+  try {
+    attachmentWatcher = new AttachmentWatcher(currentDeps.core, currentDeps.emit)
+  }
+  catch (error) {
+    rootLog.error('附件监听启动失败', error)
   }
 
-  startupStatusOverride = null
-  applicationStarted = true
+  stopSyncScheduler = syncService.startScheduler(currentDeps.core, currentDeps.emit)
   startupTimings.backend = performance.now() - backendStartedAt
   rootLog.info(`backend ready dataDir=${dataDir}`)
   void cleanupPreviousDir(storage)
-
-  initThemeProvider(() => {
-    const current = deps
-    return current
-      ? settingsRepo.getSettings(current.core)
-      : undefined
-  })
-  nativeTheme.on('updated', () => syncWindowBackgrounds())
-  installPbimgProtocol(getDeps)
-  installEventChannel(getDeps)
 
   const mainWindowStartedAt = performance.now()
   const mainWindow = getMainWindow() ?? createMainWindow()
@@ -219,6 +215,15 @@ function startApplication(storage: WelcomeStorage): boolean {
 }
 
 app.whenReady().then(() => {
+  initThemeProvider(() => {
+    const current = getDeps()
+    return current
+      ? settingsRepo.getSettings(current.core)
+      : undefined
+  })
+  nativeTheme.on('updated', () => syncWindowBackgrounds())
+  installPbimgProtocol(getDeps)
+  installEventChannel(getDeps)
   ipcMain.on('theme_boot', (event) => {
     event.returnValue = {
       theme: resolvedTheme(),
@@ -230,6 +235,7 @@ app.whenReady().then(() => {
     try {
       if (cmd === 'welcome_get' && startupStatusOverride)
         return startupStatusOverride
+      const deps = getDeps()
       if (deps && !CONFLICT_RECOVERY_COMMANDS.has(cmd) && syncService.isConflictResolutionBlocked(deps.core))
         throw new Error('同步裁决尚待恢复，请重试同步后再访问文库')
       const result = await invokeRoute(getDeps, cmd, args ?? {})
@@ -249,7 +255,7 @@ app.whenReady().then(() => {
         && 'storage' in result
       ) {
         const storage = (result as { storage: WelcomeStorage }).storage
-        if (applicationStarted) {
+        if (backend) {
           // 设置页换库：配置已落盘，后端仍连着旧库，延时自动重启切换（对齐迁移的延时重启）
           rootLog.info(`storage switch requested dataDir=${storage.dataDir} relaunch scheduled`)
           setTimeout(() => {
@@ -292,7 +298,7 @@ app.whenReady().then(() => {
     }
   })
   app.on('activate', () => {
-    if (applicationStarted && BrowserWindow.getAllWindows().length === 0)
+    if (backend && BrowserWindow.getAllWindows().length === 0)
       createMainWindow()
   })
 
@@ -334,6 +340,7 @@ app.on('before-quit', (event) => {
       stopSyncScheduler?.()
       stopSyncScheduler = null
       readerTabs.destroyAll()
+      const deps = getDeps()
       deps?.agent.dispose()
       deps?.translatorServer.dispose()
       const watcher = attachmentWatcher
@@ -356,6 +363,12 @@ app.on('before-quit', (event) => {
       rootLog.error(`应用退出准备失败: ${String((error as Error)?.message ?? error)}`)
     }
   })()
+})
+
+app.once('will-quit', () => {
+  const current = backend
+  backend = null
+  current?.close()
 })
 
 app.on('window-all-closed', () => {

@@ -14,9 +14,9 @@ let libraryDirtyHook: ((paperIds?: string[]) => void) | null = null
 
 /**
  * @description 接线本地文库置脏钩子。
- * @param fn 置脏实现（受影响论文 id；缺省全库）。
+ * @param fn 置脏实现，传入 null 解除接线。
  */
-export function setLibraryDirtyHook(fn: (paperIds?: string[]) => void): void {
+export function setLibraryDirtyHook(fn: ((paperIds?: string[]) => void) | null): void {
   libraryDirtyHook = fn
 }
 

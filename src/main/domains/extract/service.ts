@@ -17,7 +17,7 @@ import { clampRange, EXTRACT_CONCURRENCY } from '@shared/lib/settingsMeta'
 // 持续 10 分钟即 kill、取消 = kill）；槽满且有更高或同级等待任务时抢占最近开始的
 // 运行中任务（victim 回 pending 重跑，不丢任务）。执行体见 extract/worker.ts
 // （pdfium wasm + onnxruntime-node）；figures 落库/事件结算由注入的 runner 回调完成。
-import { app, utilityProcess } from 'electron'
+import { utilityProcess } from 'electron'
 import log from 'electron-log/main'
 import { installedModels } from './modelAssets'
 import * as tasksRepo from './repos/extractTasks'
@@ -218,6 +218,7 @@ export class ExtractorService {
   /** 排队行被取消时兑现业务 waiter；waiter 表由装配层持有 */
   private onTaskCancelled: ((rowId: string) => void) | null
   private idleTimer: NodeJS.Timeout | null = null
+  private dispatchEnabled = false
   private dispatching = false
   /** 派发重入期间合并的补派发请求（microtask 续跑） */
   private wantDispatch = false
@@ -246,19 +247,22 @@ export class ExtractorService {
   }
 
   /**
-   * @description 退出清算钩子注册。
+   * @description 启用提取任务派发并处理待认领任务。
    */
   start(): void {
-    app.on('will-quit', () => this.destroy())
+    if (this.dispatchEnabled)
+      return
+    this.dispatchEnabled = true
+    this.dispatch()
   }
 
   /**
-   * @description 启动修复（应用就绪时一次性调用）：软引用孤儿清扫 → running 孤儿回 pending（崩溃恢复）+ 触发派发；缺 figures 任务行的存量附件由业务层经 repair 插行后 notify。
+   * @description 清理孤儿任务并将中断的 running 行恢复为 pending。
+   * @remarks 仅在派发停用且没有运行中的工作进程时调用。
    */
-  startup(): void {
+  recoverQueue(): void {
     tasksRepo.sweepOrphans(this.localHandle, this.handle)
     tasksRepo.requeueOrphans(this.localHandle)
-    this.dispatch()
   }
 
   /**
@@ -269,7 +273,7 @@ export class ExtractorService {
   }
 
   /**
-   * @description 并行进程数上限（1–4）：调大后立即派发，调小即时生效——在跑任务不动，派发按占用数封顶，释放出的超限槽位随后由空闲清扫裁掉。
+   * @description 调整并行进程数上限（1–4）；派发启用后按新上限认领任务。
    */
   setConcurrency(n: number): void {
     const v = clampRange(n, EXTRACT_CONCURRENCY)
@@ -415,6 +419,8 @@ export class ExtractorService {
    * @remarks 重入合并（microtask 补派发）。
    */
   private dispatch(): void {
+    if (!this.dispatchEnabled)
+      return
     if (this.dispatching) {
       this.wantDispatch = true
       return
@@ -708,7 +714,9 @@ export class ExtractorService {
         // 一并进 promise 链转任务失败，不在消息回调冒 uncaughtException。回框时任务可能
         // 已终态——迟到回框的 taskId 已不在运行表，worker 端等待表也已清理，不会错投
         void Promise.resolve()
-          .then(() => this.runner.boxFor(p.row, page, p.models))
+          .then(() => p.settled
+            ? undefined
+            : this.runner.boxFor(p.row, page, p.models))
           .then((boxes) => {
             if (!p.settled) {
               child.postMessage({
@@ -1004,46 +1012,34 @@ export class ExtractorService {
    * @description 应用退出清算：清定时器（含取消计时器）、按取消结算全部运行中任务（行置 cancelled）、kill 全部进程。
    */
   destroy(): void {
-    if (this.idleTimer) {
-      clearTimeout(this.idleTimer)
-      this.idleTimer = null
-    }
-    for (const p of this.running.values()) {
-      if (p.timer)
-        clearTimeout(p.timer)
-      if (p.cancelTimer)
-        clearTimeout(p.cancelTimer)
-      tasksRepo.cancelTask(this.localHandle, p.rowId)
-      p.settled = true
+    const running = [
+      ...this.running.values(),
+    ]
+    this.suspend()
+    for (const p of running) {
       try {
+        tasksRepo.cancelTask(this.localHandle, p.rowId)
         this.runner.settled(p.row, cancelledValue(p))
       }
       catch (e) {
-        engLog.error(`退出清算回调失败 ${p.label}: ${e instanceof Error
+        engLog.error(`退出清算失败 ${p.label}: ${e instanceof Error
           ? e.message
           : String(e)}`)
       }
     }
-    this.running.clear()
-    for (const s of this.slots) this.destroySlot(s)
-    this.slots = []
   }
 
   /**
    * @description 存储迁移前停摆：杀全部工作进程并清空运行表，运行中任务的行状态保持 running（迁移成功则重启后由 requeueOrphans 回 pending 重跑；取消则 resume 立即重跑）。
    */
   suspend(): void {
+    this.dispatchEnabled = false
     if (this.idleTimer) {
       clearTimeout(this.idleTimer)
       this.idleTimer = null
     }
     for (const p of this.running.values()) {
-      if (p.timer) {
-        clearTimeout(p.timer)
-        p.timer = null
-      }
-      if (p.entry)
-        this.destroySlot(p.entry)
+      p.settled = true
       this.detach(p)
     }
     this.running.clear()
@@ -1055,6 +1051,9 @@ export class ExtractorService {
    * @description 迁移取消/失败后的恢复：运行行回 pending 并重新派发（与启动修复同一路径）。
    */
   resume(): void {
-    this.startup()
+    if (this.dispatchEnabled)
+      return
+    this.recoverQueue()
+    this.start()
   }
 }

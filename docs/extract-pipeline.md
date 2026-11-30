@@ -40,7 +40,7 @@ Add 页摘要 = insertTask(kind=pageLayout, priority=50) + Promise 桥接 rowId�
 - 版面检测独立进程池（`detectPool.ts` → `pipeline/detectWorker.ts`）：只跑 PP-DocLayoutV3 整页推理，并发 = `detectConcurrency`（1–4）。文档按需读盘，检测结果按页缓存。页级超时销毁槽进程后重试或失败。
 - 检测标注 PDF 导出全局串行。独立工作进程逐页请求检测框并以矢量图层写入源页，PDFium 按需读盘并增量写入暂存文件。主进程发布成品后登记附件。
 - GPU 池全部槽位空闲后立即关闭工作进程以释放显存；CPU 池全部槽位空闲持续 10 分钟后关闭工作进程。下次任务会冷启动并加载模型。
-- 启动修复（`initBackend` 内一次性）：`extractor.startup()` 把崩溃遗留的 running 行回 pending 重跑；运行中工作进程异常退出时该行按 failed 结算；`figures.repair` 为缺 figures 任务行的 PDF 附件补行——已有图表结果的补 done（免重提取），否则补 pending。
+- 启动时，`extractor.recoverQueue()` 在后端装配期间把中断的 running 行恢复为 pending。主进程发布后端后，`figures.repair` 为缺任务行的 PDF 附件补 done 或 pending，随后提取引擎开始派发。运行中工作进程异常退出时，该行按 failed 结算。
 - 去重：任务行插入前按同键（figures、formulas、translateDetect 与 outline 按论文+附件、pageLayout 按 PDF 路径）查活跃行（pending/running），单进程内事务性保证，不依赖数据库唯一约束。
 
 ## 文件

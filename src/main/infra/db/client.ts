@@ -2,6 +2,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
+import log from 'electron-log/main'
 // 连接层：打开 SQLite 句柄（better-sqlite3）+ drizzle 同步包装。
 // raw 供 schema 自愈/建库（DDL 域）使用，db 供领域 repo 做类型化查询。
 import { mkdirSync } from 'fs-extra'
@@ -110,7 +111,20 @@ export function openSqlite(file: string): DbHandle {
     }
   }
   catch (err) {
-    raw.close()
+    closeSqlite(raw)
     throw err
+  }
+}
+
+/**
+ * @description 关闭 SQLite 连接；关闭失败记日志，供调用方继续清理其余资源。
+ */
+export function closeSqlite(raw: DbHandle['raw']): void {
+  try {
+    if (raw.open)
+      raw.close()
+  }
+  catch (error) {
+    log.scope('sqlite').error(`关闭 SQLite 连接失败: ${raw.name}`, error)
   }
 }
