@@ -19,6 +19,8 @@
 
 Zotero 域统一注册 `zotero_default_directory`（查询标准本地目录）、`zotero_pick_directory`（选择本地数据目录）、`zotero_scan`（只读扫描并生成导入令牌）、`zotero_import`（按选择写入论文与附件）、`connector_set_enabled`（切换服务）以及 `fetch_web_metadata`（获取网页题录）。跨进程类型位于 `src/shared/zotero.ts`。
 
+主窗订阅 `zotero-connector-bind-failure` 后通过 `emit` 发送 `zotero-connector-ready`，主进程向主窗补发当前的监听失败状态。服务初次监听失败或停止重试时定向发送错误码、地址、端口和重试状态；恢复监听或关闭服务时以 `null` 清除提示。
+
 附件命令由 `src/main/domains/attachments/commands.ts` 注册：`attach_file`、`cancel_attachment_copy`、`list_attachments`、`read_pdf`、`read_text`、`write_text`、`create_note`、`create_canvas`、`open_attachment`、`rename_attachment`、`move_attachment`、`rename_attachment_folder`、`delete_attachment_folder`、`delete_attachment`、`reveal_attachment`、`set_main_attachment`；下载命令由 `src/main/domains/download/commands.ts` 注册：`download_pdf`、`download_pdf_from_url`、`cancel_download`。
 
 `attach_file` 接收 `{ sources: Array<{ sourcePath, relativePath }>, directories: string[] }`；路径均为附件目录内的正斜杠相对路径，文件夹拖入时保留目录名、内部层级及空目录；返回值有文件待复制时还包含 `batchId`。`cancel_attachment_copy` 接收 `{ batchId }`，中止当前文件流并跳过该批次剩余文件；已完成文件与目录保留。普通文件不限制扩展名；阅读窗不支持的类型通过系统默认程序打开。`list_attachments` 返回文件清单和附件目录下的可见子目录清单。

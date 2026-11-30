@@ -1,5 +1,6 @@
 import type { Deps } from './backend'
 // 事件通道：主进程 → 渲染层广播，与阅读窗壳手势命令（emit 通道复用）的就地拦截。
+import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, ZOTERO_CONNECTOR_READY_EVENT } from '@shared/zotero'
 import { BrowserWindow, clipboard, ipcMain, Menu } from 'electron'
 import * as readerTabs from '../tabs'
 import * as chatWindow from '../windows/chatWindow'
@@ -60,6 +61,15 @@ export function installEventChannel(getDeps: () => Deps | null): void {
   ipcMain.on('emit', (_e, event: string, payload: unknown) => {
     const pl = (payload ?? {}) as Record<string, unknown>
     switch (event) {
+      case ZOTERO_CONNECTOR_READY_EVENT: {
+        const win = getMainWindow()
+        if (!win || win.isDestroyed() || win.webContents.id !== _e.sender.id)
+          return
+        const failure = getDeps()?.connector.getBindFailure()
+        if (failure)
+          broadcast('event', { event: ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, payload: failure }, win)
+        return
+      }
       case 'shell-ready': {
         // 壳 React 挂载完成（监听已就绪）→ 补推该壳的标签列表
         const shellId = BrowserWindow.fromWebContents(_e.sender)?.webContents.id

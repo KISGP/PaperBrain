@@ -37,8 +37,8 @@ export const commands: Record<string, Cmd> = {
     ),
   connector_set_enabled: async (d, a) => {
     const enabled = a.enabled === true
-    const status = await d.connector.setEnabled(enabled)
     settingsRepo.saveSettings(d.core, { zoteroConnectorEnabled: enabled })
+    const status = await d.connector.setEnabled(enabled)
     return { enabled, ...status }
   },
 }

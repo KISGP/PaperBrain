@@ -38,6 +38,32 @@ export interface ZoteroImportResult { imported: number, merged: number, skipped:
 export interface ZoteroConnectorStatus { enabled: boolean, running: boolean }
 
 /**
+ * @description Connector 绑定失败事件；载荷为空时清除提示。
+ */
+export const ZOTERO_CONNECTOR_BIND_FAILURE_EVENT = 'zotero-connector-bind-failure'
+
+/**
+ * @description 主窗口订阅绑定失败事件后请求补发当前状态。
+ */
+export const ZOTERO_CONNECTOR_READY_EVENT = 'zotero-connector-ready'
+
+/**
+ * @description Connector 监听失败及对应的自动重试状态。
+ */
+export interface ZoteroConnectorBindFailure {
+  /** 尝试监听的本地地址。 */
+  address: string
+  /** 尝试监听的端口。 */
+  port: number
+  /** 操作系统错误码；无错误码时为空。 */
+  code: string | null
+  /** 当前系统是否为 Windows。 */
+  isWindows: boolean
+  /** 自动重试安排或结束原因。 */
+  retry: { state: 'scheduled', delayMs: number, limit: number } | { state: 'exhausted' | 'skipped' }
+}
+
+/**
  * @description Zotero 导入与 Connector 的跨进程接口。
  */
 export interface ZoteroApi {

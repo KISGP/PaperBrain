@@ -19,12 +19,10 @@ export default function ConnectorSwitch() {
       return
     setBusy(true)
     try {
-      const result = await window.api.connectorSetEnabled(!enabled)
+      await window.api.connectorSetEnabled(!enabled)
       void qc.invalidateQueries({
         queryKey: ['config'],
       })
-      if (result.error)
-        toast.error('Zotero Connector 将在端口可用后自动启动')
     }
     catch (error) {
       toast.error(`Zotero Connector 设置失败：${String((error as Error)?.message ?? error)}`)

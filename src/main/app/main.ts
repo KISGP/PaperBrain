@@ -3,6 +3,7 @@ import type { WelcomeStorage } from './welcome'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 // PaperBrain Electron 主进程入口：日志 → 就绪 → 存储检查 →（就绪：后端+主界面；未就绪：主窗引导页）。
+import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT } from '@shared/zotero'
 import { app, BrowserWindow, crashReporter, dialog, ipcMain, nativeTheme, protocol } from 'electron'
 import log from 'electron-log/main'
 import { stopModelDownloads } from '../domains/extract'
@@ -87,6 +88,12 @@ function startApplication(storage: WelcomeStorage): boolean {
     deps = initBackend(
       dataDir,
       (event, payload) => {
+        if (event === ZOTERO_CONNECTOR_BIND_FAILURE_EVENT) {
+          const win = getMainWindow()
+          if (win)
+            broadcast('event', { event, payload }, win)
+          return
+        }
         if (event === 'agent-permission-request' || event === 'agent-permission-resolved') {
           const docKey = String((payload as { docKey?: unknown } | null)?.docKey ?? '')
           if (docKey.startsWith('chat::')) {

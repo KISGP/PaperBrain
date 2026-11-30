@@ -1,4 +1,5 @@
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
+import type { ZoteroConnectorBindFailure } from '@shared/zotero'
 import type { Core, Emitter } from '../../infra/core'
 import { randomUUID } from 'node:crypto'
 // Zotero Connector loopback HTTP 服务。
@@ -14,6 +15,7 @@ import {
   normalizeArxivId,
   normalizeDoi,
 } from '@shared/arxiv/domain'
+import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT } from '@shared/zotero'
 import log from 'electron-log/main'
 import {
   createWriteStream,
@@ -27,7 +29,10 @@ import { resolveFolder } from '../../infra/paths'
 import * as attachments from '../attachments'
 import * as papers from '../papers'
 
+const HOST = '127.0.0.1'
 const PORT = 23119
+const PORT_RETRY_DELAY_MS = 5000
+const MAX_PORT_RETRIES = 3
 const MAX_JSON_BYTES = 10 * 1024 * 1024
 const MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024
 /**
@@ -69,9 +74,11 @@ interface SaveSession {
  */
 export class ConnectorService {
   private server: Server | null = null
-  private starting: Promise<void> | null = null
+  private starting: Promise<Error | null> | null = null
+  private stopping: Promise<void> | null = null
   private retryTimer: ReturnType<typeof setTimeout> | null = null
-  private enabled = false
+  private round: symbol | null = null
+  private bindFailure: ZoteroConnectorBindFailure | null = null
   private readonly sessions = new Map<string, SaveSession>()
 
   /**
@@ -95,46 +102,29 @@ export class ConnectorService {
   }
 
   /**
-   * @description 启用或停用服务；端口暂不可用时启用状态保留并定时重试。
+   * @description 查询主窗就绪后需要补发的监听失败状态。
+   */
+  getBindFailure(): ZoteroConnectorBindFailure | null {
+    return this.bindFailure
+  }
+
+  /**
+   * @description 启用或停用服务；从关闭切换到启用时开始新一轮监听。
    * @param enabled 是否启用服务。
-   * @returns 当前监听状态。
+   * @returns 当前监听状态及本次启用遇到的绑定错误。
    */
   async setEnabled(
     enabled: boolean,
   ): Promise<{ running: boolean, error?: string }> {
-    this.enabled = enabled
     if (!enabled) {
-      if (this.retryTimer)
-        clearTimeout(this.retryTimer)
-      this.retryTimer = null
-      await this.starting?.catch(() => {})
-      if (this.enabled) {
-        return {
-          running: this.isRunning(),
-        }
-      }
-      const server = this.server
-      this.server = null
-      for (const session of this.sessions.values())
-        this.clearSessionAttachmentTimers(session)
-      this.sessions.clear()
-      if (server?.listening) {
-        // 关闭时不等停滞的附件上传自然结束：直接断开在途连接
-        server.closeAllConnections?.()
-        await new Promise<void>(resolve => server.close(() => resolve()))
-      }
-      return { running: false }
+      await this.dispose()
+      return { running: this.isRunning() }
     }
-    try {
-      await this.listen()
-      return { running: true }
-    }
-    catch (error) {
-      const message = String((error as Error)?.message ?? error)
-      logger.warn(`监听端口 ${PORT} 失败，将自动重试: ${message}`)
-      this.scheduleRetry()
-      return { running: false, error: message }
-    }
+    if (this.round)
+      return { running: this.isRunning() }
+    const round = Symbol()
+    this.round = round
+    return this.attemptListen(round, 0)
   }
 
   /**
@@ -142,20 +132,32 @@ export class ConnectorService {
    * @returns 停止完成后兑现。
    */
   async dispose(): Promise<void> {
-    this.enabled = false
+    this.round = null
     if (this.retryTimer)
       clearTimeout(this.retryTimer)
     this.retryTimer = null
-    await this.starting?.catch(() => {})
-    for (const session of this.sessions.values())
-      this.clearSessionAttachmentTimers(session)
-    this.sessions.clear()
-    const server = this.server
-    this.server = null
-    if (server?.listening) {
-      server.closeAllConnections?.()
-      await new Promise<void>(resolve => server.close(() => resolve()))
-    }
+    this.updateBindFailure(null)
+    this.stopping ??= (async () => {
+      await this.starting
+      for (const session of this.sessions.values())
+        this.clearSessionAttachmentTimers(session)
+      this.sessions.clear()
+      const server = this.server
+      this.server = null
+      if (!server?.listening)
+        return
+      await new Promise<void>((resolve) => {
+        server.close((error) => {
+          if (error)
+            logger.error(`关闭 HTTP 服务失败: ${error.message}`)
+          resolve()
+        })
+        server.closeAllConnections?.()
+      })
+    })().finally(() => {
+      this.stopping = null
+    })
+    await this.stopping
   }
 
   /**
@@ -210,69 +212,99 @@ export class ConnectorService {
   }
 
   /**
-   * @description 在 IPv4 loopback 上启动 HTTP 服务。
-   * @returns 开始监听后兑现。
-   * @remarks 绑定失败时拒绝并交由调用方安排重试。
+   * @description 创建 HTTP 服务并绑定本地地址。
+   * @returns 绑定错误；监听成功时为空。
    */
-  private listen(): Promise<void> {
-    if (this.server?.listening)
-      return Promise.resolve()
-    if (this.starting)
-      return this.starting
+  private listen(): Promise<Error | null> {
     const server = createServer(
       (request, response) => void this.handle(request, response),
     )
-    server.on('error', error =>
-      logger.error(`HTTP 服务错误: ${error.message}`))
     this.server = server
-    const starting = new Promise<void>((resolve, reject) => {
-      // 两闭包互引且都需要词法 this:先行声明再赋值,避免前向引用
+    return new Promise<Error | null>((resolve) => {
       let onError: (error: Error) => void
       const onListening = (): void => {
         server.off('error', onError)
-        if (!this.enabled) {
-          if (this.server === server)
-            this.server = null
-          server.close(() => reject(new Error('Zotero Connector 已关闭')))
-          return
-        }
-        resolve()
+        server.on('error', error => logger.error(`HTTP 服务错误: ${error.message}`))
+        resolve(null)
       }
       onError = (error: Error): void => {
+        server.off('error', onError)
         server.off('listening', onListening)
-        if (this.server === server)
-          this.server = null
-        reject(error)
+        this.server = null
+        resolve(error)
       }
       server.once('error', onError)
       server.once('listening', onListening)
-      server.listen(PORT, '127.0.0.1')
+      try {
+        server.listen(PORT, HOST)
+      }
+      catch (error) {
+        onError(error instanceof Error ? error : new Error(String(error)))
+      }
     })
-    const wrapped = starting.finally(() => {
-      if (this.starting === wrapped)
-        this.starting = null
-    })
-    this.starting = wrapped
-    return wrapped
   }
 
   /**
-   * @description 端口占用时以五秒间隔重试，直到用户关闭开关或服务启动。
+   * @description 执行本轮监听并在端口冲突时安排下一次重试。
+   * @param round 本轮启用标识；切换开关或退出后失效。
+   * @param retries 本次为第几次重试；首次监听为零。
+   * @returns 本次监听结果；已取消时不报告绑定错误。
    */
-  private scheduleRetry(): void {
-    if (!this.enabled || this.retryTimer)
-      return
-    this.retryTimer = setTimeout(() => {
-      this.retryTimer = null
-      if (!this.enabled)
-        return
-      void this.listen().catch((error) => {
-        logger.warn(
-          `监听端口重试失败: ${String((error as Error)?.message ?? error)}`,
-        )
-        this.scheduleRetry()
+  private async attemptListen(round: symbol, retries: number): Promise<{ running: boolean, error?: string }> {
+    // 关闭过程中可能仍在等待上一轮绑定；释放服务器后才能开始下一轮。
+    if (this.stopping)
+      await this.stopping
+    if (this.round !== round)
+      return { running: false }
+
+    this.starting = this.listen()
+    const error = await this.starting
+    this.starting = null
+    if (this.round !== round)
+      return { running: false }
+    if (!error) {
+      this.updateBindFailure(null)
+      return { running: true }
+    }
+
+    const code = (error as NodeJS.ErrnoException).code ?? null
+    const isConflict = code === 'EADDRINUSE'
+    const canRetry = isConflict && retries < MAX_PORT_RETRIES
+    const attempt = retries === 0 ? '首次监听' : `监听重试 ${retries}/${MAX_PORT_RETRIES}`
+    const detail = `${attempt}失败${canRetry ? '，将重试' : '，已结束本轮'}: ${error.message}`
+    if (canRetry) {
+      logger.warn(detail)
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = null
+        void this.attemptListen(round, retries + 1)
+      }, PORT_RETRY_DELAY_MS)
+    }
+    else {
+      logger.error(detail)
+    }
+
+    if (retries === 0 || !canRetry) {
+      this.updateBindFailure({
+        address: HOST,
+        port: PORT,
+        code,
+        isWindows: process.platform === 'win32',
+        retry: canRetry
+          ? { state: 'scheduled', delayMs: PORT_RETRY_DELAY_MS, limit: MAX_PORT_RETRIES }
+          : { state: isConflict ? 'exhausted' : 'skipped' },
       })
-    }, 5000)
+    }
+    return { running: false, error: error.message }
+  }
+
+  /**
+   * @description 缓存并发布监听失败提示；清除后不再补发。
+   */
+  private updateBindFailure(failure: ZoteroConnectorBindFailure | null): void {
+    if (this.bindFailure === failure)
+      return
+    this.bindFailure = failure
+    this.emit(ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, failure)
   }
 
   /**
