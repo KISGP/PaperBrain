@@ -294,6 +294,14 @@ export const settings = sqliteTable('settings', {
   deleted: integer('deleted').notNull().default(0),
 })
 
+/**
+ * @description 文库裁决事务提交的设备侧标记。
+ */
+export const syncConflictCommit = sqliteTable('sync_conflict_commit', {
+  slot: integer('slot').primaryKey(),
+  resolutionId: text('resolution_id').notNull(),
+})
+
 export const tags = sqliteTable('tags', {
   id: text('id').primaryKey(),
   // 父标签 id（子标签体系，单父树）；NULL=顶级。自引用外键守门：父必存在、不可先于子删除
@@ -545,6 +553,11 @@ export const serverTables: SQLiteTable[] = [
   feeds,
   feedItems,
 ]
+
+/**
+ * @description 文库数据库建表集合，包含设备侧内部标记。
+ */
+export const serverSchemaTables: SQLiteTable[] = [...serverTables, syncConflictCommit]
 
 /**
  * @description 设备域表集合（local.sqlite，永不离开本机；settings 表对象与 server 集合共用，

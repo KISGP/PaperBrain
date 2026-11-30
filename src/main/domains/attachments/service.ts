@@ -1381,15 +1381,19 @@ export function replacePdf(core: Core, itemId: string, fileName: string): void {
 
 /**
  * @description 双向核对 attachments 行与附件夹文件，把上次会话残留的不一致收敛到不变量上。
- * 行无文件 → 连依赖行同事务删除（死行自愈）；文件无行 → 采纳补行（写类操作中断残留的
- * 孤儿文件不丢）；无 paper 行的孤儿文件夹只记日志，不自动清理用户文件。
+ * 保留内容已裁决为缺失的附件行，清理其余无文件的附件行及依赖行，并为孤儿文件补行。
+ * 无 paper 行的附件目录仅记录日志。
+ * @param core 当前文库数据库上下文。
+ * @param intentionallyMissing 内容已裁决为缺失的登记附件标识。
+ * @returns 仍存在登记行且内容缺失的裁决附件标识。
  * @remarks 须在任何 renderer 查询前调用；幂等，重复执行无副作用。启动修复期间阅读窗尚未打开，
  * 不会命中被锁定的文件。
  */
-export function repairAttachments(core: Core): void {
+export function repairAttachments(core: Core, intentionallyMissing: Set<string>): Set<string> {
   const root = attachmentsRoot(core.dataDir)
   const rows = repo.allAttachments(core.handle)
   const known = new Set(rows.map(r => `${r.item_id}\n${r.file_name}`))
+  const stillMissing = new Set<string>()
   for (const r of rows) {
     let present = false
     try {
@@ -1400,6 +1404,10 @@ export function repairAttachments(core: Core): void {
     }
     if (present)
       continue
+    if (intentionallyMissing.has(r.id)) {
+      stillMissing.add(r.id)
+      continue
+    }
     // 读取侧按不可信输入处理：单行清理失败记日志跳过，不让修复中断启动
     try {
       repo.deleteAttachmentRow(core.handle, r.id)
@@ -1414,7 +1422,7 @@ export function repairAttachments(core: Core): void {
     folders = readdirSync(root)
   }
   catch {
-    return // 附件根目录不存在（全新库）
+    return stillMissing // 附件根目录不存在时仍保留缺失附件标识。
   }
   for (const entry of folders) {
     if (entry.startsWith('.'))
@@ -1441,6 +1449,7 @@ export function repairAttachments(core: Core): void {
       }
     }
   }
+  return stillMissing
 }
 
 /**

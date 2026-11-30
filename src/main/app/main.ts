@@ -69,6 +69,17 @@ let startupStatusOverride: { kind: 'directory-unavailable', path: string, error:
 const startupTimings: Record<string, number> = {}
 
 /**
+ * @description 裁决等待恢复时可查询同步状态或重试提交的命令。
+ */
+const CONFLICT_RECOVERY_COMMANDS = new Set([
+  'open_logs',
+  'sync_get_configuration',
+  'sync_get_history',
+  'sync_run',
+  'sync_resolve_conflicts',
+])
+
+/**
  * @description 依赖句柄只读访问（装配完成前为 null）。
  * @returns 已装配的依赖；装配前返回 null。
  */
@@ -219,6 +230,8 @@ app.whenReady().then(() => {
     try {
       if (cmd === 'welcome_get' && startupStatusOverride)
         return startupStatusOverride
+      if (deps && !CONFLICT_RECOVERY_COMMANDS.has(cmd) && syncService.isConflictResolutionBlocked(deps.core))
+        throw new Error('同步裁决尚待恢复，请重试同步后再访问文库')
       const result = await invokeRoute(getDeps, cmd, args ?? {})
       if (
         cmd === 'welcome_get'

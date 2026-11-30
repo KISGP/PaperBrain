@@ -29,11 +29,13 @@ import * as papersRepo from '../domains/papers/repos/papers'
 import { LibrarySearchClient } from '../domains/search-local/client'
 import { runSearch } from '../domains/search-net/run'
 import * as settingsRepo from '../domains/settings/service'
+import { readIntentionallyMissingAttachments, writeIntentionallyMissingAttachments } from '../domains/sync/engine/state'
+import { recoverConflictResolutionOnStartup } from '../domains/sync/service'
 import { TranslateService } from '../domains/translate/service'
 import { ConnectorService, TranslatorServerService } from '../domains/zotero'
 import { initCache } from '../infra/cache'
 import { openLocalConn, openServerConn } from '../infra/db/client'
-import { extraIndexSql, localTables, serverTables } from '../infra/db/drizzle'
+import { extraIndexSql, localTables, serverSchemaTables } from '../infra/db/drizzle'
 import { createSchema } from '../infra/db/schema'
 import { resolveFolder } from '../infra/paths'
 import { setAppProxy } from '../infra/proxy'
@@ -131,9 +133,17 @@ export function initBackend(
   }
   const { handle, localHandle } = measureStartupPhase('sqliteSchema', () => {
     const server = openServerConn(dataDir)
-    createSchema(server, serverTables, extraIndexSql)
+    createSchema(server, serverSchemaTables, extraIndexSql)
     const local = openLocalConn(dataDir)
     createSchema(local, localTables)
+    try {
+      recoverConflictResolutionOnStartup({ dataDir, handle: server, localHandle: local })
+    }
+    catch (error) {
+      local.raw.close()
+      server.raw.close()
+      throw error
+    }
     initCache(dataDir)
     return { handle: server, localHandle: local }
   })
@@ -420,7 +430,10 @@ export function initBackend(
   // 启动修复：附件行/文件双向收敛 → 崩溃遗留 running 行回卷 → 存量附件补任务行 → 首轮派发（无周期扫描）
   measureStartupPhase('attachmentRepair', () => {
     try {
-      attachments.repairAttachments(core)
+      const missing = readIntentionallyMissingAttachments(core)
+      const stillMissing = attachments.repairAttachments(core, missing)
+      if (stillMissing.size !== missing.size)
+        writeIntentionallyMissingAttachments(core, stillMissing)
     }
     catch (e) {
       log

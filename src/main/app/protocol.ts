@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { net, protocol } from 'electron'
 import log from 'electron-log/main'
 import { resolveFigureFilePath } from '../domains/extract/figures'
+import { isConflictResolutionBlocked } from '../domains/sync/service'
 
 const rootLog = log.scope('pbimg')
 
@@ -25,6 +26,8 @@ export function installPbimgProtocol(getDeps: () => Deps | null): void {
       const deps = getDeps()
       if (!deps)
         return new Response('backend not ready', { status: 503 })
+      if (isConflictResolutionBlocked(deps.core))
+        return new Response('sync conflict recovery pending', { status: 503 })
       const p = resolveFigureFilePath(deps.core, deps.files, paperId, attachmentId, kind, file, thumb)
       const res = await net.fetch(pathToFileURL(p).toString())
       return new Response(res.body, {

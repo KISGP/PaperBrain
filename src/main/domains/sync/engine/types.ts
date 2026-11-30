@@ -75,6 +75,38 @@ export interface SyncBaseline {
 }
 
 /**
+ * @description 裁决提交后需要替换、移动或移入备份的本机文件。
+ */
+export interface ConflictFileChange {
+  // 附件根目录内的正斜杠相对路径。
+  path: string
+  // 清理失去引用的文件时没有需要更新的共同基准键。
+  key: string | null
+  // 登记附件的内容裁决需要保留启动扫描所需的存在状态。
+  attachment?: true
+  // 删除文件时为 null。
+  hash: string | null
+  // 提交前目标文件的属性签名；文件不存在时为 null。
+  before: string | null
+  // 路径裁决保留本机内容时，从此路径移动文件。
+  from?: string
+}
+
+/**
+ * @description 提交前保存的裁决计划，供回滚暂存文件或补完已提交裁决。
+ */
+export interface ConflictResolutionPlan {
+  id: string
+  targetId: string
+  conflictIds: string[]
+  files: ConflictFileChange[]
+  baseline: SyncBaseline
+  conflicts: SyncConflict[]
+  // 文件及设备状态均提交后，仅剩暂存和备份清理。
+  finished: boolean
+}
+
+/**
  * @description 同步引擎返回的执行结果与待处理冲突。
  */
 export interface SyncEngineOutput {

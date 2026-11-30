@@ -4,9 +4,9 @@ import type { SyncRecord } from '../../merge/merge'
 import type { FileAsset, FileCheckpoint, FileChoice, FileSyncPlan, LocalFileState, RemoteFileRef, SyncProgressUpdate } from './types'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, realpathSync, renameSync, statSync } from 'node:fs'
-import { open as openFile } from 'node:fs/promises'
+import { open as openFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { createReadStream, mkdir, rename, rm, stat, writeFile } from 'fs-extra'
+import { createReadStream, mkdir, rename, rm, stat } from 'fs-extra'
 import { attachmentPath } from '../../../infra/paths'
 import { classifyThreeWay } from '../../merge/merge'
 import { hashBytes, hashText, isRecord, stableStringify } from './codec'
@@ -448,16 +448,17 @@ async function hashFile(path: string): Promise<string> {
  * @description 写入远端附件到安全路径并创建父目录。
  * @param path 已经由 attachmentPath 校验的本地路径。
  * @param bytes 远端附件字节。
+ * @param temporaryPath 裁决计划用于恢复清理的临时路径。
  */
-export async function writeAttachment(path: string, bytes: Uint8Array): Promise<void> {
+export async function writeAttachment(path: string, bytes: Uint8Array, temporaryPath?: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
-  const temporaryPath = `${path}.sync-${randomUUID()}.tmp`
+  const draft = temporaryPath ?? `${path}.sync-${randomUUID()}.tmp`
   try {
-    await writeFile(temporaryPath, bytes)
-    await rename(temporaryPath, path)
+    await writeFile(draft, bytes, { flag: 'wx', flush: temporaryPath !== undefined })
+    await rename(draft, path)
   }
   catch (error) {
-    await rm(temporaryPath, { force: true })
+    await rm(draft, { force: true })
     throw error
   }
 }
@@ -493,16 +494,17 @@ export async function* readFileChunks(path: string, chunkSize: number): AsyncGen
  * @param path 已经由 attachmentPath 校验的本地路径。
  * @param reference 远端整体摘要、大小与块列表。
  * @param download 按内容哈希读取远端块。
+ * @param temporaryPath 裁决计划用于恢复清理的临时路径。
  */
 export async function writeChunkedAttachment(
   path: string,
   reference: RemoteFileRef,
   download: (hash: string) => Promise<Uint8Array>,
+  temporaryPath = `${path}.sync-${randomUUID()}.tmp`,
 ): Promise<void> {
   if (!reference.chunks?.length)
     throw new Error('远端附件缺少分块清单')
   await mkdir(dirname(path), { recursive: true })
-  const temporaryPath = `${path}.sync-${randomUUID()}.tmp`
   const handle = await openFile(temporaryPath, 'wx')
   const contentHash = createHash('sha256')
   let totalSize = 0

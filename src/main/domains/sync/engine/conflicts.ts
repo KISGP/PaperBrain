@@ -1,24 +1,27 @@
 import type { SyncConflict, SyncMode } from '@shared/sync'
 import type { Core } from '../../../infra/core'
 import type { SyncFileBackend } from '../types'
+import type { ConflictFileChange, ConflictResolutionPlan, FileAsset, LocalFileState, RemoteFileRef } from './types'
+import { randomUUID } from 'node:crypto'
 import log from 'electron-log/main'
-import { rm, stat } from 'fs-extra'
 import { hashBytes, isRecord, stableStringify } from './codec'
-import { fileAssetKeyFromConflict, getFileAssets, inspectLocalFiles, readHashValue, readRemoteFileReference, removeUnreferencedLocalAssets, writeAttachment, writeChunkedAttachment } from './files'
+import { conflictFileFingerprint, conflictFilePath, conflictFilePaths, diskPathKey, flushConflictDirectory, markConflictResolutionCommitted, recoverConflictResolution, statConflictFile } from './conflictCommit'
+import { fileAssetKeyFromConflict, getFileAssets, inspectLocalFiles, readHashValue, readRemoteFileReference, writeAttachment, writeChunkedAttachment } from './files'
 import { cloneRecords } from './reconcile'
-import { applyLocalRecords, getTableShapes, readLocalRecords } from './records'
-import { getPendingConflicts, readBaseline, writeBaseline, writeConflicts } from './state'
+import { applyLocalRecords, getTableShapes, readLocalRecords, recordContentsEqual } from './records'
+import { getPendingConflicts, hasConflictResolutionPlan, readBaseline, writeConflictResolutionPlan, writeDurableConflictState } from './state'
 
 const syncLog = log.scope('sync')
 
 /**
- * @description 在设备域持久化共同基准和冲突列表。
+ * @description 暂存所选冲突版本，提交文库变更并补完附件及设备状态。
  * @param core 当前设备域数据库上下文。
  * @param targetId 当前同步目标标识。
  * @param resolutions 冲突裁决。
  * @param backend 当前目标的文件访问面。
  * @param mode 当前本机同步方向。
  * @returns 已更新的待处理冲突列表。
+ * @remarks 调用方持有同步锁，并已恢复待完成的裁决。
  */
 export async function resolveSyncConflicts(
   core: Core,
@@ -27,6 +30,8 @@ export async function resolveSyncConflicts(
   backend: SyncFileBackend,
   mode: SyncMode,
 ): Promise<SyncConflict[]> {
+  if (hasConflictResolutionPlan(core))
+    throw new Error('请先完成上一批同步裁决的清理')
   const pending = getPendingConflicts(core, targetId)
   const selected = new Map(resolutions.map(resolution => [resolution.conflictId, resolution]))
   if (!selected.size)
@@ -46,63 +51,13 @@ export async function resolveSyncConflicts(
   const forceLocalFiles = new Set(baseline.forceLocalFiles)
   const initialRecords = readLocalRecords(core, shapes)
   const initialById = new Map(initialRecords.map(record => [record.id, record]))
-  // 裁决累积在内存副本上:全部冲突改写完毕后单事务落库,中途失败不留半裁决状态
   const working = cloneRecords(initialRecords)
   const keep = pending.filter(conflict => !selected.has(conflict.id))
 
   for (const conflict of pending) {
     const resolution = selected.get(conflict.id)
-    if (!resolution)
+    if (!resolution || conflict.field === '$content')
       continue
-    if (conflict.field === '$content') {
-      const chosen = resolution.choice === 'local'
-        ? conflict.local
-        : conflict.remote
-      const remoteHash = readHashValue(conflict.remote)
-      const nextBaseHash = remoteHash
-      const fileAssets = getFileAssets(core, working)
-      const asset = fileAssets.find(candidate => candidate.key === fileAssetKeyFromConflict(conflict))
-      if (!asset)
-        throw new Error('冲突文件记录已不存在')
-      const currentFiles = await inspectLocalFiles(fileAssets, baseline.files, new Set())
-      const localFile = currentFiles.get(asset.key)
-      const chosenHash = readHashValue(chosen)
-      // 文件操作前先验持留方向的本地内容仍存在,避免下载/删除后才失败留下混合状态
-      if (resolution.choice === 'local' && chosenHash && !localFile) {
-        throw new Error('本机附件内容已不存在，无法保留本机版本')
-      }
-      if (resolution.choice === 'remote' && chosenHash) {
-        const reference = readRemoteFileReference(chosen)
-        if (reference?.chunks?.length) {
-          await writeChunkedAttachment(asset.path, reference, hash => backend.download(`objects/${hash}`))
-        }
-        else {
-          const bytes = await backend.download(`objects/${chosenHash}`)
-          if (hashBytes(bytes) !== chosenHash || (reference && bytes.byteLength !== reference.size)) {
-            throw new Error('远端附件摘要校验失败')
-          }
-          await writeAttachment(asset.path, bytes)
-        }
-      }
-      else if (resolution.choice === 'remote') {
-        await rm(asset.path, { force: true })
-      }
-      if (nextBaseHash) {
-        const fileInfo = await stat(asset.path)
-        baseline.files[asset.key] = {
-          hash: nextBaseHash,
-          size: fileInfo.size,
-          mtimeMs: fileInfo.mtimeMs,
-        }
-      }
-      else {
-        delete baseline.files[asset.key]
-      }
-      if (resolution.choice === 'local') {
-        forceLocalFiles.add(asset.key)
-      }
-      continue
-    }
 
     const record = records.get(conflict.recordId)
     // 记录已从基准消失：冲突失效，直接丢弃（不再让整个裁决因旧冲突失败）
@@ -177,22 +132,207 @@ export async function resolveSyncConflicts(
     }
   }
 
-  // 单事务提交全部行变更与基线/冲突清单;文件清理在事务后执行,失败仅留未引用残留由下轮回收
-  core.handle.raw.transaction(() => {
-    applyLocalRecords(core, shapes, initialById, working)
-    baseline.records = [
-      ...records.values(),
-    ]
-    baseline.forceLocalIds = [...forceLocalIds]
-    baseline.forceLocalFields = [
-      ...forceLocalFields.values(),
-    ]
-    baseline.forceLocalFiles = [...forceLocalFiles]
-    writeBaseline(core, targetId, baseline)
-    writeConflicts(core, targetId, keep)
-  })()
-  await removeUnreferencedLocalAssets(core, initialById, [
-    ...working.values(),
-  ])
+  const previousAssets = getFileAssets(core, initialById)
+  const oldByKey = new Map(previousAssets.map(asset => [asset.key, asset]))
+  const nextByKey = new Map(getFileAssets(core, working).map(asset => [asset.key, asset]))
+  const files: ConflictFileChange[] = []
+  const downloads = new Map<number, RemoteFileRef | null>()
+  const checkedFiles = new Map<string, ReturnType<typeof statConflictFile>>()
+  const inspectedFiles = new Map<string, LocalFileState>()
+  const actedOnContents = new Set<string>()
+  const relocatedByReplacement = new Set<string>()
+  const checkLocalFile = async (asset: FileAsset) => {
+    if (inspectedFiles.has(asset.path))
+      return inspectedFiles.get(asset.path)
+    const before = statConflictFile(asset.path)
+    const file = (await inspectLocalFiles([asset], {}, new Set())).get(asset.key) ?? null
+    assertFileUnchanged(asset.path, before)
+    checkedFiles.set(asset.path, before)
+    inspectedFiles.set(asset.path, file)
+    return file
+  }
+  for (const conflict of pending) {
+    const resolution = selected.get(conflict.id)
+    if (!resolution || conflict.field !== '$content')
+      continue
+    const key = fileAssetKeyFromConflict(conflict)
+    const asset = nextByKey.get(key)
+    if (!asset)
+      continue
+    const previous = oldByKey.get(key) ?? asset
+    const localFile = await checkLocalFile(previous)
+    if ((localFile?.hash ?? null) !== readHashValue(conflict.local)) {
+      syncLog.warn(`附件冲突已过期: asset=${key}`)
+      continue
+    }
+    if (actedOnContents.has(key))
+      throw new Error('同一附件收到多个有效裁决，请刷新冲突清单')
+    actedOnContents.add(key)
+    const remoteHash = readHashValue(conflict.remote)
+    const reference = readRemoteFileReference(conflict.remote)
+    if (resolution.choice === 'remote') {
+      if (previous.path !== asset.path) {
+        checkRelocationTarget(asset.path, previous.path, checkedFiles)
+        relocatedByReplacement.add(key)
+      }
+      if (remoteHash)
+        downloads.set(files.length, reference)
+      files.push({
+        key,
+        ...(asset.table === 'attachments' && { attachment: true }),
+        path: conflictFilePath(core, asset.path),
+        hash: remoteHash,
+        before: conflictFileFingerprint(checkedFiles.get(asset.path)),
+      })
+      forceLocalFiles.delete(key)
+    }
+    else if (localFile) {
+      if (remoteHash) {
+        // 本机文件属性不能用于复用远端基准摘要。
+        baseline.files[key] = { hash: remoteHash, size: reference?.size ?? 0, mtimeMs: -1 }
+      }
+      else {
+        delete baseline.files[key]
+      }
+      forceLocalFiles.add(key)
+    }
+  }
+
+  for (const [key, asset] of nextByKey) {
+    const previous = oldByKey.get(key)
+    if (!previous || previous.path === asset.path || relocatedByReplacement.has(key))
+      continue
+    const localFile = await checkLocalFile(previous)
+    if (!localFile)
+      continue
+    checkRelocationTarget(asset.path, previous.path, checkedFiles)
+    files.push({
+      key: null,
+      path: conflictFilePath(core, asset.path),
+      from: conflictFilePath(core, previous.path),
+      hash: localFile.hash,
+      before: conflictFileFingerprint(checkedFiles.get(asset.path)),
+    })
+    const checkpoint = baseline.files[key]
+    if (checkpoint)
+      checkpoint.mtimeMs = -1
+  }
+
+  const plannedPaths = new Set(files.map(file => diskPathKey(file.path)))
+  const moves = files.filter((file): file is ConflictFileChange & { from: string } => file.from !== undefined)
+  const movedPaths = new Set(moves.map(file => diskPathKey(file.from)))
+  if (
+    plannedPaths.size !== files.length || movedPaths.size !== moves.length
+    || moves.some(file => diskPathKey(file.from) !== diskPathKey(file.path) && plannedPaths.has(diskPathKey(file.from)))
+  ) {
+    throw new Error('同步裁决的附件路径重叠')
+  }
+  baseline.records = [
+    ...records.values(),
+  ]
+  baseline.forceLocalIds = [...forceLocalIds]
+  baseline.forceLocalFields = [
+    ...forceLocalFields.values(),
+  ]
+  baseline.forceLocalFiles = [...forceLocalFiles]
+  const plan: ConflictResolutionPlan = {
+    id: randomUUID(),
+    targetId,
+    conflictIds: [
+      ...selected.keys(),
+    ],
+    files,
+    baseline,
+    conflicts: keep,
+    finished: false,
+  }
+  writeDurableConflictState(core.localHandle, () => writeConflictResolutionPlan(core, plan))
+  try {
+    for (const [index, reference] of downloads) {
+      const file = files[index]
+      const { stage, partial } = conflictFilePaths(core, plan.id, index, file)
+      if (reference?.chunks?.length) {
+        await writeChunkedAttachment(stage, reference, hash => backend.download(`objects/${hash}`), partial)
+      }
+      else {
+        const bytes = await backend.download(`objects/${file.hash}`)
+        if (hashBytes(bytes) !== file.hash || (reference && bytes.byteLength !== reference.size))
+          throw new Error('远端附件摘要校验失败')
+        await writeAttachment(stage, bytes, partial)
+      }
+      flushConflictDirectory(stage)
+    }
+    const commitRows = core.handle.raw.transaction(() => {
+      const currentRecords = readLocalRecords(core, shapes)
+      if (
+        currentRecords.length !== initialById.size
+        || currentRecords.some(record => !recordContentsEqual(initialById.get(record.id) ?? null, record))
+      ) {
+        throw new Error('同步裁决期间文库已修改，请重试')
+      }
+      for (const [path, before] of checkedFiles)
+        assertFileUnchanged(path, before)
+      applyLocalRecords(core, shapes, initialById, working)
+
+      // 级联删除后的实际记录决定哪些文件失去引用。
+      const retained = getFileAssets(core, cloneRecords(readLocalRecords(core, shapes)))
+      const retainedPaths = new Set(retained.map(asset => diskPathKey(asset.path)))
+      const retainedKeys = new Set(retained.map(asset => asset.key))
+      const stagedFileCount = files.length
+      for (const asset of previousAssets) {
+        const path = conflictFilePath(core, asset.path)
+        const normalized = diskPathKey(path)
+        if (
+          (!retainedKeys.has(asset.key) || relocatedByReplacement.has(asset.key))
+          && !retainedPaths.has(diskPathKey(asset.path)) && !plannedPaths.has(normalized) && !movedPaths.has(normalized)
+        ) {
+          files.push({
+            key: null,
+            path,
+            hash: null,
+            before: conflictFileFingerprint(statConflictFile(asset.path)),
+          })
+          plannedPaths.add(normalized)
+        }
+      }
+      files.forEach((file, index) => {
+        const { target } = conflictFilePaths(core, plan.id, index, file)
+        if (file.hash && !retainedPaths.has(diskPathKey(target)))
+          throw new Error('文件裁决与文库记录删除冲突，请分别处理')
+      })
+      if (files.length !== stagedFileCount)
+        writeDurableConflictState(core.localHandle, () => writeConflictResolutionPlan(core, plan))
+      markConflictResolutionCommitted(core, plan.id)
+    })
+    writeDurableConflictState(core.handle, () => commitRows.immediate())
+  }
+  catch (error) {
+    recoverConflictResolution(core, shapes)
+    throw error
+  }
+  recoverConflictResolution(core, shapes)
   return keep
+}
+
+/**
+ * @description 检查裁决暂存期间附件是否被删除、替换或写入。
+ */
+function assertFileUnchanged(path: string, before: ReturnType<typeof statConflictFile>): void {
+  if (conflictFileFingerprint(before) !== conflictFileFingerprint(statConflictFile(path))) {
+    throw new Error('同步裁决期间本机文件已修改，请重试')
+  }
+}
+
+/**
+ * @description 检查迁移目标未被其他文件占用，并保存提交前复核所需的属性。
+ */
+function checkRelocationTarget(
+  target: string,
+  from: string,
+  checked: Map<string, ReturnType<typeof statConflictFile>>,
+): void {
+  const info = statConflictFile(target)
+  if (info && diskPathKey(target) !== diskPathKey(from))
+    throw new Error('同步裁决的目标附件路径已被占用')
+  checked.set(target, info)
 }

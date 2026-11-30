@@ -8,7 +8,7 @@ import log from 'electron-log/main'
 // 启动存储检查与用户确认后的配置保存。
 import { existsSync, readdirSync, rmSync, statSync } from 'fs-extra'
 import { openLocalConn, openServerConn } from '../infra/db/client'
-import { extraIndexSql, localTables, serverTables } from '../infra/db/drizzle'
+import { extraIndexSql, localTables, serverSchemaTables } from '../infra/db/drizzle'
 import { createSchema } from '../infra/db/schema'
 import {
   readStorageConfig,
@@ -258,7 +258,7 @@ function initializeNewStore(dir: string): Error | null {
   let error: Error | null = null
   try {
     server = openServerConn(dir, { createDir: false })
-    createSchema(server, serverTables, extraIndexSql)
+    createSchema(server, serverSchemaTables, extraIndexSql)
     local = openLocalConn(dir, { createDir: false })
     createSchema(local, localTables)
   }

@@ -1,7 +1,8 @@
 import type { SyncConflict, SyncConflictValue, SyncHistoryEntry, SyncHistoryItem, SyncProgress } from '@shared/sync'
 import type { Core } from '../../../infra/core'
+import type { DbHandle } from '../../../infra/db/client'
 import type { SyncRecord } from '../../merge/merge'
-import type { FileCheckpoint, SyncBaseline, TableShape } from './types'
+import type { ConflictFileChange, ConflictResolutionPlan, FileCheckpoint, SyncBaseline, TableShape } from './types'
 import { SYNC_MODE_OPTIONS, SYNC_TARGET_OPTIONS } from '@shared/sync'
 import log from 'electron-log/main'
 import { errorMessage, isRecord, stableStringify } from './codec'
@@ -10,6 +11,8 @@ import { isSqliteValue, recordId } from './records'
 const syncLog = log.scope('sync')
 const SYNC_HISTORY_KEY = 'sync-history'
 const SYNC_HISTORY_LIMIT = 50
+const CONFLICT_RESOLUTION_KEY = 'sync-conflict-resolution'
+const MISSING_ATTACHMENTS_KEY = 'sync-intentionally-missing-attachments'
 
 /**
  * @description 设备域保存的同步中断恢复状态。
@@ -122,48 +125,148 @@ export function readBaseline(core: Core, targetId: string, shapes: TableShape[])
   if (!value)
     return null
   try {
-    const parsed: unknown = JSON.parse(value)
-    if (
-      !isRecord(parsed)
-      || !Array.isArray(parsed.records)
-      || !parsed.records.every(record => isBaselineRecord(record, shapes))
-      || !isRecord(parsed.files)
-      || typeof parsed.manifestHash !== 'string'
-      || !(parsed.forceLocalIds === undefined || (Array.isArray(parsed.forceLocalIds) && parsed.forceLocalIds.every(id => typeof id === 'string')))
-      || !(parsed.forceLocalFields === undefined || (
-        Array.isArray(parsed.forceLocalFields) && parsed.forceLocalFields.every(entry =>
-          isForcedLocalField(entry, parsed.records, shapes),
-        )
-      ))
-      || !(parsed.forceLocalFiles === undefined || (
-        Array.isArray(parsed.forceLocalFiles) && parsed.forceLocalFiles.every(key => typeof key === 'string')
-      ))
-      || Object.values(parsed.files).some(file =>
-        !isRecord(file)
-        || typeof file.hash !== 'string'
-        || !/^[a-f0-9]{64}$/u.test(file.hash)
-        || typeof file.size !== 'number'
-        || !Number.isSafeInteger(file.size)
-        || file.size < 0
-        || typeof file.mtimeMs !== 'number'
-        || !Number.isFinite(file.mtimeMs),
-      )
-    ) {
-      throw new Error('共同基准数据结构无效')
-    }
-    return {
-      records: parsed.records,
-      files: parsed.files as Record<string, FileCheckpoint>,
-      manifestHash: parsed.manifestHash,
-      forceLocalIds: (parsed.forceLocalIds) ?? [],
-      forceLocalFields: (parsed.forceLocalFields) ?? [],
-      forceLocalFiles: (parsed.forceLocalFiles) ?? [],
-    }
+    return parseBaseline(JSON.parse(value), shapes)
   }
   catch (error) {
     syncLog.error(`本机同步共同基准损坏，按首次接入重新比较: ${errorMessage(error)}`)
     return null
   }
+}
+
+/**
+ * @description 校验已持久化的共同基准并补齐可省略的裁决集合。
+ */
+function parseBaseline(parsed: unknown, shapes: TableShape[]): SyncBaseline {
+  if (
+    !isRecord(parsed)
+    || !Array.isArray(parsed.records)
+    || !parsed.records.every(record => isBaselineRecord(record, shapes))
+    || !isRecord(parsed.files)
+    || typeof parsed.manifestHash !== 'string'
+    || !(parsed.forceLocalIds === undefined || (Array.isArray(parsed.forceLocalIds) && parsed.forceLocalIds.every(id => typeof id === 'string')))
+    || !(parsed.forceLocalFields === undefined || (
+      Array.isArray(parsed.forceLocalFields) && parsed.forceLocalFields.every(entry =>
+        isForcedLocalField(entry, parsed.records, shapes),
+      )
+    ))
+    || !(parsed.forceLocalFiles === undefined || (
+      Array.isArray(parsed.forceLocalFiles) && parsed.forceLocalFiles.every(key => typeof key === 'string')
+    ))
+    || Object.values(parsed.files).some(file =>
+      !isRecord(file)
+      || typeof file.hash !== 'string'
+      || !/^[a-f0-9]{64}$/u.test(file.hash)
+      || typeof file.size !== 'number'
+      || !Number.isSafeInteger(file.size)
+      || file.size < 0
+      || typeof file.mtimeMs !== 'number'
+      || !Number.isFinite(file.mtimeMs),
+    )
+  ) {
+    throw new Error('共同基准数据结构无效')
+  }
+  return {
+    records: parsed.records,
+    files: parsed.files as Record<string, FileCheckpoint>,
+    manifestHash: parsed.manifestHash,
+    forceLocalIds: parsed.forceLocalIds ?? [],
+    forceLocalFields: parsed.forceLocalFields ?? [],
+    forceLocalFiles: parsed.forceLocalFiles ?? [],
+  }
+}
+
+/**
+ * @description 判断设备库是否有裁决恢复记录。
+ */
+export function hasConflictResolutionPlan(core: Core): boolean {
+  return !!core.localHandle.raw.prepare('SELECT 1 FROM settings WHERE key = ?').get(CONFLICT_RESOLUTION_KEY)
+}
+
+/**
+ * @description 读取裁决恢复计划，损坏时阻止继续访问文库。
+ */
+export function readConflictResolutionPlan(core: Core, shapes: TableShape[]): ConflictResolutionPlan {
+  const value = readSetting(core, CONFLICT_RESOLUTION_KEY)
+  const parsed: unknown = value && JSON.parse(value)
+  if (
+    !isRecord(parsed)
+    || typeof parsed.id !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(parsed.id)
+    || typeof parsed.targetId !== 'string' || !parsed.targetId
+    || typeof parsed.finished !== 'boolean'
+    || !Array.isArray(parsed.conflictIds) || !parsed.conflictIds.every(id => typeof id === 'string')
+    || !Array.isArray(parsed.conflicts) || !parsed.conflicts.every(isSyncConflict)
+    || !Array.isArray(parsed.files) || !parsed.files.every((file: unknown): file is ConflictFileChange =>
+      isRecord(file)
+      && typeof file.path === 'string'
+      && (file.key === null || typeof file.key === 'string')
+      && (file.attachment === undefined || (file.attachment === true && typeof file.key === 'string'))
+      && (file.hash === null || (typeof file.hash === 'string' && /^[a-f0-9]{64}$/u.test(file.hash)))
+      && (file.before === null || typeof file.before === 'string')
+      && (file.from === undefined || (typeof file.from === 'string' && file.from.length > 0 && typeof file.hash === 'string')),
+    )
+  ) {
+    throw new Error('本机同步裁决恢复记录损坏')
+  }
+  return {
+    id: parsed.id,
+    targetId: parsed.targetId,
+    finished: parsed.finished,
+    conflictIds: parsed.conflictIds,
+    conflicts: parsed.conflicts,
+    files: parsed.files,
+    baseline: parseBaseline(parsed.baseline, shapes),
+  }
+}
+
+/**
+ * @description 读取内容被明确移除、但需要保留登记行的附件标识。
+ */
+export function readIntentionallyMissingAttachments(core: Core): Set<string> {
+  const value = readSetting(core, MISSING_ATTACHMENTS_KEY)
+  if (value === null)
+    return new Set()
+  const ids: unknown = JSON.parse(value)
+  if (!Array.isArray(ids) || !ids.every((id: unknown): id is string => typeof id === 'string'))
+    throw new Error('同步附件缺失状态损坏')
+  return new Set(ids)
+}
+
+/**
+ * @description 保存内容已裁决为缺失的登记附件标识。
+ */
+export function writeIntentionallyMissingAttachments(core: Core, ids: Set<string>): void {
+  writeSetting(core, MISSING_ATTACHMENTS_KEY, JSON.stringify([...ids]))
+}
+
+/**
+ * @description 使用 FULL 同步模式落盘裁决事务，随后恢复连接设置。
+ * @remarks 在目标连接开启事务前调用。
+ */
+export function writeDurableConflictState<T>(handle: DbHandle, write: () => T): T {
+  const previous = handle.raw.pragma('synchronous', { simple: true }) as number
+  if (previous >= 2)
+    return write()
+  handle.raw.pragma('synchronous = FULL')
+  try {
+    return write()
+  }
+  finally {
+    handle.raw.pragma(`synchronous = ${previous}`)
+  }
+}
+
+/**
+ * @description 保存裁决恢复计划及其完成状态。
+ */
+export function writeConflictResolutionPlan(core: Core, plan: ConflictResolutionPlan): void {
+  writeSetting(core, CONFLICT_RESOLUTION_KEY, JSON.stringify(plan))
+}
+
+/**
+ * @description 清除已撤销或已完成的裁决恢复计划。
+ */
+export function clearConflictResolutionPlan(core: Core): void {
+  core.localHandle.raw.prepare('DELETE FROM settings WHERE key = ?').run(CONFLICT_RESOLUTION_KEY)
 }
 
 /**

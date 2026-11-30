@@ -32,8 +32,11 @@ import { checkS3Connection, createS3Backend } from './backends/s3'
 import { checkWebDavConnection, createWebDavBackend } from './backends/webdav'
 import { runSync } from './engine'
 import { errorMessage } from './engine/codec'
+import { isConflictResolutionBlocked, recoverConflictResolution } from './engine/conflictCommit'
 import { resolveSyncConflicts } from './engine/conflicts'
-import { appendSyncHistory, clearSyncJournal, getPendingConflicts, readSyncHistory, readSyncJournal, writeSyncJournal } from './engine/state'
+import { appendSyncHistory, clearSyncJournal, getPendingConflicts, hasConflictResolutionPlan, readSyncHistory, readSyncJournal, writeSyncJournal } from './engine/state'
+
+export { isConflictResolutionBlocked } from './engine/conflictCommit'
 
 const syncLog = log.scope('sync')
 const TARGET_KEY = 'sync-target'
@@ -475,7 +478,12 @@ export async function setSyncMode(core: Core, mode: SyncMode): Promise<SyncConfi
  * @remarks 同一主进程中的定时和手动触发按轮次串行执行。
  */
 export function sync(core: Core, emit?: Emitter): Promise<SyncRunResult> {
-  return runExclusive(() => withSyncLock(core, () => performSync(core, emit)))
+  return runExclusive(() => withSyncLock(core, () => {
+    const recovered = recoverConflictResolution(core)
+    if (recovered && !recovered.finished)
+      emit?.('server-changed', null)
+    return performSync(core, emit)
+  }))
 }
 
 /**
@@ -503,15 +511,39 @@ export function resolveConflicts(
     }
   }
   return runExclusive(() => withSyncLock(core, async () => {
+    const recovered = recoverConflictResolution(core)
+    if (recovered && !recovered.finished)
+      emit?.('server-changed', null)
     const target = readTarget(core)
     if (!target)
       throw new Error('请先配置自备存储同步目标')
     if (!readSyncEnabled(core, target))
       throw new Error('自备存储同步已关闭')
-    const backend = await createBackend(target)
-    await resolveSyncConflicts(core, target.targetId, resolutions, backend, readSyncMode(core))
+    const remaining = recovered?.targetId === target.targetId
+      ? resolutions.filter(resolution => !recovered.conflictIds.includes(resolution.conflictId))
+      : resolutions
+    if (remaining.length) {
+      const backend = await createBackend(target)
+      await resolveSyncConflicts(core, target.targetId, remaining, backend, readSyncMode(core))
+      emit?.('server-changed', null)
+    }
     return performSync(core, emit)
   }), true)
+}
+
+/**
+ * @description 在附件扫描和业务服务启动前补完本机裁决。
+ */
+export function recoverConflictResolutionOnStartup(core: Core): void {
+  if (!hasConflictResolutionPlan(core) && !isConflictResolutionBlocked(core))
+    return
+  const lock = openSyncLock(core)
+  try {
+    recoverConflictResolution(core)
+  }
+  finally {
+    lock.close()
+  }
 }
 
 /**
@@ -862,7 +894,7 @@ async function checkScheduledSync(core: Core, emit?: Emitter): Promise<void> {
   if (!target || !readSyncEnabled(core, target))
     return
   const schedule = ensureSchedule(core, target, true)
-  if (schedule.nextSyncAt === null || Date.now() < schedule.nextSyncAt)
+  if (!isConflictResolutionBlocked(core) && (schedule.nextSyncAt === null || Date.now() < schedule.nextSyncAt))
     return
   try {
     await sync(core, emit)
@@ -898,6 +930,19 @@ async function recoverOrCheckScheduledSync(core: Core, emit?: Emitter): Promise<
  * @remarks 进程退出时 SQLite 会释放独占锁。
  */
 async function withSyncLock<T>(core: Core, operation: () => Promise<T>): Promise<T> {
+  const lock = openSyncLock(core)
+  try {
+    return await operation()
+  }
+  finally {
+    lock.close()
+  }
+}
+
+/**
+ * @description 打开并持有同步专用 SQLite 独占锁，关闭连接时释放。
+ */
+function openSyncLock(core: Core): Database.Database {
   const lock = new Database(join(core.dataDir, '.sync.lock.sqlite'))
   try {
     lock.pragma('busy_timeout = 1500')
@@ -910,13 +955,7 @@ async function withSyncLock<T>(core: Core, operation: () => Promise<T>): Promise
     }
     throw error
   }
-  try {
-    return await operation()
-  }
-  finally {
-    lock.exec('ROLLBACK')
-    lock.close()
-  }
+  return lock
 }
 
 /**

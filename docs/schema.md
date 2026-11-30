@@ -166,6 +166,10 @@ erDiagram
         TEXT key PK "单行 key=account"
         TEXT value "账号偏好整包 JSON（主题、翻译引擎、agent 预置、RSS 过滤、搜索源开关等）"
     }
+    sync_conflict_commit {
+        INTEGER slot PK "单行 slot=1"
+        TEXT resolution_id "随文库行一同提交的本机裁决标记"
+    }
     items ||--|| papers : "同一行（共享主键，双向CASCADE）"
     venues ||--o{ papers : "被引用（出处字典，RESTRICT）"
     items ||--o{ item_tags : "基础类能力：标签"
@@ -187,6 +191,8 @@ erDiagram
     feeds ||--o{ feed_items : "订阅域内容（拉取条目）"
     items |o..o| feed_items : "入库回链（无FK，读侧校验存在性）"
 ```
+
+`sync_conflict_commit` 供本机恢复裁决使用，排除在同步表集合之外。
 
 ## local.sqlite（设备域）
 

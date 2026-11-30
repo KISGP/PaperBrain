@@ -1,0 +1,272 @@
+import type { Core } from '../../../infra/core'
+import type { ConflictFileChange, ConflictResolutionPlan, TableShape } from './types'
+import { createHash } from 'node:crypto'
+import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, renameSync, rmSync } from 'node:fs'
+import { dirname, join, relative, sep } from 'node:path'
+import log from 'electron-log/main'
+import { attachmentPath, attachmentsRoot } from '../../../infra/paths'
+import { errorMessage } from './codec'
+import { getTableShapes } from './records'
+import { clearConflictResolutionPlan, hasConflictResolutionPlan, readConflictResolutionPlan, readIntentionallyMissingAttachments, writeBaseline, writeConflictResolutionPlan, writeConflicts, writeDurableConflictState, writeIntentionallyMissingAttachments } from './state'
+
+const syncLog = log.scope('sync')
+const blockedLibraries = new WeakSet<Core>()
+
+/**
+ * @description 记录与文库行一同提交的裁决标记。
+ * @remarks 必须在应用文库行变更的同一事务中调用。
+ */
+export function markConflictResolutionCommitted(core: Core, id: string): void {
+  core.handle.raw.prepare(`
+    INSERT INTO sync_conflict_commit (slot, resolution_id) VALUES (1, ?)
+    ON CONFLICT (slot) DO UPDATE SET resolution_id = excluded.resolution_id
+  `).run(id)
+}
+
+/**
+ * @description 判断文库是否在等待补完已提交的裁决。
+ */
+export function isConflictResolutionBlocked(core: Core): boolean {
+  return blockedLibraries.has(core) || readCommitMarker(core) !== undefined
+}
+
+/**
+ * @description 查找已提交但尚未收尾的文库裁决。
+ */
+function readCommitMarker(core: Core): string | undefined {
+  const row = core.handle.raw.prepare('SELECT resolution_id FROM sync_conflict_commit WHERE slot = 1')
+    .get() as { resolution_id: string } | undefined
+  return row?.resolution_id
+}
+
+/**
+ * @description 记录跨存储根移动后仍可解析的附件路径。
+ */
+export function conflictFilePath(core: Core, absolute: string): string {
+  return relative(attachmentsRoot(core.dataDir), absolute).split(sep).join('/')
+}
+
+/**
+ * @description 折叠 Windows 文件路径的大小写以比较引用。
+ */
+export function diskPathKey(path: string): string {
+  return process.platform === 'win32'
+    ? path.toLowerCase()
+    : path
+}
+
+/**
+ * @description 确定同目录下裁决文件及其暂存、备份路径。
+ */
+export function conflictFilePaths(core: Core, id: string, index: number, file: ConflictFileChange) {
+  const target = resolveConflictFilePath(core, file.path)
+  const from = file.from && resolveConflictFilePath(core, file.from)
+  const draft = join(dirname(target), `.sync-conflict-${id}-${index}`)
+  return {
+    target,
+    from,
+    stage: `${draft}.stage`,
+    partial: `${draft}.partial`,
+    backup: `${draft}.backup`,
+  }
+}
+
+/**
+ * @description 校验裁决记录中的相对路径并解析到附件目录。
+ */
+function resolveConflictFilePath(core: Core, path: string): string {
+  const [itemId = '', ...parts] = path.split('/')
+  const target = attachmentPath(core, itemId, parts.join('/'))
+  if (!itemId || conflictFilePath(core, target) !== path)
+    throw new Error('同步裁决文件路径无效')
+  return target
+}
+
+/**
+ * @description 刷新支持目录句柄的平台上的附件目录变更。
+ */
+export function flushConflictDirectory(path: string): void {
+  if (process.platform === 'win32')
+    return
+  const handle = openSync(dirname(path), 'r')
+  try {
+    fsyncSync(handle)
+  }
+  finally {
+    closeSync(handle)
+  }
+}
+
+/**
+ * @description 读取裁决文件属性，拒绝目录和软链接。
+ */
+export function statConflictFile(path: string) {
+  const info = lstatSync(path, { throwIfNoEntry: false })
+  if (info && !info.isFile())
+    throw new Error('同步裁决路径未指向常规文件')
+  return info
+}
+
+/**
+ * @description 记录文件身份、大小与修改时间，用于检测裁决期间的外部写入。
+ */
+export function conflictFileFingerprint(info: ReturnType<typeof statConflictFile>): string | null {
+  return info
+    ? `${info.ino}:${info.size}:${info.mtimeMs}:${info.ctimeMs}`
+    : null
+}
+
+/**
+ * @description 在暂存文件已切换时分块验证正式文件。
+ */
+function verifyInstalledFile(path: string, expectedHash: string): void {
+  const hash = createHash('sha256')
+  const file = openSync(path, 'r')
+  try {
+    const buffer = Buffer.allocUnsafe(64 * 1024)
+    while (true) {
+      const size = readSync(file, buffer, 0, buffer.length, null)
+      if (!size)
+        break
+      hash.update(buffer.subarray(0, size))
+    }
+  }
+  finally {
+    closeSync(file)
+  }
+  if (hash.digest('hex') !== expectedHash)
+    throw new Error('同步裁决暂存文件缺失，正式文件摘要不符')
+}
+
+/**
+ * @description 完成可重复执行的文件替换或删除，并更新共同基准。
+ */
+function applyConflictFile(
+  plan: ConflictResolutionPlan,
+  file: ConflictFileChange,
+  { target, from, stage, backup }: ReturnType<typeof conflictFilePaths>,
+): void {
+  const oldFile = statConflictFile(target)
+  if (from && file.hash) {
+    if (statConflictFile(from)) {
+      if (oldFile && realpathSync.native(from) !== realpathSync.native(target))
+        throw new Error('同步裁决的目标附件路径已被占用')
+      mkdirSync(dirname(target), { recursive: true })
+      renameSync(from, target)
+    }
+    else if (oldFile) {
+      verifyInstalledFile(target, file.hash)
+    }
+    else {
+      throw new Error('同步裁决移动的附件缺失')
+    }
+    flushConflictDirectory(target)
+    if (dirname(from) !== dirname(target))
+      flushConflictDirectory(from)
+    return
+  }
+  const savedFile = statConflictFile(backup)
+  if (file.hash && !statConflictFile(stage)) {
+    if (!oldFile)
+      throw new Error('同步裁决暂存文件和正式文件均缺失')
+    verifyInstalledFile(target, file.hash)
+  }
+  else {
+    if (oldFile) {
+      if (savedFile)
+        throw new Error('同步裁决期间正式路径出现了其他文件')
+      if (conflictFileFingerprint(oldFile) !== file.before)
+        throw new Error('同步裁决提交后目标附件发生改动，请先将新文件移到其他位置')
+      renameSync(target, backup)
+    }
+    if (file.hash)
+      renameSync(stage, target)
+  }
+  if (file.hash || oldFile || savedFile)
+    flushConflictDirectory(target)
+  if (file.key === null)
+    return
+  if (file.hash) {
+    const info = statConflictFile(target)
+    if (!info)
+      throw new Error('同步裁决后的正式文件缺失')
+    plan.baseline.files[file.key] = { hash: file.hash, size: info.size, mtimeMs: info.mtimeMs }
+  }
+  else {
+    delete plan.baseline.files[file.key]
+  }
+}
+
+/**
+ * @description 根据文库提交标记撤销暂存或补完裁决。
+ * @returns 已提交的裁决计划；没有已提交的裁决时返回 null。
+ * @remarks 调用方持有同步锁；提交后的文件切换与设备状态落库连续同步执行，避免与主进程请求交错。
+ */
+export function recoverConflictResolution(core: Core, shapes?: TableShape[]): ConflictResolutionPlan | null {
+  try {
+    const marker = readCommitMarker(core)
+    if (!hasConflictResolutionPlan(core)) {
+      if (marker)
+        throw new Error('已提交的文库裁决缺少设备侧恢复记录')
+      blockedLibraries.delete(core)
+      return null
+    }
+    const plan = readConflictResolutionPlan(core, shapes ?? getTableShapes(core))
+    if (marker && marker !== plan.id)
+      throw new Error('文库裁决提交标记与设备侧恢复记录不一致')
+    const committed = plan.finished || marker === plan.id
+    const paths = plan.files.map((file, index) => conflictFilePaths(core, plan.id, index, file))
+    if (committed && !plan.finished) {
+      blockedLibraries.add(core)
+      if (new Set(paths.map(entry => diskPathKey(entry.target))).size !== paths.length)
+        throw new Error('同步裁决恢复记录包含重复的目标文件')
+      plan.files.forEach((file, index) => applyConflictFile(plan, file, paths[index]))
+      writeDurableConflictState(core.localHandle, core.localHandle.raw.transaction(() => {
+        writeBaseline(core, plan.targetId, plan.baseline)
+        writeConflicts(core, plan.targetId, plan.conflicts)
+        const attachmentChanges = plan.files.filter(file => file.attachment)
+        if (attachmentChanges.length) {
+          const missing = readIntentionallyMissingAttachments(core)
+          for (const { key, hash } of attachmentChanges) {
+            if (key === null)
+              continue
+            if (hash)
+              missing.delete(key)
+            else
+              missing.add(key)
+          }
+          writeIntentionallyMissingAttachments(core, missing)
+        }
+        writeConflictResolutionPlan(core, { ...plan, finished: true })
+      }))
+    }
+    else if (!committed && paths.some(entry => statConflictFile(entry.backup))) {
+      throw new Error('同步裁决提交标记缺失，无法安全清理备份')
+    }
+    if (marker) {
+      writeDurableConflictState(core.handle, () => {
+        core.handle.raw.prepare('DELETE FROM sync_conflict_commit WHERE slot = 1 AND resolution_id = ?').run(plan.id)
+      })
+    }
+    blockedLibraries.delete(core)
+
+    try {
+      for (const { stage, partial, backup } of paths) {
+        rmSync(stage, { force: true })
+        rmSync(partial, { force: true })
+        if (committed)
+          rmSync(backup, { force: true })
+      }
+      clearConflictResolutionPlan(core)
+    }
+    catch (error) {
+      syncLog.warn('同步裁决暂存或备份清理等待重试', error)
+    }
+    return committed ? plan : null
+  }
+  catch (error) {
+    blockedLibraries.add(core)
+    syncLog.error('同步裁决恢复未完成', error)
+    throw new Error(`同步裁决尚待恢复：${errorMessage(error)}`, { cause: error })
+  }
+}
