@@ -87,6 +87,7 @@ interface ActiveDoc {
 }
 
 const NO_FORMULAS: FormulaItem[] = []
+const initializingAgentDocs = new Set<string>()
 
 /**
  * @description 从当前选区锚点向上找页容器 data-page（选区引文的页码定位；页面外为 null）。
@@ -1175,53 +1176,43 @@ export default function ReaderPdf() {
       || rightPanelTab !== 'agent'
       || agentUndocked
       || !client
+      || initializingAgentDocs.has(docKey)
     ) {
       return
     }
+    initializingAgentDocs.add(docKey)
     void (async () => {
-      const st = useAgentStore.getState()
-      if (!st.agentsLoaded)
-        await st.loadAgents()
-      const cur = useAgentStore.getState()
-      const active = cur.activeByDoc[docKey]
-      const conv = active ? cur.convs[active] : undefined
-      if (conv && (conv.opened || conv.connecting || conv.connectError))
-        return
-      if (active) {
-        await cur.selectSession(docKey, active, {
-          pagesProvider: collectPages,
-        })
-        return
-      }
-      // 会话清单拉取失败不得伪装成「无历史会话」（会走新建会话分支多建一条空会话行）：报错收场
-      const rows = await window.api.chatSessionList().catch((e) => {
-        toast.error(
-          `会话清单读取失败：${e instanceof Error
-            ? e.message
-            : String(e)}`,
+      try {
+        const st = useAgentStore.getState()
+        if (!st.agentsLoaded)
+          await st.loadAgents()
+        const cur = useAgentStore.getState()
+        const active = cur.activeByDoc[docKey]
+        const conv = active ? cur.convs[active] : undefined
+        if (conv && (conv.opened || conv.connecting || conv.connectError))
+          return
+        if (active) {
+          await cur.selectSession(docKey, active, { pagesProvider: collectPages })
+          return
+        }
+
+        const row = await window.api.chatSessionEnsure(
+          docInfo.paperId,
+          docInfo.fileName,
+          defaultAgentIdOf(cur) ?? undefined,
         )
-        return null
-      })
-      if (!rows)
-        return
-      const mine = rows.filter(
-        r => r.paperId === docInfo.paperId && r.fileName === docInfo.fileName,
-      )
-      if (mine.length) {
-        await cur.selectSession(docKey, mine[0].id, {
-          pagesProvider: collectPages,
-        })
-        return
+        const latest = useAgentStore.getState()
+        if (row && !latest.activeByDoc[docKey])
+          await latest.selectSession(docKey, row.id, { pagesProvider: collectPages })
       }
-      const agentId = defaultAgentIdOf(useAgentStore.getState())
-      if (agentId) {
-        await cur.createSession({
-          docKey,
-          agentId,
-          paperId: docInfo.paperId,
-          fileName: docInfo.fileName,
-          pagesProvider: collectPages,
-        })
+      catch (e) {
+        const message = e instanceof Error
+          ? e.message
+          : String(e)
+        toast.error(`会话初始化失败：${message}`)
+      }
+      finally {
+        initializingAgentDocs.delete(docKey)
       }
     })()
   }, [
@@ -1233,6 +1224,7 @@ export default function ReaderPdf() {
     docInfo.paperId,
     docInfo.fileName,
     client,
+    collectPages,
   ])
 
   const agentPanelRef = useRef<HTMLDivElement>(null)

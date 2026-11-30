@@ -387,6 +387,11 @@ const api = {
   /* 聊天会话（chats.sqlite 持久化；全局页与阅读窗面板共用；流式复用 agent-update 事件与 agent_prompt/agent_cancel） */
   chatSessionCreate: (agentId: string, paperId?: string, fileName?: string) =>
     invoke('chat_session_create', { agentId, paperId, fileName }),
+  /**
+   * @description 为阅读面板自动复用或创建文件会话。
+   */
+  chatSessionEnsure: (paperId: string, fileName: string, agentId?: string) =>
+    invoke('chat_session_ensure', { paperId, fileName, agentId }),
   chatSessionList: () => invoke('chat_session_list'),
   chatSessionRename: (id: string, title: string) => invoke('chat_session_rename', { id, title }),
   chatSessionSetAgent: (id: string, agentId: string) => invoke('chat_session_set_agent', { id, agentId }),

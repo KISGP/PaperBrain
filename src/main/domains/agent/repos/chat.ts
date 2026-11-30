@@ -2,7 +2,7 @@ import type { ChatMessage, ChatSession } from '@shared/types'
 import type { DbHandle } from '../../../infra/db/client'
 // 聊天持久化仓库：chat_sessions 会话 CRUD + chat_messages 整批替换式读写（独立 chats.sqlite）。
 // 消息落库只在 turn 终态发生（渲染层整包提交），无流式增量写路径。
-import { desc, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { newId, nowTs } from '../../../infra/db/client'
 import { parseLoose } from '../../../infra/db/mappers'
 import { chatMessages, chatSessions } from './chatsDb'
@@ -32,6 +32,34 @@ export function createChatSession(
   }
   handle.db.insert(chatSessions).values(row).run()
   return row
+}
+
+/**
+ * @description 复用文件最近活跃的会话，或按默认 agent 建立首条会话。
+ * @returns 无历史且默认 agent 缺省时返回 null。
+ * @remarks 查询与插入共用 IMMEDIATE 事务，并发初始化会复用同一条会话。
+ */
+export function ensurePaperChatSession(
+  handle: DbHandle,
+  cwd: string,
+  paperId: string,
+  fileName: string,
+  agentId?: string,
+): ChatSession | null {
+  return handle.raw.transaction(() => {
+    const existing = handle.db
+      .select()
+      .from(chatSessions)
+      .where(and(eq(chatSessions.paperId, paperId), eq(chatSessions.fileName, fileName)))
+      .orderBy(desc(chatSessions.updatedAt))
+      .limit(1)
+      .get()
+    if (existing)
+      return existing
+    return agentId
+      ? createChatSession(handle, agentId, cwd, paperId, fileName)
+      : null
+  }).immediate()
 }
 
 /**

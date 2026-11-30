@@ -29,6 +29,8 @@ Zotero 域统一注册 `zotero_default_directory`（查询标准本地目录）�
 
 PDF 翻译命令 `translate_attachment` 接收附件 id 和可选页码范围（如 `1-3,5`）；范围为空时翻译整册，未选页面在完整译文 PDF 中保持原样。
 
+阅读面板通过 `chat_session_ensure` 自动初始化会话，载荷为 `{ paperId, fileName, agentId? }`。主进程在同一事务中复用文件最近活跃的会话，或按默认 Agent 创建首条会话。无历史且缺少可用的默认 Agent 时返回 `null`。手动新建会话调用 `chat_session_create`。
+
 批注卡片排布由 `list_annotation_card_layouts` 按 PDF 附件读取。`save_annotation_card_layout` 原子提交一页的两栏 ID 顺序，请求携带读取时的排布用于并发检查，提交 `null` 时恢复自动排布。保存后通过 `annotation-card-layout-changed` 通知阅读窗重读，载荷为 `{ paperId, fileName }`；同步结束时阅读窗也重新读取批注和卡片排布。
 
 提取模型命令包含 `extract_models_status`、`extract_models_pick_directory`、`extract_model_download` 和 `extract_model_cancel_download`。下载和取消按 `layout` 或 `formula` 指定模型，`extract-model-download` 按组广播下载进度及结束状态。

@@ -233,6 +233,17 @@ export class AgentService {
   }
 
   /**
+   * @description 获取文件的最近会话，缺少历史时可按已启用的默认 agent 创建。
+   * @returns 无历史且默认 agent 缺省或停用时返回 null。
+   */
+  ensurePaperChatSession(paperId: string, fileName: string, agentId?: string): ChatSession | null {
+    const defaultAgentId = agentId && this.probe.isEnabled(agentId)
+      ? agentId
+      : undefined
+    return chatRepo.ensurePaperChatSession(this.chatsHandle, this.dataDir, paperId, fileName, defaultAgentId)
+  }
+
+  /**
    * @description 全部聊天会话（最近活跃在前；全局页/面板各自按 paperId 过滤）。
    */
   listChatSessions(): ChatSession[] {

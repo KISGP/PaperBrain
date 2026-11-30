@@ -43,6 +43,14 @@ export const commands: Record<string, Cmd> = {
         ? undefined
         : String(a.fileName),
     ),
+  chat_session_ensure: (d, a) => {
+    const { paperId, fileName, agentId } = a
+    if (typeof paperId !== 'string' || !paperId || typeof fileName !== 'string' || !fileName)
+      throw new Error('自动初始化会话需要论文 ID 和文件名')
+    if (agentId !== undefined && (typeof agentId !== 'string' || !agentId))
+      throw new Error('默认 agent ID 无效')
+    return d.agent.ensurePaperChatSession(paperId, fileName, agentId)
+  },
   chat_session_list: d => d.agent.listChatSessions(),
   chat_session_rename: (d, a) => d.agent.renameChatSession(String(a.id ?? ''), String(a.title ?? '')),
   chat_session_set_agent: (d, a) => d.agent.setChatAgent(String(a.id ?? ''), String(a.agentId ?? '')),

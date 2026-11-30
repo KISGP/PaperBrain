@@ -1012,6 +1012,11 @@ export interface Api extends ZoteroApi {
     fileName?: string,
   ) => Promise<ChatSession>
   /**
+   * @description 为阅读面板复用文件最近活跃的会话，缺少历史时按默认 agent 创建。
+   * @returns 无历史且缺少可用默认 agent 时返回 null。
+   */
+  chatSessionEnsure: (paperId: string, fileName: string, agentId?: string) => Promise<ChatSession | null>
+  /**
    * @description 全部聊天会话（updatedAt 降序 = 最近活跃在前）。
    */
   chatSessionList: () => Promise<ChatSession[]>
