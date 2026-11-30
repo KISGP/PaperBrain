@@ -6,7 +6,7 @@ import { applyRecordChanges } from './engine/apply'
 import { getFileAssets, prepareFileSync, removeUnreferencedLocalAssets } from './engine/files'
 import { ConcurrentPublishError, publishRecordChanges, publishRemoteManifest, transferFileChanges } from './engine/publish'
 import { reconcileRecords } from './engine/reconcile'
-import { readLocalRecords, recordContentsEqual, recordDisplayName } from './engine/records'
+import { recordContentsEqual, recordDisplayName } from './engine/records'
 import { cloneManifest } from './engine/remote'
 import { readSyncSnapshot } from './engine/snapshot'
 import { getPendingConflicts, writeBaseline, writeConflicts } from './engine/state'
@@ -129,15 +129,7 @@ async function runSyncAttempt(
     bytesUp: 0,
     bytesDown: 0,
   })
-  // 快照读取后用户可能已改库：落库前重读比对，避免用旧快照整行覆盖新编辑
-  const currentRecords = readLocalRecords(core, snapshot.shapes)
-  const currentById = new Map(currentRecords.map(record => [record.id, record]))
-  for (const [id, before] of recordPlan.localBefore) {
-    if (!recordContentsEqual(before, currentById.get(id) ?? null)) {
-      throw new Error('同步期间本地数据已变更，请稍后重试')
-    }
-  }
-  const pathChanges = await applyRecordChanges(core, snapshot, recordPlan)
+  const pathChanges = applyRecordChanges(core, snapshot, recordPlan)
   // 远端删除/级联删除后的附件文件同步清理，避免磁盘残留无引用内容
   await removeUnreferencedLocalAssets(core, recordPlan.localBefore, [
     ...recordPlan.mergedLocal.values(),

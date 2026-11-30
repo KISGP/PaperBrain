@@ -3,6 +3,7 @@ import type { Core } from '../../../infra/core'
 import type { SyncRecord } from '../../merge/merge'
 import type { FileAsset, FileCheckpoint, FileChoice, FileSyncPlan, LocalFileState, RemoteFileRef, SyncProgressUpdate } from './types'
 import { createHash, randomUUID } from 'node:crypto'
+import { mkdirSync, realpathSync, renameSync, statSync } from 'node:fs'
 import { open as openFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { createReadStream, mkdir, rename, rm, stat, writeFile } from 'fs-extra'
@@ -312,50 +313,52 @@ export async function inspectLocalFiles(
 }
 
 /**
- * @description 按文件资产标识将本机路径改名与远端合并后的记录路径对齐。
+ * @description 记录可回滚的文件移动或提交后可清理的旧路径。
+ */
+export interface AttachmentPathChange {
+  from: string
+  to: string
+  moved: boolean
+}
+
+/**
+ * @description 同步移动路径变化的文件，并记录待清理的旧路径。
  * @param core 当前文库数据库上下文。
  * @param before 同步前本机记录。
  * @param merged 同步后的目标记录。
- * @returns 已移动文件资产的标识集合。
+ * @param changes 按资产标识记录已移动文件及待清理路径，供调用方回滚或清理。
  */
-export async function reconcileAttachmentPaths(
+export function reconcileAttachmentPaths(
   core: Core,
   before: Map<string, SyncRecord>,
   merged: Map<string, SyncRecord>,
-): Promise<Set<string>> {
+  changes: Map<string, AttachmentPathChange>,
+): void {
   const oldAssets = new Map(getFileAssets(core, before).map(asset => [asset.key, asset]))
-  const newAssets = new Map(getFileAssets(core, merged).map(asset => [asset.key, asset]))
-  const moved = new Set<string>()
-  for (const [key, next] of newAssets) {
-    const previous = oldAssets.get(key)
+  const newAssets = getFileAssets(core, merged)
+  const retainedPaths = new Set(newAssets.map(asset => asset.path))
+  for (const next of newAssets) {
+    const previous = oldAssets.get(next.key)
     if (!previous || previous.path === next.path)
       continue
     try {
-      await stat(previous.path)
-      let nextExists = true
-      try {
-        await stat(next.path)
-      }
-      catch (error) {
-        if (!isMissingFile(error))
-          throw error
-        nextExists = false
-      }
-      if (nextExists) {
-        // 新路径文件已就位而旧路径不再被任何记录引用:删除,避免改名/替换同步累积孤儿
-        await rm(previous.path, { force: true })
+      if (!statSync(previous.path, { throwIfNoEntry: false }))
+        continue
+      if (statSync(next.path, { throwIfNoEntry: false })) {
+        if (!retainedPaths.has(previous.path) && realpathSync.native(previous.path) !== realpathSync.native(next.path)) {
+          changes.set(next.key, { from: previous.path, to: next.path, moved: false })
+        }
         continue
       }
-      await mkdir(dirname(next.path), { recursive: true })
-      await rename(previous.path, next.path)
-      moved.add(key)
+      mkdirSync(dirname(next.path), { recursive: true })
+      renameSync(previous.path, next.path)
+      changes.set(next.key, { from: previous.path, to: next.path, moved: true })
     }
     catch (error) {
       if (!isMissingFile(error))
         throw error
     }
   }
-  return moved
 }
 
 /**

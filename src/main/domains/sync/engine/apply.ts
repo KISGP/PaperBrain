@@ -1,7 +1,12 @@
 import type { Core } from '../../../infra/core'
+import type { AttachmentPathChange } from './files'
 import type { RecordMergePlan, SyncSnapshot } from './types'
+import { renameSync, rmSync } from 'node:fs'
+import log from 'electron-log/main'
 import { reconcileAttachmentPaths } from './files'
-import { applyLocalRecords } from './records'
+import { applyLocalRecords, readLocalRecords, recordContentsEqual } from './records'
+
+const syncLog = log.scope('sync')
 
 /**
  * @description 将记录合并结果应用到本地数据库，并对齐附件路径。
@@ -9,17 +14,53 @@ import { applyLocalRecords } from './records'
  * @param snapshot 本轮快照及已校验的表结构。
  * @param plan 记录合并阶段的输出。
  * @returns 因记录路径变化而移动的文件标识。
+ * @remarks 同步事务内复查快照并更新记录；提交失败时恢复已移动文件。
  */
-export async function applyRecordChanges(
+export function applyRecordChanges(
   core: Core,
   snapshot: SyncSnapshot,
   plan: RecordMergePlan,
-): Promise<Set<string>> {
-  const pathChanges = await reconcileAttachmentPaths(
-    core,
-    plan.localBefore,
-    plan.mergedLocal,
-  )
-  applyLocalRecords(core, snapshot.shapes, plan.localBefore, plan.mergedLocal)
-  return pathChanges
+): Set<string> {
+  const changes = new Map<string, AttachmentPathChange>()
+  try {
+    core.handle.raw.transaction(() => {
+      const currentRecords = readLocalRecords(core, snapshot.shapes)
+      if (
+        currentRecords.length !== plan.localBefore.size
+        || currentRecords.some(record => !recordContentsEqual(plan.localBefore.get(record.id) ?? null, record))
+      ) {
+        throw new Error('同步期间本地数据已变更，请稍后重试')
+      }
+      reconcileAttachmentPaths(core, plan.localBefore, plan.mergedLocal, changes)
+      applyLocalRecords(core, snapshot.shapes, plan.localBefore, plan.mergedLocal)
+    }).immediate()
+  }
+  catch (error) {
+    for (const [key, change] of [...changes].reverse()) {
+      if (!change.moved)
+        continue
+      try {
+        renameSync(change.to, change.from)
+      }
+      catch (rollbackError) {
+        syncLog.error(`同步附件路径回滚失败: asset=${key}`, rollbackError)
+      }
+    }
+    throw error
+  }
+
+  const moved = new Set<string>()
+  for (const [key, change] of changes) {
+    if (change.moved) {
+      moved.add(key)
+      continue
+    }
+    try {
+      rmSync(change.from, { force: true })
+    }
+    catch (error) {
+      syncLog.warn(`同步附件旧路径清理失败: asset=${key}`, error)
+    }
+  }
+  return moved
 }
