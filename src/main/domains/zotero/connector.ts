@@ -1,5 +1,5 @@
-import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { ZoteroConnectorBindFailure } from '@shared/zotero'
+import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { Core, Emitter } from '../../infra/core'
 import { randomUUID } from 'node:crypto'
 // Zotero Connector loopback HTTP 服务。
@@ -21,11 +21,13 @@ import {
   createWriteStream,
   existsSync,
   mkdirSync,
+  openSync,
   renameSync,
+  rmdirSync,
   rmSync,
   writeFileSync,
 } from 'fs-extra'
-import { resolveFolder } from '../../infra/paths'
+import { attachmentsRoot, resolveFolder } from '../../infra/paths'
 import * as attachments from '../attachments'
 import * as papers from '../papers'
 
@@ -1004,10 +1006,11 @@ export class ConnectorService {
   }
 
   /**
-   * @description 将无父文献的 Connector 文件保存为新论文附件。
+   * @description 接收完整的独立附件后，将它登记到新建或同名论文。
    * @param request HTTP 请求。
    * @param response HTTP 响应。
    * @param url Connector 请求 URL。
+   * @remarks 文件就位后提交数据库事务，提交失败时仅清理本次请求创建的文件与空目录。
    */
   private async saveStandaloneAttachment(
     request: IncomingMessage,
@@ -1036,44 +1039,15 @@ export class ConnectorService {
     const title
       = String(metadata.title ?? sourceName).slice(0, 500) || 'PDF 文献'
     const paperUrl = String(metadata.url ?? '').slice(0, 2048)
-    const added = papers.addPaper(this.core, { title, url: paperUrl })
-    const paperId
-      = added && typeof added === 'object' && 'paper' in added
-        ? String((added as { paper?: { id?: string } }).paper?.id ?? '')
-        : added && typeof added === 'object' && 'paperId' in added
-          ? String((added as { paperId?: string }).paperId ?? '')
-          : ''
-    if (!paperId)
-      throw new Error(`无法保存独立附件：${title}`)
-    const item: SavedItem = {
-      paperId,
-      title,
-      url: paperUrl,
-      snapshot: false,
-      itemType: 'journalArticle',
-      attachments: [],
-    }
-    const standaloneId = `standalone-${randomUUID()}`
-    const sessionExisted = this.sessions.has(sessionId)
-    const session = this.sessions.get(sessionId) ?? {
-      items: new Map<string, SavedItem>(),
-      createdAt: Date.now(),
-      done: false,
-    }
-    session.items.set(standaloneId, item)
-    this.sessions.set(sessionId, session)
-    logger.info(
-      `题录导入成功: paper=${paperId} session=${JSON.stringify(sessionId)} title=${JSON.stringify(title)} attachments=1`,
-    )
     const startedAt = Date.now()
     const total = Number(request.headers['content-length'] ?? 0) || 0
     logger.info(
-      `附件上传开始: paper=${paperId} session=${JSON.stringify(sessionId)} title=${JSON.stringify(title)} file=${JSON.stringify(name)} total=${total || '?'}B`,
+      `附件上传开始: session=${JSON.stringify(sessionId)} title=${JSON.stringify(title)} file=${JSON.stringify(name)} total=${total || '?'}B`,
     )
-    const folder = resolveFolder(this.core, paperId)
-    let target = ''
-    let temp = ''
-    let targetCreated = false
+    const root = attachmentsRoot(this.core.dataDir)
+    const temp = join(root, `.zotero-upload-${randomUUID()}.tmp`)
+    let uncommittedFile: string | undefined
+    let createdFolder: string | undefined
     let bytes = 0
     const limit = new Transform({
       transform(chunk: Buffer, _encoding, callback) {
@@ -1086,62 +1060,88 @@ export class ConnectorService {
         )
       },
     })
+    let paperId: string
     try {
-      mkdirSync(folder, { recursive: true })
-      target = uniqueTarget(folder, name)
-      temp = join(folder, `.${basename(target)}-${randomUUID()}.tmp`)
-      await pipeline(request, limit, createWriteStream(temp, { flags: 'wx' }))
-      renameSync(temp, target)
-      targetCreated = true
-      const fileName = basename(target)
-      attachments.insertAttachment(
-        this.core.handle,
-        paperId,
-        extname(target).slice(1).toLowerCase(),
-        fileName,
-      )
-      session.done = [
-        ...session.items.values(),
-      ].every(saved =>
-        saved.attachments.every(attachment => attachment.done),
-      )
-      this.onPaperChanged(paperId)
-      this.emit('server-changed', null)
-      logger.info(
-        `附件上传成功: paper=${paperId} session=${JSON.stringify(sessionId)} title=${JSON.stringify(title)} file=${JSON.stringify(name)} received=${bytes}/${total || '?'}B elapsed=${((Date.now() - startedAt) / 1000).toFixed(1)}s`,
-      )
-      this.reply(response, 201, { canRecognize: false })
+      mkdirSync(root, { recursive: true })
+      const fd = openSync(temp, 'wx')
+      uncommittedFile = temp
+      await pipeline(request, limit, createWriteStream(temp, { fd }))
+      paperId = this.core.handle.db.transaction(() => {
+        const added = papers.addPaper(this.core, { title, url: paperUrl })
+        const id = 'paper' in added
+          ? String((added.paper as { id?: string } | undefined)?.id ?? '')
+          : String(added.paperId ?? '')
+        if (!id)
+          throw new Error(`无法保存独立附件：${title}`)
+
+        const folder = resolveFolder(this.core, id)
+        createdFolder = mkdirSync(folder, { recursive: true })
+        const target = uniqueTarget(folder, name)
+        renameSync(temp, target)
+        uncommittedFile = target
+        attachments.insertAttachment(
+          this.core.handle,
+          id,
+          extname(target).slice(1).toLowerCase(),
+          basename(target),
+        )
+        return id
+      })
     }
     catch (error) {
-      if (temp)
-        rmSync(temp, { force: true })
-      if (targetCreated && target)
-        rmSync(target, { force: true })
-      // 上传失败撤销本次会话产物:删除刚建的空论文并回收会话条目,不留 UI 不可见的空行与永不完成的会话
       try {
-        papers.deletePaper(this.core, paperId)
+        if (uncommittedFile)
+          rmSync(uncommittedFile, { force: true })
+        if (createdFolder)
+          rmdirSync(createdFolder)
       }
       catch (cleanupError) {
         logger.error(
-          `独立附件清理失败: paper=${paperId}: ${String((cleanupError as Error)?.message ?? cleanupError)}`,
+          `独立附件清理失败: session=${JSON.stringify(sessionId)} file=${JSON.stringify(uncommittedFile)}: ${String((cleanupError as Error)?.message ?? cleanupError)}`,
         )
-      }
-      if (sessionExisted) {
-        session.items.delete(standaloneId)
-        session.done = [
-          ...session.items.values(),
-        ].every(saved =>
-          saved.attachments.every(attachment => attachment.done),
-        )
-      }
-      else {
-        this.sessions.delete(sessionId)
       }
       logger.error(
-        `附件上传失败: paper=${paperId} session=${JSON.stringify(sessionId)} title=${JSON.stringify(title)} file=${JSON.stringify(name)} received=${bytes}/${total || '?'}B elapsed=${((Date.now() - startedAt) / 1000).toFixed(1)}s: ${String((error as Error)?.message ?? error)}`,
+        `附件上传失败: session=${JSON.stringify(sessionId)} title=${JSON.stringify(title)} file=${JSON.stringify(name)} received=${bytes}/${total || '?'}B elapsed=${((Date.now() - startedAt) / 1000).toFixed(1)}s: ${String((error as Error)?.message ?? error)}`,
       )
       throw error
     }
+
+    const session = this.sessions.get(sessionId) ?? {
+      items: new Map<string, SavedItem>(),
+      createdAt: Date.now(),
+      done: false,
+    }
+    session.items.set(`standalone-${randomUUID()}`, {
+      paperId,
+      title,
+      url: paperUrl,
+      snapshot: false,
+      itemType: 'journalArticle',
+      attachments: [],
+    })
+    session.done = [
+      ...session.items.values(),
+    ].every(saved =>
+      saved.attachments.every(attachment => attachment.done),
+    )
+    this.sessions.set(sessionId, session)
+
+    try {
+      this.onPaperChanged(paperId)
+    }
+    catch (error) {
+      logger.error(`独立附件刷新失败: paper=${paperId}: ${String((error as Error)?.message ?? error)}`)
+    }
+    try {
+      this.emit('server-changed', null)
+    }
+    catch (error) {
+      logger.error(`文库变更通知失败: paper=${paperId}: ${String((error as Error)?.message ?? error)}`)
+    }
+    logger.info(
+      `附件上传成功: paper=${paperId} session=${JSON.stringify(sessionId)} title=${JSON.stringify(title)} file=${JSON.stringify(name)} received=${bytes}/${total || '?'}B elapsed=${((Date.now() - startedAt) / 1000).toFixed(1)}s`,
+    )
+    this.reply(response, 201, { canRecognize: false })
   }
 
   /**
