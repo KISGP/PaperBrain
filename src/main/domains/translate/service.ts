@@ -4,6 +4,9 @@ import type {
   TranslateDetectResult,
   TranslatePageData,
   TranslatePageRange,
+  TranslateProgress,
+  TranslateRun,
+  TranslateStage,
 } from '@shared/types'
 import type { Core, Emitter } from '../../infra/core'
 import type { DbHandle } from '../../infra/db/client'
@@ -21,8 +24,8 @@ import log from 'electron-log/main'
 // translate 域编排：论文行右键触发 → 检测（提取引擎 translateDetect，秒级 CPU）→
 // 跳过规则/并段 → 术语（DB 复用或挖掘）→ 翻译（缓存优先；页间并发跑，全局并发闸跨论文限流，
 // 标题链为静态原文快照故各页零顺序依赖）→ 占位还原 → 等线即时子集回填 → 译文 PDF 挂附件。
-// 取消 = AbortController + 弃等检测桥；429 限流自动退避重试，其余失败整页保原文交用户重翻（缓存续翻）。
 import { readFileSync, writeFileSync } from 'fs-extra'
+import { isStorageFrozen } from '../../infra/freeze'
 import { attachmentPath, resolveFolder } from '../../infra/paths'
 import * as attachmentsRepo from '../attachments'
 import {
@@ -56,29 +59,24 @@ export interface TranslateDeps {
   getSettings: () => Record<string, unknown>
 }
 
-interface RunningJob {
-  paperId: string
-  attachmentId: string
-  fileName: string
+/**
+ * @description 单次 PDF 翻译的运行状态。
+ */
+interface RunningJob extends TranslateRun {
   zhName: string
   engine: TranslateEngine
   commercial: TranslateCommercialCfgs
   abort: AbortController
+  completion: Promise<void>
 }
-
-export type TranslateStage = 'detect' | 'terms' | 'translate' | 'fill'
 
 /**
- * @description 编排进度事件载荷（Rail 进度区消费；键 = 附件 id，同一论文多 PDF 互不干扰）。
+ * @description 翻译编排的终态事件及补充信息。
  */
-export interface TranslateProgress {
-  paperId: string
-  attachmentId: string
-  fileName: string
-  stage: TranslateStage
-  current: number
-  total: number
-}
+type TranslateOutcome
+  = | { event: 'translate-done', failedPages: number }
+    | { event: 'translate-cancelled' }
+    | { event: 'translate-failed', error: string }
 
 /**
  * @description 编排级 LLM 单请求超时（毫秒）。
@@ -356,10 +354,16 @@ export class TranslateService {
    * @description 按附件启动 PDF 翻译，可选限制为指定页码范围。
    * @param attachmentId PDF 附件 id。
    * @param pageRange 英文逗号分隔的单页或闭区间，如 1-3,5；空白表示整册。
+   * @returns 本次翻译的任务 id。
    * @remarks 页码从 1 起算且仅接受半角阿拉伯数字组成的正整数；区间含首尾，起始页不得大于结束页。
    *   空格可出现在分隔符两侧；范围会自动排序并合并重复、重叠或相邻项，PDF 页数上限由检测 worker 校验。
    */
-  start(attachmentId: string, pageRange?: string): void {
+  start(attachmentId: string, pageRange?: string): string {
+    if (isStorageFrozen())
+      throw new Error('存储位置迁移中，暂时无法开始翻译')
+    const extractor = this.extractor
+    if (!extractor)
+      throw new Error('提取引擎未就绪')
     if (this.running.has(attachmentId))
       throw new Error('该附件正在翻译中')
     const selectedRanges = parsePageRanges(pageRange)
@@ -406,6 +410,7 @@ export class TranslateService {
     if (!rowId)
       throw new Error('该附件已有翻译任务进行中')
     const job: RunningJob = {
+      runId: rowId,
       paperId,
       attachmentId,
       fileName,
@@ -413,45 +418,60 @@ export class TranslateService {
       engine,
       commercial,
       abort: new AbortController(),
+      completion: Promise.resolve()
+        .then(() => this.orchestrate(job, extractor, cfg, pdfPath, refreshGlossary, cacheCutoffMs))
+        .catch((error: unknown) => {
+          trLog.error(`翻译终态广播失败 ${rowId}：`, error)
+        }),
     }
     this.running.set(attachmentId, job)
-    this.emitProgress(job, 'detect', 0, 0)
-    void this.orchestrate(job, cfg, pdfPath, rowId, refreshGlossary, cacheCutoffMs).catch((err: unknown) => {
-      const message = err instanceof Error
-        ? err.message
-        : String(err)
-      if (job.abort.signal.aborted) {
-        trLog.info(`translate cancelled ${paperId} :: ${attachmentId}`)
-        this.deps.emit('translate-cancelled', { paperId, attachmentId, fileName: job.zhName })
-      }
-      else {
-        trLog.error(`translate FAILED ${paperId} :: ${message}`)
-        this.deps.emit('translate-failed', {
-          paperId,
-          attachmentId,
-          fileName: job.zhName,
-          error: message,
-        })
-      }
-    })
+    return job.runId
   }
 
   /**
-   * @description 取消：中止编排；检测任务数秒内自然终结，回值桥弃等即可。
+   * @description 删除附件或论文前同步中止关联翻译的写入路径。
    */
   cancel(attachmentId: string): void {
     const job = this.running.get(attachmentId)
-    if (!job)
-      return
-    job.abort.abort()
+    if (job)
+      this.abortJob(job)
   }
 
   /**
-   * @description 取消全部进行中的翻译编排（存储迁移冻结前调用）：已落库的缓存/术语保留，重开可续翻。
-   * @remarks abort 后编排的写路径（cacheSet/落附件）随信号中止，不再产生新写入。
+   * @description 取消指定翻译，并等待其释放任务占用。
+   * @returns 任务 id 与当前运行匹配时返回 true。
    */
-  cancelAll(): void {
-    for (const job of this.running.values()) job.abort.abort()
+  async cancelRun(attachmentId: string, runId: string): Promise<boolean> {
+    const job = this.running.get(attachmentId)
+    if (job?.runId !== runId)
+      return false
+    this.abortJob(job)
+    await job.completion
+    return true
+  }
+
+  /**
+   * @description 先撤销持久化检测任务，再中止编排和检测等待。
+   */
+  private abortJob(job: RunningJob): void {
+    if (job.abort.signal.aborted)
+      return
+    this.extractor?.cancelTask(job.runId)
+    job.abort.abort()
+    this.resolveDetect(job.runId, { pages: null, cancelled: true })
+  }
+
+  /**
+   * @description 取消全部进行中的翻译并等待退出写入路径，已落库的缓存和术语可供续翻。
+   */
+  async cancelAll(): Promise<void> {
+    const results = await Promise.allSettled(Array.from(
+      this.running.values(),
+      job => this.cancelRun(job.attachmentId, job.runId),
+    ))
+    const failed = results.find(result => result.status === 'rejected')
+    if (failed)
+      throw failed.reason
   }
 
   /**
@@ -464,34 +484,40 @@ export class TranslateService {
   /**
    * @description 编排主流程（后台异步）：检测 → 规则 → 术语 → 翻译 → 回填落附件。
    * @param job 运行中的翻译任务。
+   * @param extractor 版面检测任务的提取引擎。
    * @param cfg 翻译端点配置（仅 LLM 类引擎消费）。
    * @param pdfPath 源 PDF 路径。
-   * @param detectRowId 版面检测任务行 id。
    * @param refreshGlossary 当前范围或最近一次部分翻译要求补充术语。
    * @param cacheCutoffMs 缓存过期截止时间；null 表示不判过期。
    */
   private async orchestrate(
     job: RunningJob,
+    extractor: ExtractorService,
     cfg: TranslateLlmConfig,
     pdfPath: string,
-    detectRowId: string,
     refreshGlossary: boolean,
     cacheCutoffMs: number | null,
   ): Promise<void> {
     const { core, emit } = this.deps
-    const extractor = this.extractor
-    if (!extractor)
-      throw new Error('提取引擎未就绪')
+    const { runId, paperId, attachmentId, fileName } = job
     const signal = job.abort.signal
+    let outcome: TranslateOutcome
     try {
-      // 1. 检测（提取引擎槽位，秒级；桥弃等 = 取消）
+      signal.throwIfAborted()
       const wait = new Promise<TranslateDetectResult>((resolve) => {
-        this.detectWaiters.set(detectRowId, resolve)
+        this.detectWaiters.set(job.runId, resolve)
       })
+      emit('translate-started', {
+        runId,
+        paperId,
+        attachmentId,
+        fileName,
+      } satisfies TranslateRun)
       extractor.notify()
       const detected = await wait
-      if (signal.aborted)
-        return
+      if (detected.cancelled)
+        job.abort.abort()
+      signal.throwIfAborted()
       if (!detected.pages || !detected.pages.length) {
         throw new Error(detected.error || '版面检测失败')
       }
@@ -519,6 +545,7 @@ export class TranslateService {
           await this.llmSlots.acquire(signal)
           let mined: Array<{ src: string, tgt: string }>
           try {
+            signal.throwIfAborted()
             mined = await buildGlossary(
               job.engine === 'index-translate'
                 ? INDEX_CFG
@@ -530,6 +557,7 @@ export class TranslateService {
           finally {
             this.llmSlots.release()
           }
+          signal.throwIfAborted()
           const merged = new Map<string, { src: string, tgt: string }>()
           for (const entry of glossary) {
             const key = entry.src.toLowerCase().replace(/\s+/g, ' ').trim()
@@ -583,6 +611,7 @@ export class TranslateService {
       // 4b. 页任务：缓存命中直接结算；miss 打包一页一批请求，经全局并发闸限流后发出
       let failedPages = 0
       const runPage = async (pi: number): Promise<void> => {
+        signal.throwIfAborted()
         const pageBlocks = pages[pi].blocks
           .filter(b => !b.skip && !b.merged)
           .sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1)
@@ -610,6 +639,7 @@ export class TranslateService {
         await this.llmSlots.acquire(signal)
         let out: string[] | null
         try {
+          signal.throwIfAborted()
           out = await translateByEngine(job.engine, cfg, items, glossaryMd, job.commercial, combined(signal))
         }
         catch (error) {
@@ -626,6 +656,7 @@ export class TranslateService {
         finally {
           this.llmSlots.release()
         }
+        signal.throwIfAborted()
         if (!out) {
           failedPages++
           trLog.error(`page ${pi + 1} 翻译失败（整页保原文）`)
@@ -642,11 +673,12 @@ export class TranslateService {
         done += misses.length
         this.emitProgress(job, 'translate', done, total)
       }
-      await Promise.all(pages.map((_, pi) => runPage(pi)))
-
-      // 取消即止：回填/写盘/落附件都是写路径，信号中止后不得再产生新写入
-      if (signal.aborted)
-        return
+      // 各页都退出写入路径并归还并发额度后才能发出终态。
+      const settledPages = await Promise.allSettled(pages.map((_, pi) => runPage(pi)))
+      signal.throwIfAborted()
+      const failedPage = settledPages.find(result => result.status === 'rejected')
+      if (failedPage)
+        throw failedPage.reason
 
       // 5. 回填（等线即时子集）+ 落附件（同名覆盖，行已存在则复用）
       this.emitProgress(job, 'fill', 0, 0)
@@ -656,26 +688,48 @@ export class TranslateService {
           for (const ch of b.zh) usedChars.add(ch)
         }
       }
-      const bytes = await buildTranslatedPdf(readFileSync(pdfPath), pages, usedChars)
-      if (signal.aborted)
-        return
+      const bytes = await buildTranslatedPdf(readFileSync(pdfPath), pages, usedChars, signal)
+      signal.throwIfAborted()
       writeFileSync(join(resolveFolder(core, job.paperId), job.zhName), bytes)
       const existing = attachmentsRepo.getAttachmentByItem(core.handle, job.paperId, job.zhName)
       if (!existing)
         attachmentsRepo.insertAttachment(core.handle, job.paperId, 'pdf', job.zhName)
       trLog.info(`translate done ${job.paperId} :: ${job.zhName}`)
-      emit('translate-done', {
-        paperId: job.paperId,
-        attachmentId: job.attachmentId,
-        fileName: job.zhName,
-        // 页级失败随完成事件透出（整页保原文是既定降级，但调用方须能感知失败数）
-        failedPages,
-      })
+      outcome = { event: 'translate-done', failedPages }
+    }
+    catch (error) {
+      if (this.detectWaiters.has(job.runId)) {
+        try {
+          extractor.cancelTask(job.runId)
+        }
+        catch (cleanupError) {
+          trLog.error(`版面检测清理失败 ${job.runId}：`, cleanupError)
+        }
+      }
+      if (signal.aborted) {
+        trLog.info(`translate cancelled ${job.paperId} :: ${job.attachmentId}`)
+        outcome = { event: 'translate-cancelled' }
+      }
+      else {
+        const message = error instanceof Error
+          ? error.message
+          : String(error)
+        trLog.error(`translate FAILED ${job.paperId} :: ${message}`)
+        outcome = { event: 'translate-failed', error: message }
+      }
     }
     finally {
-      this.detectWaiters.delete(detectRowId)
+      this.detectWaiters.delete(job.runId)
       this.running.delete(job.attachmentId)
     }
+    const { event, ...details } = outcome
+    emit(event, {
+      runId,
+      paperId,
+      attachmentId,
+      fileName: job.zhName,
+      ...details,
+    } satisfies TranslateRun)
   }
 
   /**
@@ -683,6 +737,7 @@ export class TranslateService {
    */
   private emitProgress(job: RunningJob, stage: TranslateStage, current: number, total: number): void {
     this.deps.emit('translate-progress', {
+      runId: job.runId,
       paperId: job.paperId,
       attachmentId: job.attachmentId,
       fileName: job.fileName,

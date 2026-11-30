@@ -34,6 +34,15 @@ const MAX_CONCURRENCY = 4
 const IDLE_DESTROY_MS = 10 * 60_000
 
 /**
+ * @description 合并页请求中可独立取消的等待者。
+ */
+interface PageWaiter {
+  resolve: (boxes: LayoutBox[]) => void
+  reject: (error: Error) => void
+  release?: () => void
+}
+
+/**
  * @description 页级检测请求（排队与运行共用；waiters 为 in-flight 合并的全部等待者）。
  */
 interface PageRequest {
@@ -43,13 +52,11 @@ interface PageRequest {
   modelPath: string
   page: number
   attachmentId: string | null
-  /** 发起业务任务的行 id（取消定位用） */
-  taskId: string
   priority: number
   /** 全局单调序号（同优先级保持插入序） */
   seq: number
   attempts: number
-  waiters: Array<{ resolve: (boxes: LayoutBox[]) => void, reject: (e: Error) => void }>
+  waiters: Set<PageWaiter>
   timer: NodeJS.Timeout | null
 }
 
@@ -92,17 +99,23 @@ export class DetectPool {
 
   /**
    * @description 请求单页检测框：同键请求合并复用；缓存命中直接返回，缺页入队等检测。
-   * @param args 页定位、缓存归属与发起任务持有的模型权重路径。
+   * @param args 页定位与检测模型。
+   * @param args.pdfPath PDF 路径。
+   * @param args.page 从一开始的页码。
+   * @param args.attachmentId 版面缓存归属，无附件时为 null。
+   * @param args.modelPath 本次派发持有的模型权重路径。
    * @param priority 业务任务优先级（传导进检测池排队）。
-   * @param taskId 发起业务任务的行 id。
+   * @param signal 本次等待的取消信号，同页其他等待者可继续复用检测。
    */
   request(
     args: { pdfPath: string, page: number, attachmentId: string | null, modelPath: string | null },
     priority: number,
-    taskId: string,
+    signal?: AbortSignal,
   ): Promise<LayoutBox[]> {
     if (this.disposed)
       return Promise.reject(new Error('页面检测池已关闭'))
+    if (signal?.aborted)
+      return Promise.reject(new Error('页面检测已取消'))
     if (args.attachmentId) {
       const cached = layoutCache.get(this.localHandle, args.attachmentId, LAYOUT_MODEL.id, args.page)
       if (cached)
@@ -112,27 +125,21 @@ export class DetectPool {
       return Promise.reject(missingModelsError(['layout']))
     const key = `${args.pdfPath}\u001F${args.modelPath}\u001F${args.page}`
     const existing = this.pending.get(key)
-    if (existing) {
-      return new Promise<LayoutBox[]>((resolve, reject) => {
-        existing.waiters.push({ resolve, reject })
-      })
-    }
+    if (existing)
+      return this.waitForPage(existing, signal)
     const req: PageRequest = {
       key,
       pdfPath: args.pdfPath,
       modelPath: args.modelPath,
       page: args.page,
       attachmentId: args.attachmentId,
-      taskId,
       priority,
       seq: ++this.seq,
       attempts: 0,
-      waiters: [],
+      waiters: new Set(),
       timer: null,
     }
-    const promise = new Promise<LayoutBox[]>((resolve, reject) => {
-      req.waiters.push({ resolve, reject })
-    })
+    const promise = this.waitForPage(req, signal)
     this.pending.set(key, req)
     this.queue.push(req)
     this.dispatch()
@@ -140,19 +147,41 @@ export class DetectPool {
   }
 
   /**
-   * @description 取消业务任务的排队页请求（运行中的让它跑完——结果写缓存仍有效）。
+   * @description 登记页结果等待者，最后一个等待者取消时回收页请求。
    */
-  cancelForTask(taskId: string): void {
-    for (let i = this.queue.length - 1; i >= 0; i--) {
-      if (this.queue[i].taskId !== taskId)
-        continue
-      const req = this.queue[i]
-      this.pending.delete(req.key)
-      this.queue.splice(i, 1)
-      // 结算等待者（空结果）：任务已取消，悬挂的 promise 链只滞留闭包；引擎侧 settled 守卫保证空结果不会被误用
-      for (const w of req.waiters) w.resolve([])
-      req.waiters = []
-    }
+  private waitForPage(req: PageRequest, signal?: AbortSignal): Promise<LayoutBox[]> {
+    return new Promise((resolve, reject) => {
+      const waiter: PageWaiter = { resolve, reject }
+      req.waiters.add(waiter)
+      if (signal) {
+        const onAbort = (): void => {
+          req.waiters.delete(waiter)
+          reject(new Error('页面检测已取消'))
+          if (!req.waiters.size)
+            this.cancelPage(req)
+        }
+        signal.addEventListener('abort', onAbort, { once: true })
+        waiter.release = () => signal.removeEventListener('abort', onAbort)
+      }
+    })
+  }
+
+  /**
+   * @description 回收已无等待者的页请求，禁止迟到的结果再次结算。
+   */
+  private cancelPage(req: PageRequest): void {
+    this.pending.delete(req.key)
+    if (req.timer)
+      clearTimeout(req.timer)
+    req.timer = null
+    const queued = this.queue.indexOf(req)
+    if (queued >= 0)
+      this.queue.splice(queued, 1)
+    const slot = this.slots.find(slot => slot.req === req)
+    if (slot)
+      this.destroySlot(slot)
+    this.scheduleIdleSweep()
+    this.dispatch()
   }
 
   /**
@@ -247,8 +276,7 @@ export class DetectPool {
   private launch(req: PageRequest): void {
     const slot = this.acquireSlot()
     if (!slot) {
-      this.requeue(req)
-      this.dispatch()
+      this.queue.push(req)
       return
     }
     req.attempts++
@@ -288,6 +316,8 @@ export class DetectPool {
    *  （未达上限重新入队）或 reject 全部等待者。
    */
   private finish(req: PageRequest, boxes: LayoutBox[] | null, error?: string): void {
+    if (this.pending.get(req.key) !== req)
+      return
     if (req.timer) {
       clearTimeout(req.timer)
       req.timer = null
@@ -302,6 +332,12 @@ export class DetectPool {
         this.destroySlot(slot)
       }
     }
+    if (!boxes && req.attempts < PAGE_MAX_ATTEMPTS) {
+      poolLog.warn(`页面检测失败将重试 ${req.pdfPath}#${req.page}: ${error}`)
+      this.queue.push(req)
+      this.dispatch()
+      return
+    }
     this.pending.delete(req.key)
     if (boxes) {
       if (req.attachmentId) {
@@ -314,35 +350,17 @@ export class DetectPool {
             : String(e)}`)
         }
       }
-      for (const w of req.waiters) w.resolve(boxes)
     }
-    else if (req.attempts < PAGE_MAX_ATTEMPTS) {
-      poolLog.warn(`页面检测失败将重试 ${req.pdfPath}#${req.page}: ${error}`)
-      this.requeue(req)
-      this.dispatch()
-      return
+    for (const waiter of req.waiters) {
+      waiter.release?.()
+      if (boxes)
+        waiter.resolve(boxes)
+      else
+        waiter.reject(new Error(error ?? '页面检测失败'))
     }
-    else {
-      for (const w of req.waiters) w.reject(new Error(error ?? '页面检测失败'))
-    }
+    req.waiters.clear()
     this.scheduleIdleSweep()
     this.dispatch()
-  }
-
-  /**
-   * @description 请求重回队列（重试保留原 seq 保持插入序）。
-   * @remarks 同键已有在队请求（取消后旧请求超时重试撞上新请求）时，把旧等待者并入新请求并
-   * 丢弃旧请求——覆盖 pending 登记会让同页出现两个并发检测请求。
-   */
-  private requeue(req: PageRequest): void {
-    const cur = this.pending.get(req.key)
-    if (cur && cur !== req) {
-      cur.waiters.push(...req.waiters)
-      req.waiters = []
-      return
-    }
-    this.pending.set(req.key, req)
-    this.queue.push(req)
   }
 
   /**
@@ -390,10 +408,8 @@ export class DetectPool {
     slot.inferenceDevice = this.inferenceDevice
     slot.gpuDeviceId = this.gpuDeviceId
     child.on('message', (msg: Record<string, unknown>) => {
-      const req = [
-        ...this.pending.values(),
-      ].find(r => r.seq === Number(msg.reqId))
-      if (!req)
+      const req = slot.req
+      if (slot.proc !== child || !req || req.seq !== Number(msg.reqId))
         return
       if (msg.type === 'warning') {
         poolLog.warn(`GPU 推理初始化失败 ${req.pdfPath}#${req.page}，回退 CPU: ${String(msg.message ?? '')}`)
@@ -469,7 +485,11 @@ export class DetectPool {
     for (const req of this.pending.values()) {
       if (req.timer)
         clearTimeout(req.timer)
-      for (const w of req.waiters) w.reject(new Error('应用退出，页面检测中止'))
+      for (const waiter of req.waiters) {
+        waiter.release?.()
+        waiter.reject(new Error('应用退出，页面检测中止'))
+      }
+      req.waiters.clear()
     }
     this.pending.clear()
     this.queue = []

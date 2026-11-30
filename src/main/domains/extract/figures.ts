@@ -205,7 +205,7 @@ export function createRunner(
           : {}),
       }
     },
-    boxFor(row, page, models) {
+    boxFor(row, page, models, signal) {
       return detectPool.request(
         {
           pdfPath: row.pdfPath,
@@ -214,7 +214,7 @@ export function createRunner(
           modelPath: layoutModelFile(models.layout),
         },
         row.priority,
-        row.id,
+        signal,
       )
     },
     onStart(row) {
@@ -312,14 +312,16 @@ export function createRunner(
       }
     },
     settled(row, result) {
-      // 终态即取消该任务仍在排队的页请求（运行中的页让其实际完成——写入的缓存仍有效）
-      detectPool.cancelForTask(row.id)
       if (row.kind === 'pageLayout') {
-        onAbstract(row.id, result as PageLayoutResult)
+        onAbstract(row.id, 'abstract' in result
+          ? result
+          : { abstract: null })
         return
       }
       if (row.kind === 'translateDetect' || row.kind === 'outline') {
-        onTranslateDetect(row.id, result as TranslateDetectResult)
+        onTranslateDetect(row.id, 'pages' in result
+          ? result
+          : { pages: null, cancelled: true, error: '任务已取消' })
         return
       }
       if (row.kind === 'formulas') {

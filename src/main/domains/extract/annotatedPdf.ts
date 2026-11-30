@@ -207,7 +207,7 @@ function runWorker(
             page,
             attachmentId,
             modelPath,
-          }, 50, `annotate:${attachmentId}`))
+          }, 50))
           .then((boxes) => {
             if (result === undefined)
               send({ type: 'boxes', page, boxes })

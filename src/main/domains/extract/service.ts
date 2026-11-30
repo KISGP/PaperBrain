@@ -147,6 +147,7 @@ interface Running {
   requeueOnCancel: boolean
   cancelTimer: NodeJS.Timeout | null
   timer: NodeJS.Timeout | null
+  pageAbort: AbortController
   settled: boolean
 }
 
@@ -174,7 +175,7 @@ export interface RowRunner {
   onStart?: (row: ExtractTaskRow) => void
   onEvent?: (row: ExtractTaskRow, ev: ExtractEvent) => void
   /** 业务任务的页框供给：缓存命中直回，缺页经检测池推理（页级重试耗尽后 reject → 任务失败） */
-  boxFor: (row: ExtractTaskRow, page: number, models: ExtractModelPaths) => Promise<LayoutBox[]>
+  boxFor: (row: ExtractTaskRow, page: number, models: ExtractModelPaths, signal: AbortSignal) => Promise<LayoutBox[]>
   settled: (row: ExtractTaskRow, result: ExtractResult | PageLayoutResult | TranslateDetectResult) => void
 }
 
@@ -187,17 +188,6 @@ function errorValue(p: Running, message: string): ExtractResult | PageLayoutResu
   if (KIND_INFO[p.kind].isDetect)
     return { pages: null, error: message }
   return { type: 'error', message }
-}
-
-/**
- * @description 回值按任务种类归一：取消语义（cancel/退出）。
- */
-function cancelledValue(p: Running): ExtractResult | PageLayoutResult | TranslateDetectResult {
-  if (p.kind === 'pageLayout')
-    return { abstract: null }
-  if (KIND_INFO[p.kind].isDetect)
-    return { pages: null }
-  return { type: 'cancelled' }
 }
 
 export class ExtractorService {
@@ -334,10 +324,20 @@ export class ExtractorService {
         this.onTaskCancelled?.(row.id)
       }
     }
-    for (const p of runningRows) {
-      if (p.entry)
-        this.destroySlot(p.entry)
-      this.settle(p, cancelledValue(p))
+    for (const p of runningRows) this.settle(p, { type: 'cancelled' })
+  }
+
+  /**
+   * @description 按行终止单个提取任务并兑现回值，终态行保持原状态。
+   */
+  cancelTask(rowId: string): void {
+    const running = this.runningByRow(rowId)
+    if (running) {
+      this.settle(running, { type: 'cancelled' })
+    }
+    else if (tasksRepo.cancelTask(this.localHandle, rowId)) {
+      this.onTaskCancelled?.(rowId)
+      this.dispatch()
     }
   }
 
@@ -354,11 +354,7 @@ export class ExtractorService {
       if (!runningIds.has(id))
         this.onTaskCancelled?.(id)
     }
-    for (const p of runningRows) {
-      if (p.entry)
-        this.destroySlot(p.entry)
-      this.settle(p, cancelledValue(p))
-    }
+    for (const p of runningRows) this.settle(p, { type: 'cancelled' })
   }
 
   /**
@@ -528,6 +524,7 @@ export class ExtractorService {
     if (opts.priority !== undefined)
       tasksRepo.setPriority(this.localHandle, p.rowId, opts.priority)
     p.cancelling = true
+    p.pageAbort.abort()
     p.cancelThenClaim = opts.nextClaimId ?? null
     p.requeueOnCancel = opts.requeue
     const proc = p.entry?.proc
@@ -562,6 +559,7 @@ export class ExtractorService {
     }
     if (p.taskId)
       this.running.delete(p.taskId)
+    p.pageAbort.abort()
     if (p.entry)
       p.entry.pending = null
     p.taskId = 0
@@ -609,6 +607,7 @@ export class ExtractorService {
       requeueOnCancel: false,
       cancelTimer: null,
       timer: null,
+      pageAbort: new AbortController(),
       settled: false,
     }
     slot.pending = p
@@ -709,16 +708,16 @@ export class ExtractorService {
         return
       }
       if (msg.type === 'needBoxes') {
+        const signal = p.pageAbort.signal
         const page = Number(msg.page)
-        // 页框供给：缓存命中直回，缺页经检测池；同步抛错（缓存查询失败等）与异步 reject
-        // 一并进 promise 链转任务失败，不在消息回调冒 uncaughtException。回框时任务可能
-        // 已终态——迟到回框的 taskId 已不在运行表，worker 端等待表也已清理，不会错投
+        // 页框等待绑定到本次派发。抢占回队后，迟到的回框不能投给再次认领的任务。
         void Promise.resolve()
-          .then(() => p.settled
-            ? undefined
-            : this.runner.boxFor(p.row, page, p.models))
+          .then(() => {
+            signal.throwIfAborted()
+            return this.runner.boxFor(p.row, page, p.models, signal)
+          })
           .then((boxes) => {
-            if (!p.settled) {
+            if (!signal.aborted) {
               child.postMessage({
                 type: 'boxes',
                 taskId: p.taskId,
@@ -728,7 +727,7 @@ export class ExtractorService {
             }
           })
           .catch((e: unknown) => {
-            if (!p.settled) {
+            if (!signal.aborted) {
               child.postMessage({
                 type: 'boxesError',
                 taskId: p.taskId,
@@ -826,6 +825,9 @@ export class ExtractorService {
   private settle(p: Running, result: ExtractResult | PageLayoutResult | TranslateDetectResult): void {
     if (p.settled)
       return
+    const cancelled = 'type' in result && result.type === 'cancelled'
+    if (cancelled)
+      tasksRepo.cancelTask(this.localHandle, p.rowId)
     p.settled = true
     if (p.timer) {
       clearTimeout(p.timer)
@@ -836,10 +838,13 @@ export class ExtractorService {
       p.cancelTimer = null
     }
     this.running.delete(p.taskId)
+    this.preempts.delete(p.rowId)
+    p.pageAbort.abort()
     if (p.entry) {
       p.entry.pending = null
       if (
-        p.entry.inferenceDevice !== this.inferenceDevice
+        cancelled
+        || p.entry.inferenceDevice !== this.inferenceDevice
         || p.entry.gpuDeviceId !== this.gpuDeviceId
       ) {
         this.destroySlot(p.entry)
@@ -852,9 +857,6 @@ export class ExtractorService {
     else if ('type' in result && result.type === 'error') {
       tasksRepo.settleTask(this.localHandle, p.rowId, 'failed', { lastError: result.message })
     }
-    else if ('type' in result && result.type === 'cancelled') {
-      tasksRepo.cancelTask(this.localHandle, p.rowId)
-    }
     else if ('pages' in result) {
       // translateDetect 终态：带 error = 跑失败（记真因）；无 error 的 pages null 由编排层整篇报错
       const r = result
@@ -862,9 +864,9 @@ export class ExtractorService {
         tasksRepo.settleTask(this.localHandle, p.rowId, 'failed', { lastError: r.error })
       else tasksRepo.settleTask(this.localHandle, p.rowId, 'done', {})
     }
-    else {
+    else if ('abstract' in result) {
       // pageLayout 终态：未检出摘要属正常结果（done+lastError 标记）；带 error = 跑失败（记真因）
-      const r = result as PageLayoutResult
+      const r = result
       if (r.error) {
         tasksRepo.settleTask(this.localHandle, p.rowId, 'failed', { lastError: r.error })
       }
@@ -906,6 +908,8 @@ export class ExtractorService {
    * @description 协作取消完成：清计时器、释放槽位、回 pending（原 seq 不变，天然不反抢）、优先派发等待行。
    */
   private finishCancel(p: Running): void {
+    if (p.settled)
+      return
     if (p.cancelTimer) {
       clearTimeout(p.cancelTimer)
       p.cancelTimer = null
@@ -1019,7 +1023,7 @@ export class ExtractorService {
     for (const p of running) {
       try {
         tasksRepo.cancelTask(this.localHandle, p.rowId)
-        this.runner.settled(p.row, cancelledValue(p))
+        this.runner.settled(p.row, { type: 'cancelled' })
       }
       catch (e) {
         engLog.error(`退出清算失败 ${p.label}: ${e instanceof Error

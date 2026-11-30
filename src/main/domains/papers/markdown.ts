@@ -122,7 +122,7 @@ export async function exportPdfToMarkdown(
       attachmentId,
       page,
       modelPath,
-    }, 50, `markdown:${attachmentId}`))
+    }, 50))
   const markdown = buildMarkdown(pages, paper, attachmentId, figureRows, referenceRows)
   const fileName = writeMarkdownAttachment(core, paperId, folder, attachment.file_name, markdown)
   exportLog.info(`导出完成 paper=${paperId} attachment=${attachmentId} file=${fileName}`)

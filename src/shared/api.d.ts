@@ -411,17 +411,18 @@ export interface Api extends ZoteroApi {
    * @description 触发该 PDF 附件的英译中回填；可用页码范围限制翻译页面，译文 PDF 自动挂同一论文，同名覆盖。
    * @param attachmentId PDF 附件 id。
    * @param pageRange 英文逗号分隔的单页或闭区间，如 1-3,5；空白表示整册。
+   * @returns 用于关联事件和取消请求的本次任务 id。
    * @remarks 页码从 1 起算且仅接受半角阿拉伯数字组成的正整数；区间含首尾，起始页不得大于结束页。
    *   空格可出现在分隔符两侧；PDF 页数上限由检测阶段校验。
    */
   translateAttachment: (
     attachmentId: string,
     pageRange?: string,
-  ) => Promise<{ ok: boolean }>
+  ) => Promise<{ ok: boolean, runId: string }>
   /**
-   * @description 取消进行中的翻译（按附件 id；编排中止，检测任务数秒内自然终结）。
+   * @description 取消指定翻译并等待任务收尾，任务已结束或不匹配时返回 ok 为 false。
    */
-  cancelTranslation: (attachmentId: string) => Promise<{ ok: boolean }>
+  cancelTranslation: (attachmentId: string, runId: string) => Promise<{ ok: boolean }>
   /**
    * @description 连接测试：一次最小 chat 请求（真实 token 消耗个位数）；cfg 传待测端点的当前编辑值（模型管理页逐档调用）。
    */

@@ -1208,6 +1208,8 @@ export async function deleteAttachment(
   const before = repo.getAttachmentByItem(deps.core.handle, id, name) as { isMain?: boolean } | null
   const wasMain = before?.isMain === true
   const attachmentId = deps.hooks.cancelForFile(id, name)
+  if (attachmentId)
+    deps.trans.cancel(attachmentId)
   const result = await deleteFileEntry(deps.core, id, name, permanent)
   const ok = !result || !('error' in result)
   if (ok && attachmentId) {

@@ -89,6 +89,8 @@ interface ProgressRow {
     | 'zotero-import'
   /** 任务取消键：PDF = paperId，翻译 = attachmentId，Tectonic = 固定任务键。 */
   cancelKey: string
+  // 可取消的翻译实例。
+  translateRunId?: string
   /** 行点击的跳转目标 */
   paperId: string | null
   name: string
@@ -330,6 +332,9 @@ function buildRows(
     rows.push({
       kind: 'translate',
       cancelKey: attachmentId,
+      translateRunId: t.status === 'running'
+        ? t.runId
+        : undefined,
       paperId: t.paperId,
       name: t.name,
       failed,
@@ -436,7 +441,7 @@ function TaskRow({
     'zotero-import': BookOpen,
   }[row.kind]
   const cancellable = row.kind === 'download'
-    || row.kind === 'translate'
+    || row.translateRunId !== undefined
     || row.kind === 'latex-engine'
     || row.kind === 'extract-model'
   const barCls = failed
@@ -456,8 +461,8 @@ function TaskRow({
     if (row.kind === 'download') {
       cancelDownload(row.cancelKey)
     }
-    else if (row.kind === 'translate') {
-      cancelTranslate(row.cancelKey)
+    else if (row.translateRunId) {
+      void cancelTranslate(row.cancelKey, row.translateRunId)
     }
     else if (row.kind === 'latex-engine') {
       cancelLatexEngine()
@@ -485,10 +490,11 @@ function TaskRow({
           {row.name}
         </span>
         <span
-          className={
-            `flex-none tabular-nums text-xs group-hover/row:invisible ${
-              failed ? 'text-danger-text' : 'text-faint'}`
-          }
+          className={cn(
+            'flex-none tabular-nums text-xs',
+            failed ? 'text-danger-text' : 'text-faint',
+            !failed && cancellable && 'group-hover/row:invisible',
+          )}
         >
           {row.text}
         </span>

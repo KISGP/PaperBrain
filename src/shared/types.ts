@@ -800,6 +800,44 @@ export interface TranslatePageData {
 }
 
 /**
- * @description translateDetect 任务回值（pages 为 null = 检测失败，编排层整篇报错；error 为失败真因，成功时不存在）。
+ * @description 翻译和大纲的版面检测终态。
  */
-export interface TranslateDetectResult { pages: TranslatePageData[] | null, error?: string }
+export interface TranslateDetectResult {
+  /** 成功时的页面数据。 */
+  pages: TranslatePageData[] | null
+  /** 检测未完成时的原因。 */
+  error?: string
+  /** 任务由调用方撤销。 */
+  cancelled?: true
+}
+
+/**
+ * @description 附件翻译的编排阶段。
+ */
+export type TranslateStage = 'detect' | 'terms' | 'translate' | 'fill'
+
+/**
+ * @description 翻译事件的任务身份。
+ */
+export interface TranslateRun {
+  /** 本次翻译的版面检测任务行 id。 */
+  runId: string
+  /** 原始 PDF 的附件 id。 */
+  attachmentId: string
+  /** 附件所在论文 id。 */
+  paperId: string
+  /** 进度为源文件名，终态为译文文件名。 */
+  fileName: string
+}
+
+/**
+ * @description 翻译管线的阶段进度。
+ */
+export interface TranslateProgress extends TranslateRun {
+  /** 编排阶段。 */
+  stage: TranslateStage
+  /** 已处理数。 */
+  current: number
+  /** 总数，未确定时为零。 */
+  total: number
+}

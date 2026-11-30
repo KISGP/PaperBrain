@@ -35,7 +35,7 @@ import TranslateRangeDialog from './TranslateRangeDialog'
 /**
  * @description 待选择翻译页码的 PDF 附件。
  */
-interface TranslatePrompt { paperId: string, attachmentId: string, fileName: string }
+interface TranslatePrompt { attachmentId: string, fileName: string }
 
 /**
  * @description 消费检索页的论文跳转请求：选中已生效，这里负责滚动定位到该行
@@ -215,8 +215,8 @@ export default function PaperList({
     commitRename,
   } = useAttachments(activatePaper, allowMultipleExpanded)
   const openTranslatePrompt = useCallback(
-    (paperId: string, attachmentId: string, fileName: string) => {
-      setTranslatePrompt({ paperId, attachmentId, fileName })
+    (_paperId: string, attachmentId: string, fileName: string) => {
+      setTranslatePrompt({ attachmentId, fileName })
     },
     [],
   )
@@ -727,9 +727,7 @@ export default function PaperList({
               onCancel={() => setTranslatePrompt(null)}
               onConfirm={(pageRange) => {
                 translateFile(
-                  translatePrompt.paperId,
                   translatePrompt.attachmentId,
-                  translatePrompt.fileName,
                   pageRange,
                 )
                 setTranslatePrompt(null)

@@ -1,5 +1,6 @@
 import type { TranslateBlockData, TranslatePageData } from '@shared/types'
 import type { PDFFont, PDFPage } from 'pdf-lib'
+import { setImmediate } from 'node:timers/promises'
 import fontkit from '@pdf-lib/fontkit'
 // 译文回填（pdf-lib + 即时子集等线）：逐视觉行字带遮盖 + 块内重排（BabelDOC typesetting
 // 参数移植：行距/缩放步长/扩框冲突重试/标点悬挂/开括号行尾禁则/中英混排空隙/首行缩进/
@@ -311,6 +312,7 @@ function fillBlock(
  * @param srcBytes 原 PDF 字节。
  * @param pages 检测块数据（block.zh 已含还原后的译文）。
  * @param usedChars 回填实际绘制的全部字符（子集依据，缺字符会渲染为 .notdef）。
+ * @param signal 中止译文回填的信号。
  * @returns 译文 PDF 字节。
  * @remarks 没有可回填字符时直接返回原 PDF 字节。
  */
@@ -318,13 +320,16 @@ export async function buildTranslatedPdf(
   srcBytes: Uint8Array,
   pages: TranslatePageData[],
   usedChars: Set<string>,
+  signal: AbortSignal,
 ): Promise<Uint8Array> {
+  signal.throwIfAborted()
   if (usedChars.size === 0)
     return srcBytes
   const { default: subsetFont } = await import('subset-font')
   const doc = await PDFDocument.load(srcBytes, { ignoreEncryption: true })
   doc.registerFontkit(fontkit)
   const outPages = doc.getPages()
+  signal.throwIfAborted()
   let font: PDFFont
   try {
     const fontBytes = readFileSync(FONT_PATH)
@@ -339,6 +344,8 @@ export async function buildTranslatedPdf(
   }
   const measureCache = new Map<string, number>()
   for (let pi = 0; pi < pages.length; pi++) {
+    // 页间让出主进程以接收取消请求。
+    await setImmediate(undefined, { signal })
     const pg = pages[pi]
     const siblings: Box[] = pg.blocks.map(b => ({
       x1: b.x1,

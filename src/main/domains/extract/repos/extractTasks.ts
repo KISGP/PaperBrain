@@ -235,17 +235,18 @@ export function settleTask(
 }
 
 /**
- * @description 取消：置 cancelled（attempts/finishedAt 记录现场）。
+ * @description 将活跃任务置为 cancelled，返回是否发生状态变更。
  */
-export function cancelTask(handle: DbHandle, id: string): void {
-  handle.db
+export function cancelTask(handle: DbHandle, id: string): boolean {
+  const result = handle.db
     .update(extractTasks)
     .set({
       state: 'cancelled',
       finishedAt: nowTs(),
     })
-    .where(eq(extractTasks.id, id))
+    .where(and(eq(extractTasks.id, id), inArray(extractTasks.state, [...ACTIVE])))
     .run()
+  return result.changes > 0
 }
 
 /**

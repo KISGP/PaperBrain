@@ -315,11 +315,10 @@ export async function migrateStorage(
   busy = true
   cancelRequested = false
   try {
-    // 冻结顺序：先取消不经 IPC 的在途后台写链并置冻结门（阻新批次），再关承载
-    // （触发自动保存），停引擎写入，最后 checkpoint
-    deps.trans.cancelAll()
-    cancelAllDownloads()
+    // 冻结后等待在途翻译退出写入路径，再关标签触发保存、停提取与检索并执行 checkpoint。
     setStorageFrozen(true)
+    cancelAllDownloads()
+    await deps.trans.cancelAll()
     const closedDocs = await closeAllTabs()
     if (!closedDocs)
       throw new Error('已取消存储位置迁移')

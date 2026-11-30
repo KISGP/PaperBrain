@@ -290,7 +290,7 @@ function prepareBackend(
       abstractWaiters.delete(rowId)
       abstract({ abstract: null, error: '任务已取消' })
     }
-    trans.resolveDetect(rowId, { pages: null, error: '任务已取消' })
+    trans.resolveDetect(rowId, { pages: null, cancelled: true, error: '任务已取消' })
     const outline = outlineWaiters.get(rowId)
     if (outline) {
       outlineWaiters.delete(rowId)

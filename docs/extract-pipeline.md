@@ -31,13 +31,13 @@ Add 页摘要 = insertTask(kind=pageLayout, priority=50) + Promise 桥接 rowId�
 
 - 优先级：自动补扫 0；**手动图表/公式提取、摘要检测、翻译检测与大纲提取同为 50（同等重要，先后覆盖）**。
 - 抢占：槽全忙且存在等待任务时，**更晚到达的等待任务**可抢占**优先级 ≤ 自己、启动较早的**运行中任务（同级可互抢；方向守卫 `waiter.seq > victim.startedSeq`，单调到达序号判先后、绝不解析时间戳，防止被抢任务回队后反抢形成乒乓）→ victim 行回 pending（createdAt 保持原值重排）→ 等待行 `claimById` 优先派发；任务不丢。
-- 取消（删除附件/论文、重新提取取代）：排队行置 cancelled；运行中直接销毁槽位并按 cancelled 结算。抢占另走协作取消路径（worker 页边界检查，超时强制杀进程）。
+- 取消（删除附件或论文、重新提取、撤销翻译）：排队行置 cancelled，运行中终止工作进程并释放槽位。翻译按检测任务行 id 撤销。抢占走协作取消路径，超时强制终止进程，再将任务行放回队列。
 - 抢占统计：次数 + 被抢任务已运行时长合计（会话级），`extract_stats` 命令查询 + `extract-stats` 事件实时推，设置页展示。
 
 ## 进程池与恢复
 
 - 槽位 = UtilityProcess，懒 fork，上限 = 设置项 `extractConcurrency`（1–4，config_save 即时生效）；`onnxInferenceDevice` 选择 ONNX 模型使用 CPU 或本机 GPU，`onnxGpuDeviceId` 选择 DirectML 适配器；GPU 会话关闭内存模式并使用顺序执行，会话初始化失败时记警告并回退 CPU；设备切换后空闲工作进程立即回收，运行任务完成后回收旧设备进程。
-- 版面检测独立进程池（`detectPool.ts` → `pipeline/detectWorker.ts`）：只跑 PP-DocLayoutV3 整页推理，并发 = `detectConcurrency`（1–4）。文档按需读盘，检测结果按页缓存。页级超时销毁槽进程后重试或失败。
+- 版面检测独立进程池（`detectPool.ts` → `pipeline/detectWorker.ts`）：只跑 PP-DocLayoutV3 整页推理，并发由 `detectConcurrency`（1–4）控制。文档按需读盘，检测结果按页缓存。同页请求共用推理，各自等待结果。最后一个等待者取消时移除排队请求，或终止运行中的推理并释放槽位。仍有等待者时，页级超时销毁槽进程后重试或失败。
 - 检测标注 PDF 导出全局串行。独立工作进程逐页请求检测框并以矢量图层写入源页，PDFium 按需读盘并增量写入暂存文件。主进程发布成品后登记附件。
 - GPU 池全部槽位空闲后立即关闭工作进程以释放显存；CPU 池全部槽位空闲持续 10 分钟后关闭工作进程。下次任务会冷启动并加载模型。
 - 启动时，`extractor.recoverQueue()` 在后端装配期间把中断的 running 行恢复为 pending。主进程发布后端后，`figures.repair` 为缺任务行的 PDF 附件补 done 或 pending，随后提取引擎开始派发。运行中工作进程异常退出时，该行按 failed 结算。

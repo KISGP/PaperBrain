@@ -1,4 +1,4 @@
-import type { TranslateStage } from '../store/index'
+import type { TranslateProgress, TranslateRun } from '@shared/types'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import toast from 'react-hot-toast'
@@ -20,27 +20,17 @@ export function useTranslateEvents(): void {
     }
     try {
       unlistens.push(
-        listen<{
-          paperId: string
-          attachmentId: string
-          fileName: string
-          stage: TranslateStage
-          current: number
-          total: number
-        }>('translate-progress', (e) => {
-          const p = e.payload
-          const st = useTranslations.getState()
-          if (!st.tasks[p.attachmentId])
-            st.start(p.attachmentId, p.paperId, p.fileName)
-          st.progress(p.attachmentId, p.stage, p.current, p.total)
-        }),
+        listen<TranslateRun>('translate-started', e => useTranslations.getState().start(e.payload)),
       )
       unlistens.push(
-        listen<{ paperId: string, attachmentId: string, failedPages?: number }>(
+        listen<TranslateProgress>('translate-progress', e => useTranslations.getState().progress(e.payload)),
+      )
+      unlistens.push(
+        listen<TranslateRun & { failedPages: number }>(
           'translate-done',
           (e) => {
             const p = e.payload
-            useTranslations.getState().done(p.attachmentId)
+            useTranslations.getState().clear(p.attachmentId, p.runId)
             invalidateAttachments(p.paperId)
             if (p.failedPages)
               toast(`${p.failedPages} 页翻译失败，对应页保留原文`, { icon: '⚠️' })
@@ -52,14 +42,15 @@ export function useTranslateEvents(): void {
         ),
       )
       unlistens.push(
-        listen<{ paperId: string, attachmentId: string, error?: string }>('translate-failed', (e) => {
+        listen<TranslateRun & { error: string }>('translate-failed', (e) => {
           const p = e.payload
-          useTranslations.getState().fail(p.attachmentId, p.error || '翻译失败')
+          useTranslations.getState().fail(p.attachmentId, p.runId, p.error)
         }),
       )
       unlistens.push(
-        listen<{ attachmentId: string }>('translate-cancelled', (e) => {
-          useTranslations.getState().clear(e.payload.attachmentId)
+        listen<TranslateRun>('translate-cancelled', (e) => {
+          const { attachmentId, runId } = e.payload
+          useTranslations.getState().clear(attachmentId, runId)
         }),
       )
     }

@@ -1,12 +1,15 @@
-// 前端内存态的翻译任务表：attachmentId → 翻译中/失败。事件源 translate-progress /
-// translate-done / translate-failed / translate-cancelled（useTranslateEvents 订阅转喂）；Rail 进度区消费。
+import type { TranslateProgress, TranslateRun, TranslateStage } from '@shared/types'
+import toast from 'react-hot-toast'
 import { create } from 'zustand'
+import { logger } from '@/lib/logger'
 
-export type TranslateStage = 'detect' | 'terms' | 'translate' | 'fill'
-
+/**
+ * @description Rail 展示的单次翻译状态。
+ */
 export interface TranslateTask {
+  runId: string
   paperId: string
-  status: 'running' | 'error'
+  status: 'running' | 'cancelling' | 'error'
   name: string
   stage: TranslateStage
   current: number
@@ -15,11 +18,13 @@ export interface TranslateTask {
 }
 
 /**
- * @description 翻译任务当前阶段的展示文案（失败态优先）。
+ * @description 翻译任务当前状态或阶段的展示文案。
  */
 export function stageLabel(t: TranslateTask): string {
   if (t.status === 'error')
     return '失败'
+  if (t.status === 'cancelling')
+    return '取消中'
   switch (t.stage) {
     case 'detect':
       return '检测中'
@@ -34,41 +39,42 @@ export function stageLabel(t: TranslateTask): string {
   }
 }
 
+/**
+ * @description 由主进程事件驱动的附件翻译状态。
+ */
 interface TranslationsState {
   tasks: Record<string, TranslateTask>
-  start: (attachmentId: string, paperId: string, name: string) => void
-  progress: (attachmentId: string, stage: TranslateStage, current: number, total: number) => void
-  fail: (attachmentId: string, error?: string) => void
-  cancelled: (attachmentId: string) => void
-  done: (attachmentId: string) => void
-  /** 乐观摘行 + invoke 主进程取消（主进程完成后 cancelled 事件 clear 为 no-op） */
-  cancel: (attachmentId: string) => void
-  clear: (attachmentId: string) => void
+  start: (run: TranslateRun) => void
+  progress: (progress: TranslateProgress) => void
+  fail: (attachmentId: string, runId: string, error: string) => void
+  cancel: (attachmentId: string, runId: string) => Promise<void>
+  clear: (attachmentId: string, runId: string) => void
 }
 
 /**
  * @description 翻译任务进度状态（按附件聚合的进行中任务与阶段进度）。
  */
-export const useTranslations = create<TranslationsState>(set => ({
+export const useTranslations = create<TranslationsState>((set, get) => ({
   tasks: {},
-  start: (attachmentId, paperId, name) =>
+  start: ({ attachmentId, runId, paperId, fileName }) =>
     set(s => ({
       tasks: {
         ...s.tasks,
         [attachmentId]: {
+          runId,
           paperId,
           status: 'running',
-          name,
+          name: fileName,
           stage: 'detect',
           current: 0,
           total: 0,
         },
       },
     })),
-  progress: (attachmentId, stage, current, total) =>
+  progress: ({ attachmentId, runId, stage, current, total }) =>
     set((s) => {
       const t = s.tasks[attachmentId]
-      if (!t || t.status !== 'running')
+      if (t?.runId !== runId || t.status !== 'running')
         return s
       return {
         tasks: {
@@ -77,10 +83,10 @@ export const useTranslations = create<TranslationsState>(set => ({
         },
       }
     }),
-  fail: (attachmentId, error) =>
+  fail: (attachmentId, runId, error) =>
     set((s) => {
       const t = s.tasks[attachmentId]
-      if (!t)
+      if (t?.runId !== runId)
         return s
       return {
         tasks: {
@@ -89,37 +95,40 @@ export const useTranslations = create<TranslationsState>(set => ({
         },
       }
     }),
-  cancelled: (attachmentId) => {
-    set((s) => {
-      if (!s.tasks[attachmentId])
-        return s
-      const next = { ...s.tasks }
-      delete next[attachmentId]
-      return { tasks: next }
-    })
+  cancel: async (attachmentId, runId) => {
+    const task = get().tasks[attachmentId]
+    if (task?.runId !== runId || task.status !== 'running')
+      return
+    set(s => ({
+      tasks: {
+        ...s.tasks,
+        [attachmentId]: { ...task, status: 'cancelling' },
+      },
+    }))
+    try {
+      await window.api.cancelTranslation(attachmentId, runId)
+      get().clear(attachmentId, runId)
+    }
+    catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : String(error)
+      logger().error('取消翻译失败', message)
+      const current = get().tasks[attachmentId]
+      if (current?.runId === runId && current.status === 'cancelling') {
+        set(s => ({
+          tasks: {
+            ...s.tasks,
+            [attachmentId]: { ...current, status: 'running' },
+          },
+        }))
+        toast.error(message)
+      }
+    }
   },
-  done: (attachmentId) => {
+  clear: (attachmentId, runId) => {
     set((s) => {
-      if (!s.tasks[attachmentId])
-        return s
-      const next = { ...s.tasks }
-      delete next[attachmentId]
-      return { tasks: next }
-    })
-  },
-  cancel: (attachmentId) => {
-    void window.api.cancelTranslation(attachmentId)
-    set((s) => {
-      if (!s.tasks[attachmentId])
-        return s
-      const next = { ...s.tasks }
-      delete next[attachmentId]
-      return { tasks: next }
-    })
-  },
-  clear: (attachmentId) => {
-    set((s) => {
-      if (!s.tasks[attachmentId])
+      if (s.tasks[attachmentId]?.runId !== runId)
         return s
       const next = { ...s.tasks }
       delete next[attachmentId]

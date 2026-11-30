@@ -5,7 +5,6 @@ import type { DetectPool } from './detectPool'
 import type { ExtractorService, ExtractResult } from './service'
 // 公式提取业务：按附件 PDF 提取展示与行内公式 LaTeX。
 import { existsSync } from 'fs-extra'
-import { newId } from '../../infra/db/client'
 import { attachmentPath } from '../../infra/paths'
 import { installedModels, layoutModelFile, requireModels } from './modelAssets'
 import { groupFormulaRegions } from './pipeline/grouping'
@@ -217,7 +216,6 @@ export async function extractAt(
       modelPath: layoutModelFile(models.layout),
     },
     50,
-    `formula-at:${newId()}`,
   )
   const x = click.x * pageWidth
   const y = click.y * pageHeight

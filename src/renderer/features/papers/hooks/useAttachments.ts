@@ -7,7 +7,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
-import { useTranslations } from '@/features/translate/store/index'
 import { onDragDropEvent } from '@/lib/ipc'
 import { saveSetting } from '@/lib/settings'
 import { startArxivPdfDownload } from '@/store/arxivDownload'
@@ -424,14 +423,12 @@ export default function useAttachments(
     }
   }, [rowAt, handleDrop])
 
-  /** 翻译页码范围确认后，乐观登记进度任务并触发后端编排；失败摘行并 toast */
+  /** 翻译页码范围确认后提交后台任务。 */
   const translateFile = useCallback(
-    (paperId: string, attachmentId: string, fileName: string, pageRange?: string) => {
-      useTranslations.getState().start(attachmentId, paperId, fileName)
+    (attachmentId: string, pageRange?: string) => {
       window.api
         .translateAttachment(attachmentId, pageRange)
         .catch((e) => {
-          useTranslations.getState().clear(attachmentId)
           toast.error(String((e as Error)?.message || e))
         })
     },

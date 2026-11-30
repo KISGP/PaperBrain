@@ -34,14 +34,18 @@ export const commands: Record<string, Cmd> = {
     if (pageRange !== undefined && typeof pageRange !== 'string') {
       throw new Error('页码范围格式无效')
     }
-    d.trans.start(String(a.attachmentId), pageRange)
-    return { ok: true }
+    const runId = d.trans.start(String(a.attachmentId), pageRange)
+    return { ok: true, runId }
   },
 
-  /* 取消进行中的翻译（按附件 id；编排中止，检测任务数秒内自然终结） */
-  cancel_translation: (d, a) => {
-    d.trans.cancel(String(a.attachmentId))
-    return { ok: true }
+  /**
+   * @description 取消指定翻译并等待任务收尾。
+   */
+  cancel_translation: async (d, a) => {
+    const { runId } = a
+    if (typeof runId !== 'string' || !runId)
+      throw new Error('翻译任务 id 无效')
+    return { ok: await d.trans.cancelRun(String(a.attachmentId), runId) }
   },
 
   /* 连接测试：一次最小 chat 请求（真实 token 消耗个位数）；失败带人话错误 */

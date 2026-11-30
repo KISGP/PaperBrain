@@ -544,7 +544,11 @@ const api = {
         ? {}
         : { pageRange }),
     }),
-  cancelTranslation: (attachmentId: string) => invoke('cancel_translation', { attachmentId }),
+  /**
+   * @description 取消指定翻译并等待任务收尾。
+   */
+  cancelTranslation: (attachmentId: string, runId: string) =>
+    invoke('cancel_translation', { attachmentId, runId }),
   translateTest: (cfg: { baseUrl?: string, key?: string, model?: string }) => invoke('translate_test', cfg ?? {}),
   translateEngineTest: (engine: string, config: unknown) => invoke('translate_engine_test', { engine, config }),
   translateSelection: (text: string) => invoke('translate_selection', { text }),
