@@ -9,11 +9,13 @@ import { isUiMotionReduced } from '@/lib/motion'
  * @param ref 面板元素。
  * @param open 是否展开。
  * @param widthRef 展开宽度 ref（拖宽后动画取现值）。
+ * @param onClosed 收起动画完成时调用，动画被打断时不调用。
  */
 export function usePanelCollapse(
   ref: RefObject<HTMLElement | null>,
   open: boolean,
   widthRef: RefObject<number>,
+  onClosed?: () => void,
 ): void {
   useLayoutEffect(() => {
     const el = ref.current
@@ -25,7 +27,7 @@ export function usePanelCollapse(
     const el = ref.current
     if (!el)
       return
-    gsap.to(el, {
+    const tween = gsap.to(el, {
       width: open ? widthRef.current : 0,
       opacity: open ? 1 : 0,
       duration: isUiMotionReduced()
@@ -33,8 +35,12 @@ export function usePanelCollapse(
         : 0.22,
       ease: 'power2.out',
       overwrite: true,
+      onComplete: open ? undefined : onClosed,
     })
-  }, [open, ref, widthRef])
+    return () => {
+      tween.kill()
+    }
+  }, [open, ref, widthRef, onClosed])
 }
 
 /**

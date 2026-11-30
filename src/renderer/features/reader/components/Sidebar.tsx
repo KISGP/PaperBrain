@@ -23,6 +23,8 @@ const SLIDE_DUR = 0.22
 function Sidebar({
   tab,
   onTab,
+  sidebarShown,
+  mountThumbnails,
   client,
   paperId,
   pageSizes,
@@ -46,6 +48,8 @@ function Sidebar({
 }: {
   tab: SidebarTab
   onTab: (t: SidebarTab) => void
+  sidebarShown: boolean
+  mountThumbnails: boolean
   /** PDF 文档 Worker 客户端（缩略图渲染） */
   client: PdfDocClient
   paperId: string
@@ -94,8 +98,10 @@ function Sidebar({
 
   useLayoutEffect(() => {
     const leaving = anim.leaving
-    if (!leaving)
+    if (!leaving) {
+      gsap.set(curRef.current, { xPercent: 0 })
       return
+    }
     const cur = curRef.current
     const leave = leaveRef.current
     const settle = () =>
@@ -111,16 +117,19 @@ function Sidebar({
       return
     }
     // dir=1（切到右侧 tab）：新面板从右侧滑入、旧面板向左滑出；dir=-1 相反
-    gsap.killTweensOf([cur, leave])
     gsap.set(cur, { xPercent: 100 * anim.dir })
     gsap.set(leave, { xPercent: 0 })
-    gsap.to(cur, { xPercent: 0, duration: SLIDE_DUR, ease: 'power2.out' })
-    gsap.to(leave, {
+    const enterTween = gsap.to(cur, { xPercent: 0, duration: SLIDE_DUR, ease: 'power2.out' })
+    const leaveTween = gsap.to(leave, {
       xPercent: -100 * anim.dir,
       duration: SLIDE_DUR,
       ease: 'power2.out',
       onComplete: settle,
     })
+    return () => {
+      enterTween.kill()
+      leaveTween.kill()
+    }
   }, [anim])
 
   const panel = (t: SidebarTab) =>
@@ -137,14 +146,15 @@ function Sidebar({
           />
         )
       : t === 'thumbs'
-        ? (
-            <Thumbnails
-              client={client}
-              pageSizes={pageSizes}
-              page={page}
-              onJump={onJumpPage}
-            />
-          )
+        ? mountThumbnails && (
+          <Thumbnails
+            client={client}
+            pageSizes={pageSizes}
+            page={page}
+            onJump={onJumpPage}
+            active={sidebarShown && tab === 'thumbs'}
+          />
+        )
         : (
             <AnnotationList
               key={paperId}
@@ -191,11 +201,11 @@ function Sidebar({
       {/* tab 内容：横向滑动过渡（方向感知：切到右侧 tab 整体左移，切回左侧整体右移） */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {anim.leaving !== null && (
-          <div ref={leaveRef} className="absolute inset-0">
+          <div key={anim.leaving} ref={leaveRef} className="absolute inset-0" inert>
             {panel(anim.leaving)}
           </div>
         )}
-        <div ref={curRef} className="absolute inset-0">
+        <div key={anim.current} ref={curRef} className="absolute inset-0">
           {panel(anim.current)}
         </div>
       </div>

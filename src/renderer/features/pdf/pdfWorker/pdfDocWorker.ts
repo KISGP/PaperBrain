@@ -16,7 +16,7 @@ import {
   WorkerFilterFactory,
 } from './pdfDocCtx'
 import { buildAnchoredPages, clearFlowCache, findRange, locateKeyword, locateQuote } from './pdfDocQuote'
-import { cancelledRenders, cropCache, cropRegion, renderTasks, scheduleRender } from './pdfDocRender'
+import { cancelRender, cropCache, cropRegion, scheduleRender } from './pdfDocRender'
 
 /**
  * @description 初始化文档：首屏只解析第 1 页即返回，其余页尺寸后台补齐后回调。
@@ -213,17 +213,7 @@ const api: PdfDocApi = {
       : null
   },
   cancel: (id) => {
-    cancelledRenders.add(id)
-    const task = renderTasks.get(id)
-    if (task) {
-      try {
-        task.cancel()
-      }
-      catch {
-        /* ignore */
-      }
-      renderTasks.delete(id)
-    }
+    cancelRender(id)
     return Promise.resolve()
   },
 }

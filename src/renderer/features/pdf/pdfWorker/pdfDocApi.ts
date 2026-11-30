@@ -14,7 +14,17 @@ export interface TextContentLike {
   styles: Record<string, unknown>
 }
 
-export interface RenderJob { id: number, page: number, scale: number, dpr: number }
+/**
+ * @description 正文使用视口比例，缩略图由 Worker 根据页面尺寸计算比例。
+ */
+export type RenderOptions
+  = | { kind: 'page', scale: number, dpr: number }
+    | { kind: 'thumbnail' }
+
+/**
+ * @description 文档 Worker 的位图请求，id 用于取消。
+ */
+export type RenderJob = RenderOptions & { id: number, page: number }
 
 /**
  * @description 单页查找命中：quads 为页尺寸归一化近似框（行带 y 精确、行内 x 按字符占比内插）。

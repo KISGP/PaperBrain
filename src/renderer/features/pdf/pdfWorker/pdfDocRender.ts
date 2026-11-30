@@ -9,15 +9,6 @@ let workCanvas: OffscreenCanvas | null = null
 let workCtx: OffscreenCanvasRenderingContext2D | null = null
 
 /**
- * @description 渲染请求 → pdf.js RenderTask（按请求 id 取消）。
- */
-export const renderTasks = new Map<number, RenderTask>()
-/**
- * @description 已取消的渲染请求：排队中直接丢弃、渲染中取消后 resolve(null)。
- */
-export const cancelledRenders = new Set<number>()
-
-/**
  * @description 气泡裁剪用的整页位图缓存（page|width → canvas），LRU 上限 2 张。
  */
 export const cropCache = new Map<string, OffscreenCanvas>()
@@ -30,11 +21,24 @@ interface QueueItem {
   resolve: (v: PdfRenderResult | null) => void
   reject: (e: Error) => void
 }
-const renderQueue: QueueItem[] = []
-let renderBusy = false
 
 /**
- * @description 串行消费：共用工作 canvas；每张渲染后让出宏任务，先处理 text/links/cancel。
+ * @description 串行队列当前任务在取页和光栅化阶段共用的取消状态。
+ */
+interface ActiveRender {
+  id: number
+  cancelled: boolean
+  task: RenderTask | null
+}
+
+const THUMBNAIL_WIDTH = 256
+const THUMBNAIL_MAX_EDGE = 512
+const renderQueue: QueueItem[] = []
+let renderBusy = false
+let activeRender: ActiveRender | null = null
+
+/**
+ * @description 串行复用工作 canvas，正文优先于排队中的缩略图。
  */
 async function pumpRenders(): Promise<void> {
   if (renderBusy)
@@ -42,16 +46,15 @@ async function pumpRenders(): Promise<void> {
   renderBusy = true
   try {
     while (renderQueue.length) {
-      const item = renderQueue.shift()!
-      if (cancelledRenders.delete(item.job.id)) {
-        item.resolve(null)
-        continue
-      }
+      const pageIndex = renderQueue.findIndex(item => item.job.kind === 'page')
+      const [item] = renderQueue.splice(Math.max(0, pageIndex), 1)
+      const active: ActiveRender = { id: item.job.id, cancelled: false, task: null }
+      activeRender = active
       try {
-        item.resolve(await renderPage(item.job))
+        item.resolve(await renderPage(item.job, active))
       }
       catch (err) {
-        if (cancelledRenders.delete(item.job.id)) {
+        if (active.cancelled) {
           item.resolve(null)
         }
         else {
@@ -59,6 +62,9 @@ async function pumpRenders(): Promise<void> {
             ? err
             : new Error(String(err)))
         }
+      }
+      finally {
+        activeRender = null
       }
       await new Promise<void>(r => setTimeout(r, 0))
     }
@@ -78,9 +84,43 @@ export function scheduleRender(job: RenderJob): Promise<PdfRenderResult | null> 
   })
 }
 
-async function renderPage(job: RenderJob): Promise<PdfRenderResult> {
+/**
+ * @description 移除排队任务，或取消当前任务并丢弃其结果。
+ */
+export function cancelRender(id: number): void {
+  if (activeRender?.id === id) {
+    activeRender.cancelled = true
+    try {
+      activeRender.task?.cancel()
+    }
+    catch (error) {
+      console.warn('取消 PDF 渲染任务失败', error)
+    }
+    return
+  }
+  const index = renderQueue.findIndex(item => item.job.id === id)
+  if (index >= 0) {
+    const [item] = renderQueue.splice(index, 1)
+    item.resolve(null)
+  }
+}
+
+async function renderPage(job: RenderJob, active: ActiveRender): Promise<PdfRenderResult | null> {
   const pg = await getPage(job.page)
-  const vp = pg.getViewport({ scale: job.scale * job.dpr })
+  if (active.cancelled)
+    return null
+  const dpr = job.kind === 'page'
+    ? job.dpr
+    : 1
+  let scale: number
+  if (job.kind === 'thumbnail') {
+    const { width, height } = pg.getViewport({ scale: 1 })
+    scale = Math.min(THUMBNAIL_WIDTH / width, THUMBNAIL_MAX_EDGE / Math.max(width, height))
+  }
+  else {
+    scale = job.scale * dpr
+  }
+  const vp = pg.getViewport({ scale })
   const w = Math.max(1, Math.floor(vp.width))
   const h = Math.max(1, Math.floor(vp.height))
   if (!workCanvas || workCanvas.width !== w || workCanvas.height !== h) {
@@ -96,15 +136,12 @@ async function renderPage(job: RenderJob): Promise<PdfRenderResult> {
     throw new Error('无法创建 2D 上下文')
   // OffscreenCanvas 2D 上下文与 DOM 2D 上下文在 pdf.js 渲染路径 API 面兼容，官方参数类型只声明 DOM 形态
   const task = pg.render({ canvasContext: workCtx as unknown as CanvasRenderingContext2D, viewport: vp, background: '#ffffff' })
-  renderTasks.set(job.id, task)
-  try {
-    await task.promise
-  }
-  finally {
-    renderTasks.delete(job.id)
-  }
+  active.task = task
+  await task.promise
+  if (active.cancelled)
+    return null
   const bitmap = workCanvas.transferToImageBitmap()
-  return { bitmap, cssWidth: vp.width / job.dpr, cssHeight: vp.height / job.dpr }
+  return { bitmap, cssWidth: vp.width / dpr, cssHeight: vp.height / dpr }
 }
 
 /**

@@ -146,7 +146,8 @@ export default function ReaderPdf() {
   // 标注色板的用户色（settings.annotationColors）：启动拉取 + 主窗改色广播同步
   const [userColors, setUserColors] = useState<AnnColor[]>([])
   // 统一侧边栏（缩略图｜标注，栏内 tab 切换）：按钮开关，默认收起；tab 会话内记忆
-  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarPhase, setSidebarPhase] = useState<'closed' | 'open' | 'closing'>('closed')
+  const sidebarOpen = sidebarPhase === 'open'
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('thumbs')
   const [rightPanelTab, setRightPanelTab] = useState<'agent' | 'formula'>(
     'agent',
@@ -573,7 +574,12 @@ export default function ReaderPdf() {
     = sidebarOpen && !!active?.paperId && pageCount > 0 && pageSizes.length > 0
 
   // 侧边栏挤压式动效：与主界面检查器一致（gsap 宽度+透明度，内容定宽不被压扁）
-  usePanelCollapse(sidebarRef, sidebarShown, sidebarWRef)
+  const finishSidebarClose = useCallback(() => {
+    setSidebarPhase(phase => phase === 'closing'
+      ? 'closed'
+      : phase)
+  }, [])
+  usePanelCollapse(sidebarRef, sidebarShown, sidebarWRef, finishSidebarClose)
 
   // 批注 gutter 宽度：显隐只跟随批注开关，宽度恒定；侧边空间不足时页面与卡列溢出，由横向滚动消化
   const gutterWidth = annotationsVisible ? ANN_GUTTER_WIDTH : 0
@@ -1425,7 +1431,11 @@ export default function ReaderPdf() {
     >
       <ReaderToolbar
         sidebarOpen={sidebarOpen}
-        onToggleSidebar={() => setSidebarOpen(v => !v)}
+        onToggleSidebar={() => setSidebarPhase((phase) => {
+          if (phase !== 'open')
+            return 'open'
+          return sidebarShown ? 'closing' : 'closed'
+        })}
         pageCount={pageCount}
         page={page}
         goPage={goPage}
@@ -1504,6 +1514,7 @@ export default function ReaderPdf() {
           className="relative h-full flex-none overflow-hidden"
           style={{ width: 0, opacity: 0 }}
           aria-hidden={!sidebarShown}
+          inert={!sidebarShown}
         >
           {/* 拖拽调宽把手：贴侧栏右缘 5px，仅展开时可用（收起时被 overflow 裁掉） */}
           <div
@@ -1519,6 +1530,8 @@ export default function ReaderPdf() {
                   <Sidebar
                     tab={sidebarTab}
                     onTab={setSidebarTab}
+                    sidebarShown={sidebarShown}
+                    mountThumbnails={sidebarPhase !== 'closed'}
                     client={client}
                     paperId={active.paperId}
                     pageSizes={pageSizes}

@@ -1,5 +1,5 @@
 import type { AnnotationSegment } from '@shared/types'
-import type { FindMatch, PdfDocApi, TextContentLike } from './pdfDocApi'
+import type { FindMatch, PdfDocApi, RenderOptions, TextContentLike } from './pdfDocApi'
 import type {
   CitationResult,
   LinkInfo,
@@ -12,12 +12,15 @@ import type {
 // 页面渲染与缩略图渲染共用 worker，用 key 区分（如 "page:3" / "thumb:3"）。
 import * as Comlink from 'comlink'
 
+const THUMBNAIL_CACHE_MAX = 80
+
 export class PdfDocClient {
   private worker: Worker
   private api: Comlink.Remote<PdfDocApi>
   private seq = 0
   /** 渲染用途 key → 请求 id（新请求会取消同 key 的旧请求） */
   private renderKeys = new Map<string, number>()
+  private thumbnailCache = new Map<number, ImageBitmap>()
   private destroyed = false
 
   constructor() {
@@ -108,18 +111,71 @@ export class PdfDocClient {
    * @description 按用途 key 渲染；同 key 的旧请求会被取消并 resolve(null)。
    */
   render(page: number, scale: number, dpr: number, key: string): Promise<PdfRenderResult | null> {
+    return this.requestRender(page, key, { kind: 'page', scale, dpr })
+  }
+
+  /**
+   * @description 使用文档 Worker 的低优先级队列渲染缩略图。
+   */
+  renderThumbnail(page: number): Promise<PdfRenderResult | null> {
+    return this.requestRender(page, `thumb:${page}`, { kind: 'thumbnail' })
+  }
+
+  /**
+   * @description 借用缓存位图同步绘制，命中时刷新淘汰顺序。
+   */
+  getCachedThumbnail(page: number): ImageBitmap | undefined {
+    const bitmap = this.thumbnailCache.get(page)
+    if (bitmap) {
+      this.thumbnailCache.delete(page)
+      this.thumbnailCache.set(page, bitmap)
+    }
+    return bitmap
+  }
+
+  /**
+   * @description 接收已绘制位图的所有权，在替换、淘汰或文档关闭时释放。
+   */
+  cacheThumbnail(page: number, bitmap: ImageBitmap): void {
+    if (this.destroyed) {
+      bitmap.close()
+      return
+    }
+    this.thumbnailCache.get(page)?.close()
+    this.thumbnailCache.delete(page)
+    this.thumbnailCache.set(page, bitmap)
+    if (this.thumbnailCache.size > THUMBNAIL_CACHE_MAX) {
+      const oldest = this.thumbnailCache.keys().next().value!
+      this.thumbnailCache.get(oldest)?.close()
+      this.thumbnailCache.delete(oldest)
+    }
+  }
+
+  /**
+   * @description 同用途仅交付最新结果，取消后到达的位图由客户端释放。
+   */
+  private async requestRender(page: number, key: string, options: RenderOptions): Promise<PdfRenderResult | null> {
     if (this.destroyed)
-      return Promise.resolve(null)
+      return null
     this.cancel(key)
     const id = ++this.seq
     this.renderKeys.set(key, id)
-    const p = this.api.render({ id, page, scale, dpr })
-    const clear = () => {
+    try {
+      const result = await this.api.render({ id, page, ...options })
+      if (this.renderKeys.get(key) === id)
+        return result
+      result?.bitmap.close()
+      return null
+    }
+    catch (error) {
+      if (this.renderKeys.get(key) !== id)
+        return null
+      throw error
+    }
+    finally {
       if (this.renderKeys.get(key) === id)
         this.renderKeys.delete(key)
     }
-    p.then(clear, clear)
-    return p
   }
 
   /**
@@ -140,6 +196,9 @@ export class PdfDocClient {
       return
     this.destroyed = true
     this.renderKeys.clear()
+    for (const bitmap of this.thumbnailCache.values())
+      bitmap.close()
+    this.thumbnailCache.clear()
     try {
       void this.api[Comlink.releaseProxy]()
     }
