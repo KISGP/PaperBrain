@@ -251,7 +251,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
                   toc.map((a, i) => (
                     <Button
                       variant="ghost"
-                      key={`${i}-${a.id}`}
+                      key={a.id}
                       type="button"
                       onClick={() => jumpToc(i)}
                       className={cn(

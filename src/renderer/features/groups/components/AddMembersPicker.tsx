@@ -25,7 +25,7 @@ export default function AddMembersPicker({
   const [q, setQ] = useState('')
   /** 搜索词防抖值（每次按键都打一次主进程查询没有必要） */
   const [text, setText] = useState('')
-  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [picked, setPicked] = useState<Set<string>>(() => new Set())
   const [busy, setBusy] = useState(false)
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
@@ -39,18 +39,19 @@ export default function AddMembersPicker({
     dir: 'asc',
     filter: { excludeGroupId: groupId, text: text || null },
   })
+  const { total, paperAt } = win
 
   /** 候选行（骨架行占位，保持滚动位置与补页区间一致） */
   const candidates = useMemo(() => {
-    const out: Array<{ key: string, paper: ReturnType<typeof win.paperAt> }> = []
-    for (let i = 0; i < win.total; i++) {
+    const out: Array<{ key: string, paper: ReturnType<typeof paperAt> }> = []
+    for (let i = 0; i < total; i++) {
       out.push({
         key: `i${i}`,
-        paper: win.paperAt(i),
+        paper: paperAt(i),
       })
     }
     return out
-  }, [win.total, win.paperAt])
+  }, [total, paperAt])
 
   /** 勾/取消一篇候选（不提交，确认时批量进组） */
   const togglePick = (id: string): void => {

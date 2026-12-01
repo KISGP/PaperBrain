@@ -10,7 +10,6 @@ const geometryCache = new Map<string, { x: number, y: number, w: number, h: numb
  * @param cursorRef 指示条元素 ref，须为 listRef 容器的绝对定位子元素；被写入 width/height/transform，并以 data-initialized 门控过渡启用时机（首帧定位不播动画）。
  * @param activeId 当前选中项的 data-tab-id 值；为 undefined 时不做任何定位。
  * @param cacheKey 轨道标识；组件可能随父级条件渲染整棵重挂时（如搜索页 tabs 作为 prop 传入互斥面板），传入稳定标识使重挂游标以上次几何为起点滑向新位置而非瞬移。缺省不缓存。
- * @returns 无返回值；副作用为指示条几何写入与对轨道、当前项的 ResizeObserver 订阅（尺寸变化时重定位）。
  * @remarks 项元素与轨道容器之间不得存在 positioned 中间层，否则 offsetLeft/offsetTop 基准错位；测量在 useLayoutEffect 同帧完成，首帧不闪烁。「减少动效」档由全局 CSS 将过渡时长归零，指示条直接跳位。
  */
 export function useTabIndicator(

@@ -3,7 +3,7 @@
 // 与窗口主题（theme.ts）完全独立。跨窗同步：设置保存 → emit → main 路由默认分支转播全部窗口与阅读标签。
 
 import type { CSSProperties } from 'react'
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { emit, listen } from '@/lib/ipc'
 import { logger } from '@/lib/logger'
 import { saveSetting } from '@/lib/settings'
@@ -130,6 +130,17 @@ let currentTheme: PdfThemeValue = DEFAULT_PDF_THEME
  */
 const listeners = new Set<() => void>()
 
+function subscribePdfTheme(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+function getPdfThemeSnapshot(): PdfThemeValue {
+  return currentTheme
+}
+
 /**
  * @description 通知全部订阅者。
  */
@@ -188,16 +199,11 @@ export function pdfGapColor(value: PdfThemeValue): string {
  * @description React 侧档位订阅：本地切换与跨窗同步都触发重渲染。
  */
 export function usePdfTheme(): PdfThemeValue {
-  const [value, setValue] = useState(currentTheme)
-  useEffect(() => {
-    const sync = () => setValue(currentTheme)
-    sync()
-    listeners.add(sync)
-    return () => {
-      listeners.delete(sync)
-    }
-  }, [])
-  return value
+  return useSyncExternalStore(
+    subscribePdfTheme,
+    getPdfThemeSnapshot,
+    () => DEFAULT_PDF_THEME,
+  )
 }
 
 /**

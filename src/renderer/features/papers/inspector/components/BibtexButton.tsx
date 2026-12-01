@@ -40,8 +40,15 @@ async function copyText(text: string): Promise<void> {
  */
 export default function BibtexButton({ paper }: { paper: Paper }) {
   const [open, setOpen] = useState(false)
-  const [state, setState] = useState<BibtexState>({ kind: 'loading' })
+  const [result, setResult] = useState<{
+    paperId: string
+    nonce: number
+    value: BibtexState
+  } | null>(null)
   const [nonce, setNonce] = useState(0)
+  const state: BibtexState = result?.paperId === paper.id && result.nonce === nonce
+    ? result.value
+    : { kind: 'loading' }
   const btnRef = useRef<HTMLSpanElement | null>(null)
   const popRef = useRef<HTMLDivElement | null>(null)
 
@@ -50,23 +57,51 @@ export default function BibtexButton({ paper }: { paper: Paper }) {
     if (!open)
       return
     let alive = true
-    setState({ kind: 'loading' })
     window.api
       .fetchPaperBibtex(paper.id)
       .then((r) => {
         if (!alive)
           return
-        if (r?.bibtex)
-          setState({ kind: 'ready', bibtex: r.bibtex })
-        else if (r?.reason === 'no-id')
-          setState({ kind: 'error', error: '无 DOI 或 arXiv 论文链接，暂无法获取 BibTeX' })
-        else setState({ kind: 'error', error: r?.error })
+        if (r?.bibtex) {
+          setResult({
+            paperId: paper.id,
+            nonce,
+            value: {
+              kind: 'ready',
+              bibtex: r.bibtex,
+            },
+          })
+        }
+        else if (r?.reason === 'no-id') {
+          setResult({
+            paperId: paper.id,
+            nonce,
+            value: {
+              kind: 'error',
+              error: '无 DOI 或 arXiv 论文链接，暂无法获取 BibTeX',
+            },
+          })
+        }
+        else {
+          setResult({
+            paperId: paper.id,
+            nonce,
+            value: {
+              kind: 'error',
+              error: r?.error,
+            },
+          })
+        }
       })
       .catch((e) => {
         if (alive) {
-          setState({
-            kind: 'error',
-            error: String((e as Error)?.message ?? e),
+          setResult({
+            paperId: paper.id,
+            nonce,
+            value: {
+              kind: 'error',
+              error: String((e as Error)?.message ?? e),
+            },
           })
         }
       })
@@ -108,7 +143,11 @@ export default function BibtexButton({ paper }: { paper: Paper }) {
         <IconBtn
           title={hasId ? '引用 BibTeX' : '无 DOI 或 arXiv 论文链接，暂无法获取 BibTeX'}
           disabled={!hasId}
-          onClick={() => setOpen(v => !v)}
+          onClick={() => {
+            if (!open)
+              setNonce(value => value + 1)
+            setOpen(value => !value)
+          }}
         >
           <Quote size={15} />
         </IconBtn>

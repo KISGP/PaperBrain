@@ -3,7 +3,7 @@ import React from 'react'
 import { cn } from '@/lib/cn'
 
 /* 把含 $...$ / $$...$$ / \(...\) / \[...\] 的文本按段渲染：公式交给 KaTeX，其余原样 */
-const SPLIT = /(\$\$[\s\S]+?\$\$|\$[^$]+\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\))/g
+const SPLIT = /(\$\$[\s\S]+?\$\$|\$[^$]+\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\))/
 
 export interface MathTextProps {
   text?: string | null
@@ -22,9 +22,13 @@ export default function MathText({ text, className }: MathTextProps) {
     return <span className={className}>{raw}</span>
   }
   const parts = raw.split(SPLIT)
+  const occurrences = new Map<string, number>()
   return (
     <span className={className}>
-      {parts.map((seg, i) => {
+      {parts.map((seg) => {
+        const occurrence = occurrences.get(seg) ?? 0
+        occurrences.set(seg, occurrence + 1)
+        const key = `${seg}:${occurrence}`
         if (!seg)
           return null
         const isBlock
@@ -49,17 +53,19 @@ export default function MathText({ text, className }: MathTextProps) {
             })
             return (
               <span
-                key={i}
+                key={key}
                 className={cn(isBlock ? 'math-block' : 'math-inline')}
+                // KaTeX 只生成受限公式标记，且 trust=false 禁止输入内容注入 HTML。
+                // eslint-disable-next-line react/dom-no-dangerously-set-innerhtml
                 dangerouslySetInnerHTML={{ __html: html }}
               />
             )
           }
           catch {
-            return <span key={i}>{seg}</span>
+            return <span key={key}>{seg}</span>
           }
         }
-        return <React.Fragment key={i}>{seg}</React.Fragment>
+        return <React.Fragment key={key}>{seg}</React.Fragment>
       })}
     </span>
   )

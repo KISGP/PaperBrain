@@ -3,7 +3,7 @@ import type { PdfDocClient } from '../pdfWorker/pdfClient'
 import type { LinkInfo } from '../pdfWorker/pdfDocTypes'
 import type { LinkBubble } from '@/lib/pageGeometry'
 // 链接热点域：注释解析（错峰 220ms）、300ms 去抖 hover 气泡、引用位图、几何命中与热点翻转。
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { logger } from '@/lib/logger'
 
 type PageLink = LinkInfo & { citationNum?: string }
@@ -81,7 +81,17 @@ export default function usePageLinks(opts: {
   const { client, pageNumber, priority, onJumpDest, wrapRef, textLayerRef, paperId, fileName } = opts
 
   /** PDF 原生链接注释（每页解析一次）。 */
-  const [annotationLinks, setAnnotationLinks] = useState<LinkInfo[]>([])
+  const [annotationResult, setAnnotationResult] = useState<{
+    client: PdfDocClient
+    pageNumber: number
+    links: LinkInfo[]
+  } | null>(null)
+  const annotationLinks = useMemo(
+    () => annotationResult?.client === client && annotationResult.pageNumber === pageNumber
+      ? annotationResult.links
+      : [],
+    [annotationResult, client, pageNumber],
+  )
   const [citationLinks, setCitationLinks] = useState<PageLink[]>([])
   const links = useMemo<PageLink[]>(() => [
     ...citationLinks,
@@ -89,12 +99,12 @@ export default function usePageLinks(opts: {
   ], [citationLinks, annotationLinks])
   /** 链接 hover 气泡（300ms 去抖；null=隐藏） */
   const [bubble, setBubble] = useState<LinkBubble | null>(null)
-  const hoverTimer = useRef(0)
-  const hideTimer = useRef(0)
+  const hoverTimerRef = useRef(0)
+  const hideTimerRef = useRef(0)
   /** 热点上按下时的位置（判定「按下后拖动」不算点击，拖选不受影响） */
-  const linkDown = useRef<{ x: number, y: number } | null>(null)
+  const linkDownRef = useRef<{ x: number, y: number } | null>(null)
   /** hover 解析序号：快速切换热点时丢弃过期异步结果 */
-  const hoverSeq = useRef(0)
+  const hoverSeqRef = useRef(0)
   /** 当前气泡引用（卸载/换页时 revoke 位图 blob URL） */
   const bubbleRef = useRef<LinkBubble | null>(null)
   bubbleRef.current = bubble
@@ -103,8 +113,8 @@ export default function usePageLinks(opts: {
    *  参与 DOM 命中测试——性能 trace 中 HitTest 1.87s/4656 次的主因），由容器 mousemove 用已存 rect
    *  数组做数学包含判断，命中的热点翻为 auto（恢复 pointer 光标与按下拦截语义）。
    */
-  const hotspotRefs = useRef<(HTMLDivElement | null)[]>([])
-  const activeHotspot = useRef<number | null>(null)
+  const hotspotElementsRef = useRef<(HTMLDivElement | null)[]>([])
+  const activeHotspotRef = useRef<number | null>(null)
 
   const dismissBubble = () => {
     setBubble((prev) => {
@@ -115,9 +125,9 @@ export default function usePageLinks(opts: {
   }
 
   const hideBubble = () => {
-    window.clearTimeout(hoverTimer.current)
-    window.clearTimeout(hideTimer.current)
-    hoverSeq.current++
+    window.clearTimeout(hoverTimerRef.current)
+    window.clearTimeout(hideTimerRef.current)
+    hoverSeqRef.current++
     dismissBubble()
   }
 
@@ -126,10 +136,9 @@ export default function usePageLinks(opts: {
   useEffect(() => {
     let alive = true
     let staggerTimer = 0
-    setAnnotationLinks([])
-    hotspotRefs.current = []
-    activeHotspot.current = null;
-    (async () => {
+    hotspotElementsRef.current = []
+    activeHotspotRef.current = null
+    void (async () => {
       // 离屏页错峰：链接层构建让位当前页位图（滚动期挂载尖峰），当前页 priority 无延迟
       if (!priority) {
         await new Promise<void>((r) => {
@@ -140,12 +149,12 @@ export default function usePageLinks(opts: {
       }
       const out = await client.links(pageNumber)
       if (alive) {
-        setAnnotationLinks(out)
+        setAnnotationResult({ client, pageNumber, links: out })
       }
     })().catch((error: unknown) => {
       if (!alive)
         return
-      setAnnotationLinks([])
+      setAnnotationResult({ client, pageNumber, links: [] })
       logger().warn(`PDF 第 ${pageNumber} 页链接解析失败`, error)
     })
     return () => {
@@ -185,16 +194,20 @@ export default function usePageLinks(opts: {
   }, [pageNumber, textLayerRef, wrapRef])
 
   // 卸载/页面切换清掉气泡与定时器（含 revoke 位图 blob URL）
+  const invalidateHover = useCallback(() => {
+    hoverSeqRef.current++
+  }, [])
+
   useEffect(() => {
     return () => {
-      hoverSeq.current++
-      window.clearTimeout(hoverTimer.current)
-      window.clearTimeout(hideTimer.current)
+      invalidateHover()
+      window.clearTimeout(hoverTimerRef.current)
+      window.clearTimeout(hideTimerRef.current)
       const b = bubbleRef.current
       if (b?.imgUrl)
         URL.revokeObjectURL(b.imgUrl)
     }
-  }, [pageNumber])
+  }, [pageNumber, invalidateHover])
 
   const relPoint = (e: React.MouseEvent) => {
     const r = wrapRef.current!.getBoundingClientRect()
@@ -206,12 +219,12 @@ export default function usePageLinks(opts: {
    *  PDF 内链通过编号定位文末条目，无法定位时显示状态气泡。
    */
   const onLinkEnter = (lk: PageLink) => {
-    window.clearTimeout(hoverTimer.current)
-    window.clearTimeout(hideTimer.current)
-    const seq = ++hoverSeq.current
-    hoverTimer.current = window.setTimeout(() => {
+    window.clearTimeout(hoverTimerRef.current)
+    window.clearTimeout(hideTimerRef.current)
+    const seq = ++hoverSeqRef.current
+    hoverTimerRef.current = window.setTimeout(() => {
       void (async () => {
-        window.clearTimeout(hideTimer.current)
+        window.clearTimeout(hideTimerRef.current)
         if (lk.url) {
           setBubble({
             rect: lk.rect,
@@ -248,7 +261,7 @@ export default function usePageLinks(opts: {
           }
           if (num)
             ref = await queryReference(num)
-          if (seq !== hoverSeq.current)
+          if (seq !== hoverSeqRef.current)
             return
           if (num) {
             if (ref?.raw) {
@@ -270,12 +283,12 @@ export default function usePageLinks(opts: {
             return
           }
           const res = await client.citation(pageNumber, lk.rect, lk.dest ?? null, num)
-          if (seq !== hoverSeq.current)
+          if (seq !== hoverSeqRef.current)
             return
           num = num ?? res.num ?? undefined
           if (!ref && num && num !== queriedNum) {
             ref = await queryReference(num)
-            if (seq !== hoverSeq.current)
+            if (seq !== hoverSeqRef.current)
               return
           }
           if (num) {
@@ -320,7 +333,7 @@ export default function usePageLinks(opts: {
           const WIN = 0.3
           const top = Math.max(0, Math.min(1 - WIN, target.ratioY - WIN * 0.4))
           const blob = await client.crop(target.page, 1500, top, WIN)
-          if (seq !== hoverSeq.current)
+          if (seq !== hoverSeqRef.current)
             return
           const imgUrl = URL.createObjectURL(blob)
           setBubble((prev) => {
@@ -340,7 +353,7 @@ export default function usePageLinks(opts: {
           })
         }
         catch (error) {
-          if (seq !== hoverSeq.current)
+          if (seq !== hoverSeqRef.current)
             return
           const reason = error instanceof Error
             ? error.message
@@ -356,19 +369,19 @@ export default function usePageLinks(opts: {
     }, 300)
   }
   const onLinkLeave = () => {
-    window.clearTimeout(hoverTimer.current)
-    window.clearTimeout(hideTimer.current)
-    hideTimer.current = window.setTimeout(() => {
-      hoverSeq.current++
+    window.clearTimeout(hoverTimerRef.current)
+    window.clearTimeout(hideTimerRef.current)
+    hideTimerRef.current = window.setTimeout(() => {
+      hoverSeqRef.current++
       // 淡出后必须走 dismissBubble（revoke 位图 blob）：置 null 会把整页裁剪 PNG 留在内存里累积。
       dismissBubble()
     }, 400)
   }
-  const onBubbleEnter = () => window.clearTimeout(hideTimer.current)
+  const onBubbleEnter = () => window.clearTimeout(hideTimerRef.current)
   const onBubbleLeave = () => {
-    window.clearTimeout(hideTimer.current)
-    hideTimer.current = window.setTimeout(() => {
-      hoverSeq.current++
+    window.clearTimeout(hideTimerRef.current)
+    hideTimerRef.current = window.setTimeout(() => {
+      hoverSeqRef.current++
       dismissBubble()
     }, 300)
   }
@@ -381,8 +394,8 @@ export default function usePageLinks(opts: {
     const sel = window.getSelection()
     if (sel && !sel.isCollapsed)
       return
-    const d = linkDown.current
-    linkDown.current = null
+    const d = linkDownRef.current
+    linkDownRef.current = null
     if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4)
       return
     hideBubble()
@@ -415,30 +428,30 @@ export default function usePageLinks(opts: {
    *  其余热点恢复透明穿透。命令式切换，不触发 React 重渲染。
    */
   const setHotspotActive = (idx: number | null) => {
-    const prev = activeHotspot.current
+    const prev = activeHotspotRef.current
     if (prev === idx)
       return
     if (prev != null) {
-      const el = hotspotRefs.current[prev]
+      const el = hotspotElementsRef.current[prev]
       if (el) {
         el.style.pointerEvents = 'none'
         el.style.backgroundColor = ''
       }
     }
     if (idx != null) {
-      const el = hotspotRefs.current[idx]
+      const el = hotspotElementsRef.current[idx]
       if (el) {
         el.style.pointerEvents = links[idx].citationNum ? 'none' : 'auto'
         el.style.backgroundColor
           = 'color-mix(in srgb, var(--color-accent) 8%, transparent)'
       }
     }
-    activeHotspot.current = idx
+    activeHotspotRef.current = idx
   }
 
   useEffect(() => {
-    activeHotspot.current = null
-    for (const el of hotspotRefs.current) {
+    activeHotspotRef.current = null
+    for (const el of hotspotElementsRef.current) {
       if (!el)
         continue
       el.style.pointerEvents = 'none'
@@ -454,17 +467,17 @@ export default function usePageLinks(opts: {
   const onWrapMouseMove = (e: ReactMouseEvent) => {
     const target = e.target
     if (target instanceof Element && target.closest('[data-link-preview]')) {
-      window.clearTimeout(hideTimer.current)
+      window.clearTimeout(hideTimerRef.current)
       return
     }
     const p = relPoint(e)
     const idx = linkAt(p.x, p.y)
-    if (idx === activeHotspot.current) {
+    if (idx === activeHotspotRef.current) {
       if (idx >= 0)
-        window.clearTimeout(hideTimer.current)
+        window.clearTimeout(hideTimerRef.current)
       return
     }
-    if (idx < 0 && activeHotspot.current == null)
+    if (idx < 0 && activeHotspotRef.current == null)
       return
     if (idx >= 0) {
       setHotspotActive(idx)
@@ -481,7 +494,7 @@ export default function usePageLinks(opts: {
     if (idx < 0 || links[idx].citationNum)
       return
     e.preventDefault()
-    linkDown.current = { x: e.clientX, y: e.clientY }
+    linkDownRef.current = { x: e.clientX, y: e.clientY }
     hideBubble()
   }
   const onWrapMouseLeave = () => {
@@ -489,7 +502,7 @@ export default function usePageLinks(opts: {
     onLinkLeave()
   }
   const onWrapClick = (e: ReactMouseEvent) => {
-    const idx = activeHotspot.current
+    const idx = activeHotspotRef.current
     if (idx == null)
       return
     if (links[idx].citationNum) {
@@ -509,8 +522,8 @@ export default function usePageLinks(opts: {
     links,
     bubble,
     setBubble,
-    hotspotRefs,
-    activeHotspot,
+    hotspotRefs: hotspotElementsRef,
+    activeHotspot: activeHotspotRef,
     setHotspotActive,
     relPoint,
     onWrapMouseMove,

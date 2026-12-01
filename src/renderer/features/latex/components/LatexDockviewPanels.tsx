@@ -10,7 +10,7 @@ import {
   SquareTerminal,
   X,
 } from 'lucide-react'
-import { createContext, useCallback, useContext } from 'react'
+import { createContext, use, useCallback } from 'react'
 import { useStore } from 'zustand'
 import { Button } from '@/components/ui/Button'
 import FileIcon from '@/components/ui/FileIcon'
@@ -129,7 +129,7 @@ export const LatexWorkspaceContext = createContext<LatexWorkspaceContextValue | 
 export const LatexCompileViewContext = createContext<LatexCompileViewStore | null>(null)
 
 function useLatexWorkspace(): LatexWorkspaceContextValue {
-  const value = useContext(LatexWorkspaceContext)
+  const value = use(LatexWorkspaceContext)
   if (!value)
     throw new Error('LaTeX workspace context is missing')
   return value
@@ -138,7 +138,7 @@ function useLatexWorkspace(): LatexWorkspaceContextValue {
 function useLatexCompileView<Value>(
   selector: (state: LatexCompileViewState) => Value,
 ): Value {
-  const store = useContext(LatexCompileViewContext)
+  const store = use(LatexCompileViewContext)
   if (!store)
     throw new Error('LaTeX compile view context is missing')
   return useStore(store, selector)
@@ -232,7 +232,7 @@ export function LatexSourcePanel({ fileName }: { fileName: string }) {
   const document = useStore(context.getDocumentStore(fileName), value => value)
   const onChange = useCallback(
     (value: string) => context.onChange(fileName, value),
-    [context.onChange, fileName],
+    [context, fileName],
   )
   if (!document || document.loading) {
     return <div className="latex-workspace-message">正在读取文本…</div>
@@ -340,30 +340,33 @@ export function LatexOutputPanel() {
           ? '尚未安装 Tectonic 引擎或尚未配置引擎/宏包目录。请前往 设置 → LaTeX 完成配置后重新编译。'
           : !compileLog
               ? '等待编译。'
-              : logLines.map((entry, index) => (
-                  <span
-                    key={`${index}-${entry.text}`}
-                    className={cn('block min-h-4', {
-                      'text-danger-text': entry.category === 'error',
-                      'text-want-text': entry.category === 'warning',
-                      'text-accent': entry.category === 'info',
-                      'text-muted': entry.category === 'other',
-                    })}
-                  >
-                    {entry.fileName && entry.lineNumber
-                      ? (
-                          <button
-                            type="button"
-                            onClick={() => context.onNavigate(entry)}
-                            title={`跳转到 ${entry.fileName}:${entry.lineNumber}`}
-                            className="block w-full whitespace-pre-wrap wrap-break-word text-left font-[inherit] underline decoration-dotted underline-offset-2 hover:decoration-solid focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent"
-                          >
-                            {entry.text || '\u00A0'}
-                          </button>
-                        )
-                      : entry.text || '\u00A0'}
-                  </span>
-                ))}
+              : logLines.map((entry) => {
+                  const key = `${entry.fileName ?? ''}:${entry.lineNumber ?? ''}:${entry.columnNumber ?? ''}:${entry.category}:${entry.text}`
+                  return (
+                    <span
+                      key={key}
+                      className={cn('block min-h-4', {
+                        'text-danger-text': entry.category === 'error',
+                        'text-want-text': entry.category === 'warning',
+                        'text-accent': entry.category === 'info',
+                        'text-muted': entry.category === 'other',
+                      })}
+                    >
+                      {entry.fileName && entry.lineNumber
+                        ? (
+                            <button
+                              type="button"
+                              onClick={() => context.onNavigate(entry)}
+                              title={`跳转到 ${entry.fileName}:${entry.lineNumber}`}
+                              className="block w-full whitespace-pre-wrap wrap-break-word text-left font-[inherit] underline decoration-dotted underline-offset-2 hover:decoration-solid focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent"
+                            >
+                              {entry.text || '\u00A0'}
+                            </button>
+                          )
+                        : entry.text || '\u00A0'}
+                    </span>
+                  )
+                })}
       </pre>
       {needsSetup
         ? (

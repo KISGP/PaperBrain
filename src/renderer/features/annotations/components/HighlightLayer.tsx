@@ -86,11 +86,11 @@ export default function HighlightLayer({
                 : 'straight'
               return (
                 <g key={flashKey2} className={flashCls}>
-                  {qs.map((q, i) => {
+                  {qs.map((q) => {
                     const { d, th } = underlinePath(q, sw, sh, style, sel)
                     return (
                       <path
-                        key={i}
+                        key={`${q.x}-${q.y}-${q.w}-${q.h}`}
                         d={d}
                         fill="none"
                         stroke={a.color || DEFAULT_ANN_COLOR}

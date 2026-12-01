@@ -51,11 +51,11 @@ export default function PaperTable({
 }) {
   const [model] = useState(() => new PaperTableModel(folderState))
   const [frame, setFrame] = useState(INITIAL_FRAME)
-  const body = useRef<HTMLDivElement>(null)
-  const frameRequest = useRef(0)
-  const focusPaper = useRef<string | undefined>(undefined)
-  const lastRange = useRef<{ key: string, start: number, end: number } | null>(null)
-  const lastKey = useRef<string | undefined>(undefined)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const frameRequestRef = useRef(0)
+  const focusPaperRef = useRef<string | undefined>(undefined)
+  const lastRangeRef = useRef<{ key: string, start: number, end: number } | null>(null)
+  const lastKeyRef = useRef<string | undefined>(undefined)
   const { paperAt, total, paperIndexes, queryKey, ensureRange } = win
 
   const paint = useCallback((top?: number) => {
@@ -75,18 +75,18 @@ export default function PaperTable({
       return
     const start = Math.floor(model.paperIndexAt(to) / PAPER_PAGE_SIZE)
     const end = Math.floor(model.paperIndexAt(to + height) / PAPER_PAGE_SIZE)
-    const previous = lastRange.current
+    const previous = lastRangeRef.current
     if (previous?.key === queryKey && previous.start === start && previous.end === end)
       return
-    lastRange.current = { key: queryKey, start, end }
+    lastRangeRef.current = { key: queryKey, start, end }
     ensureRange((start - 2) * PAPER_PAGE_SIZE, (end + 1) * PAPER_PAGE_SIZE)
   }, [ensureRange, model, queryKey, viewport])
 
   const schedule = useCallback(function schedule() {
-    if (!viewport || frameRequest.current)
+    if (!viewport || frameRequestRef.current)
       return
-    frameRequest.current = requestAnimationFrame((now) => {
-      frameRequest.current = 0
+    frameRequestRef.current = requestAnimationFrame((now) => {
+      frameRequestRef.current = 0
       if (model.animating) {
         const anchor = model.anchor(viewport.scrollTop)
         model.step(now, isUiMotionReduced())
@@ -115,21 +115,21 @@ export default function PaperTable({
     return () => {
       observer.disconnect()
       viewport.removeEventListener('scroll', schedule)
-      cancelAnimationFrame(frameRequest.current)
-      frameRequest.current = 0
+      cancelAnimationFrame(frameRequestRef.current)
+      frameRequestRef.current = 0
     }
   }, [schedule, viewport])
 
   useLayoutEffect(() => {
     if (!viewport)
       return
-    const reset = lastKey.current !== resetKey
+    const reset = lastKeyRef.current !== resetKey
     const anchor = reset
       ? undefined
       : model.anchor(viewport.scrollTop)
     if (reset || model.totalHeight === 0)
-      lastRange.current = null
-    lastKey.current = resetKey
+      lastRangeRef.current = null
+    lastKeyRef.current = resetKey
     model.sync(win, expanded, attachments, tasks, isUiMotionReduced(), performance.now())
     paint(reset
       ? 0
@@ -158,11 +158,11 @@ export default function PaperTable({
     if (frame.scroll && Math.abs(viewport.scrollTop - frame.scroll.from) <= 1) {
       viewport.scrollTop = frame.scroll.to
     }
-    const id = focusPaper.current
+    const id = focusPaperRef.current
     if (id) {
-      const element = body.current?.querySelector<HTMLElement>(`[role="button"][aria-expanded][data-paper-id="${CSS.escape(id)}"]`)
+      const element = bodyRef.current?.querySelector<HTMLElement>(`[role="button"][aria-expanded][data-paper-id="${CSS.escape(id)}"]`)
       if (element) {
-        focusPaper.current = undefined
+        focusPaperRef.current = undefined
         element.focus({ preventScroll: true })
       }
     }
@@ -183,7 +183,7 @@ export default function PaperTable({
         : align === 'end' || bottom > current + height
           ? bottom - height
           : current
-      focusPaper.current = focusId
+      focusPaperRef.current = focusId
       viewport.scrollTop = next
       paint()
     },
@@ -200,7 +200,7 @@ export default function PaperTable({
   }, [model, paint, schedule, viewport])
 
   return (
-    <div ref={body} className="relative w-full" style={{ height: frame.height, overflowAnchor: 'none' }}>
+    <div ref={bodyRef} className="relative w-full" style={{ height: frame.height, overflowAnchor: 'none' }}>
       {frame.rows.map(({ key, row, top, height, exiting }) => (
         <div
           key={key}

@@ -5,7 +5,7 @@
 // 测量走 settle 纪律（useSettledWidth）：检查器挤压动画/窗口拖拽期间 trackSpace 不变，
 // 停稳后一次提交——表头与全部行不再逐帧重渲染。
 import type React from 'react'
-import { createContext, useContext, useRef, useState } from 'react'
+import { createContext, use, useRef, useState } from 'react'
 import ScrollPane from '@/components/ui/ScrollPane'
 import { useSettledWidth } from '@/lib/useSettledWidth'
 import ListHeader from './ListHeader'
@@ -22,7 +22,7 @@ const TrackSpaceContext = createContext<number | null>(null)
  * @returns 轨道空间 px 或 null。
  */
 export function useTrackSpace(): number | null {
-  return useContext(TrackSpaceContext)
+  return use(TrackSpaceContext)
 }
 
 export default function ListPane({
@@ -40,7 +40,7 @@ export default function ListPane({
     : null
 
   return (
-    <TrackSpaceContext.Provider value={trackSpace}>
+    <TrackSpaceContext value={trackSpace}>
       <div className="flex h-full min-h-0 flex-col">
         <ListHeader />
         {/* Viewport 的 overflow-x 恒为 hidden：settle 期间 trackSpace 保持旧值，行内容按旧列宽
@@ -53,6 +53,6 @@ export default function ListPane({
           {children(viewport)}
         </ScrollPane>
       </div>
-    </TrackSpaceContext.Provider>
+    </TrackSpaceContext>
   )
 }

@@ -10,6 +10,9 @@ export interface CacheKey { engine: string, params: string }
 
 /**
  * @description 缓存命中：同键原文已翻过返回译文；写入时间早于 cutoffMs 的条目视为过期不命中。
+ * @param handle 翻译缓存数据库句柄。
+ * @param key 引擎与参数快照组成的缓存键。
+ * @param src 待查找的原文。
  * @param cutoffMs 过期判定截止毫秒时间戳（createdAt 文本毫秒串可直接比较）；null=不判过期。
  */
 export function cacheGet(handle: DbHandle, key: CacheKey, src: string, cutoffMs: number | null): string | null {

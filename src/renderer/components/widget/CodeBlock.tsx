@@ -162,14 +162,20 @@ function CodeBlockContent({
         )}
       >
         {lineNumbers && typeof children === 'string'
-          ? children
-              .replace(/\n$/, '')
-              .split('\n')
-              .map((line, index) => (
-                <CodeBlockLine key={index} numbered startLine={startLine + index}>
-                  {line}
-                </CodeBlockLine>
-              ))
+          ? (() => {
+              let lineNumber = startLine
+              return children
+                .replace(/\n$/, '')
+                .split('\n')
+                .map((line) => {
+                  const currentLine = lineNumber++
+                  return (
+                    <CodeBlockLine key={currentLine} numbered startLine={currentLine}>
+                      {line}
+                    </CodeBlockLine>
+                  )
+                })
+            })()
           : children}
       </code>
     </pre>

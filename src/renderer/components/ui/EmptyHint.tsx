@@ -4,9 +4,6 @@ import { cn } from '@/lib/cn'
 
 /**
  * @description 卡片式空态/提示块。
- * @param text 提示文案。
- * @param action 可选动作钮（如「重试」「去新建」）。
- * @param className 附加样式（覆盖默认内边距等）。
  */
 export default function EmptyHint({
   text,

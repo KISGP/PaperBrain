@@ -28,10 +28,6 @@ const EMPTY_DIRECTORIES: string[] = []
 
 /**
  * @description 论文详情抽屉里的附件分区。
- * @param paperId 论文 id。
- * @param attachments 附件登记行（详情载荷注入）。
- * @param collapsed 是否折叠。
- * @param onToggle 折叠切换回调。
  * @remarks PDF/笔记/画布走阅读窗打开，其它类型交系统默认程序；任何增删后失效详情查询以刷新附件。
  */
 export default function AttachmentsSection({

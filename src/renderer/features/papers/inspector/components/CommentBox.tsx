@@ -1,6 +1,6 @@
 import type { Paper } from '@shared/types'
 // 注释：Typora 式 Markdown 所见即所得（MarkdownInput）；本地即时输入，350ms 防抖后回写。
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import MarkdownInput from '@/components/ui/MarkdownInput'
 
 export default function CommentBox({
@@ -11,15 +11,17 @@ export default function CommentBox({
   onPatch: (id: string, patch: Partial<Paper>) => void
 }) {
   const [val, setVal] = useState(paper.comment || '')
-  const timer = useRef<number | null>(null)
-  useEffect(() => {
+  const timerRef = useRef<number | null>(null)
+  const [previousPaperId, setPreviousPaperId] = useState(paper.id)
+  if (previousPaperId !== paper.id) {
+    setPreviousPaperId(paper.id)
     setVal(paper.comment || '')
-  }, [paper.id])
+  }
   const onChange = (v: string) => {
     setVal(v)
-    if (timer.current)
-      window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(onPatch, 350, paper.id, { comment: v })
+    if (timerRef.current)
+      window.clearTimeout(timerRef.current)
+    timerRef.current = window.setTimeout(onPatch, 350, paper.id, { comment: v })
   }
   return (
     <MarkdownInput

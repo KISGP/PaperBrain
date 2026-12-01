@@ -74,7 +74,7 @@ export default function ListHeader() {
 
   const gridRef = useRef<HTMLDivElement | null>(null)
   /** 按压/拖拽进行态：active=false 为未达激活阈值的普通按压 */
-  const st = useRef<{
+  const pointerStateRef = useRef<{
     id: ColumnId
     slot: number
     startX: number
@@ -92,7 +92,7 @@ export default function ListHeader() {
     }
     if (pointerId != null)
       gridRef.current?.releasePointerCapture(pointerId)
-    st.current = null
+    pointerStateRef.current = null
   }
 
   /**
@@ -101,12 +101,12 @@ export default function ListHeader() {
    * 不依赖「transform 从 dx 动画归零」——布局跳变后该起始值不对应视觉位置，
    * 且 React 重排 DOM 时被拖列节点是否重挂会改变过渡是否触发，两个方向表现不一致。
    */
-  const settleTimers = useRef<[number, number] | null>(null)
+  const settleTimersRef = useRef<[number, number] | null>(null)
   const startSettle = (id: ColumnId, offset: number) => {
     // 上一轮收尾的定时器先撤：连续两次落位时旧 clearSettle 会截断新一轮 glide 段
-    if (settleTimers.current) {
-      clearTimeout(settleTimers.current[0])
-      clearTimeout(settleTimers.current[1])
+    if (settleTimersRef.current) {
+      clearTimeout(settleTimersRef.current[0])
+      clearTimeout(settleTimersRef.current[1])
     }
     useListColumnsStore.getState().beginSettle({ id, offset, glide: false })
     const t1 = window.setTimeout(() => {
@@ -118,13 +118,13 @@ export default function ListHeader() {
       () => useListColumnsStore.getState().clearSettle(),
       SETTLE_DELAY + SETTLE_MS,
     )
-    settleTimers.current = [t1, t2]
+    settleTimersRef.current = [t1, t2]
   }
   useEffect(
     () => () => {
-      if (settleTimers.current) {
-        clearTimeout(settleTimers.current[0])
-        clearTimeout(settleTimers.current[1])
+      if (settleTimersRef.current) {
+        clearTimeout(settleTimersRef.current[0])
+        clearTimeout(settleTimersRef.current[1])
       }
     },
     [],
@@ -161,11 +161,11 @@ export default function ListHeader() {
 
   /** 结束按压/拖拽：按住未达阈值即松手视为点击→循环排序；达阈值则提交或取消换位 */
   const finish = (doCommit: boolean) => {
-    const s = st.current
+    const s = pointerStateRef.current
     if (!s)
       return
     /* 先复位按压态，防止 releasePointerCapture 触发的 lostpointercapture 再次进入 */
-    st.current = null
+    pointerStateRef.current = null
     const dragNow = useListColumnsStore.getState().drag
     if (s.active && dragNow) {
       if (doCommit)
@@ -194,7 +194,7 @@ export default function ListHeader() {
     const slot = visibleIds.indexOf(id)
     if (slot < 0)
       return
-    st.current = {
+    pointerStateRef.current = {
       id,
       slot,
       startX: e.clientX,
@@ -205,7 +205,7 @@ export default function ListHeader() {
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
-    const s = st.current
+    const s = pointerStateRef.current
     if (!s)
       return
     const store = useListColumnsStore.getState()
@@ -251,7 +251,7 @@ export default function ListHeader() {
           onPointerUp={() => finish(true)}
           onPointerCancel={() => finish(false)}
           onLostPointerCapture={() => {
-            if (st.current)
+            if (pointerStateRef.current)
               finish(true)
           }}
         >
@@ -388,7 +388,7 @@ function WidthResizer({ col }: { col: ColumnDef }) {
   const [resizing, setResizing] = useState(false)
   const trackSpace = useTrackSpace()
   /** 拖拽进行态：起点指针、可见列 id 序与实测宽、被拖槽位、是否已移动、待提交的两列目标宽 */
-  const st = useRef<{
+  const resizeStateRef = useRef<{
     startX: number
     ids: ColumnId[]
     measured: number[]
@@ -415,7 +415,7 @@ function WidthResizer({ col }: { col: ColumnDef }) {
     const i = ids.indexOf(col.id)
     if (i < 0)
       return
-    st.current = {
+    resizeStateRef.current = {
       startX: e.clientX,
       ids,
       measured,
@@ -429,7 +429,7 @@ function WidthResizer({ col }: { col: ColumnDef }) {
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
-    const s = st.current
+    const s = resizeStateRef.current
     if (!s)
       return
     const leftId = s.ids[s.i]
@@ -479,10 +479,10 @@ function WidthResizer({ col }: { col: ColumnDef }) {
 
   /** 松手：拖拽过则仅提交这两列的目标宽，未拖动仅复位 */
   const finish = () => {
-    const s = st.current
+    const s = resizeStateRef.current
     if (!s)
       return
-    st.current = null
+    resizeStateRef.current = null
     setResizing(false)
     const store = useListColumnsStore.getState()
     if (s.moved && s.commitLeft != null) {
@@ -501,9 +501,9 @@ function WidthResizer({ col }: { col: ColumnDef }) {
 
   /** 系统取消（pointercancel）：丢弃快照不提交 */
   const cancel = () => {
-    if (!st.current)
+    if (!resizeStateRef.current)
       return
-    st.current = null
+    resizeStateRef.current = null
     setResizing(false)
     useListColumnsStore.getState().endResize()
   }

@@ -41,6 +41,7 @@ export const EMPTY_FORM: FormState = {
 
 /**
  * @description 只填空字段合并（预填共用规则）：空值跳过，已填字段一律不动。
+ * @param cur 当前论文表单。
  * @param patch 待预填字段，空串视为无值。
  * @returns filled 为本次实际填入的字段（供「已自动提取」标记）。
  */

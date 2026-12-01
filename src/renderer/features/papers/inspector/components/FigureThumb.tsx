@@ -1,6 +1,6 @@
 import type { FigureItem } from '@shared/types'
 // 图表缩略格：缩略图走 pbimg://；无缩略图/加载失败则只留空白格，但格子仍可点击开原图预览。
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { figureCaption } from '../lib/figureUtils'
 
@@ -14,11 +14,8 @@ export default function FigureThumb({
   onOpen: () => void
 }) {
   const caption = figureCaption(figure)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    setFailed(false)
-  }, [src])
-  const showImg = !!src && !failed
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const showImg = !!src && failedSrc !== src
   return (
     <Button
       variant="outline"
@@ -34,7 +31,10 @@ export default function FigureThumb({
               alt={caption}
               className="block h-auto w-full"
               draggable={false}
-              onError={() => setFailed(true)}
+              onError={() => {
+                if (src)
+                  setFailedSrc(src)
+              }}
             />
           )
         : (

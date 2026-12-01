@@ -6,7 +6,7 @@ import { Pencil } from 'lucide-react'
 // 阅读器侧栏「标注」tab：批注列表。
 // 交互原则：实体按钮优先——多选用条目前置复选框、合并/删除用按钮条，不做 Ctrl/⌘+点等键鼠组合；点击条目本体 = 跳页定位高亮。
 // 改色：右键条目弹 radix 颜色菜单（内置四色+用户色），另有「改为高亮/下划线」与下划线样式（直线/波浪）子菜单；下划线条目摘录带同色下划线装饰。
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/cn'
 import { INLINE_INPUT_CLS } from '@/styles/formField'
@@ -52,14 +52,16 @@ function AnnotationList({
   ) => void
   onUpdateComment: (id: string, comment: string) => void
 }) {
-  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [confirmDel, setConfirmDel] = useState(false)
   // 行内纯文本编辑笔记的条目 id（null = 非编辑态）
   const [editingId, setEditingId] = useState<string | null>(null)
   const PALETTE: AnnColor[] = userColors
 
   // 列表数据变化（合并/删除后）时清掉已不存在的选择，避免悬空 id
-  useEffect(() => {
+  const [previousAnnotations, setPreviousAnnotations] = useState(annotations)
+  if (previousAnnotations !== annotations) {
+    setPreviousAnnotations(annotations)
     setSelected((prev) => {
       const ids = new Set(annotations.map(a => a.id))
       const next = new Set([...prev].filter(id => ids.has(id)))
@@ -67,12 +69,9 @@ function AnnotationList({
         ? prev
         : next
     })
-  }, [annotations])
-
-  useEffect(() => {
-    if (selected.size === 0)
-      setConfirmDel(false)
-  }, [selected])
+  }
+  if (selected.size === 0 && confirmDel)
+    setConfirmDel(false)
 
   const toggle = (id: string) =>
     setSelected((prev) => {

@@ -317,9 +317,22 @@ export default function LatexWorkspace({
   const [files, setFiles] = useState<LatexWorkspaceEntry[]>([])
   const [openTabs, setOpenTabs] = useState<LatexWorkspaceTabItem[]>([])
   const [assetPreviewRevision, setAssetPreviewRevision] = useState(0)
-  const [filesLoaded, setFilesLoaded] = useState(false)
+  const [workspaceLoad, setWorkspaceLoad] = useState(() => ({
+    paperId,
+    workspaceRoot,
+    initialFile,
+    filesLoaded: false,
+    loading: true,
+  }))
+  const workspaceLoadMatches = workspaceLoad.paperId === paperId
+    && workspaceLoad.workspaceRoot === workspaceRoot
+    && workspaceLoad.initialFile === initialFile
+  const filesLoaded = workspaceLoadMatches && workspaceLoad.filesLoaded
   const [activeFile, setActiveFile] = useState('')
-  const [loading, setLoading] = useState(true)
+  const loading = !workspaceLoadMatches || workspaceLoad.loading
+  const setLoading = useCallback((nextLoading: boolean): void => {
+    setWorkspaceLoad(current => ({ ...current, loading: nextLoading }))
+  }, [])
   const [loadError, setLoadError] = useState('')
   const [autoCompile, setAutoCompile] = useState(true)
   const [autoSave, setAutoSave] = useState(true)
@@ -514,7 +527,7 @@ export default function LatexWorkspace({
         setLoadError(documentState.error)
       }
     },
-    [getDocumentStore],
+    [getDocumentStore, setLoading],
   )
 
   const setDirtyValue = useCallback(
@@ -544,9 +557,9 @@ export default function LatexWorkspace({
       ...tabFilesRef.current,
       ...openTabsRef.current.map(tab => tab.fileName),
     ])
-    window.setTimeout(() => {
+    queueMicrotask(() => {
       for (const fileName of fileNames) disposeLatexEditorModel(fileName)
-    }, 0)
+    })
   }, [])
 
   useEffect(() => {
@@ -764,7 +777,12 @@ export default function LatexWorkspace({
         return { ok: false, log: message }
       }
     },
-    [compileViewStore, paperId, workspaceRoot],
+    [
+      compileViewStore,
+      editorGridRef,
+      paperId,
+      workspaceRoot,
+    ],
   )
 
   const saveCurrent = useCallback(async (): Promise<void> => {
@@ -847,7 +865,7 @@ export default function LatexWorkspace({
       setLoadError(documentState?.error ?? '')
     }
     return true
-  }, [])
+  }, [setLoading])
 
   const addFileTab = useCallback((
     fileName: string,
@@ -993,6 +1011,7 @@ export default function LatexWorkspace({
     documentStores,
     prepareFileForTransition,
     replaceOpenTabs,
+    setLoading,
   ])
 
   const closeFileTabs = useCallback(async (
@@ -1493,34 +1512,44 @@ export default function LatexWorkspace({
   }
 
   useEffect(() => {
+    const timers = timerRef.current
     let alive = true
-    setFilesLoaded(false)
-    setLoading(true)
     void window.api
       .latexWorkspaceFiles(paperId, workspaceRoot)
       .then((tree) => {
         if (!alive)
           return
         setFiles(tree)
-        setFilesLoaded(true)
-        if (!tree.some(entry => entry.path === initialFile && entry.editable)
-          && !tree.some(entry => entry.path === 'main.tex' && entry.editable)) {
+        const hasSourceFile = tree.some(entry => entry.path === initialFile && entry.editable)
+          || tree.some(entry => entry.path === 'main.tex' && entry.editable)
+        setWorkspaceLoad({
+          paperId,
+          workspaceRoot,
+          initialFile,
+          filesLoaded: true,
+          loading: hasSourceFile,
+        })
+        if (!hasSourceFile) {
           setLoadError('此文件夹中没有可编辑的 LaTeX 源码文件。')
-          setLoading(false)
         }
       })
       .catch((e) => {
         if (!alive)
           return
         setLoadError(String((e as Error)?.message ?? e))
-        setLoading(false)
-        setFilesLoaded(true)
+        setWorkspaceLoad({
+          paperId,
+          workspaceRoot,
+          initialFile,
+          filesLoaded: true,
+          loading: false,
+        })
       })
     return () => {
       alive = false
       compileSequenceRef.current++
-      for (const timer of timerRef.current.values()) clearTimeout(timer)
-      timerRef.current.clear()
+      for (const timer of timers.values()) clearTimeout(timer)
+      timers.clear()
       if (autoSaveRef.current)
         void persistDirtyDocuments()
       void window.api.latexCompileCancel(paperId, workspaceRoot)
@@ -1587,7 +1616,9 @@ export default function LatexWorkspace({
     initialSourceFile,
     paperId,
     selectFile,
+    setLoading,
     workspaceRoot,
+    compileViewStore,
   ])
 
   useEffect(() => {
@@ -1779,7 +1810,7 @@ export default function LatexWorkspace({
       setOutputCollapsed(editorGrid.getTrackById('row', 'output').isCollapsed())
   }, [editorGridRef, workspaceGridRef])
 
-  const panelContext = useMemo(() => ({
+  const panelContext = {
     paperId,
     workspaceRoot,
     files,
@@ -1806,35 +1837,12 @@ export default function LatexWorkspace({
     onOpenAppSettings: () => emit('open-settings', { section: 'latex' }),
     onToggleOutput: toggleOutputPanel,
     onOpenSettings: () => setSettingsOpen(true),
-  }), [
-    activeFile,
-    compileViewStore,
-    copyText,
-    createWorkspaceEntry,
-    getDocumentStore,
-    fileClipboardPath,
-    fileOperationBusy,
-    files,
-    importWorkspaceEntries,
-    moveWorkspaceEntry,
-    navigationTarget,
-    navigateToDiagnostic,
-    onChange,
-    pasteWorkspaceEntry,
-    outputCollapsed,
-    pendingImport,
-    paperId,
-    assetPreviewRevision,
-    renameWorkspaceEntry,
-    selectFile,
-    toggleOutputPanel,
-    workspaceRoot,
-  ])
+  }
   const activeTab = openTabs.find(tab => tab.fileName === activeFile) ?? null
 
   return (
-    <LatexCompileViewContext.Provider value={compileViewStore}>
-      <LatexWorkspaceContext.Provider value={panelContext}>
+    <LatexCompileViewContext value={compileViewStore}>
+      <LatexWorkspaceContext value={panelContext}>
         <div className="relative h-full min-h-0 min-w-0 bg-win p-1 text-text">
           <Grid
             id={`${layoutId}:panels`}
@@ -2311,7 +2319,7 @@ export default function LatexWorkspace({
               )
             : null}
         </div>
-      </LatexWorkspaceContext.Provider>
-    </LatexCompileViewContext.Provider>
+      </LatexWorkspaceContext>
+    </LatexCompileViewContext>
   )
 }

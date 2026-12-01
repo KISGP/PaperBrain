@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { FileTreeNode, FileTreeProps } from './types'
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useState } from 'react'
 
 /**
  * @description 无 UI 文件树：负责递归渲染、目录深度与实例内折叠状态。
@@ -13,7 +13,10 @@ export default function FileTree<TData>({
   renderDirectory,
   renderFile,
 }: FileTreeProps<TData>) {
-  const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(() => {
+  const [treeState, setTreeState] = useState<{
+    collapsedPaths: Set<string>
+    revealPath: string | undefined
+  }>(() => {
     const paths = new Set<string>()
     if (initiallyCollapsed) {
       const collect = (items: FileTreeNode<TData>[]): void => {
@@ -26,31 +29,39 @@ export default function FileTree<TData>({
       }
       collect(nodes)
     }
-    return paths
+    return {
+      collapsedPaths: paths,
+      revealPath: undefined,
+    }
   })
 
-  useEffect(() => {
-    if (!revealPath)
-      return
-    setCollapsedPaths((current) => {
-      const next = new Set(current)
-      for (const path of current) {
-        if (revealPath === path || revealPath.startsWith(`${path}/`))
-          next.delete(path)
+  if (treeState.revealPath !== revealPath) {
+    setTreeState((current) => {
+      const next = new Set(current.collapsedPaths)
+      if (revealPath) {
+        for (const path of current.collapsedPaths) {
+          if (revealPath === path || revealPath.startsWith(`${path}/`))
+            next.delete(path)
+        }
       }
-      return next.size === current.size
-        ? current
-        : next
+      return {
+        collapsedPaths: next,
+        revealPath,
+      }
     })
-  }, [revealPath])
+  }
+  const collapsedPaths = treeState.collapsedPaths
 
   const toggleFolder = useCallback((path: string) => {
-    setCollapsedPaths((current) => {
-      const next = new Set(current)
+    setTreeState((current) => {
+      const next = new Set(current.collapsedPaths)
       if (next.has(path))
         next.delete(path)
       else next.add(path)
-      return next
+      return {
+        ...current,
+        collapsedPaths: next,
+      }
     })
   }, [])
 

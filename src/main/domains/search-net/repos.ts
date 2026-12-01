@@ -21,6 +21,8 @@ export interface SearchCacheKey {
 
 /**
  * @description 缓存命中：同键整页结果；写入时间早于 cutoffMs 的条目视为过期不命中。
+ * @param handle 搜索缓存数据库句柄。
+ * @param key 查询身份对应的缓存键。
  * @param cutoffMs 过期判定截止毫秒时间戳。
  * @returns 命中返回整页；未命中、过期或条目损坏返回 null（损坏降级记日志）。
  */

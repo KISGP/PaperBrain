@@ -39,11 +39,20 @@ export default function SelectionTranslationPanel({
   onPinnedChange: (pinned: boolean) => void
   onClose: () => void
 }) {
-  const [translation, setTranslation] = useState<{
-    status: 'loading' | 'ok' | 'error'
-    text: string
-    result?: string
-  }>(() => ({ status: 'loading', text: request.text }))
+  const [translationResult, setTranslationResult] = useState<{
+    requestId: number
+    value: {
+      status: 'loading' | 'ok' | 'error'
+      text: string
+      result?: string
+    }
+  }>(() => ({
+    requestId: request.id,
+    value: { status: 'loading', text: request.text },
+  }))
+  const translation = translationResult.requestId === request.id
+    ? translationResult.value
+    : { status: 'loading' as const, text: request.text }
   const [position, setPosition] = useState<Position | null>(null)
   const [size, setSize] = useState<Size>({ width: 288, height: 288 })
   const panelRef = useRef<HTMLDivElement>(null)
@@ -59,30 +68,38 @@ export default function SelectionTranslationPanel({
 
   useEffect(() => {
     let active = true
-    setTranslation({ status: 'loading', text: request.text })
     void window.api
       .translateSelection(request.text)
       .then((result) => {
         if (!active)
           return
         if (result.ok && result.text) {
-          setTranslation({ status: 'ok', text: request.text, result: result.text })
+          setTranslationResult({
+            requestId: request.id,
+            value: { status: 'ok', text: request.text, result: result.text },
+          })
         }
         else {
-          setTranslation({
-            status: 'error',
-            text: request.text,
-            result: result.error || '翻译失败',
+          setTranslationResult({
+            requestId: request.id,
+            value: {
+              status: 'error',
+              text: request.text,
+              result: result.error || '翻译失败',
+            },
           })
         }
       })
       .catch((error) => {
         if (!active)
           return
-        setTranslation({
-          status: 'error',
-          text: request.text,
-          result: String((error as Error)?.message || error),
+        setTranslationResult({
+          requestId: request.id,
+          value: {
+            status: 'error',
+            text: request.text,
+            result: String((error as Error)?.message || error),
+          },
         })
       })
     return () => {

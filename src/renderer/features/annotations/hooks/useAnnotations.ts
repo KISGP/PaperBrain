@@ -10,12 +10,12 @@ import { logger } from '@/lib/logger'
  * @description 缓存阅读器批注并同步标注的本地操作与文库拉取结果。
  */
 export default function useAnnotations(active: { key: string, paperId: string, fileName: string }) {
+  const { key, paperId, fileName } = active
   const [anns, setAnns] = useState<Record<string, Annotation[]>>({})
   const annsRef = useRef(anns)
   annsRef.current = anns
 
   useEffect(() => {
-    const { key, paperId, fileName } = active
     if (!paperId || !fileName)
       return
     let revision = 0
@@ -62,7 +62,7 @@ export default function useAnnotations(active: { key: string, paperId: string, f
       revision++
       unlisten()
     }
-  }, [active.key, active.paperId, active.fileName])
+  }, [key, paperId, fileName])
 
   const addAnnotation = useCallback(
     async (

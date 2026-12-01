@@ -120,11 +120,16 @@ export class ConnectorService {
   ): Promise<{ running: boolean, error?: string }> {
     if (!enabled) {
       await this.dispose()
-      return { running: this.isRunning() }
+      return {
+        running: this.isRunning(),
+      }
     }
-    if (this.round)
-      return { running: this.isRunning() }
-    const round = Symbol()
+    if (this.round) {
+      return {
+        running: this.isRunning(),
+      }
+    }
+    const round = Symbol('zotero-connector-listen-round')
     this.round = round
     return this.attemptListen(round, 0)
   }
@@ -241,7 +246,11 @@ export class ConnectorService {
         server.listen(PORT, HOST)
       }
       catch (error) {
-        onError(error instanceof Error ? error : new Error(String(error)))
+        onError(
+          error instanceof Error
+            ? error
+            : new Error(String(error)),
+        )
       }
     })
   }
@@ -272,7 +281,9 @@ export class ConnectorService {
     const code = (error as NodeJS.ErrnoException).code ?? null
     const isConflict = code === 'EADDRINUSE'
     const canRetry = isConflict && retries < MAX_PORT_RETRIES
-    const attempt = retries === 0 ? '首次监听' : `监听重试 ${retries}/${MAX_PORT_RETRIES}`
+    const attempt = retries === 0
+      ? '首次监听'
+      : `监听重试 ${retries}/${MAX_PORT_RETRIES}`
     const detail = `${attempt}失败${canRetry ? '，将重试' : '，已结束本轮'}: ${error.message}`
     if (canRetry) {
       logger.warn(detail)
@@ -292,8 +303,16 @@ export class ConnectorService {
         code,
         isWindows: process.platform === 'win32',
         retry: canRetry
-          ? { state: 'scheduled', delayMs: PORT_RETRY_DELAY_MS, limit: MAX_PORT_RETRIES }
-          : { state: isConflict ? 'exhausted' : 'skipped' },
+          ? {
+              state: 'scheduled',
+              delayMs: PORT_RETRY_DELAY_MS,
+              limit: MAX_PORT_RETRIES,
+            }
+          : {
+              state: isConflict
+                ? 'exhausted'
+                : 'skipped',
+            },
       })
     }
     return { running: false, error: error.message }

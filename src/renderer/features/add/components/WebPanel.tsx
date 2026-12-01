@@ -201,9 +201,9 @@ export default function WebPanel() {
                 <div className="flex flex-col gap-1.5">
                   {attachments.length
                     ? (
-                        attachments.map((attachment, index) => (
+                        attachments.map(attachment => (
                           <div
-                            key={`${attachment.title}-${index}`}
+                            key={JSON.stringify([attachment.title, attachment.mimeType])}
                             className="flex items-center gap-2 text-sm text-text"
                           >
                             <Paperclip size={12} className="flex-none text-faint" />

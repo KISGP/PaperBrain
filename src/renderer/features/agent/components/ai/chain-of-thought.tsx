@@ -4,7 +4,7 @@ import { Brain, CheckCircle2, Loader, Wrench, XCircle } from 'lucide-react'
 // 结构 = Trace 组合：摘要行（TraceCollapsible）展开为步骤（TraceLine），running 态摘要 shimmer；
 // 折叠状态 undefined = 跟随 running（上游 Trace 契约）；含搜索卡片的宿主以 keepOpen 保持展开。
 // 边界：radix 变体无上游 Base-UI 的 keepMounted（摘要收起即卸载步骤，步骤内展开态随重挂复位）。
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Streamdown } from 'streamdown'
 import { CodeBlock, CodeBlockContent } from '@/components/widget/CodeBlock'
 import { cn } from '@/lib/cn'
@@ -107,33 +107,38 @@ function ToolStep({
         ? 'error'
         : undefined
   const [open, setOpen] = useState<boolean | undefined>(undefined)
-  useEffect(() => {
+  const [previousStatus, setPreviousStatus] = useState(status)
+  if (status !== previousStatus) {
+    setPreviousStatus(status)
     if (status === 'running')
       setOpen(true)
-  }, [status])
+  }
 
   const body = renderToolBody?.(msg)
   const output = msg.output?.length
     ? (
         <div className="flex flex-col gap-1.5 py-1">
-          {msg.output.map((b, i) =>
-            b.type === 'image'
+          {msg.output.map((b) => {
+            const key = b.type === 'image'
+              ? `${b.mimeType}:${b.data.length}:${b.data.slice(0, 32)}`
+              : b.text
+            return b.type === 'image'
               ? (
                   <img
-                    key={i}
+                    key={key}
                     src={`data:${b.mimeType};base64,${b.data}`}
                     alt=""
                     className="max-h-96 w-auto max-w-full rounded-md border border-hairline"
                   />
                 )
               : (
-                  <CodeBlock key={i} size="sm">
+                  <CodeBlock key={key} size="sm">
                     <CodeBlockContent wrap className="max-h-64">
                       {b.text}
                     </CodeBlockContent>
                   </CodeBlock>
-                ),
-          )}
+                )
+          })}
         </div>
       )
     : null
@@ -196,13 +201,11 @@ export interface ChainOfThoughtProps {
  */
 export function ChainOfThought({ items, active, renderToolBody, keepOpen = false }: ChainOfThoughtProps) {
   const [open, setOpen] = useState<boolean | undefined>(undefined)
-  useEffect(() => {
-    if (keepOpen) {
-      setOpen(true)
-      return
-    }
-    setOpen(active)
-  }, [active, keepOpen])
+  const [previousState, setPreviousState] = useState({ active, keepOpen })
+  if (previousState.active !== active || previousState.keepOpen !== keepOpen) {
+    setPreviousState({ active, keepOpen })
+    setOpen(keepOpen || active)
+  }
 
   const thoughts = items.reduce((n, m) => n + (m.role === 'thought'
     ? 1

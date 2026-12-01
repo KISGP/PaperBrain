@@ -187,19 +187,19 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
 
   // 引用 chip 数量增加即聚焦输入卡（面板打开/已开均可；删除减少不抢焦点）
   const [focusSeq, setFocusSeq] = useState(0)
-  const lastDraftCount = useRef(0)
+  const lastDraftCountRef = useRef(0)
   useEffect(() => {
     const n = attachDrafts?.length ?? 0
-    if (n > lastDraftCount.current)
+    if (n > lastDraftCountRef.current)
       setFocusSeq(v => v + 1)
-    lastDraftCount.current = n
+    lastDraftCountRef.current = n
   }, [attachDrafts])
   // 选区「添加到聊天」的引用块：追加进输入框文本（markdown 引用格式），随后聚焦
-  const lastCiteSeq = useRef(0)
+  const lastCiteSeqRef = useRef(0)
   useEffect(() => {
-    if (!pendingCitation || pendingCitation.seq <= lastCiteSeq.current)
+    if (!pendingCitation || pendingCitation.seq <= lastCiteSeqRef.current)
       return
-    lastCiteSeq.current = pendingCitation.seq
+    lastCiteSeqRef.current = pendingCitation.seq
     setInput(cur => (cur.trim()
       ? `${cur}\n\n${pendingCitation.text}`
       : pendingCitation.text))
@@ -244,6 +244,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
   }, [
     docKey,
     chatId,
+    conv?.agentId,
     conv?.acpSessionId,
     conv?.annCalls,
     msgs,
@@ -513,10 +514,10 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
       <div className="flex-none p-2">
         {msgs.length === 0 && presets.length > 0 && (
           <div className="mb-1.5 flex flex-col gap-1.5">
-            {presets.map((p, i) => (
+            {presets.map(p => (
               <Button
                 variant="outline"
-                key={`${i}-${p.title}`}
+                key={`${p.title}-${p.text}`}
                 type="button"
                 onClick={() => {
                   if (chatId)

@@ -344,15 +344,6 @@ function CardRow({
 
 /**
  * @description 论文卡片列表：纯文字无边框条目，多选由工具栏按钮进入（进入后行内才渲染复选框），后台任务状态显示于行右端。
- * @param papers 已筛选并排序的论文列表。
- * @param selId 当前选中（打开详情）的论文 id。
- * @param onPaperClick 选中某篇论文并打开右侧详情。
- * @param groups 分组字典，用作右键「加入分组」子菜单条目。
- * @param onToggleGroup 勾选或取消某分组。
- * @param onRemoveFromGroup 分组视图下移出当前分组；缺省不渲染该项。
- * @param onDeletePaper 删除论文（点击后由调用方弹确认框）；缺省不渲染该项。
- * @param onCreateLatex 为论文创建 LaTeX 项目；缺省不渲染该项。
- * @param onRefreshAttachments 重新扫描论文附件目录；缺省不渲染刷新项。
  * @remarks 行按需挂载（react-window 动态行高 + 覆盖式滚动容器）；选中态与多选集合由父级持有，离屏行不渲染。
  */
 export default function PaperCardList({

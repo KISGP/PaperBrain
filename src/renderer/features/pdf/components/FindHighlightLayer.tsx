@@ -29,13 +29,12 @@ export default function FindHighlightLayer({
       viewBox={`0 0 ${sw} ${sh}`}
       preserveAspectRatio="none"
     >
-      {hits.map((quads, i) =>
-        active && i === activeIndex
-          ? null
-          : (
-              <path key={i} d={quadsPath(quads)} fillRule="nonzero" className="fill-accent/20" />
-            ),
-      )}
+      {hits.map((quads, i) => {
+        if (active && i === activeIndex)
+          return null
+        const path = quadsPath(quads)
+        return <path key={path} d={path} fillRule="nonzero" className="fill-accent/20" />
+      })}
       {/* 当前命中最后绘制置顶：深色不被同页其余命中叠色 */}
       {active
         ? (

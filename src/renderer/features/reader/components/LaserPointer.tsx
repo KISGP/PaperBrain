@@ -252,15 +252,11 @@ export default function LaserPointer({ containerRef }: { containerRef: RefObject
     container.addEventListener('pointermove', onPointerMove, true)
     container.addEventListener('pointerup', endTrail, true)
     container.addEventListener('pointercancel', endTrail, true)
-    for (const type of [
-      'mousedown',
-      'click',
-      'auxclick',
-      'dblclick',
-      'contextmenu',
-    ]) {
-      container.addEventListener(type, onBlock, true)
-    }
+    container.addEventListener('mousedown', onBlock, true)
+    container.addEventListener('click', onBlock, true)
+    container.addEventListener('auxclick', onBlock, true)
+    container.addEventListener('dblclick', onBlock, true)
+    container.addEventListener('contextmenu', onBlock, true)
     window.addEventListener('pointerup', endTrail)
     window.addEventListener('pointercancel', endTrail)
     return () => {
@@ -270,15 +266,11 @@ export default function LaserPointer({ containerRef }: { containerRef: RefObject
       container.removeEventListener('pointermove', onPointerMove, true)
       container.removeEventListener('pointerup', endTrail, true)
       container.removeEventListener('pointercancel', endTrail, true)
-      for (const type of [
-        'mousedown',
-        'click',
-        'auxclick',
-        'dblclick',
-        'contextmenu',
-      ]) {
-        container.removeEventListener(type, onBlock, true)
-      }
+      container.removeEventListener('mousedown', onBlock, true)
+      container.removeEventListener('click', onBlock, true)
+      container.removeEventListener('auxclick', onBlock, true)
+      container.removeEventListener('dblclick', onBlock, true)
+      container.removeEventListener('contextmenu', onBlock, true)
       window.removeEventListener('pointerup', endTrail)
       window.removeEventListener('pointercancel', endTrail)
       cancelAnimationFrame(raf)

@@ -322,6 +322,11 @@ function formulaImageTensor(rgba: Uint8Array, w: number, h: number): ort.Tensor 
 
 /**
  * @description 对公式图执行 FormulaNet 两段式 greedy 自回归解码，并在每步响应取消。
+ * @param image 公式图预处理后的模型输入张量。
+ * @param encoder FormulaNet 编码器会话。
+ * @param decoder 首步解码器会话。
+ * @param decoderWithPast 带 KV 缓存的后续解码器会话。
+ * @param assets 公式模型的词表与解码参数。
  * @param taskId 任务 id，用于逐步检查取消请求。
  */
 async function recognizeFormula(

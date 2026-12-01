@@ -38,6 +38,7 @@ export default function LinkPreview({
 }) {
   // PDF 页面主题：气泡位图与页面同配方（multiply/invert），面板框架仍跟随窗口主题
   const pdfTheme = usePdfTheme()
+  const lineOccurrences = new Map<string, number>()
   return (
     <div
       className="bubble-in overflow-hidden rounded-md border border-panel-border bg-panel shadow-pb-float"
@@ -122,11 +123,15 @@ export default function LinkPreview({
             <div className="select-text max-h-[7.75rem] overflow-y-auto px-2.5 py-1.5 text-sm leading-relaxed">
               {lines.length
                 ? (
-                    lines.map((l, i) => (
-                      <div key={i} className={cn(kind === 'url' && 'break-all text-accent')}>
-                        {l || '\u00A0'}
-                      </div>
-                    ))
+                    lines.map((line) => {
+                      const occurrence = lineOccurrences.get(line) ?? 0
+                      lineOccurrences.set(line, occurrence + 1)
+                      return (
+                        <div key={JSON.stringify([line, occurrence])} className={cn(kind === 'url' && 'break-all text-accent')}>
+                          {line || '\u00A0'}
+                        </div>
+                      )
+                    })
                   )
                 : (
                     <span className="text-faint">…</span>

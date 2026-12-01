@@ -281,7 +281,6 @@ export default function useAttachments(
   }, [
     deletePrompt,
     dontAsk,
-    settings,
     qc,
     runDelete,
   ])

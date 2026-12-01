@@ -1,7 +1,7 @@
 import type { AgentPermissionRequest } from '@shared/types'
 import { ShieldAlert, X } from 'lucide-react'
 // agent 权限批准条：独立单行卡，宿主渲染在输入卡正上方；无遮罩，仅按钮操作，rawInput 不展示。
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/cn'
 import { logger } from '@/lib/logger'
@@ -16,8 +16,6 @@ const KIND_LABELS: Record<string, { short: string, label: string }> = {
 
 /**
  * @description 权限批准条：单行展示待批操作与选项按钮。
- * @param request 待批的权限请求。
- * @param onChoice 选择回传；optionId 为 null 表示取消。
  * @remarks busy 期间忽略重复点击，回传失败恢复可点并记日志；不经 Esc 取消(误按等效拒绝)，仅按钮操作。
  */
 export function PermissionPrompt({
@@ -28,6 +26,11 @@ export function PermissionPrompt({
   onChoice: (requestId: string, optionId: string | null) => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
+  const [previousRequestId, setPreviousRequestId] = useState(request.requestId)
+  if (previousRequestId !== request.requestId) {
+    setPreviousRequestId(request.requestId)
+    setBusy(false)
+  }
   const choose = useCallback(
     async (optionId: string | null) => {
       if (busy) {
@@ -48,7 +51,6 @@ export function PermissionPrompt({
     },
     [busy, onChoice, request.requestId],
   )
-  useEffect(() => setBusy(false), [request.requestId])
   const operation = request.toolCall.title || request.toolCall.name || 'Agent 请求执行操作'
 
   return (

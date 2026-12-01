@@ -7,7 +7,7 @@ import type { PenSettings } from '@/lib/penStroke'
 // 聚合提交：落笔间隔 <1s 的连续多笔归同一条批注（segments 单段多笔画，按页/色/宽/笔型签名分组）；
 // 提交时把当时笔型参数快照进 segment（渲染确定性重放，改设置不重画旧笔迹）。
 // 提交后笔迹留在实时层，待批注落库渲染（HighlightLayer）后移除，避免闪烁。
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef } from 'react'
 import { penOptionsOf, strokeD } from '@/lib/penStroke'
 
 /**
@@ -44,10 +44,6 @@ function entrySig(e: PenEntry): string {
 
 /**
  * @description 画笔涂写层。
- * @param containerRef 页面滚动容器（ReaderPdf 的 pagesRef）；其上挂捕获阶段指针拦截与光标样式。
- * @param settings 当前画笔设置（面板调整实时生效：未提交笔迹按新参数重渲，新笔画按新设置采集）。
- * @param annotations 已落库批注列表：条目 id 出现其中即从实时层移除（由落库渲染接管）。
- * @param onCreate 提交一组笔画（单段多笔画 segment）；返回批注行，失败返回 null（实时层丢弃该组）。
  */
 export default function PenLayer({
   containerRef,
@@ -60,13 +56,13 @@ export default function PenLayer({
   annotations: Annotation[]
   onCreate: (segment: AnnotationSegment, color: string) => Promise<Annotation | null>
 }) {
-  const [, setVersion] = useState(0)
+  const [, forceRender] = useReducer((version: number) => version + 1, 0)
   const entriesRef = useRef<PenEntry[]>([])
-  const pathEls = useRef(new Map<number, SVGPathElement>())
-  const keySeq = useRef(0)
-  const pressing = useRef(false)
-  const activeEntry = useRef<PenEntry | null>(null)
-  const commitTimer = useRef<number | null>(null)
+  const pathElsRef = useRef(new Map<number, SVGPathElement>())
+  const keySeqRef = useRef(0)
+  const pressingRef = useRef(false)
+  const activeEntryRef = useRef<PenEntry | null>(null)
+  const commitTimerRef = useRef<number | null>(null)
   const onCreateRef = useRef(onCreate)
   onCreateRef.current = onCreate
   const settingsRef = useRef(settings)
@@ -74,7 +70,7 @@ export default function PenLayer({
   /** rAF 唤醒器由 mount effect 注入（设置预览从组件层唤起） */
   const wakeRef = useRef<() => void>(() => {})
 
-  const bump = () => setVersion(v => v + 1)
+  const bump = () => forceRender()
 
   const dropEntries = useCallback((gone: PenEntry[]) => {
     const ids = new Set(gone)
@@ -84,9 +80,9 @@ export default function PenLayer({
 
   /** 提交未提交条目：按签名切段逐组落库（一签名一条批注、一段多笔画） */
   const commitGroup = useCallback(() => {
-    if (commitTimer.current !== null) {
-      clearTimeout(commitTimer.current)
-      commitTimer.current = null
+    if (commitTimerRef.current !== null) {
+      clearTimeout(commitTimerRef.current)
+      commitTimerRef.current = null
     }
     const pending = entriesRef.current.filter(e => e.id === null && e.finished && e.pts.length)
     if (!pending.length)
@@ -121,10 +117,10 @@ export default function PenLayer({
 
   // 设置变更：未提交条目按新设置更新（实时预览），已提交条目保持落库快照不动；
   // simulatePressure 是各笔落笔时的设备推导值，预览不覆写
-  const prevSettings = useRef(settings)
+  const prevSettingsRef = useRef(settings)
   useEffect(() => {
-    if (prevSettings.current !== settings) {
-      prevSettings.current = settings
+    if (prevSettingsRef.current !== settings) {
+      prevSettingsRef.current = settings
       let changed = false
       for (const e of entriesRef.current) {
         if (e.id !== null)
@@ -183,7 +179,7 @@ export default function PenLayer({
         pageEls.set(Number(el.dataset.page), el)
       }
       for (const e of entriesRef.current) {
-        const el = pathEls.current.get(e.key)
+        const el = pathElsRef.current.get(e.key)
         const pageEl = pageEls.get(e.page)
         if (!el || !pageEl)
           continue
@@ -207,7 +203,7 @@ export default function PenLayer({
         else el.removeAttribute('d')
       }
       // 按住中恒续帧；松手后仍有条目（等落库接管或丢弃）时续帧，全空停表
-      if (pressing.current || entriesRef.current.length > 0) {
+      if (pressingRef.current || entriesRef.current.length > 0) {
         raf = requestAnimationFrame(draw)
       }
       else {
@@ -239,15 +235,15 @@ export default function PenLayer({
       const rect = pageEl?.getBoundingClientRect()
       if (!pageEl || !rect || rect.width <= 0 || rect.height <= 0)
         return
-      if (commitTimer.current !== null) {
-        clearTimeout(commitTimer.current)
-        commitTimer.current = null
+      if (commitTimerRef.current !== null) {
+        clearTimeout(commitTimerRef.current)
+        commitTimerRef.current = null
       }
       const s = settingsRef.current
       // 压力来源按设备推导：手写笔（pointerType=pen）用笔尖真压感，鼠标/触屏用书写速度模拟
       const useDevicePressure = e.pointerType === 'pen' && s.thinning > 0
       const entry: PenEntry = {
-        key: ++keySeq.current,
+        key: ++keySeqRef.current,
         id: null,
         page,
         color: s.color,
@@ -261,8 +257,8 @@ export default function PenLayer({
         finished: false,
       }
       entriesRef.current = [...entriesRef.current, entry]
-      activeEntry.current = entry
-      pressing.current = true
+      activeEntryRef.current = entry
+      pressingRef.current = true
       bump()
       try {
         container.setPointerCapture(e.pointerId)
@@ -274,8 +270,8 @@ export default function PenLayer({
     }
 
     const onPointerMove = (e: PointerEvent) => {
-      const entry = activeEntry.current
-      if (!pressing.current || !entry)
+      const entry = activeEntryRef.current
+      if (!pressingRef.current || !entry)
         return
       e.preventDefault()
       e.stopPropagation()
@@ -301,14 +297,14 @@ export default function PenLayer({
     }
 
     const endStroke = () => {
-      if (!pressing.current)
+      if (!pressingRef.current)
         return
-      pressing.current = false
-      const entry = activeEntry.current
-      activeEntry.current = null
+      pressingRef.current = false
+      const entry = activeEntryRef.current
+      activeEntryRef.current = null
       if (entry) {
         entry.finished = true
-        commitTimer.current = window.setTimeout(commitGroup, AGGREGATE_GAP_MS)
+        commitTimerRef.current = window.setTimeout(commitGroup, AGGREGATE_GAP_MS)
         wake()
       }
     }
@@ -331,14 +327,10 @@ export default function PenLayer({
     container.addEventListener('pointermove', onPointerMove, true)
     container.addEventListener('pointerup', endStroke, true)
     container.addEventListener('pointercancel', endStroke, true)
-    for (const type of [
-      'mousedown',
-      'click',
-      'auxclick',
-      'dblclick',
-    ]) {
-      container.addEventListener(type, onBlock, true)
-    }
+    container.addEventListener('mousedown', onBlock, true)
+    container.addEventListener('click', onBlock, true)
+    container.addEventListener('auxclick', onBlock, true)
+    container.addEventListener('dblclick', onBlock, true)
     window.addEventListener('pointerup', endStroke)
     window.addEventListener('pointercancel', endStroke)
     return () => {
@@ -347,14 +339,10 @@ export default function PenLayer({
       container.removeEventListener('pointermove', onPointerMove, true)
       container.removeEventListener('pointerup', endStroke, true)
       container.removeEventListener('pointercancel', endStroke, true)
-      for (const type of [
-        'mousedown',
-        'click',
-        'auxclick',
-        'dblclick',
-      ]) {
-        container.removeEventListener(type, onBlock, true)
-      }
+      container.removeEventListener('mousedown', onBlock, true)
+      container.removeEventListener('click', onBlock, true)
+      container.removeEventListener('auxclick', onBlock, true)
+      container.removeEventListener('dblclick', onBlock, true)
       window.removeEventListener('pointerup', endStroke)
       window.removeEventListener('pointercancel', endStroke)
       cancelAnimationFrame(raf)
@@ -371,8 +359,8 @@ export default function PenLayer({
           key={e.key}
           ref={(el) => {
             if (el)
-              pathEls.current.set(e.key, el)
-            else pathEls.current.delete(e.key)
+              pathElsRef.current.set(e.key, el)
+            else pathElsRef.current.delete(e.key)
           }}
           fill={e.color}
         />

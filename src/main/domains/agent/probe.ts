@@ -211,6 +211,7 @@ export class ProbeService {
 
   /**
    * @description 手动引擎目录落库前验证：按目标 Agent 的已知布局定位入口并检查可运行性。
+   * @param dir 用户选择的候选引擎目录。
    * @param agentId 目标 agent；未提供时验证 Codex。
    * @returns 命中的引擎完整路径与版本；任一环节失败返回 error（设置页拒绝落库）。
    */

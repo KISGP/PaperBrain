@@ -33,7 +33,9 @@ function connectorFailureReason({ code, isWindows }: ZoteroConnectorBindFailure)
     case 'EADDRNOTAVAIL':
       return '本地地址不可用'
     default:
-      return code ? `无法监听本地端口（${code}）` : '无法监听本地端口'
+      if (code)
+        return `无法监听本地端口（${code}）`
+      return '无法监听本地端口'
   }
 }
 

@@ -380,6 +380,7 @@ export default function AdvancedPanel({
       : r)))
   const from3 = toDate3(filters.dateFrom)
   const to3 = toDate3(filters.dateTo)
+  const conditionOccurrences = new Map<string, number>()
   return (
     <div
       className="mx-0.5 flex flex-col gap-2 rounded-xl border border-panel-border bg-panel px-3 py-3 shadow-sm"
@@ -406,47 +407,55 @@ export default function AdvancedPanel({
           <X size={16} />
         </Button>
       </div>
-      {conds.map((c, i) => (
-        <div key={i} className="flex items-center gap-1.5">
-          {i > 0
-            ? (
-                <div className="w-[5.375rem] flex-none">
-                  <PopSelect
-                    ariaLabel="连接词"
-                    value={c.op ?? 'AND'}
-                    options={OP_OPTIONS}
-                    onChange={v => patchCond(i, { op: v as SearchOperator })}
-                  />
-                </div>
-              )
-            : null}
-          <div className="w-[7rem] flex-none">
-            <PopSelect
-              ariaLabel="字段限定"
-              value={c.field}
-              options={FIELD_OPTIONS}
-              onChange={v => patchCond(i, { field: v as SearchField })}
+      {conds.map((c, i) => {
+        const identity = JSON.stringify([
+          c.field,
+          c.op ?? 'AND',
+        ])
+        const occurrence = conditionOccurrences.get(identity) ?? 0
+        conditionOccurrences.set(identity, occurrence + 1)
+        return (
+          <div key={`${identity}-${occurrence}`} className="flex items-center gap-1.5">
+            {i > 0
+              ? (
+                  <div className="w-[5.375rem] flex-none">
+                    <PopSelect
+                      ariaLabel="连接词"
+                      value={c.op ?? 'AND'}
+                      options={OP_OPTIONS}
+                      onChange={v => patchCond(i, { op: v as SearchOperator })}
+                    />
+                  </div>
+                )
+              : null}
+            <div className="w-[7rem] flex-none">
+              <PopSelect
+                ariaLabel="字段限定"
+                value={c.field}
+                options={FIELD_OPTIONS}
+                onChange={v => patchCond(i, { field: v as SearchField })}
+              />
+            </div>
+            <input
+              className={COND_INPUT}
+              value={c.text}
+              onChange={e => patchCond(i, { text: e.target.value })}
+              placeholder="关键词…"
+              aria-label={`条件 ${i + 1} 关键词`}
             />
+            <Button
+              variant="ghost"
+              type="button"
+              className={DEL_BTN}
+              aria-label="删除条件"
+              title="删除条件"
+              onClick={() => setConds(conds.filter((_, j) => j !== i))}
+            >
+              <X size={13} />
+            </Button>
           </div>
-          <input
-            className={COND_INPUT}
-            value={c.text}
-            onChange={e => patchCond(i, { text: e.target.value })}
-            placeholder="关键词…"
-            aria-label={`条件 ${i + 1} 关键词`}
-          />
-          <Button
-            variant="ghost"
-            type="button"
-            className={DEL_BTN}
-            aria-label="删除条件"
-            title="删除条件"
-            onClick={() => setConds(conds.filter((_, j) => j !== i))}
-          >
-            <X size={13} />
-          </Button>
-        </div>
-      ))}
+        )
+      })}
       <div className="flex flex-wrap items-center gap-1.5">
         <Button
           variant="ghost"

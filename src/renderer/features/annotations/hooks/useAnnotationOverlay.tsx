@@ -8,7 +8,7 @@ import type {
 import type { Rect, SelBar } from '@/lib/pageGeometry'
 // 页内批注上屏编排 hook：单页批注的状态与交互中枢——选区创建、卡片列避让重排、命中钉住、
 // 页内右键菜单、把手拖动与高亮几何；由 pdf/PageView 编排进页面表面，呈现交给本域组件。
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { buildSelectionQuads } from '@/lib/pageGeometry'
 import { inkHitAt } from '@/lib/penStroke'
 import { firstPageOf, layoutAnnotationCards, quadsForOf } from '../lib/annotationLayout'
@@ -75,19 +75,20 @@ export default function useAnnotationOverlay(opts: {
     onUpdate,
     onDelete,
   } = opts
-  const cardRefs = useRef(new Map<string, HTMLDivElement>())
+  const cardElementsRef = useRef(new Map<string, HTMLDivElement>())
 
   const [selBar, setSelBar] = useState<SelBar | null>(null)
   /** 点击高亮后的钉住态：把手常驻显示，不随卡片悬停消失；点空白处取消 */
   const [pinnedId, setPinnedId] = useState<string | null>(null)
-  const [highlightedId, setActiveId] = useState<string | null>(null)
-  const [heights, setHeights] = useState(new Map<string, number>())
-  const activeId = cardDragging ? null : highlightedId
-
-  useLayoutEffect(() => {
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [heights, setHeights] = useState(() => new Map<string, number>())
+  const [previousCardDragging, setPreviousCardDragging] = useState(cardDragging)
+  if (previousCardDragging !== cardDragging) {
+    setPreviousCardDragging(cardDragging)
     if (cardDragging)
       setActiveId(null)
-  }, [cardDragging])
+  }
+  const visibleActiveId = cardDragging ? null : activeId
 
   const quadsFor = (a: Annotation) => quadsForOf(a, pageNumber)
 
@@ -277,31 +278,36 @@ export default function useAnnotationOverlay(opts: {
   const pageLeft = showGutters ? gw : 0
 
   // 编辑器挂载或内容换行会改变卡片高度，量取边框盒后重新排布两栏。
+  const measureCardHeights = useCallback(() => {
+    const next = new Map<string, number>()
+    for (const [id, el] of cardElementsRef.current) next.set(id, el.offsetHeight)
+    setHeights(prev => prev.size === next.size
+      && [...next].every(([id, height]) => prev.get(id) === height)
+      ? prev
+      : next)
+  }, [])
+
   useLayoutEffect(() => {
     if (!showGutters)
       return
-    const measure = () => {
-      const next = new Map<string, number>()
-      for (const [id, el] of cardRefs.current) next.set(id, el.offsetHeight)
-      setHeights(prev => prev.size === next.size
-        && [...next].every(([id, height]) => prev.get(id) === height)
-        ? prev
-        : next)
-    }
-    measure()
-    const ro = new ResizeObserver(measure)
-    for (const el of cardRefs.current.values()) ro.observe(el, { box: 'border-box' })
+    const ro = new ResizeObserver(measureCardHeights)
+    for (const el of cardElementsRef.current.values()) ro.observe(el, { box: 'border-box' })
     return () => ro.disconnect()
-  }, [showGutters, cardAnns, gutterWidth])
+  }, [
+    showGutters,
+    cardAnns,
+    gutterWidth,
+    measureCardHeights,
+  ])
 
   // 悬浮批注卡时画红色虚线，从卡片真实位置斜连到对应高亮——卡片在下方时线是斜的，而非在高亮行横飘。
   let conn: ReactNode = null
-  if (showGutters && activeId) {
-    const a = annotations.find(x => x.id === activeId)
+  if (showGutters && visibleActiveId) {
+    const a = annotations.find(x => x.id === visibleActiveId)
     const q = a
       ? quadsFor(a)[0]
       : undefined
-    const position = cardLayout.positions.get(activeId)
+    const position = cardLayout.positions.get(visibleActiveId)
     if (q && position) {
       const W = size.w || 600
       const { side, top, height } = position
@@ -344,10 +350,10 @@ export default function useAnnotationOverlay(opts: {
     pageMenu,
     setPageMenu,
     pinnedId,
-    activeId,
+    activeId: visibleActiveId,
     setActiveId,
     cardDragging,
-    cardRefs,
+    cardRefs: cardElementsRef,
     cardAnns,
     cardLayout,
     dragQuads,

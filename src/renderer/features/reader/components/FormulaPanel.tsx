@@ -100,6 +100,7 @@ export default function FormulaPanel({
               )
             : preview.html
               ? (
+                  // eslint-disable-next-line react/dom-no-dangerously-set-innerhtml -- KaTeX 在 trust=false 下生成预览标记。
                   <div className="min-w-max" dangerouslySetInnerHTML={{ __html: preview.html }} />
                 )
               : (

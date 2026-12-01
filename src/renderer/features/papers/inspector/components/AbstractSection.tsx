@@ -20,7 +20,7 @@ export default function AbstractSection({
   const [translated, setTranslated] = useState<string | null>(null)
   const [showTranslated, setShowTranslated] = useState(false)
   const [translating, setTranslating] = useState(false)
-  const inFlight = useRef(false)
+  const inFlightRef = useRef(false)
   if (!t)
     return null
 
@@ -30,9 +30,9 @@ export default function AbstractSection({
       setShowTranslated(v => !v)
       return
     }
-    if (inFlight.current)
+    if (inFlightRef.current)
       return
-    inFlight.current = true
+    inFlightRef.current = true
     setTranslating(true)
     void window.api
       .translateSelection(t)
@@ -51,7 +51,7 @@ export default function AbstractSection({
         toast.error(`翻译失败：${String((e as Error)?.message ?? e)}`)
       })
       .finally(() => {
-        inFlight.current = false
+        inFlightRef.current = false
         setTranslating(false)
       })
   }

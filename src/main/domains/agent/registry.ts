@@ -488,6 +488,7 @@ function resolveCodexEngine(overrideDir?: string, manualOnly = false): { path: s
 
 /**
  * @description 解析指定 agent 的启动描述（每次 spawn 前调用：MSIX 版本路径随应用更新漂移，不可缓存）。
+ * @param id 目标 agent 标识。
  * @param overrideDir 用户手动指定的引擎安装目录；布局不命中时继续自动探测。
  * @param manualOnly true 时只检查 overrideDir，用于保存前验证。
  * @returns 启动描述；该 agent 未安装返回 null（面板显示「未检测到」）。

@@ -150,7 +150,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
   const [preview, setPreview] = useState<MergedSearchItem | null>(null)
   const srcRef = useRef<HTMLDivElement | null>(null)
   const searchLayoutRef = useRef<HTMLDivElement | null>(null)
-  const prevTop = useRef<number | null>(null)
+  const prevTopRef = useRef<number | null>(null)
 
   // 启用且可用的源（注册表顺序；设置页开关即时生效于此）
   const enabledDefs = SEARCH_SOURCES.filter(
@@ -193,11 +193,11 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
 
   // 搜索框或高级面板从居中位置切换到顶部时保持连续位移。
   useLayoutEffect(() => {
-    if (prevTop.current == null || !searchLayoutRef.current)
+    if (prevTopRef.current == null || !searchLayoutRef.current)
       return
     const r = searchLayoutRef.current.getBoundingClientRect()
-    const dy = prevTop.current - r.top
-    prevTop.current = null
+    const dy = prevTopRef.current - r.top
+    prevTopRef.current = null
     if (Math.abs(dy) < 1)
       return
     if (
@@ -222,7 +222,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
     if (!word.trim() && !hasActiveFilters(f))
       return
     if (!layoutAtTop && searchLayoutRef.current)
-      prevTop.current = searchLayoutRef.current.getBoundingClientRect().top
+      prevTopRef.current = searchLayoutRef.current.getBoundingClientRect().top
     store.runSearch(word, activeIds, f)
   }
 
@@ -235,7 +235,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
   // 高级面板开合：展开时主框词迁入条件首行（任意字段，词条由面板接管），无条件行时播一行空占位；收起时条件留存不回写主框
   const toggleAdv = () => {
     if (!started && searchLayoutRef.current)
-      prevTop.current = searchLayoutRef.current.getBoundingClientRect().top
+      prevTopRef.current = searchLayoutRef.current.getBoundingClientRect().top
     if (!advOpen) {
       const w = q.trim()
       const conds = filters.conditions ?? []

@@ -43,12 +43,12 @@ const MORPH_DURATION = 0.7
  *  motion 的 pathLength 经 pathLength="1" + strokeDasharray 归一化后由 gsap 补间 strokeDashoffset 等价实现。
  */
 function ThemeMorphIcon({ dark }: { dark: boolean }) {
-  const sunRefs = useRef<Array<SVGPathElement | null>>([])
+  const sunRefsRef = useRef<Array<SVGPathElement | null>>([])
   const moonRef = useRef<SVGPathElement | null>(null)
-  const prevDark = useRef<boolean | null>(null)
+  const prevDarkRef = useRef<boolean | null>(null)
 
   useEffect(() => {
-    const suns = sunRefs.current.filter((el): el is SVGPathElement => !!el)
+    const suns = sunRefsRef.current.filter((el): el is SVGPathElement => !!el)
     const moon = moonRef.current
     if (!moon)
       return
@@ -59,9 +59,9 @@ function ThemeMorphIcon({ dark }: { dark: boolean }) {
       ? [moon]
       : suns
     /* 挂载（含 StrictMode 双跑）直接落位不动画；仅真实亮暗翻转才起补间 */
-    const first = prevDark.current == null
-    const changed = !first && prevDark.current !== dark
-    prevDark.current = dark
+    const first = prevDarkRef.current == null
+    const changed = !first && prevDarkRef.current !== dark
+    prevDarkRef.current = dark
     if (first || !changed || isUiMotionReduced()) {
       gsap.set(outs, { scale: 0, transformOrigin: '50% 50%' })
       gsap.set(ins, { scale: 1, transformOrigin: '50% 50%' })
@@ -107,9 +107,9 @@ function ThemeMorphIcon({ dark }: { dark: boolean }) {
     >
       {SUN_PATHS.map((d, i) => (
         <path
-          key={i}
+          key={d}
           ref={(el) => {
-            sunRefs.current[i] = el
+            sunRefsRef.current[i] = el
           }}
           d={d}
           stroke="currentColor"

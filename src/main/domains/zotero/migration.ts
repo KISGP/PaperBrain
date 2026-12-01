@@ -149,6 +149,7 @@ function titleDuplicate(
 
 /**
  * @description 只读扫描 Zotero 数据目录并返回文献、标签与可用附件清单。
+ * @param core 读取 PaperBrain 现有论文索引的核心服务。
  * @param directory Zotero 数据目录。
  * @returns 渲染层扫描摘要及一次性导入令牌。
  * @remarks 四表读取与附件目录枚举在 UtilityProcess 内完成，大库扫描不冻结主进程；

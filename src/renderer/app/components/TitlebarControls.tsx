@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 import {
   createContext,
-
+  use,
   useCallback,
-  useContext,
   useMemo,
   useState,
 } from 'react'
@@ -33,9 +32,9 @@ export function TitlebarControlsProvider({ children }: { children: ReactNode }) 
   )
 
   return (
-    <TitlebarControlsContext.Provider value={value}>
+    <TitlebarControlsContext value={value}>
       {children}
-    </TitlebarControlsContext.Provider>
+    </TitlebarControlsContext>
   )
 }
 
@@ -44,7 +43,7 @@ export function TitlebarControlsProvider({ children }: { children: ReactNode }) 
  * @returns 当前挂载节点与注册方法。
  */
 export function useTitlebarControls() {
-  const context = useContext(TitlebarControlsContext)
+  const context = use(TitlebarControlsContext)
   if (!context)
     throw new Error('TitlebarControlsProvider 未挂载。')
   return context

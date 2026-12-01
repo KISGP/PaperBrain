@@ -452,7 +452,7 @@ export default function GroupsSection({
   const [editName, setEditName] = useState('')
   const [pendingDelete, setPendingDelete] = useState<string | null>(null)
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
-  const [focusedGroupId, setFocusedGroupId] = useState<string | null>(null)
+  const [focusedGroupIdState, setFocusedGroupIdState] = useState<string | null>(null)
   const [keyboardSession, setKeyboardSession] = useState<SortSession | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const [renderedRange, setRenderedRange] = useState({ startIndex: 0, stopIndex: -1 })
@@ -461,11 +461,14 @@ export default function GroupsSection({
   const rowHeight = useRailRowHeight()
   const keyboardSessionRef = useRef<SortSession | null>(null)
   const pointerSessionRef = useRef<SortSession | null>(null)
-  const pendingFocusId = useRef<string | null>(null)
+  const pendingFocusIdRef = useRef<string | null>(null)
   const rowIndexById = useMemo(
     () => new Map(groups.map((group, index) => [group.id, index])),
     [groups],
   )
+  const focusedGroupId = focusedGroupIdState && rowIndexById.has(focusedGroupIdState)
+    ? focusedGroupIdState
+    : groups[0]?.id ?? null
   const groupIds = useMemo(() => groups.map(group => group.id), [groups])
   const canReorder = sideOpen && !groupsCollapsed
   const showGroupsPlaceholder = canReorder && groups.length === 0 && !creating
@@ -545,8 +548,8 @@ export default function GroupsSection({
       const group = groups[index]
       if (!group)
         return
-      pendingFocusId.current = group.id
-      setFocusedGroupId(group.id)
+      pendingFocusIdRef.current = group.id
+      setFocusedGroupIdState(group.id)
       listRef.current.scrollToRow({ index, align: 'smart' })
     },
     [groups, listRef],
@@ -562,9 +565,9 @@ export default function GroupsSection({
     if (!session)
       return
     previewGroupsOrder(session.originalIds)
-    pendingFocusId.current = restoreFocus ? session.groupId : null
+    pendingFocusIdRef.current = restoreFocus ? session.groupId : null
     if (restoreFocus)
-      setFocusedGroupId(session.groupId)
+      setFocusedGroupIdState(session.groupId)
     setAnnouncement('已取消分组排序')
     setKeyboardSort(null)
   }, [previewGroupsOrder, setKeyboardSort])
@@ -575,8 +578,8 @@ export default function GroupsSection({
       return
     if (!sameOrder(groupIds, session.originalIds))
       persistOrder(groupIds)
-    pendingFocusId.current = session.groupId
-    setFocusedGroupId(session.groupId)
+    pendingFocusIdRef.current = session.groupId
+    setFocusedGroupIdState(session.groupId)
     setAnnouncement('分组排序已保存')
     setKeyboardSort(null)
   }, [groupIds, persistOrder, setKeyboardSort])
@@ -588,7 +591,7 @@ export default function GroupsSection({
         return
       }
       const session = { groupId, originalIds: groupIds }
-      setFocusedGroupId(groupId)
+      setFocusedGroupIdState(groupId)
       const groupName = groups.find(group => group.id === groupId)?.name ?? '分组'
       setAnnouncement(`开始移动 ${groupName}，使用上下方向键调整，空格保存，Escape 取消`)
       setKeyboardSort(session)
@@ -676,7 +679,7 @@ export default function GroupsSection({
       else if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault()
         event.stopPropagation()
-        setFocusedGroupId(groupId)
+        setFocusedGroupIdState(groupId)
         handleOpenGroup(groupId)
       }
     },
@@ -712,7 +715,7 @@ export default function GroupsSection({
   }, [])
 
   useEffect(() => {
-    const groupId = pendingFocusId.current
+    const groupId = pendingFocusIdRef.current
     if (!groupId)
       return
     const index = rowIndexById.get(groupId)
@@ -723,7 +726,7 @@ export default function GroupsSection({
       : document.getElementById(`group-row-${groupId}`)
     if (target instanceof HTMLElement) {
       target.focus()
-      pendingFocusId.current = null
+      pendingFocusIdRef.current = null
     }
   }, [
     editingId,
@@ -747,12 +750,6 @@ export default function GroupsSection({
     listRef,
     rowIndexById,
   ])
-
-  useEffect(() => {
-    if (focusedGroupId && !rowIndexById.has(focusedGroupId)) {
-      setFocusedGroupId(groups[0]?.id ?? null)
-    }
-  }, [focusedGroupId, groups, rowIndexById])
 
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
@@ -832,7 +829,7 @@ export default function GroupsSection({
       focusedGroupId,
       keyboardGroupId: keyboardSession?.groupId ?? null,
       onOpenGroup: handleOpenGroup,
-      onFocusGroup: setFocusedGroupId,
+      onFocusGroup: setFocusedGroupIdState,
       onRowKeyDown: handleRowKeyDown,
       onHandleKeyDown: handleHandleKeyDown,
       onStartRename: startRename,

@@ -17,8 +17,13 @@ const REFINE_RETRY_MAX = 20
 
 /**
  * @description 查找会话 hook：浮条状态、渐进搜索编排、命中分页映射与滚动定位的单一归属。
- * @param renderPages 当前挂载的页集合（虚拟化窗口内），仅这些页做 DOM 精确化。
- * @param getPageSurface 页文本层表面（未渲染返回 null），复用 ReaderPdf 既有取面。
+ * @param args 查找会话输入参数。
+ * @param args.client 当前 PDF 文档 worker 客户端。
+ * @param args.pageCount PDF 总页数。
+ * @param args.page 当前页，用作搜索结果排序的起始锚点。
+ * @param args.renderPages 当前挂载的页集合（虚拟化窗口内），仅这些页做 DOM 精确化。
+ * @param args.getPageSurface 页文本层表面（未渲染返回 null），复用 ReaderPdf 既有取面。
+ * @param args.goToPos 将阅读位置滚动到指定页面和垂直比例。
  * @returns hitsByPage：页 → 逐命中 quads（未精确化页为 worker 近似框）；activePage/activeIndexInPage：
  *          当前命中所在页与页内序号（activePage=null 表示无当前命中）。
  */
@@ -35,13 +40,48 @@ export function useFindSession(args: {
   const [focusEpoch, setFocusEpoch] = useState(0)
   const [query, setQuery] = useState('')
   const [caseSensitive, setCaseSensitive] = useState(false)
-  /** 命中列表（顺序 = 浏览顺序：锚点页向后到末页，再回头补前段） */
-  const [matches, setMatches] = useState<FindMatch[]>([])
-  const [searching, setSearching] = useState(false)
-  const [active, setActive] = useState(0)
-  /** 页 → DOM 精确化 quads（与该页命中数逐一对齐时替换近似框） */
-  const [refined, setRefined] = useState<Map<number, Rect[][]>>(new Map())
-  const [retryTick, setRetryTick] = useState(0)
+  const [effectiveQuery, setEffectiveQuery] = useState('')
+  const [searchState, setSearchState] = useState(() => ({
+    client,
+    open,
+    effectiveQuery,
+    caseSensitive,
+    matches: [] as FindMatch[],
+    searching: false,
+    active: 0,
+    refined: new Map<number, Rect[][]>(),
+    retryTick: 0,
+  }))
+  const isCurrentSearch = useCallback((state: typeof searchState): boolean => (
+    state.client === client
+    && state.open === open
+    && state.effectiveQuery === effectiveQuery
+    && state.caseSensitive === caseSensitive
+  ), [
+    client,
+    open,
+    effectiveQuery,
+    caseSensitive,
+  ])
+  const normalizedQuery = effectiveQuery.replace(/\s+/g, ' ').trim()
+  if (!isCurrentSearch(searchState)) {
+    setSearchState({
+      client,
+      open,
+      effectiveQuery,
+      caseSensitive,
+      matches: [],
+      searching: Boolean(open && client && normalizedQuery),
+      active: 0,
+      refined: new Map(),
+      retryTick: 0,
+    })
+  }
+  const matches = searchState.matches
+  const searching = searchState.searching
+  const active = searchState.active
+  const refined = searchState.refined
+  const retryTick = searchState.retryTick
 
   /** 搜索会话号：query/大小写/开合变化时递增，在途分块结果据此作废 */
   const sessionRef = useRef(0)
@@ -65,28 +105,29 @@ export function useFindSession(args: {
     setOpen(false)
     // 关闭即清全部高亮：作废在途搜索并清命中/精确化状态（搜索词保留，重开即重搜）
     sessionRef.current += 1
-    setMatches([])
-    setSearching(false)
-    setRefined(new Map())
-    setRetryTick(0)
   }, [])
 
   const goNext = useCallback(() => {
     const len = matchesRef.current.length
     if (!len)
       return
-    setActive(a => (a + 1) % len)
+    setSearchState(current => ({
+      ...current,
+      active: (current.active + 1) % len,
+    }))
   }, [])
 
   const goPrev = useCallback(() => {
     const len = matchesRef.current.length
     if (!len)
       return
-    setActive(a => (a - 1 + len) % len)
+    setSearchState(current => ({
+      ...current,
+      active: (current.active - 1 + len) % len,
+    }))
   }, [])
 
   // 输入防抖：停顿后才作为生效搜索词
-  const [effectiveQuery, setEffectiveQuery] = useState('')
   useEffect(() => {
     const t = window.setTimeout(setEffectiveQuery, DEBOUNCE_MS, query)
     return () => window.clearTimeout(t)
@@ -94,25 +135,14 @@ export function useFindSession(args: {
 
   // 搜索编排：锚定当前页向后分块推进，先到末页再回头补前段（命中列表顺序即浏览顺序）
   useEffect(() => {
+    const sid = ++sessionRef.current
     if (!open || !client)
       return
-    const q = effectiveQuery.replace(/\s+/g, ' ').trim()
-    const sid = ++sessionRef.current
-    if (!q) {
-      setMatches([])
-      setSearching(false)
-      setActive(0)
-      setRefined(new Map())
-      setRetryTick(0)
+    if (!normalizedQuery)
       return
-    }
+    const q = normalizedQuery
     const anchor = Math.min(Math.max(1, pageRef.current), Math.max(1, pageCountRef.current))
     const total = Math.max(1, pageCountRef.current)
-    setMatches([])
-    setActive(0)
-    setSearching(true)
-    setRefined(new Map())
-    setRetryTick(0)
     void (async () => {
       const ranges: Array<[number, number]> = []
       for (let from = anchor; from <= total; from += CHUNK_PAGES) {
@@ -141,17 +171,28 @@ export function useFindSession(args: {
         if (sessionRef.current !== sid)
           return
         acc.push(...found)
-        setMatches([...acc])
+        setSearchState((current) => {
+          if (!isCurrentSearch(current))
+            return current
+          return {
+            ...current,
+            matches: [...acc],
+          }
+        })
       }
       if (sessionRef.current !== sid)
         return
-      setSearching(false)
+      setSearchState(current => isCurrentSearch(current)
+        ? { ...current, searching: false }
+        : current)
     })()
   }, [
     client,
     open,
     effectiveQuery,
     caseSensitive,
+    isCurrentSearch,
+    normalizedQuery,
   ])
 
   // 活跃命中变化滚动定位：targets 取元素引用（渐进追加不改已有元素，不重复触发滚动）
@@ -241,10 +282,19 @@ export function useFindSession(args: {
         pending.push(p)
       }
     }
-    if (changed)
-      setRefined(next)
+    if (changed) {
+      // 精确框依赖已提交的文本层 DOM 测量结果。
+      // eslint-disable-next-line react/set-state-in-effect -- DOM 测量必须在 effect 中完成。
+      setSearchState(current => isCurrentSearch(current)
+        ? { ...current, refined: next }
+        : current)
+    }
     if (pending.length > 0 && retryTick < REFINE_RETRY_MAX) {
-      const t = window.setTimeout(() => setRetryTick(v => v + 1), REFINE_RETRY_MS)
+      const t = window.setTimeout(() => {
+        setSearchState(current => isCurrentSearch(current)
+          ? { ...current, retryTick: current.retryTick + 1 }
+          : current)
+      }, REFINE_RETRY_MS)
       return () => window.clearTimeout(t)
     }
   }, [
@@ -256,6 +306,8 @@ export function useFindSession(args: {
     effectiveQuery,
     caseSensitive,
     getPageSurface,
+    client,
+    isCurrentSearch,
   ])
 
   return {

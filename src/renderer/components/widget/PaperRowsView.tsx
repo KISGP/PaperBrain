@@ -17,13 +17,6 @@ const ListAny = List as unknown as React.ComponentType<Record<string, unknown>>
 
 /**
  * @description 论文子集视图主体：卡片/表格双形态 + 空态；行菜单动作由调用方注入。
- * @param win 子集窗口（调用方已按共享列配置排序）。
- * @param selId 选中论文 id。
- * @param onPaperClick 行点击（选中进 Inspector）。
- * @param onToggleGroup 行级进出分组回调。
- * @param onRemoveFromGroup 行级移出分组回调；只读视图不传。
- * @param emptyText 空态文案。
- * @param emptyAction 可选空态动作钮（文案 + 回调）。
  */
 export default function PaperRowsView({
   win,
@@ -43,20 +36,21 @@ export default function PaperRowsView({
   emptyAction?: { label: string, onClick: () => void }
 }) {
   const { tags, groups, settings } = useApp()
+  const { total, paperAt } = win
   /** 列表布局：card=卡片，其他（默认）走表格 */
   const isCard = settings.listLayout === 'card'
   const tagIndex = useMemo(() => buildTagIndex(tags), [tags])
 
   const rows = useMemo<RowItem[]>(() => {
     const arr: RowItem[] = []
-    for (let i = 0; i < win.total; i++) {
-      const p = win.paperAt(i)
+    for (let i = 0; i < total; i++) {
+      const p = paperAt(i)
       arr.push(p
         ? { type: 'paper', p, open: false }
         : { type: 'skeleton' })
     }
     return arr
-  }, [win.total, win.paperAt])
+  }, [total, paperAt])
 
   if (win.total === 0) {
     return (

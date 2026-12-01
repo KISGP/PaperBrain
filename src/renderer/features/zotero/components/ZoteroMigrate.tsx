@@ -120,7 +120,7 @@ function isEmptyValue(value: unknown): boolean {
 export default function ZoteroMigrate() {
   const [directory, setDirectory] = useState('')
   const [scan, setScan] = useState<ZoteroScan | null>(null)
-  const [selectedPapers, setSelectedPapers] = useState<Set<string>>(new Set())
+  const [selectedPapers, setSelectedPapers] = useState<Set<string>>(() => new Set())
   const [selectedFiles, setSelectedFiles] = useState<
     Record<string, Set<string>>
   >({})
@@ -133,10 +133,10 @@ export default function ZoteroMigrate() {
   const [defaultAsNew, setDefaultAsNew] = useState(false)
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(
-    new Set(),
+    () => new Set(),
   )
   const [expandedDuplicates, setExpandedDuplicates] = useState<Set<string>>(
-    new Set(),
+    () => new Set(),
   )
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState({
@@ -151,7 +151,7 @@ export default function ZoteroMigrate() {
     files: number
     errors: string[]
   } | null>(null)
-  const directoryManuallySelected = useRef(false)
+  const directoryManuallySelectedRef = useRef(false)
   /** 导入进行中的进度订阅退订句柄：组件卸载时兜底退订 */
   const offProgressRef = useRef<(() => void) | null>(null)
   useEffect(() => () => offProgressRef.current?.(), [])
@@ -161,7 +161,7 @@ export default function ZoteroMigrate() {
     void window.api
       .zoteroDefaultDirectory()
       .then(({ path }) => {
-        if (active && path && !directoryManuallySelected.current)
+        if (active && path && !directoryManuallySelectedRef.current)
           setDirectory(path)
       })
       .catch((error) => {
@@ -231,7 +231,7 @@ export default function ZoteroMigrate() {
     try {
       const result = await window.api.zoteroPickDirectory()
       if (!result.canceled && result.path) {
-        directoryManuallySelected.current = true
+        directoryManuallySelectedRef.current = true
         setDirectory(result.path)
         setScan(null)
         setSummary(null)

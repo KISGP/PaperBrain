@@ -75,9 +75,6 @@ function authorLine(it: FeedItem): string {
  * 摘要块：默认 2 行截断，展开后显示全文，用 max-height 过渡做展开/收起动画。
  * @description scrollHeight 取全文高度、行高×2 取截断高度，据此判定是否溢出，溢出与否经 onTruncatedChange 上报给行组件，
  *   由行组件在操作行渲染展开/收起图标；本组件只负责文本裁剪与过渡。
- * @param text 摘要正文（原文或译文）。
- * @param open 是否已展开。
- * @param onTruncatedChange 溢出状态变化回调（true=内容超过 2 行）。
  * @remarks 展开高度按测量缓存，经 ResizeObserver 在容器尺寸变化后重测，避免宽度变化后展开内容被旧高度裁剪。
  */
 function AbsBlock({
@@ -325,18 +322,18 @@ export default function RssView() {
   const { settings } = useApp()
   const qc = useQueryClient()
   const [selectedFeed, setSelectedFeed] = useState<string>('all')
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set())
   const [unreadOnly, setUnreadOnly] = useState(false)
-  const [importingIds, setImportingIds] = useState<Set<string>>(new Set())
+  const [importingIds, setImportingIds] = useState<Set<string>>(() => new Set())
   const [translations, setTranslations] = useState<Record<string, string>>({})
   const [translatedShown, setTranslatedShown] = useState<Set<string>>(
-    new Set(),
+    () => new Set(),
   )
-  const [translatingIds, setTranslatingIds] = useState<Set<string>>(new Set())
+  const [translatingIds, setTranslatingIds] = useState<Set<string>>(() => new Set())
   // 在飞条目同步集合：state 更新异步，同一条连点时两次处理函数会读到同一份旧 state
   const inFlightRef = useRef<Set<string>>(new Set())
   // 在飞入库同步集合（语义同上）：入库按条目并发，互不阻塞
-  const importInFlight = useRef<Set<string>>(new Set())
+  const importInFlightRef = useRef<Set<string>>(new Set())
   const listRef = useRef<ListImperativeAPI | null>(null)
   // 手动刷新状态放在全局 store：切换页面卸载组件后仍保留，切回时据此显示「刷新中」
   const refreshScope = useRssImportStore(s => s.refreshScope)
@@ -348,9 +345,11 @@ export default function RssView() {
     queryKey: ['rss-feeds'],
     queryFn: () => window.api.rssListFeeds(),
   })
-  const feeds = feedsQuery.data?.feeds ?? []
   // 停用的源在阅读面隐藏：标签、未读、条目均只计启用源
-  const enabledFeeds = useMemo(() => feeds.filter(f => f.enabled), [feeds])
+  const enabledFeeds = useMemo(
+    () => (feedsQuery.data?.feeds ?? []).filter(f => f.enabled),
+    [feedsQuery.data?.feeds],
+  )
   const itemsQuery = useInfiniteQuery({
     queryKey: ['rss-items', selectedFeed, unreadOnly],
     initialPageParam: 0,
@@ -400,19 +399,19 @@ export default function RssView() {
   }
 
   // 已读标记的失效合并：连续展开多条未读只触发一轮重取，避免逐条全页 refetch
-  const invalidateTimer = useRef<number | null>(null)
+  const invalidateTimerRef = useRef<number | null>(null)
   const scheduleInvalidate = () => {
-    if (invalidateTimer.current !== null)
+    if (invalidateTimerRef.current !== null)
       return
-    invalidateTimer.current = window.setTimeout(() => {
-      invalidateTimer.current = null
+    invalidateTimerRef.current = window.setTimeout(() => {
+      invalidateTimerRef.current = null
       invalidate()
     }, 300)
   }
   useEffect(
     () => () => {
-      if (invalidateTimer.current !== null)
-        window.clearTimeout(invalidateTimer.current)
+      if (invalidateTimerRef.current !== null)
+        window.clearTimeout(invalidateTimerRef.current)
     },
     [],
   )
@@ -487,9 +486,9 @@ export default function RssView() {
 
   /** 入库为论文：不同条目各自并发在飞，互不阻塞；同一条在飞期间重复点击忽略（ref 同步判定，state 异步挡不住连点） */
   const importItem = async (it: FeedItem) => {
-    if (importInFlight.current.has(it.id))
+    if (importInFlightRef.current.has(it.id))
       return
-    importInFlight.current.add(it.id)
+    importInFlightRef.current.add(it.id)
     setImportingIds(prev => new Set(prev).add(it.id))
     try {
       const r = await window.api.rssImportItem(it.id)
@@ -518,7 +517,7 @@ export default function RssView() {
       toast.error(`入库失败：${String((e as Error)?.message ?? e)}`)
     }
     finally {
-      importInFlight.current.delete(it.id)
+      importInFlightRef.current.delete(it.id)
       setImportingIds((prev) => {
         const next = new Set(prev)
         next.delete(it.id)

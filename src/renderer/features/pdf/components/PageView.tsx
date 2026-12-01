@@ -31,6 +31,7 @@ registerHitTool(TOOL_CHAT_ATTACH, ['formula', 'figure', 'table'])
 // 图表点击全屏预览：图表区域（消费策略=点击直开全屏+手型，见 handleWrapClick 与光标 effect）
 const TOOL_IMAGE_PREVIEW = 'imagePreview'
 registerHitTool(TOOL_IMAGE_PREVIEW, ['figure', 'table'])
+const EMPTY_ATTACH_REGIONS: AttachRegion[] = []
 
 function PageView({
   engine,
@@ -199,22 +200,43 @@ function PageView({
     return { x, y }
   }
   // 页缓存检测框合并区域懒取（直查毫秒级；文档切换随组件重挂重取）
-  const [regions, setRegions] = useState<AttachRegion[]>([])
+  const [regionResult, setRegionResult] = useState<{
+    paperId: string
+    fileName: string
+    pageNumber: number
+    regions: AttachRegion[]
+  } | null>(null)
+  const regions = regionResult
+    && regionResult.paperId === paperId
+    && regionResult.fileName === fileName
+    && regionResult.pageNumber === pageNumber
+    ? regionResult.regions
+    : EMPTY_ATTACH_REGIONS
   useEffect(() => {
     let alive = true
-    if (!paperId || !fileName) {
-      setRegions([])
+    if (!paperId || !fileName)
       return
-    }
     window.api
       .pageRegions(paperId, fileName, pageNumber)
       .then((r) => {
-        if (alive)
-          setRegions(r.regions)
+        if (alive) {
+          setRegionResult({
+            paperId,
+            fileName,
+            pageNumber,
+            regions: r.regions,
+          })
+        }
       })
       .catch(() => {
-        if (alive)
-          setRegions([])
+        if (alive) {
+          setRegionResult({
+            paperId,
+            fileName,
+            pageNumber,
+            regions: EMPTY_ATTACH_REGIONS,
+          })
+        }
       })
     return () => {
       alive = false
@@ -401,6 +423,7 @@ function PageView({
     onUpdate,
     onDelete,
   })
+  const linkOccurrences = new Map<string, number>()
 
   return (
     <div className="relative flex items-start">
@@ -468,11 +491,14 @@ function PageView({
             纯视觉 + 几何命中：热点 pointer-events:none（消除逐热点 DOM 命中测试开销），hover 淡底/pointer 光标/按下拦截
             由容器 mousemove 几何命中翻转到唯一活动热点实现（见 onWrapMouseMove）。 */}
         {links.map((lk, i) => {
+          const identity = JSON.stringify([lk.rect, lk.url, lk.dest])
+          const occurrence = linkOccurrences.get(identity) ?? 0
+          linkOccurrences.set(identity, occurrence + 1)
           const sw = size.w || 600
           const sh = size.h || 800
           return (
             <div
-              key={`lnk-${i}`}
+              key={`${identity}-${occurrence}`}
               ref={(el) => {
                 hotspotRefs.current[i] = el
               }}

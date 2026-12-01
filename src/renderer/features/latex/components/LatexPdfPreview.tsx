@@ -23,23 +23,33 @@ export default function LatexPdfPreview({
   version: number
 }) {
   const viewportRef = useRef<HTMLDivElement>(null)
-  const [document, setDocument] = useState<PDFDocumentProxy | null>(null)
+  const previewKey = JSON.stringify([
+    paperId,
+    workspaceRoot,
+    entryFile,
+    version,
+  ])
+  const [result, setResult] = useState<{
+    key: string
+    document: PDFDocumentProxy | null
+    error: string
+  } | null>(null)
   const width = useSettledWidth(viewportRef, 250)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const canLoad = version >= 1 && !!entryFile
+  const currentResult = result?.key === previewKey
+    ? result
+    : null
+  const previewDocument = canLoad
+    ? currentResult?.document ?? null
+    : null
+  const loading = canLoad && currentResult === null
+  const error = currentResult?.error ?? ''
 
   useEffect(() => {
-    if (version < 1 || !entryFile) {
-      setDocument(null)
-      setLoading(false)
-      setError('')
+    if (!canLoad)
       return
-    }
     let alive = true
     let loaded: PDFDocumentProxy | null = null
-    setDocument(null)
-    setLoading(true)
-    setError('')
     void window.api
       .latexPreviewRead(paperId, workspaceRoot, entryFile)
       .then(bytes => pdfjs.getDocument({
@@ -51,15 +61,16 @@ export default function LatexPdfPreview({
           void next.destroy()
           return
         }
-        setDocument(next)
+        setResult({ key: previewKey, document: next, error: '' })
       })
       .catch((e) => {
-        if (alive)
-          setError(String((e as Error)?.message ?? e))
-      })
-      .finally(() => {
-        if (alive)
-          setLoading(false)
+        if (alive) {
+          setResult({
+            key: previewKey,
+            document: null,
+            error: String((e as Error)?.message ?? e),
+          })
+        }
       })
     return () => {
       alive = false
@@ -71,11 +82,9 @@ export default function LatexPdfPreview({
     workspaceRoot,
     entryFile,
     version,
+    canLoad,
+    previewKey,
   ])
-
-  const previewDocument = entryFile && version > 0
-    ? document
-    : null
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-panel-soft">

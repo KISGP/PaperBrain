@@ -176,7 +176,7 @@ export default function AnnColors() {
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             {colors.map((c, i) => (
               <Button
-                key={c.c + i}
+                key={c.c}
                 type="button"
                 className={cn(SWATCH, ' cursor-pointer')}
                 style={{ background: c.c }}

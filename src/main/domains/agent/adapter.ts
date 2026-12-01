@@ -27,6 +27,7 @@ export interface AdapterPoolHooks {
 
 /**
  * @description 独立适配器进程的 initialize 握手（等待 initialize 响应或进程退出/超时）。
+ * @param child 正在执行握手的适配器子进程。
  * @param agentId 被测 agent 标识，用于在 stderr 为空时给出该 agent 的排障提示。
  * @remarks 失败错误携带诊断上下文：超时附 stderr 尾部（引擎路径错等根因所在），提前退出附退出码。
  */

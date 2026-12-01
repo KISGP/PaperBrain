@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 // 启用态存 settings.agentConfig（settings 自由键值段，缺省视为启用）；
 // 默认 agent = 第一个启用的（阅读窗批注面板按此消费）。
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
@@ -262,12 +262,30 @@ export default function AgentSettingsPanel() {
   }, [qc])
 
   /* 预置消息：编辑走本地草稿（settings 只在失焦/增删时落库），未自定义时显示内置默认 */
-  const [draftPresets, setDraftPresets] = useState<AgentPreset[] | null>(null)
-  const presets = draftPresets ?? presetsOf(settings.agentPresets)
+  const [draftPresets, setDraftPresets] = useState<Array<{
+    key: string
+    preset: AgentPreset
+  }> | null>(null)
+  const nextPresetKeyRef = useRef(0)
+  const initialPresetEntries = useMemo(() => {
+    const occurrences = new Map<string, number>()
+    return presetsOf(settings.agentPresets).map((preset) => {
+      const identity = JSON.stringify([preset.title, preset.text])
+      const occurrence = occurrences.get(identity) ?? 0
+      occurrences.set(identity, occurrence + 1)
+      return {
+        key: JSON.stringify([identity, occurrence]),
+        preset,
+      }
+    })
+  }, [settings.agentPresets])
+  const presetEntries = draftPresets ?? initialPresetEntries
   const savePresets = useCallback(
-    (next: AgentPreset[]) => {
+    (next: typeof presetEntries) => {
       setDraftPresets(next)
-      void saveSetting({ agentPresets: next }).then(() => {
+      void saveSetting({
+        agentPresets: next.map(entry => entry.preset),
+      }).then(() => {
         void qc.invalidateQueries({
           queryKey: ['config'],
         })
@@ -280,17 +298,20 @@ export default function AgentSettingsPanel() {
   const editPreset = useCallback(
     (i: number, patch: Partial<AgentPreset>) => {
       setDraftPresets(cur =>
-        (cur ?? presetsOf(settings.agentPresets)).map((p, j) =>
+        (cur ?? presetEntries).map((p, j) =>
           j === i
             ? {
                 ...p,
-                ...patch,
+                preset: {
+                  ...p.preset,
+                  ...patch,
+                },
               }
             : p,
         ),
       )
     },
-    [settings],
+    [presetEntries],
   )
 
   /** MCP 工具分组启停落库（settings.agentToolGroups，缺项 = 启用；仅对新建立的会话生效） */
@@ -613,8 +634,11 @@ export default function AgentSettingsPanel() {
             type="button"
             className="flex h-7 flex-none cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1 text-sm text-muted hover:bg-hover hover:text-text"
             onClick={() => savePresets([
-              ...presets,
-              { title: '', text: '' },
+              ...presetEntries,
+              {
+                key: `new-${nextPresetKeyRef.current++}`,
+                preset: { title: '', text: '' },
+              },
             ])}
           >
             <Plus size={13} />
@@ -625,16 +649,16 @@ export default function AgentSettingsPanel() {
         预置消息
       </GroupCaption>
       <SectionCard>
-        {presets.length === 0
+        {presetEntries.length === 0
           ? (
               <div className="py-4 text-base text-faint">
                 暂无预置消息，聊天面板空会话时不再显示快捷指令。
               </div>
             )
           : (
-              presets.map((p, i) => (
+              presetEntries.map(({ key, preset: p }, i) => (
                 <div
-                  key={i}
+                  key={key}
                   className="mb-2 rounded-lg bg-panel-soft px-3 py-2 last:mb-0"
                 >
                   <div className="flex items-center gap-2">
@@ -648,7 +672,7 @@ export default function AgentSettingsPanel() {
                       value={p.title}
                       placeholder="标题（聊天面板按钮上显示）"
                       onChange={e => editPreset(i, { title: e.target.value })}
-                      onBlur={() => savePresets(presets)}
+                      onBlur={() => savePresets(presetEntries)}
                       className={cn(
                         PRESET_FIELD_CLS,
                         ' min-w-0 flex-1 text-md font-semibold',
@@ -656,7 +680,7 @@ export default function AgentSettingsPanel() {
                     />
                     <IconBtn
                       title="删除这条预置消息"
-                      onClick={() => savePresets(presets.filter((_, j) => j !== i))}
+                      onClick={() => savePresets(presetEntries.filter((_, j) => j !== i))}
                     >
                       <Trash2 size={13} />
                     </IconBtn>
@@ -666,7 +690,7 @@ export default function AgentSettingsPanel() {
                     placeholder="发送给 agent 的完整指令"
                     rows={3}
                     onChange={e => editPreset(i, { text: e.target.value })}
-                    onBlur={() => savePresets(presets)}
+                    onBlur={() => savePresets(presetEntries)}
                     className={cn(
                       PRESET_FIELD_CLS,
                       ' mt-1.5 w-full resize-y text-base leading-[1.65]',

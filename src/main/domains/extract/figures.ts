@@ -926,7 +926,13 @@ export function cancelForAttachment(deps: FigureDeps, paperId: string, attachmen
 
 /**
  * @description pbimg:// 解析：校验附件归属与文件名后返回图表文件绝对路径（thumb=true 加缩略图后缀）。
+ * @param core 读取当前论文存储目录的核心服务。
  * @param files 附件行读取端口。
+ * @param paperId 论文标识。
+ * @param attachmentId 图表所属附件标识。
+ * @param kind 图表类型，只接受 figure 或 table。
+ * @param file 图表文件名。
+ * @param thumb 是否解析缩略图文件。
  * @remarks 路径在请求时按当前存储根目录（core.dataDir）推导，存储位置迁移后无需改动；越界、附件不匹配或文件不存在直接抛错。
  */
 export function resolveFigureFilePath(

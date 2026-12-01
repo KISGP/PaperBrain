@@ -179,7 +179,7 @@ export default function QueuePanel({
   onRemove: (id: string) => void
   onRetry: (id: string) => void
 }) {
-  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const toggle = (id: string) =>
     setExpanded((prev) => {
       const next = new Set(prev)

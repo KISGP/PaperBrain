@@ -106,13 +106,13 @@ export default function TabsApp() {
   const [attachPreview, setAttachPreview] = useState<AttachPreview | null>(null)
   const [localDrag, setLocalDrag] = useState<LocalDrag | null>(null)
   /** 分屏左右比例（本地先行渲染，emit 主进程同步 bounds；持久化在本层 localStorage） */
-  const [splitRatio, setSplitRatioLocal] = useState(0.5)
+  const [splitRatio, setSplitRatio] = useState(0.5)
   const tabsRef = useRef<TabItem[]>([])
   tabsRef.current = tabs
   // Pointer Capture 宿主：标签条根容器（跨页签列表重渲染恒存）
   const barRef = useRef<HTMLDivElement>(null)
   /** 页签元素引用（重排时测中点） */
-  const tabEls = useRef(new Map<string, HTMLElement>())
+  const tabElsRef = useRef(new Map<string, HTMLElement>())
   /** Flip 起点：任何会改变页签位置的 setState 之前同步记录 */
   const flipStateRef = useRef<ReturnType<typeof Flip.getState> | null>(null)
   /**
@@ -145,7 +145,7 @@ export default function TabsApp() {
       return
     activeFlipRef.current?.progress(1)
     const els = [
-      ...tabEls.current.entries(),
+      ...tabElsRef.current.entries(),
     ]
       .filter(([id, el]) => !closingRef.current.has(id) && el.isConnected)
       .map(([, el]) => el)
@@ -182,18 +182,22 @@ export default function TabsApp() {
     const un = window.api.on('tabs-changed', (e) => {
       const pl = e.payload as { tabs?: TabItem[], split?: SplitInfo | null } | null
       captureFlip()
-      setTabs(Array.isArray(pl?.tabs)
+      const nextTabs = Array.isArray(pl?.tabs)
         ? pl.tabs
-        : [])
+        : []
+      const activeDrag = localDragRef.current
+      if (activeDrag && !nextTabs.some(tab => tab.id === activeDrag.id))
+        updateLocalDrag(null)
+      setTabs(nextTabs)
       if (pl?.split && !splitInfoRef.current) {
         // 进入分屏：恢复偏好比例（无偏好则用主进程默认），主进程随后按 emit 的比例重排
         const stored = Number(window.localStorage.getItem(SPLIT_RATIO_KEY))
         if (Number.isFinite(stored) && stored >= RATIO_MIN && stored <= RATIO_MAX && Math.abs(stored - pl.split.ratio) > 1e-4) {
-          setSplitRatioLocal(stored)
+          setSplitRatio(stored)
           window.api.emit('tab-split-ratio', { ratio: stored })
         }
         else {
-          setSplitRatioLocal(pl.split.ratio)
+          setSplitRatio(pl.split.ratio)
         }
       }
       setSplitInfo(pl?.split ?? null)
@@ -243,12 +247,6 @@ export default function TabsApp() {
   splitRatioRef.current = splitRatio
   /** 分屏信息镜像 ref（tabs-changed 回调内读取当帧值） */
 
-  // 拖动中主进程推送了列表（该标签已被拖出到新窗）→ 结束本地拖动状态
-  useEffect(() => {
-    if (localDrag && !tabs.some(t => t.id === localDrag.id))
-      updateLocalDrag(null)
-  }, [tabs, localDrag])
-
   // 页签已从列表消失（外部关闭）→ 清掉收拢标记，避免残留
   useEffect(() => {
     for (const id of closingRef.current) {
@@ -267,7 +265,7 @@ export default function TabsApp() {
     for (const id of ids) {
       if (prev.includes(id))
         continue
-      const el = tabEls.current.get(id)
+      const el = tabElsRef.current.get(id)
       if (!el)
         continue
       gsap.killTweensOf(el)
@@ -292,7 +290,7 @@ export default function TabsApp() {
     if (!id)
       return
     settleRef.current = null
-    const el = tabEls.current.get(id)
+    const el = tabElsRef.current.get(id)
     if (!el || !el.isConnected)
       return
     gsap.killTweensOf(el)
@@ -413,7 +411,7 @@ export default function TabsApp() {
     const move = (e: PointerEvent) => {
       const usable = window.innerWidth - DIVIDER_W
       const ratio = Math.min(RATIO_MAX, Math.max(RATIO_MIN, e.clientX / usable))
-      setSplitRatioLocal(ratio)
+      setSplitRatio(ratio)
       window.api.emit('tab-split-ratio', { ratio })
     }
     const up = () => {
@@ -446,7 +444,7 @@ export default function TabsApp() {
     }
     if (closingRef.current.has(key))
       return
-    const el = tabEls.current.get(key)
+    const el = tabElsRef.current.get(key)
     if (isUiMotionReduced() || !el) {
       emitClose()
       return
@@ -514,13 +512,15 @@ export default function TabsApp() {
    * @description 页签/组条目按下：窗内拖动=重排（条目跟手+让位）；普通页签拖出标签条由主进程 detach=拆成新窗跟手。
    *  组条目带 group 标记且永不拖出（松手在条外=弹回原位）。手势事件挂在标签条容器上
    *  （Pointer Capture）——页签重渲染不影响事件流。单页签窗的页签是原生拖动区（不进入本手势）。
+   * @param tabId 被拖动的页签或组条目标识。
    * @param isGroup 分屏组条目整体拖拽：id 取组条目的 leftId，重排提交展开为相邻两 id。
+   * @param ev 开始拖动的指针事件。
    */
   const startTabDrag = (tabId: string, isGroup: boolean, ev: React.PointerEvent) => {
     if (ev.button !== 0)
       return
     const bar = barRef.current
-    const el = tabEls.current.get(tabId)
+    const el = tabElsRef.current.get(tabId)
     if (!bar || !el)
       return
     let pointerId: number
@@ -552,7 +552,7 @@ export default function TabsApp() {
     /** 按光标 x 与各页签中点比较，计算插入 index */
     const computeOverIndex = (clientX: number): number => {
       const others = [
-        ...tabEls.current.entries(),
+        ...tabElsRef.current.entries(),
       ].filter(([id]) => id !== tabId)
       let idx = 0
       for (const [, node] of others) {
@@ -690,8 +690,8 @@ export default function TabsApp() {
                 key={key}
                 ref={(node) => {
                   if (node)
-                    tabEls.current.set(key, node)
-                  else tabEls.current.delete(key)
+                    tabElsRef.current.set(key, node)
+                  else tabElsRef.current.delete(key)
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault()
@@ -754,8 +754,8 @@ export default function TabsApp() {
               key={key}
               ref={(node) => {
                 if (node)
-                  tabEls.current.set(key, node)
-                else tabEls.current.delete(key)
+                  tabElsRef.current.set(key, node)
+                else tabElsRef.current.delete(key)
               }}
               onContextMenu={(e) => {
                 e.preventDefault()

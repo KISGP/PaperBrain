@@ -625,7 +625,6 @@ export function RailProgressSection({
 /**
  * @description 环形聚合进度：SVG 圆环从顶部顺时针填充。
  * @param pct 0..1 聚合进度（0 时仅底轨）。
- * @param danger 失败警示态：整环画满红（任一任务失败即红满环，警示优先于进度显示）。
  */
 function RingProgress({ pct, danger }: { pct: number, danger: boolean }) {
   const size = 26

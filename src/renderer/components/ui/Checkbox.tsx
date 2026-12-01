@@ -12,9 +12,6 @@ export interface CheckboxProps
 
 /**
  * @description 统一风格复选框：原生 input 承载键盘与表单语义，`appearance-none` 后自绘 14×14 圆角方块，选中填 accent 并叠白对勾。
- * @param checked 是否选中。
- * @param onChange 选中态变化回调，参数为新的布尔值。
- * @param className 作用于外层容器，用于定位等布局样式。
  * @remarks 原生 input 与对勾用同一 grid 单元格叠放，外层不写 position，避免调用方传 `absolute` 时与内部 `relative` 冲突导致脱离网格。保留 Space 切换与 focus-visible 焦点环。
  */
 export default function Checkbox({

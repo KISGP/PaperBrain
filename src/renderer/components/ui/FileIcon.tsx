@@ -41,9 +41,6 @@ const EXT_FILE_ICON: Record<string, string> = {
 
 /**
  * @description 文件类型图标：按文件名扩展名显示 public/assets 彩色 SVG，未命中回退 lucide File 描边图标。
- * @param fileName 文件名（取末段扩展名查表）。
- * @param size 图标边长 px（SVG 与回退描边图标同尺寸）。
- * @param className 追加类名；文字色类仅作用于回退描边图标，SVG 自带色不受影响。
  */
 export default function FileIcon({
   fileName,

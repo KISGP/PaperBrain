@@ -43,7 +43,7 @@ export default function PdfPanel() {
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null)
 
   const [dragOver, setDragOver] = useState(false)
-  const dragDepth = useRef(0)
+  const dragDepthRef = useRef(0)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   /**
@@ -145,21 +145,21 @@ export default function PdfPanel() {
   const dragHandlers = {
     onDragEnter: (e: React.DragEvent) => {
       e.preventDefault()
-      dragDepth.current += 1
+      dragDepthRef.current += 1
       setDragOver(true)
     },
     onDragOver: (e: React.DragEvent) => e.preventDefault(),
     onDragLeave: (e: React.DragEvent) => {
       e.preventDefault()
-      dragDepth.current -= 1
-      if (dragDepth.current <= 0) {
-        dragDepth.current = 0
+      dragDepthRef.current -= 1
+      if (dragDepthRef.current <= 0) {
+        dragDepthRef.current = 0
         setDragOver(false)
       }
     },
     onDrop: (e: React.DragEvent) => {
       e.preventDefault()
-      dragDepth.current = 0
+      dragDepthRef.current = 0
       setDragOver(false)
       useAddStore.getState().intakePdfFiles(e.dataTransfer.files ?? [])
     },

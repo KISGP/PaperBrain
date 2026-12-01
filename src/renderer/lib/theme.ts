@@ -17,7 +17,7 @@ import {
   THEME_SCHEME_CSS_VARS,
 
 } from '@shared/lib/themeSchemes'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { emit, listen } from '@/lib/ipc'
 import { isUiMotionReduced } from '@/lib/motion'
 
@@ -321,21 +321,23 @@ export function useThemeScheme(): string {
  * @description React 侧已解析主题订阅：跨窗同步与系统切换都会触发重渲染（canvas 场景重绘用）。
  */
 export function useResolvedTheme(): 'light' | 'dark' {
-  const [theme, setTheme] = useState<'light' | 'dark'>(resolvedTheme)
-  useEffect(() => {
-    const sync = () => setTheme(resolvedTheme())
-    sync()
-    const unlisten = listen('theme-changed', sync)
-    const mq = window.matchMedia(DARK_QUERY)
-    const onSystem = () => {
-      if (currentSetting === 'system')
-        sync()
-    }
-    mq.addEventListener('change', onSystem)
-    return () => {
-      unlisten()
-      mq.removeEventListener('change', onSystem)
-    }
-  }, [])
-  return theme
+  return useSyncExternalStore(
+    subscribeResolvedTheme,
+    resolvedTheme,
+    () => 'light',
+  )
+}
+
+function subscribeResolvedTheme(onChange: () => void): () => void {
+  const unlisten = listen('theme-changed', onChange)
+  const mq = window.matchMedia(DARK_QUERY)
+  const onSystem = () => {
+    if (currentSetting === 'system')
+      onChange()
+  }
+  mq.addEventListener('change', onSystem)
+  return () => {
+    unlisten()
+    mq.removeEventListener('change', onSystem)
+  }
 }

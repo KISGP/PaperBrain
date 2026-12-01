@@ -271,7 +271,7 @@ function TagTreeListRow({
 function VirtualTagTree({
   rows,
   roots,
-  children,
+  childrenByParent,
   view,
   activeTagId,
   canInteract,
@@ -283,7 +283,7 @@ function VirtualTagTree({
 }: {
   rows: TagTreeRowData[]
   roots: Tag[]
-  children: Map<string, Tag[]>
+  childrenByParent: Map<string, Tag[]>
   view: string
   activeTagId: string | null
   canInteract: boolean
@@ -299,8 +299,8 @@ function VirtualTagTree({
   const [keyboardSession, setKeyboardSession] = useState<SortSession | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const [renderedRange, setRenderedRange] = useState({ startIndex: 0, stopIndex: -1 })
-  const handleRefs = useRef(new Map<string, HTMLSpanElement>())
-  const pendingFocusId = useRef<string | null>(null)
+  const handleRefsRef = useRef(new Map<string, HTMLSpanElement>())
+  const pendingFocusIdRef = useRef<string | null>(null)
   const keyboardSessionRef = useRef<SortSession | null>(null)
   const pointerSessionRef = useRef<SortSession | null>(null)
   const [pointerTag, setPointerTag] = useState<Tag | null>(null)
@@ -312,9 +312,9 @@ function VirtualTagTree({
 
   const siblingsFor = useCallback(
     (parentId: string | null): Tag[] => (parentId
-      ? children.get(parentId) ?? []
+      ? childrenByParent.get(parentId) ?? []
       : roots),
-    [children, roots],
+    [childrenByParent, roots],
   )
   const siblingIdsFor = useCallback(
     (parentId: string | null): string[] => siblingsFor(parentId).map(tag => tag.id),
@@ -322,8 +322,8 @@ function VirtualTagTree({
   )
   const registerHandle = useCallback((tagId: string, node: HTMLSpanElement | null) => {
     if (node)
-      handleRefs.current.set(tagId, node)
-    else handleRefs.current.delete(tagId)
+      handleRefsRef.current.set(tagId, node)
+    else handleRefsRef.current.delete(tagId)
   }, [])
 
   const onRowsRendered = useCallback((visible: { startIndex: number, stopIndex: number }) => {
@@ -335,16 +335,16 @@ function VirtualTagTree({
   }, [])
 
   useEffect(() => {
-    const tagId = pendingFocusId.current
+    const tagId = pendingFocusIdRef.current
     if (!tagId)
       return
     const index = rowIndexById.get(tagId)
     if (index == null || index < renderedRange.startIndex || index > renderedRange.stopIndex)
       return
-    const handle = handleRefs.current.get(tagId)
+    const handle = handleRefsRef.current.get(tagId)
     if (handle) {
       handle.focus()
-      pendingFocusId.current = null
+      pendingFocusIdRef.current = null
     }
   }, [renderedRange, rowIndexById])
 
@@ -375,7 +375,7 @@ function VirtualTagTree({
     if (!session)
       return
     previewTagsOrder(session.parentId, session.originalIds)
-    pendingFocusId.current = session.tagId
+    pendingFocusIdRef.current = session.tagId
     setFocusedTagId(session.tagId)
     setAnnouncement('已取消标签排序')
     setKeyboardSort(null)
@@ -388,7 +388,7 @@ function VirtualTagTree({
     const ids = siblingIdsFor(session.parentId)
     if (!sameOrder(ids, session.originalIds))
       persistOrder(session.parentId, ids)
-    pendingFocusId.current = session.tagId
+    pendingFocusIdRef.current = session.tagId
     setFocusedTagId(session.tagId)
     setAnnouncement('标签排序已保存')
     setKeyboardSort(null)
@@ -402,7 +402,7 @@ function VirtualTagTree({
         return
       }
       const session = { tagId: row.tag.id, parentId: row.parentId, originalIds }
-      pendingFocusId.current = row.tag.id
+      pendingFocusIdRef.current = row.tag.id
       setFocusedTagId(row.tag.id)
       setAnnouncement(`开始移动 ${row.tag.name}，使用上下方向键调整，空格保存，Escape 取消`)
       setKeyboardSort(session)
@@ -455,7 +455,7 @@ function VirtualTagTree({
       const row = rows[index]
       if (!row)
         return
-      pendingFocusId.current = row.tag.id
+      pendingFocusIdRef.current = row.tag.id
       setFocusedTagId(row.tag.id)
       listRef.current.scrollToRow({ index, align: 'smart' })
     },
@@ -747,7 +747,7 @@ function CompactRootList({
   const [focusedTagId, setFocusedTagId] = useState<string | null>(null)
   const [renderedRange, setRenderedRange] = useState({ startIndex: 0, stopIndex: -1 })
   const listRef = useListRef(null!)
-  const pendingFocusId = useRef<string | null>(null)
+  const pendingFocusIdRef = useRef<string | null>(null)
   const rowIndexById = useMemo(
     () => new Map(roots.map((tag, index) => [tag.id, index])),
     [roots],
@@ -765,7 +765,7 @@ function CompactRootList({
       const tag = roots[index]
       if (!tag)
         return
-      pendingFocusId.current = tag.id
+      pendingFocusIdRef.current = tag.id
       setFocusedTagId(tag.id)
       listRef.current.scrollToRow({ index, align: 'smart' })
     },
@@ -809,7 +809,7 @@ function CompactRootList({
   )
 
   useEffect(() => {
-    const tagId = pendingFocusId.current
+    const tagId = pendingFocusIdRef.current
     if (!tagId)
       return
     const index = rowIndexById.get(tagId)
@@ -818,7 +818,7 @@ function CompactRootList({
     const handle = document.getElementById(`compact-tag-root-${tagId}`)
     if (handle instanceof HTMLButtonElement) {
       handle.focus()
-      pendingFocusId.current = null
+      pendingFocusIdRef.current = null
     }
   }, [renderedRange, rowIndexById])
 
@@ -985,7 +985,7 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
               <MemoizedVirtualTagTree
                 rows={rows}
                 roots={roots}
-                children={children}
+                childrenByParent={children}
                 view={view}
                 activeTagId={activeTagId}
                 canInteract={treeVisible}

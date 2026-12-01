@@ -19,20 +19,38 @@ export default function PdfPreviewPage({
   const pageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const renderTaskRef = useRef<RenderTask | null>(null)
-  const [page, setPage] = useState<PDFPageProxy | null>(null)
+  const [pageResult, setPageResult] = useState<{
+    document: PDFDocumentProxy
+    pageNumber: number
+    page: PDFPageProxy
+  } | null>(null)
+  const page = pageResult?.document === document && pageResult.pageNumber === pageNumber
+    ? pageResult.page
+    : null
   const [nearViewport, setNearViewport] = useState(false)
-  const [error, setError] = useState('')
+  const [errorResult, setErrorResult] = useState<{
+    document: PDFDocumentProxy
+    pageNumber: number
+    error: string
+  } | null>(null)
+  const error = errorResult?.document === document && errorResult.pageNumber === pageNumber
+    ? errorResult.error
+    : ''
 
   useEffect(() => {
     let alive = true
-    setPage(null)
-    setError('')
     void document.getPage(pageNumber).then((nextPage) => {
-      if (alive)
-        setPage(nextPage)
+      if (alive) {
+        setPageResult({ document, pageNumber, page: nextPage })
+      }
     }).catch((reason: unknown) => {
-      if (alive)
-        setError(String((reason as Error)?.message ?? reason))
+      if (alive) {
+        setErrorResult({
+          document,
+          pageNumber,
+          error: String((reason as Error)?.message ?? reason),
+        })
+      }
     })
     return () => {
       alive = false
@@ -68,7 +86,7 @@ export default function PdfPreviewPage({
       return
     let alive = true
     let task: RenderTask | null = null
-    setError('')
+    setErrorResult({ document, pageNumber, error: '' })
     const render = async (): Promise<void> => {
       const previousTask = renderTaskRef.current
       if (previousTask) {
@@ -100,14 +118,25 @@ export default function PdfPreviewPage({
     }
     void render().catch((reason: unknown) => {
       if (alive && (reason as { name?: string })?.name !== 'RenderingCancelledException') {
-        setError(String((reason as Error)?.message ?? reason))
+        setErrorResult({
+          document,
+          pageNumber,
+          error: String((reason as Error)?.message ?? reason),
+        })
       }
     })
     return () => {
       alive = false
       task?.cancel()
     }
-  }, [nearViewport, page, scale, width])
+  }, [
+    document,
+    nearViewport,
+    page,
+    pageNumber,
+    scale,
+    width,
+  ])
 
   return (
     <div ref={pageRef} className={className} style={{ height: pageHeight }}>

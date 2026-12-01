@@ -125,10 +125,10 @@ export default function ReaderPdf() {
   const pdfTheme = usePdfTheme()
   const [annotationsVisible, setAnnotationsVisible] = useState(true)
   const [cardDragPage, setCardDragPage] = useState<number | null>(null)
-  const cardDragOwnsPointer = useRef(false)
+  const cardDragOwnsPointerRef = useRef(false)
   const onAnnotationCardDragChange = useCallback((page: number, dragging: boolean) => {
     if (dragging) {
-      cardDragOwnsPointer.current = true
+      cardDragOwnsPointerRef.current = true
       setCardDragPage(page)
     }
     else {
@@ -139,7 +139,31 @@ export default function ReaderPdf() {
   }, [])
   // 连续标注激活态（会话内记忆）：none=未激活（拖选弹创建浮条）；互斥、再点已激活的退出。
   // 记忆色由创建取色同步（工具栏激活时图标着该色），仅会话内沿用，重启回默认。
-  const [annMode, setAnnMode] = useState<AnnotationKind | 'none'>('none')
+  const [readerToolMode, setReaderToolMode] = useState<AnnotationKind | 'laser' | 'none'>('none')
+  const annMode = readerToolMode === 'laser'
+    ? 'none'
+    : readerToolMode
+  const laserOn = readerToolMode === 'laser'
+  const setAnnMode = useCallback<React.Dispatch<React.SetStateAction<AnnotationKind | 'none'>>>(
+    (action) => {
+      setReaderToolMode((current) => {
+        const currentAnnMode = current === 'laser'
+          ? 'none'
+          : current
+        return typeof action === 'function'
+          ? action(currentAnnMode)
+          : action
+      })
+    },
+    [],
+  )
+  const toggleLaser = useCallback(() => {
+    setReaderToolMode((current) => {
+      if (current === 'laser')
+        return 'none'
+      return 'laser'
+    })
+  }, [])
   // 浮条创建类型（会话内记忆，与激活态独立）：浮条弹出即沿用上次所用类型
   const [barKind, setBarKind] = useState<AnnotationKind>('highlight')
   // 会话内记忆色（高亮/下划线共用一份）：激活态直建取色与浮条选中环、工具栏激活钮着色共用
@@ -157,8 +181,7 @@ export default function ReaderPdf() {
   const [formulaEditorLatex, setFormulaEditorLatex] = useState('')
   const [isMainPdf, setIsMainPdf] = useState(false)
   // 激光笔指读态（会话内记忆，不持久化）：工具栏开关；开启后页面区指针归激光笔，滚轮/滚动条照常滚页。
-  // 与画笔涂写互斥（页面区指针只能归一个工具），双向由下方两个 effect 保证。
-  const [laserOn, setLaserOn] = useState(false)
+  // 与连续标注模式共用一个状态，页面区指针同一时刻只归一个工具。
   // 画笔设置（localStorage 持久化，跟随设备；损坏项逐键回落默认）：面板调整即回写
   const [penSettings, setPenSettings] = useState<PenSettings>(loadPenSettings)
   const patchPenSettings = useCallback((patch: Partial<PenSettings>) => {
@@ -171,18 +194,6 @@ export default function ReaderPdf() {
       return next
     })
   }, [])
-  // 画笔与激光互斥：页面区指针同一时刻只能归一个工具（激活画笔关激光，开激光退画笔）
-  useEffect(() => {
-    if (annMode === 'ink')
-      setLaserOn(false)
-  }, [annMode])
-  useEffect(() => {
-    if (laserOn) {
-      setAnnMode(m => (m === 'none'
-        ? m
-        : 'none'))
-    }
-  }, [laserOn])
   // 公式点击识别开关（localStorage 持久化，跨会话记住），默认开启。
   const [formulaPickEnabled, setFormulaPickEnabled] = useState(readFormulaPickPref)
   // 「添加到聊天」区域入口开关（悬停高亮+右键菜单；localStorage 持久化），默认开启。
@@ -381,12 +392,12 @@ export default function ReaderPdf() {
   } | null>(null)
   const [selectionTranslationPinned, setSelectionTranslationPinned]
     = useState(false)
-  const selectionTranslationId = useRef(0)
+  const selectionTranslationIdRef = useRef(0)
   const onTranslateSelection = useCallback(
     (text: string, anchor: { x: number, top: number, bottom: number }) => {
-      selectionTranslationId.current += 1
+      selectionTranslationIdRef.current += 1
       setSelectionTranslation({
-        id: selectionTranslationId.current,
+        id: selectionTranslationIdRef.current,
         text,
         anchor,
       })
@@ -594,6 +605,15 @@ export default function ReaderPdf() {
   // 稳定回调（配合 PageView 的 React.memo，避免无关页重渲染）
   const pid = active?.paperId
   const fname = active?.fileName
+  const formulaSourceKey = JSON.stringify([pid ?? null, fname ?? null])
+  const [previousFormulaSourceKey, setPreviousFormulaSourceKey] = useState(formulaSourceKey)
+  if (previousFormulaSourceKey !== formulaSourceKey) {
+    setPreviousFormulaSourceKey(formulaSourceKey)
+    setFormulaPickBusy(false)
+    setFormulaItems([])
+    setFormulaEditorLatex('')
+    setIsMainPdf(false)
+  }
   const docKey = active.key
   const docKeyRef = useRef(docKey)
   docKeyRef.current = docKey
@@ -724,10 +744,6 @@ export default function ReaderPdf() {
   }, [])
   useEffect(() => {
     activeFormulaPickRef.current = null
-    setFormulaPickBusy(false)
-    setFormulaItems([])
-    setFormulaEditorLatex('')
-    setIsMainPdf(false)
     if (!pid || !fname)
       return
     let alive = true
@@ -1309,7 +1325,7 @@ export default function ReaderPdf() {
           : cardLayouts.saved?.[n] ?? null}
         annotationCardDragEnabled={cardLayouts.saved !== undefined && pendingLayout === undefined}
         annotationCardDragging={cardDragPage !== null}
-        annotationCardDragOwnsPointer={cardDragOwnsPointer}
+        annotationCardDragOwnsPointer={cardDragOwnsPointerRef}
         onAnnotationCardDragChange={onAnnotationCardDragChange}
         onSaveAnnotationCardOrder={(...args) => void cardLayouts.save(...args)}
         annMode={annMode}
@@ -1418,7 +1434,7 @@ export default function ReaderPdf() {
       onPointerDownCapture={() => {
         // 拖动结束事件可能先于 mouseup，按 Esc 取消时也可能尚未松手。
         if (cardDragPage === null)
-          cardDragOwnsPointer.current = false
+          cardDragOwnsPointerRef.current = false
       }}
     >
       <ReaderToolbar
@@ -1452,7 +1468,7 @@ export default function ReaderPdf() {
         setAnnMode={setAnnMode}
         lastColor={lastColor}
         laserOn={laserOn}
-        onToggleLaser={() => setLaserOn(v => !v)}
+        onToggleLaser={toggleLaser}
         penSettings={penSettings}
         onPenSettingsChange={patchPenSettings}
         userColors={userColors}

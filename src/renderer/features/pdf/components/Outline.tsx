@@ -111,7 +111,7 @@ export default function Outline({
   onExtract: () => void
 }) {
   // 收起状态按节点路径记录；默认全展开，切文档随组件重挂自然重置
-  const [collapsedSet, setCollapsedSet] = useState<Set<string>>(new Set())
+  const [collapsedSet, setCollapsedSet] = useState<Set<string>>(() => new Set())
   const toggle = (p: string) =>
     setCollapsedSet((prev) => {
       const n = new Set(prev)

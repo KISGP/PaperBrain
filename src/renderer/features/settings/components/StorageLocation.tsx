@@ -82,7 +82,14 @@ export default function StorageLocationCard() {
   const [error, setError] = useState('')
   const [canceling, setCanceling] = useState(false)
   // 校验顺序号：路径连续修改时丢弃过期探测结果
-  const probeSeq = useRef(0)
+  const probeSeqRef = useRef(0)
+
+  const updatePathInput = (value: string) => {
+    setPathInput(value)
+    setProbe(null)
+    setProbeError('')
+    setProbing(!!value.trim())
+  }
 
   // 迁移进度：常驻订阅，避免迁移开始与订阅建立之间的竞态
   useEffect(() => {
@@ -98,33 +105,29 @@ export default function StorageLocationCard() {
   useEffect(() => {
     if (phase !== 'confirm')
       return
-    probeSeq.current += 1
-    const seq = probeSeq.current
+    probeSeqRef.current += 1
+    const seq = probeSeqRef.current
     const value = pathInput.trim()
     if (!value) {
-      setProbe(null)
-      setProbeError('')
-      setProbing(false)
       return
     }
-    setProbing(true)
     const timer = setTimeout(() => {
       void window.api
         .storageProbe(value)
         .then((p) => {
-          if (seq !== probeSeq.current)
+          if (seq !== probeSeqRef.current)
             return
           setProbe(p)
           setProbeError('')
         })
         .catch((e) => {
-          if (seq !== probeSeq.current)
+          if (seq !== probeSeqRef.current)
             return
           setProbe(null)
           setProbeError(String((e as Error)?.message || e))
         })
         .finally(() => {
-          if (seq === probeSeq.current)
+          if (seq === probeSeqRef.current)
             setProbing(false)
         })
     }, 300)
@@ -137,10 +140,8 @@ export default function StorageLocationCard() {
   const openChange = () => {
     setError('')
     setParent('')
-    setPathInput('')
+    updatePathInput('')
     setRestoring(false)
-    setProbe(null)
-    setProbeError('')
     setPhase('confirm')
   }
 
@@ -151,7 +152,7 @@ export default function StorageLocationCard() {
       if (res.canceled || !res.path)
         return
       setParent(res.path)
-      setPathInput(res.suggested)
+      updatePathInput(res.suggested)
       setRestoring(false)
     }
     catch (e) {
@@ -168,10 +169,8 @@ export default function StorageLocationCard() {
       return
     setError('')
     setParent('')
-    setPathInput(def)
+    updatePathInput(def)
     setRestoring(true)
-    setProbe(null)
-    setProbeError('')
     setPhase('confirm')
   }
 
@@ -207,8 +206,7 @@ export default function StorageLocationCard() {
       logger().error(`[storage] migrate failed: ${msg}`)
       setError(msg)
       setPhase('idle')
-      setProbe(null)
-      setPathInput('')
+      updatePathInput('')
       setParent('')
       setCanceling(false)
       void qc.invalidateQueries({
@@ -219,9 +217,7 @@ export default function StorageLocationCard() {
 
   const closeConfirm = () => {
     setPhase('idle')
-    setProbe(null)
-    setProbeError('')
-    setPathInput('')
+    updatePathInput('')
     setParent('')
   }
 
@@ -333,7 +329,7 @@ export default function StorageLocationCard() {
                 <input
                   id="storage-target-path"
                   value={pathInput}
-                  onChange={e => setPathInput(e.target.value)}
+                  onChange={e => updatePathInput(e.target.value)}
                   spellCheck={false}
                   placeholder="完整路径"
                   className={cn(FIELD_CLS, 'min-w-0 flex-1 text-base')}

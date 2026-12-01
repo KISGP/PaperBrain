@@ -23,8 +23,13 @@ export type AnnotationRow = typeof annotations.$inferSelect
 /**
  * @description papers 行 → 展示 JSON：聚合挂载由调用方注入（tagIds/groupIds 一次成型）。
  *  list 模式省略 abstract 与 attachments 两个重字段（整包载荷瘦身），detail 模式全量。
- *  @param createdAt 论文创建时间（items 行联查所得，papers 表无此列）。
- *  @param attachments 附件登记行（list 模式传空数组，不进产物）。
+ * @param r 论文数据库行。
+ * @param createdAt 论文创建时间（items 行联查所得，papers 表无此列）。
+ * @param mode 输出 list 摘要或 detail 完整数据。
+ * @param attachments 附件登记行（list 模式传空数组，不进产物）。
+ * @param tagIds 论文关联的标签标识。
+ * @param groupIds 论文关联的分组标识。
+ * @param venueName 由 venueId 解析的展示用刊物名。
  */
 export function rowToPaper(
   r: PaperRow,

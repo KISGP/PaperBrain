@@ -288,8 +288,6 @@ export default function ReaderToolbar({
   useLayoutEffect(() => {
     if (penPanelOpen && penActive)
       positionPenMenu()
-    else if (penPanelOpen)
-      setPenPanelOpen(false)
   }, [penPanelOpen, penActive, positionPenMenu])
   useEffect(() => {
     if (!penPanelOpen)
@@ -309,9 +307,12 @@ export default function ReaderToolbar({
     label: string,
   ): { toolbar: React.ReactElement, menu: React.ReactElement } => {
     const active = annMode === mode
-    const toggle = () => setAnnMode(m => (m === mode
-      ? 'none'
-      : mode))
+    const toggle = () => {
+      setPenPanelOpen(false)
+      setAnnMode(m => (m === mode
+        ? 'none'
+        : mode))
+    }
     const toolbar = (
       <Button
         variant="ghost"

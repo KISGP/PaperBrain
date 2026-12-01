@@ -378,6 +378,8 @@ export function recordedKeyFromEvent(e: KeyboardEvent): string | null {
 /**
  * @description 计算把 key 分配给动作 id 后的存储 diff 与被覆盖动作。
  * 覆盖语义：占用该键的其他动作（含默认态动作的别名键）回退为无键；录回默认键 = 回到默认（删 diff 项）。
+ * @param diff 当前快捷键差异。
+ * @param id 接收新键位的动作 id。
  * @param key 新键串（已过 isRecordableKey 校验）。
  * @returns overridden = 被覆盖动作 id → 动作名。
  */
@@ -511,6 +513,8 @@ const MD_SHORTCUT_OWNERS: MdShortcutOwner[] = [
  * @description 生成接管后的 owner 扩展：父级键位表为底，对动作键位做增量增删。
  * 动作保持默认 = 父级原样（含别名与行为键）；改键 = 新键生效、默认键与别名让位；清除 = 键位全部移除。
  * standalone owner 的底座用 doc 变体扩展（可携带序列化规则），无偏离时原样返回变体本体。
+ * @param owner 承载对应快捷键的扩展分组。
+ * @param diff 当前快捷键差异。
  * @param headingLevels 须与编辑器 StarterKit 的 heading 配置一致。
  * @param docVariant 仅 standalone 分组传入的 doc 变体扩展。
  * @returns 非 standalone 且无偏离默认时返回 null。

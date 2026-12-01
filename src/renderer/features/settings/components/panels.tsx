@@ -275,10 +275,11 @@ export function GeneralPanel() {
 
 /**
  * @description 侧边栏条目的一行（导航项或内容区块）：拖拽手柄 + 名称 + 「显示」开关。
- * @param id 条目 id（dnd-kit sortable id）。
- * @param label 条目显示名。
- * @param show 是否在侧边栏显示。
- * @param onToggle 切换显示状态。
+ * @param id 条目配置。
+ * @param id.id 条目 id（dnd-kit sortable id）。
+ * @param id.label 条目显示名。
+ * @param id.show 是否在侧边栏显示。
+ * @param id.onToggle 切换显示状态。
  */
 function SidebarSectionRow({
   id,
@@ -1175,25 +1176,24 @@ export function SearchPanel() {
   const { settings } = useApp()
   const qc = useQueryClient()
   // 搜索缓存 TTL（分钟，0=不缓存；非法/缺省回落 5）
-  const [cacheTtl, setCacheTtl] = useState(() => {
-    return String(
-      Number.isFinite(Number(settings.searchCacheTtl))
-        ? Number(settings.searchCacheTtl)
-        : SEARCH_CACHE_TTL_DEF,
-    )
-  })
+  const configuredCacheTtl = String(
+    Number.isFinite(Number(settings.searchCacheTtl))
+      ? Number(settings.searchCacheTtl)
+      : SEARCH_CACHE_TTL_DEF,
+  )
+  const [cacheTtlState, setCacheTtlState] = useState(() => ({
+    configured: configuredCacheTtl,
+    draft: configuredCacheTtl,
+  }))
+  if (cacheTtlState.configured !== configuredCacheTtl) {
+    setCacheTtlState({
+      configured: configuredCacheTtl,
+      draft: configuredCacheTtl,
+    })
+  }
+  const cacheTtl = cacheTtlState.draft
   // 缓存条数（清理按钮点击后刷新；加载失败显示 0）
   const [cacheCount, setCacheCount] = useState<number | null>(null)
-
-  useEffect(() => {
-    setCacheTtl(
-      String(
-        Number.isFinite(Number(settings.searchCacheTtl))
-          ? Number(settings.searchCacheTtl)
-          : SEARCH_CACHE_TTL_DEF,
-      ),
-    )
-  }, [settings])
 
   const refreshCacheCount = () => {
     window.api
@@ -1249,7 +1249,10 @@ export function SearchPanel() {
               min={0}
               placeholder="5"
               value={cacheTtl}
-              onChange={e => setCacheTtl(e.target.value)}
+              onChange={e => setCacheTtlState(current => ({
+                ...current,
+                draft: e.target.value,
+              }))}
               onBlur={e => void saveCacheTtl(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter')

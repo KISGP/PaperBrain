@@ -1015,7 +1015,13 @@ export async function commercialEngineTest(
  *   openai-compat 走用户配置端点、index-translate 走固定公网端点（同为 LLM 批翻译，
  *   术语表 glossaryMd 与 ctx 生效）；google/bing 与商业引擎忽略术语与上下文，走各自端点。
  *   取消信号触发时抛出中止原因；strict 为 true 时任何错误都向上抛（划词要真实报错）。
+ * @param engine 选用的翻译引擎。
+ * @param cfg LLM 引擎配置。
+ * @param items 待翻译的文本块。
+ * @param glossaryMd 本次翻译使用的术语表 Markdown。
  * @param commercial 商业引擎凭证表（仅商业引擎消费；resolveTranslateChoice 解析整表透传）。
+ * @param signal 中止信号。
+ * @param strict 是否在失败时抛出原始错误。
  */
 export async function translateByEngine(
   engine: TranslateEngine,

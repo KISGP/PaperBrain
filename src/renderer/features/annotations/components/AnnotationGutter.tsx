@@ -281,7 +281,7 @@ export default function AnnotationGutter({
   onDragChange: (dragging: boolean) => void
 }) {
   const layerRef = useRef<HTMLDivElement>(null)
-  const drag = useRef<DragSnapshot | null>(null)
+  const dragRef = useRef<DragSnapshot | null>(null)
   const [drop, setDrop] = useState<DropSlot | null>(null)
   const sensors = useSensors(useSensor(PointerSensor, {
     activationConstraint: { distance: 5 },
@@ -290,9 +290,9 @@ export default function AnnotationGutter({
   const resetId = manual && (cardLayout.order.left[0] ?? cardLayout.order.right[0])
 
   useEffect(() => () => {
-    if (!drag.current)
+    if (!dragRef.current)
       return
-    drag.current = null
+    dragRef.current = null
     onDragChange(false)
   }, [onDragChange])
 
@@ -328,14 +328,14 @@ export default function AnnotationGutter({
 
   const dropSlot = (event: DragMoveEvent) => {
     const top = layerRef.current?.getBoundingClientRect().top
-    return drag.current && top !== undefined
-      ? findDropSlot(event, drag.current, top)
+    return dragRef.current && top !== undefined
+      ? findDropSlot(event, dragRef.current, top)
       : null
   }
   const cancelDrag = () => {
-    if (!drag.current)
+    if (!dragRef.current)
       return
-    drag.current = null
+    dragRef.current = null
     setDrop(null)
     onDragChange(false)
   }
@@ -356,13 +356,13 @@ export default function AnnotationGutter({
       onDragStart={({ active }) => {
         if (typeof active.id !== 'string')
           return
-        drag.current = { id: active.id, layout: cardLayout, expected: manual }
+        dragRef.current = { id: active.id, layout: cardLayout, expected: manual }
         onDragChange(true)
       }}
       onDragOver={previewDrop}
       onDragMove={previewDrop}
       onDragEnd={(event) => {
-        const snapshot = drag.current
+        const snapshot = dragRef.current
         const slot = dropSlot(event)
         cancelDrag()
         if (snapshot && slot)

@@ -269,9 +269,19 @@ export default function ChatPage() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
-  const confirmTimer = useRef<number | null>(null)
+  const confirmTimerRef = useRef<number | null>(null)
   /** 宽度过渡进行中标记：期间临时裁切 aside 溢出，静止关闭以保证新建会话下拉可弹出 */
   const [clipping, setClipping] = useState(false)
+  const [previousSidebarOpen, setPreviousSidebarOpen] = useState(sidebarOpen)
+  if (previousSidebarOpen !== sidebarOpen) {
+    setPreviousSidebarOpen(sidebarOpen)
+    setClipping(true)
+  }
+  const [previousActiveId, setPreviousActiveId] = useState(activeId)
+  if (previousActiveId !== activeId) {
+    setPreviousActiveId(activeId)
+    setImageDrafts([])
+  }
 
   // 会话清单 + agent 可用清单：主窗挂载自取（阅读窗 agent store 不跨窗复用）
   useEffect(() => {
@@ -315,18 +325,19 @@ export default function ChatPage() {
 
   useEffect(
     () => () => {
-      if (confirmTimer.current != null)
-        window.clearTimeout(confirmTimer.current)
+      if (confirmTimerRef.current != null)
+        window.clearTimeout(confirmTimerRef.current)
     },
     [],
   )
 
   // 宽度过渡期间临时裁切（固定宽内容层会超出窄容器）；静止不裁切，新建会话下拉可自由弹出
   useEffect(() => {
-    setClipping(true)
+    if (!clipping)
+      return
     const t = window.setTimeout(setClipping, 170, false)
     return () => window.clearTimeout(t)
-  }, [sidebarOpen])
+  }, [clipping, sidebarOpen])
 
   const conv = activeId != null
     ? convs[activeId]
@@ -343,8 +354,6 @@ export default function ChatPage() {
   const generatingSession = generatingId != null
     ? sessions.find(s => s.id === generatingId)
     : undefined
-
-  useEffect(() => setImageDrafts([]), [activeId])
 
   const handleAddImages = useCallback((files: File[]) => {
     const images = files.filter((file) => {
@@ -439,15 +448,15 @@ export default function ChatPage() {
 
   const requestDelete = (id: string): void => {
     // 两段式删除：第二次点击确认；3s 未再点自动复位
-    if (confirmTimer.current != null)
-      window.clearTimeout(confirmTimer.current)
+    if (confirmTimerRef.current != null)
+      window.clearTimeout(confirmTimerRef.current)
     if (pendingDeleteId === id) {
       setPendingDeleteId(null)
       void useChatStore.getState().deleteSession(id)
       return
     }
     setPendingDeleteId(id)
-    confirmTimer.current = window.setTimeout(setPendingDeleteId, 3000, null)
+    confirmTimerRef.current = window.setTimeout(setPendingDeleteId, 3000, null)
   }
 
   // 输入块（空态居中 / 有消息贴底两处复用同一元素对象）
@@ -635,8 +644,8 @@ export default function ChatPage() {
                         onCancelRename={() => setEditingId(null)}
                         onRequestDelete={() => requestDelete(s.id)}
                         onConfirmDelete={() => {
-                          if (confirmTimer.current != null)
-                            window.clearTimeout(confirmTimer.current)
+                          if (confirmTimerRef.current != null)
+                            window.clearTimeout(confirmTimerRef.current)
                           setPendingDeleteId(null)
                           void useChatStore.getState().deleteSession(s.id)
                         }}

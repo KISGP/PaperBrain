@@ -136,7 +136,8 @@ function parseJsonArray(content: string): unknown[] | null {
 /**
  * @description 单次 chat/completions 调用（调用方负责重试）。
  * @param cfg API 配置（baseUrl 以 / 结尾已归一）。
- * @param system / @param user 消息两段。
+ * @param system system 消息内容。
+ * @param user user 消息内容。
  * @param signal 取消信号（编排级 AbortController）。
  * @returns 模型文本输出。
  */
@@ -163,7 +164,10 @@ export async function llmCall(cfg: TranslateLlmConfig, system: string, user: str
 /**
  * @description 页级批翻译：items 等长返回译文数组。仅 429 限流走指数退避自动重试（上限 5 次）。
  *   形状不符等其余失败不重试，返回 null（整页保原文）。
+ * @param cfg LLM 服务配置。
+ * @param items 待翻译文本块及其上下文。
  * @param glossaryMd 术语表 markdown（非空时注入 user 前部）。
+ * @param signal 取消信号。
  * @param strict 严格模式（划词）：失败原因上抛而非返回 null，UI 才能区分 401/网络错与空结果。
  * @returns 取消/中止信号触发时抛出中止原因；非 strict 失败返回 null。
  */

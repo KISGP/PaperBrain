@@ -164,17 +164,17 @@ export default function PaperList({
   /** 展开态为列表视图状态（与 selId 同层存 uiStore）。 */
   const expandedIds = useUiStore(s => s.expandedIds)
   const allowMultipleExpanded = settings.listMultiExpand !== false
-  const previouslyExpanded = useRef<ReadonlySet<string>>(new Set())
+  const previouslyExpandedRef = useRef<ReadonlySet<string>>(new Set())
   const listRef = useRef<PaperTableHandle>(null)
   /** 多选集合（逐行勾选；批量操作用，视图内临时态） */
-  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
   /** 全选模式下的排除集合（按当前查询范围全选，逐行取消即记入排除） */
-  const [excluded, setExcluded] = useState<Set<string>>(new Set())
+  const [excluded, setExcluded] = useState<Set<string>>(() => new Set())
   /** 是否按查询范围全选（跨页选中，不持有全库 id） */
   const [selectAll, setSelectAll] = useState(false)
   /** 多选模式（与卡片布局一致：默认不显示复选框，进入多选后行首才出现复选框） */
   const [selectMode, setSelectMode] = useState(false)
-  const folderState = useRef(new Map<string, Set<string>>())
+  const folderStateRef = useRef(new Map<string, Set<string>>())
   /** 待确认删除的论文（行菜单「删除论文」→ 对话框确认） */
   const [delPrompt, setDelPrompt] = useState<Paper | null>(null)
   const [translatePrompt, setTranslatePrompt] = useState<TranslatePrompt | null>(null)
@@ -221,8 +221,8 @@ export default function PaperList({
     [],
   )
   useEffect(() => {
-    const previous = previouslyExpanded.current
-    previouslyExpanded.current = expandedIds
+    const previous = previouslyExpandedRef.current
+    previouslyExpandedRef.current = expandedIds
     for (const id of expandedIds) {
       if (!previous.has(id))
         void load(id)
@@ -475,6 +475,7 @@ export default function PaperList({
       onPaperClick,
       onFileClick,
       createNote,
+      createCanvas,
       createLatexProject,
       openTranslatePrompt,
       generateLayoutFile,
@@ -704,7 +705,7 @@ export default function PaperList({
                         expanded={expandedIds}
                         attachments={attach}
                         tasks={tasksByPaperId}
-                        folderState={folderState.current}
+                        folderState={folderStateRef.current}
                         actions={data}
                         tableRef={listRef}
                       />

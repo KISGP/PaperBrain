@@ -14,18 +14,21 @@ export default function ProgressRing({
   onPatch: (id: string, patch: Partial<Paper>) => void
 }) {
   const pct = Math.round((paper.progress ?? 0) * 100)
-  const [val, setVal] = useState(pct)
+  const [valueState, setValueState] = useState({
+    paperId: paper.id,
+    progress: paper.progress,
+    value: pct,
+  })
+  const val = valueState.paperId === paper.id && valueState.progress === paper.progress
+    ? valueState.value
+    : pct
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
-  const timer = useRef<number | null>(null)
-
-  useEffect(() => {
-    setVal(Math.round((paper.progress ?? 0) * 100))
-  }, [paper.id, paper.progress])
+  const timerRef = useRef<number | null>(null)
 
   useEffect(() => () => {
-    if (timer.current)
-      clearTimeout(timer.current)
+    if (timerRef.current)
+      clearTimeout(timerRef.current)
   }, [])
 
   useEffect(() => {
@@ -41,10 +44,10 @@ export default function ProgressRing({
 
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = Number(e.target.value)
-    setVal(v)
-    if (timer.current)
-      window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(onPatch, 250, paper.id, { progress: v / 100 })
+    setValueState({ paperId: paper.id, progress: paper.progress, value: v })
+    if (timerRef.current)
+      window.clearTimeout(timerRef.current)
+    timerRef.current = window.setTimeout(onPatch, 250, paper.id, { progress: v / 100 })
   }
 
   /** 弃用手动值：主进程按阅读证据重算自动进度并经 reading-progress-changed 广播刷新 */

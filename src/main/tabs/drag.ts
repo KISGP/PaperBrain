@@ -204,6 +204,7 @@ function normGhost(raw: unknown, fallback: string): GhostMeta {
 
 /**
  * @description 拖动开始：仅记录状态（不建壳不动 view——窗内拖动不是拖出）。
+ * @param tabId 开始拖动的标签标识。
  * @param isGroup 分屏组条目整体拖拽标记：true 时不构成拖出，仅维持手势。
  * @param rawGhost 浮层元数据（壳层提供标题/宽度/抓取偏移，此处归一化）。
  */

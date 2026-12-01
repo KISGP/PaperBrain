@@ -88,19 +88,19 @@ export default function SyncSettings() {
   const [showPassword, setShowPassword] = useState(false)
   const [showS3Secrets, setShowS3Secrets] = useState(false)
   const [showR2Secret, setShowR2Secret] = useState(false)
-  const [intervalMinutes, setIntervalMinutes] = useState<number>(
-    SYNC_INTERVAL_MINUTES.def,
-  )
-  const [intervalDirty, setIntervalDirty] = useState(false)
+  const [intervalDraft, setIntervalDraft] = useState<number | null>(null)
+  const intervalMinutes = intervalDraft
+    ?? configuration.data?.intervalMinutes
+    ?? SYNC_INTERVAL_MINUTES.def
   const [savingInterval, setSavingInterval] = useState(false)
-  const intervalSaveTimer = useRef<number | null>(null)
+  const intervalSaveTimerRef = useRef<number | null>(null)
   const [syncing, setSyncing] = useState(false)
   const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null)
-  const syncEventSeen = useRef(false)
+  const syncEventSeenRef = useRef(false)
   const [resolvingConflict, setResolvingConflict] = useState<string | null>(
     null,
   )
-  const initializedTargetId = useRef<string | null>(null)
+  const initializedTargetIdRef = useRef<string | null>(null)
   const target = configuration.data?.target
   const syncEnabled = configuration.data?.enabled === true
   const mode = configuration.data?.mode ?? SYNC_MODE_DEFAULT
@@ -109,14 +109,14 @@ export default function SyncSettings() {
     = Number.isInteger(intervalMinutes)
       && intervalMinutes >= SYNC_INTERVAL_MINUTES.min
       && intervalMinutes <= SYNC_INTERVAL_MINUTES.max
-  const activeSync = syncEventSeen.current
+  const activeSync = syncEventSeenRef.current
     ? syncProgress
     : (configuration.data?.activeSync ?? null)
 
   useEffect(
     () =>
       listen<SyncProgress | null>('sync-progress', ({ payload }) => {
-        syncEventSeen.current = true
+        syncEventSeenRef.current = true
         setSyncProgress(payload)
         if (payload === null) {
           void queryClient.invalidateQueries({
@@ -129,29 +129,23 @@ export default function SyncSettings() {
 
   useEffect(
     () => () => {
-      if (intervalSaveTimer.current !== null)
-        window.clearTimeout(intervalSaveTimer.current)
+      if (intervalSaveTimerRef.current !== null)
+        window.clearTimeout(intervalSaveTimerRef.current)
     },
     [],
   )
 
   useEffect(() => {
-    if (configuration.data && !syncEventSeen.current)
+    if (configuration.data && !syncEventSeenRef.current)
       setSyncProgress(configuration.data.activeSync)
   }, [configuration.data])
 
   useEffect(() => {
-    if (!configuration.data || intervalDirty)
-      return
-    setIntervalMinutes(configuration.data.intervalMinutes)
-  }, [configuration.data, intervalDirty])
-
-  useEffect(() => {
     if (!target)
       return
-    if (initializedTargetId.current === target.targetId)
+    if (initializedTargetIdRef.current === target.targetId)
       return
-    initializedTargetId.current = target.targetId
+    initializedTargetIdRef.current = target.targetId
     if (target.kind === 'webdav') {
       setDraft({
         baseUrl: target.baseUrl,
@@ -360,7 +354,7 @@ export default function SyncSettings() {
     try {
       const next = await window.api.syncSetInterval(nextIntervalMinutes)
       queryClient.setQueryData(['sync-configuration'], next)
-      setIntervalDirty(false)
+      setIntervalDraft(null)
     }
     catch (error) {
       const message = error instanceof Error
@@ -864,26 +858,25 @@ export default function SyncSettings() {
                 disabled={savingInterval || configuration.isLoading}
                 onChange={(event) => {
                   const next = Number(event.currentTarget.value)
-                  setIntervalMinutes(next)
-                  setIntervalDirty(true)
-                  if (intervalSaveTimer.current !== null)
-                    window.clearTimeout(intervalSaveTimer.current)
+                  setIntervalDraft(next)
+                  if (intervalSaveTimerRef.current !== null)
+                    window.clearTimeout(intervalSaveTimerRef.current)
                   if (
                     Number.isInteger(next)
                     && next >= SYNC_INTERVAL_MINUTES.min
                     && next <= SYNC_INTERVAL_MINUTES.max
                   ) {
-                    intervalSaveTimer.current = window.setTimeout(() => {
-                      intervalSaveTimer.current = null
+                    intervalSaveTimerRef.current = window.setTimeout(() => {
+                      intervalSaveTimerRef.current = null
                       void saveInterval(next)
                     }, 500)
                   }
                 }}
                 onBlur={() => {
-                  if (intervalSaveTimer.current === null)
+                  if (intervalSaveTimerRef.current === null)
                     return
-                  window.clearTimeout(intervalSaveTimer.current)
-                  intervalSaveTimer.current = null
+                  window.clearTimeout(intervalSaveTimerRef.current)
+                  intervalSaveTimerRef.current = null
                   if (intervalIsValid)
                     void saveInterval(intervalMinutes)
                 }}
@@ -1099,9 +1092,15 @@ export default function SyncSettings() {
                           {entry.items.length
                             ? (
                                 <ul>
-                                  {entry.items.map((item, index) => (
+                                  {entry.items.map(item => (
                                     <li
-                                      key={`${entry.runId}-${index}`}
+                                      key={JSON.stringify([
+                                        entry.runId,
+                                        item.kind,
+                                        item.action,
+                                        item.label,
+                                        item.bytes,
+                                      ])}
                                       className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1"
                                     >
                                       <span className="w-24 shrink-0 text-muted">

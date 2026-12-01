@@ -350,6 +350,8 @@ export class AgentService {
 
   /**
    * @description 打开聊天会话：内存映射复用 → 按原生能力协商恢复（resume 优先、load 兜底）→ 全部失败或无原生会话时新建。
+   * @param agentId 负责该会话的 agent 标识。
+   * @param chatId 要打开的聊天会话标识。
    * @param pages 论文绑定会话的锚点页文本（懒取；全局会话不传）。批注定位与 get_page_text 依赖该文本。
    * @returns resumed=false 表示原生上下文重建（渲染层提示上下文已重建）。
    * @remarks 存量 cwd 与当前存储根不一致时不做原生恢复（OpenCode 等引擎要求 cwd 与创建时一致）；

@@ -24,8 +24,6 @@ const LOCAL_SOURCE_LABELS: Record<string, string> = {
 
 /**
  * @description 把摘录中所有命中词的出现位置加上高亮底色。
- * @param excerpt 命中附近的纯文本摘录。
- * @param terms 实际命中的检索词列表。
  * @returns 包含高亮标记的摘录节点。
  */
 function HighlightedExcerpt({ excerpt, terms }: { excerpt: string, terms: string[] }) {
@@ -53,11 +51,11 @@ function HighlightedExcerpt({ excerpt, terms }: { excerpt: string, terms: string
   }
   const nodes: ReactNode[] = []
   let from = 0
-  marks.forEach(([start, end], key) => {
+  marks.forEach(([start, end]) => {
     if (start > from)
       nodes.push(excerpt.slice(from, start))
     nodes.push(
-      <mark className="bg-accent/20 px-0.5 text-text" key={key}>
+      <mark className="bg-accent/20 px-0.5 text-text" key={`${start}-${end}`}>
         {excerpt.slice(start, end)}
       </mark>,
     )
@@ -201,7 +199,13 @@ export default function LocalSearchResults({
                                     variant="ghost"
                                     type="button"
                                     className="flex h-auto min-w-0 items-center gap-2 px-2 py-1 text-left font-pb text-sm"
-                                    key={`${match.sourceKind}-${match.sourceId ?? 'paper'}-${match.page ?? 0}-${index}`}
+                                    key={JSON.stringify([
+                                      match.sourceKind,
+                                      match.sourceId,
+                                      match.fileName,
+                                      match.page,
+                                      match.excerpt,
+                                    ])}
                                     onClick={() => onOpenMatch(item, match)}
                                   >
                                     <span className="max-w-[55%] flex-none truncate text-faint">

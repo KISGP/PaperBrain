@@ -85,9 +85,23 @@ export default function InspectorDrawer() {
   const [initialPanelWidth] = useState(readInspectorWidth)
   const widthRef = useRef(initialPanelWidth)
   const prevOpenRef = useRef(false)
-  const [thumbReady, setThumbReady] = useState(false)
-  const thumbPaperRef = useRef<string | null>(null)
-  const [confirmDel, setConfirmDel] = useState(false)
+  const [thumbReadyPaperId, setThumbReadyPaperId] = useState<string | null>(null)
+  const [paperDialogState, setPaperDialogState] = useState(() => ({
+    selectedPaperId: selId,
+    confirmDel: false,
+    editOpen: false,
+  }))
+  if (paperDialogState.selectedPaperId !== selId) {
+    setPaperDialogState({
+      selectedPaperId: selId,
+      confirmDel: false,
+      editOpen: false,
+    })
+  }
+  const confirmDel = paperDialogState.confirmDel
+  const setConfirmDel = useCallback((value: boolean) => {
+    setPaperDialogState(current => ({ ...current, confirmDel: value }))
+  }, [])
   const [figuresCollapsed, setFiguresCollapsed] = useState(true)
   const [abstractCollapsed, setAbstractCollapsed] = useState(true)
   const [tagsCollapsed, setTagsCollapsed] = useState(true)
@@ -95,18 +109,47 @@ export default function InspectorDrawer() {
   const [commentsCollapsed, setCommentsCollapsed] = useState(true)
   const [attachmentsCollapsed, setAttachmentsCollapsed] = useState(true)
   /* 编辑信息弹窗开关 */
-  const [editOpen, setEditOpen] = useState(false)
+  const editOpen = paperDialogState.editOpen
+  const setEditOpen = useCallback((value: boolean) => {
+    setPaperDialogState(current => ({ ...current, editOpen: value }))
+  }, [])
   /* 显隐只归顶栏开关；「论文类」视图之外临时收起，开关状态不变；图谱浮层要求已选中论文（点节点才弹，残留开关态不凭空弹窗） */
   const inPaperView = isPaperView(view)
   /* 图谱视图宿主切换为右侧悬浮弹层（portal 压过顶栏拖拽条带），其余视图保持停靠栏 */
   const floating = view === 'graph'
   const open = inspectorOpen && inPaperView && (!floating || !!selId)
-  /* 悬浮宿主挂载开关：随 open 挂载，关闭先播淡出滑出、动画结束才卸载（进出动画见下方 gsap 段） */
+  const canReuseThumbs = Boolean(selId && open && !floating && prevOpenRef.current)
+  const nextThumbReadyPaperId = floating && !open
+    ? null
+    : canReuseThumbs
+      ? selId
+      : thumbReadyPaperId === selId
+        ? thumbReadyPaperId
+        : null
+  if (thumbReadyPaperId !== nextThumbReadyPaperId)
+    setThumbReadyPaperId(nextThumbReadyPaperId)
+  const thumbReady = floating
+    ? open
+    : Boolean(selId && (thumbReadyPaperId === selId || canReuseThumbs))
+  /* 悬浮宿主在开合动画期间保持挂载。 */
   const [floatMounted, setFloatMounted] = useState(false)
+  if (floating && open && !floatMounted)
+    setFloatMounted(true)
+  if (!floating && floatMounted)
+    setFloatMounted(false)
+  const canAnimateFloatExit = Boolean(
+    floating
+    && !open
+    && floatMounted
+    && prevOpenRef.current
+    && !isUiMotionReduced(),
+  )
+  const showFloating = floating && floatMounted && (open || canAnimateFloatExit)
   const floatBackdropRef = useRef<HTMLDivElement | null>(null)
+  const initiallyFloatingRef = useRef(floating)
   useLayoutEffect(() => {
     // 浮层随开随挂无宽度动画，跳过停靠栏的初始归零；仅挂载执行一次，floating 取挂载时视图
-    if (floating || !elRef.current)
+    if (initiallyFloatingRef.current || !elRef.current)
       return
     gsap.set(elRef.current, { width: 0, opacity: 0 })
   }, [])
@@ -117,8 +160,6 @@ export default function InspectorDrawer() {
   useEffect(() => {
     if (floating) {
       prevOpenRef.current = open
-      setThumbReady(open)
-      thumbPaperRef.current = open ? selId : null
       return
     }
     const el = elRef.current
@@ -137,17 +178,11 @@ export default function InspectorDrawer() {
         ease: 'power2.out',
         overwrite: true,
       })
-      if (thumbPaperRef.current !== id) {
-        thumbPaperRef.current = null
-        setThumbReady(false)
-      }
       return
     }
     if (wasOpen) {
       // 已展开时切换论文/视图：无需宽度动画，直接显示
       gsap.set(el, { width: widthRef.current, opacity: 1 })
-      setThumbReady(true)
-      thumbPaperRef.current = id
       return
     }
     gsap.to(el, {
@@ -158,35 +193,20 @@ export default function InspectorDrawer() {
         : 0.22,
       ease: 'power2.out',
       overwrite: true,
-      onComplete: () => {
-        if (!thumbReady) {
-          setThumbReady(true)
-          thumbPaperRef.current = id
-        }
-      },
+      onComplete: () => setThumbReadyPaperId(id),
     })
-    if (thumbReady)
-      thumbPaperRef.current = id
   }, [open, selId, floating])
 
   /* 悬浮宿主进出动画（淡入+右滑入 0.2s，遮罩同步淡入；关闭反向播放后卸载）：
      快速关-开时 killTweensOf 让 enter 覆盖进行中的 exit（其 onComplete 随之取消、保持挂载）；
      reduced-motion 或元素缺失时直接挂/卸。 */
   useEffect(() => {
-    if (!floating) {
-      setFloatMounted(false)
+    if (!floating || open)
       return
-    }
-    if (open) {
-      setFloatMounted(true)
-      return
-    }
     const el = elRef.current
     const backdrop = floatBackdropRef.current
-    if (!el || !backdrop || isUiMotionReduced()) {
-      setFloatMounted(false)
+    if (!el || !backdrop || isUiMotionReduced())
       return
-    }
     gsap.killTweensOf([el, backdrop])
     gsap.to(backdrop, {
       opacity: 0,
@@ -286,11 +306,6 @@ export default function InspectorDrawer() {
     }
   }, [])
 
-  useEffect(() => {
-    setConfirmDel(false)
-    setEditOpen(false)
-  }, [selId])
-
   /* 详情按需取：摘要重字段不进窗口载荷，选中后单独拉取（键随论文切换）；附件缓存单点在 attachments store */
   const detailQuery = useQuery({
     queryKey: ['paperDetail', selId],
@@ -336,10 +351,11 @@ export default function InspectorDrawer() {
     ? (mainAttachmentOf(pDetail) ?? defaultPdfOf(pDetail))
     : null
   /* 选中论文即拉附件缓存（store 单点，供主文件判定与附件区） */
+  const attachmentPaperId = p?.id
   useEffect(() => {
-    if (p)
-      invalidateAttachments(p.id)
-  }, [p?.id])
+    if (attachmentPaperId)
+      invalidateAttachments(attachmentPaperId)
+  }, [attachmentPaperId])
   // 缩略图挂载条件：开合动画结束（thumbReady）且图表区展开
   const showThumbs = thumbReady && !figuresCollapsed
 
@@ -580,7 +596,7 @@ export default function InspectorDrawer() {
 
   return (
     <>
-      {open && floatMounted
+      {showFloating
         ? createPortal(
             <>
               <div

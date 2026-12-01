@@ -6,7 +6,7 @@ import type {
 import type { Level } from '@tiptap/extension-heading'
 import type { TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
 import type { Editor } from '@tiptap/react'
-import type { ElementType } from 'react'
+import type { ElementType, Ref } from 'react'
 import type { MdShortcutDiff } from '@/lib/mdShortcuts'
 import { mathPlugin } from '@benrbray/prosemirror-math'
 import { Extension, InputRule, mergeAttributes, Node } from '@tiptap/core'
@@ -97,7 +97,6 @@ import {
 // （$…$/$$…$$/GFM 表格/==…==）；裸 URL 不自动识别为链接（marked 无 linkify），编辑中的 URL 仍由
 // Link autolink 转换。
 import {
-  forwardRef,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -1446,34 +1445,31 @@ interface Props {
   onToggleToc?: () => void
   /** 目录锚点上行（TOC 扩展 onUpdate 推送，随文档变化持续触发） */
   onTocChange?: (toc: TableOfContentDataItem[]) => void
+  /** 编辑器实例控制句柄 */
+  ref?: Ref<MarkdownInputHandle>
 }
 
 /**
  * @description md 编辑器本体：以最终键位 diff 一次性创建（MarkdownInput 读完配置后才挂载本组件）。
  */
-const MarkdownInputCore = forwardRef<
-  MarkdownInputHandle,
-  Props & { mdDiff: MdShortcutDiff }
->((
-  {
-    value,
-    paperId,
-    placeholder,
-    autoFocus,
-    onChange,
-    onBlur,
-    className,
-    contentClassName,
-    avoidInitialMathSourceEdit,
-    escRevert,
-    doc,
-    tocOpen,
-    onToggleToc,
-    onTocChange,
-    mdDiff,
-  },
+function MarkdownInputCore({
+  value,
+  paperId,
+  placeholder,
+  autoFocus,
+  onChange,
+  onBlur,
+  className,
+  contentClassName,
+  avoidInitialMathSourceEdit,
+  escRevert,
+  doc,
+  tocOpen,
+  onToggleToc,
+  onTocChange,
+  mdDiff,
   ref,
-) => {
+}: Props & { mdDiff: MdShortcutDiff }) {
   const focusedRef = useRef(false)
   const markdownExtensions = useMemo(() => createMarkdownExtensions(paperId), [paperId])
   const dragHandleExtension = useMemo(
@@ -1504,7 +1500,7 @@ const MarkdownInputCore = forwardRef<
    * 每渲染同步的「最新闭包/开态」集合：编辑器创建时绑定的扩展闭包统一经此读现值——
    *  新增绑定项只需在集合里登记一项（漏登即陈旧闭包 bug）；卸载置空防误触。
    */
-  const latest = useRef<{
+  const latestRef = useRef<{
     onTocChange: typeof onTocChange
     findOpen: boolean
     toggleFind: (() => void) | null
@@ -1517,13 +1513,14 @@ const MarkdownInputCore = forwardRef<
     onTocToggle: () => {},
     tableMenuOpen: false,
   })
-  latest.current.onTocChange = onTocChange
-  latest.current.findOpen = findOpen
-  latest.current.onTocToggle = () => onToggleToc?.()
-  latest.current.tableMenuOpen = tableMenu !== null
+  latestRef.current.onTocChange = onTocChange
+  latestRef.current.findOpen = findOpen
+  latestRef.current.onTocToggle = () => onToggleToc?.()
+  latestRef.current.tableMenuOpen = tableMenu !== null
   useEffect(() => {
+    const latest = latestRef.current
     return () => {
-      latest.current.toggleFind = null
+      latest.toggleFind = null
     }
   }, [])
   // 键位装配：mdDiff 在本组件生命周期内不变，扩展实例随之稳定
@@ -1532,7 +1529,7 @@ const MarkdownInputCore = forwardRef<
       buildMdShortcutExtensions(mdDiff, {
         onFindToggle: doc
           ? () => {
-              latest.current.toggleFind?.()
+              latestRef.current.toggleFind?.()
             }
           : undefined,
         headingLevels: HEADING_LEVELS,
@@ -1540,7 +1537,7 @@ const MarkdownInputCore = forwardRef<
         docVariants: DOC_MD_VARIANTS,
         onTocToggle: doc
           ? () => {
-              latest.current.onTocToggle()
+              latestRef.current.onTocToggle()
             }
           : undefined,
       }),
@@ -1571,7 +1568,7 @@ const MarkdownInputCore = forwardRef<
             BackgroundColor,
             // 高亮/上下标由 mdShortcuts 的 standalone owner 装配（DOC_MD_VARIANTS 携带序列化规则），此处不重复挂
             TableOfContents.configure({
-              onUpdate: data => latest.current.onTocChange?.(data),
+              onUpdate: data => latestRef.current.onTocChange?.(data),
             }),
             FindAndReplace.configure({ searchDebounceMs: 200 }),
             TableKit,
@@ -1711,7 +1708,7 @@ const MarkdownInputCore = forwardRef<
         if (event.key !== 'Escape')
           return false
         // Esc 优先关浮层（右键菜单经 window 捕获截停自关，走不到这里）；随后还原为外部持有的 value（未保存的输入丢弃）并失焦
-        if (latest.current.tableMenuOpen) {
+        if (latestRef.current.tableMenuOpen) {
           setTableMenu(null)
           return true
         }
@@ -1729,8 +1726,8 @@ const MarkdownInputCore = forwardRef<
     onBlur: ({ editor }) => onBlur?.(currentMarkdown(editor)),
   })
   // editor 定义后同步 toggleFind 闭包(使用 editor 命令;早于任何交互执行)
-  latest.current.toggleFind = () => {
-    if (latest.current.findOpen) {
+  latestRef.current.toggleFind = () => {
+    if (latestRef.current.findOpen) {
       setFindOpen(false)
       editor?.commands.clearSearch()
       editor?.commands.focus()
@@ -1779,7 +1776,7 @@ const MarkdownInputCore = forwardRef<
       {doc && editor && pinned
         ? (
             <div className="sticky top-0 z-20 h-10 border-b border-hairline bg-panel">
-              <div className="mx-auto flex h-full w-full max-w-[53.75rem] items-center justify-center px-14">
+              <div className="mx-auto flex h-full w-full max-w-215 items-center justify-center px-14">
                 <ToolbarRow
                   editor={editor}
                   variant="dock"
@@ -1788,7 +1785,7 @@ const MarkdownInputCore = forwardRef<
                   tocOpen={!!tocOpen}
                   onToggleToc={onToggleToc ?? (() => {})}
                   findOpen={findOpen}
-                  onToggleFind={() => latest.current.toggleFind?.()}
+                  onToggleFind={() => latestRef.current.toggleFind?.()}
                 />
               </div>
             </div>
@@ -1798,7 +1795,7 @@ const MarkdownInputCore = forwardRef<
       {doc && editor && findOpen
         ? (
             <div className={cn('sticky z-30 h-0', pinned ? 'top-10' : 'top-0')}>
-              <div className="mx-auto flex w-full max-w-[53.75rem] justify-end px-14 pt-2">
+              <div className="mx-auto flex w-full max-w-215 justify-end px-14 pt-2">
                 <FindPanel editor={editor} onClose={() => setFindOpen(false)} />
               </div>
             </div>
@@ -1814,7 +1811,7 @@ const MarkdownInputCore = forwardRef<
               tocOpen={!!tocOpen}
               onToggleToc={onToggleToc ?? (() => {})}
               findOpen={findOpen}
-              onToggleFind={() => latest.current.toggleFind?.()}
+              onToggleFind={() => latestRef.current.toggleFind?.()}
             />
           )
         : null}
@@ -1829,42 +1826,40 @@ const MarkdownInputCore = forwardRef<
         : null}
     </>
   )
-})
+}
 
 /**
  * @description md 编辑器入口：先读键位配置再挂载本体——编辑器只按最终键位创建一次；useEditor 传 deps 会走销毁重建分支且不再刷新 options 闭包，故不做挂载后重建。
  */
-const MarkdownInput = forwardRef<MarkdownInputHandle, Props>(
-  (props, ref) => {
-    const [mdDiff, setMdDiff] = useState<MdShortcutDiff | null>(null)
-    useEffect(() => {
-      let cancelled = false
-      void window.api
-        .getConfig()
-        .then((s) => {
-          if (cancelled)
-            return
-          setMdDiff(normalizeMdShortcutDiff(s?.mdShortcuts))
-        })
-        .catch((e) => {
-          logger().error(
-            '[md-shortcuts] 读取配置失败，按默认键位',
-            e instanceof Error
-              ? e.stack
-              : String(e),
-          )
-          if (!cancelled)
-            setMdDiff(EMPTY_MD_SHORTCUT_DIFF)
-        })
-      return () => {
-        cancelled = true
-      }
-    }, [])
-    if (mdDiff === null)
-      return null
-    return <MarkdownInputCore {...props} mdDiff={mdDiff} ref={ref} />
-  },
-)
+function MarkdownInput(props: Props) {
+  const [mdDiff, setMdDiff] = useState<MdShortcutDiff | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    void window.api
+      .getConfig()
+      .then((s) => {
+        if (cancelled)
+          return
+        setMdDiff(normalizeMdShortcutDiff(s?.mdShortcuts))
+      })
+      .catch((e) => {
+        logger().error(
+          '[md-shortcuts] 读取配置失败，按默认键位',
+          e instanceof Error
+            ? e.stack
+            : String(e),
+        )
+        if (!cancelled)
+          setMdDiff(EMPTY_MD_SHORTCUT_DIFF)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  if (mdDiff === null)
+    return null
+  return <MarkdownInputCore {...props} mdDiff={mdDiff} />
+}
 
 export default MarkdownInput
 

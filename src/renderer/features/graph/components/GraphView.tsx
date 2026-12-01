@@ -194,6 +194,7 @@ export default function GraphView() {
   const hoverTimerRef = useRef(0)
   const draggingRef = useRef(false)
   const rafRef = useRef(0)
+  const stepPhysicsRef = useRef<() => void>(() => {})
   /** d3 模拟与节点对象表（id→SimNode，对象身份跨同步保持）。 */
   const simRef = useRef<Simulation<SimNode, undefined> | null>(null)
   const simNodesRef = useRef<Map<string, SimNode>>(new Map())
@@ -246,6 +247,7 @@ export default function GraphView() {
   /** 显隐补间表（id→FadeTween）与淡出帧循环句柄（0=无循环） */
   const animRef = useRef<Map<string, FadeTween>>(new Map())
   const fadeRafRef = useRef(0)
+  const stepFadesRef = useRef<() => void>(() => {})
   const [failed, setFailed] = useState(false)
   /** 标签聚焦：非空时图内只显示该标签及其论文（点击标签节点进入，点空白/再点同标签退出） */
   const [tagFocus, setTagFocus] = useState<string | null>(null)
@@ -376,23 +378,6 @@ export default function GraphView() {
   }
 
   /** 设定一个节点的透明度补间目标（from 取当前补间值；淡入缺省从 0 起、淡出从 1 起）。 */
-  function startTween(id: string, to: number): void {
-    const cur = animRef.current.get(id)
-    const from = cur
-      ? cur.value
-      : to === 1
-        ? 0
-        : 1
-    animRef.current.set(id, {
-      value: from,
-      from,
-      to,
-      start: performance.now(),
-    })
-    if (fadeRafRef.current === 0)
-      fadeRafRef.current = requestAnimationFrame(stepFades)
-  }
-
   function stepFades(): void {
     fadeRafRef.current = 0
     const graph = graphRef.current
@@ -431,8 +416,10 @@ export default function GraphView() {
     }
     sigmaRef.current?.scheduleRender()
     if (animRef.current.size > 0)
-      fadeRafRef.current = requestAnimationFrame(stepFades)
+      fadeRafRef.current = requestAnimationFrame(stepFadesRef.current)
   }
+
+  stepFadesRef.current = stepFades
 
   function stepPhysics(): void {
     rafRef.current = 0
@@ -508,7 +495,7 @@ export default function GraphView() {
     restorePinned(graph)
     sigmaRef.current?.scheduleRender()
     if (sim.alpha() >= sim.alphaMin() || draggingRef.current) {
-      rafRef.current = requestAnimationFrame(stepPhysics)
+      rafRef.current = requestAnimationFrame(stepPhysicsRef.current)
     }
     else {
       // 收敛结束（alpha 低于阈值）：当前布局接受为新冻结态（拖拽邻域回弹到位后一并钉住）
@@ -517,6 +504,8 @@ export default function GraphView() {
     }
   }
 
+  stepPhysicsRef.current = stepPhysics
+
   /** 提升 alpha 复热并启动物理帧循环（alpha 高于阈值期间逐帧 tick，低于后自动停机重冻结）。 */
   const reheat = useCallback((alpha: number) => {
     const sim = simRef.current
@@ -524,7 +513,7 @@ export default function GraphView() {
       return
     sim.alpha(Math.max(sim.alpha(), alpha))
     if (rafRef.current === 0)
-      rafRef.current = requestAnimationFrame(stepPhysics)
+      rafRef.current = requestAnimationFrame(stepPhysicsRef.current)
   }, [])
 
   /** 重置布局：清空钉住快照与自由邻域并全量复热，全部节点重新收敛到确定性环位+有机标签分布。 */
@@ -778,7 +767,7 @@ export default function GraphView() {
       sim.alphaTarget(ALPHA_DRAG)
       sim.alpha(ALPHA_DRAG)
       if (rafRef.current === 0)
-        rafRef.current = requestAnimationFrame(stepPhysics)
+        rafRef.current = requestAnimationFrame(stepPhysicsRef.current)
     })
     sigma.on('nodeDrag', ({ node, event }) => {
       const sn = simNodesRef.current.get(node)
@@ -854,7 +843,7 @@ export default function GraphView() {
       sigmaRef.current = null
       graphRef.current = null
     }
-  }, [resolveColors])
+  }, [resolveColors, reheat])
 
   /* 期望结构 → 增量同步：同步前快照既有节点坐标作钉住集，收敛只作用于新增节点。
      等待论文与标签字典双路就绪再首帧构图：边全部挂接在论文↔标签上，字典未到时无法挂边（否则先见节点后补边）。 */
@@ -864,6 +853,22 @@ export default function GraphView() {
       return
     if (!loaded)
       return
+    const startTween = (id: string, to: number): void => {
+      const cur = animRef.current.get(id)
+      const from = cur
+        ? cur.value
+        : to === 1
+          ? 0
+          : 1
+      animRef.current.set(id, {
+        value: from,
+        from,
+        to,
+        start: performance.now(),
+      })
+      if (fadeRafRef.current === 0)
+        fadeRafRef.current = requestAnimationFrame(stepFadesRef.current)
+    }
     setFailed(false)
     const desired = computeDesiredGraph(papers, tags, {
       showTags,
@@ -1055,6 +1060,7 @@ export default function GraphView() {
     edgeStyle,
     edgeCurvature,
     ringSpacing,
+    edgeWidth,
     loaded,
     resolveColors,
     reheat,

@@ -288,13 +288,6 @@ const MENU_ITEM_CLS = menuItemCls(false)
 
 /**
  * @description 行操作菜单条目：右键菜单与 hover「⋯」下拉共用，避免两处条目漂移。
- * @param M 菜单原语命名空间（ContextMenu 或 DropdownMenu）。
- * @param p 目标论文。
- * @param groups 分组字典（加入分组子菜单条目来源）。
- * @param onCreateNote / @param onCreateCanvas / @param onCreateLatex / @param onToggleGroup / @param onRemoveFromGroup 缺省即不渲染对应项。
- * @param onDeletePaper 缺省即不渲染「删除论文」项。
- * @param onRefreshAttachments 缺省即不渲染「刷新附件」项。
- * @param onTogglePin 切换目标论文的置顶状态。
  */
 export function PaperMenuItems({
   M,
@@ -310,6 +303,7 @@ export function PaperMenuItems({
   onTogglePin,
 }: {
   M: MenuPrimitives
+  // 目标论文。
   p: Paper
   groups?: Array<{ id: string, name: string }>
   onCreateNote?: (id: string) => void

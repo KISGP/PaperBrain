@@ -19,7 +19,6 @@ import * as papers from './service'
  * @description 将分组名唯一索引冲突（SQLITE_CONSTRAINT_UNIQUE / groups.name）转成中文提示，其它错误原样抛出。
  * @param e 捕获到的原始错误。
  * @param name 触发冲突的分组名，用于提示文案。
- * @returns 永不正常返回，只抛出错误。
  */
 function rethrowGroupNameConflict(e: unknown, name: string): never {
   const err = e as { code?: string, message?: string } | null

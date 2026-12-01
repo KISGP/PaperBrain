@@ -154,7 +154,6 @@ export default function MdShortcutsCard() {
       return
     const action = MD_SHORTCUT_ACTIONS.find(a => a.id === recordingId)
     if (!action) {
-      setRecordingId(null)
       return
     }
     const finish = () => {

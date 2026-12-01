@@ -23,25 +23,35 @@ export default function LatexWorkspaceAssetPreview({
   const previewInfo = getLatexWorkspacePreviewInfo(fileName)
   const viewportRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const previewKey = JSON.stringify([
+    paperId,
+    workspaceRoot,
+    fileName,
+    refreshKey,
+  ])
   const width = useSettledWidth(viewportRef, 250)
-  const [imageUrl, setImageUrl] = useState('')
-  const [document, setDocument] = useState<PDFDocumentProxy | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [result, setResult] = useState<{
+    key: string
+    imageUrl: string
+    document: PDFDocumentProxy | null
+    error: string
+  } | null>(null)
+  const currentResult = result?.key === previewKey
+    ? result
+    : null
+  const imageUrl = currentResult?.imageUrl ?? ''
+  const document = currentResult?.document ?? null
+  const loading = !!previewInfo && currentResult === null
+  const error = previewInfo
+    ? currentResult?.error ?? ''
+    : '该文件类型不支持预览'
 
   useEffect(() => {
-    if (!previewInfo) {
-      setLoading(false)
-      setError('该文件类型不支持预览')
+    if (!previewInfo)
       return
-    }
     let alive = true
     let objectUrl = ''
     let loadedDocument: PDFDocumentProxy | null = null
-    setImageUrl('')
-    setDocument(null)
-    setLoading(true)
-    setError('')
     void window.api
       .latexWorkspaceAssetRead(paperId, workspaceRoot, fileName)
       .then(async (bytes) => {
@@ -51,7 +61,12 @@ export default function LatexWorkspaceAssetPreview({
             URL.revokeObjectURL(objectUrl)
             return
           }
-          setImageUrl(objectUrl)
+          setResult({
+            key: previewKey,
+            imageUrl: objectUrl,
+            document: null,
+            error: '',
+          })
           return
         }
         const nextDocument = await pdfjs.getDocument({
@@ -62,15 +77,22 @@ export default function LatexWorkspaceAssetPreview({
           await nextDocument.destroy()
           return
         }
-        setDocument(nextDocument)
+        setResult({
+          key: previewKey,
+          imageUrl: '',
+          document: nextDocument,
+          error: '',
+        })
       })
       .catch((reason: unknown) => {
-        if (alive)
-          setError(String((reason as Error)?.message ?? reason))
-      })
-      .finally(() => {
-        if (alive)
-          setLoading(false)
+        if (alive) {
+          setResult({
+            key: previewKey,
+            imageUrl: '',
+            document: null,
+            error: String((reason as Error)?.message ?? reason),
+          })
+        }
       })
     return () => {
       alive = false
@@ -83,6 +105,7 @@ export default function LatexWorkspaceAssetPreview({
     fileName,
     paperId,
     previewInfo,
+    previewKey,
     refreshKey,
     workspaceRoot,
   ])
@@ -99,8 +122,9 @@ export default function LatexWorkspaceAssetPreview({
                   className="max-h-full max-w-full object-contain"
                   onError={() => {
                     URL.revokeObjectURL(imageUrl)
-                    setImageUrl('')
-                    setError('无法解码图片文件')
+                    setResult(previous => previous?.key === previewKey
+                      ? { ...previous, imageUrl: '', error: '无法解码图片文件' }
+                      : previous)
                   }}
                 />
               </div>

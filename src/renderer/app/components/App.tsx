@@ -92,7 +92,7 @@ function AppShell() {
   useLatexEngineEvents()
   useModelDownloadEvents()
   const stageRef = useRef<HTMLDivElement | null>(null)
-  const lastErr = useRef('')
+  const lastErrRef = useRef('')
   const gridRef = useGridRef()
   const [railAnimating, setRailAnimating] = useState(false)
   /** 根字号版本号：字号变化时自增，驱动下方轨道按新字号重算 */
@@ -233,12 +233,12 @@ function AppShell() {
 
   /* 论文加载失败 → toast（ref 去重，避免 StrictMode 重复弹） */
   useEffect(() => {
-    if (error && error !== lastErr.current) {
-      lastErr.current = error
+    if (error && error !== lastErrRef.current) {
+      lastErrRef.current = error
       toast.error(error)
     }
     else if (!error) {
-      lastErr.current = ''
+      lastErrRef.current = ''
     }
   }, [error])
 

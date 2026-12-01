@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Activity, Loader } from 'lucide-react'
 // 文本编辑态为本地 state，失焦保存落库；输入非空时右侧图标按钮用当前值临时探测连通性，结果走 toast。
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import IconButton from '@/components/ui/IconButton'
@@ -17,13 +17,15 @@ import { GroupCaption, SettingRow } from '../ui'
 export default function ProxySettings() {
   const { settings } = useApp()
   const qc = useQueryClient()
-  const [proxy, setProxy] = useState(String(settings.proxy ?? ''))
+  const settingsProxy = String(settings.proxy ?? '')
+  const [proxyDraft, setProxyDraft] = useState<{
+    settingsValue: string
+    value: string
+  } | null>(null)
+  const proxy = proxyDraft?.settingsValue === settingsProxy
+    ? proxyDraft.value
+    : settingsProxy
   const [testing, setTesting] = useState(false)
-
-  // 外部设置刷新（其他分区保存触发的 config 失效）时同步本地编辑态初值
-  useEffect(() => {
-    setProxy(String(settings.proxy ?? ''))
-  }, [settings])
 
   const save = async (value: string) => {
     await saveSetting({ proxy: value })
@@ -65,7 +67,7 @@ export default function ProxySettings() {
                 className={`${FIELD_CLS} min-w-0 flex-1`}
                 value={proxy}
                 placeholder="http://127.0.0.1:7890 或 socks5://127.0.0.1:1080"
-                onChange={e => setProxy(e.target.value)}
+                onChange={e => setProxyDraft({ settingsValue: settingsProxy, value: e.target.value })}
                 onBlur={() => {
                   const v = proxy.trim()
                   if (v !== String(settings.proxy ?? ''))

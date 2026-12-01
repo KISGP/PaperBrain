@@ -199,6 +199,9 @@ export function deleteFeed(handle: DbHandle, id: string): boolean {
 
 /**
  * @description 记录一次拉取结果（时间戳 + 错误；成功传 null 清错误）。
+ * @param handle RSS 数据库句柄。
+ * @param id RSS 源标识。
+ * @param error 本次拉取错误；成功时传 null。
  * @param meta 响应校验器，提供时一并落库；缺省不动已有校验器（304 与失败路径保留旧值）。
  */
 export function markFetched(

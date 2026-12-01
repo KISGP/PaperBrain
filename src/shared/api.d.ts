@@ -819,6 +819,9 @@ export interface Api extends ZoteroApi {
   ) => Promise<Record<number, AnnotationCardOrder>>
   /**
    * @description 当该页排布仍等于读取值时，提交两栏顺序或恢复自动排布。
+   * @param paperId 论文条目 id。
+   * @param fileName 附件夹内的 PDF 文件名。
+   * @param page 页码。
    * @param expected 操作开始时读取的手动顺序，自动排布时为 null。
    * @param order 提交的两栏顺序，null 表示恢复自动排布。
    */
@@ -1048,6 +1051,8 @@ export interface Api extends ZoteroApi {
   /**
    * @description 打开聊天会话：按 initialize 能力协商原生恢复（resume 优先、load 兜底，load 回放被抑制），
    *   全部失败或无原生会话时新建；resumed=false 表示原生上下文重建（界面提示上下文已重建）。
+   * @param agentId Agent 标识。
+   * @param chatId 聊天会话标识。
    * @param pages 论文绑定会话的锚点页文本（懒取；批注定位与 get_page_text 依赖）；全局会话不传。
    */
   agentChatOpen: (

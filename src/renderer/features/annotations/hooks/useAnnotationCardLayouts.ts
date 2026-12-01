@@ -9,24 +9,24 @@ import { logger } from '@/lib/logger'
  */
 export default function useAnnotationCardLayouts({ key, paperId, fileName }: { key: string, paperId: string, fileName: string }) {
   const [saved, setSaved] = useState<{ key: string, pages: Record<number, AnnotationCardOrder> }>()
-  const [pending, setPending] = useState(new Map<string, AnnotationCardOrder | null>())
-  const saving = useRef(new Set<string>())
-  const revision = useRef(0)
-  const currentKey = useRef(key)
-  currentKey.current = key
+  const [pending, setPending] = useState(() => new Map<string, AnnotationCardOrder | null>())
+  const savingRef = useRef(new Set<string>())
+  const revisionRef = useRef(0)
+  const currentKeyRef = useRef(key)
+  currentKeyRef.current = key
 
-  const refresh = useCallback(async () => {
-    if (!paperId || !fileName || currentKey.current !== key)
+  const refresh = useCallback(async (isCurrent: () => boolean = () => true) => {
+    if (!paperId || !fileName || currentKeyRef.current !== key)
       return
-    const request = ++revision.current
+    const request = ++revisionRef.current
     try {
       const pages = await window.api.listAnnotationCardLayouts(paperId, fileName)
-      if (request === revision.current)
+      if (request === revisionRef.current && isCurrent())
         setSaved({ key, pages })
     }
     catch (error) {
       logger().error('[listAnnotationCardLayouts]', String(error))
-      if (request === revision.current)
+      if (request === revisionRef.current && isCurrent())
         toast.error('批注卡片排布读取失败')
     }
   }, [key, paperId, fileName])
@@ -34,17 +34,19 @@ export default function useAnnotationCardLayouts({ key, paperId, fileName }: { k
   useEffect(() => {
     if (!paperId || !fileName)
       return
+    let alive = true
+    const refreshIfAlive = () => void refresh(() => alive)
     const stopLayout = listen<{ paperId: string, fileName: string }>('annotation-card-layout-changed', ({ payload }) => {
       if (payload.paperId === paperId && payload.fileName === fileName)
-        void refresh()
+        refreshIfAlive()
     })
     const stopSync = listen('sync-progress', ({ payload }) => {
       if (payload === null)
-        void refresh()
+        refreshIfAlive()
     })
-    void refresh()
+    refreshIfAlive()
     return () => {
-      revision.current++
+      alive = false
       stopLayout()
       stopSync()
     }
@@ -52,9 +54,9 @@ export default function useAnnotationCardLayouts({ key, paperId, fileName }: { k
 
   const save = useCallback(async (page: number, expected: AnnotationCardOrder | null, order: AnnotationCardOrder | null) => {
     const pageKey = `${key}::${page}`
-    if (saving.current.has(pageKey) || !paperId || !fileName)
+    if (savingRef.current.has(pageKey) || !paperId || !fileName)
       return
-    saving.current.add(pageKey)
+    savingRef.current.add(pageKey)
     setPending(previous => new Map(previous).set(pageKey, order))
     try {
       await window.api.saveAnnotationCardLayout(paperId, fileName, page, expected, order)
@@ -75,7 +77,7 @@ export default function useAnnotationCardLayouts({ key, paperId, fileName }: { k
         : '批注卡片排布保存失败')
     }
     finally {
-      saving.current.delete(pageKey)
+      savingRef.current.delete(pageKey)
       setPending((previous) => {
         const next = new Map(previous)
         next.delete(pageKey)

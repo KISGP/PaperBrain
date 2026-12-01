@@ -289,12 +289,14 @@ export default function TranslateSettings() {
   }
 
   // 缓存有效期草稿：失焦整值落库（与搜索缓存输入同一范式）
-  const [cacheTtl, setCacheTtl] = useState(() =>
-    String(ttlOf(settings.translateCacheTtl)),
-  )
-  useEffect(() => {
-    setCacheTtl(String(ttlOf(settings.translateCacheTtl)))
-  }, [settings])
+  const settingsCacheTtl = String(ttlOf(settings.translateCacheTtl))
+  const [cacheTtlDraft, setCacheTtlDraft] = useState<{
+    settingsValue: string
+    value: string
+  } | null>(null)
+  const cacheTtl = cacheTtlDraft?.settingsValue === settingsCacheTtl
+    ? cacheTtlDraft.value
+    : settingsCacheTtl
   const saveCacheTtl = async (v: string) => {
     const n = Math.max(0, Math.round(Number(v) || 0))
     if (n === ttlOf(settings.translateCacheTtl))
@@ -422,7 +424,7 @@ export default function TranslateSettings() {
               min={0}
               placeholder="30"
               value={cacheTtl}
-              onChange={e => setCacheTtl(e.target.value)}
+              onChange={e => setCacheTtlDraft({ settingsValue: settingsCacheTtl, value: e.target.value })}
               onBlur={e => void saveCacheTtl(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter')

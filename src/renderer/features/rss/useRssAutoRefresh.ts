@@ -48,7 +48,7 @@ export function useRssAutoRefresh(): void {
   })
   const intervals = useRssRefreshPref(s => s.intervals)
   const [tick, setTick] = useState(0)
-  const inflight = useRef<Set<string>>(new Set())
+  const inflightRef = useRef<Set<string>>(new Set())
 
   // 窗口重新聚焦/可见时重算：捕捉后台期间被节流的计时与已逾期源
   useEffect(() => {
@@ -88,9 +88,9 @@ export function useRssAutoRefresh(): void {
         for (const { feed } of due) {
           if (cancelled)
             return
-          if (inflight.current.has(feed.id))
+          if (inflightRef.current.has(feed.id))
             continue
-          inflight.current.add(feed.id)
+          inflightRef.current.add(feed.id)
           try {
             await window.api.rssRefreshFeed(feed.id)
           }
@@ -98,7 +98,7 @@ export function useRssAutoRefresh(): void {
             console.error(`[rss] 自动刷新失败 ${feed.id}`, e)
           }
           finally {
-            inflight.current.delete(feed.id)
+            inflightRef.current.delete(feed.id)
           }
         }
         if (!cancelled) {

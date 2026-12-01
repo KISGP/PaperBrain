@@ -20,6 +20,8 @@ const MAX_DELTA_SECONDS = 60
 
 /**
  * @description 合并阅读证据并重算自动进度；文档时长每批只累计一次，逐页停留仅用于覆盖度。
+ * @param d 阅读进度依赖。
+ * @param paperId 论文标识。
  * @param delta 文档结构、聚焦阅读秒数与逐页停留秒数增量。
  * @remarks 手动挡是数值下限：自动估算高于手动值时抬升数值并保持 progress_source='manual'，永不回落。
  */

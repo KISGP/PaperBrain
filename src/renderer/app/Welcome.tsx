@@ -2,7 +2,7 @@ import type { ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import type { ThemeSetting, WelcomeStatus } from '@shared/types'
 import { normalizeThemeSchemeRef, THEME_SCHEMES } from '@shared/lib/themeSchemes'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import ModalShell from '@/components/ui/ModalShell'
 import Segmented from '@/components/ui/Segmented'
@@ -121,7 +121,6 @@ function normalizeDir(p: string): string {
 /**
  * @description 向导步骤指示：选择 → 存储目录 → 外观三步。
  * @param active 当前步骤序号。
- * @param firstLabel 第一步标签（boot=欢迎，settings=选择）。
  * @returns 步骤指示条。
  */
 function StepDots({ active, firstLabel }: { active: 1 | 2 | 3, firstLabel: string }): React.JSX.Element {
@@ -153,7 +152,6 @@ function StepDots({ active, firstLabel }: { active: 1 | 2 | 3, firstLabel: strin
 /**
  * @description 向导外观步骤：主题、配色方案与字号三组即时生效的选择器，完成后进入主界面。
  * @param settings 是否设置页重跑入口（完成按钮文案与收尾动作不同）。
- * @param onFinish 完成回调。
  * @remarks 仅在库选定（后端可用）后挂载，写入直接走库内设置。
  */
 function AppearanceStep({ settings, onFinish }: { settings: boolean, onFinish: () => void }): React.JSX.Element {
@@ -256,7 +254,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
   const pathRef = useRef('')
 
   /* boot 态切壳并清掉 boot 查询参数：刷新后直接进主界面，不再落回引导页；file:// 下个别环境拒绝改写 history，只损失这层便利 */
-  function handleStarted(): void {
+  const handleStarted = useCallback(() => {
     onStarted()
     if (settings)
       return
@@ -266,7 +264,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
     catch {
       /* 忽略 */
     }
-  }
+  }, [onStarted, settings])
 
   /* 库已选定（boot 选库成功或 settings 保持当前库）→ 进入外观步骤；此步后不回退 */
   function enterAppearance(): void {
@@ -284,26 +282,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
     else handleStarted()
   }
 
-  useEffect(() => {
-    // settings 态不读启动状态：当前库必然可用，直接进选择步骤，也避免对当前库重复 quick_check；只取当前库路径做同库防呆
-    if (settings) {
-      window.api
-        .storageGet()
-        .then(info => setCurrentDataDir(info.dataDir))
-        .catch(e => logger().error(`[welcome] storageGet failed: ${String((e as Error)?.message || e)}`))
-      return
-    }
-    void refresh()
-  }, [])
-
-  useEffect(() => {
-    if (!pathDirty || busy || !path.trim())
-      return
-    const timer = window.setTimeout(() => void inspectPath(path), 500)
-    return () => window.clearTimeout(timer)
-  }, [path, pathDirty, busy])
-
-  async function refresh(): Promise<void> {
+  const refresh = useCallback(async (): Promise<void> => {
     setBusy(true)
     setActionError('')
     try {
@@ -337,9 +316,9 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
     finally {
       setBusy(false)
     }
-  }
+  }, [handleStarted])
 
-  async function inspectPath(selectedPath = path): Promise<void> {
+  const inspectPath = useCallback(async (selectedPath = path): Promise<void> => {
     const target = selectedPath.trim()
     if (pathRef.current === selectedPath) {
       pathRef.current = target
@@ -366,7 +345,26 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
     finally {
       setBusy(false)
     }
-  }
+  }, [path])
+
+  useEffect(() => {
+    // settings 态不读启动状态：当前库必然可用，直接进选择步骤，也避免对当前库重复 quick_check；只取当前库路径做同库防呆
+    if (settings) {
+      window.api
+        .storageGet()
+        .then(info => setCurrentDataDir(info.dataDir))
+        .catch(e => logger().error(`[welcome] storageGet failed: ${String((e as Error)?.message || e)}`))
+      return
+    }
+    void refresh()
+  }, [refresh, settings])
+
+  useEffect(() => {
+    if (!pathDirty || busy || !path.trim())
+      return
+    const timer = window.setTimeout(() => void inspectPath(path), 500)
+    return () => window.clearTimeout(timer)
+  }, [path, pathDirty, busy, inspectPath])
 
   async function applySelectedPath(createConfirmed = false): Promise<void> {
     const target = path.trim()
