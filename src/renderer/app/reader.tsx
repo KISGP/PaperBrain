@@ -1,5 +1,4 @@
 import { createRoot } from 'react-dom/client'
-import { Toaster } from 'react-hot-toast'
 import ReaderApp from '@/features/reader/index'
 import { installAppContextMenu } from '@/lib/appContextMenu'
 import { initUiTypography } from '@/lib/fonts'
@@ -8,6 +7,7 @@ import { initUiMotion } from '@/lib/motion'
 import { initPdfTheme } from '@/lib/pdfTheme'
 import { initUiTheme } from '@/lib/theme'
 import { themedToastOptions } from '@/lib/toast'
+import AppToaster from './components/AppToaster'
 import '@/styles/index.css'
 
 void initUiTypography()
@@ -22,6 +22,6 @@ installAppContextMenu()
 createRoot(document.getElementById('root')!).render(
   <>
     <ReaderApp />
-    <Toaster position="top-center" toastOptions={themedToastOptions} />
+    <AppToaster position="top-center" toastOptions={themedToastOptions} />
   </>,
 )

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' https://sf1-scmcdn-cn.feishucdn.com/obj/feishu-static/docComponentSdk/lib/1.0.13.js; style-src 'unsafe-inline'; connect-src 'self' ws://localhost:* ws://127.0.0.1:* https://open.feishu.cn https://internal-api-space.feishu.cn; frame-src https://*.feishu.cn https://*.larkoffice.com; form-action 'none'; base-uri 'none'"
+    />
+    <title>飞书云文档</title>
+    <style>
+      html, body, #mount { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <div id="mount"></div>
+    <script type="module" src="./features/cloud-docs/feishu/editorPage.ts"></script>
+  </body>
+</html>

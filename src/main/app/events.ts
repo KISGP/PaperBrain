@@ -1,5 +1,6 @@
 import type { Deps } from './backend'
 // 事件通道：主进程 → 渲染层广播，与阅读窗壳手势命令（emit 通道复用）的就地拦截。
+import { TABS_CHANGED_EVENT } from '@shared/readerTabs'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, ZOTERO_CONNECTOR_READY_EVENT } from '@shared/zotero'
 import { BrowserWindow, clipboard, ipcMain, Menu } from 'electron'
 import * as readerTabs from '../tabs'
@@ -67,6 +68,8 @@ export function installEventChannel(getDeps: () => Deps | null): void {
   ipcMain.on('emit', (_e, event: string, payload: unknown) => {
     const pl = (payload ?? {}) as Record<string, unknown>
     switch (event) {
+      case TABS_CHANGED_EVENT:
+        return
       case ZOTERO_CONNECTOR_READY_EVENT: {
         const win = getMainWindow()
         if (!win || win.isDestroyed() || win.webContents.id !== _e.sender.id)

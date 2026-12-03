@@ -1,9 +1,14 @@
-import type { SidebarNavId } from '@/lib/sidebarNav'
+import type { CLOUD_DOCS_NAV, SidebarNavId } from '@/lib/sidebarNav'
 import type { SidebarSectionId } from '@/lib/sidebarSections'
+import type { View } from '@/store/store'
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import { isCloudDocsProvider } from '@shared/cloudDocs'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   BookMarked,
+  ChevronDown,
+  ChevronRight,
+  Cloud,
   FilePlus2,
   GraphStar,
   LayoutList,
@@ -13,17 +18,19 @@ import {
   Search as SearchIcon,
   Settings as SettingsIcon,
 } from 'lucide-react'
-import React, { useCallback, useEffect, useMemo } from 'react'
+import { Popover } from 'radix-ui'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
+import { useCloudDocsConnections } from '@/features/cloud-docs/useCloudDocsConnections'
+import { cn } from '@/lib/cn'
 import { saveSetting } from '@/lib/settings'
 import {
-  isSidebarNavId,
   readHiddenNav,
   readSidebarNavOrder,
   SIDEBAR_NAV,
-
+  sidebarNavIdForView,
 } from '@/lib/sidebarNav'
 import { readSidebarOrder } from '@/lib/sidebarSections'
 import { MENU_PANEL_CLS, menuItemCls } from '@/styles/menu'
@@ -37,13 +44,14 @@ const MemoizedGroupsSection = React.memo(GroupsSection)
  * @description 导航项图标：顺序与标签的单一事实源在 lib/sidebarNav，此处只补图标。
  */
 const NAV_ICON: Record<SidebarNavId, React.ElementType> = {
-  search: SearchIcon,
-  chat: MessagesSquare,
-  add: FilePlus2,
-  list: LayoutList,
-  rss: RssIcon,
-  words: BookMarked,
-  graph: GraphStar,
+  'search': SearchIcon,
+  'chat': MessagesSquare,
+  'add': FilePlus2,
+  'list': LayoutList,
+  'cloud-docs': Cloud,
+  'rss': RssIcon,
+  'words': BookMarked,
+  'graph': GraphStar,
 }
 
 /**
@@ -68,6 +76,133 @@ function rowCls(on: boolean) {
   return `flex h-[2.125rem] w-full cursor-pointer items-center justify-start gap-0 overflow-hidden whitespace-nowrap rounded-md border-0 bg-transparent p-0 text-base text-muted transition-colors hover:bg-hover hover:text-text active:bg-active ${
     on ? 'bg-selected text-text' : ''
   }`
+}
+
+function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
+  providers: ReadonlyArray<(typeof CLOUD_DOCS_NAV)[number]>
+  view: View
+  active: boolean
+  onSelect: (view: View) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const hoverOpenRef = useRef(false)
+  const closeTimerRef = useRef(0)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const label = NAV_LABEL['cloud-docs']
+
+  useEffect(() => () => window.clearTimeout(closeTimerRef.current), [])
+
+  function changeOpen(next: boolean) {
+    window.clearTimeout(closeTimerRef.current)
+    if (next)
+      hoverOpenRef.current = false
+    setOpen(next)
+  }
+
+  function handlePointerLeave(event: React.PointerEvent) {
+    if (event.pointerType !== 'mouse' || !hoverOpenRef.current)
+      return
+    window.clearTimeout(closeTimerRef.current)
+    // 容许指针跨过触发按钮与菜单之间的间隙。
+    closeTimerRef.current = window.setTimeout(setOpen, 180, false)
+  }
+
+  return (
+    <Popover.Root open={open} onOpenChange={changeOpen}>
+      <Popover.Trigger asChild>
+        <ContextMenu.Trigger asChild>
+          <Button
+            variant="ghost"
+            type="button"
+            className={rowCls(active)}
+            aria-label={label}
+            title={label}
+            onPointerEnter={(event) => {
+              if (event.pointerType !== 'mouse')
+                return
+              window.clearTimeout(closeTimerRef.current)
+              if (!open) {
+                hoverOpenRef.current = true
+                setOpen(true)
+              }
+            }}
+            onPointerLeave={handlePointerLeave}
+            onClick={(event) => {
+              if (open && hoverOpenRef.current && event.detail > 0)
+                event.preventDefault()
+            }}
+            onKeyDown={(event) => {
+              if (open && hoverOpenRef.current && ['Enter', ' ', 'ArrowDown'].includes(event.key)) {
+                event.preventDefault()
+                changeOpen(true)
+                menuRef.current?.querySelector('button')?.focus({ preventScroll: true })
+              }
+              else if (!open && event.key === 'ArrowDown') {
+                event.preventDefault()
+                changeOpen(true)
+              }
+            }}
+            onContextMenu={() => changeOpen(false)}
+          >
+            <span className="flex h-full w-8 flex-none items-center justify-center">
+              <Cloud size={17} className="shrink-0" aria-hidden="true" />
+            </span>
+          </Button>
+        </ContextMenu.Trigger>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          ref={menuRef}
+          side="right"
+          align="center"
+          sideOffset={8}
+          collisionPadding={8}
+          aria-label={label}
+          className={cn(MENU_PANEL_CLS, 'transition-[opacity,translate] duration-150 ease-out starting:-translate-x-1 starting:opacity-0')}
+          onPointerEnter={() => window.clearTimeout(closeTimerRef.current)}
+          onPointerLeave={handlePointerLeave}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
+              return
+            event.preventDefault()
+            const buttons = Array.from(event.currentTarget.querySelectorAll('button'))
+            const current = buttons.findIndex(button => button === event.target)
+            const step = event.key === 'ArrowDown'
+              ? 1
+              : -1
+            buttons[(current + step + buttons.length) % buttons.length]?.focus({ preventScroll: true })
+          }}
+          onOpenAutoFocus={(event) => {
+            if (hoverOpenRef.current)
+              event.preventDefault()
+          }}
+          onCloseAutoFocus={(event) => {
+            if (hoverOpenRef.current)
+              event.preventDefault()
+          }}
+        >
+          {providers.map(({ id, label: serviceLabel, icon }) => (
+            <Button
+              key={id}
+              type="button"
+              variant="ghost"
+              className={cn(menuItemCls(view === id), 'h-auto justify-start focus-visible:bg-hover focus-visible:text-text')}
+              aria-current={view === id
+                ? 'page'
+                : undefined}
+              onClick={() => {
+                onSelect(id)
+                changeOpen(false)
+              }}
+            >
+              <img src={icon} alt="" draggable={false} className="size-4 shrink-0 object-contain" />
+              {serviceLabel}
+            </Button>
+          ))}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  )
 }
 
 /**
@@ -97,6 +232,10 @@ export default function Rail() {
     railProgressCollapsed,
     toggleRailProgressCollapsed,
   } = useApp()
+  const cloudDocsId = useId()
+  const [cloudDocsOpen, setCloudDocsOpen] = useState(true)
+  const showCloudDocs = sideOpen && cloudDocsOpen
+  const activeNav = sidebarNavIdForView(view)
   const hideLogo = settings.hideAppLogo === true
   const visibleSections = readSidebarOrder(settings.sidebarOrder).filter(id =>
     id === 'groups'
@@ -108,19 +247,35 @@ export default function Rail() {
     [settings.sidebarNavOrder],
   )
   const hiddenNav = useMemo(() => readHiddenNav(settings.hiddenNav), [settings.hiddenNav])
+  const { connections: cloudDocsConnected, connectedProviders: visibleCloudDocs } = useCloudDocsConnections()
+  const firstCloudDocsView = visibleCloudDocs[0]?.id
+  const hasConnectedCloudDocs = visibleCloudDocs.length > 0
+  const currentCloudDocsDisconnected = isCloudDocsProvider(view) && cloudDocsConnected[view] === false
   const visibleNav = useMemo(
-    () => navOrder.filter(id => !hiddenNav.includes(id)),
-    [navOrder, hiddenNav],
+    () => navOrder.filter(id => !hiddenNav.includes(id) && (id !== 'cloud-docs' || hasConnectedCloudDocs)),
+    [navOrder, hiddenNav, hasConnectedCloudDocs],
   )
 
-  // 当前视图若指向被隐藏的导航项，落到第一个仍可见的导航项
+  // 当前入口被隐藏或服务已确认断开时，切换到可用视图。
   useEffect(() => {
-    if (!visibleNav.length)
+    if (!currentCloudDocsDisconnected && (!activeNav || !hiddenNav.includes(activeNav)))
       return
-    if (isSidebarNavId(view) && hiddenNav.includes(view)) {
-      setView(visibleNav[0])
-    }
-  }, [view, visibleNav, hiddenNav, setView])
+    const first = visibleNav[0]
+    const fallbackView = first === 'cloud-docs'
+      ? firstCloudDocsView
+      : first
+    if (fallbackView)
+      setView(fallbackView)
+    else if (currentCloudDocsDisconnected)
+      setView('search')
+  }, [
+    activeNav,
+    currentCloudDocsDisconnected,
+    firstCloudDocsView,
+    hiddenNav,
+    setView,
+    visibleNav,
+  ])
 
   /* RSS 未读总数：源清单已含各源未读数，仅计启用源（停用源视为已关闭），求和即角标值 */
   const rssFeedsQuery = useQuery({
@@ -214,46 +369,97 @@ export default function Rail() {
       </div>
 
       {/* 导航区 */}
-      <nav className="flex flex-col gap-0.5 px-2" aria-label="功能">
+      <nav className="flex min-h-0 flex-col gap-0.5 overflow-y-auto px-2" aria-label="功能">
         {visibleNav.map((key) => {
           const ViewIcon = NAV_ICON[key]
           const label = NAV_LABEL[key]
-          const on = view === key
+          const isCloudDocs = key === 'cloud-docs'
+          const on = activeNav === key && (!isCloudDocs || !showCloudDocs)
+          const CloudChevron = showCloudDocs ? ChevronDown : ChevronRight
+          const hideMenu = (
+            <ContextMenu.Portal>
+              <ContextMenu.Content className={MENU_PANEL_CLS}>
+                <ContextMenu.Item className={menuItemCls(false)} onSelect={() => hideNavItem(key)}>
+                  隐藏
+                </ContextMenu.Item>
+              </ContextMenu.Content>
+            </ContextMenu.Portal>
+          )
+          if (isCloudDocs && !sideOpen) {
+            return (
+              <ContextMenu.Root key={key}>
+                <CollapsedCloudDocsMenu providers={visibleCloudDocs} view={view} active={on} onSelect={setView} />
+                {hideMenu}
+              </ContextMenu.Root>
+            )
+          }
+
           return (
-            <ContextMenu.Root key={key}>
-              <ContextMenu.Trigger asChild>
-                <Button
-                  variant="ghost"
-                  type="button"
-                  className={rowCls(on)}
-                  aria-label={label}
-                  aria-pressed={on}
-                  title={label}
-                  onClick={() => setView(key)}
-                >
-                  <span className="flex h-full w-8 flex-none items-center justify-center">
-                    <ViewIcon size={17} className="shrink-0" />
-                  </span>
-                  <span className={labelCls(sideOpen)}>{label}</span>
-                  {key === 'rss' && sideOpen && rssUnread > 0
-                    ? (
-                        <span className="ml-auto mr-1 flex h-4 min-w-4 flex-none items-center justify-center rounded-full bg-accent px-1 text-2xs leading-none text-white">
-                          {rssUnread > 99
-                            ? '99+'
-                            : rssUnread}
-                        </span>
-                      )
-                    : null}
-                </Button>
-              </ContextMenu.Trigger>
-              <ContextMenu.Portal>
-                <ContextMenu.Content className={MENU_PANEL_CLS}>
-                  <ContextMenu.Item className={menuItemCls(false)} onSelect={() => hideNavItem(key)}>
-                    隐藏
-                  </ContextMenu.Item>
-                </ContextMenu.Content>
-              </ContextMenu.Portal>
-            </ContextMenu.Root>
+            <React.Fragment key={key}>
+              <ContextMenu.Root>
+                <ContextMenu.Trigger asChild>
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    className={rowCls(on)}
+                    aria-label={label}
+                    aria-pressed={isCloudDocs ? undefined : on}
+                    aria-expanded={isCloudDocs ? showCloudDocs : undefined}
+                    aria-controls={isCloudDocs ? cloudDocsId : undefined}
+                    title={label}
+                    onClick={() => {
+                      if (key === 'cloud-docs')
+                        setCloudDocsOpen(open => !open)
+                      else
+                        setView(key)
+                    }}
+                  >
+                    <span className="flex h-full w-8 flex-none items-center justify-center">
+                      <ViewIcon size={17} className="shrink-0" />
+                    </span>
+                    <span className={labelCls(sideOpen)}>{label}</span>
+                    {isCloudDocs && sideOpen
+                      ? <CloudChevron size={14} className="mr-2 shrink-0" aria-hidden="true" />
+                      : null}
+                    {key === 'rss' && sideOpen && rssUnread > 0
+                      ? (
+                          <span className="ml-auto mr-1 flex h-4 min-w-4 flex-none items-center justify-center rounded-full bg-accent px-1 text-2xs leading-none text-white">
+                            {rssUnread > 99
+                              ? '99+'
+                              : rssUnread}
+                          </span>
+                        )
+                      : null}
+                  </Button>
+                </ContextMenu.Trigger>
+                {hideMenu}
+              </ContextMenu.Root>
+              {isCloudDocs
+                ? (
+                    <div id={cloudDocsId} hidden={!showCloudDocs}>
+                      <ul className="space-y-0.5">
+                        {visibleCloudDocs.map(({ id, label: serviceLabel, icon }) => (
+                          <li key={id}>
+                            <Button
+                              variant="ghost"
+                              type="button"
+                              className={`${rowCls(view === id)} h-7 gap-1.5 pr-2 pl-9`}
+                              aria-current={view === id
+                                ? 'page'
+                                : undefined}
+                              title={serviceLabel}
+                              onClick={() => setView(id)}
+                            >
+                              <img src={icon} alt="" draggable={false} className="size-4 shrink-0 object-contain" />
+                              <span className="truncate">{serviceLabel}</span>
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )
+                : null}
+            </React.Fragment>
           )
         })}
       </nav>

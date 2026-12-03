@@ -1,0 +1,31 @@
+import type { ToasterProps } from 'react-hot-toast'
+import { X } from 'lucide-react'
+import toast, { ToastBar, Toaster } from 'react-hot-toast'
+import { Button } from '@/components/ui/Button'
+
+export default function AppToaster(props: Omit<ToasterProps, 'children'>) {
+  return (
+    <Toaster {...props}>
+      {item => (
+        <ToastBar toast={item} position={item.position ?? props.position}>
+          {({ icon, message }) => (
+            <>
+              {icon}
+              {message}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="ml-1 text-muted [-webkit-app-region:no-drag]"
+                aria-label="关闭通知"
+                onClick={() => toast.dismiss(item.id)}
+              >
+                <X aria-hidden="true" />
+              </Button>
+            </>
+          )}
+        </ToastBar>
+      )}
+    </Toaster>
+  )
+}

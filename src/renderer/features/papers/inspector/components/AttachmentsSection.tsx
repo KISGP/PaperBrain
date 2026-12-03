@@ -4,7 +4,7 @@ import type React from 'react'
 
 import type { FileTreeDirectoryNode, FileTreeNode } from '@/components/widget/file-tree/types'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { opensInReader } from '@shared/lib/attachmentKinds'
+import { isNoteAttachment, opensInReader } from '@shared/lib/attachmentKinds'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -14,9 +14,11 @@ import { Button } from '@/components/ui/Button'
 import FileIcon from '@/components/ui/FileIcon'
 import ConfirmDialog from '@/components/widget/ConfirmDialog'
 import FileTree from '@/components/widget/file-tree/FileTree'
+import { useCloudDocsConnections } from '@/features/cloud-docs/useCloudDocsConnections'
 import { invalidateAttachments, useAttachmentsStore } from '@/features/papers/store/attachments'
 import { attachmentSourcesFromDataTransfer } from '@/lib/ipc'
 import { MENU_PANEL_CLS, menuItemCls } from '@/styles/menu'
+import AttachmentCloudDocsMenu from '../../components/AttachmentCloudDocsMenu'
 import {
   ATTACHMENT_DRAG_TYPE,
   getAttachmentDrag,
@@ -43,6 +45,7 @@ export default function AttachmentsSection({
 }) {
   const { settings } = useApp()
   const qc = useQueryClient()
+  const { connectedProviders } = useCloudDocsConnections()
   const directories = useAttachmentsStore(s => s.byId[paperId]?.directories ?? EMPTY_DIRECTORIES)
 
   useEffect(() => {
@@ -537,7 +540,7 @@ export default function AttachmentsSection({
                   renderFile={({ node, depth }) => {
                     const f = node.data
                     const isEdit = editing?.name === f.fileName
-                    return (
+                    const row = (
                       <div
                         data-attachment-drop-target
                         className="group flex items-center gap-2 rounded-md py-1 pr-1.5 hover:bg-hover"
@@ -601,6 +604,18 @@ export default function AttachmentsSection({
                           </IconBtn>
                         </div>
                       </div>
+                    )
+                    if (isEdit || !isNoteAttachment(f.fileName) || !connectedProviders.length)
+                      return row
+                    return (
+                      <ContextMenu.Root>
+                        <ContextMenu.Trigger asChild>{row}</ContextMenu.Trigger>
+                        <ContextMenu.Portal>
+                          <ContextMenu.Content className={MENU_PANEL_CLS}>
+                            <AttachmentCloudDocsMenu paperId={paperId} fileName={f.fileName} />
+                          </ContextMenu.Content>
+                        </ContextMenu.Portal>
+                      </ContextMenu.Root>
                     )
                   }}
                 />

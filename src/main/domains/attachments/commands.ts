@@ -2,8 +2,14 @@
 // 改名/移动/删除（含子文件夹）与主附件切换；入库后的提取编排在 app/workflows。
 import type { AttachmentSource } from '@shared/types'
 import type { Cmd } from '../../app/backend'
+import { randomUUID } from 'node:crypto'
+import { isCloudDocsProvider } from '@shared/cloudDocs'
+import log from 'electron-log/main'
 import { attachFiles } from '../../app/workflows/attachFiles'
+import { uploadAttachmentToCloudDocs } from '../../app/workflows/uploadAttachmentToCloudDocs'
 import * as attachments from './service'
+
+const uploadLog = log.scope('cloud-docs-upload')
 
 /**
  * @description 校验附件入库 IPC 载荷的来源路径字段。
@@ -61,6 +67,44 @@ export const commands: Record<string, Cmd> = {
   cancel_attachment_copy: (_d, a) => attachments.cancelAttachmentCopy(String(a.batchId)),
   read_pdf: (d, a) => attachments.readPdf(d.core, String(a.id), String(a.name)),
   read_text: (d, a) => attachments.readText(d.core, String(a.id), String(a.name)),
+  upload_attachment_to_cloud_docs: async (d, a) => {
+    if (typeof a.id !== 'string' || typeof a.name !== 'string' || !isCloudDocsProvider(a.provider)) {
+      uploadLog.warn('Markdown 附件上传失败：参数无效')
+      throw new TypeError('Markdown 上传参数无效。')
+    }
+    const startedAt = performance.now()
+    const upload = {
+      uploadId: randomUUID(),
+      paperId: a.id,
+      fileName: a.name,
+      provider: a.provider,
+    }
+    uploadLog.info('开始上传 Markdown 附件', upload)
+    try {
+      const result = await uploadAttachmentToCloudDocs(d.core, a.id, a.name, a.provider)
+      const completed = {
+        ...upload,
+        elapsedMs: Math.round(performance.now() - startedAt),
+        documentId: result.id,
+        omittedImages: result.omittedImages,
+      }
+      if (result.incomplete)
+        uploadLog.warn('云文档已创建，正文写入未完成', { ...completed, reason: result.incomplete })
+      else
+        uploadLog.info('Markdown 附件上传成功', completed)
+      return result
+    }
+    catch (error) {
+      uploadLog.error('Markdown 附件上传失败', {
+        ...upload,
+        elapsedMs: Math.round(performance.now() - startedAt),
+        reason: error instanceof Error
+          ? error.message
+          : '未知错误',
+      })
+      throw error
+    }
+  },
   write_text: (d, a) =>
     attachments.writeText(d.core, String(a.id), String(a.name), String(a.content ?? '')),
   create_note: (d, a) => attachments.createNote(d.core, String(a.id)),

@@ -40,7 +40,7 @@ const EXT_FILE_ICON: Record<string, string> = {
 }
 
 /**
- * @description 文件类型图标：按文件名扩展名显示 public/assets 彩色 SVG，未命中回退 lucide File 描边图标。
+ * @description 按文件扩展名显示彩色图标，未命中时回退为文件描边图标。
  */
 export default function FileIcon({
   fileName,

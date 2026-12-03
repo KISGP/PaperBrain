@@ -20,6 +20,7 @@ import ErrorBoundary from '@/components/widget/ErrorBoundary'
 import { cn } from '@/lib/cn'
 import { logger } from '@/lib/logger'
 import { isUiMotionReduced } from '@/lib/motion'
+import ReaderLoading from './ReaderLoading'
 
 /**
  * @description Markdown 源码编辑器，仅在源码模式下加载。
@@ -211,11 +212,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
   }, [tocOpen])
 
   if (status === 'loading') {
-    return (
-      <div className="flex h-full items-center justify-center text-base text-faint">
-        加载中…
-      </div>
-    )
+    return <ReaderLoading label="正在加载笔记…" />
   }
   if (status === 'error') {
     return (
@@ -283,13 +280,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
           {sourceMode
             ? (
                 <ErrorBoundary>
-                  <Suspense
-                    fallback={(
-                      <div className="flex h-full items-center justify-center text-sm text-faint">
-                        正在加载源码编辑器…
-                      </div>
-                    )}
-                  >
+                  <Suspense fallback={<ReaderLoading label="正在加载源码编辑器…" />}>
                     <MarkdownSourceEditor
                       value={value}
                       onChange={onChange}

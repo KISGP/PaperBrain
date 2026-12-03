@@ -2,6 +2,7 @@ import type { AttachmentRevealTarget, Paper, Tag } from '@shared/types'
 import type { DownloadTask } from '@/features/papers/store/downloads'
 import type { ColumnDef } from '@/features/papers/store/listColumns'
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import { isNoteAttachment } from '@shared/lib/attachmentKinds'
 import { tagPathsOf } from '@shared/lib/paperOrder'
 import {
   Check,
@@ -43,6 +44,7 @@ import { fmtBytes } from '@/lib/format'
 import { addedDateTextOf, dateTextOf, shortAuthors } from '@/lib/paper'
 import { INLINE_INPUT_CLS } from '@/styles/formField'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
+import AttachmentCloudDocsMenu from './AttachmentCloudDocsMenu'
 import {
   ATTACHMENT_DRAG_TYPE,
   getAttachmentDrag,
@@ -990,6 +992,9 @@ function FileRow({
                     转成 Markdown
                   </ContextMenu.Item>
                 )
+              : null}
+            {isNoteAttachment(f.fileName)
+              ? <AttachmentCloudDocsMenu paperId={row.ownerId} fileName={f.fileName} />
               : null}
             {onSetMainFile && !f.isMain
               ? (

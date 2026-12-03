@@ -1,3 +1,7 @@
+import type { Api } from '@shared/api'
+import type { AuthorizationReply } from '@shared/cancelledError'
+import type { CloudDocsProvider } from '@shared/cloudDocs'
+import type { FeishuFileAction } from '@shared/cloudDocs/feishu'
 import type { ExtractModelId } from '@shared/extractModels'
 import type {
   R2ConnectionInput,
@@ -13,6 +17,7 @@ import type {
 } from '@shared/sync'
 import type { AnnotationCardOrder, AttachmentRevealTarget, AttachmentSource } from '@shared/types'
 import type { ZoteroSelection } from '@shared/zotero'
+import { CANCELLED_ERROR_CODE, CancelledError, isCancelledError } from '@shared/cancelledError'
 import {
   normalizeSchemePair,
   normalizeThemeSchemeRef,
@@ -20,7 +25,7 @@ import {
 } from '@shared/lib/themeSchemes'
 // preload：contextBridge 暴露完整 window.api（渲染层唯一后端入口）。
 // 方法与 src/main/app/ipc.ts 的命令总表一一对应（invoke 命令名 = 域 commands 键）；
-// 类型契约见 src/shared/api.d.ts ——三处新增/改名须同步。
+// 类型契约见 src/shared/api.d.ts ——四处新增/改名须同步。
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 // 主题与配色方案开机同步：渲染层脚本执行前写入 html data-theme 与方案 CSS 变量，首帧即目标配色
@@ -63,14 +68,39 @@ catch {
  * @param cmd 命令名。
  * @param args 参数包（缺省空包）。
  * @returns 主进程返回值。
- * @remarks 主进程错误契约 { invokeError } 在此转换为 reject——错误必须可见，静默对象会污染返回值类型。
+ * @remarks 主进程返回的结构化取消在 preload 上下文中还原为 CancelledError。
  */
 async function invoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
   const out = (await ipcRenderer.invoke('invoke', cmd, args ?? {})) as unknown
   if (out && typeof out === 'object' && 'invokeError' in (out as Record<string, unknown>)) {
-    throw new Error(String((out as Record<string, unknown>).invokeError))
+    const invokeError = (out as Record<string, unknown>).invokeError
+    if (invokeError && typeof invokeError === 'object') {
+      const details = invokeError as { message?: unknown, code?: unknown }
+      const message = typeof details.message === 'string'
+        ? details.message
+        : String(invokeError)
+      if (details.code === CANCELLED_ERROR_CODE)
+        throw new CancelledError(message)
+      throw new Error(message)
+    }
+    throw new Error(String(invokeError))
   }
   return out
+}
+
+/**
+ * @description 通过普通数据向渲染层传递授权结果及取消码。
+ * @remarks contextBridge 复制错误时会丢弃错误的自定义字段。
+ */
+async function invokeAuthorization<T>(cmd: string, args?: Record<string, unknown>): Promise<AuthorizationReply<T>> {
+  try {
+    return { ok: true, value: await invoke(cmd, args) as T }
+  }
+  catch (error) {
+    if (isCancelledError(error))
+      return { ok: false, code: error.code, message: error.message }
+    throw error
+  }
 }
 
 /**
@@ -108,6 +138,148 @@ ipcRenderer.on('event', (_e: unknown, m: unknown) => {
 })
 
 const api = {
+  /**
+   * @description 查询本机飞书连接。
+   */
+  feishuStatus: () => invoke('feishu_status'),
+  /**
+   * @description 绑定或创建飞书应用，也可用本机应用发起浏览器授权。
+   */
+  feishuRegister: ((useBrowser?: boolean) => invokeAuthorization('feishu_register', { useBrowser })) satisfies Api['feishuRegister'],
+  /**
+   * @description 查询飞书扫码连接的确认步骤。
+   */
+  feishuRegistrationStatus: () => invoke('feishu_registration_status'),
+  /**
+   * @description 在系统浏览器打开当前飞书确认页。
+   */
+  feishuOpenRegistration: () => invoke('feishu_open_registration'),
+  /**
+   * @description 取消正在进行的飞书授权。
+   */
+  feishuCancelConnect: () => invoke('feishu_cancel_connect'),
+  /**
+   * @description 退出飞书账号，可同时清除本机应用凭证。
+   * @returns 本机是否还保存着扫码绑定的应用凭证。
+   */
+  feishuDisconnect: (forgetApplication?: boolean) => invoke('feishu_disconnect', { forgetApplication }),
+  /**
+   * @description 获取飞书文件夹的一页文件。
+   */
+  feishuList: (folder?: string, page?: string) => invoke('feishu_list', { folder, page }),
+  /**
+   * @description 在飞书文件夹中创建空白文档。
+   */
+  feishuCreate: (title: string, folder?: string) => invoke('feishu_create', { title, folder }),
+  /**
+   * @description 在当前文件夹创建飞书文件夹。
+   */
+  feishuCreateFolder: (name: string, folder?: string) => invoke('feishu_folder_create', { name, folder }),
+  /**
+   * @description 搜索当前用户可见的飞书文档。
+   */
+  feishuSearch: (query: string) => invoke('feishu_search', { query }),
+  /**
+   * @description 将 Markdown 文本创建为飞书文档。
+   */
+  feishuImportMarkdown: (title: string, markdown: string, folder?: string) =>
+    invoke('feishu_markdown_import', { title, markdown, folder }),
+  /**
+   * @description 管理飞书云空间文件。
+   */
+  feishuFileAction: (token: string, type: string, input: FeishuFileAction) =>
+    invoke('feishu_file_action', { token, type, ...input }),
+  /**
+   * @description 获取飞书知识空间。
+   */
+  feishuWikiSpaces: (page?: string) => invoke('feishu_wiki_spaces', { page }),
+  /**
+   * @description 获取飞书知识空间或节点的子节点。
+   */
+  feishuWikiNodes: (spaceId: string, parentNodeToken?: string, page?: string) =>
+    invoke('feishu_wiki_nodes', { spaceId, parentNodeToken, page }),
+  /**
+   * @description 鉴权并在阅读窗口打开飞书文档组件。
+   * @param token 飞书文档标识。
+   * @param title 阅读标签标题。
+   * @param type 飞书文档类型。
+   */
+  feishuOpenEditor: (token: string, title: string, type: 'doc' | 'docx') =>
+    invoke('feishu_open_editor', { token, title, type }),
+
+  /**
+   * @description 查询 Google Docs OAuth 配置与本机账号连接。
+   */
+  googleDocsStatus: () => invoke('google_docs_status'),
+  /**
+   * @description 保存当前设备的 Google 桌面端 OAuth 客户端配置。
+   * @param clientId Google Cloud 中创建的客户端标识。
+   * @param clientSecret 新密钥；空字符串会清除密钥，省略时仅在客户端标识不变的情况下保留。
+   */
+  googleDocsSetClientId: (clientId: string, clientSecret?: string) => invoke('google_docs_set_client_id', { clientId, clientSecret }),
+  /**
+   * @description 使用系统浏览器连接 Google 账号。
+   */
+  googleDocsConnect: (() => invokeAuthorization('google_docs_connect')) satisfies Api['googleDocsConnect'],
+  /**
+   * @description 取消正在进行的 Google OAuth 授权。
+   */
+  googleDocsCancel: () => invoke('google_docs_cancel'),
+  /**
+   * @description 撤销 Google 授权并清除本机连接。
+   */
+  googleDocsDisconnect: () => invoke('google_docs_disconnect'),
+  /**
+   * @description 读取当前账号可访问的 Google Docs 一页。
+   * @param pageToken Google Drive 分页标记。
+   */
+  googleDocsList: (pageToken?: string) => invoke('google_docs_list', { pageToken }),
+  /**
+   * @description 在系统浏览器打开指定 Google Docs 文档。
+   * @param fileId Google Drive 文件标识。
+   */
+  googleDocsOpen: (fileId: string) => invoke('google_docs_open', { fileId }),
+  /**
+   * @description 查询本机腾讯文档授权状态。
+   */
+  tencentDocsStatus: () => invoke('tencent_docs_status'),
+  /**
+   * @description 在系统浏览器打开腾讯文档授权页。
+   */
+  tencentDocsAuthorize: () => invoke('tencent_docs_authorize'),
+  /**
+   * @description 获取用户在浏览器中确认的腾讯文档授权。
+   */
+  tencentDocsFinishAuthorization: () => invokeAuthorization<void>('tencent_docs_finish_authorization'),
+  /**
+   * @description 清除本机腾讯文档连接或待确认授权。
+   */
+  tencentDocsDisconnect: () => invoke('tencent_docs_disconnect'),
+  /**
+   * @description 获取个人根目录或指定文件夹中的一页节点。
+   */
+  tencentDocsList: (folderId?: string, start?: number) => invoke('tencent_docs_list', { folderId, start }),
+  /**
+   * @description 在当前目录创建空白腾讯智能文档。
+   */
+  tencentDocsCreate: (title: string, folderId?: string) => invoke('tencent_docs_create', { title, folderId }),
+  /**
+   * @description 查询指定文件是否为腾讯智能文档。
+   */
+  tencentDocsIsSmartDocument: (fileId: string) => invoke('tencent_docs_is_smart_document', { fileId }),
+  /**
+   * @description 在腾讯智能文档末尾追加正文。
+   */
+  tencentDocsAppend: (fileId: string, content: string) => invoke('tencent_docs_append', { fileId, content }),
+  /**
+   * @description 在系统浏览器打开腾讯文档网页编辑器。
+   */
+  tencentDocsOpen: (url: string) => invoke('tencent_docs_open', { url }),
+  /**
+   * @description 在阅读窗口打开腾讯文档网页编辑器。
+   */
+  tencentDocsOpenEditor: (fileId: string, url: string, title: string) =>
+    invoke('tencent_docs_open_editor', { fileId, url, title }),
   /* Zotero */
   /**
    * @description 选择 Zotero 数据目录。
@@ -317,6 +489,7 @@ const api = {
   extractOutline: (paperId: string, fileName: string) =>
     invoke('extract_outline', { paperId, fileName }),
   readText: (id: string, name: string) => invoke('read_text', { id, name }),
+  uploadAttachmentToCloudDocs: (id: string, name: string, provider: CloudDocsProvider) => invoke('upload_attachment_to_cloud_docs', { id, name, provider }),
   writeText: (id: string, name: string, content: string) =>
     invoke('write_text', { id, name, content }),
   createNote: (id: string) => invoke('create_note', { id }),
@@ -655,17 +828,18 @@ const api = {
   },
 
   /* 事件：订阅（返回退订函数）与广播 */
-  on: (event: string, cb: EventCallback) => {
+  on: ((event, cb) => {
     const subs = eventSubs.get(event) ?? new Set<{ cb: EventCallback }>()
     eventSubs.set(event, subs)
-    const entry = { cb }
+    // 回调与载荷通过同一个事件名配对，订阅表只保存路由所需的形状。
+    const entry = { cb: cb as EventCallback }
     subs.add(entry)
     return () => {
       subs.delete(entry)
       if (subs.size === 0)
         eventSubs.delete(event)
     }
-  },
+  }) satisfies Api['on'],
   emit: (event: string, payload?: unknown) => ipcRenderer.send('emit', event, payload),
 
   /* 拖拽路径 */

@@ -6,6 +6,7 @@ import type { AttachmentFiles } from '../domains/extract/attachmentFiles'
 import type { ExtractResult, PageLayoutResult } from '../domains/extract/service'
 import type { Core, Emitter } from '../infra/core'
 import type { DbHandle } from '../infra/db/client'
+import type { EditorTabs } from '../infra/editorTabs'
 import type { DownloadWorkflowDeps } from './workflows/downloadPdf'
 import { performance } from 'node:perf_hooks'
 import {
@@ -84,6 +85,8 @@ export interface Deps {
   agent: AgentService
   /** 画布服务（agent 画图工具后端与 canvas_render_resolve 应答回填） */
   canvas: CanvasService
+  // 云文档编辑器标签操作。
+  editorTabs: EditorTabs
   /** 本地转换器服务（网页入库元数据抓取；懒启动子进程） */
   translatorServer: TranslatorServerService
   /** Zotero Connector loopback 服务。 */
@@ -464,6 +467,10 @@ function prepareBackend(
       },
     ),
     canvas: canvasService,
+    editorTabs: {
+      open: readerTabs.openExternalTab,
+      closeGroup: readerTabs.closeExternalTabGroup,
+    },
     translatorServer: new TranslatorServerService(),
     connector: new ConnectorService(core, emit, paperId => figures.onAttachmentsChanged(figDeps, paperId)),
     figDeps,

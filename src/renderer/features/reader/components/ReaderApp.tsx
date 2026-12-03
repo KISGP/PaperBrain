@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react'
 import ErrorBoundary from '@/components/widget/ErrorBoundary'
 import { docInfoOf } from '@/features/pdf'
 import ReaderExcalidraw from './ReaderExcalidraw'
+import ReaderLoading from './ReaderLoading'
 import ReaderMarkdown from './ReaderMarkdown'
 import ReaderPdf from './ReaderPdf'
 
@@ -20,7 +21,7 @@ export default function ReaderApp() {
       : docInfo.fileName
     return (
       <ErrorBoundary>
-        <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">正在加载 LaTeX 编辑器…</div>}>
+        <Suspense fallback={<ReaderLoading label="正在加载 LaTeX 编辑器…" />}>
           <LatexWorkspace
             paperId={docInfo.paperId}
             workspaceRoot={workspaceRoot}

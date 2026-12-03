@@ -1,5 +1,9 @@
 // 标签注册表：壳/标签/顺序/活动标签四张表 + 分屏状态 + 序号 + 退出门控 + 壳事件发送与页签列表推送。
+import type { ExternalTabIcon, ReaderTabEventPayload, ReaderTabItem, ShellSplit } from '@shared/readerTabs'
 import type { BrowserWindow, WebContentsView } from 'electron'
+import { TABS_CHANGED_EVENT } from '@shared/readerTabs'
+
+export type { ShellSplit, SplitSlot } from '@shared/readerTabs'
 
 /**
  * @description 标签条高度（px）——tabs.html 的标签条区高度，view 从其下方铺满。
@@ -17,24 +21,13 @@ export const DIVIDER_W = 6
 export const DEFAULT_SPLIT_RATIO = 0.5
 
 /**
- * @description 槽位（分屏时的左/右显示槽）。
+ * @description 论文阅读标签及其文档关联。
  */
-export type SplitSlot = 'left' | 'right'
-
-/**
- * @description 每壳分屏状态：leftId/rightId 为两槽显示的标签；ratio 为左槽宽度占可用宽度的份额。
- */
-export interface ShellSplit {
-  leftId: string
-  rightId: string
-  focusedSlot: SplitSlot
-  ratio: number
-}
-
-export interface ReaderTab {
+export interface PaperReaderTab {
   id: string
   view: WebContentsView
   shellId: number // 窗壳 webContents.id
+  kind: 'paper'
   paperId: string
   fileName: string
   title: string
@@ -42,6 +35,29 @@ export interface ReaderTab {
   readerReady?: boolean
   pendingPage?: number
 }
+
+/**
+ * @description 外部编辑器标签及其共享初始化状态。
+ */
+export interface ExternalReaderTab {
+  id: string
+  view: WebContentsView
+  shellId: number
+  kind: 'external'
+  group: string
+  key: string
+  title: string
+  iconId: ExternalTabIcon
+  // 内容视图在初始化完成前不可见，由窗壳显示加载状态。
+  loading: boolean
+  ready: Promise<void>
+  opening: AbortController
+}
+
+/**
+ * @description 阅读窗口可承载的标签类型。
+ */
+export type ReaderTab = PaperReaderTab | ExternalReaderTab
 
 export const shells = new Map<number, BrowserWindow>() // shellId → 窗壳
 export const tabs = new Map<string, ReaderTab>() // tabId → 标签
@@ -80,7 +96,7 @@ export function nextTabSeq(): number {
 /**
  * @description 向壳窗渲染层发送事件（event + payload 信封；壳不存在或已销毁时静默丢弃）。
  */
-export function sendToShell(shellId: number, event: string, payload: unknown): void {
+export function sendToShell<Event extends string>(shellId: number, event: Event, payload: ReaderTabEventPayload<NoInfer<Event>>): void {
   const win = shells.get(shellId)
   if (win && !win.isDestroyed())
     win.webContents.send('event', { event, payload })
@@ -111,13 +127,16 @@ export function pushTabs(shellId: number): void {
   ]
     .filter(t => t.shellId === shellId)
     .sort((a, b) => rank(a.id) - rank(b.id))
-    .map(t => ({
+    .map<ReaderTabItem>(t => ({
       id: t.id,
       title: t.title,
-      fileName: t.fileName,
+      icon: t.kind === 'paper'
+        ? { kind: 'file', fileName: t.fileName }
+        : { kind: 'external', id: t.iconId },
       active: focusedId === t.id,
+      loading: t.kind === 'external' && t.loading,
     }))
-  sendToShell(shellId, 'tabs-changed', {
+  sendToShell(shellId, TABS_CHANGED_EVENT, {
     tabs: list,
     // 分屏组：壳渲染层把两槽标签合并渲染为一个页签条目（标题取焦点半，由壳组装）
     split: split

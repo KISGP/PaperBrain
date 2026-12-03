@@ -13,6 +13,9 @@ export type View
     | 'words'
     | 'rss'
     | 'chat'
+    | 'feishu-docs'
+    | 'tencent-docs'
+    | 'google-docs'
 
 /**
  * @description 检索页的活动标签。

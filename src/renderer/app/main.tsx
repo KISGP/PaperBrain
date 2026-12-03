@@ -2,7 +2,7 @@ import type { ZoteroConnectorBindFailure } from '@shared/zotero'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, ZOTERO_CONNECTOR_READY_EVENT } from '@shared/zotero'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
-import toast, { Toaster } from 'react-hot-toast'
+import toast from 'react-hot-toast'
 import { installAppContextMenu } from '@/lib/appContextMenu'
 import { initUiTypography } from '@/lib/fonts'
 import { emit, listen } from '@/lib/ipc'
@@ -11,6 +11,7 @@ import { initUiMotion } from '@/lib/motion'
 import { initUiTheme } from '@/lib/theme'
 import { themedToastOptions } from '@/lib/toast'
 import App from './components/App'
+import AppToaster from './components/AppToaster'
 import '@/styles/index.css'
 
 void initUiTypography()
@@ -67,9 +68,10 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={queryClient}>
     <App />
-    <Toaster
+    <AppToaster
       position="top-center"
       gutter={8}
+      containerStyle={{ top: '3.75rem' }}
       toastOptions={{ duration: 2600, ...themedToastOptions }}
     />
   </QueryClientProvider>,

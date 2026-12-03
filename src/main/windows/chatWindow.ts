@@ -38,7 +38,7 @@ export function peekSnapshot(docKey: string): unknown {
  */
 function sendToReader(docKey: string, event: string, payload: unknown): void {
   for (const t of tabRegistry.values()) {
-    if (`${t.paperId}::${t.fileName}` !== docKey)
+    if (t.kind !== 'paper' || `${t.paperId}::${t.fileName}` !== docKey)
       continue
     if (!t.view.webContents.isDestroyed())
       t.view.webContents.send('event', { event, payload })
@@ -70,7 +70,7 @@ export function deliverAgentEvent(docKey: string, event: string, payload: unknow
   }
   const matchingTabs = [
     ...tabRegistry.values(),
-  ].filter(t => `${t.paperId}::${t.fileName}` === docKey)
+  ].filter(t => t.kind === 'paper' && `${t.paperId}::${t.fileName}` === docKey)
   const tab = matchingTabs.find(item => activeTab.get(item.shellId) === item.id) ?? matchingTabs[0]
   if (!tab || tab.view.webContents.isDestroyed())
     return false
@@ -123,7 +123,7 @@ export function undock(docKey: string, title: string, snapshot: unknown): void {
   win.once('ready-to-show', () => {
     win.show()
   })
-  loadEntry(win, 'agent.html', { doc: docKey })
+  void loadEntry(win, 'agent.html', { doc: docKey })
 }
 
 /**

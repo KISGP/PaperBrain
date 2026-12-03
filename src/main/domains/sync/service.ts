@@ -26,6 +26,8 @@ import { eq } from 'drizzle-orm'
 import { safeStorage } from 'electron'
 import log from 'electron-log/main'
 import { settings } from '../../infra/db/drizzle'
+import { isRecord } from '../../infra/records'
+import { decryptSecureText, encryptSecureText } from '../../infra/secureSettings'
 import { normalizeStorageEndpoint, normalizeSyncPrefix } from './backends/files'
 import { checkR2Connection, createR2Backend } from './backends/r2'
 import { checkS3Connection, createS3Backend } from './backends/s3'
@@ -215,7 +217,7 @@ export async function configureWebDav(
     root: normalizeRoot(input.root),
     username: input.username.trim(),
     authType: input.authType,
-    encryptedPassword: await encryptCredential(password),
+    encryptedPassword: await encryptSecureText(password),
   }
   saveTarget(core, stored)
   syncLog.info(`WebDAV 目标目录可访问: ${stored.baseUrl}/${stored.root}`)
@@ -297,9 +299,9 @@ export async function configureS3(
     endpoint,
     forcePathStyle: input.forcePathStyle,
     prefix,
-    encryptedAccessKeyId: await encryptCredential(accessKeyId),
-    encryptedSecretAccessKey: await encryptCredential(secretAccessKey),
-    encryptedSessionToken: await encryptCredential(sessionToken),
+    encryptedAccessKeyId: await encryptSecureText(accessKeyId),
+    encryptedSecretAccessKey: await encryptSecureText(secretAccessKey),
+    encryptedSessionToken: await encryptSecureText(sessionToken),
   }
   saveTarget(core, stored)
   syncLog.info(`S3 目标可访问: ${bucket}/${prefix}`)
@@ -371,8 +373,8 @@ export async function configureR2(
     accountId,
     endpoint,
     prefix,
-    encryptedAccessKeyId: await encryptCredential(accessKeyId),
-    encryptedSecretAccessKey: await encryptCredential(secretAccessKey),
+    encryptedAccessKeyId: await encryptSecureText(accessKeyId),
+    encryptedSecretAccessKey: await encryptSecureText(secretAccessKey),
   }
   saveTarget(core, stored)
   syncLog.info(`R2 目标可访问: ${bucket}/${prefix}`)
@@ -1257,15 +1259,6 @@ async function assertCredentialEncryption(label: string): Promise<void> {
 }
 
 /**
- * @description 加密字符串并编码为可写入设备设置的文本。
- * @param value 待保存的凭据。
- * @returns Base64 编码的加密凭据。
- */
-async function encryptCredential(value: string): Promise<string> {
-  return (await safeStorage.encryptStringAsync(value)).toString('base64')
-}
-
-/**
  * @description 解密设备设置中的连接凭据。
  * @param value Base64 编码的加密凭据。
  * @param label 凭据名称，用于记录和错误提示。
@@ -1274,8 +1267,7 @@ async function encryptCredential(value: string): Promise<string> {
 async function decryptCredential(value: string, label: string): Promise<string> {
   await assertCredentialEncryption(label)
   try {
-    const encrypted = Buffer.from(value, 'base64')
-    const decrypted = await safeStorage.decryptStringAsync(encrypted)
+    const decrypted = await decryptSecureText(value)
     return decrypted.result
   }
   catch (error) {
@@ -1304,7 +1296,7 @@ async function reencryptStoredTargetCredentials(core: Core, target: StoredSyncTa
     const value = (target as unknown as Record<string, unknown>)[field]
     if (typeof value !== 'string' || !value)
       continue
-    const decrypted = await safeStorage.decryptStringAsync(Buffer.from(value, 'base64'))
+    const decrypted = await decryptSecureText(value)
     if (!decrypted.shouldReEncrypt)
       continue
     const reEncrypted = safeStorage.encryptString(decrypted.result)
@@ -1335,15 +1327,6 @@ function requiredString(value: unknown, label: string): string {
   if (typeof value !== 'string')
     throw new TypeError(`${label}格式无效`)
   return value
-}
-
-/**
- * @description 检查未知值是否为普通对象。
- * @param value 待检查的值。
- * @returns 值为非数组对象时为 true。
- */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /**

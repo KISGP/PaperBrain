@@ -1,11 +1,17 @@
 // 侧边栏导航项（顶部功能区）的顺序与显隐设置解析：默认按内置顺序全部显示。
 import type { View } from '@/store/store'
+import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs'
 import { filterKnownIds, readIdOrder } from '@/lib/sidebarOrder'
 
 /**
- * @description 侧边栏顶部可配置的导航视图。
+ * @description 侧边栏顶部可配置的导航项。
  */
-export type SidebarNavId = 'search' | 'chat' | 'add' | 'list' | 'rss' | 'words' | 'graph'
+export type SidebarNavId = 'search' | 'chat' | 'add' | 'list' | 'rss' | 'words' | 'graph' | 'cloud-docs'
+
+/**
+ * @description 侧栏与设置目录共用的云文档分组名称。
+ */
+export const CLOUD_DOCS_LABEL = '云文档'
 
 /**
  * @description 导航项元数据（设置页拖拽列表与 rail 顺序共用的单一事实源）。
@@ -15,10 +21,20 @@ export const SIDEBAR_NAV: ReadonlyArray<{ id: SidebarNavId, label: string }> = [
   { id: 'chat', label: 'Agent 聊天' },
   { id: 'add', label: '添加论文' },
   { id: 'list', label: '论文列表' },
+  { id: 'cloud-docs', label: CLOUD_DOCS_LABEL },
   { id: 'rss', label: 'RSS 订阅' },
   { id: 'words', label: '词句收藏' },
   { id: 'graph', label: '图谱' },
 ]
+
+/**
+ * @description 云文档折叠列表中的服务入口。
+ */
+export const CLOUD_DOCS_NAV = [
+  { id: CLOUD_DOCS_PROVIDER.feishu, label: '飞书', icon: './assets/feishu.svg' },
+  { id: CLOUD_DOCS_PROVIDER.tencent, label: '腾讯', icon: './assets/tencent.svg' },
+  { id: CLOUD_DOCS_PROVIDER.google, label: 'Google Docs', icon: './assets/google_cloud.png' },
+] as const satisfies ReadonlyArray<{ id: View, label: string, icon: string }>
 
 const DEFAULT_ORDER: SidebarNavId[] = SIDEBAR_NAV.map(n => n.id)
 const KNOWN = new Set<SidebarNavId>(DEFAULT_ORDER)
@@ -42,10 +58,10 @@ export function readHiddenNav(value: unknown): SidebarNavId[] {
 }
 
 /**
- * @description 判断某视图是否为可配置的侧边栏导航项。
- * @param v 视图 id。
- * @returns 是导航项时返回 true 并收窄类型。
+ * @description 查找当前视图所属的侧栏导航项，云文档服务归入同一项。
  */
-export function isSidebarNavId(v: View): v is SidebarNavId {
-  return KNOWN.has(v as SidebarNavId)
+export function sidebarNavIdForView(view: View): SidebarNavId | undefined {
+  if (CLOUD_DOCS_NAV.some(item => item.id === view))
+    return 'cloud-docs'
+  return SIDEBAR_NAV.find(item => item.id === view)?.id
 }

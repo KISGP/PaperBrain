@@ -1,16 +1,22 @@
-import { Search } from 'lucide-react'
 // 设置页壳：左侧目录（含设置搜索）+ 右侧单列卡片内容区。
 // 目录选中态是会话内组件状态；切换分类时内容区滚回顶部。
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Search } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import ScrollPane from '@/components/ui/ScrollPane'
 import SectionCard from '@/components/ui/SectionCard'
+import FeishuSettings from '@/features/cloud-docs/feishu/FeishuSettings'
+import GoogleDocsSettings from '@/features/cloud-docs/google-docs/GoogleDocsSettings'
+import { cloudDocsQueryKeys } from '@/features/cloud-docs/queryKeys'
+import TencentDocsSettings from '@/features/cloud-docs/tencent-docs/TencentDocsSettings'
 import {
   connectorDescription,
   connectorLabel,
   ConnectorSwitch,
 } from '@/features/zotero'
 import { cn } from '@/lib/cn'
+import { CLOUD_DOCS_LABEL, CLOUD_DOCS_NAV } from '@/lib/sidebarNav'
 import { GroupCaption, SettingRow } from '../ui'
 import AgentSettingsPanel from './AgentSettings'
 import AnnColors from './AnnColors'
@@ -41,6 +47,7 @@ const SECTIONS = [
   { id: 'extract', label: '文档处理' },
   { id: 'search', label: '检索' },
   { id: 'rss', label: '订阅源' },
+  { id: 'cloud-docs', label: CLOUD_DOCS_LABEL },
   { id: 'translate', label: '翻译' },
   { id: 'models', label: '模型' },
   { id: 'proxy', label: '代理' },
@@ -51,6 +58,7 @@ const SECTIONS = [
 ] as const
 
 type SectionId = (typeof SECTIONS)[number]['id']
+type CloudDocsProvider = (typeof CLOUD_DOCS_NAV)[number]['id']
 
 /**
  * @description 其他窗口（阅读窗「前往设置」）请求打开的设置分类；id 递增以区分重复请求。
@@ -58,6 +66,7 @@ type SectionId = (typeof SECTIONS)[number]['id']
 export interface SettingsSectionRequest {
   section: SectionId
   id: number
+  cloudDocsProvider?: CloudDocsProvider
 }
 
 /** 分类目录的分组：只影响左侧导航的视觉分组 */
@@ -67,7 +76,13 @@ const NAV_GROUPS: ReadonlyArray<{
 }> = [
   {
     title: '基础',
-    items: ['general', 'sync', 'appearance', 'rss'],
+    items: [
+      'general',
+      'sync',
+      'appearance',
+      'rss',
+      'cloud-docs',
+    ],
   },
   {
     title: '阅读与翻译',
@@ -94,7 +109,7 @@ const NAV_GROUPS: ReadonlyArray<{
  * @description 各分类的设置项关键词，供设置搜索按「分类名 + 项名」命中（不逐控件高亮）。
  */
 const SECTION_KEYWORDS: Record<SectionId, string[]> = {
-  general: [
+  'general': [
     '自动下载',
     '附件',
     '删除提醒',
@@ -103,8 +118,8 @@ const SECTION_KEYWORDS: Record<SectionId, string[]> = {
     'connector',
     '集成',
   ],
-  sync: ['同步', '备份', 'webdav', '账号', '远端', '增量'],
-  appearance: [
+  'sync': ['同步', '备份', 'webdav', '账号', '远端', '增量'],
+  'appearance': [
     '字体',
     '字号',
     'logo',
@@ -133,8 +148,8 @@ const SECTION_KEYWORDS: Record<SectionId, string[]> = {
     '标签',
     '显示',
   ],
-  reading: ['标注颜色', '颜色', '色板', '语义描述', '高亮'],
-  extract: [
+  'reading': ['标注颜色', '颜色', '色板', '语义描述', '高亮'],
+  'extract': [
     '检测',
     '提取',
     '模型下载',
@@ -151,8 +166,27 @@ const SECTION_KEYWORDS: Record<SectionId, string[]> = {
     '显卡',
     '硬件加速',
   ],
-  search: ['搜索缓存', '缓存时长', '搜索源', '来源'],
-  rss: [
+  'search': ['搜索缓存', '缓存时长', '搜索源', '来源'],
+  'cloud-docs': [
+    ...CLOUD_DOCS_NAV.map(({ label }) => label),
+    '云盘',
+    '回调地址',
+    'OAuth',
+    'Open API',
+    'Client ID',
+    'Client Secret',
+    '回调白名单',
+    '授权',
+    '扫码',
+    '重置飞书连接',
+    'Google Drive',
+    '连接',
+    '元数据',
+    '腾讯文档',
+    '微信',
+    'QQ',
+  ],
+  'rss': [
     'rss',
     '订阅',
     '订阅源',
@@ -160,7 +194,7 @@ const SECTION_KEYWORDS: Record<SectionId, string[]> = {
     'arxiv',
     'atom',
   ],
-  translate: [
+  'translate': [
     '翻译引擎',
     '整篇',
     '划词',
@@ -170,7 +204,7 @@ const SECTION_KEYWORDS: Record<SectionId, string[]> = {
     '术语表',
     '缓存',
   ],
-  models: [
+  'models': [
     '模型',
     '接入',
     '端点',
@@ -178,17 +212,17 @@ const SECTION_KEYWORDS: Record<SectionId, string[]> = {
     'key',
     'api',
   ],
-  proxy: ['代理', 'http', 'socks'],
-  editor: ['markdown', '格式栏', '快捷键', '编辑器'],
-  latex: [
+  'proxy': ['代理', 'http', 'socks'],
+  'editor': ['markdown', '格式栏', '快捷键', '编辑器'],
+  'latex': [
     'latex',
     'tectonic',
     '引擎',
     '宏包缓存',
     '预览 pdf',
   ],
-  agent: ['agent', '命令行'],
-  advanced: ['存储位置', '日志', '目录'],
+  'agent': ['agent', '命令行'],
+  'advanced': ['存储位置', '日志', '目录'],
 }
 
 const SECTION_MAP = Object.fromEntries(
@@ -207,6 +241,53 @@ function sectionMatches(id: SectionId, q: string): boolean {
   )
 }
 
+function SectionButton({ id, active, onSelect }: {
+  id: SectionId
+  active: boolean
+  onSelect: (id: SectionId) => void
+}) {
+  return (
+    <Button
+      variant="ghost"
+      type="button"
+      aria-pressed={active}
+      onClick={() => onSelect(id)}
+      className={cn(
+        'relative h-8 w-full cursor-pointer justify-start border-0 px-3 text-left text-base transition-colors',
+        active
+          ? 'bg-selected font-medium text-text'
+          : 'bg-transparent text-muted hover:bg-hover hover:text-text',
+      )}
+    >
+      {active
+        ? <span className="absolute top-1/2 left-0 h-4.5 w-0.75 -translate-y-1/2 rounded-full bg-accent" />
+        : null}
+      {SECTION_MAP[id].label}
+    </Button>
+  )
+}
+
+const CLOUD_DOCS_PANELS = {
+  'feishu-docs': FeishuSettings,
+  'tencent-docs': TencentDocsSettings,
+  'google-docs': GoogleDocsSettings,
+}
+
+function CloudDocsSettings() {
+  return (
+    <div className="space-y-8">
+      {CLOUD_DOCS_NAV.map(({ id, icon }) => {
+        const ProviderPanel = CLOUD_DOCS_PANELS[id]
+        return (
+          <div key={id} data-cloud-docs-provider={id}>
+            <ProviderPanel icon={icon} />
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function Settings({
   request,
   onRequestHandled,
@@ -214,10 +295,13 @@ export default function Settings({
   request?: SettingsSectionRequest | null
   onRequestHandled?: () => void
 }) {
-  const [section, setSection] = useState<SectionId>(request?.section ?? 'general')
+  const [destination, setDestination] = useState<SettingsSectionRequest>(() => request ?? { section: 'general', id: 0 })
+  const { section } = destination
   const [query, setQuery] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
   const consumedRequestIdRef = useRef(request?.id ?? 0)
+  const scrolledDestinationRef = useRef<SettingsSectionRequest | null>(null)
+  const queryClient = useQueryClient()
 
   // 其他窗口请求定位分类：消费后清空搜索词，避免目标分类被过滤隐藏；请求由宿主立即回收，重进设置仍默认「通用」
   useEffect(() => {
@@ -225,26 +309,83 @@ export default function Settings({
       return
     if (request.id !== consumedRequestIdRef.current) {
       consumedRequestIdRef.current = request.id
-      setSection(request.section)
+      setDestination(request)
       setQuery('')
     }
     onRequestHandled?.()
   }, [request, onRequestHandled])
 
-  // 切分类后内容区回到顶部，避免沿用上一分类的滚动位置
+  // 只滚动设置内容视口，使服务定位不影响左侧目录。
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0 })
-  }, [section])
+    const viewport = scrollRef.current
+    if (!viewport || scrolledDestinationRef.current === destination)
+      return
+
+    const upstreamStatusQueries = destination.cloudDocsProvider === 'google-docs'
+      ? [cloudDocsQueryKeys.feishu.status, cloudDocsQueryKeys.tencent.status]
+      : destination.cloudDocsProvider === 'tencent-docs'
+        ? [cloudDocsQueryKeys.feishu.status]
+        : []
+    let disposed = false
+    let userScrolled = false
+    let frame = 0
+    let unsubscribe = () => {}
+    const onScroll = () => {
+      userScrolled = true
+      if (frame)
+        window.cancelAnimationFrame(frame)
+      unsubscribe()
+    }
+    const scrollWhenReady = () => {
+      if (disposed || userScrolled || frame || upstreamStatusQueries.some((queryKey) => {
+        const status = queryClient.getQueryState(queryKey)?.status
+        return !status || status === 'pending'
+      })) {
+        return
+      }
+
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        if (disposed || userScrolled)
+          return
+        const target = destination.cloudDocsProvider && viewport.querySelector(
+          `[data-cloud-docs-provider="${destination.cloudDocsProvider}"]`,
+        )
+        viewport.scrollTo({
+          top: target
+            ? viewport.scrollTop + target.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 16
+            : 0,
+        })
+        scrolledDestinationRef.current = destination
+        viewport.removeEventListener('scroll', onScroll)
+        unsubscribe()
+      })
+    }
+
+    if (upstreamStatusQueries.length)
+      viewport.addEventListener('scroll', onScroll, { once: true })
+    unsubscribe = queryClient.getQueryCache().subscribe(scrollWhenReady)
+    scrollWhenReady()
+
+    return () => {
+      disposed = true
+      unsubscribe()
+      viewport.removeEventListener('scroll', onScroll)
+      if (frame)
+        window.cancelAnimationFrame(frame)
+    }
+  }, [destination, queryClient])
+
+  const selectSection = (id: SectionId) => setDestination(current =>
+    current.section === id && !current.cloudDocsProvider
+      ? current
+      : { section: id, id: 0 })
 
   const q = query.trim().toLowerCase()
-  const visibleGroups = useMemo(
-    () =>
-      NAV_GROUPS.map(g => ({
-        title: g.title,
-        items: g.items.filter(id => sectionMatches(id, q)),
-      })).filter(g => g.items.length > 0),
-    [q],
-  )
+  const visibleGroups = NAV_GROUPS.map(({ title, items }) => ({
+    title,
+    items: items.filter(id => sectionMatches(id, q)),
+  })).filter(group => group.items.length > 0)
 
   return (
     <div className="absolute inset-0 bg-panel">
@@ -258,7 +399,7 @@ export default function Settings({
               <Search size={14} className="flex-none" />
               <input
                 value={query}
-                onChange={e => setQuery(e.target.value)}
+                onChange={event => setQuery(event.target.value)}
                 placeholder="搜索设置"
                 aria-label="搜索设置"
                 className="min-w-0 flex-1 border-0 bg-transparent text-base text-text outline-none placeholder:text-faint"
@@ -279,31 +420,7 @@ export default function Settings({
                         <div className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-faint">
                           {group.title}
                         </div>
-                        {group.items.map((id) => {
-                          const active = section === id
-                          return (
-                            <Button
-                              variant="ghost"
-                              key={id}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => setSection(id)}
-                              className={cn(
-                                'relative h-8 w-full cursor-pointer border-0 px-3 text-left text-base transition-colors justify-start',
-                                active
-                                  ? 'bg-selected font-medium text-text'
-                                  : 'bg-transparent text-muted hover:bg-hover hover:text-text',
-                              )}
-                            >
-                              {active
-                                ? (
-                                    <span className="absolute left-0 top-1/2 h-4.5 w-0.75 -translate-y-1/2 rounded-full bg-accent" />
-                                  )
-                                : null}
-                              {SECTION_MAP[id].label}
-                            </Button>
-                          )
-                        })}
+                        {group.items.map(id => <SectionButton key={id} id={id} active={section === id} onSelect={selectSection} />)}
                       </div>
                     ))
                   )}
@@ -384,9 +501,13 @@ export default function Settings({
                                           ? (
                                               <RssSources />
                                             )
-                                          : (
-                                              <AdvancedPanel />
-                                            )}
+                                          : section === 'cloud-docs'
+                                            ? (
+                                                <CloudDocsSettings />
+                                              )
+                                            : (
+                                                <AdvancedPanel />
+                                              )}
               </div>
             </div>
           </div>

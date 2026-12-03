@@ -7,6 +7,9 @@ import { existsSync, mkdirSync } from 'fs-extra'
 import { commands as agentCommands } from '../domains/agent/commands'
 import { commands as attachmentsCommands } from '../domains/attachments/commands'
 import { commands as canvasCommands } from '../domains/canvas/commands'
+import { commands as feishuCommands } from '../domains/cloudDocs/feishu/commands'
+import { commands as googleDocsCommands } from '../domains/cloudDocs/googleDocs/commands'
+import { commands as tencentDocsCommands } from '../domains/cloudDocs/tencentDocs/commands'
 import { commands as downloadCommands } from '../domains/download/commands'
 import { commands as extractCommands } from '../domains/extract/commands'
 import { commands as fontsCommands } from '../domains/fonts/commands'
@@ -44,6 +47,9 @@ const domainHandlers: Record<string, Cmd> = {
   ...canvasCommands,
   ...readerCommands,
   ...extractCommands,
+  ...feishuCommands,
+  ...googleDocsCommands,
+  ...tencentDocsCommands,
   ...translateCommands,
   ...agentCommands,
   ...searchLocalCommands,
@@ -65,9 +71,8 @@ const MIGRATION_ALLOWED = new Set(['storage_get', 'storage_migrate_cancel'])
 
 /**
  * @description 全命令路由：窗口/系统命令主进程就地处理；业务命令查域 handler 表。
- * 错误统一抛 Error（main 转换为 { invokeError } 契约）。
  * @param getDeps 后端依赖访问器（应用 ready 前为 null）。
- * @remarks 存储迁移写锁生效期间，除放行清单外的命令一律拒绝；`open_preview` 等待网页导航完成。
+ * @remarks 主进程将错误转换为 `invokeError` 响应，主动取消授权时保留错误码。存储迁移写锁生效期间，除放行清单外的命令一律拒绝。`open_preview` 等待网页导航完成。
  */
 export async function invokeRoute(
   getDeps: () => Deps | null,

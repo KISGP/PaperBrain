@@ -1,5 +1,11 @@
 import type { SearchFilters } from './arxiv/domain'
+import type { AuthorizationReply } from './cancelledError'
+import type { CloudDocsProvider, CloudDocsUploadResult } from './cloudDocs'
+import type { FeishuConnection, FeishuFile, FeishuFileAction, FeishuFileActionResult, FeishuFilePage, FeishuRegistrationStatus, FeishuSearchPage, FeishuWikiNodePage, FeishuWikiSpacePage } from './cloudDocs/feishu'
+import type { GoogleDocsConnection, GoogleDocsDisconnectResult, GoogleDocsFilePage, GoogleDocsStatus } from './cloudDocs/googleDocs'
+import type { TencentDocsEntry, TencentDocsPage, TencentDocsStatus } from './cloudDocs/tencentDocs'
 import type { ExtractModelId, ExtractModelsStatus } from './extractModels'
+import type { ReaderTabEventPayload } from './readerTabs'
 import type {
   LibrarySearchProgress,
   LibrarySearchResult,
@@ -21,7 +27,7 @@ import type {
 
 // window.api 全局类型：preload（contextBridge）暴露面的唯一契约。
 // main / preload / renderer 三方共同引用；实现表在 src/preload/index.ts，
-// 命令路由在 src/main/app/ipc.ts（handler 实现在各域 commands.ts）——三处新增/改名须同步。
+// 命令路由在 src/main/app/ipc.ts（handler 实现在各域 commands.ts）——四处新增/改名须同步。
 import type {
   AgentModeState,
   AgentPermissionRequest,
@@ -64,6 +70,138 @@ import type {
 import type { ZoteroApi } from './zotero'
 
 export interface Api extends ZoteroApi {
+  /**
+   * @description 读取设备上已授权的飞书连接。
+   */
+  feishuStatus: () => Promise<FeishuConnection | null>
+  /**
+   * @description 绑定或创建飞书应用，也可用本机应用发起浏览器授权。
+   */
+  feishuRegister: (useBrowser?: boolean) => Promise<AuthorizationReply<FeishuConnection>>
+  /**
+   * @description 查询飞书扫码连接的确认步骤。
+   */
+  feishuRegistrationStatus: () => Promise<FeishuRegistrationStatus>
+  /**
+   * @description 在系统浏览器打开当前飞书确认页。
+   */
+  feishuOpenRegistration: () => Promise<void>
+  /**
+   * @description 取消尚未完成的本机授权。
+   */
+  feishuCancelConnect: () => Promise<void>
+  /**
+   * @description 退出飞书账号，可同时清除本机应用凭证。
+   * @returns 本机是否还保存着扫码绑定的应用凭证。
+   */
+  feishuDisconnect: (forgetApplication?: boolean) => Promise<boolean>
+  /**
+   * @description 读取根目录或指定文件夹的一页文件。
+   */
+  feishuList: (folder?: string, page?: string) => Promise<FeishuFilePage>
+  /**
+   * @description 在当前文件夹新建空白文档。
+   */
+  feishuCreate: (title: string, folder?: string) => Promise<FeishuFile>
+  /**
+   * @description 在当前文件夹新建文件夹。
+   */
+  feishuCreateFolder: (name: string, folder?: string) => Promise<FeishuFile>
+  /**
+   * @description 搜索当前用户可见的飞书文档。
+   */
+  feishuSearch: (query: string) => Promise<FeishuSearchPage>
+  /**
+   * @description 将 Markdown 内容导入为飞书文档。
+   */
+  feishuImportMarkdown: (title: string, markdown: string, folder?: string) => Promise<FeishuFile>
+  /**
+   * @description 重命名、复制、移动或删除云空间文件。
+   */
+  feishuFileAction: (token: string, type: string, input: FeishuFileAction) => Promise<FeishuFileActionResult>
+  /**
+   * @description 查询知识空间。
+   */
+  feishuWikiSpaces: (page?: string) => Promise<FeishuWikiSpacePage>
+  /**
+   * @description 查询知识空间或节点的子节点。
+   */
+  feishuWikiNodes: (spaceId: string, parentNodeToken?: string, page?: string) => Promise<FeishuWikiNodePage>
+  /**
+   * @description 使用官方组件在阅读窗口打开云文档。
+   * @param token 飞书文档标识。
+   * @param title 阅读标签标题。
+   * @param type 飞书文档类型。
+   */
+  feishuOpenEditor: (token: string, title: string, type: 'doc' | 'docx') => Promise<void>
+  /**
+   * @description 查询 Google Docs OAuth 配置与本机账号连接。
+   */
+  googleDocsStatus: () => Promise<GoogleDocsStatus>
+  /**
+   * @description 保存 Google 桌面端 OAuth 配置；密钥为空字符串时清除，省略时仅在 Client ID 不变的情况下保留。
+   */
+  googleDocsSetClientId: (clientId: string, clientSecret?: string) => Promise<GoogleDocsStatus>
+  /**
+   * @description 使用系统浏览器连接 Google 账号。
+   */
+  googleDocsConnect: () => Promise<AuthorizationReply<GoogleDocsConnection>>
+  /**
+   * @description 取消正在进行的 Google OAuth 授权。
+   */
+  googleDocsCancel: () => Promise<void>
+  /**
+   * @description 撤销 Google 授权并清除本机连接。
+   */
+  googleDocsDisconnect: () => Promise<GoogleDocsDisconnectResult>
+  /**
+   * @description 读取当前账号可访问的 Google Docs 一页。
+   */
+  googleDocsList: (pageToken?: string) => Promise<GoogleDocsFilePage>
+  /**
+   * @description 在系统浏览器打开指定 Google Docs 文档。
+   */
+  googleDocsOpen: (fileId: string) => Promise<void>
+  /**
+   * @description 查询本机腾讯文档授权状态。
+   */
+  tencentDocsStatus: () => Promise<TencentDocsStatus>
+  /**
+   * @description 在系统浏览器发起腾讯文档个人账号授权。
+   */
+  tencentDocsAuthorize: () => Promise<void>
+  /**
+   * @description 获取已确认的授权并在本机加密保存。
+   */
+  tencentDocsFinishAuthorization: () => Promise<AuthorizationReply<void>>
+  /**
+   * @description 清除本机腾讯文档连接和待确认的授权。
+   */
+  tencentDocsDisconnect: () => Promise<void>
+  /**
+   * @description 读取个人根目录或指定文件夹中的一页节点。
+   */
+  tencentDocsList: (folderId?: string, start?: number) => Promise<TencentDocsPage>
+  /**
+   * @description 在当前目录创建空白腾讯智能文档。
+   */
+  tencentDocsCreate: (title: string, folderId?: string) => Promise<TencentDocsEntry>
+  /**
+   * @description 查询指定文件是否为腾讯智能文档。
+   */
+  tencentDocsIsSmartDocument: (fileId: string) => Promise<boolean>
+  /**
+   * @description 在腾讯智能文档末尾追加正文。
+   */
+  tencentDocsAppend: (fileId: string, content: string) => Promise<void>
+  /**
+   * @description 在系统浏览器打开腾讯文档网页编辑器。
+   */
+  tencentDocsOpen: (url: string) => Promise<void>
+  /**
+   * @description 在阅读窗口打开腾讯文档网页编辑器。
+   */
+  tencentDocsOpenEditor: (fileId: string, url: string, title: string) => Promise<void>
   /** 字典载荷（标签树 / 分组 / 来源 / 分组与标签计数；论文行按窗口另取） */
   dictLoad: () => Promise<DictPayload>
   /** 图谱全库载荷：论文 id/标题/挂接标签 id（节点与边由 renderer 组装） */
@@ -781,6 +919,8 @@ export interface Api extends ZoteroApi {
    * @description 读取文本附件全文（utf8）：Markdown 笔记或 excalidraw 画布。
    */
   readText: (id: string, name: string) => Promise<string>
+  /** 使用本地 Markdown 附件创建云文档。 */
+  uploadAttachmentToCloudDocs: (id: string, name: string, provider: CloudDocsProvider) => Promise<CloudDocsUploadResult>
   /**
    * @description 文本附件自动保存：把编辑器内容写回附件文件。
    */
@@ -1282,7 +1422,7 @@ export interface Api extends ZoteroApi {
   /**
    * @description 订阅主进程/其他窗口事件；cb 收到 { payload }，返回退订函数。
    */
-  on: (event: string, cb: (e: { payload: unknown }) => void) => () => void
+  on: <Event extends string>(event: Event, cb: (e: { payload: ReaderTabEventPayload<NoInfer<Event>> }) => void) => () => void
   /**
    * @description 广播事件到全部窗口。
    */

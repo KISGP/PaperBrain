@@ -277,7 +277,7 @@ function createCarrierWindow(fb: { x: number, y: number, width: number, height: 
       void closeShellTabs(shellId)
     }
   })
-  loadEntry(win, 'tabs.html')
+  void loadEntry(win, 'tabs.html')
   void win.webContents.once('did-finish-load', () => pushTabs(shellId))
   return win
 }

@@ -5,7 +5,8 @@ import type { SyncRecord } from '../../merge/merge'
 import type { ConflictFileChange, ConflictResolutionPlan, FileCheckpoint, SyncBaseline, TableShape } from './types'
 import { SYNC_MODE_OPTIONS, SYNC_TARGET_OPTIONS } from '@shared/sync'
 import log from 'electron-log/main'
-import { errorMessage, isRecord, stableStringify } from './codec'
+import { isRecord } from '../../../infra/records'
+import { errorMessage, stableStringify } from './codec'
 import { isSqliteValue, recordId } from './records'
 
 const syncLog = log.scope('sync')

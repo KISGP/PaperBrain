@@ -1,7 +1,9 @@
+import type { ExternalTabIcon, ReaderTabIcon, ReaderTabItem, ShellSplit, SplitSlot } from '@shared/readerTabs'
 import type { AttachmentRevealTarget } from '@shared/types'
+import { EXTERNAL_TAB_ICON, TABS_CHANGED_EVENT } from '@shared/readerTabs'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
-import { ArrowLeftRight, Columns2, X } from 'lucide-react'
+import { ArrowLeftRight, Columns2, File, X } from 'lucide-react'
 // 阅读窗壳：标签条 + 分屏（选择器/分隔条拖拽交换）+ 窗控。每个标签是独立 WebContentsView
 // （主进程 tabs 域管理），本壳负责页签渲染、窗内拖拽重排（分屏组条目整体换位）、
 // 拖出/拖入手势与拖入预览（拖拽浮层本体绘制在主进程的置顶叠加层里，可浮出窗口不被裁切）；
@@ -11,29 +13,55 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
 import FileIcon from '@/components/ui/FileIcon'
+import ReaderLoading from '@/features/reader/components/ReaderLoading'
 import { cn } from '@/lib/cn'
 import { isUiMotionReduced } from '@/lib/motion'
 import WindowControls from './WindowControls'
 
 gsap.registerPlugin(Flip)
 
-interface TabItem { id: string, title: string, fileName: string, active: boolean }
-interface SplitInfo { leftId: string, rightId: string, ratio: number, focusedSlot: 'left' | 'right' }
 /**
  * @description 标签条条目：普通标签，或分屏组（左右两槽合并渲染的一个页签，标题取焦点半）。
  */
 type StripEntry
-  = | { kind: 'tab', id: string, title: string, fileName: string, active: boolean }
+  = | ({ kind: 'tab' } & ReaderTabItem)
     | {
       kind: 'split'
       leftId: string
       rightId: string
       leftTitle: string
       rightTitle: string
-      leftFileName: string
-      rightFileName: string
-      focusedSlot: 'left' | 'right'
+      leftIcon?: ReaderTabIcon
+      rightIcon?: ReaderTabIcon
+      focusedSlot: SplitSlot
     }
+
+/**
+ * @description 外部页签图标的渲染资源。
+ */
+const EXTERNAL_TAB_ICON_SRC = {
+  [EXTERNAL_TAB_ICON.feishu]: './assets/feishu.svg',
+  [EXTERNAL_TAB_ICON.tencent]: './assets/tencent.svg',
+} satisfies Record<ExternalTabIcon, string>
+
+function TabIcon({ icon }: { icon?: ReaderTabIcon }) {
+  const className = 'flex-none select-none'
+  if (!icon)
+    return <File size={13} className={className} />
+  if (icon.kind === 'file')
+    return <FileIcon fileName={icon.fileName} size={13} className={className} />
+  return (
+    <img
+      src={EXTERNAL_TAB_ICON_SRC[icon.id]}
+      alt=""
+      aria-hidden
+      draggable={false}
+      width={13}
+      height={13}
+      className={className}
+    />
+  )
+}
 
 /**
  * @description 条目在标签条中的键：普通页签 = id；分屏组条目 = 左槽 id（拖拽/占位/收拢动画按此定位）。
@@ -99,15 +127,15 @@ interface LocalDrag {
 }
 
 export default function TabsApp() {
-  const [tabs, setTabs] = useState<TabItem[]>([])
+  const [tabs, setTabs] = useState<ReaderTabItem[]>([])
   /** 分屏信息（null = 未分屏；leftId/rightId 供条目合并与比例记忆） */
-  const [splitInfo, setSplitInfo] = useState<SplitInfo | null>(null)
+  const [splitInfo, setSplitInfo] = useState<ShellSplit | null>(null)
   /** 拖入 ghost 预览（别的窗口正拖标签悬停到本窗标签条） */
   const [attachPreview, setAttachPreview] = useState<AttachPreview | null>(null)
   const [localDrag, setLocalDrag] = useState<LocalDrag | null>(null)
   /** 分屏左右比例（本地先行渲染，emit 主进程同步 bounds；持久化在本层 localStorage） */
   const [splitRatio, setSplitRatio] = useState(0.5)
-  const tabsRef = useRef<TabItem[]>([])
+  const tabsRef = useRef<ReaderTabItem[]>([])
   tabsRef.current = tabs
   // Pointer Capture 宿主：标签条根容器（跨页签列表重渲染恒存）
   const barRef = useRef<HTMLDivElement>(null)
@@ -175,12 +203,11 @@ export default function TabsApp() {
     })
   })
 
-  const splitInfoRef = useRef<SplitInfo | null>(splitInfo)
+  const splitInfoRef = useRef<ShellSplit | null>(splitInfo)
   splitInfoRef.current = splitInfo
 
   useEffect(() => {
-    const un = window.api.on('tabs-changed', (e) => {
-      const pl = e.payload as { tabs?: TabItem[], split?: SplitInfo | null } | null
+    const un = window.api.on(TABS_CHANGED_EVENT, ({ payload: pl }) => {
       captureFlip()
       const nextTabs = Array.isArray(pl?.tabs)
         ? pl.tabs
@@ -341,11 +368,8 @@ export default function TabsApp() {
     const split = splitInfo
     if (!split) {
       return tabs.map(t => ({
-        kind: 'tab' as const,
-        id: t.id,
-        title: t.title,
-        fileName: t.fileName,
-        active: t.active,
+        kind: 'tab',
+        ...t,
       }))
     }
     const out: StripEntry[] = []
@@ -361,18 +385,15 @@ export default function TabsApp() {
           rightId: split.rightId,
           leftTitle: left?.title ?? '',
           rightTitle: right?.title ?? '',
-          leftFileName: left?.fileName ?? '',
-          rightFileName: right?.fileName ?? '',
+          leftIcon: left?.icon,
+          rightIcon: right?.icon,
           focusedSlot: split.focusedSlot,
         })
         continue
       }
       out.push({
-        kind: 'tab' as const,
-        id: t.id,
-        title: t.title,
-        fileName: t.fileName,
-        active: t.active,
+        kind: 'tab',
+        ...t,
       })
     }
     return out
@@ -660,6 +681,9 @@ export default function TabsApp() {
 
   /** 单页签窗：页签作为原生窗口拖动区（等价标题栏），不参与页签手势 */
   const solo = tabs.length === 1
+  const loadingTabs = tabs.filter(tab => tab.loading && (splitInfo
+    ? tab.id === splitInfo.leftId || tab.id === splitInfo.rightId
+    : tab.active))
 
   return (
     <div
@@ -715,7 +739,7 @@ export default function TabsApp() {
                 <Columns2 size={11} className="flex-none text-accent" />
                 {/* 槽位切换走 data-slot + 按下记录（pointerup 派发）：capture 会把 click 重定向到
                     标签条容器，span 的 onClick 在手势按下后不再触发 */}
-                <FileIcon fileName={entry.leftFileName} size={13} className="flex-none select-none" />
+                <TabIcon icon={entry.leftIcon} />
                 <span
                   className={halfCls(entry.focusedSlot === 'left')}
                   title={entry.leftTitle}
@@ -724,7 +748,7 @@ export default function TabsApp() {
                   {entry.leftTitle}
                 </span>
                 <span className="h-4 w-px flex-none bg-hairline" aria-hidden />
-                <FileIcon fileName={entry.rightFileName} size={13} className="flex-none select-none" />
+                <TabIcon icon={entry.rightIcon} />
                 <span
                   className={halfCls(entry.focusedSlot === 'right')}
                   title={entry.rightTitle}
@@ -785,7 +809,7 @@ export default function TabsApp() {
               } as React.CSSProperties}
               title={entry.title}
             >
-              <FileIcon fileName={entry.fileName} size={13} className="flex-none select-none" />
+              <TabIcon icon={entry.icon} />
               <span className={TITLE_FADE}>{entry.title}</span>
               <Button
                 type="button"
@@ -857,6 +881,32 @@ export default function TabsApp() {
       >
         <Columns2 size={15} />
       </Button>
+
+      {loadingTabs.length > 0
+        ? (
+            <div
+              className="pointer-events-none fixed inset-x-0 bottom-0 grid"
+              style={{
+                top: TABBAR_H,
+                gridTemplateColumns: splitInfo
+                  ? `minmax(0, ${splitRatio}fr) minmax(0, ${1 - splitRatio}fr)`
+                  : undefined,
+                columnGap: splitInfo ? DIVIDER_W : undefined,
+              }}
+            >
+              {loadingTabs.map(tab => (
+                <div
+                  key={tab.id}
+                  className={tab.id === splitInfo?.rightId
+                    ? 'col-start-2'
+                    : 'col-start-1'}
+                >
+                  <ReaderLoading />
+                </div>
+              ))}
+            </div>
+          )
+        : null}
 
       {/* 分屏分隔条：两 view 之间的缝隙（主进程按比例给双槽留缝），壳层负责拖拽与交换 */}
       {splitInfo != null

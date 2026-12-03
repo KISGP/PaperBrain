@@ -71,6 +71,7 @@ import { startPanelResize, usePanelCollapse } from '../lib/panelFx'
 import FormulaPanel from './FormulaPanel'
 import LaserPointer from './LaserPointer'
 import PenLayer from './PenLayer'
+import ReaderLoading from './ReaderLoading'
 import ReaderToolbar from './ReaderToolbar'
 import Sidebar from './Sidebar'
 
@@ -1381,19 +1382,12 @@ export default function ReaderPdf() {
       )
     }
     if (!(client && pagesMeta)) {
-      if (active.loading) {
-        return (
-          <div className="flex h-full items-center justify-center p-10 text-center text-base text-faint">
-            加载中…
-          </div>
-        )
-      }
-      return null
+      return active.loading
+        ? <ReaderLoading label="正在加载 PDF…" />
+        : null
     }
     if (!pageSizes.length) {
-      return (
-        <div className="p-10 text-center text-base text-faint">加载中…</div>
-      )
+      return <ReaderLoading label="正在加载 PDF…" />
     }
     if (viewMode === 'horizontal') {
       // 横向滚动：单行从左到右（fit-height 整页可见；滚轮即横滚）

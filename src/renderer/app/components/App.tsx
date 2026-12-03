@@ -15,6 +15,9 @@ import Welcome from '@/app/Welcome'
 import Add from '@/features/add/components/Add'
 import ChatPage from '@/features/agent/components/ChatPage'
 import { useChatBridge } from '@/features/agent/hooks/useChatBridge'
+import FeishuDocs from '@/features/cloud-docs/feishu/FeishuDocs'
+import GoogleDocsPage from '@/features/cloud-docs/google-docs/GoogleDocsPage'
+import TencentDocsPage from '@/features/cloud-docs/tencent-docs/TencentDocsPage'
 import { useModelDownloadEvents } from '@/features/extract/hooks/useModelDownloadEvents'
 import GraphView from '@/features/graph/components/GraphView'
 import GroupView from '@/features/groups/components/GroupView'
@@ -100,6 +103,14 @@ function AppShell() {
   /* 阅读窗「前往设置」请求：主进程已聚焦本窗，这里切到设置视图并记录目标分类 */
   const [settingsRequest, setSettingsRequest] = useState<SettingsSectionRequest | null>(null)
   const clearSettingsRequest = useCallback(() => setSettingsRequest(null), [])
+  const openCloudDocsSettings = useCallback((cloudDocsProvider: NonNullable<SettingsSectionRequest['cloudDocsProvider']>) => {
+    setSettingsRequest(prev => ({
+      section: 'cloud-docs',
+      cloudDocsProvider,
+      id: (prev?.id ?? 0) + 1,
+    }))
+    setView('settings')
+  }, [setView])
   useEffect(() => {
     return listen<{ section?: string }>('open-settings', ({ payload }) => {
       setSettingsRequest(prev => ({
@@ -120,38 +131,8 @@ function AppShell() {
   railWidthRef.current = railWidth
   const sideOpenRef = useRef(sideOpen)
   sideOpenRef.current = sideOpen
-  const prevSideOpenRef = useRef(sideOpen)
-  /** 展开动画首帧需要临时允许 3rem 轨道，过渡结束后再收紧到 12.5rem */
-  const opening = sideOpen && !prevSideOpenRef.current
-  useEffect(() => {
-    prevSideOpenRef.current = sideOpen
-  }, [sideOpen])
-  const railTrackMin = opening || railAnimating || !sideOpen
-    ? RAIL_WIDTH_COLLAPSED
-    : RAIL_WIDTH_MIN
-  /** 首次挂载时 Grid 的初始轨道宽度，后续宽度变化由 resize 接管 */
+  // 初始宽度包含收起尺寸，展开宽度设置按其独立值域读取。
   const initialRailSizeRef = useRef(sideOpen ? railWidth : RAIL_WIDTH_COLLAPSED)
-
-  /* 挂载后把轨道落到保存宽度或收起宽度；Grid 的 ref/轨道在首帧可能尚未就绪，逐帧重试 */
-  useEffect(() => {
-    let raf = 0
-    let tries = 0
-    const apply = (): void => {
-      const track = gridRef.current?.getTrackById('column', 'rail')
-      if (!track) {
-        if (tries++ < 10)
-          raf = requestAnimationFrame(apply)
-        return
-      }
-      track.resize(
-        sideOpenRef.current
-          ? railWidthToPx(railWidthRef.current)
-          : remToPx(RAIL_WIDTH_COLLAPSED),
-      )
-    }
-    raf = requestAnimationFrame(apply)
-    return () => cancelAnimationFrame(raf)
-  }, [gridRef])
 
   /* 展开/收起：只切换一次轨道布局，宽度由 CSS 过渡补间，避免逐帧触发 React 树重渲染 */
   useEffect(() => {
@@ -169,9 +150,10 @@ function AppShell() {
           raf2 = requestAnimationFrame(apply)
         return
       }
-      track.resize(sideOpen
-        ? railWidthToPx(railWidthRef.current)
-        : remToPx(RAIL_WIDTH_COLLAPSED))
+      if (sideOpen)
+        track.resize(railWidthToPx(railWidthRef.current))
+      else
+        track.collapse()
       timer = window.setTimeout(() => {
         if (!disposed)
           setRailAnimating(false)
@@ -204,11 +186,13 @@ function AppShell() {
           raf = requestAnimationFrame(apply)
         return
       }
-      const railTarget = sideOpenRef.current
-        ? railWidthToPx(railWidth)
-        : remToPx(RAIL_WIDTH_COLLAPSED)
-      if (Math.abs(rail.getSize().inPixels - railTarget) > 0.5) {
-        rail.resize(railTarget)
+      if (sideOpenRef.current) {
+        const railTarget = railWidthToPx(railWidth)
+        if (Math.abs(rail.getSize().inPixels - railTarget) > 0.5)
+          rail.resize(railTarget)
+      }
+      else {
+        rail.collapse()
       }
       const topTarget = remToPx(TOP_HEIGHT)
       if (Math.abs(top.getSize().inPixels - topTarget) > 0.5)
@@ -302,9 +286,21 @@ function AppShell() {
                           ? (
                               <RssView />
                             )
-                          : (
-                              <PaperList onBackground={clearPaperRows} />
-                            )}
+                          : view === 'feishu-docs'
+                            ? (
+                                <FeishuDocs openSettings={() => openCloudDocsSettings('feishu-docs')} />
+                              )
+                            : view === 'tencent-docs'
+                              ? (
+                                  <TencentDocsPage openSettings={() => openCloudDocsSettings('tencent-docs')} />
+                                )
+                              : view === 'google-docs'
+                                ? (
+                                    <GoogleDocsPage openSettings={() => openCloudDocsSettings('google-docs')} />
+                                  )
+                                : (
+                                    <PaperList onBackground={clearPaperRows} />
+                                  )}
       </div>
       <InspectorDrawer />
     </main>
@@ -332,8 +328,10 @@ function AppShell() {
              * 不按容器比例放大/缩小（content 保持相对）。
              */
             groupResizeBehavior: 'preserve-pixel-size',
-            defaultSize: railWidthToPx(initialRailSizeRef.current),
-            minSize: remToPx(railTrackMin),
+            collapsible: true,
+            collapsedSize: remToPx(RAIL_WIDTH_COLLAPSED),
+            defaultSize: remToPx(initialRailSizeRef.current),
+            minSize: remToPx(RAIL_WIDTH_MIN),
             maxSize: railWidthToPx(RAIL_WIDTH_MAX),
           },
           {
@@ -353,13 +351,13 @@ function AppShell() {
         gridRef={gridRef}
         resizeTargetMinimumSize={{ coarse: 14, fine: 8 }}
         onLayoutChanged={(_layout, meta) => {
-          if (!meta.isUserInteraction)
+          if (!meta.isUserInteraction || !sideOpenRef.current)
             return
           const track = gridRef.current?.getTrackById('column', 'rail')
           if (!track)
             return
           const px = track.getSize().inPixels
-          if (sideOpenRef.current && px < railWidthToPx(RAIL_WIDTH_MIN)) {
+          if (px < railWidthToPx(RAIL_WIDTH_MIN)) {
             track.resize(railWidthToPx(RAIL_WIDTH_MIN))
             return
           }
@@ -409,7 +407,7 @@ function AppShell() {
           column={1}
           row={0}
           rowSpan={2}
-          disabled={!sideOpen || railAnimating || opening}
+          disabled={!sideOpen || railAnimating}
           className="h-full w-[0.125rem] justify-self-start bg-transparent transition-colors data-[separator=hover]:bg-accent data-[separator=active]:bg-accent"
         />
       </Grid>

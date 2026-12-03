@@ -8,8 +8,9 @@ import { open as openFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { createReadStream, mkdir, rename, rm, stat } from 'fs-extra'
 import { attachmentPath } from '../../../infra/paths'
+import { isRecord } from '../../../infra/records'
 import { classifyThreeWay } from '../../merge/merge'
-import { hashBytes, hashText, isRecord, stableStringify } from './codec'
+import { hashBytes, hashText, stableStringify } from './codec'
 import { recordId } from './records'
 
 /**

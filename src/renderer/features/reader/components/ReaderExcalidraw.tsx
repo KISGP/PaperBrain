@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 import { listen } from '@/lib/ipc'
 import { logger } from '@/lib/logger'
 import { useResolvedTheme } from '@/lib/theme'
+import ReaderLoading from './ReaderLoading'
 
 /**
  * @description 编辑器重依赖 chunk（dynamic import 代码分割：只有打开画布标签才下载）。
@@ -287,11 +288,11 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
     )
   }
   if (status === 'loading') {
-    return <div className="h-full bg-win" />
+    return <ReaderLoading label="正在加载画布…" />
   }
   return (
     <div className="h-full bg-win">
-      <Suspense fallback={<div className="h-full bg-win" />}>
+      <Suspense fallback={<ReaderLoading label="正在加载画布…" />}>
         <ExcalidrawEditor
           key={rev}
           sceneText={sceneText}

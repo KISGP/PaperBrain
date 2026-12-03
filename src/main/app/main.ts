@@ -3,6 +3,7 @@ import type { WelcomeStorage } from './welcome'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 // PaperBrain Electron 主进程入口：日志 → 就绪 → 存储检查 →（就绪：后端+主界面；未就绪：主窗引导页）。
+import { isCancelledError } from '@shared/cancelledError'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT } from '@shared/zotero'
 import { app, BrowserWindow, crashReporter, dialog, ipcMain, nativeTheme, protocol } from 'electron'
 import log from 'electron-log/main'
@@ -272,6 +273,11 @@ app.whenReady().then(() => {
       return result
     }
     catch (err) {
+      if (isCancelledError(err)) {
+        return {
+          invokeError: { message: err.message, code: err.code },
+        }
+      }
       const message = err instanceof Error
         ? err.message
         : String(err)

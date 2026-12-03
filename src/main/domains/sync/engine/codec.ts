@@ -1,13 +1,5 @@
 import { createHash } from 'node:crypto'
-
-/**
- * @description 检查普通 JSON 对象。
- * @param value 未信任输入。
- * @returns 非空数组以外的对象时为 true。
- */
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
+import { isRecord } from '../../../infra/records'
 
 /**
  * @description 稳定序列化任意 JSON 数据。

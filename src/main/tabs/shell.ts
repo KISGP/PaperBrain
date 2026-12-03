@@ -2,6 +2,7 @@ import type { ReaderTab, SplitSlot } from './registry'
 import { join } from 'node:path'
 // 窗壳生命周期与 view 几何：创建/复用/销毁空壳、view 挂载卸下、单视图铺满与分屏双槽布局。
 import { app, BrowserWindow } from 'electron'
+import log from 'electron-log/main'
 import { resolveIcon } from '../windows/appIcon'
 import { themeBackgroundColor } from '../windows/theme'
 import { bindMaximizedBroadcast } from '../windows/windowState'
@@ -30,24 +31,22 @@ const isDev = !app.isPackaged
  * @description 壳/文档页加载地址：dev 走 vite dev server（热更新），生产加载构建产物。
  */
 export function loadEntry(
-  target: { loadURL: (u: string) => unknown, loadFile: (p: string, o?: { query: Record<string, string> }) => unknown },
+  target: { loadURL: (u: string) => Promise<void>, loadFile: (p: string, o?: { query: Record<string, string> }) => Promise<void> },
   page: 'tabs.html' | 'reader.html' | 'agent.html' | 'ghost.html',
   query?: Record<string, string>,
-): void {
+): Promise<void> {
   if (isDev && process.env.ELECTRON_RENDERER_URL) {
     const u = new URL(`${process.env.ELECTRON_RENDERER_URL}/${page}`)
     if (query) {
       for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v)
     }
-    void target.loadURL(u.toString())
+    return target.loadURL(u.toString())
   }
-  else {
-    void target.loadFile(join(__dirname, '../renderer/', page), query
-      ? {
-          query: JSON.parse(JSON.stringify(query)) as Record<string, string>,
-        }
-      : undefined)
-  }
+  return target.loadFile(join(__dirname, '../renderer/', page), query
+    ? {
+        query: JSON.parse(JSON.stringify(query)) as Record<string, string>,
+      }
+    : undefined)
 }
 
 /**
@@ -263,7 +262,10 @@ function createShell(): BrowserWindow {
       void closeShellTabs(win.webContents.id)
     }
   })
-  loadEntry(win, 'tabs.html')
+  void loadEntry(win, 'tabs.html').catch((error: unknown) => {
+    if (!win.isDestroyed())
+      log.warn('加载阅读窗标签栏失败', error)
+  })
   void win.webContents.once('did-finish-load', () => pushTabs(win.webContents.id))
   return win
 }

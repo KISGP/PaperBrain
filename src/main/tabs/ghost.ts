@@ -48,7 +48,7 @@ function ensureGhost(): BrowserWindow | null {
   win.setIgnoreMouseEvents(true)
   win.setAlwaysOnTop(true, 'screen-saver')
   markTransparentWindow(win)
-  loadEntry(win, 'ghost.html')
+  void loadEntry(win, 'ghost.html')
   void win.webContents.once('did-finish-load', () => {
     if (shown && previewImg && !win.isDestroyed()) {
       win.webContents.send('event', {

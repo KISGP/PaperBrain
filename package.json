@@ -89,7 +89,9 @@
   },
   "dependencies": {
     "@agentclientprotocol/codex-acp": "2.6.0",
+    "@googleapis/drive": "27.1.0",
     "@hyzyla/pdfium": "^3.0.0",
+    "@larksuiteoapi/node-sdk": "1.77.0",
     "@pdf-lib/fontkit": "^1.1.1",
     "@radix-ui/colors": "^3.0.0",
     "better-sqlite3": "^13.0.3",
@@ -110,6 +112,7 @@
     "rss-parser": "^3.13.0",
     "subset-font": "^2.9.0",
     "trash": "^9.0.0",
+    "uqr": "^0.1.3",
     "webdav": "^5.11.0",
     "zcode-acp-server": "^0.84.1"
   },

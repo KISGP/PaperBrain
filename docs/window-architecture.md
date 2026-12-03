@@ -2,8 +2,10 @@
 
 > 返回 [development-guide.md](./development-guide.md)（技术栈 / 目录树 / 渲染层约定）。
 
-- main（1400×900）为主窗；存储未就绪或后端启动失败时主窗带 `?boot=welcome` 参数加载引导页（渲染层根部进 Welcome 三步向导（选择 → 存储目录 → 外观），完成后就地切回主界面）；阅读窗 = 窗壳（BrowserWindow 加载 tabs.html，只画标签条+窗控）
-  + 每个 PDF 标签一个 WebContentsView（独立进程/主线程，加载 reader.html?doc=<paperId>::<fileName>）
+- main（1400×900）为主窗；存储未就绪或后端启动失败时主窗带 `?boot=welcome` 参数加载引导页（渲染层根部进 Welcome 三步向导（选择 → 存储目录 → 外观），完成后就地切回主界面）；阅读窗 = 窗壳（BrowserWindow 加载 tabs.html，负责标签条、窗控、分屏分隔条和外部编辑器的加载指示）
+  + 每篇 PDF/LaTeX 或飞书文档一个 WebContentsView（独立进程/主线程；论文加载 reader.html，飞书文档加载 feishu-editor.html）
+  + 打包版首次打开飞书编辑器时，主进程在 `127.0.0.1` 的动态端口提供编辑器静态资源；文档组件签名绑定页面实际地址，应用退出时关闭监听
+  + 腾讯文档标签使用独立的持久浏览器会话加载官网编辑页，无应用 preload
 - 标签注册表在 `src/main/tabs/`（registry/shell/drag 三模块，index 为门面）：tabId → {view, 窗壳, doc}；切换=换挂 view（不重载）；
   关闭=销毁 view；窗壳无标签时直接销毁，不留后台
 - 拖出/拖入：窗内拖动=重排（松手提交顺序）；光标离开原窗边界才 detach——单标签窗=移动原窗，

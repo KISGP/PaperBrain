@@ -1,7 +1,9 @@
 import type { AttachmentRevealTarget } from '@shared/types'
+import type { BrowserWindow, WebContents } from 'electron'
+import type { EditorTabOptions } from '../infra/editorTabs'
 import type { ReaderTab, ShellSplit, SplitSlot } from './registry'
 import { join } from 'node:path'
-// 浏览器式阅读窗：窗壳（tabs.html 标签条）+ 每 PDF 标签一个 WebContentsView
+// 浏览器式阅读窗：窗壳（tabs.html 标签条）+ 每文档标签一个 WebContentsView
 // （独立进程/主线程）。标签可拖出成独立窗、可拖入其他窗合并（webContents 不重载）。
 // 分屏：内容区左右双槽（registry.splitState），焦点槽承接 focusTab/新标签；槽空即退。
 // 生命周期：壳变空即销毁（下次开标签按需新建）；标签关闭即销毁 view。
@@ -88,7 +90,7 @@ export function markLatexWorkspaceReady(webContentsId: number): void {
   if (![
     ...tabs.values(),
   ].some(tab =>
-    tab.view.webContents.id === webContentsId && tab.latexWorkspace !== undefined,
+    tab.kind === 'paper' && tab.view.webContents.id === webContentsId && tab.latexWorkspace !== undefined,
   )) {
     return
   }
@@ -106,6 +108,8 @@ export function markLatexWorkspaceReady(webContentsId: number): void {
  * @returns 就绪、标签已销毁或等待超时。
  */
 function waitForLatexWorkspaceReady(tab: ReaderTab): Promise<'ready' | 'gone' | 'timeout'> {
+  if (tab.kind !== 'paper' || tab.latexWorkspace === undefined)
+    return Promise.resolve('gone')
   const webContents = tab.view.webContents
   if (readyLatexWorkspaces.has(webContents.id))
     return Promise.resolve('ready')
@@ -150,7 +154,7 @@ async function confirmTabClose(tabId: string): Promise<boolean> {
   const tab = tabs.get(tabId)
   if (!tab)
     return true
-  if (tab.latexWorkspace === undefined) {
+  if (tab.kind !== 'paper' || tab.latexWorkspace === undefined) {
     return true
   }
   if (tab.view.webContents.isDestroyed()) {
@@ -328,7 +332,7 @@ export function getTabContextMenuState(
     splitAnchorId: anchorId,
     splitAnchorSlot: anchorSlot,
     splitCandidates,
-    revealTarget: revealTab
+    revealTarget: revealTab?.kind === 'paper'
       ? {
           paperId: revealTab.paperId,
           name: revealTab.latexWorkspace ?? revealTab.fileName,
@@ -352,7 +356,7 @@ export function isPaperActivelyRead(paperId: string): boolean {
     if (split) {
       for (const id of [split.leftId, split.rightId]) {
         const t = tabs.get(id)
-        if (t && t.paperId === paperId)
+        if (t?.kind === 'paper' && t.paperId === paperId)
           return true
       }
       continue
@@ -361,7 +365,7 @@ export function isPaperActivelyRead(paperId: string): boolean {
     const t = tabId
       ? tabs.get(tabId)
       : null
-    if (t && t.paperId === paperId)
+    if (t?.kind === 'paper' && t.paperId === paperId)
       return true
   }
   return false
@@ -380,7 +384,7 @@ export function isDocTabOpen(
   ignoredLatexWorkspaceRoot?: string,
 ): boolean {
   for (const t of tabs.values()) {
-    if (t.paperId !== paperId)
+    if (t.kind !== 'paper' || t.paperId !== paperId)
       continue
     if (t.latexWorkspace !== undefined) {
       if (t.latexWorkspace === ignoredLatexWorkspaceRoot)
@@ -438,7 +442,7 @@ function attachSlotFocusTracking(tabId: string): void {
 export function openTab(paperId: string, fileName: string, title: string, page?: number): void {
   const docKey = `${paperId}::${fileName}`
   for (const t of tabs.values()) {
-    if (`${t.paperId}::${t.fileName}` !== docKey)
+    if (t.kind !== 'paper' || `${t.paperId}::${t.fileName}` !== docKey)
       continue
     const win = shells.get(t.shellId)
     if (!win)
@@ -473,6 +477,7 @@ export function openTab(paperId: string, fileName: string, title: string, page?:
     id,
     view,
     shellId,
+    kind: 'paper',
     paperId,
     fileName,
     title,
@@ -483,7 +488,7 @@ export function openTab(paperId: string, fileName: string, title: string, page?:
   win.show()
   win.focus()
   layoutShell(win, shellId)
-  loadEntry(view.webContents, 'reader.html', {
+  void loadEntry(view.webContents, 'reader.html', {
     doc: `${paperId}::${fileName}`,
     ...(page && Number.isInteger(page) && page > 0
       ? {
@@ -495,12 +500,113 @@ export function openTab(paperId: string, fileName: string, title: string, page?:
 }
 
 /**
+ * @description 打开或聚焦同组同键的外部编辑器标签。
+ * @returns 当前标签的初始化结果；关闭时拒绝仍在等待初始化的请求。
+ * @remarks 初始化期间由窗壳显示加载状态，初始化成功后显示内容视图。
+ */
+export async function openExternalTab(options: EditorTabOptions): Promise<void> {
+  for (const tab of tabs.values()) {
+    if (tab.kind !== 'external' || tab.group !== options.group || tab.key !== options.key)
+      continue
+    const win = shells.get(tab.shellId)
+    if (win && !win.isDestroyed()) {
+      if (!win.isVisible())
+        win.show()
+      focusTab(tab.id)
+      win.focus()
+      return tab.ready
+    }
+    closeTab(tab.id)
+  }
+
+  const view = options.createView()
+  let win: BrowserWindow
+  try {
+    win = getOrCreateShell()
+  }
+  catch (error) {
+    try {
+      view.webContents.close()
+    }
+    catch (closeError) {
+      log.warn('关闭未挂载的编辑器视图失败', closeError)
+    }
+    throw error
+  }
+
+  const shellId = win.webContents.id
+  const id = `t${nextTabSeq()}`
+  const opening = new AbortController()
+  const cancelled = new Promise<never>((_resolve, reject) => {
+    opening.signal.addEventListener('abort', () => reject(new Error('已关闭编辑器标签。')), { once: true })
+  })
+  // 先登记共享结果，使初始化和取消都能找到同一个标签。
+  const initializing = Promise.resolve().then(async () => {
+    opening.signal.throwIfAborted()
+    view.setBackgroundColor(themeBackgroundColor())
+    view.setVisible(false)
+    attachView(shellId, tabs.get(id)!)
+    attachSlotFocusTracking(id)
+    layoutShell(win, shellId)
+    win.show()
+    win.focus()
+    pushTabs(shellId)
+    await options.initialize(view, opening.signal)
+    opening.signal.throwIfAborted()
+    const current = tabs.get(id)
+    if (current?.kind !== 'external')
+      throw new Error('已关闭编辑器标签。')
+    current.loading = false
+    view.setVisible(true)
+    if (activeTab.get(current.shellId) === id && shells.get(current.shellId)?.isFocused())
+      view.webContents.focus()
+    pushTabs(current.shellId)
+  })
+  const ready = Promise.race([cancelled, initializing]).catch((error: unknown) => {
+    closeTab(id)
+    throw error
+  })
+  const tab: ReaderTab = {
+    id,
+    view,
+    shellId,
+    kind: 'external',
+    group: options.group,
+    key: options.key,
+    title: options.title,
+    iconId: options.iconId,
+    loading: true,
+    ready,
+    opening,
+  }
+  tabs.set(id, tab)
+  orderAdd(shellId, id)
+  view.webContents.once('destroyed', () => closeTab(id))
+  return ready
+}
+
+/**
+ * @description 从阅读窗关闭同一组的外部编辑器标签。
+ * @returns 本次发起关闭的视图内容；实际销毁由 Chromium 完成。
+ */
+export function closeExternalTabGroup(group: string): ReadonlySet<WebContents> {
+  const closing = new Set<WebContents>()
+  for (const tab of tabs.values()) {
+    if (tab.kind !== 'external' || tab.group !== group)
+      continue
+    closing.add(tab.view.webContents)
+    closeTab(tab.id)
+  }
+  return closing
+}
+
+/**
  * @description 标记 PDF 阅读器已就绪，并兑现等待中的页码定位。
  * @param webContentsId 阅读标签的 WebContents id。
  */
 export function readerPageReady(webContentsId: number): void {
   for (const tab of tabs.values()) {
-    if (tab.view.webContents.id !== webContentsId)
+    if (tab.kind !== 'paper' || tab.view.webContents.id !== webContentsId)
       continue
     tab.readerReady = true
     const page = tab.pendingPage
@@ -526,7 +632,7 @@ export function openLatexTab(paperId: string, workspaceRoot: string, entryFile: 
     ? `${workspaceRoot}/${entryFile}`
     : entryFile
   for (const t of tabs.values()) {
-    if (t.paperId !== paperId || t.latexWorkspace !== workspaceRoot)
+    if (t.kind !== 'paper' || t.paperId !== paperId || t.latexWorkspace !== workspaceRoot)
       continue
     const win = shells.get(t.shellId)
     if (!win)
@@ -556,6 +662,7 @@ export function openLatexTab(paperId: string, workspaceRoot: string, entryFile: 
     id,
     view,
     shellId,
+    kind: 'paper',
     paperId,
     fileName,
     title,
@@ -567,7 +674,7 @@ export function openLatexTab(paperId: string, workspaceRoot: string, entryFile: 
   win.show()
   win.focus()
   layoutShell(win, shellId)
-  loadEntry(view.webContents, 'reader.html', {
+  void loadEntry(view.webContents, 'reader.html', {
     doc: `${paperId}::${fileName}`,
     latexWorkspace: workspaceRoot,
   })
@@ -581,18 +688,23 @@ export function closeTab(tabId: string): void {
   const t = tabs.get(tabId)
   if (!t)
     return
+  if (t.kind === 'external')
+    t.opening.abort()
   const shellId = t.shellId
-  const win = shells.get(shellId)
+  const shell = shells.get(shellId)
+  const win = shell?.isDestroyed()
+    ? undefined
+    : shell
   const split = win
     ? splitState.get(shellId)
     : undefined
+  if (win?.contentView.children.includes(t.view))
+    win.contentView.removeChildView(t.view)
   if (win && split && (split.leftId === tabId || split.rightId === tabId)) {
     // 槽空即退：另一槽 view 铺满整窗，分屏状态解除
     const keepId = split.leftId === tabId
       ? split.rightId
       : split.leftId
-    if (win.contentView.children.includes(t.view))
-      win.contentView.removeChildView(t.view)
     splitState.delete(shellId)
     const keep = tabs.get(keepId) ?? null
     if (keep && win.contentView.children.includes(keep.view))
@@ -626,27 +738,33 @@ export function closeTab(tabId: string): void {
     }
   }
   tabs.delete(tabId)
-  readyLatexWorkspaces.delete(t.view.webContents.id)
   orderRemove(shellId, tabId)
-  try {
-    t.view.webContents.close()
-  }
-  catch {
-    /* ignore */
+  // Electron 销毁后可能已经解除视图与 WebContents 的关联。
+  const contents = t.view.webContents
+  if (t.kind === 'paper' && contents)
+    readyLatexWorkspaces.delete(contents.id)
+  if (contents && !contents.isDestroyed()) {
+    try {
+      contents.close()
+    }
+    catch (error) {
+      log.warn('关闭阅读标签视图失败', error)
+    }
   }
   // 该文档的最后一张标签关闭 → 触发文档级钩子（弃置 agent 会话、聊天窗跟随）
-  const docKey = `${t.paperId}::${t.fileName}`
-  const remaining = [
-    ...tabs.values(),
-  ].some(
-    x => x.paperId === t.paperId && x.fileName === t.fileName,
-  )
-  if (!remaining)
-    docClosedHook?.(docKey)
-  if (win) {
-    pushTabs(shellId)
-    retireShell(shellId)
+  if (t.kind === 'paper') {
+    const docKey = `${t.paperId}::${t.fileName}`
+    const remaining = [
+      ...tabs.values(),
+    ].some(
+      x => x.kind === 'paper' && x.paperId === t.paperId && x.fileName === t.fileName,
+    )
+    if (!remaining)
+      docClosedHook?.(docKey)
   }
+  if (win)
+    pushTabs(shellId)
+  retireShell(shellId)
 }
 
 /**
@@ -671,7 +789,7 @@ export async function closeShellTabs(shellId: number): Promise<boolean> {
 export async function closeTabsForPaper(paperId: string): Promise<number | null> {
   const ids = [
     ...tabs.values(),
-  ].filter(x => x.paperId === paperId).map(x => x.id)
+  ].filter(x => x.kind === 'paper' && x.paperId === paperId).map(x => x.id)
   if (!(await requestCloseTabs(ids)))
     return null
   return ids.length
@@ -894,7 +1012,11 @@ export function allReaderWebContents(): Array<{ send: (ch: string, m: unknown) =
  */
 export async function closeAllTabs(): Promise<string[] | null> {
   const allTabs = [...tabs]
-  const docs = new Set(allTabs.map(([, tab]) => `${tab.paperId}::${tab.fileName}`))
+  const docs = new Set(allTabs.flatMap(([, tab]) => {
+    if (tab.kind !== 'paper')
+      return []
+    return [`${tab.paperId}::${tab.fileName}`]
+  }))
   if (!(await requestCloseTabs(allTabs.map(([id]) => id))))
     return null
   return [...docs]
@@ -906,7 +1028,11 @@ export async function closeAllTabs(): Promise<string[] | null> {
 export function destroyAll(): void {
   resetDrag()
   destroyGhost()
-  for (const t of tabs.values()) {
+  const closing = Array.from(tabs.values())
+  tabs.clear()
+  for (const t of closing) {
+    if (t.kind === 'external')
+      t.opening.abort()
     try {
       t.view.webContents.close()
     }
@@ -914,7 +1040,6 @@ export function destroyAll(): void {
       /* ignore */
     }
   }
-  tabs.clear()
   for (const win of shells.values()) {
     try {
       win.destroy()

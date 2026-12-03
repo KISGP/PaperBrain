@@ -209,6 +209,7 @@ export default defineConfig({
           reader: r('./src/renderer/reader.html'),
           agent: r('./src/renderer/agent.html'),
           ghost: r('./src/renderer/ghost.html'),
+          feishuEditor: r('./src/renderer/feishu-editor.html'),
         },
       },
     },

@@ -1,12 +1,14 @@
-import type { Session } from 'electron'
+import type { ProxyConfig, Session } from 'electron'
 // 应用级网络代理：统一出口。所有 Node 侧 HTTP 请求经 appFetch 发起，
 // 由专用非持久 session 承载代理设置；留空跟随系统代理。
 import { session } from 'electron'
 
 /** 承载代理设置的专用非持久 session */
 let appSession: Session | null = null
-/** 代理设置上次成功应用到的值（null=尚未应用） */
-let applied: string | null = null
+let configuredProxy = ''
+let proxyApplied = false
+const rendererSessions = new Set<Session>()
+let pendingProxyUpdate = Promise.resolve()
 
 /**
  * @description 取（惰性创建）统一出口 session。
@@ -18,20 +20,53 @@ function netSession(): Session {
 }
 
 /**
- * @description 应用/更新应用级代理：留空走系统代理，非空用给定规则（localhost 直连）。
- *   同时作用于统一出口 session 与默认 session（覆盖渲染层资源请求）。
+ * @description 将代理地址转换为 Chromium 配置，留空时跟随系统代理。
+ */
+function proxyConfig(value: string): ProxyConfig {
+  return value
+    ? { proxyRules: value, proxyBypassRules: '<local>' }
+    : { mode: 'system' }
+}
+
+/**
+ * @description 串行更新代理，避免初始化渲染会话时漏掉并发的设置变更。
+ */
+function queueProxyUpdate(update: () => Promise<void>): Promise<void> {
+  pendingProxyUpdate = pendingProxyUpdate.then(update, update)
+  return pendingProxyUpdate
+}
+
+/**
+ * @description 为独立渲染会话应用当前代理，并将其纳入后续设置更新。
+ * @remarks 首次导航前须等待配置生效。
+ */
+export function applyRendererProxy(target: Session): Promise<void> {
+  return queueProxyUpdate(async () => {
+    if (proxyApplied && rendererSessions.has(target))
+      return
+    await target.setProxy(proxyConfig(configuredProxy))
+    rendererSessions.add(target)
+  })
+}
+
+/**
+ * @description 更新统一出口、默认会话及已注册的独立渲染会话的应用级代理。
  * @param value 代理地址（http://… 或 socks5://…）；空串表示跟随系统代理。
  */
-export async function setAppProxy(value: string): Promise<void> {
-  const p = (value ?? '').trim()
-  if (applied === p)
-    return
-  const conf = p
-    ? { proxyRules: p, proxyBypassRules: '<local>' }
-    : { mode: 'system' as const }
-  await netSession().setProxy(conf)
-  await session.defaultSession.setProxy(conf)
-  applied = p
+export function setAppProxy(value: string): Promise<void> {
+  const proxy = (value ?? '').trim()
+  return queueProxyUpdate(async () => {
+    if (proxyApplied && configuredProxy === proxy)
+      return
+    configuredProxy = proxy
+    proxyApplied = false
+    const config = proxyConfig(proxy)
+    await netSession().setProxy(config)
+    await session.defaultSession.setProxy(config)
+    for (const target of rendererSessions)
+      await target.setProxy(config)
+    proxyApplied = true
+  })
 }
 
 /**
@@ -64,9 +99,7 @@ export async function probeProxy(
   const p = (value ?? '').trim()
   const probe = session.fromPartition('app-net-probe', { cache: false })
   try {
-    await probe.setProxy(p
-      ? { proxyRules: p, proxyBypassRules: '<local>' }
-      : { mode: 'system' as const })
+    await probe.setProxy(proxyConfig(p))
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
     const start = Date.now()

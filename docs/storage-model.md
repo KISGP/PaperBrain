@@ -40,6 +40,10 @@
 | extract_tasks | 本机提取任务队列，包含本机路径 |
 | layout_page_cache | 版面检测页缓存 |
 | settings，key=app | 设备偏好，如界面字体、字号与动效模式、ONNX 推理设备与 GPU 适配器选择，以及 API Key、代理、引擎路径和并发项 |
+| settings，googleDocs.clientId、googleDocs.clientSecret、googleDocs.connection | Google Docs 的 OAuth 客户端标识、加密的客户端密钥和加密的账号连接 |
+| settings，tencentDocs.token | 通过 Electron safeStorage 加密保存的腾讯文档个人 Token |
+| settings，feishu.connection | 通过 Electron safeStorage 加密保存的飞书账号连接与令牌 |
+| settings，feishu.registered-application | 通过 Electron safeStorage 加密保存的飞书扫码绑定应用凭证 |
 | settings，sync-target | 当前自备存储目标及加密后的连接凭据 |
 | settings，sync-enabled | 本机自备存储同步启用状态 |
 | settings，sync-mode | 本机自备存储同步方向：双向、只推送或只拉取 |
@@ -55,6 +59,15 @@
 ### 其他本机数据
 
 `chats.sqlite` 保存会话历史；用户字体、缓存、日志、存储位置配置及 `localStorage` 偏好也留在本机，不参与文库同步。瞬时下载文件和处理临时目录不属于同步数据。
+
+应用内云文档会话的 Cookie 和站点数据属于设备数据，文库同步的范围见上文。
+
+| 会话 | 存储 | 清理时机 |
+| --- | --- | --- |
+| 飞书编辑器 | 本机持久分区 `persist:feishu-editor`，供飞书编辑标签共用 | 退出飞书账号或清除应用绑定时，关闭飞书编辑标签并清除分区数据 |
+| 腾讯文档网页编辑器 | 本机持久分区 `persist:tencent-docs-editor`，供腾讯文档编辑标签共用 | 断开腾讯文档 MCP 时，关闭腾讯文档编辑标签并清除分区数据 |
+
+开发版曾在 Electron 默认分区打开飞书编辑页，可能在默认分区留下 Cookie 和站点数据；退出飞书账号时清理飞书编辑器的独立分区，不会清除默认分区中的历史残留。
 
 版面检测和公式识别模型存放在本机选择的模型目录，目录路径保存在设备设置中。默认位置为 Electron `userData` 下的 `models`。
 
