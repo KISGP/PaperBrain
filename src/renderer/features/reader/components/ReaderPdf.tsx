@@ -69,6 +69,7 @@ import {
 } from '@/lib/penStroke'
 import { readChatAttachPref, readFormulaPickPref, readImagePreviewPref, writeChatAttachPref, writeFormulaPickPref, writeImagePreviewPref } from '../lib/hitToolPrefs'
 import { startPanelResize, usePanelCollapse } from '../lib/panelFx'
+import { readPdfReadingState, writePdfReadingState } from '../lib/pdfReadingState'
 import FormulaPanel from './FormulaPanel'
 import LaserPointer from './LaserPointer'
 import PenLayer from './PenLayer'
@@ -418,6 +419,7 @@ export default function ReaderPdf() {
   // 视口引擎：测量/settle/fit/布局表/虚拟化/渲染调度全归引擎；本组件只按切片订阅 settled 状态，
   // 侧栏挤压等宽度动画期间引擎冻结 settled 状态并以 transform 桥接页面——零逐帧重渲染。
   const engine = useMemo(() => new PdfViewportEngine(), [])
+  const pagesRef = useRef<HTMLDivElement>(null)
   useEffect(() => () => engine.destroy(), [engine])
   useEffect(() => {
     engine.setInputs({
@@ -485,6 +487,11 @@ export default function ReaderPdf() {
   useEffect(() => {
     if (pageCount <= 0)
       return
+    const saved = readPdfReadingState(docInfo.paperId, docInfo.fileName)
+    if (saved) {
+      engine.setScale(saved.scale)
+      engine.setFitMode(saved.fitMode)
+    }
     const queryPage = Number(new URLSearchParams(window.location.search).get('page'))
     const initialPage = Number.isInteger(queryPage) && queryPage > 0
       ? queryPage
@@ -494,11 +501,74 @@ export default function ReaderPdf() {
     const target = pendingPage ?? initialPage
     if (target != null)
       goPage(target)
+    else if (saved)
+      engine.goToPos(Math.min(saved.page, pageCount), saved.ratioY, 0)
     window.api.emit('reader-page-ready', {})
-  }, [pageCount, goPage])
+  }, [
+    docInfo.fileName,
+    docInfo.paperId,
+    engine,
+    goPage,
+    goToPos,
+    pageCount,
+  ])
+
+  useEffect(() => {
+    if (pageCount <= 0 || !docInfo.paperId || !docInfo.fileName)
+      return
+    const pages = pagesRef.current
+    if (!pages)
+      return
+
+    let timer = 0
+    const saveNow = () => {
+      if (timer) {
+        window.clearTimeout(timer)
+        timer = 0
+      }
+      const position = engine.getReadingPosition()
+      if (!position)
+        return
+      const viewport = engine.store.getState()
+      writePdfReadingState(docInfo.paperId, docInfo.fileName, {
+        ...position,
+        scale: viewport.scale,
+        fitMode: viewport.fitMode,
+      })
+    }
+    const scheduleSave = () => {
+      if (timer)
+        window.clearTimeout(timer)
+      timer = window.setTimeout(saveNow, 250)
+    }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden')
+        saveNow()
+    }
+
+    pages.addEventListener('scroll', scheduleSave, { passive: true })
+    window.addEventListener('pagehide', saveNow)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    const unsubscribe = engine.store.subscribe((next, prev) => {
+      if (next.scale !== prev.scale || next.fitMode !== prev.fitMode)
+        scheduleSave()
+    })
+
+    return () => {
+      saveNow()
+      pages.removeEventListener('scroll', scheduleSave)
+      window.removeEventListener('pagehide', saveNow)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      unsubscribe()
+    }
+  }, [
+    docInfo.fileName,
+    docInfo.paperId,
+    engine,
+    pageCount,
+  ])
 
   // pages 容器：本地 ref（getPageSurface / 横向可见页计算用）+ 引擎接管观测与监听
-  const pagesRef = useRef<HTMLDivElement>(null)
   const attachPages = useCallback(
     (el: HTMLDivElement | null) => {
       pagesRef.current = el

@@ -363,6 +363,8 @@ export class PdfViewportEngine {
     const s = this.store.getState()
     if (s.viewMode === mode)
       return
+    if (mode !== 'vertical')
+      this.anchor = { page: this.pageRef, ratio: 0 }
     if (mode === 'horizontal') {
       this.store.setState({ viewMode: mode, fitMode: 'height' })
       const next = this.fitScaleFor('height', s.containerW)
@@ -387,6 +389,7 @@ export class PdfViewportEngine {
    */
   goPage(n: number): void {
     const np = Math.min(Math.max(1, n), this.inputs.pageCount || 1)
+    this.anchor = { page: np, ratio: 0 }
     this.setPageValue(np)
     const el = this.el
     if (!el)
@@ -410,14 +413,18 @@ export class PdfViewportEngine {
 
   /**
    * @description 跳转到指定页的页内纵向比例位置（ratioY: 0=页顶 1=页底）；横向模式整页可见，落页居中即可。
+   * @param target 目标页码。
+   * @param ratioY 页内纵向比例，0 为页顶，1 为页底。
+   * @param verticalOffset 纵向模式下目标位置到视口顶部的留白。
    */
-  goToPos(target: number, ratioY: number): void {
+  goToPos(target: number, ratioY: number, verticalOffset = 80): void {
     const el = this.el
-    if (!el)
-      return
     const n = this.inputs.pageSizes.length
     const t = Math.min(Math.max(1, target), Math.max(1, n))
+    this.anchor = { page: t, ratio: ratioY }
     this.setPageValue(t)
+    if (!el)
+      return
     const { rows, colOffsets, widths, heights } = this.store.getState().layout
     this.suppressScrollUntil = Date.now() + 700
     if (this.store.getState().viewMode === 'horizontal') {
@@ -431,9 +438,33 @@ export class PdfViewportEngine {
       const rowH = row?.height || heights[t - 1] || 1
       const y = (row?.offset ?? 0) + Math.round(ratioY * rowH)
       el.scrollTo({
-        top: Math.max(0, y - 80),
+        top: Math.max(0, y - verticalOffset),
         behavior: 'smooth',
       })
+    }
+  }
+
+  /**
+   * @description 按视口顶部计算纵向阅读位置，使页码与页内比例使用同一坐标。
+   * @returns 页码与页内比例；视口或布局未就绪时返回 null。
+   */
+  getReadingPosition(): { page: number, ratioY: number } | null {
+    const el = this.el
+    const { layout, viewMode } = this.store.getState()
+    if (!el || !layout.heights.length)
+      return null
+    if (viewMode === 'horizontal')
+      return { page: this.pageRef, ratioY: 0 }
+
+    const { rows } = layout
+    const top = el.scrollTop
+    let row = rows[0]
+    for (let i = 1; i < rows.length && rows[i].offset <= top; i++)
+      row = rows[i]
+
+    return {
+      page: row.pages[0],
+      ratioY: Math.max(0, Math.min(1, (top - row.offset) / Math.max(1, row.height))),
     }
   }
 
