@@ -250,6 +250,14 @@ export function installEventChannel(getDeps: () => Deps | null): void {
             enabled: selectionText.trim().length > 0,
             click: () => void clipboard.writeText(selectionText),
           },
+          {
+            label: '刷新页面',
+            click: () => {
+              const current = readerTabs.getTabContextMenuState(shellId, entryId)
+              if (current)
+                readerTabs.reloadTab(shellId, current.splitAnchorId)
+            },
+          },
           { type: 'separator' },
           {
             label: '关闭所有标签',

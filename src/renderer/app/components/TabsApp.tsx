@@ -7,7 +7,7 @@ import { ArrowLeftRight, Columns2, File, X } from 'lucide-react'
 // 阅读窗壳：标签条 + 分屏（选择器/分隔条拖拽交换）+ 窗控。每个标签是独立 WebContentsView
 // （主进程 tabs 域管理），本壳负责页签渲染、窗内拖拽重排（分屏组条目整体换位）、
 // 拖出/拖入手势与拖入预览（拖拽浮层本体绘制在主进程的置顶叠加层里，可浮出窗口不被裁切）；
-// 单页签窗的页签是原生窗口拖动区（等价标题栏）。
+// 单页签窗的页签支持菜单交互，窗口从标签栏空白区域拖动。
 // 动效统一 gsap（重排用 Flip 插件）；减少动效档下脚本动效即时结算。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -532,13 +532,13 @@ export default function TabsApp() {
   /**
    * @description 页签/组条目按下：窗内拖动=重排（条目跟手+让位）；普通页签拖出标签条由主进程 detach=拆成新窗跟手。
    *  组条目带 group 标记且永不拖出（松手在条外=弹回原位）。手势事件挂在标签条容器上
-   *  （Pointer Capture）——页签重渲染不影响事件流。单页签窗的页签是原生拖动区（不进入本手势）。
+   *  （Pointer Capture）——页签重渲染不影响事件流；单页签窗的页签不进入本手势。
    * @param tabId 被拖动的页签或组条目标识。
    * @param isGroup 分屏组条目整体拖拽：id 取组条目的 leftId，重排提交展开为相邻两 id。
    * @param ev 开始拖动的指针事件。
    */
   const startTabDrag = (tabId: string, isGroup: boolean, ev: React.PointerEvent) => {
-    if (ev.button !== 0)
+    if (ev.button !== 0 || tabsRef.current.length === 1)
       return
     const bar = barRef.current
     const el = tabElsRef.current.get(tabId)
@@ -679,7 +679,7 @@ export default function TabsApp() {
     window.addEventListener('blur', onBlur)
   }
 
-  /** 单页签窗：页签作为原生窗口拖动区（等价标题栏），不参与页签手势 */
+  /** 单页签窗：页签不参与标签手势，窗口从标签栏空白区域拖动 */
   const solo = tabs.length === 1
   const loadingTabs = tabs.filter(tab => tab.loading && (splitInfo
     ? tab.id === splitInfo.leftId || tab.id === splitInfo.rightId
@@ -803,10 +803,7 @@ export default function TabsApp() {
                     ? 'bg-panel text-text shadow-pb'
                     : 'bg-transparent text-muted hover:bg-hover hover:text-text'}`
               }
-              // 单页签窗：页签即窗口拖动区（原生拖拽，含最大化时拖拽还原）
-              style={{
-                WebkitAppRegion: solo ? 'drag' : 'no-drag',
-              } as React.CSSProperties}
+              style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
               title={entry.title}
             >
               <TabIcon icon={entry.icon} />
@@ -817,8 +814,6 @@ export default function TabsApp() {
                 variant="ghost"
                 size="icon-xs"
                 className="size-4 p-0 [&_svg]:size-3 flex-none"
-                // 单页签窗下父级是拖动区，关闭钮须显式排除，否则点击被窗口拖动吞掉
-                style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
                 onClick={(e) => {
                   e.stopPropagation()
                   closeEntryAnimated(entry)

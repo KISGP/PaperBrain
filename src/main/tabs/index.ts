@@ -254,6 +254,20 @@ export async function requestCloseTab(tabId: string): Promise<boolean> {
 }
 
 /**
+ * @description 重新加载指定阅读标签的页面。
+ * @param shellId 标签所属壳 id。
+ * @param tabId 目标阅读标签 id。
+ * @remarks 标签或窗口已关闭时不执行。
+ */
+export function reloadTab(shellId: number, tabId: string): void {
+  const win = shells.get(shellId)
+  const tab = tabs.get(tabId)
+  if (!win || win.isDestroyed() || !tab || tab.shellId !== shellId || tab.view.webContents.isDestroyed())
+    return
+  tab.view.webContents.reload()
+}
+
+/**
  * @description 获取标签栏右键菜单的目标、关闭范围、分屏候选与文件定位目标。
  * @param shellId 标签栏所属壳 id。
  * @param entryId 标签栏可见条目 id；分屏组使用左槽 id。
