@@ -73,6 +73,8 @@ export interface UiState {
   groupsCollapsed: boolean
   /** 进度区块（下载+翻译统一任务列表）是否收起（rail 内，仅 UI 态，不落库） */
   railProgressCollapsed: boolean
+  // 当前会话内从项目进度栏关闭的失败项。
+  railProgressDismissed: Set<string>
   // 论文列表当前展开附件的论文 id 集合（列表视图状态，与 selId 同层）。
   expandedIds: Set<string>
   /** 分组视图当前展示的分组 id（view === "group" 时有效） */
@@ -107,6 +109,10 @@ export interface UiState {
   /** 切换标签树单个节点的展开态 */
   toggleTagExpanded: (tagId: string) => void
   toggleRailProgressCollapsed: () => void
+  /** 关闭项目进度栏中的失败项。 */
+  dismissRailProgressRow: (key: string) => void
+  /** 移除已不再失败的进度项关闭记录。 */
+  pruneRailProgressDismissals: (activeFailureKeys: readonly string[]) => void
   /** 激活论文行：选中并确保附件列表展开；多行模式保留其他已展开行，单行模式替换为该行。 */
   activatePaper: (id: string, allowMultiple: boolean) => void
   /** 停用论文行：取消选中（仅当其为当前选中）并收起其附件列表。 */
@@ -136,6 +142,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   graphSettingsOpen: false,
   groupsCollapsed: false,
   railProgressCollapsed: false,
+  railProgressDismissed: new Set<string>(),
   expandedIds: new Set<string>(),
   activeGroupId: null,
   activeTagId: null,
@@ -226,6 +233,24 @@ export const useUiStore = create<UiState>((set, get) => ({
     }),
   toggleRailProgressCollapsed: () =>
     set(s => ({ railProgressCollapsed: !s.railProgressCollapsed })),
+  dismissRailProgressRow: key =>
+    set((s) => {
+      if (s.railProgressDismissed.has(key))
+        return s
+      const railProgressDismissed = new Set(s.railProgressDismissed)
+      railProgressDismissed.add(key)
+      return { railProgressDismissed }
+    }),
+  pruneRailProgressDismissals: activeFailureKeys =>
+    set((s) => {
+      const activeKeys = new Set(activeFailureKeys)
+      const railProgressDismissed = new Set(
+        [...s.railProgressDismissed].filter(key => activeKeys.has(key)),
+      )
+      return railProgressDismissed.size === s.railProgressDismissed.size
+        ? s
+        : { railProgressDismissed }
+    }),
   activatePaper: (id, allowMultiple) =>
     set((s) => {
       if (s.selId === id && s.expandedIds.has(id))

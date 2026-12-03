@@ -20,6 +20,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
+import { useEffect, useMemo } from 'react'
 // Rail 底部项目进度区：展开态显示混合任务列表，收起态显示聚合徽标与任务浮层。
 import { Button } from '@/components/ui/Button'
 import { useModelDownloads } from '@/features/extract/store/modelDownloads'
@@ -87,6 +88,8 @@ interface ProgressRow {
     | 'rss'
     | 'sync'
     | 'zotero-import'
+  /** 全局 UI 状态使用的稳定行标识。 */
+  dismissKey: string
   /** 任务取消键：PDF = paperId，翻译 = attachmentId，Tectonic = 固定任务键。 */
   cancelKey: string
   // 可取消的翻译实例。
@@ -106,8 +109,7 @@ interface ProgressRow {
 }
 
 /**
- * @description 合并下载、Tectonic 与翻译任务为 Rail 统一行列表。
- *   失败任务保留在列表中（红色调 + title 带错误详情），完成/取消的任务由各自 store 摘行。
+ * @description 合并后台任务为 Rail 统一行列表；失败任务默认保留，完成/取消的任务由各自 store 摘行。
  */
 const SYNC_PHASE_LABELS: Record<SyncProgress['phase'], string> = {
   reading: '读取中',
@@ -148,6 +150,7 @@ function buildRows(
       .join(' · ')
     rows.push({
       kind: 'library-index',
+      dismissKey: 'library-index',
       cancelKey: 'library-index',
       paperId: null,
       name: '本地文库索引',
@@ -170,6 +173,7 @@ function buildRows(
     const failed = t.status === 'error'
     rows.push({
       kind: 'download',
+      dismissKey: `download:${t.id}`,
       cancelKey: paperId,
       paperId,
       name: t.name,
@@ -195,6 +199,7 @@ function buildRows(
   if (latexTask) {
     rows.push({
       kind: 'latex-engine',
+      dismissKey: 'latex-engine',
       cancelKey: 'latex:tectonic-engine',
       paperId: null,
       name: 'Tectonic 引擎',
@@ -216,6 +221,7 @@ function buildRows(
       continue
     rows.push({
       kind: 'extract-model',
+      dismissKey: `extract-model:${id}`,
       cancelKey: `extract-model:${id}`,
       paperId: null,
       name: id === 'layout'
@@ -238,6 +244,7 @@ function buildRows(
     const failed = Boolean(task.failed)
     rows.push({
       kind: 'figure',
+      dismissKey: `figure:${paperId}`,
       cancelKey: `figure:${paperId}`,
       paperId,
       name: `图表提取 · ${task.pdfName}`,
@@ -266,6 +273,7 @@ function buildRows(
     const total = task.total ?? 0
     rows.push({
       kind: 'rss',
+      dismissKey: `rss:${feedId}`,
       cancelKey: `rss:${feedId}`,
       paperId: null,
       name: `RSS 刷新 · ${feedId}`,
@@ -293,6 +301,7 @@ function buildRows(
     const definite = syncProgress.total > 0
     rows.push({
       kind: 'sync',
+      dismissKey: `sync:${syncProgress.runId}`,
       cancelKey: `sync:${syncProgress.runId}`,
       paperId: null,
       name: '文库同步',
@@ -313,6 +322,7 @@ function buildRows(
     const definite = zoteroImport.total > 0
     rows.push({
       kind: 'zotero-import',
+      dismissKey: 'zotero-import',
       cancelKey: 'zotero-import',
       paperId: null,
       name: 'Zotero 导入',
@@ -331,6 +341,7 @@ function buildRows(
     const failed = t.status === 'error'
     rows.push({
       kind: 'translate',
+      dismissKey: `translate:${attachmentId}:${t.runId}`,
       cancelKey: attachmentId,
       translateRunId: t.status === 'running'
         ? t.runId
@@ -366,17 +377,36 @@ function useProgressRows(): ProgressRow[] {
   const rssJobs = useRssImportStore(s => s.jobs)
   const syncProgress = useProjectProgress(s => s.syncProgress)
   const zoteroImport = useProjectProgress(s => s.zoteroImport)
-  return buildRows(
-    downloads,
-    translations,
-    latexTask,
-    modelTasks,
-    libraryProgress,
-    figureJobs,
-    rssJobs,
-    syncProgress,
-    zoteroImport,
+  const rows = useMemo(
+    () => buildRows(
+      downloads,
+      translations,
+      latexTask,
+      modelTasks,
+      libraryProgress,
+      figureJobs,
+      rssJobs,
+      syncProgress,
+      zoteroImport,
+    ),
+    [
+      downloads,
+      translations,
+      latexTask,
+      modelTasks,
+      libraryProgress,
+      figureJobs,
+      rssJobs,
+      syncProgress,
+      zoteroImport,
+    ],
   )
+  const dismissed = useUiStore(s => s.railProgressDismissed)
+  const pruneDismissals = useUiStore(s => s.pruneRailProgressDismissals)
+  useEffect(() => {
+    pruneDismissals(rows.filter(row => row.failed).map(row => row.dismissKey))
+  }, [pruneDismissals, rows])
+  return rows.filter(row => !row.failed || !dismissed.has(row.dismissKey))
 }
 
 /**
@@ -412,7 +442,7 @@ function getRowAction(
 }
 
 /**
- * @description 统一任务行：悬停显取消钮（进度文案隐藏让位）；失败为终态，不放取消钮、点行跳转看详情。
+ * @description 统一任务行：悬停显示取消或关闭操作，点击主体执行行操作。
  * @param inMenu 收起态浮层内嵌时为 true（渲染为 DropdownMenu.Item）。
  */
 function TaskRow({
@@ -428,6 +458,7 @@ function TaskRow({
   const cancelTranslate = useTranslations(s => s.cancel)
   const cancelLatexEngine = useLatexEngineDownload(s => s.cancel)
   const cancelModel = useModelDownloads(s => s.cancel)
+  const dismissProgressRow = useUiStore(s => s.dismissRailProgressRow)
   const failed = row.failed
   const Icon = {
     'download': Download,
@@ -493,7 +524,7 @@ function TaskRow({
           className={cn(
             'flex-none tabular-nums text-xs',
             failed ? 'text-danger-text' : 'text-faint',
-            !failed && cancellable && 'group-hover/row:invisible',
+            (failed || cancellable) && 'group-hover/progress-row:invisible group-focus-within/progress-row:invisible',
           )}
         >
           {row.text}
@@ -518,27 +549,63 @@ function TaskRow({
             e.stopPropagation()
             onCancel()
           }}
-          className="absolute right-2.5 top-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-faint opacity-0 outline-none hover:bg-hover hover:text-text group-hover/row:opacity-100"
+          className="pointer-events-none absolute right-2.5 top-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-faint opacity-0 outline-none hover:bg-hover hover:text-text group-hover/progress-row:pointer-events-auto group-hover/progress-row:opacity-100 group-focus-within/progress-row:pointer-events-auto group-focus-within/progress-row:opacity-100"
         >
           <X size={12} />
         </Button>
       )
     : null
+  const dismissLabel = `关闭失败任务：${row.name}`
+  const dismissBtn = failed
+    ? inMenu
+      ? (
+          <DropdownMenu.Item
+            aria-label={dismissLabel}
+            title={dismissLabel}
+            onSelect={(event) => {
+              event.preventDefault()
+              dismissProgressRow(row.dismissKey)
+            }}
+            className="pointer-events-none ml-0.5 flex h-5 w-5 flex-none cursor-pointer items-center justify-center rounded text-faint opacity-0 outline-none hover:bg-hover hover:text-text focus-visible:pointer-events-auto focus-visible:opacity-100 data-highlighted:pointer-events-auto data-highlighted:bg-hover data-highlighted:opacity-100 group-hover/progress-row:pointer-events-auto group-hover/progress-row:opacity-100 group-focus-within/progress-row:pointer-events-auto group-focus-within/progress-row:opacity-100"
+          >
+            <X size={12} />
+          </DropdownMenu.Item>
+        )
+      : (
+          <Button
+            variant="ghost"
+            type="button"
+            aria-label={dismissLabel}
+            title={dismissLabel}
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              dismissProgressRow(row.dismissKey)
+            }}
+            className="pointer-events-none absolute right-2.5 top-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-faint opacity-0 outline-none hover:bg-hover hover:text-text group-hover/progress-row:pointer-events-auto group-hover/progress-row:opacity-100 group-focus-within/progress-row:pointer-events-auto group-focus-within/progress-row:opacity-100"
+          >
+            <X size={12} />
+          </Button>
+        )
+    : null
   if (inMenu) {
     return (
-      <DropdownMenu.Item
-        className={cn('group/row relative rounded px-1.5 py-1 outline-none data-highlighted:bg-hover', action && 'cursor-pointer')}
-        onSelect={action
-          ? () => action()
-          : undefined}
-      >
-        {inner}
-        {cancelBtn}
-      </DropdownMenu.Item>
+      <div className="group/progress-row flex items-center rounded">
+        <DropdownMenu.Item
+          className={cn('group/row relative min-w-0 flex-1 rounded px-1.5 py-1 outline-none data-highlighted:bg-hover', action && 'cursor-pointer')}
+          onSelect={action
+            ? () => action()
+            : undefined}
+        >
+          {inner}
+          {cancelBtn}
+        </DropdownMenu.Item>
+        {dismissBtn}
+      </div>
     )
   }
   return (
-    <div className="group/row relative">
+    <div className="group/progress-row relative">
       {action
         ? (
             <Button
@@ -557,6 +624,7 @@ function TaskRow({
             </div>
           )}
       {cancelBtn}
+      {dismissBtn}
     </div>
   )
 }
@@ -610,7 +678,7 @@ export function RailProgressSection({
             <div className="max-h-36 overflow-y-auto">
               {rows.map(row => (
                 <TaskRow
-                  key={row.cancelKey}
+                  key={row.dismissKey}
                   row={row}
                   onOpen={paperId => openPaper(paperId, allowMultipleExpanded)}
                 />
@@ -724,7 +792,7 @@ export function RailProgressBadge({
         >
           {rows.map(row => (
             <TaskRow
-              key={row.cancelKey}
+              key={row.dismissKey}
               row={row}
               onOpen={paperId => openPaper(paperId, allowMultipleExpanded)}
               inMenu
