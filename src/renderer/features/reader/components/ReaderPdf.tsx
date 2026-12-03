@@ -38,6 +38,7 @@ import {
 import { emitChatAttach } from '@/features/agent/lib/attachOps'
 import {
   SelectionTranslationPanel,
+  sortAnnotationsByReadingOrder,
   useAnnotationCardLayouts,
   useAnnotations,
 } from '@/features/annotations'
@@ -905,7 +906,10 @@ export default function ReaderPdf() {
   const EMPTY_ANNS: Annotation[] = useMemo(() => [], [])
   const activeAnns = (pid && fname && anns[docKey]) || EMPTY_ANNS
   // 侧栏标注列表只列文本批注：画笔笔迹纯页面涂鸦，不进列表（页面上右键改色/删除）
-  const listAnns = useMemo(() => activeAnns.filter(a => a.kind !== 'ink'), [activeAnns])
+  const listAnns = useMemo(
+    () => sortAnnotationsByReadingOrder(activeAnns.filter(a => a.kind !== 'ink')),
+    [activeAnns],
+  )
   // 当前文档的内嵌大纲（未解析完/无书签均为 null，侧栏显示空态）
   const outlineKey
     = active?.paperId && active?.fileName

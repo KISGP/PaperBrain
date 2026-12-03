@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { listen } from '@/lib/ipc'
 import { logger } from '@/lib/logger'
+import { sortSegmentsByReadingOrder } from '../lib/readingOrder'
 
 /**
  * @description 缓存阅读器批注并同步标注的本地操作与文库拉取结果。
@@ -153,57 +154,11 @@ export default function useAnnotations(active: { key: string, paperId: string, f
       const list = (anns[key] || []).filter(a => ids.includes(a.id))
       if (list.length < 2)
         return
-      // 合并段与评论按阅读顺序重排。anns 数组是创建顺序，后创建但位置靠前的段会排错，导致引导线/卡片锚点指向靠后的段。
-      // 页内顺序不能简单按 y 排（双栏论文右栏靠上的段 y 比左栏靠下的小）：先把本页各段的 x 区间并成簇（间隙 ≤3% 页宽视为同簇）
-      // ——一个簇 = 单栏/通栏，簇内按 y 排；多个簇 = 多栏，左簇整列在前、右簇在后。
       const parts = list.flatMap(a =>
-        (a.segments ?? []).map(s => ({ s, comment: a.comment || '' })),
+        (a.segments ?? []).map(segment => ({ segment, comment: a.comment || '' })),
       )
-      const minQuadY = (s: AnnotationSegment) => Math.min(...(s.quads ?? []).map(v => v.y))
-      const minQuadX = (s: AnnotationSegment) => Math.min(...(s.quads ?? []).map(v => v.x))
-      const maxQuadRight = (s: AnnotationSegment) => Math.max(...(s.quads ?? []).map(v => v.x + v.w))
-      const GUTTER = 0.03 // 栏间沟宽度阈值（归一化页宽）
-      const byPage = new Map<number, typeof parts>()
-      for (const o of parts) {
-        const arr = byPage.get(o.s.page) || []
-        arr.push(o)
-        byPage.set(o.s.page, arr)
-      }
-      const ordered: typeof parts = []
-      for (const page of [
-        ...byPage.keys(),
-      ].sort((a, b) => a - b)) {
-        const items = byPage.get(page)!
-        // x 区间贪心并簇（按簇 minX 递增扩展）
-        const clusters: { minX: number, maxX: number, items: typeof items }[] = []
-        for (const it of [...items].sort((p, q) => minQuadX(p.s) - minQuadX(q.s))) {
-          const lo = minQuadX(it.s)
-          const hi = maxQuadRight(it.s)
-          const c = clusters.find(cl => lo <= cl.maxX + GUTTER)
-          if (c) {
-            c.minX = Math.min(c.minX, lo)
-            c.maxX = Math.max(c.maxX, hi)
-            c.items.push(it)
-          }
-          else {
-            clusters.push({
-              minX: lo,
-              maxX: hi,
-              items: [it],
-            })
-          }
-        }
-        clusters.sort((a, b) => a.minX - b.minX)
-        for (const c of clusters) {
-          c.items.sort((p, q) => minQuadY(p.s) - minQuadY(q.s) || minQuadX(p.s) - minQuadX(q.s))
-        }
-        for (const c of clusters) {
-          for (const it of c.items) {
-            ordered.push(it)
-          }
-        }
-      }
-      const segs: AnnotationSegment[] = ordered.map(o => o.s)
+      const ordered = sortSegmentsByReadingOrder(parts)
+      const segs: AnnotationSegment[] = ordered.map(o => o.segment)
       const comment = ordered
         .map(o => o.comment)
         .filter(Boolean)
