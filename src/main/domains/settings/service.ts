@@ -1,6 +1,5 @@
 import type { Core } from '../../infra/core'
 import type { DbHandle, Json } from '../../infra/db/client'
-import { normalizeDoi } from '@shared/arxiv/domain'
 import {
   normalizeOnnxGpuDeviceId,
   normalizeOnnxInferenceDevice,
@@ -12,10 +11,10 @@ import {
   SEARCH_CACHE_TTL_DEF,
 } from '@shared/lib/settingsMeta'
 import { SEARCH_API_KEY_SETTINGS } from '@shared/search/net/keys'
-// 设置域：账号偏好行（server key=account）与设备偏好行（local key=app）双行 JSON + 条目判重。
+// 设置域：账号偏好行（server key=account）与设备偏好行（local key=app）双行 JSON。
 // 键按 ACCOUNT_SETTING_KEYS 归属：账号偏好随 server.sqlite 同步，设备偏好（API Key/代理/引擎路径/并发等）永不离开本机。
-import { eq, sql } from 'drizzle-orm'
-import { papers, settings } from '../../infra/db/drizzle'
+import { eq } from 'drizzle-orm'
+import { settings } from '../../infra/db/drizzle'
 
 /**
  * @description 账号偏好键清单（settings 拆行的唯一事实源）：随 server.sqlite 同步；清单外的键一律设备侧。
@@ -181,46 +180,4 @@ function writeSettingsRow(handle: DbHandle, key: string, patch: Json): void {
       set: { value: serialized },
     })
     .run()
-}
-
-/**
- * @description 按 DOI 优先、标题兜底查找重复论文。
- * @param handle 数据库句柄。
- * @param doi 原始 DOI。
- * @param title 论文标题。
- * @returns 命中论文 id；未命中返回 null。
- */
-export function findDuplicate(handle: DbHandle, doi?: string | null, title?: string | null): string | null {
-  const doiKey = normalizeDoi(doi ?? '').toLowerCase()
-  if (doiKey) {
-    const row = handle.db
-      .select({ id: papers.id })
-      .from(papers)
-      .where(sql`lower(${papers.doi}) = ${doiKey}`)
-      .limit(1)
-      .get()
-    if (row)
-      return row.id
-  }
-
-  const titleKey = normalizePaperTitle(title)
-  if (!titleKey)
-    return null
-  const rows = handle.db.select({ id: papers.id, title: papers.title, doi: papers.doi }).from(papers).all()
-  const candidate = rows.find((row) => {
-    if (normalizePaperTitle(row.title) !== titleKey)
-      return false
-    const candidateDoi = normalizeDoi(row.doi ?? '').toLowerCase()
-    return !doiKey || !candidateDoi || candidateDoi === doiKey
-  })
-  return candidate?.id ?? null
-}
-
-/**
- * @description 标题判重键：小写化并折叠连续空白。
- * @param title 原始标题。
- * @returns 规范化标题。
- */
-function normalizePaperTitle(title: unknown): string {
-  return String(title ?? '').toLocaleLowerCase().replace(/\s+/g, ' ').trim()
 }

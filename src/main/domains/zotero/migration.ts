@@ -16,7 +16,6 @@ import { attachmentPath, resolveFolder } from '../../infra/paths'
 import * as attachments from '../attachments'
 import { mergeServerChanges } from '../merge/merge'
 import * as papers from '../papers'
-import * as settingsRepo from '../settings/service'
 import { scanZoteroInWorker } from './scanClient'
 import { cleanText } from './scanCore'
 
@@ -53,101 +52,6 @@ function safeFilePart(value: string): string {
 }
 
 /**
- * @description 规范化论文标题以进行精确重复匹配。
- * @param title 原始标题。
- * @returns 小写且空白规整的标题键。
- */
-function titleKey(title: unknown): string {
-  return String(title ?? '')
-    .toLocaleLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-/**
- * @description 标题索引中的候选论文。
- */
-interface PaperTitleCandidate { id: string, title: string, doi: string | null }
-/**
- * @description 按规范化标题与论文 id 建立的索引。
- */
-interface PaperTitleIndex {
-  byTitle: Map<string, PaperTitleCandidate[]>
-  keyById: Map<string, string>
-}
-
-/**
- * @description 建立 PaperBrain 论文的规范化标题索引。
- * @param core 存储上下文。
- * @returns 标题索引。
- */
-function paperTitleIndex(core: Core): PaperTitleIndex {
-  const index: PaperTitleIndex = {
-    byTitle: new Map(),
-    keyById: new Map(),
-  }
-  for (const paper of papers.allPapers(core.handle) as Array<{
-    id: string
-    title?: string
-    doi?: string | null
-  }>) {
-    updateTitleIndex(index, {
-      id: paper.id,
-      title: String(paper.title ?? ''),
-      doi: paper.doi ?? null,
-    })
-  }
-  return index
-}
-
-/**
- * @description 写入或更新标题索引中的单条候选。
- * @param index 标题索引。
- * @param candidate 候选论文。
- */
-function updateTitleIndex(index: PaperTitleIndex, candidate: PaperTitleCandidate): void {
-  const previousKey = index.keyById.get(candidate.id)
-  if (previousKey) {
-    const previous = index.byTitle.get(previousKey)?.filter(item => item.id !== candidate.id) ?? []
-    if (previous.length)
-      index.byTitle.set(previousKey, previous)
-    else index.byTitle.delete(previousKey)
-    index.keyById.delete(candidate.id)
-  }
-  const key = titleKey(candidate.title)
-  if (!key)
-    return
-  const candidates = index.byTitle.get(key) ?? []
-  candidates.push(candidate)
-  index.byTitle.set(key, candidates)
-  index.keyById.set(candidate.id, key)
-}
-
-/**
- * @description 按规范化标题匹配论文，并应用 DOI 冲突规则。
- * @param index 标题索引。
- * @param title 待匹配标题。
- * @param doi 待匹配 DOI；空值表示来源无 DOI。
- * @returns 命中的候选；无匹配返回 null。
- */
-function titleDuplicate(
-  index: PaperTitleIndex,
-  title: unknown,
-  doi: string | null,
-): PaperTitleCandidate | null {
-  const key = titleKey(title)
-  if (!key)
-    return null
-  const doiKey = normalizeDoi(doi ?? '').toLowerCase()
-  return (
-    index.byTitle.get(key)?.find((candidate) => {
-      const candidateDoi = normalizeDoi(candidate.doi ?? '').toLowerCase()
-      return !doiKey || !candidateDoi || candidateDoi === doiKey
-    }) ?? null
-  )
-}
-
-/**
  * @description 只读扫描 Zotero 数据目录并返回文献、标签与可用附件清单。
  * @param core 读取 PaperBrain 现有论文索引的核心服务。
  * @param directory Zotero 数据目录。
@@ -163,7 +67,7 @@ export async function scanZoteroDirectory(
   const sourcePath = join(root, 'zotero.sqlite')
   if (!existsSync(sourcePath) || !lstatSync(sourcePath).isFile())
     throw new Error('所选目录中没有 zotero.sqlite')
-  const existingTitles = paperTitleIndex(core)
+  const duplicateIndex = papers.createDuplicateIndex(core)
   const items = await scanZoteroInWorker(root)
   const scanId = randomUUID()
   // 同目录旧扫描被新扫描取代即释放(全量条目在内存,滞留无意义);其余目录的孤儿按 60 分钟上限兜底
@@ -181,11 +85,9 @@ export async function scanZoteroDirectory(
     directory: root,
     papers: items.map((item) => {
       const doi = normalizeDoi(cleanText(item.metadata.doi)) || null
-      const doiDuplicate = settingsRepo.findDuplicate(core.handle, doi)
-      const titleMatch = titleDuplicate(existingTitles, item.metadata.title, doi)
-      const duplicateId = doiDuplicate ?? titleMatch?.id
-      const duplicate = duplicateId
-        ? (papers.getPaper(core.handle, duplicateId))
+      const matched = duplicateIndex.match(doi, item.metadata.title)
+      const duplicate = matched
+        ? (papers.getPaper(core.handle, matched.id))
         : null
       return {
         id: item.id,
@@ -198,13 +100,13 @@ export async function scanZoteroDirectory(
         doi: item.metadata.doi,
         tags: item.tags,
         attachments: item.files.map(({ path, size }) => ({ path, size })),
-        duplicate: duplicateId && duplicate
+        duplicate: matched && duplicate
           ? {
-              id: duplicateId,
+              id: matched.id,
               title: typeof duplicate.title === 'string'
                 ? duplicate.title
                 : null,
-              match: doiDuplicate ? 'doi' : 'title',
+              match: matched.match,
               fields: Object.fromEntries(
                 fieldNames.map(field => [field, duplicate[field] ?? null]),
               ),
@@ -234,7 +136,7 @@ export async function importZoteroSelection(
   if (!scan)
     throw new Error('扫描结果已过期，请重新扫描 Zotero 目录')
   const byId = new Map(scan.items.map(item => [item.id, item]))
-  const existingTitles = paperTitleIndex(core)
+  const duplicateIndex = papers.createDuplicateIndex(core)
   const result = {
     imported: 0,
     merged: 0,
@@ -258,9 +160,7 @@ export async function importZoteroSelection(
     const doi = normalizeDoi(cleanText(item.metadata.doi)) || null
     const duplicateId = selection.asNew
       ? null
-      : (settingsRepo.findDuplicate(core.handle, doi)
-        ?? titleDuplicate(existingTitles, item.metadata.title, doi)?.id
-        ?? null)
+      : (duplicateIndex.match(doi, item.metadata.title)?.id ?? null)
     let paperId = duplicateId ?? ''
     let created = false
     try {
@@ -403,7 +303,7 @@ export async function importZoteroSelection(
         | { id: string, title?: string, doi?: string | null }
         | null
       if (indexed) {
-        updateTitleIndex(existingTitles, {
+        duplicateIndex.add({
           id: paperId,
           title: String(indexed.title ?? ''),
           doi: indexed.doi ?? null,

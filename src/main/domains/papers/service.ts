@@ -8,7 +8,7 @@ import log from 'electron-log/main'
 import { existsSync, rmSync } from 'fs-extra'
 import { newId } from '../../infra/db/client'
 import { resolveFolder } from '../../infra/paths'
-import * as settingsRepo from '../settings/service'
+import { findDuplicate } from './duplicate'
 import { autoProgressOf } from './progress'
 import * as papersRepo from './repos/papers'
 
@@ -107,7 +107,7 @@ export function addPaper(core: Core, payload: Json, allowDuplicate = false): Jso
 
   const existing = allowDuplicate
     ? null
-    : settingsRepo.findDuplicate(core.handle, doiNorm, title)
+    : findDuplicate(core.handle, doiNorm, title)
   if (existing)
     return { error: '已在库', paperId: existing }
 

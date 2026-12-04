@@ -1,3 +1,4 @@
+export { createDuplicateIndex, findDuplicate } from './duplicate'
 export { autoProgressOf, normalizeTrace, scoreAuto, type Trace } from './progress'
 export {
   annotatedPagesOf,
