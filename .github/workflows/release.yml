@@ -41,6 +41,7 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # 创建 GitHub release（草稿）并尝试直传；资产完整性由后续 Publish release 步骤保证
       - name: Build and package
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -48,8 +49,8 @@ jobs:
           npm run build
           npx electron-builder --win nsis --x64 --publish always
 
-      # electron-builder 的 GitHub publisher 存在静默漏传（exit 0 但部分资产未上传）：
-      # 补传本地产物兜底，并终检更新链路必需资产（exe/latest.yml），缺失即失败
+      # electron-builder 的 GitHub publisher 有两种不可依赖的行为：上传可能静默漏传（exit 0 但资产不全），
+      # 同名 release 已发布时跳过全部上传。release 由它创建，发布资产由本步骤保证
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -62,10 +63,21 @@ jobs:
             exit 1
           fi
 
-          # 输出目录还有 win-unpacked/ 目录与 builder-effective-config.yaml，非发布资产：显式列举三类文件。
+          # 资产名以 latest.yml 引用的为准：安装包名含空格时，electron-builder 把「空格→连字符」的
+          # 安全名写入 latest.yml，与磁盘文件名不同，必须按它改名暂存，更新器请求的地址才有对应资产
+          dir=out/installers/win64
+          exe_name="$(sed -n 's/^path:[[:space:]]*//p' "$dir/latest.yml" | tr -d "\"'\r")"
+          if [ -z "$exe_name" ]; then
+            echo "No path entry in $dir/latest.yml" >&2
+            exit 1
+          fi
+          mkdir -p out/publish
+          cp "$dir"/*.exe "out/publish/$exe_name"
+          cp "$dir"/*.exe.blockmap "out/publish/$exe_name.blockmap"
+          cp "$dir/latest.yml" out/publish/latest.yml
+
           # 大文件上传偶发中断，逐资产带退避重试
-          upload_failed=0
-          for f in out/installers/win64/*.exe out/installers/win64/*.blockmap out/installers/win64/latest.yml; do
+          for f in out/publish/*; do
             ok=0
             for attempt in 1 2 3; do
               if gh release upload "$RELEASE_TAG" "$f" --clobber; then
@@ -76,15 +88,33 @@ jobs:
               sleep $((attempt * 15))
             done
             if [ "$ok" != 1 ]; then
-              upload_failed=1
-              break
+              echo "asset upload failed after retries: $f" >&2
+              exit 1
             fi
           done
-          if [ "$upload_failed" != 0 ]; then
-            echo "asset upload failed after retries" >&2
-            exit 1
-          fi
 
+          expected="$(printf '%s\n' latest.yml "$exe_name" "$exe_name.blockmap")"
+
+          # 只保留本次产物的安装包与差分块：清理 electron-builder 直传的构建调试文件和重跑遗留的旧资产
+          while IFS= read -r name; do
+            case "$name" in
+              *.exe | *.blockmap | builder-debug.yml)
+                if ! grep -qxF -- "$name" <<<"$expected"; then
+                  gh release delete-asset "$RELEASE_TAG" "$name" -y
+                fi
+                ;;
+            esac
+          done < <(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+
+          assets="$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')"
+          while IFS= read -r name; do
+            if ! grep -qxF -- "$name" <<<"$assets"; then
+              echo "missing release asset: $name" >&2
+              exit 1
+            fi
+          done <<<"$expected"
+
+          # 校验通过后才转正，资产不完整的 release 保持草稿
           edit_args=(--draft=false --title "PaperBrain ${RELEASE_VERSION}")
           if [[ "${RELEASE_PRERELEASE}" == "true" ]]; then
             edit_args+=(--prerelease)
@@ -92,10 +122,3 @@ jobs:
             edit_args+=(--latest)
           fi
           gh release edit "$RELEASE_TAG" "${edit_args[@]}"
-
-          assets="$(gh release view "$RELEASE_TAG" --json assets --jq '[.assets[].name] | join("\n")')"
-          if ! grep -q '\.exe$' <<<"$assets" || ! grep -qx 'latest.yml' <<<"$assets"; then
-            echo "Release assets incomplete (exe/latest.yml missing):" >&2
-            printf '%s\n' "$assets" >&2
-            exit 1
-          fi
