@@ -13,8 +13,14 @@ const SCORE_MIN = 0.4
 export const RENDER_SCALE = 8
 const REGION_IOU = 0.5 // 区域级去重阈值
 const CAPTION_ATTACH = 40 // 题注/子标签与行的最大挂接间距
-const CAPTION_MARGIN = 4 // 约半行题注文字的高度，用作边缘误差和分配歧义的容差。
-const ROW_MERGE_GAP = 40 // 无题注阻隔的紧邻排合并间距（同一图的多行子块）
+/**
+ * @description 题注边缘容差（约半行题注文字高度）：与「添加到聊天」区域合并共用同一份。
+ */
+export const CAPTION_MARGIN = 4 // 约半行题注文字的高度，用作边缘误差和分配歧义的容差。
+/**
+ * @description 无题注阻隔的紧邻排合并间距（同一图的多行子块）：与「添加到聊天」区域合并共用同一份。
+ */
+export const ROW_MERGE_GAP = 40
 const CROP_PAD_X = 4 // 裁剪区横向内容外扩
 const CROP_PAD_Y = 2 // 裁剪区纵向内容外扩
 const SUB_RE = /^\s*\([a-z0-9]{1,2}\)/i
@@ -38,7 +44,10 @@ export const ABSTRACT_SCORE_MIN = 0.6
  * @description 展示公式类检测置信度下限。
  */
 export const FORMULA_SCORE_MIN = SCORE_MIN
-const FORMULA_LINE_GAP = 18
+/**
+ * @description 展示公式行合并的最大垂直间隙（pt）：与「添加到聊天」区域合并共用同一份。
+ */
+export const FORMULA_LINE_GAP = 18
 
 /**
  * @description 展示公式候选区域（页面坐标，y 向下）。

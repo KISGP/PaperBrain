@@ -1,9 +1,8 @@
 import type { SyncConflict, SyncConflictValue, SyncMode } from '@shared/sync'
-import type { SyncRecord } from '../../merge/merge'
-import type { MergeConflict, ServerChange } from '../../merge/types'
-import type { RecordMergePlan, SyncSnapshot } from './types'
+import type { MergeConflict, ServerChange } from '../../../infra/merge/types'
+import type { RecordMergePlan, SyncRecord, SyncSnapshot } from './types'
+import { mergeServerChanges } from '../../../infra/merge/merge'
 import { isRecord } from '../../../infra/records'
-import { mergeServerChanges } from '../../merge/merge'
 import { hashText, stableStringify } from './codec'
 import { recordContentsEqual } from './records'
 

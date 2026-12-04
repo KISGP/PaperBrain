@@ -6,7 +6,7 @@ import {
   isCommercialTranslateEngine,
 } from '@shared/lib/translateEngines'
 import log from 'electron-log/main'
-import * as settingsRepo from '../settings/service'
+import * as settingsRepo from '../settings'
 import { commercialEngineTest } from './pipeline/engines'
 import { llmCall } from './pipeline/llm'
 import * as repos from './repos'

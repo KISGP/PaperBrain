@@ -1,7 +1,6 @@
 import type { SyncMode } from '@shared/sync'
-import type { SyncRecord } from '../../merge/merge'
 import type { SyncFileBackend } from '../types'
-import type { RemoteFileRef, RemoteManifest, RemoteManifestPointer, RemoteRecordRef, SyncBaseline, SyncProgressUpdate, TableShape } from './types'
+import type { RemoteFileRef, RemoteManifest, RemoteManifestPointer, RemoteRecordRef, SyncBaseline, SyncProgressUpdate, SyncRecord, TableShape } from './types'
 import log from 'electron-log/main'
 import { isRecord } from '../../../infra/records'
 import { errorMessage, hashBytes, hashText, stableStringify } from './codec'

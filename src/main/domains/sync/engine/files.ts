@@ -1,15 +1,14 @@
 import type { SyncConflict, SyncConflictValue, SyncMode } from '@shared/sync'
 import type { Core } from '../../../infra/core'
-import type { SyncRecord } from '../../merge/merge'
-import type { FileAsset, FileCheckpoint, FileChoice, FileSyncPlan, LocalFileState, RemoteFileRef, SyncProgressUpdate } from './types'
+import type { FileAsset, FileCheckpoint, FileChoice, FileSyncPlan, LocalFileState, RemoteFileRef, SyncProgressUpdate, SyncRecord } from './types'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, realpathSync, renameSync, statSync } from 'node:fs'
 import { open as openFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { createReadStream, mkdir, rename, rm, stat } from 'fs-extra'
-import { attachmentPath } from '../../../infra/paths'
+import { classifyThreeWay } from '../../../infra/merge/merge'
+import { attachmentPath, figureAssetRelPath, figureThumbName } from '../../../infra/paths'
 import { isRecord } from '../../../infra/records'
-import { classifyThreeWay } from '../../merge/merge'
 import { hashBytes, hashText, stableStringify } from './codec'
 import { recordId } from './records'
 
@@ -207,7 +206,7 @@ export function getFileAssets(core: Core, records: Map<string, SyncRecord>): Fil
     }
     for (const variant of ['image', 'thumbnail'] as const) {
       const name = variant === 'thumbnail'
-        ? `${fileName}.thumb.png`
+        ? figureThumbName(fileName)
         : fileName
       const key = figureAssetKey(record.id, variant)
       assets.push({
@@ -218,7 +217,7 @@ export function getFileAssets(core: Core, records: Map<string, SyncRecord>): Fil
         displayName: `${fileName}${variant === 'thumbnail'
           ? '（缩略图）'
           : ''}`,
-        path: attachmentPath(core, paperId, `.${kind}/${attachmentId}/${name}`),
+        path: attachmentPath(core, paperId, figureAssetRelPath(kind, attachmentId, name)),
         parentAttachmentId: attachmentId,
       })
     }

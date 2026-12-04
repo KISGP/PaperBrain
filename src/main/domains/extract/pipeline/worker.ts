@@ -18,6 +18,7 @@ import { isBrokenCodepoint } from '@shared/lib/pdfiumChars'
 // 逐页向主进程请求（needBoxes），由页面缓存或检测池供给。FormulaNet 会话按进程缓存。
 import { mkdirSync, readFileSync, writeFileSync } from 'fs-extra'
 import * as ort from 'onnxruntime-node'
+import { figureThumbName } from '../../../infra/paths'
 import { assemblePageBlocks, clusterVisualLines } from './blocks'
 import { isFormulasFont, isFormulaStartChar } from './formula'
 import {
@@ -729,7 +730,7 @@ async function runFigures(taskId: number, job: FiguresJob): Promise<void> {
               // 缩略图：宽 160 等比（列表缩略格用，避免全分辨率解码）
               const tw = Math.min(160, crop.cw)
               const th = Math.max(1, Math.round((crop.ch * tw) / crop.cw))
-              writeFileSync(join(dir, `${file}.thumb.png`), downscaleRgba(crop.rgba, crop.cw, crop.ch, tw, th))
+              writeFileSync(join(dir, figureThumbName(file)), downscaleRgba(crop.rgba, crop.cw, crop.ch, tw, th))
               figures++
               post({
                 taskId,

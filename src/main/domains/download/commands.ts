@@ -1,7 +1,7 @@
-// download 域命令：PDF 下载与取消；下载后的提取编排在 app/workflows。
+// download 域命令：PDF 下载与取消；下载编排（成功后补提取任务）在域内 workflows。
 import type { Cmd } from '../../app/backend'
-import { downloadPdf, downloadPdfFromUrl } from '../../app/workflows/downloadPdf'
 import { cancelDownload } from './service'
+import { downloadPdf, downloadPdfFromUrl } from './workflows'
 
 /**
  * @description download 域 IPC 命令表。

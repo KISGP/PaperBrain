@@ -10,7 +10,7 @@ import type {
   PageLayoutResult,
   RowRunner,
 } from './service'
-import { basename, isAbsolute, join, relative } from 'node:path'
+import { basename, join } from 'node:path'
 import log from 'electron-log/main'
 // 图表提取业务层：任务行化——入库/手动提取插 extract_tasks 行（auto=0、手动/摘要=50），
 // 引擎认领执行；本层负责构造裁剪目录、提交结果与广播 figures-* 事件、
@@ -18,8 +18,8 @@ import log from 'electron-log/main'
 import { existsSync, lstatSync, readdirSync, renameSync, rmSync, statSync } from 'fs-extra'
 import { isUnsafePathPart } from '../../infra/core'
 import { isStorageFrozen } from '../../infra/freeze'
-import { attachmentPath, resolveFolder } from '../../infra/paths'
-import * as settingsRepo from '../settings/service'
+import { attachmentPath, figureAssetRelPath, figureKindDirName, figureThumbName, resolveFolder } from '../../infra/paths'
+import * as settingsRepo from '../settings'
 import { formulaAtTargetFromOutputs, reusesStoredFormulas } from './formulas'
 import { formulaModelFiles, installedModel, layoutModelFile, requireModels } from './modelAssets'
 import * as tasksRepo from './repos/extractTasks'
@@ -95,7 +95,7 @@ function formulaJob(core: Core, row: ExtractTaskRow, directory: string): Record<
  * @description 正式裁剪目录（供 pbimg/图库读取，任务完成后才完整）。
  */
 function figureFinalDir(itemDir: string, kind: 'figure' | 'table', attachmentId: string): string {
-  return join(itemDir, `.${kind}`, attachmentId)
+  return join(itemDir, figureKindDirName(kind), attachmentId)
 }
 
 /**
@@ -218,7 +218,7 @@ function commitFigureResults(core: Core, row: ExtractTaskRow, run: FigureRun): v
       throw new Error(`图表文件名无效：${file}`)
     const tmp = figureTmpDir(itemDir, kind, row)
     if (!statSync(join(tmp, file), { throwIfNoEntry: false })?.isFile()
-      || !statSync(join(tmp, `${file}.thumb.png`), { throwIfNoEntry: false })?.isFile()) {
+      || !statSync(join(tmp, figureThumbName(file)), { throwIfNoEntry: false })?.isFile()) {
       throw new Error(`图表临时文件不完整：${file}`)
     }
   }
@@ -896,8 +896,8 @@ export function cancelForFile(deps: FigureDeps, paperId: string, fileName: strin
 export function removeSourceDir(core: Core, paperId: string, attachmentId: string): void {
   const itemDir = resolveFolder(core, paperId)
   // 清正式目录与该附件的全部临时目录（.tmp-<rowId> 残留）
-  for (const sub of ['.figure', '.table'] as const) {
-    const base = join(itemDir, sub)
+  for (const kind of FIGURE_KINDS) {
+    const base = join(itemDir, figureKindDirName(kind))
     let names: string[] = []
     try {
       names = readdirSync(base)
@@ -955,19 +955,9 @@ export function resolveFigureFilePath(
   if (!att || att.item_id !== paperId)
     throw new Error('附件不存在')
   const name = thumb
-    ? `${file}.thumb.png`
+    ? figureThumbName(file)
     : file
-  const p = join(
-    resolveFolder(core, paperId),
-    kind === 'table'
-      ? '.table'
-      : '.figure',
-    attachmentId,
-    name,
-  )
-  const rel = relative(core.dataDir, p)
-  if (rel.startsWith('..') || isAbsolute(rel))
-    throw new Error('越界路径')
+  const p = attachmentPath(core, paperId, figureAssetRelPath(kind, attachmentId, name))
   if (!existsSync(p))
     throw new Error('文件不存在')
   return p

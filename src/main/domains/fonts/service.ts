@@ -7,7 +7,7 @@ import fontkit from 'fontkit'
 // family 真名解析用 fontkit（name 表 familyName，zh 语义近似 ttf-parser 的 zh-CN 优先）。
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync } from 'fs-extra'
 import { isUnsafePathPart } from '../../infra/core'
-import * as settingsRepo from '../settings/service'
+import * as settingsRepo from '../settings'
 
 const fontLog = log.scope('fonts')
 

@@ -45,20 +45,6 @@ export function classifyThreeWay<T>(
 }
 
 /**
- * @description 同步合并使用的单条文库记录。
- */
-export interface SyncRecord {
-  /** 由表名和主键计算的稳定标识。 */
-  id: string
-  /** 文库表名。 */
-  table: string
-  /** 复合主键的各列值。 */
-  primaryKey: unknown[]
-  /** 记录内容；null 表示记录已删除。 */
-  row: Record<string, unknown> | null
-}
-
-/**
  * @description 三方合并文库变更，输出两侧可应用的字段补丁与原始冲突。
  * @param changes 每条记录的共同基准、本地状态和远端状态。
  * @returns 可自动应用的本地与远端变更，以及等待调用方裁决的冲突。

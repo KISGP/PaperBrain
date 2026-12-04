@@ -50,7 +50,7 @@ import { attachmentPath, resolveFolder } from '../../infra/paths'
 import { appFetch } from '../../infra/proxy'
 import * as attachments from '../attachments'
 import * as papers from '../papers'
-import * as settingsRepo from '../settings/service'
+import * as settingsRepo from '../settings'
 
 const latexLog = log.scope('latex')
 const SOURCE_EXTENSIONS = new Set([

@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { existsSync, lstatSync } from 'fs-extra'
 import { importZoteroEntries } from '../../app/workflows/zoteroImport'
-import * as settingsRepo from '../settings/service'
+import * as settingsRepo from '../settings'
 import { scanZoteroDirectory } from './migration'
 import { commands as translatorCommands } from './translatorServer/commands'
 

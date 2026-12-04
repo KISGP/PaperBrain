@@ -2,7 +2,7 @@
 import type { Cmd } from '../../app/backend'
 import type { Json } from '../../infra/db/client'
 import log from 'electron-log/main'
-import * as settingsRepo from '../settings/service'
+import * as settingsRepo from '../settings'
 
 import { translate } from '../translate'
 import { resolveRssFilter } from './filter'

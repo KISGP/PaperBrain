@@ -22,6 +22,35 @@ export function resolveFolder(core: Core, id: string): string {
 }
 
 /**
+ * @description 图表提取产物的种类目录名（附件目录内的隐藏目录约定）。
+ * @param kind 图表种类。
+ * @returns `.figure` 或 `.table`。
+ */
+export function figureKindDirName(kind: 'figure' | 'table'): string {
+  return `.${kind}`
+}
+
+/**
+ * @description 图表资产相对路径 = `.${kind}/<attachmentId>/<file>`：提取落盘、pbimg 读取与同步引擎共用同一布局。
+ * @param kind 图表种类。
+ * @param attachmentId 来源附件 id。
+ * @param file 资产文件名（可含缩略图后缀）。
+ * @returns 附件目录内的相对路径（正斜杠分隔，经 attachmentPath 消费）。
+ */
+export function figureAssetRelPath(kind: 'figure' | 'table', attachmentId: string, file: string): string {
+  return `${figureKindDirName(kind)}/${attachmentId}/${file}`
+}
+
+/**
+ * @description 图表资产的缩略图文件名。
+ * @param file 原资产文件名。
+ * @returns 追加 .thumb.png 后缀的文件名。
+ */
+export function figureThumbName(file: string): string {
+  return `${file}.thumb.png`
+}
+
+/**
  * @description 条目附件文件路径：相对路径守卫 + 存储根越界校验。
  * @param core 存储根与连接。
  * @param id 条目 id。

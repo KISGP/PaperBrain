@@ -13,9 +13,9 @@ import {
   mkdirSync,
   rmSync,
 } from 'fs-extra'
+import { mergeServerChanges } from '../../infra/merge/merge'
 import { attachmentPath, resolveFolder } from '../../infra/paths'
 import * as attachments from '../attachments'
-import { mergeServerChanges } from '../merge/merge'
 import * as papers from '../papers'
 import { scanZoteroInWorker } from './scanClient'
 import { cleanText } from './scanCore'

@@ -1,8 +1,8 @@
-import type { AttachmentSink, PaperLocator } from '../../domains/download'
 import type { Emitter } from '../../infra/core'
 import type { Json } from '../../infra/db/client'
-// PDF 下载编排：下载成功后补齐附件提取任务（跨域钩子由装配层注入）。
-import * as download from '../../domains/download'
+import type { AttachmentSink, PaperLocator } from './types'
+// 下载编排：下载成功后补齐该论文的提取任务；提取钩子由装配层注入，本域不引用 extract 实现。
+import * as service from './service'
 
 /**
  * @description 下载完成后需要触发的提取钩子。
@@ -38,7 +38,7 @@ function isDownloaded(result: Json): boolean {
  * @remarks 仅在下载成功时触发提取补行；已有在途任务或取消不触发。
  */
 export async function downloadPdf(deps: DownloadWorkflowDeps, id: string): Promise<Json> {
-  const result = await download.downloadPdf(deps, id)
+  const result = await service.downloadPdf(deps, id)
   if (isDownloaded(result))
     deps.extract.onAttachmentsChanged(id)
   return result
@@ -57,7 +57,7 @@ export async function downloadPdfFromUrl(
   id: string,
   url: string,
 ): Promise<Json> {
-  const result = await download.downloadPdfFromUrl(deps, id, url)
+  const result = await service.downloadPdfFromUrl(deps, id, url)
   if (isDownloaded(result))
     deps.extract.onAttachmentsChanged(id)
   return result

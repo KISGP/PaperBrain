@@ -1,6 +1,5 @@
 import type { Core } from '../../../infra/core'
-import type { SyncRecord } from '../../merge/merge'
-import type { SqliteValue, TableShape } from './types'
+import type { SqliteValue, SyncRecord, TableShape } from './types'
 import { getTableConfig } from 'drizzle-orm/sqlite-core'
 import { serverTables } from '../../../infra/db/drizzle'
 import { bumpPapersVersion } from '../../../infra/papersVersion'

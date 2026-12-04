@@ -14,7 +14,7 @@ import { app } from 'electron'
 import log from 'electron-log/main'
 import { isStorageFrozen } from '../../infra/freeze'
 import { appFetch } from '../../infra/proxy'
-import { getSettings, saveSettings } from '../settings/service'
+import { getSettings, saveSettings } from '../settings'
 
 const modelLog = log.scope('extract-models')
 

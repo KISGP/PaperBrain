@@ -1,21 +1,9 @@
 import type { LayoutBox } from '@shared/lib/layoutModel'
 import type { AttachRegion, FormulaRegionRect } from '@shared/types'
 // 检测框 → 「添加到聊天」候选区域：同族框合并成完整区域（复合图/多行公式被 V3 逐块检出，
-// 单框只是局部）。合并启发式对齐提取管线：图/表族垂直间隙 40pt、公式族 18pt，且 x 有重叠才并；表题注会切断表族合并。
+// 单框只是局部）。合并启发式与提取管线共用同一份间距常量：图/表族垂直间隙、公式族间隙，且 x 有重叠才并；表题注会切断表族合并。
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
-
-/**
- * @description 图表族合并的最大垂直间隙（pt，对齐提取管线 ROW_MERGE_GAP）。
- */
-const FIGURE_GAP = 40
-/**
- * @description 公式行合并的最大垂直间隙（pt，对齐提取管线 FORMULA_LINE_GAP）。
- */
-const FORMULA_GAP = 18
-/**
- * @description 表题注阻隔判定的纵向容差（pt）。
- */
-const CAPTION_MARGIN = 4
+import { CAPTION_MARGIN, FORMULA_LINE_GAP, ROW_MERGE_GAP } from './pipeline/grouping'
 
 /**
  * @description 候选框族：figure=image/chart、table=table、formula=displayFormula（行内公式太碎不做）。
@@ -112,8 +100,8 @@ export function mergeAttachRegions(boxes: LayoutBox[], page: number): AttachRegi
         ? boxes.filter(box => box.cls === LAYOUT_CLS.figureTitle || box.cls === LAYOUT_CLS.visionFootnote)
         : []
     const rects = mergeFamily(boxesOf, family === 'formula'
-      ? FORMULA_GAP
-      : FIGURE_GAP, blockers)
+      ? FORMULA_LINE_GAP
+      : ROW_MERGE_GAP, blockers)
     rects.forEach((rect, i) => {
       out.push({ kind: family, rect, label: `${KIND_NAME[family]} ${i + 1} · 第 ${page} 页` })
     })

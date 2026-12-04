@@ -6,7 +6,7 @@ import type { SearchPage } from './types'
 import { filtersKey, hasActiveFilters } from '@shared/search/filters'
 import { sourceConsumesFilters } from '@shared/search/net/capabilities'
 import { SEARCH_API_KEY_SETTINGS } from '@shared/search/net/keys'
-import * as settingsRepo from '../../settings/service'
+import * as settingsRepo from '../../settings'
 import { findSource } from './registry'
 import * as searchRepos from './repos'
 

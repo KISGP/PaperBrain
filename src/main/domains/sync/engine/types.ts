@@ -1,5 +1,18 @@
 import type { SyncConflict, SyncProgress, SyncRunResult } from '@shared/sync'
-import type { SyncRecord } from '../../merge/merge'
+
+/**
+ * @description 同步合并使用的单条文库记录。
+ */
+export interface SyncRecord {
+  /** 由表名和主键计算的稳定标识。 */
+  id: string
+  /** 文库表名。 */
+  table: string
+  /** 复合主键的各列值。 */
+  primaryKey: unknown[]
+  /** 记录内容；null 表示记录已删除。 */
+  row: Record<string, unknown> | null
+}
 
 /**
  * @description 一条远端记录的内容地址；deleted 表示该主键已删除。

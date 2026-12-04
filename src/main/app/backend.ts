@@ -2,12 +2,12 @@ import type { PaperDetail, TranslateDetectResult } from '@shared/types'
 import type { CanvasSource, ChatDataSources, FigureImageSource, FormulaSource } from '../domains/agent/types'
 import type { AttachmentDeps } from '../domains/attachments'
 import type { CanvasService } from '../domains/canvas/service'
+import type { DownloadWorkflowDeps } from '../domains/download'
 import type { AttachmentFiles } from '../domains/extract/attachmentFiles'
 import type { ExtractResult, PageLayoutResult } from '../domains/extract/service'
 import type { Core, Emitter } from '../infra/core'
 import type { DbHandle } from '../infra/db/client'
 import type { EditorTabs } from '../infra/editorTabs'
-import type { DownloadWorkflowDeps } from './workflows/downloadPdf'
 import { performance } from 'node:perf_hooks'
 import {
   normalizeOnnxGpuDeviceId,
