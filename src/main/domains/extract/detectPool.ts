@@ -2,20 +2,16 @@ import type { OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
 import type { LayoutBox } from '@shared/lib/layoutModel'
 import type { UtilityProcess } from 'electron'
 import type { DbHandle } from '../../infra/db/client'
-import { join } from 'node:path'
-import {
-  normalizeOnnxGpuDeviceId,
-
-} from '@shared/lib/inferenceDevice'
+import type { PoolSlot } from './slotPool'
 import { LAYOUT_MODEL } from '@shared/lib/layoutModel'
 // 版面检测池：页级请求的内存调度器——同页 in-flight 合并 + 优先级队列（业务任务优先级
 // 传导，交互任务不排在批量自动检测后面）+ 失败重试 1 次 + 独立 UtilityProcess 槽位池
 // （懒 fork、全部空闲 10 分钟 kill）。检测结果按附件写入页面缓存（无附件关联的请求只
 // 回框不写缓存），业务任务经 request() 等待单页检测框。
-import { utilityProcess } from 'electron'
 import log from 'electron-log/main'
 import { missingModelsError } from './modelAssets'
 import * as layoutCache from './repos/layoutCache'
+import { SLOT_IDLE_DESTROY_MS, SlotPoolBase } from './slotPool'
 
 const poolLog = log.scope('detect-pool')
 
@@ -31,7 +27,6 @@ const PAGE_MAX_ATTEMPTS = 2
  * @description 并发上限（设置页 1–4）。
  */
 const MAX_CONCURRENCY = 4
-const IDLE_DESTROY_MS = 10 * 60_000
 
 /**
  * @description 合并页请求中可独立取消的等待者。
@@ -63,16 +58,6 @@ interface PageRequest {
 }
 
 /**
- * @description 检测池槽位：proc=null 待 fork；req 非空即占用。
- */
-interface Slot {
-  proc: UtilityProcess | null
-  req: PageRequest | null
-  inferenceDevice: OnnxInferenceDevice | null
-  gpuDeviceId: number | null
-}
-
-/**
  * @description 检测池依赖。
  */
 export interface DetectPoolDeps {
@@ -80,23 +65,24 @@ export interface DetectPoolDeps {
   localHandle: DbHandle
 }
 
-export class DetectPool {
+export class DetectPool extends SlotPoolBase<PageRequest> {
   private localHandle: DbHandle
   private queue: PageRequest[] = []
   /** key → 排队或运行中的请求（in-flight 合并） */
   private pending = new Map<string, PageRequest>()
-  private slots: Slot[] = []
-  private maxConcurrency = 2
-  private inferenceDevice: OnnxInferenceDevice = 'cpu'
-  private gpuDeviceId = 0
   private seq = 0
-  private idleTimer: NodeJS.Timeout | null = null
   private disposed = false
   private dispatching = false
   private wantDispatch = false
 
+  protected override readonly workerEntryName = 'detectWorker.js'
+  protected override readonly serviceName = 'detect-worker'
+
   constructor(deps: DetectPoolDeps) {
+    super()
     this.localHandle = deps.localHandle
+    // 检测池默认并发 2（设置页调 1–4 后经 setConcurrency 覆盖）
+    this.maxConcurrency = 2
   }
 
   /**
@@ -195,7 +181,7 @@ export class DetectPool {
     const queued = this.queue.indexOf(req)
     if (queued >= 0)
       this.queue.splice(queued, 1)
-    const slot = this.slots.find(slot => slot.req === req)
+    const slot = this.slots.find(slot => slot.occupant === req)
     if (slot)
       this.destroySlot(slot)
     this.scheduleIdleSweep()
@@ -206,15 +192,7 @@ export class DetectPool {
    * @description 并发上限（1–4）：调大后立即派发，调小时在跑请求不动，超限空闲槽随后被裁。
    */
   setConcurrency(n: number): void {
-    const v = Math.min(MAX_CONCURRENCY, Math.max(1, Math.round(n) || 1))
-    this.maxConcurrency = v
-    for (let i = this.slots.length - 1; i >= 0 && this.slots.length > v; i--) {
-      const s = this.slots[i]
-      if (!s.req) {
-        this.destroySlot(s)
-        this.slots.splice(i, 1)
-      }
-    }
+    this.shrinkTo(Math.min(MAX_CONCURRENCY, Math.max(1, Math.round(n) || 1)))
     this.dispatch()
   }
 
@@ -224,20 +202,7 @@ export class DetectPool {
    * @param gpuDeviceId 当前 GPU 适配器编号。
    */
   setInferenceDevice(device: OnnxInferenceDevice, gpuDeviceId = this.gpuDeviceId): void {
-    const normalizedGpuDeviceId = normalizeOnnxGpuDeviceId(gpuDeviceId)
-    if (device === this.inferenceDevice && normalizedGpuDeviceId === this.gpuDeviceId)
-      return
-    this.inferenceDevice = device
-    this.gpuDeviceId = normalizedGpuDeviceId
-    for (const slot of this.slots) {
-      if (
-        !slot.req
-        && slot.proc
-        && (slot.inferenceDevice !== device || slot.gpuDeviceId !== normalizedGpuDeviceId)
-      ) {
-        this.destroySlot(slot)
-      }
-    }
+    this.setDevice(device, gpuDeviceId)
   }
 
   /**
@@ -254,7 +219,7 @@ export class DetectPool {
     try {
       let guard = 0
       while (guard++ < 64) {
-        const busy = this.slots.filter(s => s.req).length
+        const busy = this.slots.filter(s => s.occupant).length
         if (busy >= this.maxConcurrency)
           break
         const next = this.takeNext()
@@ -298,11 +263,11 @@ export class DetectPool {
       return
     }
     req.attempts++
-    slot.req = req
+    slot.occupant = req
     req.timer = setTimeout(() => {
       poolLog.error(`page detect timeout ${req.pdfPath}#${req.page}（attempt ${req.attempts}）`)
       // 推理挂死的进程不可复用：先销毁槽位，重试由新进程承接
-      const stuck = this.slots.find(slotItem => slotItem.req === req)
+      const stuck = this.slots.find(slotItem => slotItem.occupant === req)
       if (stuck)
         this.destroySlot(stuck)
       this.finish(req, null, `页面检测超时（${PAGE_TIMEOUT_MS / 1000}s）`)
@@ -339,16 +304,9 @@ export class DetectPool {
       clearTimeout(req.timer)
       req.timer = null
     }
-    const slot = this.slots.find(s => s.req === req)
-    if (slot) {
-      slot.req = null
-      if (
-        slot.inferenceDevice !== this.inferenceDevice
-        || slot.gpuDeviceId !== this.gpuDeviceId
-      ) {
-        this.destroySlot(slot)
-      }
-    }
+    const slot = this.slots.find(s => s.occupant === req)
+    if (slot)
+      this.releaseSlot(slot)
     if (!boxes && req.attempts < PAGE_MAX_ATTEMPTS) {
       poolLog.warn(`页面检测失败将重试 ${req.pdfPath}#${req.page}: ${error}`)
       this.queue.push(req)
@@ -385,114 +343,42 @@ export class DetectPool {
     this.dispatch()
   }
 
-  /**
-   * @description 取空闲槽；占用数达上限则拒绝，未达上限且无空闲则新建。
-   */
-  private acquireSlot(): Slot | null {
-    const busy = this.slots.filter(s => s.req).length
-    if (busy >= this.maxConcurrency)
-      return null
-    const free = this.slots.find(s => !s.req)
-    if (free)
-      return free
-    const s: Slot = {
-      proc: null,
-      req: null,
-      inferenceDevice: null,
-      gpuDeviceId: null,
-    }
-    this.slots.push(s)
-    return s
+  /** @description 空闲回收完成日志（GPU 即时释放显存 / CPU 保活到期）。 */
+  protected override onIdleSwept(): void {
+    poolLog.info(
+      this.inferenceDevice === 'gpu'
+        ? 'GPU 池空闲，关闭检测工作进程并释放显存'
+        : `空闲 ${SLOT_IDLE_DESTROY_MS / 60000} 分钟，关闭检测工作进程`,
+    )
   }
 
   /**
-   * @description 槽位绑定的工作进程（懒 fork）：result/error 按 reqId 定位请求结算。
+   * @description 槽位消息路由：result/error 按 reqId 定位请求结算，warning 只记日志。
    */
-  private ensureProcess(slot: Slot): UtilityProcess {
-    if (
-      slot.proc
-      && slot.inferenceDevice === this.inferenceDevice
-      && slot.gpuDeviceId === this.gpuDeviceId
-    ) {
-      return slot.proc
-    }
-    if (slot.proc) {
-      const stale = slot.proc
-      slot.proc = null
-      slot.inferenceDevice = null
-      slot.gpuDeviceId = null
-      stale.kill()
-    }
-    const child = utilityProcess.fork(join(__dirname, 'detectWorker.js'), [], {
-      serviceName: 'detect-worker',
-    })
-    slot.proc = child
-    slot.inferenceDevice = this.inferenceDevice
-    slot.gpuDeviceId = this.gpuDeviceId
-    child.on('message', (msg: Record<string, unknown>) => {
-      const req = slot.req
-      if (slot.proc !== child || !req || req.seq !== Number(msg.reqId))
-        return
-      if (msg.type === 'warning') {
-        poolLog.warn(`GPU 推理初始化失败 ${req.pdfPath}#${req.page}，回退 CPU: ${String(msg.message ?? '')}`)
-      }
-      else if (msg.type === 'result') {
-        this.finish(req, (msg.boxes ?? []) as LayoutBox[])
-      }
-      else if (msg.type === 'error') {
-        this.finish(req, null, String(msg.message ?? '页面检测失败'))
-      }
-    })
-    child.on('exit', () => {
-      if (slot.proc !== child)
-        return
-      const req = slot.req
-      slot.proc = null
-      slot.inferenceDevice = null
-      slot.gpuDeviceId = null
-      if (req)
-        this.finish(req, null, '检测工作进程异常退出')
-    })
-    return child
-  }
-
-  /**
-   * @description 销毁槽位的工作进程并解除占用。
-   */
-  private destroySlot(slot: Slot): void {
-    slot.req = null
-    const proc = slot.proc
-    slot.proc = null
-    slot.inferenceDevice = null
-    slot.gpuDeviceId = null
-    proc?.kill()
-  }
-
-  /**
-   * @description 空闲回收：GPU 池空闲后立即 kill 工作进程释放显存，CPU 池空闲 IDLE_DESTROY_MS 后回收。
-   */
-  private scheduleIdleSweep(): void {
-    if (this.idleTimer) {
-      clearTimeout(this.idleTimer)
-      this.idleTimer = null
-    }
-    if (!this.slots.length || this.slots.some(s => s.req))
+  protected override onSlotMessage(slot: PoolSlot<PageRequest>, child: UtilityProcess, msg: Record<string, unknown>): void {
+    if (slot.proc !== child)
       return
-    const idleDelay = this.inferenceDevice === 'gpu'
-      ? 0
-      : IDLE_DESTROY_MS
-    this.idleTimer = setTimeout(() => {
-      this.idleTimer = null
-      if (this.slots.some(s => s.req))
-        return
-      for (const s of this.slots) this.destroySlot(s)
-      this.slots = []
-      poolLog.info(
-        this.inferenceDevice === 'gpu'
-          ? 'GPU 池空闲，关闭检测工作进程并释放显存'
-          : `空闲 ${IDLE_DESTROY_MS / 60000} 分钟，关闭检测工作进程`,
-      )
-    }, idleDelay)
+    const req = slot.occupant
+    if (!req || req.seq !== Number(msg.reqId))
+      return
+    if (msg.type === 'warning') {
+      poolLog.warn(`GPU 推理初始化失败 ${req.pdfPath}#${req.page}，回退 CPU: ${String(msg.message ?? '')}`)
+    }
+    else if (msg.type === 'result') {
+      this.finish(req, (msg.boxes ?? []) as LayoutBox[])
+    }
+    else if (msg.type === 'error') {
+      this.finish(req, null, String(msg.message ?? '页面检测失败'))
+    }
+  }
+
+  /**
+   * @description 槽位进程意外退出：运行中的请求按失败结算（finish 内释放槽位并补派发）。
+   */
+  protected override onSlotExit(slot: PoolSlot<PageRequest>): void {
+    const req = slot.occupant
+    if (req)
+      this.finish(req, null, '检测工作进程异常退出')
   }
 
   /**
@@ -500,10 +386,7 @@ export class DetectPool {
    */
   dispose(): void {
     this.disposed = true
-    if (this.idleTimer) {
-      clearTimeout(this.idleTimer)
-      this.idleTimer = null
-    }
+    this.stopIdleSweep()
     for (const req of this.pending.values()) {
       if (req.timer)
         clearTimeout(req.timer)
@@ -515,7 +398,6 @@ export class DetectPool {
     }
     this.pending.clear()
     this.queue = []
-    for (const s of this.slots) this.destroySlot(s)
-    this.slots = []
+    this.destroyAllSlots()
   }
 }

@@ -6,22 +6,18 @@ import type { Core } from '../../infra/core'
 import type { DbHandle } from '../../infra/db/client'
 import type { ExtractTaskRow } from '../../infra/db/drizzle'
 import type { ExtractModelPaths } from './modelAssets'
-import { join } from 'node:path'
-import {
-  normalizeOnnxGpuDeviceId,
-
-} from '@shared/lib/inferenceDevice'
+import type { PoolSlot } from './slotPool'
 import { clampRange, EXTRACT_CONCURRENCY } from '@shared/lib/settingsMeta'
 // 统一提取引擎：任务表（extract_tasks）即队列——业务侧插行 + notify() 即时派发，
 // 引擎认领-结算，无任何轮询定时器。槽位 = UtilityProcess 工作进程（懒 fork、全部空闲
 // 持续 10 分钟即 kill、取消 = kill）；槽满且有更高或同级等待任务时抢占最近开始的
 // 运行中任务（victim 回 pending 重跑，不丢任务）。执行体见 extract/worker.ts
 // （pdfium wasm + onnxruntime-node）；figures 落库/事件结算由注入的 runner 回调完成。
-import { utilityProcess } from 'electron'
 import log from 'electron-log/main'
 import { installedModels } from './modelAssets'
 import * as tasksRepo from './repos/extractTasks'
 import * as layoutCache from './repos/layoutCache'
+import { SLOT_IDLE_DESTROY_MS, SlotPoolBase } from './slotPool'
 
 const engLog = log.scope('extractor')
 
@@ -29,7 +25,6 @@ const FIGURES_TIMEOUT_MS = 600_000
 const FORMULAS_TIMEOUT_MS = 1_800_000
 const PAGE_LAYOUT_TIMEOUT_MS = 20_000
 const TRANSLATE_DETECT_TIMEOUT_MS = 180_000
-const IDLE_DESTROY_MS = 10 * 60_000
 
 /**
  * @description 按任务种类登记回值形态、派发超时与所需模型。
@@ -135,7 +130,7 @@ interface Running {
   onStart: (() => void) | null
   /** runner 侧每行暂存（如 figures 计数），引擎不解释 */
   mem: Record<string, number>
-  entry: Slot | null
+  entry: PoolSlot<Running> | null
   startedAt: number
   /** 启动时全局最大 seq：只有 seq 大于它的等待任务（启动后才插入）才可同级抢占本任务 */
   startedSeq: number
@@ -149,16 +144,6 @@ interface Running {
   timer: NodeJS.Timeout | null
   pageAbort: AbortController
   settled: boolean
-}
-
-/**
- * @description 进程池槽位：proc=null 表示待 fork；pending 非空即占用。
- */
-interface Slot {
-  proc: UtilityProcess | null
-  pending: Running | null
-  inferenceDevice: OnnxInferenceDevice | null
-  gpuDeviceId: number | null
 }
 
 /**
@@ -191,24 +176,19 @@ function errorValue(p: Running, message: string): ExtractResult | PageLayoutResu
   return { type: 'error', message }
 }
 
-export class ExtractorService {
+export class ExtractorService extends SlotPoolBase<Running> {
   /** 主库句柄（孤儿清扫的论文/附件存在性校验） */
   private handle: DbHandle
   /** 本机库句柄（任务队列与版面缓存） */
   private localHandle: DbHandle
   private core: Core
   private runner: RowRunner
-  private slots: Slot[] = []
   private running = new Map<number, Running>()
-  private maxConcurrency = 1
-  private inferenceDevice: OnnxInferenceDevice = 'cpu'
-  private gpuDeviceId = 0
   private seq = 0
   private stats: ExtractStats = { count: 0, wastedMs: 0 }
   private onStats: ((s: ExtractStats) => void) | null
   /** 排队行被取消时兑现业务 waiter；waiter 表由装配层持有 */
   private onTaskCancelled: ((rowId: string) => void) | null
-  private idleTimer: NodeJS.Timeout | null = null
   private dispatchEnabled = false
   private dispatching = false
   /** 派发重入期间合并的补派发请求（microtask 续跑） */
@@ -229,6 +209,7 @@ export class ExtractorService {
     onStats?: (s: ExtractStats) => void,
     onTaskCancelled?: (rowId: string) => void,
   ) {
+    super()
     this.core = core
     this.handle = core.handle
     this.localHandle = core.localHandle
@@ -267,15 +248,7 @@ export class ExtractorService {
    * @description 调整并行进程数上限（1–4）；派发启用后按新上限认领任务。
    */
   setConcurrency(n: number): void {
-    const v = clampRange(n, EXTRACT_CONCURRENCY)
-    this.maxConcurrency = v
-    for (let i = this.slots.length - 1; i >= 0 && this.slots.length > v; i--) {
-      const s = this.slots[i]
-      if (!s.pending) {
-        this.destroySlot(s)
-        this.slots.splice(i, 1)
-      }
-    }
+    this.shrinkTo(clampRange(n, EXTRACT_CONCURRENCY))
     this.dispatch()
   }
 
@@ -285,20 +258,7 @@ export class ExtractorService {
    * @param gpuDeviceId 当前 GPU 适配器编号。
    */
   setInferenceDevice(device: OnnxInferenceDevice, gpuDeviceId = this.gpuDeviceId): void {
-    const normalizedGpuDeviceId = normalizeOnnxGpuDeviceId(gpuDeviceId)
-    if (device === this.inferenceDevice && normalizedGpuDeviceId === this.gpuDeviceId)
-      return
-    this.inferenceDevice = device
-    this.gpuDeviceId = normalizedGpuDeviceId
-    for (const slot of this.slots) {
-      if (
-        !slot.pending
-        && slot.proc
-        && (slot.inferenceDevice !== device || slot.gpuDeviceId !== normalizedGpuDeviceId)
-      ) {
-        this.destroySlot(slot)
-      }
-    }
+    this.setDevice(device, gpuDeviceId)
   }
 
   /**
@@ -432,7 +392,7 @@ export class ExtractorService {
       let guard = 0
       while (guard++ < 64) {
         // 占用数为准（而非存在空闲槽）：缩容后超出上限的闲置槽不得再接新任务
-        const busy = this.slots.filter(s => s.pending).length
+        const busy = this.slots.filter(s => s.occupant).length
         if (busy < this.maxConcurrency) {
           const claimed = tasksRepo.claimNext(this.localHandle, kinds)
           if (!claimed)
@@ -562,7 +522,7 @@ export class ExtractorService {
       this.running.delete(p.taskId)
     p.pageAbort.abort()
     if (p.entry)
-      p.entry.pending = null
+      p.entry.occupant = null
     p.taskId = 0
     p.entry = null
     p.startedAt = 0
@@ -611,7 +571,7 @@ export class ExtractorService {
       pageAbort: new AbortController(),
       settled: false,
     }
-    slot.pending = p
+    slot.occupant = p
     this.running.set(p.taskId, p)
     try {
       p.onStart?.()
@@ -660,173 +620,142 @@ export class ExtractorService {
     }, p.timeoutMs)
   }
 
-  /**
-   * @description 取空闲槽；占用数达上限则拒绝（缩容后超出上限的闲置槽不参与），未达上限且无空闲则新建槽位（进程由 ensureProcess 懒 fork）。
-   */
-  private acquireSlot(): Slot | null {
-    const busy = this.slots.filter(s => s.pending).length
-    if (busy >= this.maxConcurrency)
-      return null
-    const free = this.slots.find(s => !s.pending)
-    if (free)
-      return free
-    const s: Slot = {
-      proc: null,
-      pending: null,
-      inferenceDevice: null,
-      gpuDeviceId: null,
-    }
-    this.slots.push(s)
-    return s
+  protected override readonly workerEntryName = 'extractWorker.js'
+  protected override readonly serviceName = 'extract-worker'
+
+  /** @description 空闲回收完成日志（GPU 即时释放显存 / CPU 保活到期）。 */
+  protected override onIdleSwept(): void {
+    engLog.info(
+      this.inferenceDevice === 'gpu'
+        ? 'GPU 池空闲，关闭提取工作进程并释放显存'
+        : `空闲 ${SLOT_IDLE_DESTROY_MS / 60000} 分钟，关闭提取工作进程`,
+    )
   }
 
   /**
-   * @description 槽位绑定的工作进程（懒 fork）：回报消息按 taskId 路由结算，异常退出结算当前任务。
-   * @remarks 进程内 pdfium 实例与模型会话按进程缓存，槽位复用即复用。
+   * @description 槽位消息路由：回报按 taskId 定位运行任务并结算（warning 仅记日志；
+   *   needBoxes 经页框供给异步回投；进程内 pdfium 实例与模型会话按进程缓存，槽位复用即复用）。
    */
-  private ensureProcess(slot: Slot): UtilityProcess {
-    if (
-      slot.proc
-      && slot.inferenceDevice === this.inferenceDevice
-      && slot.gpuDeviceId === this.gpuDeviceId
-    ) {
-      return slot.proc
+  protected override onSlotMessage(slot: PoolSlot<Running>, child: UtilityProcess, msg: Msg): void {
+    void slot
+    const p = this.running.get(Number(msg.taskId))
+    if (!p)
+      return
+    if (msg.type === 'warning') {
+      engLog.warn(`GPU 推理初始化失败 ${p.label}，回退 CPU: ${String(msg.message ?? '')}`)
+      return
     }
-    if (slot.proc) {
-      const stale = slot.proc
-      slot.proc = null
-      slot.inferenceDevice = null
-      slot.gpuDeviceId = null
-      stale.kill()
-    }
-    const child = utilityProcess.fork(join(__dirname, 'extractWorker.js'), [], {
-      serviceName: 'extract-worker',
-    })
-    slot.proc = child
-    slot.inferenceDevice = this.inferenceDevice
-    slot.gpuDeviceId = this.gpuDeviceId
-    child.on('message', (msg: Msg) => {
-      const p = this.running.get(Number(msg.taskId))
-      if (!p)
-        return
-      if (msg.type === 'warning') {
-        engLog.warn(`GPU 推理初始化失败 ${p.label}，回退 CPU: ${String(msg.message ?? '')}`)
-        return
-      }
-      if (msg.type === 'needBoxes') {
-        const signal = p.pageAbort.signal
-        const page = Number(msg.page)
-        // 页框等待绑定到本次派发。抢占回队后，迟到的回框不能投给再次认领的任务。
-        void Promise.resolve()
-          .then(() => {
-            signal.throwIfAborted()
-            return this.runner.boxFor(p.row, page, p.models, signal)
-          })
-          .then((boxes) => {
-            if (!signal.aborted) {
-              child.postMessage({
-                type: 'boxes',
-                taskId: p.taskId,
-                page,
-                boxes,
-              })
-            }
-          })
-          .catch((e: unknown) => {
-            if (!signal.aborted) {
-              child.postMessage({
-                type: 'boxesError',
-                taskId: p.taskId,
-                page,
-                message: e instanceof Error
-                  ? e.message
-                  : String(e),
-              })
-            }
-          })
-        return
-      }
-      if (msg.type === 'cancelled') {
-        this.finishCancel(p)
-        return
-      }
-      if (p.kind === 'figures' && p.cancelling && (msg.type === 'done' || msg.type === 'error')) {
-        this.finishCancel(p)
-        return
-      }
-      if (p.kind === 'pageLayout') {
-        if (msg.type === 'result') {
-          const abstract = String(msg.abstract ?? '').trim()
-          this.settle(p, { abstract: abstract || null })
-        }
-        else if (msg.type === 'error') {
-          this.settle(p, errorValue(p, String(msg.message ?? '工作进程错误')))
-        }
-        return
-      }
-      if (p.kind === 'translateDetect' || p.kind === 'outline') {
-        if (msg.type === 'result') {
-          this.settle(p, { pages: (msg.pages ?? null) as TranslateDetectResult['pages'] })
-        }
-        else if (msg.type === 'error') {
-          this.settle(p, errorValue(p, String(msg.message ?? '工作进程错误')))
-        }
-        else if (p.kind === 'outline' && msg.type === 'progress') {
-          try {
-            p.onEvent?.({
-              type: 'outline-progress',
-              page: Number(msg.page ?? 0),
-              totalPages: Number(msg.totalPages ?? 0),
+    if (msg.type === 'needBoxes') {
+      const signal = p.pageAbort.signal
+      const page = Number(msg.page)
+      // 页框等待绑定到本次派发。抢占回队后，迟到的回框不能投给再次认领的任务。
+      void Promise.resolve()
+        .then(() => {
+          signal.throwIfAborted()
+          return this.runner.boxFor(p.row, page, p.models, signal)
+        })
+        .then((boxes) => {
+          if (!signal.aborted) {
+            child.postMessage({
+              type: 'boxes',
+              taskId: p.taskId,
+              page,
+              boxes,
             })
           }
-          catch (e) {
-            engLog.error(`大纲检测进度回调失败 ${p.label}: ${e instanceof Error
-              ? e.message
-              : String(e)}`)
-          }
-        }
-        return
-      }
-      if (msg.type === 'done') {
-        this.settle(p, {
-          type: 'done',
-          count: Number((p.kind === 'formulas' || p.kind === 'formulaAt'
-            ? msg.formulas
-            : msg.figures) ?? 0),
-          references: Number(msg.references ?? 0),
         })
+        .catch((e: unknown) => {
+          if (!signal.aborted) {
+            child.postMessage({
+              type: 'boxesError',
+              taskId: p.taskId,
+              page,
+              message: e instanceof Error
+                ? e.message
+                : String(e),
+            })
+          }
+        })
+      return
+    }
+    if (msg.type === 'cancelled') {
+      this.finishCancel(p)
+      return
+    }
+    if (p.kind === 'figures' && p.cancelling && (msg.type === 'done' || msg.type === 'error')) {
+      this.finishCancel(p)
+      return
+    }
+    if (p.kind === 'pageLayout') {
+      if (msg.type === 'result') {
+        const abstract = String(msg.abstract ?? '').trim()
+        this.settle(p, { abstract: abstract || null })
       }
       else if (msg.type === 'error') {
-        this.settle(p, {
-          type: 'error',
-          message: String(msg.message ?? ''),
-        })
+        this.settle(p, errorValue(p, String(msg.message ?? '工作进程错误')))
       }
-      else {
-        // 事件处理可能执行公式落库或广播，单次异常由消息循环记录。
+      return
+    }
+    if (p.kind === 'translateDetect' || p.kind === 'outline') {
+      if (msg.type === 'result') {
+        this.settle(p, { pages: (msg.pages ?? null) as TranslateDetectResult['pages'] })
+      }
+      else if (msg.type === 'error') {
+        this.settle(p, errorValue(p, String(msg.message ?? '工作进程错误')))
+      }
+      else if (p.kind === 'outline' && msg.type === 'progress') {
         try {
-          this.runner.onEvent?.(p.row, msg as unknown as ExtractEvent)
+          p.onEvent?.({
+            type: 'outline-progress',
+            page: Number(msg.page ?? 0),
+            totalPages: Number(msg.totalPages ?? 0),
+          })
         }
         catch (e) {
-          engLog.error(`事件处理失败 ${p.label}: ${e instanceof Error
+          engLog.error(`大纲检测进度回调失败 ${p.label}: ${e instanceof Error
             ? e.message
             : String(e)}`)
         }
       }
-    })
-    child.on('exit', () => {
-      // 仅当前绑定进程的退出有效：取消路径先解除引用再 kill，避免殃及复用槽位的新任务
-      if (slot.proc !== child)
-        return
-      const p = slot.pending
-      slot.proc = null
-      slot.inferenceDevice = null
-      slot.gpuDeviceId = null
-      if (p)
-        this.settle(p, errorValue(p, '提取工作进程异常退出'))
-      else this.dispatch()
-    })
-    return child
+      return
+    }
+    if (msg.type === 'done') {
+      this.settle(p, {
+        type: 'done',
+        count: Number((p.kind === 'formulas' || p.kind === 'formulaAt'
+          ? msg.formulas
+          : msg.figures) ?? 0),
+        references: Number(msg.references ?? 0),
+      })
+    }
+    else if (msg.type === 'error') {
+      this.settle(p, {
+        type: 'error',
+        message: String(msg.message ?? ''),
+      })
+    }
+    else {
+      // 事件处理可能执行公式落库或广播，单次异常由消息循环记录。
+      try {
+        this.runner.onEvent?.(p.row, msg as unknown as ExtractEvent)
+      }
+      catch (e) {
+        engLog.error(`事件处理失败 ${p.label}: ${e instanceof Error
+          ? e.message
+          : String(e)}`)
+      }
+    }
+  }
+
+  /**
+   * @description 槽位进程意外退出：运行中的任务按失败结算，空闲退出补派发。
+   * @remarks 仅当前绑定进程的退出有效：取消路径先解除引用再 kill，避免殃及复用槽位的新任务（守卫在基类）。
+   */
+  protected override onSlotExit(slot: PoolSlot<Running>): void {
+    const p = slot.occupant
+    if (p)
+      this.settle(p, errorValue(p, '提取工作进程异常退出'))
+    else this.dispatch()
   }
 
   /**
@@ -851,14 +780,10 @@ export class ExtractorService {
     this.preempts.delete(p.rowId)
     p.pageAbort.abort()
     if (p.entry) {
-      p.entry.pending = null
-      if (
-        cancelled
-        || p.entry.inferenceDevice !== this.inferenceDevice
-        || p.entry.gpuDeviceId !== this.gpuDeviceId
-      ) {
+      if (cancelled)
         this.destroySlot(p.entry)
-      }
+      else
+        this.releaseSlot(p.entry)
     }
     p.entry = null
     if (p.kind === 'figures' && 'type' in result && result.type === 'done') {
@@ -1000,47 +925,6 @@ export class ExtractorService {
   }
 
   /**
-   * @description 空闲回收：GPU 池空闲后立即 kill 工作进程释放显存，CPU 池空闲 IDLE_DESTROY_MS 后回收；期间任一任务启动则取消。
-   */
-  private scheduleIdleSweep(): void {
-    if (this.idleTimer) {
-      clearTimeout(this.idleTimer)
-      this.idleTimer = null
-    }
-    if (!this.slots.length || this.slots.some(s => s.pending))
-      return
-    const idleDelay = this.inferenceDevice === 'gpu'
-      ? 0
-      : IDLE_DESTROY_MS
-    this.idleTimer = setTimeout(() => {
-      this.idleTimer = null
-      if (this.slots.some(s => s.pending))
-        return
-      for (const s of this.slots) this.destroySlot(s)
-      if (this.slots.length > this.maxConcurrency)
-        this.slots.length = this.maxConcurrency
-      engLog.info(
-        this.inferenceDevice === 'gpu'
-          ? 'GPU 池空闲，关闭提取工作进程并释放显存'
-          : `空闲 ${IDLE_DESTROY_MS / 60000} 分钟，关闭提取工作进程`,
-      )
-    }, idleDelay)
-  }
-
-  /**
-   * @description 销毁槽位的工作进程并解除占用与引用（exit 事件回调与之幂等）。
-   * @remarks 占用标记随销毁一并解除：取消超时/熔断路径先毁槽再 detach（entry 已置空无从清 pending），槽位释放只能由销毁单一负责——否则空占槽位会让派发永久停摆。
-   */
-  private destroySlot(slot: Slot): void {
-    slot.pending = null
-    const proc = slot.proc
-    slot.proc = null
-    slot.inferenceDevice = null
-    slot.gpuDeviceId = null
-    proc?.kill()
-  }
-
-  /**
    * @description 按任务行 id 查运行中任务。
    */
   private runningByRow(rowId: string): Running | null {
@@ -1077,17 +961,13 @@ export class ExtractorService {
    */
   suspend(): void {
     this.dispatchEnabled = false
-    if (this.idleTimer) {
-      clearTimeout(this.idleTimer)
-      this.idleTimer = null
-    }
+    this.stopIdleSweep()
     for (const p of this.running.values()) {
       p.settled = true
       this.detach(p)
     }
     this.running.clear()
-    for (const s of this.slots) this.destroySlot(s)
-    this.slots = []
+    this.destroyAllSlots()
   }
 
   /**
