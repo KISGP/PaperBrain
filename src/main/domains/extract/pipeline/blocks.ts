@@ -5,7 +5,7 @@ import type { TranslateBlockData, TranslateCharData, TranslateLineData, Translat
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
 
 // 目标类（= V3 原始类别 id，键用 LAYOUT_CLS 常量）
-export const TARGET_CLASSES: Record<number, string> = {
+const TARGET_CLASSES: Record<number, string> = {
   [LAYOUT_CLS.paragraphTitle]: 'paragraph_title',
   [LAYOUT_CLS.text]: 'text',
   [LAYOUT_CLS.abstract]: 'abstract',
@@ -14,7 +14,7 @@ export const TARGET_CLASSES: Record<number, string> = {
   [LAYOUT_CLS.verticalText]: 'vertical_text',
 }
 
-export const DETECT_SCORE_MIN = 0.25 // 块采纳门槛（与标注预览一致）
+const DETECT_SCORE_MIN = 0.25 // 块采纳门槛（与标注预览一致）
 
 /**
  * @description 公式段延续集：公式字符之外，括号/等号/数字/小数点/连字符/逗号在段中视为延续。

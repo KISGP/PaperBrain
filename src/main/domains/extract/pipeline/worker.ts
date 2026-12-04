@@ -18,8 +18,8 @@ import { isBrokenCodepoint } from '@shared/lib/pdfiumChars'
 // 逐页向主进程请求（needBoxes），由页面缓存或检测池供给。FormulaNet 会话按进程缓存。
 import { mkdirSync, readFileSync, writeFileSync } from 'fs-extra'
 import * as ort from 'onnxruntime-node'
-import { assemblePageBlocks, clusterVisualLines } from '../../translate/pipeline/blocks'
-import { isFormulasFont, isFormulaStartChar } from '../../translate/pipeline/formula'
+import { assemblePageBlocks, clusterVisualLines } from './blocks'
+import { isFormulasFont, isFormulaStartChar } from './formula'
 import {
   ABSTRACT_CLS,
   ABSTRACT_SCORE_MIN,
