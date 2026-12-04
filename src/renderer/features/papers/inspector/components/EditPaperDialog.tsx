@@ -1,8 +1,10 @@
-import type { Paper, Venue } from '@shared/types'
+import type { PaperFormState } from '@shared/lib/paperForm'
+import type { Paper, PaperPatch, Venue } from '@shared/types'
 // 条目信息编辑弹窗：修改元数据（标题/作者/出版日期/出处/DOI/链接/摘要），保存走 patchPaper。
 // 注释不在表单内：Inspector 已有注释区内联编辑，同一字段不做第二入口。
 import type React from 'react'
-import { authorsText, normalizeAuthors } from '@shared/lib/paperOrder'
+import { paperPatchOf } from '@shared/lib/paperForm'
+import { authorsText } from '@shared/lib/paperOrder'
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import ModalShell from '@/components/ui/ModalShell'
@@ -16,17 +18,13 @@ const TEXTAREA_CLS
   = 'w-full resize-y rounded-md border border-panel-border bg-panel px-2.5 py-2 text-base leading-relaxed text-text outline-none placeholder:text-faint focus:border-accent'
 const LABEL_CLS = 'mb-1 block text-sm font-medium text-muted'
 
-interface EditFormState {
-  title: string
-  authors: string
-  year: string
-  month: string
-  day: string
-  venue: string
-  doi: string
-  url: string
-  abstract: string
-}
+/**
+ * @description 编辑表单字段集：shared PaperFormState 中表单实际渲染的 9 个字段（卷期页与注释不在此弹窗）。
+ */
+type EditFormState = Pick<
+  PaperFormState,
+  'title' | 'authors' | 'year' | 'month' | 'day' | 'venue' | 'doi' | 'url' | 'abstract'
+>
 
 /**
  * @description 从论文行初始化表单：authors 数组拼回逗号分隔文本，月/日补零显示，其余字符串直取。
@@ -63,7 +61,7 @@ export default function EditPaperDialog({
   /** 摘要现值（详情载荷）；编辑后经 patchPaper 回写 */
   abstract?: string | null
   venues: Venue[]
-  onPatch: (id: string, patch: Partial<Paper>) => void
+  onPatch: (id: string, patch: PaperPatch) => void
   onClose: () => void
 }) {
   const [form, setForm] = useState<EditFormState>(() => formOf(paper, abstract))
@@ -75,33 +73,30 @@ export default function EditPaperDialog({
       }
 
   /**
-   * @description 保存：与添加页同一套转换（authors 拆分、year 非法置 null、空串置 null 清空字段、
-   *  月日仅在合法且有序时落库）；update_paper 的 patch 契约允许文本字段 null（落库置 NULL），
-   *  renderer 的 Paper 类型未标注。
+   * @description 保存：转换走 shared paperPatchOf 单点（与添加入库同一实现）；表单不含卷期页与注释，
+   *  这些字段不进 patch（update_paper 为 patch 合并，未传字段不动）；文本字段 null 表示落库清空。
    */
   const save = () => {
-    const title = form.title.trim()
-    if (!title)
+    if (!form.title.trim())
       return
-    const year = Number(form.year)
-    const month = Number(form.month)
-    const day = Number(form.day)
-    const hasMonth = form.month !== '' && month >= 1 && month <= 12
+    const f = paperPatchOf({
+      ...form,
+      volume: '',
+      issue: '',
+      pages: '',
+      comment: '',
+    })
     onPatch(paper.id, {
-      title,
-      authors: normalizeAuthors(form.authors),
-      year: Number.isFinite(year) && year > 0
-        ? year
-        : null,
-      month: hasMonth ? month : null,
-      day: hasMonth && form.day !== '' && day >= 1 && day <= 31
-        ? day
-        : null,
-      venue: form.venue.trim() || null,
-      abstract: form.abstract.trim() || null,
-      doi: form.doi.trim() || null,
-      url: form.url.trim() || null,
-    } as Partial<Paper>)
+      title: f.title,
+      authors: f.authors,
+      year: f.year,
+      month: f.month,
+      day: f.day,
+      venue: f.venue,
+      abstract: f.abstract,
+      doi: f.doi,
+      url: f.url,
+    })
     onClose()
   }
 

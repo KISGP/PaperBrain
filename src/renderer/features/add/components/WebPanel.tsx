@@ -1,4 +1,5 @@
 import type { FormState } from '../lib/form'
+import { paperPatchOf } from '@shared/lib/paperForm'
 import { useQueryClient } from '@tanstack/react-query'
 import { Globe, Paperclip, Plus } from 'lucide-react'
 // 网页入库面板：粘贴文章页链接或 DOI，经本地转换器服务（translator-server）抓取元数据
@@ -13,7 +14,6 @@ import { Button } from '@/components/ui/Button'
 import Switch from '@/components/ui/Switch'
 import { cn } from '@/lib/cn'
 import { isImeComposing } from '@/lib/imeGuard'
-import { buildPayload } from '../lib/form'
 import { useAddStore } from '../store/index'
 import { PaperFields } from './fields'
 
@@ -42,7 +42,7 @@ export default function WebPanel() {
     if (!st.webForm.title.trim() || st.webBusy)
       return
     st.setWebBusy(true)
-    const res = await addPaper(buildPayload(st.webForm))
+    const res = await addPaper(paperPatchOf(st.webForm))
     if (res.error || !res.paper) {
       toast.error(res.error ?? '入库失败')
       st.setWebBusy(false)

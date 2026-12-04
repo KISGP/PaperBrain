@@ -1,4 +1,4 @@
-import type { Paper } from '@shared/types'
+import type { Paper, PaperPatch } from '@shared/types'
 // 阅读进度：圆环徽标 + 百分比；点击弹迷你滑杆气泡即时设置（松手回写 progress 0..1）。
 // 手动优先：拖过即标记 manual（手动值为下限，自动估算高于时抬升），气泡内提供「恢复自动估算」。
 import type React from 'react'
@@ -11,7 +11,7 @@ export default function ProgressRing({
   onPatch,
 }: {
   paper: Paper
-  onPatch: (id: string, patch: Partial<Paper>) => void
+  onPatch: (id: string, patch: PaperPatch) => void
 }) {
   const pct = Math.round((paper.progress ?? 0) * 100)
   const [valueState, setValueState] = useState({

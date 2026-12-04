@@ -5,6 +5,7 @@ import type {
   Paper,
   PaperDetail,
   PaperPage,
+  PaperPatch,
   Settings,
   Tag,
   Venue,
@@ -20,31 +21,37 @@ import { paperToListItem } from '@/lib/paper'
 import { useUiStore } from '@/store/store'
 
 /**
+ * @description 显示行与 patch 契约的合并：文本字段 null 表示清空，与重取的出库行一致（显示类型未标注 null）。
+ */
+function mergeRow<T extends Paper>(row: T, patch: PaperPatch | Paper): T {
+  return {
+    ...row,
+    ...patch,
+  }
+}
+
+/**
  * @description 在所有已加载的窗口页缓存里按 id 打补丁；未命中任何页时不产生缓存写入。
  * @param qc 查询客户端。
  * @param id 论文 id。
- * @param patch 待合并字段。
+ * @param patch 待合并字段（patch 契约或完整行）。
  */
-function patchWindowRows(qc: QueryClient, id: string, patch: Partial<Paper>): void {
+function patchWindowRows(qc: QueryClient, id: string, patch: PaperPatch | Paper): void {
   qc.setQueriesData<PaperPage>({
     queryKey: ['paperPage'],
   }, (old) => {
     if (!old || !Array.isArray(old.rows))
       return old
-    const rows = old.rows.map(r => (r.id === id
-      ? {
-          ...r,
-          ...patch,
-        }
-      : r))
-    return { ...old, rows }
+    return {
+      ...old,
+      rows: old.rows.map(r => (r.id === id
+        ? mergeRow(r, patch)
+        : r)),
+    }
   })
   const detail = qc.getQueryData<PaperDetail>(['paperDetail', id])
   if (detail && detail.id === id) {
-    qc.setQueryData(['paperDetail', id], {
-      ...detail,
-      ...patch,
-    })
+    qc.setQueryData(['paperDetail', id], mergeRow(detail, patch))
   }
   bumpPaperPatch()
 }
@@ -113,7 +120,7 @@ export function useApp() {
   }, [reloadDict])
 
   const patchPaper = useCallback(
-    async (id: string, patch: Partial<Paper>) => {
+    async (id: string, patch: PaperPatch) => {
       patchWindowRows(qc, id, patch)
       try {
         const updated = await window.api.updatePaper(id, patch)

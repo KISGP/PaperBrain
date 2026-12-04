@@ -1,4 +1,4 @@
-import type { Paper } from '@shared/types'
+import type { Paper, PaperPatch } from '@shared/types'
 // 注释：Typora 式 Markdown 所见即所得（MarkdownInput）；本地即时输入，350ms 防抖后回写。
 import { useRef, useState } from 'react'
 import MarkdownInput from '@/components/ui/MarkdownInput'
@@ -8,7 +8,7 @@ export default function CommentBox({
   onPatch,
 }: {
   paper: Paper
-  onPatch: (id: string, patch: Partial<Paper>) => void
+  onPatch: (id: string, patch: PaperPatch) => void
 }) {
   const [val, setVal] = useState(paper.comment || '')
   const timerRef = useRef<number | null>(null)

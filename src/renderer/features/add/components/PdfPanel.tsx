@@ -4,6 +4,7 @@
 // 选中行与入库编排（add_paper / 挂附件 / 自动下载）。
 import type React from 'react'
 import type { FormState } from '../lib/form'
+import { paperPatchOf } from '@shared/lib/paperForm'
 import { useQueryClient } from '@tanstack/react-query'
 import { FileText, Plus, X } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
@@ -14,7 +15,6 @@ import { cn } from '@/lib/cn'
 import { attachmentSourcesFromPaths } from '@/lib/ipc'
 import { startArxivPdfDownload } from '@/store/arxivDownload'
 import { arxivIdFromUrl } from '../../../../shared/arxiv/domain'
-import { buildPayload } from '../lib/form'
 import { useAddStore } from '../store/index'
 import { PaperFields } from './fields'
 import QueuePanel from './QueuePanel'
@@ -56,7 +56,7 @@ export default function PdfPanel() {
     if (!title || st.pdfBusy)
       return
     st.setPdfBusy(true)
-    const res = await addPaper(buildPayload(st.pdfForm))
+    const res = await addPaper(paperPatchOf(st.pdfForm))
     if (res.error || !res.paper) {
       toast.error(res.error ?? '入库失败')
       st.setPdfBusy(false)
@@ -112,7 +112,7 @@ export default function PdfPanel() {
       // 逐行提交前复核行仍在队列：drainAbstracts 等待期用户可移除，快照里的行不能照单全收
       if (!useAddStore.getState().rows.some(r => r.id === row.id))
         continue
-      const res = await addPaper(buildPayload(row.form))
+      const res = await addPaper(paperPatchOf(row.form))
       if (res.error || !res.paper) {
         const msg = res.error ?? '入库失败'
         if (msg.includes('已在库')) {

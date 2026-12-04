@@ -1,4 +1,4 @@
-import type { Paper } from '@shared/types'
+import type { Paper, PaperPatch } from '@shared/types'
 import { Plus } from 'lucide-react'
 // 分组编辑：chips（移除）+ 常驻输入行（聚焦 checklist 浮层点选进出组 / 输入过滤 / 无匹配就地新建并加入）。
 // patch 全量提交 groupIds（服务端按 id 数组整体替换）；浮层点击不关闭，支持连续多选。
@@ -12,7 +12,7 @@ export default function GroupEditor({
   onPatch,
 }: {
   paper: Paper
-  onPatch: (id: string, patch: Partial<Paper>) => void
+  onPatch: (id: string, patch: PaperPatch) => void
 }) {
   const { groups, addGroup } = useApp()
   const [query, setQuery] = useState('')

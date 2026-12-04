@@ -1,27 +1,13 @@
+import type { PaperFormState } from '@shared/lib/paperForm'
 import type { PaperMeta } from '@shared/types'
 import type { PdfMeta } from './pdfMeta'
 import { absUrl } from '@shared/arxiv/domain'
-// 添加论文表单的数据模型：单文件表单 / 链接预览 / 批量队列行三处共用。
-import { normalizeAuthors } from '@shared/lib/paperOrder'
+// 添加论文表单的数据模型：单文件表单 / 链接预览 / 批量队列行三处共用；字段集与表单→载荷转换见 shared paperForm。
 
 /**
- * @description 表单字段集（authors 为逗号分隔原文，提交时拆分；year/month/day 为 PartialDateInput 字符串；volume/issue/pages 由链接拉取静默预填，表单不渲染）。
+ * @description 添加页表单字段集（shared PaperFormState 的本域别名）。
  */
-export interface FormState {
-  title: string
-  authors: string
-  year: string
-  month: string
-  day: string
-  venue: string
-  doi: string
-  url: string
-  abstract: string
-  comment: string
-  volume: string
-  issue: string
-  pages: string
-}
+export type FormState = PaperFormState
 
 export const EMPTY_FORM: FormState = {
   title: '',
@@ -99,34 +85,5 @@ export function patchFromPdfMeta(meta: PdfMeta): Partial<FormState> {
     url: meta.arxivId
       ? absUrl(meta.arxivId)
       : '',
-  }
-}
-
-/**
- * @description 表单 → add_paper 载荷：title 保留必填原文，作者拆分为数组，日期缺项置 null，其余空串置 null；卷期页为链接拉取的静默预填，不经表单 UI。
- */
-export function buildPayload(f: FormState): Record<string, unknown> {
-  const year = Number(f.year)
-  const month = Number(f.month)
-  const day = Number(f.day)
-  const hasMonth = f.month !== '' && month >= 1 && month <= 12
-  return {
-    title: f.title.trim(),
-    authors: normalizeAuthors(f.authors),
-    year: Number.isFinite(year) && year > 0
-      ? year
-      : null,
-    month: hasMonth ? month : null,
-    day: hasMonth && f.day !== '' && day >= 1 && day <= 31
-      ? day
-      : null,
-    venue: f.venue.trim() || null,
-    abstract: f.abstract.trim() || null,
-    doi: f.doi.trim() || null,
-    volume: f.volume.trim() || null,
-    issue: f.issue.trim() || null,
-    pages: f.pages.trim() || null,
-    url: f.url.trim() || null,
-    comment: f.comment.trim() || null,
   }
 }

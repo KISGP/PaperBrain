@@ -1,4 +1,4 @@
-import type { Paper, Tag } from '@shared/types'
+import type { Paper, PaperPatch, Tag } from '@shared/types'
 import type { TagRow } from '../../lib/tagPicker'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
 import { Plus, X } from 'lucide-react'
@@ -16,7 +16,7 @@ export default function TagEditor({
 }: {
   paper: Paper
   tags: Tag[]
-  onPatch: (id: string, patch: Partial<Paper>) => void
+  onPatch: (id: string, patch: PaperPatch) => void
 }) {
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)

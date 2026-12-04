@@ -58,6 +58,7 @@ import type {
   PaperDetail,
   PaperLocateQuery,
   PaperPage,
+  PaperPatch,
   PaperQuery,
   PdfOutlineNode,
   PromptPart,
@@ -462,8 +463,8 @@ export interface Api extends ZoteroApi {
   ) => Promise<unknown>
   /** 关闭预览子视图 */
   closePreview: () => Promise<unknown>
-  /** 更新论文字段（patch 合并）并返回最新完整行（含摘要/附件；列表缓存由调用方投影瘦身） */
-  updatePaper: (id: string, patch: Partial<Paper>) => Promise<PaperDetail>
+  /** 更新论文字段（patch 合并，文本字段 null 落库置 NULL）并返回最新完整行（含摘要/附件；列表缓存由调用方投影瘦身） */
+  updatePaper: (id: string, patch: PaperPatch) => Promise<PaperDetail>
   /** 删除论文条目（标注随外键级联，附件文件夹整目录移除） */
   deletePaper: (id: string) => Promise<unknown>
   /** 按筛选范围批量删除论文（排除 id 生效）；返回实际删除条数 */

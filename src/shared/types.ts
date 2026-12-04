@@ -181,6 +181,27 @@ export interface PaperDetail extends Paper {
 }
 
 /**
+ * @description update_paper 的 patch 载荷类型：文本字段 null 表示落库置 NULL（清空），authors/tags 为数组整体替换。
+ * @remarks 文本字段由 Paper 的 string 放宽为 string | null（写入与出库两侧均以 null 表示清空）；tags 即 Paper.tagIds（主进程 patch 键名沿用 tags）；键集合不作穷举限制（派生自带索引签名的 Paper）。
+ */
+export type PaperPatch = Omit<
+  Partial<Paper>,
+  'title' | 'abstract' | 'comment' | 'url' | 'doi' | 'venue' | 'volume' | 'issue' | 'pages' | 'authors'
+> & {
+  title?: string | null
+  abstract?: string | null
+  comment?: string | null
+  url?: string | null
+  doi?: string | null
+  venue?: string | null
+  volume?: string | null
+  issue?: string | null
+  pages?: string | null
+  authors?: string[]
+  tags?: string[]
+}
+
+/**
  * @description 可排序的列键（与列表列定义同一值域；主进程排序与渲染层共用）。
  */
 export type PaperSortKey = 'title' | 'authors' | 'year' | 'venue' | 'tags' | 'addedAt'
