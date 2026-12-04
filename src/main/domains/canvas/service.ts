@@ -64,11 +64,6 @@ interface ParsedScene {
 }
 
 /**
- * @description 缺省画布文件名（与手动「新建画布」同源）。
- */
-const DEFAULT_CANVAS_NAME = '画布.excalidraw'
-
-/**
  * @description 场景文本解析：JSON 损坏或结构缺失时抛错——拒绝把损坏内容当空场景，
  * 否则后续写回会把原文件覆盖为近乎空的画布（内容不可恢复，与阅读窗编辑器的拒开守卫同一立场）。
  */
@@ -133,10 +128,10 @@ export function createCanvasService(deps: CanvasDeps) {
   function ensureCanvas(paperId: string, name?: string): string {
     if (!papersRepo.getPaper(deps.core.handle, paperId))
       throw new Error('论文不存在')
-    if (name === undefined || name === '' || name === DEFAULT_CANVAS_NAME) {
-      const existing = attachments.getAttachmentByItem(deps.core.handle, paperId, DEFAULT_CANVAS_NAME)
+    if (name === undefined || name === '' || name === attachments.DEFAULT_CANVAS_NAME) {
+      const existing = attachments.getAttachmentByItem(deps.core.handle, paperId, attachments.DEFAULT_CANVAS_NAME)
       if (existing)
-        return DEFAULT_CANVAS_NAME
+        return attachments.DEFAULT_CANVAS_NAME
       const created = attachments.createCanvas(deps.core, paperId) as { ok: boolean, name: string }
       return created.name
     }
@@ -154,7 +149,7 @@ export function createCanvasService(deps: CanvasDeps) {
       return name
     mkdirSync(dirname(path), { recursive: true })
     if (!existsSync(path)) {
-      writeFileSync(path, '{"type":"excalidraw","version":2,"source":"PaperBrain","elements":[],"appState":{},"files":{}}', 'utf8')
+      writeFileSync(path, attachments.EMPTY_SCENE, 'utf8')
     }
     attachments.insertAttachment(deps.core.handle, paperId, 'excalidraw', name)
     return name
@@ -212,7 +207,7 @@ export function createCanvasService(deps: CanvasDeps) {
      * @returns 操作结果摘要文本（各操作计数与涉及 id、画布元素总数）。
      */
     apply(paperId: string, name: string | undefined, ops: CanvasApplyOps): string {
-      const createdFile = !attachments.getAttachmentByItem(deps.core.handle, paperId, name ?? DEFAULT_CANVAS_NAME)
+      const createdFile = !attachments.getAttachmentByItem(deps.core.handle, paperId, name ?? attachments.DEFAULT_CANVAS_NAME)
       const fileName = ensureCanvas(paperId, name)
       const filePath = attachmentPath(deps.core, paperId, fileName)
       const expectMtime = existsSync(filePath)

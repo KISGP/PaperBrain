@@ -55,7 +55,7 @@ function cursorOf(args: Record<string, unknown>): number {
 /**
  * @description 长文本截断（控制工具输出体积）。
  */
-function trunc(s: string, max: number): string {
+export function trunc(s: string, max: number): string {
   const t = s.trim()
   return t.length > max
     ? `${t.slice(0, max)}…`

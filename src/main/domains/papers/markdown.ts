@@ -3,6 +3,7 @@ import type { Core } from '../../infra/core'
 import type { FigureDeps } from '../extract'
 import { basename, extname, join } from 'node:path'
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
+import { sanitizeFileBase } from '@shared/lib/sanitize'
 import log from 'electron-log/main'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs-extra'
 import { attachmentPath, resolveFolder } from '../../infra/paths'
@@ -1004,7 +1005,7 @@ function writeMarkdownAttachment(
   markdown: string,
 ): string {
   const rawStem = basename(pdfName, extname(pdfName))
-  const stem = rawStem.replace(/[<>:"/\\|?*]/g, '_').replace(/\.\./g, '_').trim() || 'paper'
+  const stem = sanitizeFileBase(rawStem).replace(/\.\./g, '_') || 'paper'
   const registered = new Set(
     (attachmentsRepo.listAttachmentRows(core.handle, paperId) as Array<{ fileName: string }>).map(row => row.fileName.toLowerCase()),
   )

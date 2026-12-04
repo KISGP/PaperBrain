@@ -102,13 +102,11 @@ export function dateSortValue(p: Paper | null | undefined): number | null {
 }
 
 /**
- * @description 添加日期的数值排序键：入库时间戳毫秒值（完整时刻精确排）。
- * @param p 论文行。
- * @returns 毫秒值；无法解析返回 null。
- * @remarks 兼容毫秒数字符串与 ISO 字符串两种存储形态。
+ * @description 入库时间戳解析为毫秒：兼容毫秒数字符串与 ISO 字符串两种存储形态。
+ * @param createdAt 存储的入库时间戳。
+ * @returns 毫秒值；缺失或无法解析返回 null。
  */
-export function addedDateSortValue(p: Paper | null | undefined): number | null {
-  const createdAt = p?.createdAt
+export function parseTimestampMs(createdAt: string | null | undefined): number | null {
   if (!createdAt)
     return null
   const n = Number(createdAt)
@@ -118,6 +116,15 @@ export function addedDateSortValue(p: Paper | null | undefined): number | null {
   return Number.isFinite(ms)
     ? ms
     : null
+}
+
+/**
+ * @description 添加日期的数值排序键：入库时间戳毫秒值（完整时刻精确排）。
+ * @param p 论文行。
+ * @returns 毫秒值；无法解析返回 null。
+ */
+export function addedDateSortValue(p: Paper | null | undefined): number | null {
+  return parseTimestampMs(p?.createdAt)
 }
 
 /**

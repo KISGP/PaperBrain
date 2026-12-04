@@ -247,13 +247,6 @@ export class AgentService {
   }
 
   /**
-   * @description 某篇论文绑定的会话（最近活跃在前）。
-   */
-  listPaperChatSessions(paperId: string, fileName: string): ChatSession[] {
-    return chatRepo.listPaperChatSessions(this.chatsHandle, paperId, fileName)
-  }
-
-  /**
    * @description 会话改名；不存在抛错。
    */
   renameChatSession(id: string, title: string): ChatSession {

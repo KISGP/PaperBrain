@@ -18,7 +18,7 @@ import { pipeline } from 'node:stream/promises'
 import { stripVTControlCharacters, TextDecoder } from 'node:util'
 import { inflateRawSync } from 'node:zlib'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
-import { sanitizeId } from '@shared/lib/sanitize'
+import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
 import { LATEX_PREVIEW_RETENTION_DAYS, LATEX_PREVIEW_RETENTION_DEFAULT } from '@shared/lib/settingsMeta'
 // LaTeX 工作区文件、Tectonic 引擎与临时 PDF 编译产物。
 import { app, session } from 'electron'
@@ -109,7 +109,7 @@ function pathParts(value: string, allowEmpty = false): string[] {
         !part
         || part === '.'
         || part === '..'
-        || /[<>:"|?*\u0000-\u001F]/.test(part),
+        || hasReservedFileChar(part),
     )
   ) {
     throw new Error('LaTeX 工作区路径无效')

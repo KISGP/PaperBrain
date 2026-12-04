@@ -31,6 +31,7 @@ import { Button } from '@/components/ui/Button'
 import Checkbox from '@/components/ui/Checkbox'
 import FileIcon from '@/components/ui/FileIcon'
 import MathText from '@/components/ui/MathText'
+import { DOWNLOAD_KIND_NOUNS } from '@/features/papers/store/downloads'
 import {
   COLUMN_SHIFT_TRANSITION,
 
@@ -731,14 +732,7 @@ function DownloadRow({
       : 0
   const isErr = t.status === 'error'
   const canRetry = isErr && t.kind === 'pdf'
-  const actionName = t.kind === 'pdf'
-    ? '下载'
-    : '复制'
-  const statusName = t.kind === 'pdf'
-    ? '下载'
-    : t.kind === 'attachment-copy'
-      ? '复制'
-      : '导入'
+  const statusName = DOWNLOAD_KIND_NOUNS[t.kind]
   return (
     <div
       style={style}
@@ -819,10 +813,10 @@ function DownloadRow({
                 type="button"
                 aria-label={t.status === 'cancelling'
                   ? '正在取消…'
-                  : `取消${actionName}`}
+                  : `取消${DOWNLOAD_KIND_NOUNS[t.kind]}`}
                 title={t.status === 'cancelling'
                   ? '正在取消…'
-                  : `取消${actionName}`}
+                  : `取消${DOWNLOAD_KIND_NOUNS[t.kind]}`}
                 disabled={t.status === 'cancelling'}
                 onClick={(e) => {
                   e.stopPropagation()

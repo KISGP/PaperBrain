@@ -1,12 +1,26 @@
 import { create } from 'zustand'
 
 /**
+ * @description 后台任务类别。
+ */
+export type DownloadTaskKind = 'pdf' | 'attachment-copy' | 'latex-copy'
+
+/**
+ * @description 类别→界面名词唯一事实源（进度行、状态行、取消文案同读此表）。
+ */
+export const DOWNLOAD_KIND_NOUNS: Record<DownloadTaskKind, string> = {
+  'pdf': '下载',
+  'attachment-copy': '复制',
+  'latex-copy': '导入',
+}
+
+/**
  * @description 列表中显示的单个 PDF 下载或文件复制任务。
  */
 export interface DownloadTask {
   id: string
   paperId: string
-  kind: 'pdf' | 'attachment-copy' | 'latex-copy'
+  kind: DownloadTaskKind
   batchId?: string
   status: 'queued' | 'downloading' | 'copying' | 'cancelling' | 'error'
   name: string

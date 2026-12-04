@@ -3,7 +3,7 @@ import type { Core } from './core'
 // 消费方：papers 附件操作、extract 产物落盘、translate 正文定位、canvas 文本附件等；
 // 以 DB 行为源的附件相对路径统一走 attachmentPath（守卫 + 越界校验）。
 import { isAbsolute, join, relative } from 'node:path'
-import { sanitizeId } from '@shared/lib/sanitize'
+import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
 import { isUnsafePathPart } from './core'
 
 /**
@@ -46,7 +46,7 @@ export function attachmentPathIn(dataDir: string, id: string, fileName: string):
   if (
     !fileName
     || fileName.includes('\\')
-    || parts.some(part => isUnsafePathPart(part) || /[<>:"|?*\u0000-\u001F]/.test(part))
+    || parts.some(part => isUnsafePathPart(part) || hasReservedFileChar(part))
   ) {
     throw new Error(`非法附件路径: ${fileName}`)
   }

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { fmtBytes } from '@shared/lib/fmtBytes'
+import { authorsSummary } from '@shared/lib/paperOrder'
 import {
   ChevronDown,
   ChevronRight,
@@ -610,7 +611,7 @@ export default function ZoteroMigrate() {
                           </span>
                           <span className="mt-0.5 block truncate text-xs text-faint">
                             {[
-                              paper.authors.slice(0, 3).join(', '),
+                              authorsSummary(paper.authors),
                               paper.year,
                               paper.venue,
                             ]
@@ -656,7 +657,7 @@ export default function ZoteroMigrate() {
                   </div>
                   <div className="flex flex-col gap-0.5 text-sm leading-6 text-muted">
                     <span className="truncate">
-                      {focused.authors.slice(0, 3).join(', ') || '作者未提供'}
+                      {authorsSummary(focused.authors) || '作者未提供'}
                     </span>
                     <span className="truncate">
                       {[focused.year, focused.venue].filter(Boolean).join(' · ')

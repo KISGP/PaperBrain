@@ -13,3 +13,30 @@ export function sanitizeId(id: string, fallback = ''): string {
     : '_')).join('')
   return s || fallback
 }
+
+/**
+ * @description Windows 保留字符与控制字符判定（含路径分隔符；供文件名净化与路径片段校验共用）。
+ * @param s 待测串。
+ * @returns 含任一保留字符时为 true。
+ */
+export function hasReservedFileChar(s: string): boolean {
+  return /[<>:"/\\|?*\u0000-\u001F]/.test(s)
+}
+
+/**
+ * @description 人类可读名 → 文件名基串：保留字符与控制字符统一替换，剥离结尾点号与空格
+ *  （Windows 对结尾点号/空格的文件名不合法）。
+ * @param value 原始名。
+ * @param opts.replacement 保留字符的替换串（如 '_' 或 ' '）。
+ * @param opts.collapseWhitespace 连续空白折叠为单空格（标题系文件名用）。
+ * @returns 净化后的基串；可能为空串，调用方按语义回落。
+ */
+export function sanitizeFileBase(
+  value: string,
+  opts: { replacement?: string, collapseWhitespace?: boolean } = {},
+): string {
+  let s = value.replace(/[<>:"/\\|?*\u0000-\u001F]/g, opts.replacement ?? '_')
+  if (opts.collapseWhitespace)
+    s = s.replace(/\s+/g, ' ')
+  return s.replace(/[. ]+$/g, '').trim()
+}

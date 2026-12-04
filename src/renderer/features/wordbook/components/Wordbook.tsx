@@ -6,9 +6,10 @@ import toast from 'react-hot-toast'
 import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/cn'
+import { INLINE_INPUT_CLS } from '@/styles/formField'
 
-const INPUT_CLS
-  = 'rounded border border-hairline bg-panel px-2 py-1 text-base text-text outline-none focus:border-accent'
+// 搜索框沿用行内输入家族（accent 边、panel 底），仅放大内边距适配独立搜索行。
+const INPUT_CLS = cn(INLINE_INPUT_CLS, 'px-2 py-1')
 
 /**
  * 词句收藏视图。

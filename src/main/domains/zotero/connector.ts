@@ -15,6 +15,7 @@ import {
   normalizeArxivId,
   normalizeDoi,
 } from '@shared/arxiv/domain'
+import { sanitizeFileBase } from '@shared/lib/sanitize'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT } from '@shared/zotero'
 import log from 'electron-log/main'
 import {
@@ -1352,9 +1353,7 @@ export class ConnectorService {
  * @returns 不含路径分隔符的普通文件名。
  */
 function safeFileName(value: string): string {
-  const name = basename(value.replace(/[\\/]/g, '/'))
-    .replace(/[<>:"|?*\u0000-\u001F]/g, '_')
-    .trim()
+  const name = sanitizeFileBase(basename(value.replace(/[\\/]/g, '/')))
   return name && name !== '.' && name !== '..'
     ? name
     : 'attachment'

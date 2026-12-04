@@ -7,6 +7,8 @@ import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DayPicker } from 'react-day-picker'
 import { IMaskInput } from 'react-imask'
+import { cn } from '@/lib/cn'
+import { FIELD_LG_CLS } from '@/styles/formField'
 
 export interface PartialDateValue {
   year: string
@@ -14,8 +16,7 @@ export interface PartialDateValue {
   day: string
 }
 
-const INPUT_CLS
-  = 'h-9 w-full rounded-md border border-panel-border bg-panel pl-2.5 pr-9 text-base tabular-nums text-text outline-none placeholder:text-faint focus:border-accent'
+const INPUT_CLS = cn(FIELD_LG_CLS, 'w-full pl-2.5 pr-9 tabular-nums')
 
 const YEAR_MIN = 1900
 const YEAR_MAX = 2100

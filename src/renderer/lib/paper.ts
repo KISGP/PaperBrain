@@ -1,6 +1,6 @@
 import type { AttachmentMeta, Paper, PaperDetail } from '@shared/types'
 // 论文展示工具：列表行投影、作者短名、链接、日期文本与默认附件判定（排序取值在 @shared/lib/paperOrder）。
-import { normalizeAuthors } from '@shared/lib/paperOrder'
+import { normalizeAuthors, parseTimestampMs } from '@shared/lib/paperOrder'
 
 /**
  * @description 完整行（写命令返回，含摘要与附件）投影为列表行形态：剥掉两个重字段，
@@ -63,29 +63,12 @@ export function dateTextOf(p: Paper | null | undefined): string {
 }
 
 /**
- * @description 入库时间戳解析为毫秒：兼容毫秒数字符串与 ISO 字符串；无法解析返回 null。
- * @param createdAt 存储的入库时间戳。
- * @returns 毫秒值或 null。
- */
-function addedAtMs(createdAt: string | null | undefined): number | null {
-  if (!createdAt)
-    return null
-  const n = Number(createdAt)
-  const ms = Number.isFinite(n) && n > 0
-    ? n
-    : Date.parse(createdAt)
-  return Number.isFinite(ms)
-    ? ms
-    : null
-}
-
-/**
  * @description 添加日期的显示文本：入库时间戳格式化为 2026/11/22（本地时区，仅日期）；无法解析返回空串。
  * @param p 论文行。
  * @returns 日期文本。
  */
 export function addedDateTextOf(p: Paper | null | undefined): string {
-  const ms = addedAtMs(p?.createdAt)
+  const ms = parseTimestampMs(p?.createdAt)
   if (ms == null)
     return ''
   const d = new Date(ms)

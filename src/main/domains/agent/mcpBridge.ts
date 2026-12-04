@@ -13,7 +13,7 @@ import { isChatDocKey } from '@shared/docKey'
 import { readFile } from 'fs-extra'
 import * as attachmentsRepo from '../attachments'
 import * as annotationsRepo from '../papers'
-import { handleChatToolCall } from './chatTools'
+import { handleChatToolCall, trunc } from './chatTools'
 import {
   ANNOTATE_TIMEOUT_MS,
 
@@ -294,7 +294,7 @@ export class McpBridge {
           throw new Error('会话未关联')
         const r = await this.deps.canvas.screenshot(session.paperId, optName(args))
         result = r.ok
-          ? { ok: true, text: `画布「${optName(args) ?? '画布.excalidraw'}」渲染结果`, image: r.image }
+          ? { ok: true, text: `画布「${optName(args) ?? attachmentsRepo.DEFAULT_CANVAS_NAME}」渲染结果`, image: r.image }
           : { ok: false, reason: r.reason }
       }
       else if (tool === 'add_annotation') {
@@ -334,7 +334,7 @@ export class McpBridge {
           kind: f.kind,
           num: f.num,
           page: f.page,
-          caption: capCaption(f.caption),
+          caption: trunc(f.caption ?? '', 120),
           pdf: f.pdfName,
         })),
       }
@@ -547,16 +547,6 @@ export function toAnnListItem(a: Record<string, unknown>): AnnListItem {
       text: String(s.text ?? ''),
     })),
   }
-}
-
-/**
- * @description 将清单中的题注限制为 120 字符以控制工具输出体积。
- */
-function capCaption(caption: string | null): string {
-  const t = (caption ?? '').trim()
-  return t.length > 120
-    ? `${t.slice(0, 120)}…`
-    : t
 }
 
 /**

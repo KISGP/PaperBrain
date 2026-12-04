@@ -16,6 +16,7 @@ import Checkbox from '@/components/ui/Checkbox'
 import MathText from '@/components/ui/MathText'
 import ScrollPane from '@/components/ui/ScrollPane'
 import {
+  DOWNLOAD_KIND_NOUNS,
   tasksByPaper,
   useDownloads,
 } from '@/features/papers/store/downloads'
@@ -91,11 +92,7 @@ function DownloadStatus({
   return (
     <div className="flex flex-none flex-col items-end gap-1 pr-1">
       {tasks.map((task) => {
-        const noun = task.kind === 'pdf'
-          ? '下载'
-          : task.kind === 'attachment-copy'
-            ? '复制'
-            : '导入'
+        const noun = DOWNLOAD_KIND_NOUNS[task.kind]
         if (task.status === 'error') {
           return (
             <span key={task.id} className="max-w-28 truncate text-xs text-danger-text" title={task.error}>

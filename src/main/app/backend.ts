@@ -18,7 +18,6 @@ import log from 'electron-log/main'
 import { AgentService } from '../domains/agent'
 import { openChatsConn } from '../domains/agent/repos/chatsDb'
 import * as attachments from '../domains/attachments'
-import * as attachmentsRepo from '../domains/attachments/repos'
 import { createCanvasService } from '../domains/canvas/service'
 import { DetectPool } from '../domains/extract/detectPool'
 import * as figures from '../domains/extract/figures'
@@ -33,7 +32,7 @@ import { runSearch } from '../domains/search/net'
 import * as settingsRepo from '../domains/settings/service'
 import { readIntentionallyMissingAttachments, writeIntentionallyMissingAttachments } from '../domains/sync/engine/state'
 import { recoverConflictResolutionOnStartup } from '../domains/sync/service'
-import { TranslateService } from '../domains/translate/service'
+import { TranslateService } from '../domains/translate'
 import { ConnectorService, TranslatorServerService } from '../domains/zotero'
 import { initCache } from '../infra/cache'
 import { closeSqlite, openLocalConn, openServerConn } from '../infra/db/client'
@@ -217,19 +216,19 @@ function prepareBackend(
   const core: Core = { dataDir, handle, localHandle }
   // extract 域的附件行读取端口由本层实现，域内不引用 papers/attachments 实现
   const attachmentFiles: AttachmentFiles = {
-    getAttachment: attachmentId => attachmentsRepo.getAttachment(handle, attachmentId),
+    getAttachment: attachmentId => attachments.getAttachment(handle, attachmentId),
     getAttachmentByItem: (paperId, fileName) =>
-      attachmentsRepo.getAttachmentByItem(handle, paperId, fileName),
+      attachments.getAttachmentByItem(handle, paperId, fileName),
     listAttachments: paperId =>
-      (attachmentsRepo.listAttachments(handle, paperId) as Array<Record<string, unknown>>).map(row => ({
+      (attachments.listAttachmentRows(handle, paperId) as Array<Record<string, unknown>>).map(row => ({
         id: String(row.id),
         ext: String(row.ext),
         fileName: String(row.fileName),
         isMain: row.isMain === true,
       })),
-    allAttachments: () => attachmentsRepo.allAttachments(handle),
+    allAttachments: () => attachments.allAttachments(handle),
     defaultPdfAttachment: (paperId) => {
-      const row = attachmentsRepo.defaultPdfAttachment(handle, paperId)
+      const row = attachments.defaultPdfAttachment(handle, paperId)
       return row
         ? {
             id: String(row.id),
@@ -240,7 +239,7 @@ function prepareBackend(
         : null
     },
     insertAttachment: (paperId, ext, fileName, opts) => {
-      attachmentsRepo.insertAttachment(handle, paperId, ext, fileName, opts)
+      attachments.insertAttachment(handle, paperId, ext, fileName, opts)
     },
   }
   // 摘要检测的 Promise 桥：路由插行后登记，worker 结算时兑现
@@ -261,6 +260,7 @@ function prepareBackend(
     emit,
     id => papersRepo.getPaper(handle, id) as PaperDetail | null,
   )
+  const markLibraryDirty = (paperIds?: string[]): void => librarySearch.markDirty(paperIds)
 
   const runner = figures.createRunner(
     {
@@ -268,7 +268,7 @@ function prepareBackend(
       detectPool,
       emit,
       taskWaiters: extractionWaiters,
-      markLibraryDirty: paperIds => librarySearch.markDirty(paperIds),
+      markLibraryDirty,
     },
     (rowId, result) => {
       const resolve = abstractWaiters.get(rowId)
@@ -333,7 +333,7 @@ function prepareBackend(
     emit,
     taskWaiters: extractionWaiters,
     files: attachmentFiles,
-    markLibraryDirty: paperIds => librarySearch.markDirty(paperIds),
+    markLibraryDirty,
   }
   // 附件业务的端口实现（标签占用、提取副作用、提取任务路径改写）
   const attachmentDeps: AttachmentDeps = {
@@ -478,7 +478,7 @@ function prepareBackend(
     download,
     attachmentDeps,
     librarySearch,
-    markLibraryDirty: paperIds => librarySearch.markDirty(paperIds),
+    markLibraryDirty,
   }
   onStartupTiming(
     'backendAssembly',

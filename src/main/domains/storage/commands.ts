@@ -39,7 +39,7 @@ export const commands: Record<string, Cmd> = {
   // 迁移前探测：校验目标 + 统计源体积/文件数/剩余空间（确认弹窗展示）
   storage_probe: (d, a) =>
     service.probeTarget(d.core.dataDir, String(a.target ?? '')),
-  // 执行迁移（成功即写配置；调用方随后调 storage_relaunch 重启）
+  // 执行迁移（成功即写配置，主进程延时自动 relaunch，不经渲染层命令）
   storage_migrate: (d, a) => service.migrateStorage(d, String(a.target ?? '')),
   storage_migrate_cancel: () => {
     service.requestMigrationCancel()

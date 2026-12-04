@@ -5,6 +5,7 @@ import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { arxivIdFromUrl, pdfNameForArxiv, pdfUrl } from '@shared/arxiv/domain'
 import { fmtBytes } from '@shared/lib/fmtBytes'
+import { sanitizeFileBase } from '@shared/lib/sanitize'
 import { APP_UA } from '@shared/lib/userAgent'
 import log from 'electron-log/main'
 // PDF 流式下载：arXiv 定向与网页直链共用一条落盘体，下载完成后经附件端口替换登记行。
@@ -262,7 +263,7 @@ function pdfNameFromUrl(url: string): string {
   catch {
     base = ''
   }
-  base = base.replace(/[\\/:*?"<>|]/g, '_').trim()
+  base = sanitizeFileBase(base)
   if (!base)
     base = 'paper.pdf'
   if (!/\.pdf$/i.test(base))
@@ -279,15 +280,10 @@ function pdfNameFromUrl(url: string): string {
  */
 function pdfNameForTitle(title: string, url: string): string {
   const base = Array.from(
-    title
-      .replace(/[\\/:*?"<>|]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .replace(/[. ]+$/, ''),
+    sanitizeFileBase(title, { replacement: ' ', collapseWhitespace: true }),
   )
     .slice(0, 120)
     .join('')
-    .trim()
     .replace(/[. ]+$/, '')
   if (!base)
     return pdfNameFromUrl(url)

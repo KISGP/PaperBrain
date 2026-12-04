@@ -13,6 +13,7 @@ import {
   isCanvasAttachment,
   isNoteAttachment,
 } from '@shared/lib/attachmentKinds'
+import { hasReservedFileChar } from '@shared/lib/sanitize'
 import { shell } from 'electron'
 import log from 'electron-log/main'
 // 附件文件与表行同步：入库复制、清单扫描、改名/移动/删除、笔记/画布读写、启动修复，
@@ -65,7 +66,7 @@ function entryWithSize(core: Core, id: string, e: Json): Json {
 export function listAttachments(core: Core, id: string): Json {
   const folder = resolveFolder(core, id)
   discoverUnregisteredAttachments(core, id, folder)
-  const files = (repo.listAttachments(core.handle, id)).map(e => entryWithSize(core, id, e))
+  const files = (repo.listAttachmentRows(core.handle, id)).map(e => entryWithSize(core, id, e))
   return {
     folder,
     files,
@@ -157,7 +158,7 @@ function scanAttachmentFiles(
  */
 function discoverUnregisteredAttachments(core: Core, id: string, folder: string): void {
   const known = new Set(
-    (repo.listAttachments(core.handle, id) as Array<{ fileName: string }>).map(row => row.fileName),
+    (repo.listAttachmentRows(core.handle, id) as Array<{ fileName: string }>).map(row => row.fileName),
   )
   const scannedFiles = scanAttachmentFiles(folder)
     .sort((a, b) => a.mtime - b.mtime || a.fileName.localeCompare(b.fileName))
@@ -305,7 +306,7 @@ export function attachFile(
     const parts = directory.replace(/\\/g, '/').split('/')
     if (
       !directory
-      || parts.some(part => isUnsafePathPart(part) || part.startsWith('.') || /[<>:"|?*\u0000-\u001F]/.test(part))
+      || parts.some(part => isUnsafePathPart(part) || part.startsWith('.') || hasReservedFileChar(part))
     ) {
       throw new TypeError('附件目录路径无效')
     }
@@ -328,7 +329,7 @@ export function attachFile(
     if (
       !isAbsolute(sourcePath)
       || !relativePath
-      || parts.some(part => isUnsafePathPart(part) || part.startsWith('.') || /[<>:"|?*\u0000-\u001F]/.test(part))
+      || parts.some(part => isUnsafePathPart(part) || part.startsWith('.') || hasReservedFileChar(part))
       || sourcePath.split(/[\\/]/).pop() !== name
     ) {
       skipped.push({ path: sourcePath, reason: '附件路径无效' })
@@ -593,8 +594,13 @@ export function createNote(core: Core, id: string): Json {
 /**
  * @description excalidraw 空画布初始 scene（官方文件格式：elements 空 + appState/files 空对象）。
  */
-const EMPTY_SCENE
+export const EMPTY_SCENE
   = '{"type":"excalidraw","version":2,"source":"PaperBrain","elements":[],"appState":{},"files":{}}'
+
+/**
+ * @description 缺省画布文件名（手动新建与 agent 缺省寻址同源，重名自动追加序号）。
+ */
+export const DEFAULT_CANVAS_NAME = '画布.excalidraw'
 
 /**
  * @description 新建画布：自动命名「画布.excalidraw」（重名追加序号）、写入空 scene 并登记为附件。
@@ -607,8 +613,8 @@ export function createCanvas(core: Core, id: string): Json {
     throw new Error('论文不存在')
   const folder = resolveFolder(core, id)
   mkdirSync(folder, { recursive: true })
-  const target = uniqueTarget(folder, '画布.excalidraw')
-  const name = target.split(/[\\/]/).pop() ?? '画布.excalidraw'
+  const target = uniqueTarget(folder, DEFAULT_CANVAS_NAME)
+  const name = target.split(/[\\/]/).pop() ?? DEFAULT_CANVAS_NAME
   writeFileSync(target, EMPTY_SCENE, 'utf8')
   repo.insertAttachment(core.handle, id, 'excalidraw', name)
   return { ok: true, name }
@@ -818,7 +824,7 @@ export function moveAttachmentFolder(
   ignoredLatexWorkspaceRoot?: string,
 ): Json {
   const oldPath = attachmentPath(deps.core, id, folderName)
-  const descendants = (repo.listAttachments(deps.core.handle, id) as Array<{ fileName: string }>)
+  const descendants = (repo.listAttachmentRows(deps.core.handle, id) as Array<{ fileName: string }>)
     .filter(row => row.fileName.startsWith(`${folderName}/`))
   if (descendants.some(row => deps.usage.isDocTabOpen(id, row.fileName, ignoredLatexWorkspaceRoot))) {
     return { error: '该文件夹内有附件正在阅读，请先关闭相关标签' }
@@ -901,7 +907,7 @@ function moveFolderEntry(
     return { ok: true, name: nextFolder }
   if (existsSync(destination))
     return { error: '目标文件夹已存在同名条目' }
-  const rows = repo.listAttachments(core.handle, id) as Array<{ fileName: string }>
+  const rows = repo.listAttachmentRows(core.handle, id) as Array<{ fileName: string }>
   const sourcePrefix = `${folderName}/`
   const targetPrefix = `${nextFolder}/`
   if (rows.some(row =>
@@ -956,7 +962,7 @@ export function renameAttachmentFolder(
   ignoredLatexWorkspaceRoot?: string,
 ): Json {
   const oldPath = attachmentPath(deps.core, id, folderName)
-  const descendants = (repo.listAttachments(deps.core.handle, id) as Array<{ fileName: string }>)
+  const descendants = (repo.listAttachmentRows(deps.core.handle, id) as Array<{ fileName: string }>)
     .filter(row => row.fileName.startsWith(`${folderName}/`))
   if (descendants.some(row => deps.usage.isDocTabOpen(id, row.fileName, ignoredLatexWorkspaceRoot))) {
     return { error: '该文件夹内有附件正在阅读，请先关闭相关标签' }
@@ -1081,7 +1087,7 @@ export async function deleteAttachmentFolder(
   catch {
     return { error: '文件夹路径非法' }
   }
-  const descendants = (repo.listAttachments(deps.core.handle, id) as Array<{
+  const descendants = (repo.listAttachmentRows(deps.core.handle, id) as Array<{
     id: string
     fileName: string
     isMain: boolean
@@ -1160,7 +1166,7 @@ async function deleteFolderEntry(
   }
 
   const prefix = `${folderName}/`
-  const descendants = (repo.listAttachments(core.handle, id) as Array<{ fileName: string }>).filter(
+  const descendants = (repo.listAttachmentRows(core.handle, id) as Array<{ fileName: string }>).filter(
     row => row.fileName.startsWith(prefix),
   )
   try {

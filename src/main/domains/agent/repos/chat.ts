@@ -70,19 +70,6 @@ export function listChatSessions(handle: DbHandle): ChatSession[] {
 }
 
 /**
- * @description 某篇论文绑定的会话（updatedAt 降序）。
- */
-export function listPaperChatSessions(handle: DbHandle, paperId: string, fileName: string): ChatSession[] {
-  return handle.db
-    .select()
-    .from(chatSessions)
-    .where(eq(chatSessions.paperId, paperId))
-    .orderBy(desc(chatSessions.updatedAt))
-    .all()
-    .filter(r => r.fileName === fileName)
-}
-
-/**
  * @description 按 id 取会话行；不存在返回 null。
  */
 export function getChatSession(handle: DbHandle, id: string): ChatSession | null {

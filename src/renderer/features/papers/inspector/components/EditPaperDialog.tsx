@@ -9,13 +9,13 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import ModalShell from '@/components/ui/ModalShell'
 import PartialDateInput from '@/components/ui/PartialDateInput'
+import { cn } from '@/lib/cn'
+import { FIELD_LG_CLS } from '@/styles/formField'
 import { OVERLAY_Z } from '@/styles/overlayZ'
 import VenueCombobox from '../../components/VenueCombobox'
 
-const INPUT_CLS
-  = 'h-9 w-full rounded-md border border-panel-border bg-panel px-2.5 text-base text-text outline-none placeholder:text-faint focus:border-accent'
-const TEXTAREA_CLS
-  = 'w-full resize-y rounded-md border border-panel-border bg-panel px-2.5 py-2 text-base leading-relaxed text-text outline-none placeholder:text-faint focus:border-accent'
+const INPUT_CLS = cn(FIELD_LG_CLS, 'w-full')
+const TEXTAREA_CLS = cn(FIELD_LG_CLS, 'h-auto w-full resize-y py-2 leading-relaxed')
 const LABEL_CLS = 'mb-1 block text-sm font-medium text-muted'
 
 /**

@@ -4,6 +4,7 @@ import type { ZoteroItem } from './scanTypes'
 import { randomUUID } from 'node:crypto'
 import { extname, join, resolve } from 'node:path'
 import { normalizeDoi } from '@shared/arxiv/domain'
+import { sanitizeFileBase } from '@shared/lib/sanitize'
 // Zotero 本地文库扫描导入编排：扫描数据由 UtilityProcess 产出，导入按扫描令牌选择复制。
 import {
   copyFile,
@@ -42,10 +43,7 @@ const fieldNames = [
  * @returns 不含 Windows 保留字符的文件名。
  */
 function safeFilePart(value: string): string {
-  const result = value
-    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_')
-    .replace(/[. ]+$/g, '')
-    .trim()
+  const result = sanitizeFileBase(value)
   return result && result !== '.' && result !== '..'
     ? result
     : 'attachment'

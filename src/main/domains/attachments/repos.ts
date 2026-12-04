@@ -34,9 +34,9 @@ export function attachmentsOf(handle: DbHandle, itemId: string): Json[] {
 }
 
 /**
- * @description 该条目附件行（attachmentsOf 直通）。
+ * @description 该条目附件行（attachmentsOf 直通；与业务级 listAttachments 同名故行级版命名区分）。
  */
-export function listAttachments(handle: DbHandle, itemId: string): Json[] {
+export function listAttachmentRows(handle: DbHandle, itemId: string): Json[] {
   return attachmentsOf(handle, itemId)
 }
 
