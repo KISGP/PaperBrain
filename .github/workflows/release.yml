@@ -41,7 +41,6 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      # electron-builder 直传：创建 draft release 并上传 exe + latest.yml + blockmap（更新链路所需）
       - name: Build and package
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -49,6 +48,8 @@ jobs:
           npm run build
           npx electron-builder --win nsis --x64 --publish always
 
+      # electron-builder 的 GitHub publisher 存在静默漏传（exit 0 但部分资产未上传）：
+      # 补传本地产物兜底，并终检更新链路必需资产（exe/latest.yml），缺失即失败
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -56,10 +57,12 @@ jobs:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
           RELEASE_PRERELEASE: ${{ steps.release.outputs.prerelease }}
         run: |
-          if [[ "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" != "true" ]]; then
-            echo "Draft release $RELEASE_TAG not found; electron-builder publish failed" >&2
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG not found; electron-builder publish did not create it" >&2
             exit 1
           fi
+
+          gh release upload "$RELEASE_TAG" out/installers/win64/* --clobber
 
           edit_args=(--draft=false --title "PaperBrain ${RELEASE_VERSION}")
           if [[ "${RELEASE_PRERELEASE}" == "true" ]]; then
@@ -68,3 +71,10 @@ jobs:
             edit_args+=(--latest)
           fi
           gh release edit "$RELEASE_TAG" "${edit_args[@]}"
+
+          assets="$(gh release view "$RELEASE_TAG" --json assets --jq '[.assets[].name] | join("\n")')"
+          if ! grep -q '\.exe$' <<<"$assets" || ! grep -qx 'latest.yml' <<<"$assets"; then
+            echo "Release assets incomplete (exe/latest.yml missing):" >&2
+            printf '%s\n' "$assets" >&2
+            exit 1
+          fi
