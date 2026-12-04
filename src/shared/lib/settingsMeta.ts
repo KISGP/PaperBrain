@@ -7,8 +7,21 @@ export const EXTRACT_CONCURRENCY = { def: 1, min: 1, max: 4 } as const
 /** 检测池：版面检测并行工作进程数区间。 */
 export const DETECT_CONCURRENCY = { def: 2, min: 1, max: 4 } as const
 
+/** 翻译并发闸档位：设置页选项清单，区间随首尾派生。 */
+export const TRANSLATE_CONCURRENCY_GEARS = [1, 2, 4, 8] as const
+
+/** 翻译并发闸容量区间（全局 LLM 请求同时上限，跨论文共享）。 */
+export const TRANSLATE_CONCURRENCY = {
+  def: 4,
+  min: TRANSLATE_CONCURRENCY_GEARS[0],
+  max: TRANSLATE_CONCURRENCY_GEARS[TRANSLATE_CONCURRENCY_GEARS.length - 1],
+} as const
+
 /** 搜索缓存 TTL（分钟）默认值，0 表示不缓存。 */
 export const SEARCH_CACHE_TTL_DEF = 5
+
+/** 翻译缓存 TTL（分钟）默认值，0 表示永不过期。 */
+export const TRANSLATE_CACHE_TTL_DEF = 30
 
 /**
  * @description LaTeX 临时预览保留天数可选值。

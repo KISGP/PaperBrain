@@ -2,6 +2,12 @@ import type { CommercialTranslateEngine, TranslateCommercialCfgs } from '@shared
 import type { Settings } from '@shared/types'
 import type { SelectOption } from '@/components/ui/Select'
 import {
+  clampRange,
+  TRANSLATE_CACHE_TTL_DEF,
+  TRANSLATE_CONCURRENCY,
+  TRANSLATE_CONCURRENCY_GEARS,
+} from '@shared/lib/settingsMeta'
+import {
   COMMERCIAL_ENGINE_FIELDS,
   COMMERCIAL_ENGINE_HINTS,
   COMMERCIAL_ENGINE_OPTIONS,
@@ -34,11 +40,7 @@ import { saveSetting } from '@/lib/settings'
 import { FIELD_CLS } from '@/styles/formField'
 import { DetailField, GroupCaption, SettingRow } from '../ui'
 
-/**
- * @description 整篇翻译并发档位（与主进程读取侧 1–8 钳制一致）。
- */
-const TRANSLATE_CONCURRENCY = [1, 2, 4, 8] as const
-const CONCURRENCY_OPTIONS = TRANSLATE_CONCURRENCY.map(n => ({
+const CONCURRENCY_OPTIONS = TRANSLATE_CONCURRENCY_GEARS.map(n => ({
   label: String(n),
   value: n,
 }))
@@ -59,13 +61,13 @@ function optionsWithCurrent(
 }
 
 /**
- * @description 缓存有效期读侧归一（分钟，非负整数；非法值回落默认 30）。
+ * @description 缓存有效期读侧归一（分钟，非负整数；非法值回落默认档）。
  */
 function ttlOf(v: unknown): number {
   const n = Number(v)
   return Number.isFinite(n) && n >= 0
     ? Math.round(n)
-    : 30
+    : TRANSLATE_CACHE_TTL_DEF
 }
 
 /**
@@ -276,12 +278,7 @@ export default function TranslateSettings() {
   const pdfEngine = String(settings.pdfTranslateEngine ?? '')
   const wordEngine = String(settings.wordTranslateEngine ?? '')
   const sentenceEngine = String(settings.sentenceTranslateEngine ?? '')
-  const concurrency = (() => {
-    const n = Number(settings.translateConcurrency)
-    return Number.isFinite(n) && n > 0
-      ? Math.min(8, Math.max(1, Math.round(n)))
-      : 4
-  })()
+  const concurrency = clampRange(settings.translateConcurrency, TRANSLATE_CONCURRENCY)
   const saveConcurrency = (n: number) => {
     if (n === concurrency)
       return

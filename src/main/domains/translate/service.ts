@@ -15,6 +15,7 @@ import type { TranslateEngine } from './pipeline/engines'
 import type { TranslateLlmConfig, TranslateLlmItem } from './pipeline/llm'
 import { join } from 'node:path'
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
+import { clampRange, TRANSLATE_CACHE_TTL_DEF, TRANSLATE_CONCURRENCY } from '@shared/lib/settingsMeta'
 import {
   isCommercialTranslateEngine,
   isWordEngineExtra,
@@ -82,17 +83,6 @@ type TranslateOutcome
  * @description 编排级 LLM 单请求超时（毫秒）。
  */
 const LLM_CALL_TIMEOUT_MS = 180_000
-/**
- * @description 并发闸容量合法区间（与设置页并发数档位一致；读取侧兜底钳制）。
- */
-const LLM_CONCURRENCY_MIN = 1
-const LLM_CONCURRENCY_MAX = 8
-const LLM_CONCURRENCY_DEFAULT = 4
-
-/**
- * @description 翻译缓存有效期默认值（分钟；设置缺省与读侧兜底同值）。
- */
-const TRANSLATE_CACHE_TTL_DEFAULT = 30
 
 /**
  * @description 解析用户输入的页码范围；空白输入表示整册。
@@ -144,7 +134,7 @@ function cacheParams(cfg: TranslateLlmConfig): string {
 function cacheCutoff(ttlMin: number): number | null {
   const n = Number.isFinite(ttlMin)
     ? Math.round(ttlMin)
-    : TRANSLATE_CACHE_TTL_DEFAULT
+    : TRANSLATE_CACHE_TTL_DEF
   return n > 0
     ? Date.now() - n * 60_000
     : null
@@ -315,7 +305,7 @@ export class TranslateService {
   private running = new Map<string, RunningJob>()
   private detectWaiters = new Map<string, (v: TranslateDetectResult) => void>()
   /** LLM 并发闸：单实例跨论文任务共享额度（容量随设置在 start 时调整） */
-  private llmSlots = new DynamicSemaphore(LLM_CONCURRENCY_DEFAULT)
+  private llmSlots = new DynamicSemaphore(TRANSLATE_CONCURRENCY.def)
 
   /**
    * @description 组装翻译编排服务。
@@ -376,12 +366,7 @@ export class TranslateService {
         : new Error('未找到所选模型，请在设置「模型」页添加并重新选择')
     }
     const { engine, cfg, commercial } = resolved
-    const concRaw = Number(s.translateConcurrency)
-    this.llmSlots.tune(
-      Number.isFinite(concRaw)
-        ? Math.min(LLM_CONCURRENCY_MAX, Math.max(LLM_CONCURRENCY_MIN, Math.round(concRaw)))
-        : LLM_CONCURRENCY_DEFAULT,
-    )
+    this.llmSlots.tune(clampRange(s.translateConcurrency, TRANSLATE_CONCURRENCY))
     requireModels(core, 'layout')
     const cacheCutoffMs = cacheCutoff(Number(s.translateCacheTtl))
     const att = attachmentsRepo.getAttachment(core.handle, attachmentId)

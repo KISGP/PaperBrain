@@ -9,6 +9,8 @@ import {
   EXTRACT_CONCURRENCY,
   LATEX_PREVIEW_RETENTION_DEFAULT,
   SEARCH_CACHE_TTL_DEF,
+  TRANSLATE_CACHE_TTL_DEF,
+  TRANSLATE_CONCURRENCY,
 } from '@shared/lib/settingsMeta'
 import { SEARCH_API_KEY_SETTINGS } from '@shared/search/net/keys'
 // 设置域：账号偏好行（server key=account）与设备偏好行（local key=app）双行 JSON。
@@ -92,10 +94,10 @@ export function getSettings(core: Core): Json {
     rssFilter: { regexes: [] },
     // 应用级 HTTP/SOCKS5 代理（留空=跟随系统代理）
     proxy: '',
-    // 翻译并发闸：全局 LLM 请求同时上限（1–8，跨论文共享）
-    translateConcurrency: 4,
+    // 翻译并发闸：全局 LLM 请求同时上限（跨论文共享）
+    translateConcurrency: TRANSLATE_CONCURRENCY.def,
     // 翻译缓存有效期（分钟，0=永不过期；读取侧过期不命中，应用启动时物理清扫）
-    translateCacheTtl: 30,
+    translateCacheTtl: TRANSLATE_CACHE_TTL_DEF,
     latexEngineDir: '',
     latexCacheDir: '',
     latexPreviewRetentionDays: LATEX_PREVIEW_RETENTION_DEFAULT,
