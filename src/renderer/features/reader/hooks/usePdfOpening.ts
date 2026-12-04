@@ -76,10 +76,18 @@ export function usePdfOpening({
       const raster = bitmaps[visiblePages[i]]
       return element.dataset.cardsReady === 'true' && (raster?.failed !== undefined || !!raster?.bitmap?.width)
     })
-    if (ready) {
-      engine.setOpeningPages([])
-      onOpened()
+    if (!ready)
+      return
+    // 位于首屏上方的来源页仍可能有卡片伸入视口。
+    const pendingGutters = container.querySelectorAll<HTMLElement>('[data-annotation-cards-pending="true"]')
+    if (Array.from(pendingGutters).some((element) => {
+      const rect = element.getBoundingClientRect()
+      return rect.right > left && rect.left < right && rect.top < bottom
+    })) {
+      return
     }
+    engine.setOpeningPages([])
+    onOpened()
   }, [
     annotationsReady,
     bitmaps,

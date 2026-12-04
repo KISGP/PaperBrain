@@ -82,7 +82,6 @@ export default function useAnnotationOverlay(opts: {
   const [pinnedId, setPinnedId] = useState<string | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [heights, setHeights] = useState(() => new Map<string, number>())
-  const [cardScrollTop, setCardScrollTop] = useState(0)
   const [previousCardDragging, setPreviousCardDragging] = useState(cardDragging)
   if (previousCardDragging !== cardDragging) {
     setPreviousCardDragging(cardDragging)
@@ -312,9 +311,7 @@ export default function useAnnotationOverlay(opts: {
     if (q && position) {
       const W = size.w || 600
       const { side, top, height } = position
-      const visibleTop = Math.max(0, top - cardScrollTop)
-      const visibleBottom = Math.min(H, top + height - cardScrollTop)
-      const cy = (visibleTop + visibleBottom) / 2
+      const cy = top + height / 2
       const hy = (q.y + q.h / 2) * H
       let x1: number, y1: number, x2: number, y2: number
       if (side === 'left') {
@@ -329,7 +326,7 @@ export default function useAnnotationOverlay(opts: {
         x2 = pageLeft + (q.x + q.w) * W // 高亮右缘
         y2 = hy
       }
-      conn = visibleTop < visibleBottom && (
+      conn = (
         <>
           <path
             d={`M ${x1} ${y1} C ${x1 + (x2 - x1) * 0.5} ${y1}, ${x1 + (x2 - x1) * 0.5} ${y2}, ${x2} ${y2}`}
@@ -358,7 +355,6 @@ export default function useAnnotationOverlay(opts: {
     setActiveId,
     cardDragging,
     cardRefs: cardElementsRef,
-    setCardScrollTop,
     cardAnns,
     cardLayout,
     dragQuads,

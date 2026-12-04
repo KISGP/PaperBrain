@@ -17,7 +17,7 @@ import {
 } from '@dnd-kit/core'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import { GripVertical, Maximize2, RotateCcw, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import MarkdownInput from '@/components/ui/MarkdownInput'
 import ModalShell from '@/components/ui/ModalShell'
@@ -51,9 +51,9 @@ const gutterCollision: CollisionDetection = args =>
     data: { ...collision.data, pointerY: args.pointerCoordinates?.y },
   }))
 
-function GutterDropArea({ side, width, scrollable }: { side: AnnotationCardSide, width: number, scrollable: boolean }) {
+function GutterDropArea({ side, width, height }: { side: AnnotationCardSide, width: number, height: number }) {
   const { setNodeRef } = useDroppable({ id: side })
-  return <div ref={setNodeRef} className={cn('absolute inset-y-0', scrollable && 'pointer-events-auto')} style={{ [side]: 0, width }} />
+  return <div ref={setNodeRef} className="absolute top-0" style={{ [side]: 0, width, height }} />
 }
 
 function AnnotationCard({
@@ -232,16 +232,13 @@ function AnnotationCard({
   )
 }
 
-function findDropSlot(event: DragMoveEvent, snapshot: DragSnapshot, layer: HTMLDivElement): DropSlot | null {
+function findDropSlot(event: DragMoveEvent, snapshot: DragSnapshot, pageTop: number): DropSlot | null {
   const collision = event.collisions?.[0]
   const side = collision?.id
   const pointerY: unknown = collision?.data?.pointerY
   if ((side !== 'left' && side !== 'right') || typeof pointerY !== 'number')
     return null
-  const { top, bottom } = layer.getBoundingClientRect()
-  if (pointerY < top || pointerY >= bottom)
-    return null
-  const y = pointerY - top + layer.scrollTop
+  const y = pointerY - pageTop
   const cards = snapshot.layout.order[side].filter(id => id !== snapshot.id)
   const positions = snapshot.layout.positions
   for (const [index, id] of cards.entries()) {
@@ -289,33 +286,9 @@ export default function AnnotationGutter({
   const sensors = useSensors(useSensor(PointerSensor, {
     activationConstraint: { distance: 5 },
   }))
-  const { cardLayout, cardAnns, cardW, setCardScrollTop } = ov
+  const { cardLayout, cardAnns, cardW } = ov
   const resetId = manual && (cardLayout.order.left[0] ?? cardLayout.order.right[0])
-  const contentHeight = SIDES.reduce((height, side) => {
-    const lastId = cardLayout.order[side].at(-1)
-    const last = lastId && cardLayout.positions.get(lastId)
-    return last
-      ? Math.max(height, last.top + last.height + ANNOTATION_CARD_GAP)
-      : height
-  }, pageHeight)
 
-  useLayoutEffect(() => {
-    const layer = layerRef.current
-    if (!layer)
-      return
-    setCardScrollTop(layer.scrollTop)
-    const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.metaKey || event.deltaX !== 0)
-        return
-      const { scrollTop, scrollHeight, clientHeight } = layer
-      if ((event.deltaY < 0 && scrollTop > 0)
-        || (event.deltaY > 0 && scrollTop + clientHeight < scrollHeight - 1)) {
-        event.stopPropagation()
-      }
-    }
-    layer.addEventListener('wheel', onWheel, { passive: true })
-    return () => layer.removeEventListener('wheel', onWheel)
-  }, [setCardScrollTop])
   useEffect(() => () => {
     if (!dragRef.current)
       return
@@ -354,9 +327,9 @@ export default function AnnotationGutter({
   }
 
   const dropSlot = (event: DragMoveEvent) => {
-    const layer = layerRef.current
-    return dragRef.current && layer
-      ? findDropSlot(event, dragRef.current, layer)
+    const top = layerRef.current?.getBoundingClientRect().top
+    return dragRef.current && top !== undefined
+      ? findDropSlot(event, dragRef.current, top)
       : null
   }
   const cancelDrag = () => {
@@ -399,30 +372,35 @@ export default function AnnotationGutter({
     >
       <div
         ref={layerRef}
-        className="no-scrollbar pointer-events-none absolute inset-0 overflow-x-hidden overflow-y-auto"
-        onScroll={event => setCardScrollTop(event.currentTarget.scrollTop)}
+        className="pointer-events-none absolute inset-0"
+        data-annotation-cards-pending={!ov.cardsReady}
       >
-        <div className="relative" style={{ height: contentHeight }}>
-          {SIDES.map(side => (
-            <GutterDropArea key={side} side={side} width={width} scrollable={contentHeight > pageHeight} />
-          ))}
-          {cardAnns.map(annotation => (
-            <AnnotationCard
-              key={annotation.id}
-              annotation={annotation}
-              ov={ov}
-              enabled={enabled}
-              focusAnnId={focusAnnId}
-              onReset={enabled && resetId === annotation.id
-                ? () => onSave(manual, null)
-                : undefined}
-              onKeyboardMove={onKeyboardMove}
-            />
-          ))}
-          {drop && (
-            <div className="absolute z-25 h-0.5 bg-accent" style={{ [drop.side]: 0, top: drop.lineTop, width: cardW }} />
-          )}
-        </div>
+        {SIDES.map((side) => {
+          const lastId = cardLayout.order[side].at(-1)
+          const last = lastId
+            ? cardLayout.positions.get(lastId)
+            : undefined
+          const height = Math.max(pageHeight, last
+            ? last.top + last.height + ANNOTATION_CARD_GAP
+            : 0)
+          return <GutterDropArea key={side} side={side} width={width} height={height} />
+        })}
+        {cardAnns.map(annotation => (
+          <AnnotationCard
+            key={annotation.id}
+            annotation={annotation}
+            ov={ov}
+            enabled={enabled}
+            focusAnnId={focusAnnId}
+            onReset={enabled && resetId === annotation.id
+              ? () => onSave(manual, null)
+              : undefined}
+            onKeyboardMove={onKeyboardMove}
+          />
+        ))}
+        {drop && (
+          <div className="absolute z-25 h-0.5 bg-accent" style={{ [drop.side]: 0, top: drop.lineTop, width: cardW }} />
+        )}
       </div>
     </DndContext>
   )
