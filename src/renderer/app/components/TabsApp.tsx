@@ -14,6 +14,7 @@ import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
 import FileIcon from '@/components/ui/FileIcon'
 import ReaderLoading from '@/features/reader/components/ReaderLoading'
+import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { cn } from '@/lib/cn'
 import { isUiMotionReduced } from '@/lib/motion'
 import WindowControls from './WindowControls'
@@ -206,7 +207,7 @@ export default function TabsApp() {
   const splitInfoRef = useRef<ShellSplit | null>(splitInfo)
   splitInfoRef.current = splitInfo
 
-  useEffect(() => {
+  useIpcEvents(() => {
     const un = window.api.on(TABS_CHANGED_EVENT, ({ payload: pl }) => {
       captureFlip()
       const nextTabs = Array.isArray(pl?.tabs)
@@ -262,12 +263,8 @@ export default function TabsApp() {
         .catch(error => toast.error(String((error as Error)?.message ?? error)))
     })
     window.api.emit('shell-ready')
-    return () => {
-      un()
-      unPreview()
-      unReveal()
-    }
-  }, [])
+    return [un, unPreview, unReveal]
+  })
 
   /** 分屏比例镜像 ref（tabs-changed 回调与 divider 拖拽松手时读取当帧值） */
   const splitRatioRef = useRef(splitRatio)
@@ -513,8 +510,8 @@ export default function TabsApp() {
   }
 
   // 主进程结束手势（光标进入 PDF 区域时壳收不到 pointerup）：清本地手势并按需提交重排
-  useEffect(() => {
-    const un = window.api.on('tab-drag-finish', (e) => {
+  useIpcEvents(() => [
+    window.api.on('tab-drag-finish', (e) => {
       const pl = e.payload as { tabId?: string, detached?: boolean } | null
       const tabId = String(pl?.tabId ?? '')
       dragCleanupRef.current?.()
@@ -525,9 +522,8 @@ export default function TabsApp() {
       if (!pl?.detached)
         commitReorder(ld.id, ld.overIndex)
       updateLocalDrag(null)
-    })
-    return un
-  }, [])
+    }),
+  ])
 
   /**
    * @description 页签/组条目按下：窗内拖动=重排（条目跟手+让位）；普通页签拖出标签条由主进程 detach=拆成新窗跟手。

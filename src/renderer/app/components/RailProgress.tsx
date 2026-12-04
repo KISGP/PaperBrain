@@ -1,10 +1,10 @@
 import type { LibrarySearchProgress } from '@shared/search/local/types'
 import type { SyncProgress } from '@shared/sync'
 import type { LatexEngineDownloadTask } from '@/features/latex/store/engineDownload'
-import type { DownloadTask } from '@/features/papers/store/downloads'
 import type { FigureJob } from '@/features/papers/store/figureJobs'
 import type { RssImportJob } from '@/features/rss/store'
 import type { TranslateTask } from '@/features/translate/store/index'
+import type { DownloadTask } from '@/store/downloads'
 import type { ZoteroImportProgress } from '@/store/projectProgress'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {
@@ -28,10 +28,6 @@ import {
 
   useLatexEngineDownload,
 } from '@/features/latex/store/engineDownload'
-import {
-
-  useDownloads,
-} from '@/features/papers/store/downloads'
 import { useFigureJobs } from '@/features/papers/store/figureJobs'
 import { useRssImportStore } from '@/features/rss/store'
 import { useLocalSearchStore } from '@/features/search/local/store'
@@ -42,6 +38,10 @@ import {
 } from '@/features/translate/store/index'
 import { cn } from '@/lib/cn'
 import { fmtBytes } from '@/lib/format'
+import {
+
+  useDownloads,
+} from '@/store/downloads'
 import { useProjectProgress } from '@/store/projectProgress'
 import { useUiStore } from '@/store/store'
 

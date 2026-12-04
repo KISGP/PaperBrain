@@ -1,7 +1,7 @@
 import type { Paper } from '@shared/types'
 import type { PaperWindow } from '../hooks/usePaperWindow'
-import type { DownloadTask } from '../store/downloads'
 import type { AttachEntry, RowItem } from './PaperListRow'
+import type { DownloadTask } from '@/store/downloads'
 import { ROW_HEIGHT } from './PaperListRow'
 
 /**

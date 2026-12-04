@@ -8,7 +8,7 @@ import {
   Trash2,
 } from 'lucide-react'
 // 设置页「订阅源」面板：自定义 feed 添加、源清单（启停 / 展开编辑名称与地址 / 删除）。
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
@@ -20,6 +20,7 @@ import {
   REFRESH_TIERS,
   useRssRefreshPref,
 } from '@/features/rss'
+import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { cn } from '@/lib/cn'
 import { saveSetting } from '@/lib/settings'
 import { FIELD_CLS } from '@/styles/formField'
@@ -97,8 +98,8 @@ export default function RssSources() {
       { loaded: number, total: number | null, done: boolean, error?: string }
     >
   >({})
-  useEffect(() => {
-    const off = window.api.on('rss-import-progress', (e) => {
+  useIpcEvents(() => [
+    window.api.on('rss-import-progress', (e) => {
       const p = e.payload as {
         feedId?: string
         loaded: number
@@ -128,9 +129,8 @@ export default function RssSources() {
         if (p.error)
           toast.error(`导入失败：${p.error}`)
       }
-    })
-    return off
-  }, [qc])
+    }),
+  ])
 
   const invalidate = () => {
     void qc.invalidateQueries({

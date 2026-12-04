@@ -1,6 +1,6 @@
 import type { AttachmentRevealTarget, Paper, Tag } from '@shared/types'
-import type { DownloadTask } from '@/features/papers/store/downloads'
 import type { ColumnDef } from '@/features/papers/store/listColumns'
+import type { DownloadTask } from '@/store/downloads'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { isNoteAttachment } from '@shared/lib/attachmentKinds'
 import { tagPathsOf } from '@shared/lib/paperOrder'
@@ -31,7 +31,6 @@ import { Button } from '@/components/ui/Button'
 import Checkbox from '@/components/ui/Checkbox'
 import FileIcon from '@/components/ui/FileIcon'
 import MathText from '@/components/ui/MathText'
-import { DOWNLOAD_KIND_NOUNS } from '@/features/papers/store/downloads'
 import {
   COLUMN_SHIFT_TRANSITION,
 
@@ -43,6 +42,7 @@ import {
 import { cn } from '@/lib/cn'
 import { fmtBytes } from '@/lib/format'
 import { addedDateTextOf, dateTextOf, shortAuthors } from '@/lib/paper'
+import { DOWNLOAD_KIND_NOUNS } from '@/store/downloads'
 import { INLINE_INPUT_CLS } from '@/styles/formField'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
 import AttachmentCloudDocsMenu from './AttachmentCloudDocsMenu'

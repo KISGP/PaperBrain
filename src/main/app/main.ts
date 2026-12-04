@@ -27,6 +27,7 @@ import {
   resolvedThemeScheme,
   syncWindowBackgrounds,
 } from '../windows/theme'
+import { setMaximizedBroadcast } from '../windows/windowState'
 import { initBackend } from './backend'
 import { broadcast, broadcastBackendEvent, installEventChannel } from './events'
 import { invokeRoute } from './ipc'
@@ -229,6 +230,7 @@ app.whenReady().then(() => {
   nativeTheme.on('updated', () => syncWindowBackgrounds())
   installPbimgProtocol(getDeps)
   installEventChannel(getDeps)
+  setMaximizedBroadcast(broadcast)
   ipcMain.on('theme_boot', (event) => {
     event.returnValue = {
       theme: resolvedTheme(),

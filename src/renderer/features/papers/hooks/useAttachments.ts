@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
+import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { onDragDropEvent } from '@/lib/ipc'
 import { saveSetting } from '@/lib/settings'
 import { startArxivPdfDownload } from '@/store/arxivDownload'
@@ -486,20 +487,17 @@ export default function useAttachments(
     [refreshAttachments],
   )
 
-  useEffect(() => {
-    const offs = [
-      window.api.on('layout-pdf-ready', (e) => {
-        const p = e.payload as { paperId: string, fileName: string }
-        toast.success(`检测标注 PDF 已生成：${p.fileName}`)
-        refreshAttachments(p.paperId)
-      }),
-      window.api.on('layout-pdf-failed', (e) => {
-        const p = e.payload as { error: string }
-        toast.error(`检测标注 PDF 生成失败：${p.error}`)
-      }),
-    ]
-    return () => offs.forEach(off => off())
-  }, [refreshAttachments])
+  useIpcEvents(() => [
+    window.api.on('layout-pdf-ready', (e) => {
+      const p = e.payload as { paperId: string, fileName: string }
+      toast.success(`检测标注 PDF 已生成：${p.fileName}`)
+      refreshAttachments(p.paperId)
+    }),
+    window.api.on('layout-pdf-failed', (e) => {
+      const p = e.payload as { error: string }
+      toast.error(`检测标注 PDF 生成失败：${p.error}`)
+    }),
+  ])
 
   return {
     attach,

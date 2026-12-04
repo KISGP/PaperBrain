@@ -8,6 +8,7 @@ import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
 import ModalShell from '@/components/ui/ModalShell'
 import SectionCard from '@/components/ui/SectionCard'
+import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { cn } from '@/lib/cn'
 import { logger } from '@/lib/logger'
 import { FIELD_CLS } from '@/styles/formField'
@@ -92,14 +93,13 @@ export default function StorageLocationCard() {
   }
 
   // 迁移进度：常驻订阅，避免迁移开始与订阅建立之间的竞态
-  useEffect(() => {
-    const off = window.api.on('storage-migration-progress', (e) => {
+  useIpcEvents(() => [
+    window.api.on('storage-migration-progress', (e) => {
       const p = e.payload as Progress | null
       if (p)
         setProgress(p)
-    })
-    return off
-  }, [])
+    }),
+  ])
 
   // 预览弹窗内的路径实时校验：300ms 防抖（探测只读元数据并实测写权限）
   useEffect(() => {

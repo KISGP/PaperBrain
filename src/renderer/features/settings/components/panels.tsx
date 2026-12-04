@@ -62,6 +62,7 @@ import SectionCard from '@/components/ui/SectionCard'
 import Segmented from '@/components/ui/Segmented'
 import Select from '@/components/ui/Select'
 import Switch from '@/components/ui/Switch'
+import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { cn } from '@/lib/cn'
 import {
   broadcastUiFont,
@@ -948,22 +949,13 @@ export function ExtractPanel() {
     queryKey: ['extract-stats'],
     queryFn: () => window.api.extractStats(),
   })
-  useEffect(() => {
-    const off = window.api.on('extract-stats', () => {
+  useIpcEvents(() => [
+    window.api.on('extract-stats', () => {
       void qc.invalidateQueries({
         queryKey: ['extract-stats'],
       })
-    })
-    return off
-  }, [qc])
-  const stats = statsQuery.data ?? { count: 0, wastedMs: 0 }
-  // 任务记录（最近任务行）：挂载查询 + 提取事件到达时失效刷新
-  const tasksQuery = useQuery({
-    queryKey: ['extract-tasks'],
-    queryFn: () => window.api.extractTasks(),
-  })
-  useEffect(() => {
-    const offs = [
+    }),
+    ...[
       'figures-progress',
       'figures-extracted',
       'figures-failed',
@@ -977,9 +969,14 @@ export function ExtractPanel() {
         void qc.invalidateQueries({
           queryKey: ['extract-tasks'],
         })),
-    )
-    return () => offs.forEach(off => off())
-  }, [qc])
+    ),
+  ])
+  const stats = statsQuery.data ?? { count: 0, wastedMs: 0 }
+  // 任务记录（最近任务行）：挂载查询 + 提取事件到达时失效刷新
+  const tasksQuery = useQuery({
+    queryKey: ['extract-tasks'],
+    queryFn: () => window.api.extractTasks(),
+  })
   const tasks = tasksQuery.data?.tasks ?? []
   /* 钳制与默认值取自 shared 设置元数据（主进程同源），禁改字面量 */
   const concurrency = clampRange(

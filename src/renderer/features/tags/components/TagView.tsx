@@ -2,7 +2,7 @@ import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
 // 标签视图：只读展示某标签（含全部子孙标签）下的论文，复用列表行组件；不提供加成员/移出。
 import { useCallback, useMemo } from 'react'
 import { useApp } from '@/app/hooks/useApp'
-import PaperRowsView from '@/components/widget/PaperRowsView'
+import PaperRowsView from '@/features/papers/components/PaperRowsView'
 import { usePaperWindow } from '@/features/papers/hooks/usePaperWindow'
 import { useGroupToggle } from '@/hooks/useGroupToggle'
 

@@ -1,14 +1,14 @@
 import type { AgentModeState, AgentPermissionRequest } from '@shared/types'
 // 全局聊天的事件桥：订阅 agent-update 流并按 ACP sessionId 路由进 chat store。
 // 挂载在主窗根部（App.tsx）：聊天视图隐藏时生成不中断，终态照常落库。
-import { useEffect } from 'react'
+import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { useChatStore } from '../store/chat'
 
 /**
  * @description 订阅 agent-update（主进程已全窗广播，主窗直接消费；无匹配会话的事件忽略）。
  */
 export function useChatBridge(): void {
-  useEffect(() => {
+  useIpcEvents(() => {
     const unUpdate = window.api.on('agent-update', ({ payload }) => {
       const u = payload as {
         sessionId?: string
@@ -65,10 +65,6 @@ export function useChatBridge(): void {
         useChatStore.getState().removePermissionRequest(result.sessionId, result.requestId)
       }
     })
-    return () => {
-      unPermission()
-      unResolved()
-      unUpdate()
-    }
-  }, [])
+    return [unUpdate, unPermission, unResolved]
+  })
 }

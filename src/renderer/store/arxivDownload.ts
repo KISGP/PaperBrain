@@ -2,7 +2,7 @@ import { pdfNameForArxiv } from '@shared/arxiv/domain'
 // arXiv PDF 后台下载的前端发起模板：接管下载任务表生命周期（登记 → 下载 → 清除/标记失败）。
 // 进度经全局 pdf-download-* 事件进 downloads store；toast / 列表刷新等差异化尾部由调用方在返回的
 // Promise 上续接（resolve true = 下载成功，resolve false = 用户取消，reject = 失败且错误已写入任务表）。
-import { useDownloads } from '@/features/papers/store/downloads'
+import { useDownloads } from '@/store/downloads'
 
 /**
  * @description 发起某篇已入库论文的 arXiv PDF 后台下载并登记下载任务。

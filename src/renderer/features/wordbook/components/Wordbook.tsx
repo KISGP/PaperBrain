@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
 import { Button } from '@/components/ui/Button'
+import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { cn } from '@/lib/cn'
 import { INLINE_INPUT_CLS } from '@/styles/formField'
 
@@ -38,13 +39,14 @@ export default function Wordbook() {
       toast.error(String((e as Error)?.message || e))
     }
   }
-  useEffect(() => {
+  useIpcEvents(() => {
     void reload()
     // 阅读窗划词收藏等他窗写入经 wordbook-changed 广播,本页自动重取保持同步
-    return window.api.on('wordbook-changed', () => {
+    const off = window.api.on('wordbook-changed', () => {
       void reload()
     })
-  }, [])
+    return [off]
+  })
 
   /** 关闭新建浮层并清空草稿 */
   const closeCreate = () => {

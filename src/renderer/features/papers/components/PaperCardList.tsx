@@ -4,7 +4,7 @@ import type { ComponentType, CSSProperties } from 'react'
 // 下载状态显示在行右端。表格与卡片共用同一份排序/筛选结果，本组件只负责卡片态渲染与视图内交互；
 // 行按需挂载（react-window 动态行高 + 覆盖式滚动容器），长列表不再为每篇论文常驻卡片与菜单根。
 import type React from 'react'
-import type { DownloadTask } from '@/features/papers/store/downloads'
+import type { DownloadTask } from '@/store/downloads'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { authorsSummary, normalizeAuthors } from '@shared/lib/paperOrder'
 import { Pin, X } from 'lucide-react'
@@ -15,14 +15,14 @@ import { Button } from '@/components/ui/Button'
 import Checkbox from '@/components/ui/Checkbox'
 import MathText from '@/components/ui/MathText'
 import ScrollPane from '@/components/ui/ScrollPane'
+import { cn } from '@/lib/cn'
+import { dateTextOf } from '@/lib/paper'
+import { usedRootFontSize } from '@/lib/rootFontSize'
 import {
   DOWNLOAD_KIND_NOUNS,
   tasksByPaper,
   useDownloads,
-} from '@/features/papers/store/downloads'
-import { cn } from '@/lib/cn'
-import { dateTextOf } from '@/lib/paper'
-import { usedRootFontSize } from '@/lib/rootFontSize'
+} from '@/store/downloads'
 import { MENU_PANEL_CLS } from '@/styles/menu'
 import { PaperMenuItems } from './PaperListRow'
 

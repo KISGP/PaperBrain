@@ -2,8 +2,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { listen } from '@/lib/ipc'
 import { logger } from '@/lib/logger'
+import { useDownloads } from '@/store/downloads'
 import { invalidateAttachments } from '../store/attachments'
-import { useDownloads } from '../store/downloads'
 
 /**
  * @description 订阅 PDF 下载、附件复制与 LaTeX 文件复制事件，按独立任务标识更新状态并刷新受影响论文。

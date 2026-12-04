@@ -13,10 +13,11 @@ import type {
 import type { QueryClient } from '@tanstack/react-query'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 // 统一的应用上下文 Hook：组合 Zustand（UI 状态）+ TanStack Query（字典与窗口数据）。
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import toast from 'react-hot-toast'
 import { useListColumnsStore } from '@/features/papers/store/listColumns'
 import { bumpPaperPatch, bumpPaperWindow } from '@/features/papers/store/windowRev'
+import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { paperToListItem } from '@/lib/paper'
 import { useUiStore } from '@/store/store'
 
@@ -301,8 +302,8 @@ export function useApp() {
   )
 
   // 阅读进度自动更新广播：窗口已加载行与详情缓存就地更新（不进排序列，不重置窗口）
-  useEffect(() => {
-    const un = window.api.on('reading-progress-changed', (e) => {
+  useIpcEvents(() => [
+    window.api.on('reading-progress-changed', (e) => {
       const p = e.payload as { paperId?: string, progress?: number, progressSource?: string }
       if (!p?.paperId || typeof p.progress !== 'number')
         return
@@ -310,9 +311,8 @@ export function useApp() {
         ? 'manual'
         : 'auto'
       patchWindowRows(qc, p.paperId, { progress: p.progress, progressSource: source })
-    })
-    return un
-  }, [qc])
+    }),
+  ])
 
   const deletePaper = useCallback(
     async (id: string) => {
