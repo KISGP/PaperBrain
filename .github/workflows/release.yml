@@ -62,7 +62,28 @@ jobs:
             exit 1
           fi
 
-          gh release upload "$RELEASE_TAG" out/installers/win64/* --clobber
+          # 输出目录还有 win-unpacked/ 目录与 builder-effective-config.yaml，非发布资产：显式列举三类文件。
+          # 大文件上传偶发中断，逐资产带退避重试
+          upload_failed=0
+          for f in out/installers/win64/*.exe out/installers/win64/*.blockmap out/installers/win64/latest.yml; do
+            ok=0
+            for attempt in 1 2 3; do
+              if gh release upload "$RELEASE_TAG" "$f" --clobber; then
+                ok=1
+                break
+              fi
+              echo "upload attempt $attempt failed: $f" >&2
+              sleep $((attempt * 15))
+            done
+            if [ "$ok" != 1 ]; then
+              upload_failed=1
+              break
+            fi
+          done
+          if [ "$upload_failed" != 0 ]; then
+            echo "asset upload failed after retries" >&2
+            exit 1
+          fi
 
           edit_args=(--draft=false --title "PaperBrain ${RELEASE_VERSION}")
           if [[ "${RELEASE_PRERELEASE}" == "true" ]]; then
