@@ -9,6 +9,7 @@ import { logger } from '@/lib/logger'
  */
 export default function useAnnotationCardLayouts({ key, paperId, fileName }: { key: string, paperId: string, fileName: string }) {
   const [saved, setSaved] = useState<{ key: string, pages: Record<number, AnnotationCardOrder> }>()
+  const [loadedKey, setLoadedKey] = useState<string>()
   const [pending, setPending] = useState(() => new Map<string, AnnotationCardOrder | null>())
   const savingRef = useRef(new Set<string>())
   const revisionRef = useRef(0)
@@ -28,6 +29,10 @@ export default function useAnnotationCardLayouts({ key, paperId, fileName }: { k
       logger().error('[listAnnotationCardLayouts]', String(error))
       if (request === revisionRef.current && isCurrent())
         toast.error('批注卡片排布读取失败')
+    }
+    finally {
+      if (request === revisionRef.current && isCurrent())
+        setLoadedKey(key)
     }
   }, [key, paperId, fileName])
 
@@ -88,6 +93,7 @@ export default function useAnnotationCardLayouts({ key, paperId, fileName }: { k
   }, [key, paperId, fileName, refresh])
 
   return {
+    loaded: loadedKey === key || !paperId || !fileName,
     saved: saved?.key === key
       ? saved.pages
       : undefined,

@@ -14,6 +14,7 @@ import { sortSegmentsByReadingOrder } from '../lib/readingOrder'
 export default function useAnnotations(active: { key: string, paperId: string, fileName: string }) {
   const { key, paperId, fileName } = active
   const [anns, setAnns] = useState<Record<string, Annotation[]>>({})
+  const [loadedKey, setLoadedKey] = useState<string>()
   const annsRef = useRef(anns)
   annsRef.current = anns
 
@@ -53,6 +54,10 @@ export default function useAnnotations(active: { key: string, paperId: string, f
         logger().error('[listAnnotations]', String(error))
         if (revision === request)
           toast.error('批注加载失败')
+      }
+      finally {
+        if (revision === request)
+          setLoadedKey(key)
       }
     }
     const unlisten = listen('sync-progress', ({ payload }) => {
@@ -242,6 +247,7 @@ export default function useAnnotations(active: { key: string, paperId: string, f
 
   return {
     anns,
+    loaded: loadedKey === key || !paperId || !fileName,
     addAnnotation,
     updateAnnotation,
     deleteAnnotation,

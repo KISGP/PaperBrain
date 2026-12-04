@@ -81,11 +81,13 @@ export interface PageBitmapState {
 }
 
 /**
- * @description 引擎对外状态（store）：全部为 settled 语义，interactive 期间不变化。
+ * @description 引擎发布的已结算排版、页位图与尺寸结算状态。
  */
 export interface ViewportState {
   /** settled 容器宽（pages 容器 clientWidth；interactive 期间保持结算值） */
   containerW: number
+  /** 容器尺寸仍在结算，首屏保持加载状态。 */
+  layoutPending: boolean
   /** settled scale */
   scale: number
   fitMode: FitMode
@@ -146,6 +148,16 @@ function rowOfPage(n: number, rows: Array<{ pages: number[] }>): number {
       return i
   }
   return Math.max(0, n - 1)
+}
+
+/**
+ * @description 返回视口顶部所在的纵向行，页间距归入前一行。
+ */
+function rowAtTop(rows: PageLayout['rows'], top: number): PageLayout['rows'][number] {
+  let row = rows[0]
+  for (let i = 1; i < rows.length && rows[i].offset <= top; i++)
+    row = rows[i]
+  return row
 }
 
 /**
@@ -241,6 +253,7 @@ export class PdfViewportEngine {
   /** 订阅源：React 经 useViewport 按切片订阅；引擎内部经 getState/setState 读写 */
   readonly store = createStore<ViewportState>(() => ({
     containerW: 0,
+    layoutPending: false,
     scale: 1.2,
     fitMode: 'none',
     viewMode: 'vertical',
@@ -268,6 +281,7 @@ export class PdfViewportEngine {
   private prevLayout: PageLayout = EMPTY_LAYOUT
   /** interactive 期间最近一次容器宽（结算值来源） */
   private lastW = 0
+  private lastH = 0
   private settleTimer = 0
   /** 空闲对齐定时器：settle / 缩放 tick 后按方向（放大快去抖 / 缩小长静默）重置 */
   private alignTimer = 0
@@ -283,6 +297,8 @@ export class PdfViewportEngine {
   private inFlight = new Map<number, number>()
   /** 页面表面注册表：transform 与位图上屏的唯一写手 */
   private surfaces = new Map<number, PageSurfaceEls>()
+  private openingPages: number[] = []
+  private pendingMeasuredScroll: { layout: PageLayout, page: number, ratio: number, mode: ViewMode } | null = null
   private scrollRaf = 0
 
   /**
@@ -317,15 +333,16 @@ export class PdfViewportEngine {
    */
   setInputs(inputs: ViewportInputs, initialView?: InitialView): void {
     const sizesChanged = inputs.pageSizes !== this.inputs.pageSizes
+    const documentChanged = inputs.client !== this.inputs.client
     this.inputs = inputs
     if (!sizesChanged && !initialView) {
       this.scheduleRasters()
       return
     }
-    // 文档代际切换：旧文档的暂存栅格全部作废（client 已换，结果无消费方）
-    this.phase = 'settled'
-    for (const e of this.staged) e.res.bitmap.close()
-    this.staged = []
+    if (documentChanged) {
+      for (const e of this.staged) e.res.bitmap.close()
+      this.staged = []
+    }
     const s = this.store.getState()
     if (initialView) {
       const page = Math.min(initialView.page, inputs.pageCount)
@@ -341,14 +358,75 @@ export class PdfViewportEngine {
       this.relayout()
       return
     }
-    if (s.fitMode !== 'none' && inputs.pageSizes.length) {
-      const next = this.fitScaleFor(s.fitMode, s.containerW)
-      if (next !== null && next !== s.scale) {
-        this.commitScale(next)
-        return
+    const retained = sizesChanged && !documentChanged
+      ? this.captureMeasuredScroll()
+      : null
+    const next = s.fitMode === 'none'
+      ? null
+      : this.fitScaleFor(s.fitMode, s.containerW)
+    if (next !== null && next !== s.scale)
+      this.commitScale(next, !retained)
+    else this.relayout(!retained)
+    this.pendingMeasuredScroll = retained && { ...retained, layout: this.store.getState().layout }
+  }
+
+  /**
+   * @description 将首屏可见页加入渲染窗口，首次显示后恢复常规窗口选择。
+   */
+  setOpeningPages(pages: number[]): void {
+    if (pages.length === this.openingPages.length && pages.every((page, i) => page === this.openingPages[i]))
+      return
+    this.openingPages = pages
+    if (pages.length)
+      this.recomputeVirtualization()
+  }
+
+  /**
+   * @description 在 React 提交新页尺寸后恢复可见页的屏内位置。
+   */
+  applyMeasuredScroll(layout: PageLayout): void {
+    const retained = this.pendingMeasuredScroll
+    const el = this.el
+    const state = this.store.getState()
+    if (!retained || !el || layout !== state.layout)
+      return
+    this.pendingMeasuredScroll = null
+    if (layout !== retained.layout || retained.mode !== state.viewMode)
+      return
+    this.suppressScrollUntil = Date.now() + LAYOUT_SUPPRESS_MS
+    const idx = retained.page - 1
+    if (retained.mode === 'horizontal') {
+      el.scrollLeft = layout.colOffsets[idx] + retained.ratio * layout.widths[idx]
+    }
+    else {
+      const row = layout.rows[rowOfPage(retained.page, layout.rows)]
+      if (row)
+        el.scrollTop = row.offset + retained.ratio * row.height
+    }
+  }
+
+  /**
+   * @description 记录尺寸补齐前的可见页以及视口相对页边缘的位置。
+   */
+  private captureMeasuredScroll(): { page: number, ratio: number, mode: ViewMode } | null {
+    const el = this.el
+    const { layout, viewMode } = this.store.getState()
+    if (!el || !layout.heights.length)
+      return null
+    if (viewMode === 'horizontal') {
+      const idx = this.pageRef - 1
+      return {
+        page: this.pageRef,
+        ratio: (el.scrollLeft - layout.colOffsets[idx]) / Math.max(1, layout.widths[idx]),
+        mode: viewMode,
       }
     }
-    this.relayout()
+    const row = rowAtTop(layout.rows, el.scrollTop)
+    return {
+      page: row.pages[0],
+      ratio: (el.scrollTop - row.offset) / Math.max(1, row.height),
+      mode: viewMode,
+    }
   }
 
   /**
@@ -467,11 +545,8 @@ export class PdfViewportEngine {
     if (viewMode === 'horizontal')
       return { page: this.pageRef, ratioY: 0 }
 
-    const { rows } = layout
     const top = el.scrollTop
-    let row = rows[0]
-    for (let i = 1; i < rows.length && rows[i].offset <= top; i++)
-      row = rows[i]
+    const row = rowAtTop(layout.rows, top)
 
     return {
       page: row.pages[0],
@@ -588,12 +663,13 @@ export class PdfViewportEngine {
   /**
    * @description 按当前 settled 状态重建布局并提交：anchor 恢复滚动位置 + 虚拟化重算 + 栅格排程。
    */
-  private relayout(): void {
+  private relayout(restoreScroll = true): void {
     const s = this.store.getState()
     const layout = buildLayout(s.viewMode, this.inputs.pageSizes, s.scale)
     this.prevLayout = s.layout
     this.store.setState({ layout })
-    this.restoreScrollForLayout()
+    if (restoreScroll)
+      this.restoreScrollForLayout()
     this.recomputeVirtualization()
     this.scheduleRasters()
   }
@@ -601,13 +677,14 @@ export class PdfViewportEngine {
   /**
    * @description 提交缩放与布局，取消过期栅格后重新安排首绘，并按缩放方向延迟对齐已有位图。
    */
-  private commitScale(next: number): void {
+  private commitScale(next: number, restoreScroll = true): void {
     const s = this.store.getState()
     const prev = s.scale
     const layout = buildLayout(s.viewMode, this.inputs.pageSizes, next)
     this.prevLayout = s.layout
     this.store.setState({ scale: next, layout })
-    this.restoreScrollForLayout()
+    if (restoreScroll)
+      this.restoreScrollForLayout()
     this.recomputeVirtualization()
     this.cancelStaleRasters()
     this.applySurfaceTransforms()
@@ -680,13 +757,17 @@ export class PdfViewportEngine {
       visible = [s.page - 1, s.page, s.page + 1].filter(p => p >= 1 && p <= n)
     }
     const prev = s.renderPages.filter(p => p >= 1 && p <= n)
-    const merged = visible.concat(prev.filter(p => !visible.includes(p)))
-    const seen = new Set<number>()
-    const uniq = merged.filter(p => (seen.has(p)
-      ? false
-      : (seen.add(p), true)))
-    uniq.sort((a, b) => Math.abs(a - s.page) - Math.abs(b - s.page) || a - b)
-    const next = uniq.slice(0, BUFFER).sort((a, b) => a - b)
+    const opening = new Set(this.openingPages)
+    const uniq = [
+      ...new Set([
+        ...visible,
+        ...prev,
+        ...opening,
+      ]),
+    ]
+    uniq.sort((a, b) => Number(opening.has(b)) - Number(opening.has(a))
+      || Math.abs(a - s.page) - Math.abs(b - s.page) || a - b)
+    const next = uniq.slice(0, Math.max(BUFFER, opening.size)).sort((a, b) => a - b)
     const same
       = next.length === s.renderPages.length && next.every((v, i) => v === s.renderPages[i])
     if (same)
@@ -722,11 +803,15 @@ export class PdfViewportEngine {
     if (!this.el)
       return
     const w = this.el.clientWidth
+    const h = this.el.clientHeight
     const s = this.store.getState()
     const widthChanged = Math.abs(w - this.lastW) >= 0.5
-    if (!widthChanged && s.fitMode !== 'height')
+    if (!widthChanged && h === this.lastH)
       return
     this.lastW = w
+    this.lastH = h
+    if (!s.layoutPending)
+      this.store.setState({ layoutPending: true })
     this.phase = 'interactive'
     if (s.fitMode === 'width') {
       const target = this.fitScaleFor('width', w)
@@ -754,21 +839,16 @@ export class PdfViewportEngine {
     this.commitStaged()
     const s = this.store.getState()
     const widthChanged = this.lastW !== s.containerW
-    if (!widthChanged && s.fitMode !== 'height')
-      return
-    if (s.fitMode !== 'none') {
-      const next = this.fitScaleFor(s.fitMode, this.lastW)
-      if (next !== null && next !== s.scale) {
-        if (widthChanged)
-          this.store.setState({ containerW: this.lastW })
-        this.commitScale(next)
-        return
-      }
-    }
-    if (widthChanged) {
+    if (widthChanged)
       this.store.setState({ containerW: this.lastW })
+    const next = s.fitMode !== 'none' && (widthChanged || s.fitMode === 'height')
+      ? this.fitScaleFor(s.fitMode, this.lastW)
+      : null
+    if (next !== null && next !== s.scale)
+      this.commitScale(next)
+    else if (widthChanged || s.fitMode !== 'none')
       this.applySurfaceTransforms()
-    }
+    this.store.setState({ layoutPending: false })
   }
 
   /**
@@ -785,7 +865,7 @@ export class PdfViewportEngine {
     const replacedBitmaps: ImageBitmap[] = []
     let dirty = false
     for (const { page, scale, res } of staged) {
-      if (scale !== s.scale) {
+      if (scale !== s.scale || !s.renderPages.includes(page)) {
         res.bitmap.close()
         continue
       }
@@ -803,7 +883,6 @@ export class PdfViewportEngine {
       const els = this.surfaces.get(page)
       if (els)
         this.paintBitmap(page, els, bmp)
-      else res.bitmap.close()
       dirty = true
     }
     if (!dirty)
@@ -972,7 +1051,7 @@ export class PdfViewportEngine {
   }
 
   /**
-   * @description 首次渲染排程：窗口内无可用位图的页按离当前页远近排队，当前页 10ms 快通道、邻居页 180ms。
+   * @description 为缺少位图的页面排程，优先绘制首屏可见页与当前页。
    *  位图档位与 settled 的偏差不在此处理，对齐重栅格由空闲对齐调度器管。
    */
   private scheduleRasters(): void {
@@ -983,7 +1062,8 @@ export class PdfViewportEngine {
     for (const p of pages) {
       if (s.bitmaps[p]?.bitmap)
         continue
-      const fast = p === s.page || (s.viewMode === 'horizontal' && Math.abs(p - s.page) === 1)
+      const fast = p === s.page || this.openingPages.includes(p)
+        || (s.viewMode === 'horizontal' && Math.abs(p - s.page) === 1)
       this.queueRaster(p, s.scale, fast ? 10 : 180)
     }
   }
@@ -1068,12 +1148,16 @@ export class PdfViewportEngine {
       .then((res) => {
         if (this.inFlight.get(page) === scale)
           this.inFlight.delete(page)
-        // destroy 后表面注册表已清空：位图直接关闭（client 已销毁时 res 本身为 null）
         if (!res)
           return
+        const current = this.store.getState()
+        if (!this.el || !current.renderPages.includes(page)) {
+          res.bitmap.close()
+          return
+        }
         if (this.phase === 'interactive') {
           // 相位门控：动画期不入 store 不上屏；途中缩放 tick 已换档的过期结果直接丢弃
-          if (scale !== this.store.getState().scale) {
+          if (scale !== current.scale) {
             res.bitmap.close()
             return
           }
@@ -1104,7 +1188,6 @@ export class PdfViewportEngine {
         const els = this.surfaces.get(page)
         if (els)
           this.paintBitmap(page, els, bmp)
-        else res.bitmap.close()
         this.applySurfaceTransforms()
       })
       .catch((err: unknown) => {

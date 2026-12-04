@@ -68,6 +68,7 @@ import {
 
   savePenSettings,
 } from '@/lib/penStroke'
+import { usePdfOpening } from '../hooks/usePdfOpening'
 import { readChatAttachPref, readFormulaPickPref, readImagePreviewPref, writeChatAttachPref, writeFormulaPickPref, writeImagePreviewPref } from '../lib/hitToolPrefs'
 import { startPanelResize, usePanelCollapse } from '../lib/panelFx'
 import { readPdfReadingState, writePdfReadingState } from '../lib/pdfReadingState'
@@ -86,7 +87,6 @@ interface ActiveDoc {
   title: string
   /** PDF 文档 Worker 客户端（主线程不持有 pdf.js 文档） */
   client: PdfDocClient | null
-  loading: boolean
   error?: string
 }
 
@@ -114,7 +114,7 @@ function selectionPage(): number | null {
  * @description PDF 阅读标签：页面渲染 + 批注 + 侧边栏 + 阅读进度采集。
  */
 export default function ReaderPdf() {
-  const { docInfo, client, pagesMeta, docError, pageSizes } = usePdfDoc()
+  const { docInfo, client, pagesMeta, docError, pageSizes, measureOpeningPages } = usePdfDoc()
   // PDF 页面主题：页面间留白取档位的留白色（底色向白浅化变体/近黑/原浅灰）
   const pdfTheme = usePdfTheme()
   const [annotationsVisible, setAnnotationsVisible] = useState(true)
@@ -314,11 +314,11 @@ export default function ReaderPdf() {
     fileName: docInfo.fileName,
     title: docInfo.fileName.replace(/\.pdf$/i, ''),
     client,
-    loading: !client && !docError,
     error: docError ?? undefined,
   }
   const {
     anns,
+    loaded: annotationsLoaded,
     addAnnotation,
     updateAnnotation,
     deleteAnnotation,
@@ -409,12 +409,17 @@ export default function ReaderPdf() {
   // 侧栏挤压等宽度动画期间引擎冻结 settled 状态并以 transform 桥接页面——零逐帧重渲染。
   const engine = useMemo(() => new PdfViewportEngine(), [])
   const pagesRef = useRef<HTMLDivElement>(null)
-  const initialPositionRef = useRef<{ page: number, ratioY?: number } | null>(null)
+  const initialPositionRef = useRef<{ page: number, ratioY?: number, verticalOffset?: number } | null>(null)
   const pendingPageRef = useRef<number | null>(null)
   const [positionReady, setPositionReady] = useState(false)
+  const [opened, setOpened] = useState(false)
+  const onOpened = useCallback(() => setOpened(true), [])
+  const pageInfos = pagesMeta?.pages
+  // 页尺寸与布局一起切换，更新前的页面仍可提供滚动锚点。
+  const [displayPageInfos, setDisplayPageInfos] = useState(pageInfos)
   useEffect(() => () => engine.destroy(), [engine])
-  useEffect(() => {
-    if (!client || !pageCount || !pageSizes.length)
+  useLayoutEffect(() => {
+    if (!client || !pageCount || !pageInfos || !pageSizes.length)
       return
     const inputs = {
       pageSizes,
@@ -424,6 +429,7 @@ export default function ReaderPdf() {
     }
     if (initialPositionRef.current) {
       engine.setInputs(inputs)
+      setDisplayPageInfos(pageInfos)
       return
     }
 
@@ -442,8 +448,10 @@ export default function ReaderPdf() {
     }
     initialPositionRef.current = initialPosition
     engine.setInputs(inputs, { ...initialPosition, scale: saved?.scale, fitMode: saved?.fitMode })
+    setDisplayPageInfos(pageInfos)
   }, [
     engine,
+    pageInfos,
     pageSizes,
     pageCount,
     client,
@@ -479,10 +487,51 @@ export default function ReaderPdf() {
     (m: ViewMode) => engine.setViewMode(m),
     [engine],
   )
-  const goPage = useCallback((n: number) => engine.goPage(n), [engine])
+  useLayoutEffect(() => {
+    engine.applyMeasuredScroll(layout)
+    if (opened || !layout.heights.length || layout !== engine.store.getState().layout)
+      return
+    if (pendingPageRef.current !== null) {
+      initialPositionRef.current = { page: pendingPageRef.current }
+      pendingPageRef.current = null
+    }
+    const position = initialPositionRef.current
+    if (!position)
+      return
+    if (position.ratioY === undefined)
+      engine.goPage(position.page, 'instant')
+    else engine.goToPos(position.page, position.ratioY, position.verticalOffset ?? 0, 'instant')
+    if (!positionReady && layout === engine.store.getState().layout)
+      setPositionReady(true)
+  }, [engine, layout, opened, positionReady])
+
+  const notifyCardLayout = usePdfOpening({
+    engine,
+    pagesRef,
+    layout,
+    positionReady,
+    opened,
+    onOpened,
+    annotationsReady: !annotationsVisible || (annotationsLoaded
+      && (cardLayouts.loaded || !anns[active.key]?.some(annotation => annotation.kind !== 'ink'))),
+    measuredPages: pagesMeta?.measuredPages,
+    measureOpeningPages,
+  })
+  const goPage = useCallback(
+    (n: number) => {
+      if (!opened && positionReady)
+        initialPositionRef.current = { page: n }
+      engine.goPage(n, opened ? 'smooth' : 'instant')
+    },
+    [engine, opened, positionReady],
+  )
   const goToPos = useCallback(
-    (p: number, r: number) => engine.goToPos(p, r),
-    [engine],
+    (p: number, r: number) => {
+      if (!opened && positionReady)
+        initialPositionRef.current = { page: p, ratioY: r, verticalOffset: 80 }
+      engine.goToPos(p, r, undefined, opened ? 'smooth' : 'instant')
+    },
+    [engine, opened, positionReady],
   )
 
   useEffect(() => {
@@ -497,30 +546,13 @@ export default function ReaderPdf() {
     return unlisten
   }, [goPage, positionReady])
 
-  useLayoutEffect(() => {
-    if (positionReady || !layout.heights.length || layout !== engine.store.getState().layout)
-      return
-    if (pendingPageRef.current !== null) {
-      initialPositionRef.current = { page: pendingPageRef.current }
-      pendingPageRef.current = null
-    }
-    const position = initialPositionRef.current
-    if (!position)
-      return
-    if (position.ratioY === undefined)
-      engine.goPage(position.page, 'instant')
-    else engine.goToPos(position.page, position.ratioY, 0, 'instant')
-    if (layout === engine.store.getState().layout)
-      setPositionReady(true)
-  }, [engine, layout, positionReady])
-
   useEffect(() => {
     if (positionReady)
       window.api.emit('reader-page-ready', {})
   }, [positionReady])
 
   useEffect(() => {
-    if (!positionReady || !docInfo.paperId || !docInfo.fileName)
+    if (!opened || !docInfo.paperId || !docInfo.fileName)
       return
     const pages = pagesRef.current
     if (!pages)
@@ -571,7 +603,7 @@ export default function ReaderPdf() {
     docInfo.fileName,
     docInfo.paperId,
     engine,
-    positionReady,
+    opened,
   ])
 
   // pages 容器：本地 ref（getPageSurface / 横向可见页计算用）+ 引擎接管观测与监听
@@ -616,7 +648,13 @@ export default function ReaderPdf() {
   }, [viewMode, layout, page])
 
   // 阅读进度证据采集（1s 心跳 + 10s 批量上报；门控与评分在主进程）
-  useReadingEvidence({ paperId: docInfo.paperId, client, visiblePagesRef })
+  useReadingEvidence({
+    paperId: opened
+      ? docInfo.paperId
+      : '',
+    client,
+    visiblePagesRef,
+  })
 
   const goToAnnotation = useCallback(
     (a: Annotation) => {
@@ -1351,12 +1389,11 @@ export default function ReaderPdf() {
 
   /** 单页槽位渲染（三视图同构）：未进渲染窗口显示占位，进入则挂 PageView；仅 priority 与占位附加类随形态不同 */
   const renderPage = (n: number, priority: boolean, placeholderCls = '') => {
-    if (!client || !pagesMeta)
+    if (!client || !displayPageInfos)
       return null
     const i = n - 1
-    const s = pageSizes[i]
     const h = layout.heights[i]
-    const w = Math.round(s.w * scale)
+    const w = layout.widths[i]
     const findHits = find.hitsByPage.get(n) ?? null
     const findActive = find.activePage === n
       ? find.activeIndexInPage
@@ -1395,13 +1432,14 @@ export default function ReaderPdf() {
         key={n}
         engine={engine}
         client={client}
-        pageInfo={pagesMeta.pages[i]}
+        pageInfo={displayPageInfos[i]}
         pageNumber={n}
         scale={scale}
         priority={priority}
         gutterWidth={gutterWidth}
         annotationsVisible={annotationsVisible}
         annotations={activeAnns}
+        onOpeningCardLayout={notifyCardLayout}
         annotationCardOrder={pendingLayout !== undefined
           ? pendingLayout
           : cardLayouts.saved?.[n] ?? null}
@@ -1462,14 +1500,8 @@ export default function ReaderPdf() {
         </div>
       )
     }
-    if (!(client && pagesMeta)) {
-      return active.loading
-        ? <ReaderLoading label="正在加载 PDF…" />
-        : null
-    }
-    if (!pageSizes.length || !layout.heights.length) {
-      return <ReaderLoading label="正在加载 PDF…" />
-    }
+    if (!client || !displayPageInfos || !layout.heights.length)
+      return null
     if (viewMode === 'horizontal') {
       // 横向滚动：单行从左到右（fit-height 整页可见；滚轮即横滚）
       // safe 垂直居中：页高超出容器时回退顶对齐，纵向溢出保持滚达（普通居中会让顶部落在滚动原点外）
@@ -1644,7 +1676,8 @@ export default function ReaderPdf() {
         <div className="relative min-h-0 min-w-0 flex-1">
           <div
             ref={attachPages}
-            className={cn('relative h-full w-full overflow-auto', !positionReady && layout.heights.length > 0 && 'invisible')}
+            aria-busy={!opened && !active.error}
+            className={cn('relative h-full w-full overflow-auto', !opened && !active.error && 'invisible')}
             style={{
               background: pdfGapColor(pdfTheme),
             }}
@@ -1667,6 +1700,11 @@ export default function ReaderPdf() {
                 )
               : null}
           </div>
+          {!opened && !active.error && (
+            <div className="absolute inset-0">
+              <ReaderLoading label="正在加载 PDF…" />
+            </div>
+          )}
           {find.open && (
             <FindBar
               query={find.query}

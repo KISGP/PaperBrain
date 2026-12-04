@@ -41,6 +41,8 @@ export interface PdfDocApi {
    * @param onPagesMeasured 后台补齐完成后的全量页尺寸回调（主线程侧需 Comlink.proxy 包装）。
    */
   init: (bytes: ArrayBuffer, onPagesMeasured?: (pages: PageInfo[]) => void) => Promise<PdfDocInit>
+  /** 优先读取指定页的实际尺寸，保留无法测量页的占位尺寸。 */
+  measurePages: (pages: number[]) => Promise<Record<number, PageInfo>>
   text: (page: number) => Promise<TextContentLike>
   /** 全文档每页文本字符数（阅读进度评分的文本量加权；遍历走 text 缓存） */
   textStats: () => Promise<{ totalPages: number, pageChars: number[] }>

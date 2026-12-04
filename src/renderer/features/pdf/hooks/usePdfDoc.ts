@@ -1,8 +1,16 @@
-import type { PdfDocInit } from '../pdfWorker/pdfDocTypes'
+import type { PageInfo, PdfDocInit } from '../pdfWorker/pdfDocTypes'
 // PDF 文档加载：doc URL 参数解析 + PdfDocClient 生命周期 + 每页 scale=1 尺寸。
 import { docInfoOf } from '@shared/docKey'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { logger } from '@/lib/logger'
 import { PdfDocClient } from '../pdfWorker/pdfClient'
+
+/**
+ * @description 首屏已请求测量的页码；后台测量结束后使用 null。
+ */
+interface PagesMeta extends PdfDocInit {
+  measuredPages: ReadonlySet<number> | null
+}
 
 /**
  * @description 加载当前阅读标签的 PDF 文档客户端与页尺寸。
@@ -11,7 +19,7 @@ import { PdfDocClient } from '../pdfWorker/pdfClient'
 export default function usePdfDoc() {
   const docInfo = useMemo(() => docInfoOf(window.location.search), [])
   const [client, setClient] = useState<PdfDocClient | null>(null)
-  const [pagesMeta, setPagesMeta] = useState<PdfDocInit | null>(null)
+  const [pagesMeta, setPagesMeta] = useState<PagesMeta | null>(null)
   const [docError, setDocError] = useState<string | null>(null)
   useEffect(() => {
     if (!docInfo.paperId)
@@ -22,11 +30,12 @@ export default function usePdfDoc() {
       try {
         const buf = await window.api.readPdf(docInfo.paperId, docInfo.fileName)
         c = new PdfDocClient()
+        let measured: PageInfo[] | undefined
         const init = await c.init(buf, (pages) => {
-          // 后台补齐的真实页尺寸整体替换（首屏 pages 自第 2 页起为第 1 页尺寸占位值）
+          measured = pages
           if (alive) {
             setPagesMeta(prev => (prev
-              ? { ...prev, pages }
+              ? { ...prev, pages, measuredPages: null }
               : prev))
           }
         })
@@ -35,7 +44,13 @@ export default function usePdfDoc() {
           return
         }
         setClient(c)
-        setPagesMeta(init)
+        setPagesMeta({
+          ...init,
+          pages: measured ?? init.pages,
+          measuredPages: measured
+            ? null
+            : new Set([1]),
+        })
       }
       catch (e) {
         if (alive)
@@ -47,12 +62,34 @@ export default function usePdfDoc() {
       c?.destroy()
     }
   }, [docInfo.paperId, docInfo.fileName])
+  const measureOpeningPages = useCallback(async (pages: number[]) => {
+    if (!client)
+      return
+    let measured: Record<number, PageInfo> = {}
+    try {
+      measured = await client.measurePages(pages)
+    }
+    catch (error) {
+      logger().warn('读取 PDF 首屏页尺寸失败', error)
+    }
+    setPagesMeta((prev) => {
+      if (!prev?.measuredPages)
+        return prev
+      const measuredPages = new Set(prev.measuredPages)
+      const next = [...prev.pages]
+      for (const page of pages) {
+        measuredPages.add(page)
+        if (measured[page])
+          next[page - 1] = measured[page]
+      }
+      return { ...prev, pages: next, measuredPages }
+    })
+  }, [client])
   /** 每页 scale=1 尺寸（虚拟化占位/fit 计算） */
+  const pageInfos = pagesMeta?.pages
   const pageSizes = useMemo(
-    () => (pagesMeta
-      ? pagesMeta.pages.map(p => ({ w: p.width, h: p.height }))
-      : []),
-    [pagesMeta],
+    () => pageInfos?.map(p => ({ w: p.width, h: p.height })) ?? [],
+    [pageInfos],
   )
   return {
     docInfo,
@@ -60,5 +97,6 @@ export default function usePdfDoc() {
     pagesMeta,
     docError,
     pageSizes,
+    measureOpeningPages,
   }
 }

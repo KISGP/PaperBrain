@@ -18,6 +18,46 @@ import {
 import { buildAnchoredPages, clearFlowCache, findRange, locateKeyword, locateQuote } from './pdfDocQuote'
 import { cancelRender, cropCache, cropRegion, scheduleRender } from './pdfDocRender'
 
+const measuredPages = new Map<number, Promise<PageInfo>>()
+
+/**
+ * @description 共享首屏与后台测量请求，并写入页尺寸缓存。
+ */
+function measurePage(page: number): Promise<PageInfo> {
+  const pending = measuredPages.get(page)
+  if (pending)
+    return pending
+  const measurement = getPage(page).then((pdfPage) => {
+    const viewport = pdfPage.getViewport({ scale: 1 })
+    const info: PageInfo = {
+      width: viewport.width,
+      height: viewport.height,
+      rotation: viewport.rotation,
+      rawDims: { ...viewport.rawDims } as PageInfo['rawDims'],
+    }
+    docRef.pageInfos[page - 1] = info
+    return info
+  })
+  measuredPages.set(page, measurement)
+  return measurement
+}
+
+/**
+ * @description 并行补齐首屏各页的尺寸，单页失败时保留对应的占位尺寸。
+ */
+async function measurePages(pages: number[]): Promise<Record<number, PageInfo>> {
+  const result: Record<number, PageInfo> = {}
+  await Promise.all(pages.map(async (page) => {
+    try {
+      result[page] = await measurePage(page)
+    }
+    catch (error) {
+      console.warn('读取 PDF 页尺寸失败', page, error)
+    }
+  }))
+  return result
+}
+
 /**
  * @description 初始化文档：首屏只解析第 1 页即返回，其余页尺寸后台补齐后回调。
  * @param bytes PDF 原始字节。
@@ -48,36 +88,15 @@ async function init(
   docRef.outlineCache = undefined
   // 打开等待从全文档解析降到单页：页尺寸先全量占位为第 1 页值（绝大多数文档全篇同尺寸），
   // 其余页真实尺寸后台补齐后一次性回调替换
-  const first = await getPage(1)
-  const vp0 = first.getViewport({ scale: 1 })
-  docRef.pageInfos = Array.from({ length: docRef.numPages }, () => ({
-    width: vp0.width,
-    height: vp0.height,
-    rotation: vp0.rotation,
-    // 官方 d.ts 把 rawDims 标成 Object；运行时字段为 {pageX,pageY,pageWidth,pageHeight}（项目 PageInfo 契约）
-    rawDims: { ...vp0.rawDims } as PageInfo['rawDims'],
-  }))
+  measuredPages.clear()
+  const first = await measurePage(1)
+  docRef.pageInfos = Array.from({ length: docRef.numPages }, () => first)
   void (async () => {
-    try {
-      for (let i = 2; i <= docRef.numPages; i++) {
-        const page = await getPage(i)
-        const vp = page.getViewport({ scale: 1 })
-        docRef.pageInfos[i - 1] = {
-          width: vp.width,
-          height: vp.height,
-          rotation: vp.rotation,
-          rawDims: { ...vp.rawDims } as PageInfo['rawDims'],
-        }
-        // 逐页让出宏任务：页面渲染请求优先于尺寸补齐
-        await new Promise<void>(r => setTimeout(r, 0))
-      }
+    for (let i = 2; i <= docRef.numPages; i++) {
+      await measurePages([i])
+      await new Promise<void>(r => setTimeout(r, 0))
     }
-    catch {
-      /* 单页损坏不致命：以已解析到的部分尺寸交付（未解析页保持占位） */
-    }
-    finally {
-      onPagesMeasured?.(docRef.pageInfos)
-    }
+    onPagesMeasured?.(docRef.pageInfos)
   })()
   return { numPages: docRef.numPages, pages: docRef.pageInfos }
 }
@@ -196,6 +215,7 @@ async function getOutline(): Promise<OutlineNode[] | null> {
 
 const api: PdfDocApi = {
   init,
+  measurePages,
   text: getText,
   textStats,
   outline: getOutline,

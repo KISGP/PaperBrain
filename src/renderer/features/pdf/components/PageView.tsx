@@ -5,7 +5,7 @@ import type { PdfViewportEngine } from '../lib/viewportEngine'
 import type { PdfDocClient } from '../pdfWorker/pdfClient'
 import type { PageInfo } from '../pdfWorker/pdfDocTypes'
 import type { Rect } from '@/lib/pageGeometry'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   AnnotationGutter,
   HighlightLayer,
@@ -43,6 +43,7 @@ function PageView({
   gutterWidth,
   annotationsVisible,
   annotations,
+  onOpeningCardLayout,
   annotationCardOrder,
   annotationCardDragEnabled,
   annotationCardDragging,
@@ -92,6 +93,7 @@ function PageView({
   gutterWidth: number
   annotationsVisible: boolean
   annotations: Annotation[]
+  onOpeningCardLayout?: () => void
   annotationCardOrder: AnnotationCardOrder | null
   annotationCardDragEnabled: boolean
   annotationCardDragging: boolean
@@ -423,6 +425,7 @@ function PageView({
     onUpdate,
     onDelete,
   })
+  useLayoutEffect(() => onOpeningCardLayout?.(), [onOpeningCardLayout, ov.cardsReady])
   const linkOccurrences = new Map<string, number>()
 
   return (
@@ -434,6 +437,7 @@ function PageView({
       <div
         ref={wrapRef}
         data-page={pageNumber}
+        data-cards-ready={ov.cardsReady}
         style={{
           width: size.w || 600,
           height: size.h || 800,

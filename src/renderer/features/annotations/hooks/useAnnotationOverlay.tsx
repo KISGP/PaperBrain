@@ -347,6 +347,7 @@ export default function useAnnotationOverlay(opts: {
   return {
     showAnns,
     showGutters,
+    cardsReady: !showGutters || cardAnns.every(annotation => heights.has(annotation.id)),
     cardW,
     annotations,
     selBar,

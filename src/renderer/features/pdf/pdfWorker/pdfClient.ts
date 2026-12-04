@@ -43,6 +43,13 @@ export class PdfDocClient {
     )
   }
 
+  /**
+   * @description 在后台测量完成前按需读取首屏页尺寸。
+   */
+  measurePages(pages: number[]): Promise<Record<number, PageInfo>> {
+    return this.api.measurePages(pages)
+  }
+
   text(page: number): Promise<TextContentLike> {
     return this.api.text(page)
   }
