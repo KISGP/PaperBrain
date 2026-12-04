@@ -59,9 +59,9 @@ PDF 翻译命令 `translate_attachment` 接收附件 id 和可选页码范围（
 
 LaTeX 工作区关闭确认先通过 `latex-workspace-ready` 标记关闭监听器就绪，再使用定向 `latex-close-request`（含请求 id）和 `latex-close-response` 事件；保存或丢弃后允许关闭，取消则中止标签、窗口或应用退出。
 
-本地文库全文检索由 `src/main/domains/search-local/commands.ts` 注册，执行体是独立检索 worker 进程（主进程侧 `client.ts` 为 RPC 门面）。`search_library` 查询本地 FTS 索引，`search_library_refresh` 请求后台刷新（强制重扫并重置失败门）。`searchLibrary(query, cursor, limit)` 返回论文分组结果、命中摘录与索引进度，`library-search-index-progress` 广播后台扫描进度。`open_reader` 可选接受 PDF `page` 参数。阅读器通过 `reader-page-ready` 确认可定位后接收 `reader-page-jump`。
+本地文库全文检索由 `src/main/domains/search/local/commands.ts` 注册，执行体是独立检索 worker 进程（主进程侧 `client.ts` 为 RPC 门面）。`search_library` 查询本地 FTS 索引，`search_library_refresh` 请求后台刷新（强制重扫并重置失败门）。`searchLibrary(query, cursor, limit)` 返回论文分组结果、命中摘录与索引进度，`library-search-index-progress` 广播后台扫描进度。`open_reader` 可选接受 PDF `page` 参数。阅读器通过 `reader-page-ready` 确认可定位后接收 `reader-page-jump`。
 
-网络检索由 `src/main/domains/search-net/commands.ts` 注册。`search_papers` 查询单个网络来源，`search_cache_count` 和 `search_cache_clear` 管理网络响应缓存。
+网络检索由 `src/main/domains/search/net/commands.ts` 注册。`search_papers` 查询单个网络来源，`search_cache_count` 和 `search_cache_clear` 管理网络响应缓存。
 
 LaTeX 环境命令由 `src/main/domains/latex/commands.ts` 注册：`latex_engine_status`、`latex_engine_install`、`latex_engine_cancel`、`latex_project_create`、`latex_workspace_files`、`latex_workspace_create`、`latex_workspace_rename`、`latex_workspace_copy`、`latex_workspace_move`、`latex_workspace_import`、`latex_workspace_delete`、`latex_workspace_asset_read` 等；`latex_workspace_asset_read` 只读取当前工作区内受支持的图片或 PDF，并拒绝越界路径与软链接；`latex_compile` 的 `skipImages` 控制普通图片占位预览，PDF 页面导入仍正常编译，引擎或引擎/宏包目录未配置时返回 `needsSetup` 由渲染层引导到 设置 → LaTeX；工作区文件操作限制在当前工作区，拒绝软链接，系统拖入的普通文件和文件夹会复制到工作区并保留目录结构，目标同名文件先返回冲突清单，再由渲染层选择统一覆盖或跳过，同名文件夹会合并；内部拖动会移动条目；`attach-copy-*` 复用附件复制进度事件，删除会永久清理磁盘文件和附件记录；`latex-engine-progress` 广播安装开始、下载字节数及完成、失败或取消状态。
 

@@ -9,8 +9,8 @@ import type { ReaderTabEventPayload } from './readerTabs'
 import type {
   LibrarySearchProgress,
   LibrarySearchResult,
-} from './search-local/types'
-import type { SearchResult } from './search-net/types'
+} from './search/local/types'
+import type { SearchResult } from './search/net/types'
 import type {
   R2ConnectionInput,
   R2TargetSummary,

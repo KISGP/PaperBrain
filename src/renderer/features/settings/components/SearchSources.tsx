@@ -1,4 +1,4 @@
-import type { SearchSourceDef, SearchSourceEnableMap } from '@/features/search-net'
+import type { SearchSourceDef, SearchSourceEnableMap } from '@/features/search/net'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, Globe } from 'lucide-react'
 // 设置页搜索源面板：源清单（启用开关 / 详情内嵌 API Key）。
@@ -17,7 +17,7 @@ import {
   sourceAvailable,
   sourceEnabled,
   sourceUnavailableReason,
-} from '@/features/search-net'
+} from '@/features/search/net'
 import { cn } from '@/lib/cn'
 import { saveSetting } from '@/lib/settings'
 import { FIELD_CLS } from '@/styles/formField'

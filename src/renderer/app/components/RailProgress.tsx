@@ -1,4 +1,4 @@
-import type { LibrarySearchProgress } from '@shared/search-local/types'
+import type { LibrarySearchProgress } from '@shared/search/local/types'
 import type { SyncProgress } from '@shared/sync'
 import type { LatexEngineDownloadTask } from '@/features/latex/store/engineDownload'
 import type { DownloadTask } from '@/features/papers/store/downloads'
@@ -34,7 +34,7 @@ import {
 } from '@/features/papers/store/downloads'
 import { useFigureJobs } from '@/features/papers/store/figureJobs'
 import { useRssImportStore } from '@/features/rss/store'
-import { useLocalSearchStore } from '@/features/search-local/store'
+import { useLocalSearchStore } from '@/features/search/local/store'
 import {
   stageLabel,
 

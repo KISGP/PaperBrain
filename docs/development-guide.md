@@ -59,8 +59,9 @@ src/
 │       ├── reader/              # 阅读进度（service.ts + commands.ts）
 │       ├── extract/             # 统一提取引擎 service.ts + 图表 figures.ts + 公式 formulas.ts + 大纲 outline.ts + 正文 paperText.ts + 检测池 detectPool.ts + 标注 PDF annotatedPdf.ts + pipeline/{worker,grouping,png} + repos/{extractTasks,figures,formulas,references,layoutCache} + commands.ts + index.ts 门面
 │       ├── agent/               # ACP 批注面板（index.ts 门面 + adapter 连接池 + mcpBridge/mcpServer + chatTools/canvasTools 工具面 + probe/registry 探测 + sessions + repos/chats.sqlite + commands）
-│       ├── search-local/        # 本地文库全文检索（worker.ts 检索进程 + library.ts 索引与查询 + client.ts 主进程 RPC 门面 + protocol.ts + typosuggest.ts 拼写候选 + commands.ts）
-│       ├── search-net/          # 网络论文检索（arxiv.ts + sources/ + index.ts 注册表 + run.ts 查询 + repos.ts 缓存 + commands.ts）
+│       ├── search/              # 检索大域（net / local 两子域，commands.ts 各子域一份）
+│       │   ├── net/             # 网络论文检索（sources/ 六源（含 pubmedXml.ts XML 解析）+ registry.ts 注册表 + index.ts 门面 + run.ts 查询 + repos.ts 缓存 + http.ts 出站封装 + queryTerms.ts 条件组装 + commands.ts）
+│       │   └── local/           # 本地文库全文检索（worker.ts 检索进程 + library.ts 编排 + schema/indexing/scanning/query 四件 + excerpt.ts 摘录 + typosuggest.ts 拼写候选 + client.ts 主进程 RPC 门面 + protocol.ts + commands.ts）
 │       ├── translate/           # 翻译编排（service.ts + pipeline/{llm,engines,skipMerge,terms,backfill,blocks,formula} + semaphore 动态并发闸 + repos + commands.ts + index.ts 门面）
 │       ├── canvas/              # 画布编排（service.ts + core/{normalize,expandElements,describe} + types + commands；agent 画图工具后端）
 │       ├── fonts/               # 自定义字体（service.ts + commands.ts）
@@ -79,8 +80,7 @@ src/
 │   ├── sync.ts                  # 自备存储同步类型与设置选项
 │   ├── arxiv/                   # arXiv 域知识（domain.ts 契约 + taxonomy.ts 分类）
 │   ├── lib/                     # 跨进程纯逻辑（annColors 色板 / layoutModel 版面契约 / latexWorkspacePreview / pdfiumChars / sanitize / fmtBytes / userAgent / settingsMeta / themeColors）
-│   ├── search-local/            # 本地检索结果与索引进度契约
-│   └── search-net/              # 网络检索结果、来源能力、API Key 键名和来源 id 契约
+│   └── search/                  # 检索契约（net/ 网络检索结果、来源能力、API Key 键名和来源 id；local/ 本地检索结果与索引进度）
 └── renderer/                    # 渲染层（完整 Vite 项目，代码直接在 renderer/ 下；根级 lib/store/styles/hooks 默认跨域共享）
     ├── index.html / tabs.html / reader.html / agent.html # 主窗 / 阅读窗壳 / 文档视图 / 聊天窗
     ├── shims.d.ts               # 环境类型声明（?url / ?worker）
@@ -89,8 +89,8 @@ src/
     │   ├── components/          # App / TabsApp / ChatApp / SearchPage / Rail / RailProgress / RailEmptyCard / TopBar / WindowControls / TagsSection / TitlebarControls
     │   └── hooks/               # useApp（组合上下文）
     ├── components/              # 全局公共层：ui/（单控件 21 个：Button / IconButton / Input / Textarea / Select / Switch / Checkbox / Segmented / Divider / EmptyHint / ModalShell / Tooltip / InfoTip / Badge / Spinner / FileIcon / MathText / PartialDateInput / SectionCard / ScrollPane / MarkdownInput）+ widget/（组合件：ConfirmDialog / InputGroup / CodeBlock / PaperRowsView / FileTree / ErrorBoundary）
-    ├── features/                # add / agent / annotations / graph / groups / latex / papers / pdf / reader / rss / search-local / search-net / settings / tags / translate / wordbook / zotero
-    │   │                        #   域内四层 components/ hooks/ store/ lib/；域内不嵌域（papers/inspector 为特例）；annotations=批注域、pdf=PDF 文档引擎与页面渲染域
+    ├── features/                # add / agent / annotations / graph / groups / latex / papers / pdf / reader / rss / search / settings / tags / translate / wordbook / zotero
+    │   │                        #   域内四层 components/ hooks/ store/ lib/；域内不嵌域（papers/inspector 为特例；search 按 net/local 功能分组）；annotations=批注域、pdf=PDF 文档引擎与页面渲染域
     │   │                        #   专有目录保持：agent/ai-elements/（消息流展示组件）、pdf/pdfWorker/（pdfDocWorker 入口 + pdfDocCtx/pdfDocCitation/pdfDocRender/pdfDocQuote/pdfAnchorMatch/pdfDocTypes/pdfDocApi + pdfClient RPC 客户端）
     │   │                        #   papers/store/{listColumns,downloads,figureJobs,expandAnimation,attachments}；settings/ui.tsx=设置域专属原语（SettingRow/GroupCaption）；reader/components/：ReaderMarkdown（md 笔记）/ ReaderExcalidraw+ExcalidrawEditor（画布，懒加载 chunk）
     ├── hooks/                   # 跨 feature 共享 hook（useGroupToggle）

@@ -28,8 +28,8 @@ import * as figuresRepo from '../domains/extract/repos/figures'
 import * as formulasRepo from '../domains/extract/repos/formulas'
 import { ExtractorService } from '../domains/extract/service'
 import * as papersRepo from '../domains/papers/repos/papers'
-import { LibrarySearchClient } from '../domains/search-local/client'
-import { runSearch } from '../domains/search-net/run'
+import { LibrarySearchClient } from '../domains/search/local/client'
+import { runSearch } from '../domains/search/net'
 import * as settingsRepo from '../domains/settings/service'
 import { readIntentionallyMissingAttachments, writeIntentionallyMissingAttachments } from '../domains/sync/engine/state'
 import { recoverConflictResolutionOnStartup } from '../domains/sync/service'
@@ -424,7 +424,7 @@ function prepareBackend(
     apply: (paperId, name, ops) =>
       canvasService.apply(paperId, name, ops as Parameters<typeof canvasService.apply>[2]),
   }
-  // 全局聊天工具的数据能力面（extract 域 PDF 正文提取与 search-net 域单源检索）
+  // 全局聊天工具的数据能力面（extract 域 PDF 正文提取与 search 域 net 子域单源检索）
   const chatData: ChatDataSources = {
     paperText: createPaperTextSource(core, attachmentFiles),
     search: {

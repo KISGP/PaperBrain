@@ -11,7 +11,7 @@ import {
   LATEX_PREVIEW_RETENTION_DEFAULT,
   SEARCH_CACHE_TTL_DEF,
 } from '@shared/lib/settingsMeta'
-import { SEARCH_API_KEY_SETTINGS } from '@shared/search-net/keys'
+import { SEARCH_API_KEY_SETTINGS } from '@shared/search/net/keys'
 // 设置域：账号偏好行（server key=account）与设备偏好行（local key=app）双行 JSON + 条目判重。
 // 键按 ACCOUNT_SETTING_KEYS 归属：账号偏好随 server.sqlite 同步，设备偏好（API Key/代理/引擎路径/并发等）永不离开本机。
 import { eq, sql } from 'drizzle-orm'

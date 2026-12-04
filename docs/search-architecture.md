@@ -8,11 +8,11 @@
 
 ## 源模块与能力
 
-- 域收拢：arXiv 域知识（ID 规范 / abs·PDF URL / 文件名约定 / 字段·排序语义表 / 查询契约类型 / 分类 taxonomy）单点在 `src/shared/arxiv/`（domain.ts + taxonomy.ts），域实现（检索源 / 查询组装 / feed 解析 / 单条拉取）单点在 `src/main/domains/search-net/arxiv.ts`；renderer 只留 UI 接线，下载发起统一走 `@/store/arxivDownload.ts`（startArxivPdfDownload）。
-- 一个源一个文件（`src/main/domains/search-net/sources/`），实现统一 `SearchSource` 接口；arXiv 源因承载搜索之外的能力（元数据补全、PDF 下载、taxonomy）升格为 `src/main/domains/search-net/arxiv.ts` 域模块，由 `findSource` 引用。加源 = 加文件 + `findSource` 注册登记。
-- 能力表：高级搜索能力在 `src/shared/search-net/capabilities.ts` 单点声明（每源：字段 / 行间算符 / 分类 / 日期区间与精度 / 排序，分 native / approximate / unsupported 三档），main 查询组装与 renderer 降级提示、纯筛选路由共用。查询组装跳过 unsupported 字段、对 unsupported 排序退回默认排序，不把不支持的维度伪装成精确执行；纯筛选检索由 `sourceConsumesFilters` 判定至少一项筛选被真正消费。
+- 域收拢：arXiv 域知识（ID 规范 / abs·PDF URL / 文件名约定 / 字段·排序语义表 / 查询契约类型 / 分类 taxonomy）单点在 `src/shared/arxiv/`（domain.ts + taxonomy.ts）；renderer 只留 UI 接线，下载发起统一走 `@/store/arxivDownload.ts`（startArxivPdfDownload）。
+- 一个源一个文件（`src/main/domains/search/net/sources/`），实现统一 `SearchSource` 接口；布尔串型源（arXiv / PubMed / Scopus）的条件组装共用 `net/queryTerms.ts`，出站 HTTP（统一 UA / 联系邮箱 / JSON 兜底）共用 `net/http.ts`，PubMed 的 efetch XML 解析独立在 `net/sources/pubmedXml.ts`。源注册表 `findSource` 在 `net/registry.ts`；域门面 `net/index.ts` 是唯一公共入口（类型 + `findSource` + `runSearch` 转出）。加源 = 加文件 + 注册表登记。
+- 能力表：高级搜索能力在 `src/shared/search/net/capabilities.ts` 单点声明（每源：字段 / 行间算符 / 分类 / 日期区间与精度 / 排序，分 native / approximate / unsupported 三档），main 查询组装与 renderer 降级提示、纯筛选路由共用。查询组装跳过 unsupported 字段、对 unsupported 排序退回默认排序，不把不支持的维度伪装成精确执行；纯筛选检索由 `sourceConsumesFilters` 判定至少一项筛选被真正消费。
 - 能力维度：基础搜索（必有）、高级搜索（能力表声明）、PDF 下载直链（可选）。下载入口为「入库 + autoDownloadPdf 自动下载」，不设独立下载按钮。
-- 源启用：设置页「检索 → 搜索源」清单每源开关（`settings.searchSources[id].enabled`，缺省视为启用），注册表在 `src/renderer/features/search-net/lib/sources.ts`（id/显示名/图标/徽标/凭据声明单一事实源）；API Key（Elsevier / NCBI / OpenAlex）内嵌各源行 chevron 详情，禁用源在 main `search_papers` 入口拒绝。
+- 源启用：设置页「检索 → 搜索源」清单每源开关（`settings.searchSources[id].enabled`，缺省视为启用），注册表在 `src/renderer/features/search/net/lib/sources.ts`（id/显示名/图标/徽标/凭据声明单一事实源）；API Key（Elsevier / NCBI / OpenAlex）内嵌各源行 chevron 详情，禁用源在 main `search_papers` 入口拒绝。
 
 | 源 | 基础搜索 | 高级搜索 | PDF 下载直链 |
 | --- | --- | --- | --- |
@@ -23,7 +23,7 @@
 | Elsevier Scopus | ✓（需 Elsevier Key） | ✓ | — |
 | Google 学术 | 占位（SerpApi 未实现） | — | — |
 
-高级筛选维度的执行差异（能力表摘要，完整定义以 `src/shared/search-net/capabilities.ts` 为准）：
+高级筛选维度的执行差异（能力表摘要，完整定义以 `src/shared/search/net/capabilities.ts` 为准）：
 
 | 源 | 字段近似 | 分类 | 行间 OR / ANDNOT | 日期精度 | updatedDesc |
 | --- | --- | --- | --- | --- | --- |
@@ -80,7 +80,7 @@
 
 ## 本地文库全文检索
 
-- 「本地文库」标签页由 `src/renderer/features/search-local/` 提供；索引与查询运行在独立检索 worker（UtilityProcess，`search-local/worker.ts`，懒创建常驻），持有 `local.sqlite` 读写连接并只读直连 `server.sqlite`（全库 WAL，多连接并发读安全）。主进程域（`search-local/client.ts`）是 RPC 门面：命令契约不变，进度经 `library-search-index-progress` 转播，论文完整行由主进程回填。
+- 「本地文库」标签页由 `src/renderer/features/search/local/` 提供；索引与查询运行在独立检索 worker（UtilityProcess，`search/local/worker.ts`，懒创建常驻），持有 `local.sqlite` 读写连接并只读直连 `server.sqlite`（全库 WAL，多连接并发读安全）。主进程域（`search/local/client.ts`）是 RPC 门面：命令契约不变，进度经 `library-search-index-progress` 转播，论文完整行由主进程回填。
 - 查询按空白拆分词项，各词项可命中同一论文的不同题录、附件或提取数据。结果按论文分组，先按总纠错代价排序，代价相同再按题名、期刊、标签、作者等来源权重排序。
 - FTS5 trigram 索引与附件版本状态保存在 `local.sqlite`。索引刷新按脏标记分流：全库变更或首次建索引走全量扫描（含已删条目清理与拼写词表重建），单篇变更只重建该论文的元数据与附件；PDF 提取逐页记录断点（`library_search_files.indexed_pages`），文件未变且上次中断时从断页续传，不再整册重来。置脏统一走主进程 `markLibraryDirty(paperIds?)` 端口并立即后台重扫（worker 未启动时仅登记，由下次检索/刷新的首扫覆盖）：题录/注释/分组成员等写路径逐篇登记，`server-changed` 事件置全库、`attachments-changed` 按载荷论文登记；提取产物落库（图表/公式/参考文献/大纲）与同步下载落库后同样置脏。
 - 连续两次扫描失败后停止自动触发（检索与刷新只读既有索引并展示失败态），「重试索引」与 Rail 失败行的手动刷新强制重扫；worker 崩溃重启后自动全量首扫兜底。存储迁移复制前停止 worker，此后按需重启。
