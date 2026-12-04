@@ -66,6 +66,7 @@ npm run lint        # ESLint，antfu 预设 + 类型感知档（提交前必过�
 | `docs/schema.md` | 应用数据字段设计（ER 图，数据模型唯一真相） |
 | `docs/storage-model.md` | 存储模型：云端域/设备域判据与清单、三库形态、同步契约（首版行为）与升级预留 |
 | `docs/comment-rules.md` | 注释内容判定标准：九条核心规则（依据 SO 博客《Best practices for writing code comments》）+ 简洁密度 + 清理速查表 |
+| `docs/repo-audit.md` | 全仓审查内容清单（审什么）：架构错位三类 / 鲁棒性七类 / 门禁类 / 重点排序 / 豁免形态 / 产出格式 |
 
 ## 开发规则（硬约束）
 
@@ -110,6 +111,7 @@ npm run lint        # ESLint，antfu 预设 + 类型感知档（提交前必过�
 
 按序执行：读相关代码与边界，确认包与层级，改层契约前先读 `docs/` 对应文档 → 定最小方案 → 实施并保持跨文件契约一致 → 验证主路径与失败路径 → 汇报变更、影响范围、验证结果与剩余风险。
 
+- 全仓/域级审查按 `docs/repo-audit.md` 的内容清单执行（架构错位三类 + 鲁棒性七类 + 门禁类），发现按 Must/Should/Optional 分级并附证据与归属判据；豁免形态清单里的形态不报。
 - 批量文本替换必须把脚本落盘执行（临时 Node 脚本，用后删除），禁止 shell 内联多行正则；执行后检索残留特征并运行 typecheck。
 
 ### 提交规范
