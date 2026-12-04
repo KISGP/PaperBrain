@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { extname, join, resolve } from 'node:path'
 import { normalizeDoi } from '@shared/arxiv/domain'
 import { sanitizeFileBase } from '@shared/lib/sanitize'
+import { ZOTERO_MERGE_FIELDS } from '@shared/zotero'
 // Zotero 本地文库扫描导入编排：扫描数据由 UtilityProcess 产出，导入按扫描令牌选择复制。
 import {
   copyFile,
@@ -23,19 +24,6 @@ import { cleanText } from './scanCore'
 interface Scan { root: string, items: ZoteroItem[], createdAt: number }
 
 const scans = new Map<string, Scan>()
-const fieldNames = [
-  'title',
-  'authors',
-  'year',
-  'month',
-  'venue',
-  'abstract',
-  'doi',
-  'url',
-  'volume',
-  'issue',
-  'pages',
-] as const
 
 /**
  * @description 将附件相对路径片段转换为安全文件名。
@@ -90,12 +78,7 @@ export async function scanZoteroDirectory(
       return {
         id: item.id,
         itemType: item.itemType,
-        title: item.metadata.title,
         metadata: item.metadata,
-        authors: item.metadata.authors,
-        year: item.metadata.year,
-        venue: item.metadata.venue,
-        doi: item.metadata.doi,
         tags: item.tags,
         attachments: item.files.map(({ path, size }) => ({ path, size })),
         duplicate: matched && duplicate
@@ -106,7 +89,7 @@ export async function scanZoteroDirectory(
                 : null,
               match: matched.match,
               fields: Object.fromEntries(
-                fieldNames.map(field => [field, duplicate[field] ?? null]),
+                ZOTERO_MERGE_FIELDS.map(field => [field, duplicate[field] ?? null]),
               ),
             }
           : null,
@@ -193,7 +176,7 @@ export async function importZoteroSelection(
       }
       if (duplicateId) {
         const incoming: Record<string, unknown> = {}
-        for (const field of fieldNames) {
+        for (const field of ZOTERO_MERGE_FIELDS) {
           if (
             selection.fields?.[field] === 'zotero'
             && item.metadata[field] != null

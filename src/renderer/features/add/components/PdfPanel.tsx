@@ -13,7 +13,7 @@ import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/cn'
 import { attachmentSourcesFromPaths } from '@/lib/ipc'
-import { startArxivPdfDownload } from '@/store/arxivDownload'
+import { startPdfDownload } from '@/store/pdfDownload'
 import { arxivIdFromUrl } from '../../../../shared/arxiv/domain'
 import { useAddStore } from '../store/index'
 import { PaperFields } from './fields'
@@ -57,6 +57,11 @@ export default function PdfPanel() {
       return
     st.setPdfBusy(true)
     const res = await addPaper(paperPatchOf(st.pdfForm))
+    if (res.duplicate) {
+      toast('已在库')
+      st.setPdfBusy(false)
+      return
+    }
     if (res.error || !res.paper) {
       toast.error(res.error ?? '入库失败')
       st.setPdfBusy(false)
@@ -77,18 +82,17 @@ export default function PdfPanel() {
     }
     else if (settings.autoDownloadPdf && arxivId) {
       // 后台下载 arXiv PDF，进度由全局下载事件反馈
-      startArxivPdfDownload(pid, arxivId)
-        .then((ok) => {
-          if (!ok)
-            return
+      void startPdfDownload({ paperId: pid, arxivId }).then((r) => {
+        if (r.status === 'done') {
           void qc.invalidateQueries({
             queryKey: ['papers'],
           })
           toast.success('PDF 已下载')
-        })
-        .catch(() => {
-          toast.error('PDF 下载失败')
-        })
+        }
+        else if (r.status === 'failed') {
+          toast.error(`PDF 下载失败：${r.message}`)
+        }
+      })
     }
     toast.success('已入库')
     useAddStore.getState().resetPdfSingle()
@@ -113,14 +117,12 @@ export default function PdfPanel() {
       if (!useAddStore.getState().rows.some(r => r.id === row.id))
         continue
       const res = await addPaper(paperPatchOf(row.form))
+      if (res.duplicate) {
+        useAddStore.getState().patchRow(row.id, { dup: true })
+        continue
+      }
       if (res.error || !res.paper) {
-        const msg = res.error ?? '入库失败'
-        if (msg.includes('已在库')) {
-          useAddStore.getState().patchRow(row.id, { dup: true })
-        }
-        else {
-          useAddStore.getState().patchRow(row.id, { submitError: msg })
-        }
+        useAddStore.getState().patchRow(row.id, { submitError: res.error ?? '入库失败' })
         continue
       }
       try {

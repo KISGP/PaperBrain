@@ -10,7 +10,7 @@ import { useApp } from '@/app/hooks/useApp'
 import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { onDragDropEvent } from '@/lib/ipc'
 import { saveSetting } from '@/lib/settings'
-import { startArxivPdfDownload } from '@/store/arxivDownload'
+import { startPdfDownload } from '@/store/pdfDownload'
 import { invalidateAttachments, useAttachmentsStore } from '../store/attachments'
 
 /**
@@ -290,8 +290,8 @@ export default function useAttachments(
     const arxivId = arxivIdFromUrl(p.url ?? '')
     if (!arxivId)
       return
-    // 任务表已记失败态，此处只吞 rejection 防未处理告警
-    void startArxivPdfDownload(p.id, arxivId).catch(() => {})
+    // 统一入口不抛错；重试失败态已写入任务表并由进度行展示
+    void startPdfDownload({ paperId: p.id, arxivId })
   }, [])
 
   /* ---------- 附件重命名（右键菜单 → 行内编辑） ---------- */
@@ -447,28 +447,18 @@ export default function useAttachments(
     (paperId: string, attachmentId: string, fileName: string) => {
       const toastId = toast.loading('正在准备 Markdown 导出…')
       const offFigures = window.api.on('figures-progress', (event) => {
-        const progress = event.payload as {
-          paperId?: string
-          pdfName?: string
-          page?: number
-          totalPages?: number
-        }
+        const progress = event.payload
         if (progress.paperId !== paperId || progress.pdfName !== fileName)
           return
-        toast.loading(`正在提取图表与参考文献 ${progress.page ?? 0}/${progress.totalPages ?? 0}`, {
+        toast.loading(`正在提取图表与参考文献 ${progress.page}/${progress.totalPages}`, {
           id: toastId,
         })
       })
       const offFormulas = window.api.on('formulas-progress', (event) => {
-        const progress = event.payload as {
-          paperId?: string
-          pdfName?: string
-          page?: number
-          totalPages?: number
-        }
+        const progress = event.payload
         if (progress.paperId !== paperId || progress.pdfName !== fileName)
           return
-        toast.loading(`正在识别公式 ${progress.page ?? 0}/${progress.totalPages ?? 0}`, {
+        toast.loading(`正在识别公式 ${progress.page}/${progress.totalPages}`, {
           id: toastId,
         })
       })
@@ -489,13 +479,11 @@ export default function useAttachments(
 
   useIpcEvents(() => [
     window.api.on('layout-pdf-ready', (e) => {
-      const p = e.payload as { paperId: string, fileName: string }
-      toast.success(`检测标注 PDF 已生成：${p.fileName}`)
-      refreshAttachments(p.paperId)
+      toast.success(`检测标注 PDF 已生成：${e.payload.fileName}`)
+      refreshAttachments(e.payload.paperId)
     }),
     window.api.on('layout-pdf-failed', (e) => {
-      const p = e.payload as { error: string }
-      toast.error(`检测标注 PDF 生成失败：${p.error}`)
+      toast.error(`检测标注 PDF 生成失败：${e.payload.error}`)
     }),
   ])
 

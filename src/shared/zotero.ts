@@ -1,6 +1,55 @@
 import type { CaptureAttachment, PaperMeta } from './types'
 
 /**
+ * @description Zotero 扫描条目的清洗元数据（扫描 worker 产出、导入合并与渲染层字段取舍共用）。
+ */
+export interface ZoteroScanMeta {
+  /** 清洗截断后的标题。 */
+  title: string
+  /** 作者展示名清单。 */
+  authors: string[]
+  /** 出版年；未解析到为 null。 */
+  year: number | null
+  /** 出版月 1–12；未解析到为 null。 */
+  month: number | null
+  /** 出版日 1–31；未解析到为 null。 */
+  day: number | null
+  /** 出处（期刊/会议/书题等，清洗截断）。 */
+  venue: string
+  /** 摘要（清洗截断）。 */
+  abstract: string
+  /** 规范化 DOI；无则空串。 */
+  doi: string
+  /** 规范化 arXiv ID；无则空串。 */
+  arxivId: string
+  /** 条目链接（清洗截断）。 */
+  url: string
+  /** 卷。 */
+  volume: string
+  /** 期。 */
+  issue: string
+  /** 页码。 */
+  pages: string
+}
+
+/**
+ * @description Zotero 导入重复字段取舍支持的字段清单（渲染层选择 UI 与导入合并共用）。
+ */
+export const ZOTERO_MERGE_FIELDS = [
+  'title',
+  'authors',
+  'year',
+  'month',
+  'venue',
+  'abstract',
+  'doi',
+  'url',
+  'volume',
+  'issue',
+  'pages',
+] as const
+
+/**
  * @description Zotero 文库扫描结果与可选附件。
  */
 export interface ZoteroScanResult {
@@ -10,12 +59,7 @@ export interface ZoteroScanResult {
   papers: Array<{
     id: string
     itemType: string
-    title: string
-    authors: string[]
-    year: number | null
-    venue: string
-    doi: string
-    metadata: Record<string, unknown>
+    metadata: ZoteroScanMeta
     tags: string[]
     attachments: Array<{ path: string, size: number }>
     duplicate: null | { id: string, title: string | null, match: 'doi' | 'title', fields: Record<string, unknown> }

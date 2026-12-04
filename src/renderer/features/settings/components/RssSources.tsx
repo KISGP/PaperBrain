@@ -100,13 +100,7 @@ export default function RssSources() {
   >({})
   useIpcEvents(() => [
     window.api.on('rss-import-progress', (e) => {
-      const p = e.payload as {
-        feedId?: string
-        loaded: number
-        total: number | null
-        done: boolean
-        error?: string
-      }
+      const p = e.payload
       if (!p?.feedId)
         return
       const feedId = p.feedId

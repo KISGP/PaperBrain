@@ -1623,11 +1623,7 @@ export default function LatexWorkspace({
 
   useEffect(() => {
     const offCompile = window.api.on('latex-compile-output', (event) => {
-      const item = event.payload as {
-        paperId?: string
-        workspaceRoot?: string
-        text?: string
-      }
+      const item = event.payload
       if (
         item.paperId !== paperId
         || item.workspaceRoot !== workspaceRoot

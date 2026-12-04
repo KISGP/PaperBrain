@@ -109,7 +109,7 @@ export function addPaper(core: Core, payload: Json, allowDuplicate = false): Jso
     ? null
     : findDuplicate(core.handle, doiNorm, title)
   if (existing)
-    return { error: '已在库', paperId: existing }
+    return { duplicate: true, paperId: existing }
 
   const authors = Array.isArray(payload.authors)
     ? (payload.authors as unknown[])

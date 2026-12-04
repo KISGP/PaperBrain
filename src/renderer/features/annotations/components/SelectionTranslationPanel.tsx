@@ -8,8 +8,8 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
+import { addWordbookEntry } from '@/features/wordbook/lib/addEntry'
 
 const MIN_WIDTH = 220
 const MIN_HEIGHT = 140
@@ -218,21 +218,7 @@ export default function SelectionTranslationPanel({
   }
 
   const addToWordbook = async () => {
-    try {
-      const result = await window.api.wordbookAdd(
-        translation.text,
-        translation.result ?? '',
-      )
-      if (result.ok)
-        toast.success('已加入词句收藏')
-      else if (result.exists)
-        toast('已在词句收藏中')
-      else if (result.error)
-        toast.error(result.error)
-    }
-    catch (error) {
-      toast.error(String((error as Error)?.message || error))
-    }
+    await addWordbookEntry(translation.text, translation.result ?? '')
   }
 
   return createPortal(

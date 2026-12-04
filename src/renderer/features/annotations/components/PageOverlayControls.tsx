@@ -9,8 +9,8 @@ import {
   Underline,
 } from 'lucide-react'
 // 批注页内控件层：选中批注的前后把手（文本流语义重选）与创建浮条（唯一色板入口/划词翻译/添加到聊天入口）。
-import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
+import { addWordbookEntry } from '@/features/wordbook/lib/addEntry'
 import { cn } from '@/lib/cn'
 
 /**
@@ -68,22 +68,6 @@ export default function PageOverlayControls({
       top: bounds.top + toolbarTop,
       bottom: bounds.top + toolbarTop + 42,
     })
-  }
-
-  /** 收藏到词句收藏：已存在则提示，不重复入库 */
-  const addToWordbook = async (text: string, meaning: string) => {
-    try {
-      const res = await window.api.wordbookAdd(text, meaning)
-      if (res.ok)
-        toast.success('已加入词句收藏')
-      else if (res.exists)
-        toast('已在词句收藏中')
-      else if (res.error)
-        toast.error(res.error)
-    }
-    catch (e) {
-      toast.error(String((e as Error)?.message || e))
-    }
   }
 
   return (
@@ -263,7 +247,7 @@ export default function PageOverlayControls({
               className="rounded-full"
               title="收藏到词句收藏"
               aria-label="收藏到词句收藏"
-              onClick={() => void addToWordbook(selBar.text, '')}
+              onClick={() => void addWordbookEntry(selBar.text, '')}
             >
               <BookmarkPlus size={14} />
             </Button>

@@ -1,3 +1,4 @@
+import type { AttachCopyBatchDone } from '@shared/events'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { listen } from '@/lib/ipc'
@@ -18,19 +19,19 @@ export function useDownloadEvents(): void {
     }
     try {
       unlistens.push(
-        listen<{ paperId: string, received: number, total: number }>('pdf-download-progress', (e) => {
+        listen('pdf-download-progress', (e) => {
           const p = e.payload
           useDownloads.getState().progress(p.paperId, p.received, p.total)
         }),
       )
       unlistens.push(
-        listen<{ paperId: string, error?: string }>('pdf-download-error', (e) => {
+        listen('pdf-download-error', (e) => {
           const p = e.payload
           useDownloads.getState().fail(p.paperId, p.error)
         }),
       )
       unlistens.push(
-        listen<{ paperId: string }>('pdf-download-done', (e) => {
+        listen('pdf-download-done', (e) => {
           const { paperId } = e.payload
           useDownloads.getState().clear(paperId)
           invalidateAttachments(paperId)
@@ -41,37 +42,31 @@ export function useDownloadEvents(): void {
         }),
       )
       unlistens.push(
-        listen<{ paperId: string }>('pdf-download-cancelled', (e) => {
+        listen('pdf-download-cancelled', (e) => {
           useDownloads.getState().clear(e.payload.paperId)
         }),
       )
       // 附件复制进度：形态同下载（itemId + fileName + received/total）
       unlistens.push(
-        listen<{ itemId: string, batchId: string, fileName: string }>(
-          'attach-copy-started',
-          (e) => {
-            const p = e.payload
-            useDownloads.getState().startAttachmentCopy(p.batchId, p.itemId, p.fileName)
-          },
-        ),
+        listen('attach-copy-started', (e) => {
+          const p = e.payload
+          useDownloads.getState().startAttachmentCopy(p.batchId, p.itemId, p.fileName)
+        }),
       )
       unlistens.push(
-        listen<{ itemId: string, batchId?: string, taskId?: string, fileName: string, received: number, total: number }>(
-          'attach-copy-progress',
-          (e) => {
-            const p = e.payload
-            const st = useDownloads.getState()
-            if (p.batchId) {
-              st.progressAttachmentCopy(p.batchId, p.itemId, p.fileName, p.received, p.total)
-            }
-            else if (p.taskId) {
-              st.progressLatexCopy(p.taskId, p.itemId, p.fileName, p.received, p.total)
-            }
-          },
-        ),
+        listen('attach-copy-progress', (e) => {
+          const p = e.payload
+          const st = useDownloads.getState()
+          if (p.batchId) {
+            st.progressAttachmentCopy(p.batchId, p.itemId, p.fileName, p.received, p.total)
+          }
+          else if (p.taskId) {
+            st.progressLatexCopy(p.taskId, p.itemId, p.fileName, p.received, p.total)
+          }
+        }),
       )
       unlistens.push(
-        listen<{ itemId: string, batchId?: string, taskId?: string, fileName: string, error?: string }>('attach-copy-failed', (e) => {
+        listen('attach-copy-failed', (e) => {
           const p = e.payload
           if (p.batchId) {
             useDownloads.getState().failAttachmentCopy(p.batchId, p.itemId, p.fileName, p.error || '复制失败')
@@ -82,7 +77,7 @@ export function useDownloadEvents(): void {
         }),
       )
       unlistens.push(
-        listen<{ itemId: string, batchId?: string, taskId?: string }>('attach-copy-done', (e) => {
+        listen('attach-copy-done', (e) => {
           const { itemId, batchId, taskId } = e.payload
           if (taskId) {
             useDownloads.getState().clearTask(`latex:${taskId}`)
@@ -98,7 +93,7 @@ export function useDownloadEvents(): void {
           })
         }),
       )
-      const finishAttachmentCopy = (cancelled: boolean) => (e: { payload: { itemId: string, batchId: string } }): void => {
+      const finishAttachmentCopy = (cancelled: boolean) => (e: { payload: AttachCopyBatchDone }): void => {
         const { itemId, batchId } = e.payload
         useDownloads.getState().finishAttachmentCopy(batchId, cancelled)
         invalidateAttachments(itemId)
@@ -110,16 +105,10 @@ export function useDownloadEvents(): void {
         })
       }
       unlistens.push(
-        listen<{ itemId: string, batchId: string, failures: Array<{ fileName: string, error: string }> }>(
-          'attach-copy-batch-done',
-          finishAttachmentCopy(false),
-        ),
+        listen('attach-copy-batch-done', finishAttachmentCopy(false)),
       )
       unlistens.push(
-        listen<{ itemId: string, batchId: string, failures: Array<{ fileName: string, error: string }> }>(
-          'attach-copy-batch-cancelled',
-          finishAttachmentCopy(true),
-        ),
+        listen('attach-copy-batch-cancelled', finishAttachmentCopy(true)),
       )
     }
     catch (error) {

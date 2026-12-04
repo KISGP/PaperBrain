@@ -16,6 +16,7 @@ import {
   normalizeDoi,
 } from '@shared/arxiv/domain'
 import { sanitizeFileBase } from '@shared/lib/sanitize'
+import { parseZoteroDate } from '@shared/lib/zoteroDate'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT } from '@shared/zotero'
 import log from 'electron-log/main'
 import {
@@ -657,9 +658,7 @@ export class ConnectorService {
               })
               .filter(Boolean)
           : []
-        const date = String(item.date ?? '').match(
-          /(\d{4})(?:[-/](\d{1,2}))?(?:[-/](\d{1,2}))?/,
-        )
+        const date = parseZoteroDate(String(item.date ?? ''))
         const url = String(item.url ?? body.uri ?? body.url ?? '').slice(0, 2048)
         const labeledArxiv = matchArxivIdInText(
           [item.extra, item.archiveLocation]
@@ -675,15 +674,9 @@ export class ConnectorService {
             500,
           ),
           authors,
-          year: date
-            ? Number(date[1])
-            : null,
-          month: date?.[2]
-            ? Number(date[2])
-            : null,
-          day: date?.[3]
-            ? Number(date[3])
-            : null,
+          year: date.year,
+          month: date.month,
+          day: date.day,
           venue: String(
             item.publicationTitle
             ?? item.conferenceName

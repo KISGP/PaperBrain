@@ -1,3 +1,4 @@
+import type { StorageMigrationProgress } from '@shared/events'
 import type { Deps } from '../../app/backend'
 import type { DbHandle } from '../../infra/db/client'
 import {
@@ -78,17 +79,6 @@ export interface StorageProbe {
   files: number
   bytes: number
   freeBytes: number
-}
-
-/**
- * @description 迁移进度事件载荷：phase=copy 复制中 / verify 核对中 / done 完成待重启。
- */
-export interface MigrationProgress {
-  phase: 'copy' | 'verify' | 'done'
-  files: number
-  bytes: number
-  totalFiles: number
-  totalBytes: number
 }
 
 let busy = false
@@ -345,7 +335,7 @@ export async function migrateStorage(
       bytes: 0,
       totalFiles: src.files.length,
       totalBytes: src.bytes,
-    } satisfies MigrationProgress)
+    } satisfies StorageMigrationProgress)
 
     let doneFiles = 0
     let doneBytes = 0
@@ -367,7 +357,7 @@ export async function migrateStorage(
           bytes: doneBytes,
           totalFiles: src.files.length,
           totalBytes: src.bytes,
-        } satisfies MigrationProgress)
+        } satisfies StorageMigrationProgress)
       }
     }
 
@@ -385,7 +375,7 @@ export async function migrateStorage(
       bytes: doneBytes,
       totalFiles: src.files.length,
       totalBytes: src.bytes,
-    } satisfies MigrationProgress)
+    } satisfies StorageMigrationProgress)
     const copied = listFiles(probe.target)
     if (
       copied.files.length !== src.files.length
@@ -404,7 +394,7 @@ export async function migrateStorage(
       bytes: doneBytes,
       totalFiles: src.files.length,
       totalBytes: src.bytes,
-    } satisfies MigrationProgress)
+    } satisfies StorageMigrationProgress)
     busy = false
     // 配置已落盘：由主进程定时重启，不依赖渲染层再发命令（完成瞬间渲染层异常也不会卡在写锁里）
     setTimeout(() => {

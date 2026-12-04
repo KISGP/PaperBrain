@@ -1,12 +1,12 @@
 import type { AgentModeState, AgentPermissionRequest, AgentToolOutput, ChatSession } from '@shared/types'
 import type { AgentConfigOption, AgentMsg, ChatAttachDraft } from './index'
-import { pdfUrl } from '@shared/arxiv/domain'
 import toast from 'react-hot-toast'
 // 全局聊天页会话级状态（主窗独立 store，键 = chat_sessions.id，与阅读窗 docKey store 互不引用）。
 // 消息流在内存累积，turn 终态（done/error/cancel/发送失败）整批落库；重启后从库加载重放。
 import { create } from 'zustand'
 import { logger } from '@/lib/logger'
 import { paperPayloadFromItem } from '@/lib/paperPayload'
+import { startPdfDownload } from '@/store/pdfDownload'
 import { msgsToRows, nextMsgId, rowsToMsgs } from './chatRows'
 import { composeRefs } from './index'
 import { appendThoughtMsg, systemNoteMsg, toolNoteMsg } from './messageOps'
@@ -538,13 +538,20 @@ export const useChatStore = create<ChatStore>((set, get) => ({
       const res = (await window.api.addPaper(
         paperPayloadFromItem({ ...card }),
       ))
-      if (res.error) {
+      if (res.duplicate) {
         set({
           cardStates: {
             ...get().cardStates,
             [key]: { state: 'exists', paperId: res.paperId },
           },
         })
+        return
+      }
+      if (res.error) {
+        // 真错误（非判重）不标已入库，恢复卡片可重试态并提示原因
+        const { [key]: _failed, ...rest } = get().cardStates
+        set({ cardStates: rest })
+        toast.error(res.error)
         return
       }
       set({
@@ -554,22 +561,18 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         },
       })
       toast.success('已加入论文库')
-      // PDF 直链按「网页入库下载」设置跟随（仅 arXiv 条目有稳定直链）
+      // PDF 直链按「网页入库下载」设置跟随（仅 arXiv 条目有稳定直链）：走统一入口，Rail 可见可取消
       if (wantDownload && card.arxivId) {
-        void window.api.downloadPdfFromUrl(res.paper!.id, pdfUrl(card.arxivId)).catch((e: unknown) => {
-          toast.error(`PDF 下载失败：${e instanceof Error
-            ? e.message
-            : String(e)}`)
+        void startPdfDownload({ paperId: res.paper!.id, arxivId: card.arxivId }).then((r) => {
+          if (r.status === 'failed')
+            toast.error(`PDF 下载失败：${r.message}`)
         })
       }
     }
     catch (e) {
-      set({
-        cardStates: {
-          ...get().cardStates,
-          [key]: { state: 'exists' },
-        },
-      })
+      // 请求异常同样恢复可重试态：只有判重命中才应以「已在库」收尾
+      const { [key]: _failed, ...rest } = get().cardStates
+      set({ cardStates: rest })
       toast.error(e instanceof Error
         ? e.message
         : String(e))

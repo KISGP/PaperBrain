@@ -1,3 +1,4 @@
+import type { StorageMigrationProgress } from '@shared/events'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, FolderOpen } from 'lucide-react'
 // 存储位置设置卡：展示当前路径并提供打开、更改与恢复默认入口。
@@ -22,17 +23,6 @@ interface Probe {
   files: number
   bytes: number
   freeBytes: number
-}
-
-/**
- * @description 迁移进度事件载荷（主进程 storage-migration-progress）。
- */
-interface Progress {
-  phase: 'copy' | 'verify' | 'done'
-  files: number
-  bytes: number
-  totalFiles: number
-  totalBytes: number
 }
 
 /**
@@ -79,7 +69,7 @@ export default function StorageLocationCard() {
   const [probing, setProbing] = useState(false)
   const [starting, setStarting] = useState(false)
   const [restoring, setRestoring] = useState(false)
-  const [progress, setProgress] = useState<Progress | null>(null)
+  const [progress, setProgress] = useState<StorageMigrationProgress | null>(null)
   const [error, setError] = useState('')
   const [canceling, setCanceling] = useState(false)
   // 校验顺序号：路径连续修改时丢弃过期探测结果
@@ -95,9 +85,8 @@ export default function StorageLocationCard() {
   // 迁移进度：常驻订阅，避免迁移开始与订阅建立之间的竞态
   useIpcEvents(() => [
     window.api.on('storage-migration-progress', (e) => {
-      const p = e.payload as Progress | null
-      if (p)
-        setProgress(p)
+      if (e.payload)
+        setProgress(e.payload)
     }),
   ])
 

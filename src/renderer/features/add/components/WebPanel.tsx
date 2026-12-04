@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button'
 import Switch from '@/components/ui/Switch'
 import { cn } from '@/lib/cn'
 import { isImeComposing } from '@/lib/imeGuard'
+import { startPdfDownload } from '@/store/pdfDownload'
 import { useAddStore } from '../store/index'
 import { PaperFields } from './fields'
 
@@ -50,23 +51,21 @@ export default function WebPanel() {
     }
     if ((st.webDownloadPdf ?? Boolean(settings.autoDownloadPdf)) && st.webPdfUrl) {
       // 后台直链下载，进度由全局下载事件反馈；失败只提示，不回滚入库
-      void window.api
-        .downloadPdfFromUrl(res.paper.id, st.webPdfUrl)
-        .then((r) => {
-          if (r.cancelled)
-            return
-          if (r.error) {
-            toast.error(r.error)
-            return
-          }
+      void startPdfDownload({
+        paperId: res.paper.id,
+        url: st.webPdfUrl,
+        name: st.webForm.title.trim(),
+      }).then((r) => {
+        if (r.status === 'done') {
           void qc.invalidateQueries({
             queryKey: ['papers'],
           })
           toast.success('PDF 已下载')
-        })
-        .catch((e: unknown) => {
-          toast.error(String((e as Error)?.message ?? 'PDF 下载失败'))
-        })
+        }
+        else if (r.status === 'failed') {
+          toast.error(`PDF 下载失败：${r.message}`)
+        }
+      })
     }
     toast.success('已入库')
     useAddStore.getState().resetWeb()

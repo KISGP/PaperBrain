@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { fmtBytes } from '@shared/lib/fmtBytes'
 import { authorsSummary } from '@shared/lib/paperOrder'
+import { ZOTERO_MERGE_FIELDS } from '@shared/zotero'
 import {
   ChevronDown,
   ChevronRight,
@@ -28,20 +29,7 @@ interface TreeNode {
   file?: { path: string, size: number }
   children: TreeNode[]
 }
-const MERGE_FIELDS = [
-  'title',
-  'authors',
-  'year',
-  'month',
-  'venue',
-  'abstract',
-  'doi',
-  'url',
-  'volume',
-  'issue',
-  'pages',
-] as const
-const FIELD_LABELS: Record<(typeof MERGE_FIELDS)[number], string> = {
+const FIELD_LABELS: Record<(typeof ZOTERO_MERGE_FIELDS)[number], string> = {
   title: '标题',
   authors: '作者',
   year: '年份',
@@ -188,7 +176,7 @@ export default function ZoteroMigrate() {
   const focusedDuplicate = focused?.duplicate ?? null
   const mergeDiffFields
     = focused && focusedDuplicate
-      ? MERGE_FIELDS.filter(
+      ? ZOTERO_MERGE_FIELDS.filter(
           field =>
             !sameValue(focused.metadata[field], focusedDuplicate.fields[field]),
         )
@@ -209,7 +197,7 @@ export default function ZoteroMigrate() {
       : defaultAsNew)
   const fieldChoiceOf = (
     paper: ZoteroPaper,
-    field: (typeof MERGE_FIELDS)[number],
+    field: (typeof ZOTERO_MERGE_FIELDS)[number],
   ): 'library' | 'zotero' => {
     const chosen = fieldChoices[paper.id]?.[field]
     if (chosen)
@@ -364,7 +352,7 @@ export default function ZoteroMigrate() {
         ],
         fields: paper.duplicate
           ? Object.fromEntries(
-              MERGE_FIELDS.filter(
+              ZOTERO_MERGE_FIELDS.filter(
                 field => fieldChoiceOf(paper, field) === 'zotero',
               ).map(field => [field, 'zotero' as const]),
             )
@@ -375,11 +363,7 @@ export default function ZoteroMigrate() {
     setProgress({ completed: 0, total: selections.length, title: '' })
     useProjectProgress.getState().startZoteroImport(selections.length)
     const off = window.api.on('zotero-import-progress', (event) => {
-      const payload = event.payload as {
-        completed?: number
-        total?: number
-        title?: string
-      }
+      const payload = event.payload
       const nextProgress = {
         completed: Number(payload.completed ?? 0),
         total: Number(payload.total ?? 0),
@@ -596,7 +580,7 @@ export default function ZoteroMigrate() {
                         <Checkbox
                           checked={selectedPapers.has(paper.id)}
                           onChange={checked => togglePaper(paper, checked)}
-                          aria-label={`选择文献 ${paper.title}`}
+                          aria-label={`选择文献 ${paper.metadata.title}`}
                         />
                         <button
                           type="button"
@@ -605,15 +589,15 @@ export default function ZoteroMigrate() {
                         >
                           <span
                             className="block truncate text-sm font-medium text-text"
-                            title={paper.title}
+                            title={paper.metadata.title}
                           >
-                            {paper.title}
+                            {paper.metadata.title}
                           </span>
                           <span className="mt-0.5 block truncate text-xs text-faint">
                             {[
-                              authorsSummary(paper.authors),
-                              paper.year,
-                              paper.venue,
+                              authorsSummary(paper.metadata.authors),
+                              paper.metadata.year,
+                              paper.metadata.venue,
                             ]
                               .filter(Boolean)
                               .join(' · ')}
@@ -653,14 +637,14 @@ export default function ZoteroMigrate() {
               <>
                 <div className="flex flex-col gap-1">
                   <div className="text-base font-semibold leading-snug text-text">
-                    {focused.title}
+                    {focused.metadata.title}
                   </div>
                   <div className="flex flex-col gap-0.5 text-sm leading-6 text-muted">
                     <span className="truncate">
-                      {authorsSummary(focused.authors) || '作者未提供'}
+                      {authorsSummary(focused.metadata.authors) || '作者未提供'}
                     </span>
                     <span className="truncate">
-                      {[focused.year, focused.venue].filter(Boolean).join(' · ')
+                      {[focused.metadata.year, focused.metadata.venue].filter(Boolean).join(' · ')
                         || '出处未提供'}
                     </span>
                   </div>

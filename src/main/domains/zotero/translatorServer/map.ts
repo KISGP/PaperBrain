@@ -1,6 +1,7 @@
 // Zotero item → PaperMeta：按论文类白名单校验后映射表单槽位；PDF 直链仅透传供下载，不落库。
 import type { CaptureAttachment, PaperMeta } from '@shared/types'
 import { normalizeDoi } from '@shared/arxiv/domain'
+import { parseZoteroDate } from '@shared/lib/zoteroDate'
 
 /**
  * @description Zotero creator 条目（单字段 name 或 first/last 二选一）。
@@ -32,35 +33,6 @@ function str(v: unknown): string {
   return typeof v === 'string'
     ? v.trim()
     : ''
-}
-
-/**
- * @description 解析 Zotero 日期字段（"2020" / "2020-05" / "2020-05-01"，可带尾随原文；0 视为缺项）。
- * @param date 原始日期字符串。
- * @returns 年 / 月 / 日（缺项为 null）。
- */
-function parseDate(date: string): { year: number | null, month: number | null, day: number | null } {
-  const m = /^(\d{4})(?:[-/.](\d{1,2}))?(?:[-/.](\d{1,2}))?/.exec(date)
-  if (!m)
-    return { year: null, month: null, day: null }
-  const year = Number(m[1])
-  const month = m[2]
-    ? Number(m[2])
-    : 0
-  const day = m[3]
-    ? Number(m[3])
-    : 0
-  return {
-    year: year > 0
-      ? year
-      : null,
-    month: month >= 1 && month <= 12
-      ? month
-      : null,
-    day: day >= 1 && day <= 31
-      ? day
-      : null,
-  }
 }
 
 /**
@@ -137,7 +109,7 @@ export function mapZoteroItem(
       mimeType: str(a.mimeType),
     }))
 
-  const date = parseDate(str(item.date))
+  const date = parseZoteroDate(str(item.date))
   const meta: PaperMeta & { pdfUrl?: string, attachments?: CaptureAttachment[] } = {
     title,
     authors,

@@ -26,7 +26,7 @@ import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/cn'
-import { startArxivPdfDownload } from '@/store/arxivDownload'
+import { startPdfDownload } from '@/store/pdfDownload'
 import { useRssImportStore } from '../store'
 
 /**
@@ -483,19 +483,20 @@ export default function RssView() {
     setImportingIds(prev => new Set(prev).add(it.id))
     try {
       const r = await window.api.rssImportItem(it.id)
-      if (r.error && r.error !== '已在库') {
-        toast.error(r.error)
-      }
-      else if (r.error === '已在库') {
+      if (r.duplicate) {
         toast('已在库')
+      }
+      else if (r.error) {
+        toast.error(r.error)
       }
       else if (r.paper) {
         toast.success('已入库')
         const arxivId = arxivIdFromUrl(r.paper.url ?? '')
         if (settings.autoDownloadPdf === true && arxivId) {
           // 走统一下载入口：Rail 进度行 + 失败状态与 toast
-          void startArxivPdfDownload(r.paper.id, arxivId).catch((e: unknown) => {
-            toast.error(`PDF 下载失败：${String((e as Error)?.message ?? e)}`)
+          void startPdfDownload({ paperId: r.paper.id, arxivId }).then((res) => {
+            if (res.status === 'failed')
+              toast.error(`PDF 下载失败：${res.message}`)
           })
         }
         void qc.invalidateQueries({

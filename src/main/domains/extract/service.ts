@@ -1,3 +1,4 @@
+import type { ExtractStats } from '@shared/events'
 import type { OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
 import type { LayoutBox } from '@shared/lib/layoutModel'
 import type { FormulaItem, FormulaRegionRect, TranslateDetectResult } from '@shared/types'
@@ -107,10 +108,7 @@ export type ExtractResult
  */
 export interface PageLayoutResult { abstract: string | null, error?: string }
 
-/**
- * @description 抢占统计（会话累计，重启归零）：count=抢占次数，wastedMs=被抢占任务已运行时长合计。
- */
-export interface ExtractStats { count: number, wastedMs: number }
+export type { ExtractStats }
 
 /**
  * @description 运行中任务登记（引擎内部状态：调度参数 + 取消/回流控制位）。

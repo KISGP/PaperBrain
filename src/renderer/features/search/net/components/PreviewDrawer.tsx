@@ -13,7 +13,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { logger } from '@/lib/logger'
 import { isUiMotionReduced } from '@/lib/motion'
 import { paperPayloadFromItem } from '@/lib/paperPayload'
-import { startArxivPdfDownload } from '@/store/arxivDownload'
+import { startPdfDownload } from '@/store/pdfDownload'
 import { OVERLAY_Z } from '@/styles/overlayZ'
 
 type Item = SearchItem
@@ -325,18 +325,20 @@ export default function PreviewDrawer({ item, onClosed }: { item: Item, onClosed
     const pid = res.paper?.id
     toast.success('已保存到论文库')
     if (settings.autoDownloadPdf && item?.arxiv_id && pid) {
-      startArxivPdfDownload(pid, String(item.arxiv_id))
-        .then((ok) => {
-          if (!ok)
-            return
+      void startPdfDownload({
+        paperId: pid,
+        arxivId: String(item.arxiv_id),
+      }).then((r) => {
+        if (r.status === 'done') {
           void qc.invalidateQueries({
             queryKey: ['papers'],
           })
           toast.success('PDF 已下载')
-        })
-        .catch(() => {
-          toast.error('PDF 下载失败')
-        })
+        }
+        else if (r.status === 'failed') {
+          toast.error(`PDF 下载失败：${r.message}`)
+        }
+      })
     }
   }, [busy, addPaper, item, settings, qc])
 

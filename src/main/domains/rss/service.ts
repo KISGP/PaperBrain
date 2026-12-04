@@ -249,17 +249,17 @@ export async function refreshAll(
 }
 
 /**
- * @description 条目入库为论文：复用 papers.addPaper 判重；命中「已在库」把条目标记已入库。
+ * @description 条目入库为论文：复用 papers.addPaper 判重；命中重复把条目标记已入库。
  * @param core 存储根与连接。
  * @param itemId 条目 id。
- * @returns 与 addPaper 同形：成功 { paper }，重复 { error: "已在库", paperId }，其余 { error }。
+ * @returns 与 addPaper 同形：成功 { paper }，重复 { duplicate: true, paperId }，其余 { error }。
  */
 export function importItem(core: Core, itemId: string): Json {
   const item = repo.getItem(core.handle, itemId)
   if (!item)
     return { error: '条目不存在' }
   if (item.status === 'imported' && item.paperId)
-    return { error: '已在库', paperId: item.paperId }
+    return { duplicate: true, paperId: item.paperId }
   const feed = repo.getFeed(core.handle, item.feedId)
   const arxivId = arxivIdFromUrl(item.url)
   // 发布时间回填出版日期，避免入库论文缺年份
@@ -287,14 +287,13 @@ export function importItem(core: Core, itemId: string): Json {
       : null,
   }
   const r = papers.addPaper(core, payload)
-  const err = (r as { error?: string }).error
-  if (err) {
-    if (err === '已在库') {
-      const pid = (r as { paperId?: string }).paperId ?? null
-      repo.markImported(core.handle, itemId, pid)
-    }
+  if ((r as { duplicate?: boolean }).duplicate) {
+    const pid = (r as { paperId?: string }).paperId ?? null
+    repo.markImported(core.handle, itemId, pid)
     return r
   }
+  if ((r as { error?: string }).error)
+    return r
   const paper = (r as { paper?: { id?: string } }).paper
   if (paper?.id)
     repo.markImported(core.handle, itemId, paper.id)

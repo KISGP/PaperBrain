@@ -1,12 +1,31 @@
 // 渲染层 IPC 薄封装：事件订阅/广播 + 原生文件拖入合成。
 // window.api 由 preload contextBridge 暴露（契约：src/shared/api.d.ts）。
+import type { ReaderTabEventPayload } from '@shared/readerTabs'
 import type { AttachmentDropSources, AttachmentSource } from '@shared/types'
 
 type UnlistenFn = () => void
 
 /**
- * @description 订阅主进程/其他窗口事件（返回退订函数）。
+ * @description 订阅主进程/其他窗口事件（返回退订函数）；不显式给出载荷类型时按事件名从
+ *   BackendEventPayload 表推断，未登记的事件名回落 unknown。
+ * @param event 事件名。
+ * @param handler 事件回调；载荷类型由事件名或显式泛型决定。
+ * @returns 退订函数。
  */
+export function listen<Event extends string>(
+  event: Event,
+  handler: (e: { payload: ReaderTabEventPayload<Event> }) => void,
+): () => void
+/**
+ * @description 订阅主进程/其他窗口事件（载荷类型由调用方显式声明，用于未进事件表的名字）。
+ * @param event 事件名。
+ * @param handler 事件回调。
+ * @returns 退订函数。
+ */
+export function listen<T>(
+  event: string,
+  handler: (e: { payload: T }) => void,
+): () => void
 export function listen<T = unknown>(
   event: string,
   handler: (e: { payload: T }) => void,

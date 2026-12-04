@@ -28,13 +28,7 @@ export function useRssEvents(): void {
       unlistens.push(listen('rss-updated', invalidateFeeds))
       // RSS 导入/刷新进度 → 跨页面状态（切页后仍能反映「刷新中 / 导入进度」）
       unlistens.push(
-        listen<{
-          feedId?: string
-          loaded: number
-          total: number | null
-          done: boolean
-          error?: string
-        }>('rss-import-progress', (e) => {
+        listen('rss-import-progress', (e) => {
           const p = e.payload
           if (!p?.feedId)
             return

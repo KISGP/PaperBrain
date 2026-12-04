@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
 import { Button } from '@/components/ui/Button'
+import { addWordbookEntry } from '@/features/wordbook/lib/addEntry'
 import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { cn } from '@/lib/cn'
 import { INLINE_INPUT_CLS } from '@/styles/formField'
@@ -81,21 +82,9 @@ export default function Wordbook() {
     const text = newText.trim()
     if (!text)
       return
-    try {
-      const res = await window.api.wordbookAdd(text, newMeaning.trim())
-      if (res.ok) {
-        closeCreate()
-        await reload()
-      }
-      else if (res.exists) {
-        toast('已在词句收藏中')
-      }
-      else if (res.error) {
-        toast.error(res.error)
-      }
-    }
-    catch (e) {
-      toast.error(String((e as Error)?.message || e))
+    if (await addWordbookEntry(text, newMeaning.trim())) {
+      closeCreate()
+      await reload()
     }
   }
 

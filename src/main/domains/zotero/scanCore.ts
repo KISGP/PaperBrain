@@ -2,6 +2,7 @@ import type { ZoteroFile, ZoteroItem } from './scanTypes'
 import { tmpdir } from 'node:os'
 import { basename, extname, join, resolve, sep } from 'node:path'
 import { matchArxivIdInText, normalizeArxivId, normalizeDoi } from '@shared/arxiv/domain'
+import { parseZoteroDate } from '@shared/lib/zoteroDate'
 // Zotero 本地库扫描核心:只读快照 + 四表读取 + 附件文件枚举。主进程与扫描 worker 共用。
 import Database from 'better-sqlite3'
 import { lstatSync, mkdtempSync, readdirSync, rmSync, statSync } from 'fs-extra'
@@ -31,41 +32,6 @@ export function cleanText(value: unknown, limit = 10_000): string {
   return typeof value === 'string'
     ? value.trim().slice(0, limit)
     : ''
-}
-
-/**
- * @description 从 Zotero 日期字段提取有效的年月日。
- * @param value Zotero 日期文本。
- * @returns 可写入论文记录的日期字段。
- */
-export function dateParts(value: string): {
-  year: number | null
-  month: number | null
-  day: number | null
-} {
-  const match = value.match(
-    /(?:^|\D)(\d{4})(?:[-/](\d{1,2}))?(?:[-/](\d{1,2}))?/,
-  )
-  if (!match)
-    return { year: null, month: null, day: null }
-  const year = Number(match[1])
-  const month = match[2]
-    ? Number(match[2])
-    : null
-  const day = match[3]
-    ? Number(match[3])
-    : null
-  return {
-    year: year > 0
-      ? year
-      : null,
-    month: month && month <= 12
-      ? month
-      : null,
-    day: day && day <= 31 && month
-      ? day
-      : null,
-  }
 }
 
 /**
@@ -328,7 +294,7 @@ export async function scanZoteroLibraryCore(directory: string): Promise<ZoteroIt
       const title = cleanText(fields.title, 500)
       if (!title)
         return []
-      const date = dateParts(fields.date ?? '')
+      const date = parseZoteroDate(fields.date ?? '')
       const metadata = {
         title,
         authors: creators.get(row.itemID) ?? [],

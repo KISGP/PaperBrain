@@ -214,10 +214,10 @@ export interface Api extends ZoteroApi {
   papersLocate: (query: PaperLocateQuery) => Promise<number | null>
   /** 单篇论文完整行（摘要+附件）：详情面板按需取 */
   paperGet: (id: string) => Promise<PaperDetail>
-  /** 检索结果或网页条目入库（判重后建条目与附件登记）；返回入库完整行或 error（列表缓存由调用方投影瘦身） */
+  /** 检索结果或网页条目入库（判重后建条目与附件登记）；返回入库完整行、duplicate 判别或 error（列表缓存由调用方投影瘦身） */
   addPaper: (
     payload: Record<string, unknown>,
-  ) => Promise<{ paper?: PaperDetail, error?: string, paperId?: string }>
+  ) => Promise<{ paper?: PaperDetail, error?: string, duplicate?: boolean, paperId?: string }>
   /** 触发该论文的 PDF 下载（arXiv 直链）；进度/取消经 pdf-download-* 事件 */
   downloadPdf: (
     id: string,
@@ -1264,11 +1264,11 @@ export interface Api extends ZoteroApi {
    */
   rssMarkAllRead: (feedId?: string | null) => Promise<{ ok: boolean }>
   /**
-   * @description 条目入库为论文（复用 addPaper 判重；命中「已在库」返回 error 并标记已入库）。
+   * @description 条目入库为论文（复用 addPaper 判重；命中重复返回 duplicate 并标记已入库）。
    */
   rssImportItem: (
     itemId: string,
-  ) => Promise<{ paper?: Paper, error?: string, paperId?: string }>
+  ) => Promise<{ paper?: Paper, error?: string, duplicate?: boolean, paperId?: string }>
   /**
    * @description 翻译条目摘要（复用全局翻译缓存；成功返回译文，失败返回 error）。
    */

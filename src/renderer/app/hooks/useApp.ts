@@ -304,13 +304,10 @@ export function useApp() {
   // 阅读进度自动更新广播：窗口已加载行与详情缓存就地更新（不进排序列，不重置窗口）
   useIpcEvents(() => [
     window.api.on('reading-progress-changed', (e) => {
-      const p = e.payload as { paperId?: string, progress?: number, progressSource?: string }
+      const p = e.payload
       if (!p?.paperId || typeof p.progress !== 'number')
         return
-      const source = p.progressSource === 'manual'
-        ? 'manual'
-        : 'auto'
-      patchWindowRows(qc, p.paperId, { progress: p.progress, progressSource: source })
+      patchWindowRows(qc, p.paperId, { progress: p.progress, progressSource: p.progressSource })
     }),
   ])
 
@@ -351,9 +348,11 @@ export function useApp() {
   )
 
   const addPaper = useCallback(
-    async (payload: Record<string, unknown>): Promise<{ paper?: PaperDetail, error?: string }> => {
+    async (payload: Record<string, unknown>): Promise<{ paper?: PaperDetail, error?: string, duplicate?: boolean, paperId?: string }> => {
       try {
         const saved = await window.api.addPaper(payload)
+        if (saved && saved.duplicate)
+          return { duplicate: true, paperId: saved.paperId }
         if (saved && saved.error)
           return { error: saved.error }
         const paper = saved.paper
