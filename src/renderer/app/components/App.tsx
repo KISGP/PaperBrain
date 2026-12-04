@@ -112,7 +112,7 @@ function AppShell() {
     setView('settings')
   }, [setView])
   useEffect(() => {
-    return listen<{ section?: string }>('open-settings', ({ payload }) => {
+    return listen('open-settings', ({ payload }) => {
       setSettingsRequest(prev => ({
         section: payload?.section === 'latex'
           ? 'latex'

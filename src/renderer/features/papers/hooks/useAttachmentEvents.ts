@@ -15,7 +15,7 @@ export function useAttachmentEvents(): void {
     }
     try {
       unlistens.push(
-        listen<{ paperId?: unknown }>('attachments-changed', (e) => {
+        listen('attachments-changed', (e) => {
           const paperId = e.payload?.paperId
           if (typeof paperId === 'string')
             invalidateAttachments(paperId)

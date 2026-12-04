@@ -618,6 +618,13 @@ export interface ChatAttachTarget {
 }
 
 /**
+ * @description 「添加到聊天」操作：区域截图或选区引文（阅读窗生产端与独立聊天窗路由载体共用的统一形状）。
+ */
+export type ChatAttachOp
+  = | { type: 'region', target: ChatAttachTarget }
+    | { type: 'citation', text: string }
+
+/**
  * @description 单页「添加到聊天」候选区域：同族检测框合并后的完整区域（页内按 kind 独立编号）。
  */
 export interface AttachRegion {

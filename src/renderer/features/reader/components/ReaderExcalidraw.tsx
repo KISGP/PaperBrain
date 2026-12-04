@@ -26,9 +26,6 @@ interface Props {
   fileName: string
 }
 
-interface CanvasChangedPayload { paperId: string, fileName: string }
-interface RenderRequestPayload { callId: string, paperId: string, fileName: string }
-
 /**
  * @description Blob 转纯 base64（分块拼接避免 String.fromCharCode 爆栈）。
  */
@@ -148,7 +145,7 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
 
   /** 截图渲染：读文件场景（文件即真相）→ exportToBlob → base64 回填主进程等待 */
   const handleRenderRequest = useCallback(
-    async (p: RenderRequestPayload) => {
+    async (p: { callId: string, paperId: string, fileName: string }) => {
       const fail = (reason: string) => {
         void window.api.canvasRenderResolve({ callId: p.callId, ok: false, reason })
       }
@@ -223,7 +220,7 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
         setStatus('error')
       })
     void (() => {
-      const u1 = listen<CanvasChangedPayload>('canvas-changed', (ev) => {
+      const u1 = listen('canvas-changed', (ev) => {
         const p = ev.payload
         if (!p || p.paperId !== paperId || p.fileName !== fileName)
           return
@@ -234,7 +231,7 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
         return
       }
       unChanged = u1
-      const u2 = listen<RenderRequestPayload>('canvas-render-request', (ev) => {
+      const u2 = listen('canvas-render-request', (ev) => {
         const p = ev.payload
         if (!p || p.paperId !== paperId || p.fileName !== fileName)
           return

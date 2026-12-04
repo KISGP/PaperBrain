@@ -18,4 +18,4 @@ export {
   listPapersBrief,
   updatePaper,
 } from './repos/papers'
-export { addPaper, deletePaper, fetchBibtex, updatePaper as updatePaperFields } from './service'
+export { addPaper, deletePaper, fetchBibtex, paperFileAnnotations, updatePaper as updatePaperFields } from './service'

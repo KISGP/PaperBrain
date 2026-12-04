@@ -1,4 +1,5 @@
-import type { AgentModeState, AgentPermissionRequest, AgentToolOutput, Annotation, AnnotationKind } from '@shared/types'
+import type { AgentAnnotateRequest, AgentAnnotateUpdateRequest } from '@shared/events'
+import type { Annotation, AnnotationKind } from '@shared/types'
 import type { PdfDocClient } from '@/features/pdf'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 // ReaderPdf ↔ agent 事件桥：订阅 agent-update 流回填面板；处理 agent-annotate-request
@@ -8,55 +9,6 @@ import { useEffect, useRef } from 'react'
 import { locateKeywordInDom } from '@/features/pdf'
 import { listen } from '@/lib/ipc'
 import { useAgentStore } from '../store/index'
-
-interface AnnotateRequest {
-  callId: string
-  sessionId: string
-  paperId: string
-  fileName: string
-  /** 句子锚点 id（单句 p3s2 或同页区间 p3s2-p3s4）；agent 从 get_page_text 返回文本中选取 */
-  anchorId: string
-  /** 该句中要高亮的关键词/短语原文（必须出现在该句文本里） */
-  keyword: string
-  comment: string
-  color?: string
-  kind?: string
-}
-
-/**
- * @description agent 补全/改写已有批注笔记的请求（主进程已校验标注归属本会话附件）。
- */
-interface AnnotateUpdateRequest {
-  callId: string
-  sessionId: string
-  paperId: string
-  fileName: string
-  annotationId: string
-  comment: string
-}
-
-/**
- * @description agent-update 事件载荷（与主进程 AgentService 的 AgentUpdate 同形）。
- */
-export interface AgentUpdate {
-  sessionId: string
-  kind: 'chunk' | 'thought' | 'tool' | 'status' | 'done' | 'error' | 'mode' | 'config' | 'system'
-  text?: string
-  title?: string
-  status?: string
-  toolCallId?: string
-  /** 工具消息专用：规范化后的工具输出块（text/image；主进程从 ACP content 与 rawOutput 提取） */
-  output?: AgentToolOutput[]
-  stopReason?: string
-  message?: string
-  modes?: AgentModeState | null
-  configOptions?: unknown[]
-}
-
-/**
- * @description ACP 权限请求已结算的事件载荷。
- */
-interface PermissionResolved { requestId: string, sessionId: string }
 
 interface Quad { x: number, y: number, w: number, h: number }
 
@@ -125,7 +77,7 @@ export function useAgentUpdates(): void {
     let unPermissionResolved: (() => void) | undefined
     let dead = false
     const setup = () => {
-      const u1 = listen<AgentUpdate>('agent-update', (ev) => {
+      const u1 = listen('agent-update', (ev) => {
         const p = ev.payload
         if (!p)
           return
@@ -151,14 +103,14 @@ export function useAgentUpdates(): void {
         return
       }
       unUpdate = u1
-      const u2 = listen<AgentPermissionRequest>('agent-permission-request', ev => store.addPermissionRequest(ev.payload))
+      const u2 = listen('agent-permission-request', ev => store.addPermissionRequest(ev.payload))
       if (dead) {
         u1()
         u2()
         return
       }
       unPermission = u2
-      const u3 = listen<PermissionResolved>('agent-permission-resolved', (ev) => {
+      const u3 = listen('agent-permission-resolved', (ev) => {
         store.removePermissionRequest(ev.payload.sessionId, ev.payload.requestId)
       })
       if (dead) {
@@ -223,7 +175,7 @@ export function useAgentBridge(args: {
     let dead = false
 
     const setup = () => {
-      const u2 = listen<AnnotateRequest>('agent-annotate-request', (ev) => {
+      const u2 = listen('agent-annotate-request', (ev) => {
         const p = ev.payload
         if (!p || p.paperId !== paperId || p.fileName !== fileName)
           return
@@ -233,7 +185,7 @@ export function useAgentBridge(args: {
         u2()
         return
       }
-      const u3 = listen<AnnotateUpdateRequest>('agent-annotate-update', (ev) => {
+      const u3 = listen('agent-annotate-update', (ev) => {
         const p = ev.payload
         if (!p || p.paperId !== paperId || p.fileName !== fileName)
           return
@@ -273,7 +225,7 @@ export function useAgentBridge(args: {
   useAgentUpdates()
 
   /** 按 anchorId 定位句 + keyword 子片段（词边界对齐）→ 去重 → 落库上屏 → 应答主进程 */
-  async function handleAnnotate(p: AnnotateRequest): Promise<void> {
+  async function handleAnnotate(p: AgentAnnotateRequest): Promise<void> {
     // 记录批注调用与结果（调试快照导出用），并把应答回主进程
     const record = (ok: boolean, page: number, anchorId: string, reason?: string, annotationId?: string) => {
       useAgentStore.getState().recordAnnotation(p.sessionId, {
@@ -361,7 +313,7 @@ export function useAgentBridge(args: {
   }
 
   /** agent 笔记更新：经现有批注更新契约落库并刷新缓存上屏 → 应答主进程 */
-  async function handleAnnotateUpdate(p: AnnotateUpdateRequest): Promise<void> {
+  async function handleAnnotateUpdate(p: AgentAnnotateUpdateRequest): Promise<void> {
     const ok = await updateAnnotation(p.annotationId, { comment: p.comment })
     void window.api.agentAnnotateResolve({
       callId: p.callId,

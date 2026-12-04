@@ -23,7 +23,7 @@ export function useChatBridge(): void {
           store.appendThought(u.sessionId, String(u.text ?? ''))
           break
         case 'tool':
-          store.toolNote(u.sessionId, String(u.title ?? ''), String(u.status ?? ''), u.toolCallId, u.output as never)
+          store.toolNote(u.sessionId, String(u.title ?? ''), String(u.status ?? ''), u.toolCallId, u.output)
           break
         case 'mode':
           store.updateModes(u.sessionId, u.modes ?? null)

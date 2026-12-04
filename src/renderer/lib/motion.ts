@@ -55,7 +55,7 @@ export function initUiMotion(): void {
     if (currentSetting === 'system')
       applyEffectiveMotion()
   })
-  listen<{ setting?: unknown }>('ui-motion-changed', (event) => {
+  listen('ui-motion-changed', (event) => {
     settingRevision += 1
     applyMotionSetting(normalizeUiMotion(event.payload?.setting))
   })

@@ -115,7 +115,7 @@ export default function SyncSettings() {
 
   useEffect(
     () =>
-      listen<SyncProgress | null>('sync-progress', ({ payload }) => {
+      listen('sync-progress', ({ payload }) => {
         syncEventSeenRef.current = true
         setSyncProgress(payload)
         if (payload === null) {

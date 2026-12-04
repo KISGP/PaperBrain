@@ -177,10 +177,10 @@ export async function initUiTypography(): Promise<void> {
   await applyUiFont(uiFont)
   applyUiFontSize(uiFontSize)
   try {
-    listen<{ value: string }>('ui-font-changed', (e) => {
+    listen('ui-font-changed', (e) => {
       void applyUiFont(e.payload?.value)
     })
-    listen<{ value: unknown }>('ui-font-size-changed', (e) => {
+    listen('ui-font-size-changed', (e) => {
       applyUiFontSize(e.payload?.value)
     })
   }

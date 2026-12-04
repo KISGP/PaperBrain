@@ -1,4 +1,3 @@
-import type { TranslateProgress, TranslateRun } from '@shared/types'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import toast from 'react-hot-toast'
@@ -20,13 +19,13 @@ export function useTranslateEvents(): void {
     }
     try {
       unlistens.push(
-        listen<TranslateRun>('translate-started', e => useTranslations.getState().start(e.payload)),
+        listen('translate-started', e => useTranslations.getState().start(e.payload)),
       )
       unlistens.push(
-        listen<TranslateProgress>('translate-progress', e => useTranslations.getState().progress(e.payload)),
+        listen('translate-progress', e => useTranslations.getState().progress(e.payload)),
       )
       unlistens.push(
-        listen<TranslateRun & { failedPages: number }>(
+        listen(
           'translate-done',
           (e) => {
             const p = e.payload
@@ -42,13 +41,13 @@ export function useTranslateEvents(): void {
         ),
       )
       unlistens.push(
-        listen<TranslateRun & { error: string }>('translate-failed', (e) => {
+        listen('translate-failed', (e) => {
           const p = e.payload
           useTranslations.getState().fail(p.attachmentId, p.runId, p.error)
         }),
       )
       unlistens.push(
-        listen<TranslateRun>('translate-cancelled', (e) => {
+        listen('translate-cancelled', (e) => {
           const { attachmentId, runId } = e.payload
           useTranslations.getState().clear(attachmentId, runId)
         }),

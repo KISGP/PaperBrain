@@ -26,7 +26,7 @@ export default function AboutCard() {
 
   useEffect(
     () =>
-      listen<UpdaterSnapshot>('updater-state', ({ payload }) => {
+      listen('updater-state', ({ payload }) => {
         qc.setQueryData(queryKey, payload)
         if (payload.phase !== 'idle')
           setJustChecked(false)

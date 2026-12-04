@@ -17,35 +17,29 @@ export function useFigureEvents(): void {
     }
     try {
       unlistens.push(
-        listen<{ paperId: string }>('figures-extracted', (e) => {
+        listen('figures-extracted', (e) => {
           void queryClient.invalidateQueries({
             queryKey: ['figures', e.payload.paperId],
           })
         }),
       )
       unlistens.push(
-        listen<{
-          paperId: string
-          pdfName: string
-          page: number
-          totalPages: number
-          figures: number
-        }>('figures-progress', (e) => {
+        listen('figures-progress', (e) => {
           useFigureJobs.getState().setProgress(e.payload)
         }),
       )
       unlistens.push(
-        listen<{ paperId: string, pdfName: string }>('figures-failed', (e) => {
+        listen('figures-failed', (e) => {
           useFigureJobs.getState().markFailed(e.payload)
         }),
       )
       unlistens.push(
-        listen<{ paperId: string }>('figures-idle', (e) => {
+        listen('figures-idle', (e) => {
           useFigureJobs.getState().setIdle(e.payload.paperId)
         }),
       )
       unlistens.push(
-        listen<{ paperId: string }>('figures-removed', (e) => {
+        listen('figures-removed', (e) => {
           void queryClient.invalidateQueries({
             queryKey: ['figures', e.payload.paperId],
           })

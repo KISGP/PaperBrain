@@ -1,8 +1,9 @@
+import type { ExtractModelDownloadEvent } from './extractModels'
 import type { AnnColor } from './lib/annColors'
 import type { ThemeSchemeRef } from './lib/themeSchemes'
 import type { LibrarySearchProgress } from './search/local/types'
 import type { SyncProgress } from './sync'
-import type { AgentModeState, AgentPermissionRequest, ThemeSetting, TranslateProgress, TranslateRun } from './types'
+import type { AgentModeState, AgentPermissionRequest, AgentToolOutput, AttachmentRevealTarget, ChatAttachOp, ThemeSetting, TranslateProgress, TranslateRun, UiMotionSetting } from './types'
 import type { UpdaterSnapshot } from './updater'
 import type { ZoteroConnectorBindFailure } from './zotero'
 
@@ -58,7 +59,7 @@ export interface BackendEventPayload {
   // ---- 翻译 ----
   'translate-started': TranslateRun
   'translate-progress': TranslateProgress
-  'translate-done': TranslateRun
+  'translate-done': TranslateRun & { failedPages?: number }
   'translate-failed': TranslateRun & { error: string }
   'translate-cancelled': TranslateRun
 
@@ -72,7 +73,7 @@ export interface BackendEventPayload {
 
   // ---- Zotero ----
   'zotero-import-progress': { completed: number, total: number, title: string }
-  'zotero-connector-bind-failure': ZoteroConnectorBindFailure
+  'zotero-connector-bind-failure': ZoteroConnectorBindFailure | null
 
   // ---- 阅读 ----
   'reading-progress-changed': { paperId: string, progress: number, progressSource: 'auto' | 'manual' }
@@ -83,14 +84,85 @@ export interface BackendEventPayload {
   // ---- agent ----
   'agent-update': AgentUpdatePayload
   'agent-permission-request': AgentPermissionRequest
-  'agent-permission-resolved': { sessionId?: string, requestId?: string }
+  'agent-permission-resolved': { sessionId: string, requestId: string }
   'agent-presets-changed': undefined
 
   // ---- 应用更新 ----
   'updater-state': UpdaterSnapshot
 
   // ---- 同步 ----
-  'sync-progress': SyncProgress
+  'sync-progress': SyncProgress | null
+}
+
+/**
+ * @description 事件载荷表（壳/窗口通道）：标签栏、独立聊天窗、阅读窗协作与 LaTeX 工作区的窗口导航
+ *   与投递事件（经同一 `event` 通道，主进程对部分载荷原样透传）。
+ * @remarks 独立聊天窗快照类载荷（ChatSnapshot）属渲染层 store 内部形态，主进程不解释，此处按 unknown 登记，
+ *   消费点自行收窄。
+ */
+export interface ShellEventPayload {
+  // ---- 标签栏壳 ----
+  'tab-attach-preview': { active: boolean, title?: string }
+  'tab-reveal-request': { paperId: string, name: string, target: AttachmentRevealTarget }
+  'tab-drag-finish': { tabId: string, detached: boolean }
+  'reader-page-jump': { page: number }
+  'ghost-preview': { img: string | null }
+  'ghost-pill': { titles: string[], w: number, x: number, y: number } | null
+
+  // ---- 独立聊天窗 ----
+  'agent-chat-dock-request': { docKey: string }
+  'agent-chat-return': { docKey: string, snapshot: unknown }
+  'chat-attach-ready': { docKey: string }
+  'chat-attach-deliver': { docKey: string, op: ChatAttachOp }
+
+  // ---- agent 批注协作 ----
+  'agent-annotate-request': AgentAnnotateRequest
+  'agent-annotate-update': AgentAnnotateUpdateRequest
+
+  // ---- 阅读窗画布 ----
+  'canvas-render-request': { callId: string, paperId: string, fileName: string }
+
+  // ---- 设置与外观 ----
+  'open-settings': { section?: string }
+  'ui-motion-changed': { setting: UiMotionSetting }
+  'annotation-card-layout-changed': { paperId: string, fileName: string }
+
+  // ---- LaTeX 工作区 ----
+  'latex-open-file': { fileName: string }
+  'latex-close-request': { requestId: string }
+  'latex-close-response': { requestId: string, action: 'save' | 'discard' | 'cancel' }
+
+  // ---- 提取模型下载 ----
+  'extract-model-download': ExtractModelDownloadEvent
+}
+
+/**
+ * @description agent 批注执行请求载荷（主进程 → 阅读窗；阅读窗落库后经 agent_annotate_resolve 应答）。
+ */
+export interface AgentAnnotateRequest {
+  callId: string
+  sessionId: string
+  paperId: string
+  fileName: string
+  /** 句子锚点 id（单句 p3s2 或同页区间 p3s2-p3s4）；agent 从 get_page_text 返回文本中选取。 */
+  anchorId: string
+  /** 该句中要高亮的关键词/短语原文（必须出现在该句文本里）。 */
+  keyword: string
+  comment: string
+  color?: string
+  kind?: string
+}
+
+/**
+ * @description agent 批注笔记更新请求载荷（主进程 → 阅读窗）。
+ */
+export interface AgentAnnotateUpdateRequest {
+  callId: string
+  sessionId: string
+  paperId: string
+  fileName: string
+  annotationId: string
+  comment: string
 }
 
 /**
@@ -172,16 +244,17 @@ export interface LatexEngineProgress {
 export interface ExtractStats { count: number, wastedMs: number }
 
 /**
- * @description agent 流式更新事件载荷（kind 判别：chunk/system/thought/tool/mode/config/done/error）。
+ * @description agent 流式更新事件载荷（kind 判别：chunk/system/thought/tool/status/mode/config/done/error）。
  */
 export interface AgentUpdatePayload {
-  sessionId?: string
-  kind?: string
+  sessionId: string
+  kind: 'chunk' | 'thought' | 'tool' | 'status' | 'done' | 'error' | 'mode' | 'config' | 'system'
   text?: string
   title?: string
   status?: string
   toolCallId?: string
-  output?: Array<{ type: string, text?: string, data?: string, mimeType?: string }>
+  /** 工具消息专用：规范化后的工具输出块（text/image）。 */
+  output?: AgentToolOutput[]
   stopReason?: string
   message?: string
   modes?: AgentModeState | null

@@ -1654,8 +1654,7 @@ export default function LatexWorkspace({
 
   useEffect(() => {
     const off = window.api.on('latex-open-file', (event) => {
-      const payload = event.payload as { fileName?: string }
-      const fileName = payload.fileName
+      const fileName = event.payload.fileName
       if (!fileName)
         return
       void (async () => {
@@ -1681,8 +1680,7 @@ export default function LatexWorkspace({
 
   useEffect(() => {
     const off = window.api.on('latex-close-request', (event) => {
-      const payload = event.payload as { requestId?: string }
-      const requestId = payload.requestId
+      const requestId = event.payload.requestId
       if (!requestId)
         return
       const respond = (action: DirtyDecision) =>

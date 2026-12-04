@@ -1,5 +1,5 @@
 import type { Core } from '../../infra/core'
-import type { Json } from '../../infra/db/client'
+import type { DbHandle, Json } from '../../infra/db/client'
 import { absUrl, arxivIdFromUrl, normalizeArxivId, normalizeDoi } from '@shared/arxiv/domain'
 import log from 'electron-log/main'
 // 论文条目 CRUD 与外部元数据入库。
@@ -8,8 +8,10 @@ import log from 'electron-log/main'
 import { existsSync, rmSync } from 'fs-extra'
 import { newId } from '../../infra/db/client'
 import { resolveFolder } from '../../infra/paths'
+import { defaultPdfAttachment, getAttachmentByItem } from '../attachments'
 import { findDuplicate } from './duplicate'
 import { autoProgressOf } from './progress'
+import * as annotationsRepo from './repos/annotations'
 import * as papersRepo from './repos/papers'
 
 /**
@@ -23,6 +25,35 @@ interface BibtexTranslator {
 }
 
 const paperLog = log.scope('papers')
+
+/* ---------- 标注读取 ---------- */
+
+/**
+ * @description 论文 PDF 附件的标注行：按文件名定位附件；fileName 为空且允许兜底时取该论文主 PDF 附件。
+ * @param handle 主库句柄。
+ * @param paperId 论文 id。
+ * @param fileName 附件文件名（附件根目录内相对路径；空串表示未指定）。
+ * @param opts.fallbackDefaultPdf fileName 为空时是否按主 PDF 附件兜底（agent 清单读取用）。
+ * @returns attached 表附件是否定位到（未登记文件视为无标注）；rows 为未经谓词过滤的标注行。
+ */
+export function paperFileAnnotations(
+  handle: DbHandle,
+  paperId: string,
+  fileName: string,
+  opts: { fallbackDefaultPdf?: boolean } = {},
+): { attached: boolean, rows: Json[] } {
+  const att = fileName
+    ? getAttachmentByItem(handle, paperId, fileName)
+    : opts.fallbackDefaultPdf
+      ? defaultPdfAttachment(handle, paperId)
+      : null
+  if (!att)
+    return { attached: false, rows: [] }
+  return {
+    attached: true,
+    rows: annotationsRepo.listAnnotations(handle, String(att.id)),
+  }
+}
 
 /* ---------- 论文 CRUD ---------- */
 

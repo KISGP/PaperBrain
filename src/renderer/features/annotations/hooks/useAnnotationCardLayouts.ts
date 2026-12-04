@@ -36,7 +36,7 @@ export default function useAnnotationCardLayouts({ key, paperId, fileName }: { k
       return
     let alive = true
     const refreshIfAlive = () => void refresh(() => alive)
-    const stopLayout = listen<{ paperId: string, fileName: string }>('annotation-card-layout-changed', ({ payload }) => {
+    const stopLayout = listen('annotation-card-layout-changed', ({ payload }) => {
       if (payload.paperId === paperId && payload.fileName === fileName)
         refreshIfAlive()
     })

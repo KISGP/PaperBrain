@@ -40,7 +40,7 @@ function connectorFailureReason({ code, isWindows }: ZoteroConnectorBindFailure)
   }
 }
 
-listen<ZoteroConnectorBindFailure | null>(ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, ({ payload }) => {
+listen(ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, ({ payload }) => {
   const id = ZOTERO_CONNECTOR_BIND_FAILURE_EVENT
   if (!payload) {
     toast.dismiss(id)

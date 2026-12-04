@@ -1,4 +1,3 @@
-import type { ExtractModelDownloadEvent } from '@shared/extractModels'
 import { useEffect } from 'react'
 import { listen } from '@/lib/ipc'
 import { logger } from '@/lib/logger'
@@ -10,7 +9,7 @@ import { useModelDownloads } from '../store/modelDownloads'
 export function useModelDownloadEvents(): void {
   useEffect(() => {
     try {
-      return listen<ExtractModelDownloadEvent>('extract-model-download', ({ payload }) => {
+      return listen('extract-model-download', ({ payload }) => {
         useModelDownloads.getState().update(payload)
       })
     }

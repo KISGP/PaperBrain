@@ -13,6 +13,7 @@ import * as annotationsRepo from './repos/annotations'
 import * as groupsRepo from './repos/groups'
 import * as papersRepo from './repos/papers'
 import * as venuesRepo from './repos/venues'
+import { paperFileAnnotations } from './service'
 import * as papers from './service'
 
 /**
@@ -96,19 +97,12 @@ export const commands: Record<string, Cmd> = {
   export_pdf_markdown: (d, a) =>
     exportMarkdown(d, String(a.paperId ?? ''), String(a.attachmentId ?? '')),
 
-  /* 标注（锚定到附件文件：paperId + fileName → attachment_id） */
-  list_annotations: (d, a) => {
-    const paperId = String(a.paperId ?? '')
-    const fileName = String(a.fileName ?? '')
-    const att
-      = paperId && fileName
-        ? getAttachmentByItem(d.core.handle, paperId, fileName)
-        : null
-    // 附件未登记（文件已删）→ 无标注
-    return att
-      ? annotationsRepo.listAnnotations(d.core.handle, att.id)
-      : []
-  },
+  /* 标注（锚定到附件文件：paperId + fileName → attachment_id；附件未登记视为无标注） */
+  list_annotations: (d, a) => paperFileAnnotations(
+    d.core.handle,
+    String(a.paperId ?? ''),
+    String(a.fileName ?? ''),
+  ).rows,
   add_annotation: (d, a) => {
     const payload = (a.payload ?? {}) as Json
     const paperId = String(payload.paperId ?? '')

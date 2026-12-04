@@ -9,8 +9,8 @@ import { resolveRssFilter } from '../rss'
 import * as rssRepos from '../rss'
 import * as settingsService from '../settings'
 import * as wordbookRepos from '../wordbook'
+import { listPaperAnnotations } from './annotationList'
 import { CHAT_SETTINGS_WHITELIST } from './chatToolSchemas'
-import { listPaperAnnotations } from './mcpBridge'
 
 /**
  * @description 工具执行依赖：SQLite 句柄（主库）+ 存储上下文（设置双行读取）+ 注入的数据能力面。

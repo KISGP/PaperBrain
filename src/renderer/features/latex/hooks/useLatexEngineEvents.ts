@@ -15,7 +15,7 @@ export function useLatexEngineEvents(): void {
     }
     try {
       unlistens.push(
-        listen<{ phase?: string, received?: number, total?: number }>('latex-engine-progress', (e) => {
+        listen('latex-engine-progress', (e) => {
           const p = e.payload
           const state = useLatexEngineDownload.getState()
           if (p.phase === 'start')

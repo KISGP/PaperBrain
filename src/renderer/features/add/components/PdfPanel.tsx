@@ -20,6 +20,37 @@ import { PaperFields } from './fields'
 import QueuePanel from './QueuePanel'
 
 /**
+ * @description 选中行状态码（显示文案与色档由 STATUS_LABEL/STATUS_TONE 单点派生）。
+ */
+type PdfRowStatus = 'dup' | 'submitError' | 'failed' | 'extracting' | 'queued' | 'abstracting' | 'ready'
+
+/**
+ * @description 状态码 → 预览卡状态小字。
+ */
+const STATUS_LABEL: Record<PdfRowStatus, string> = {
+  dup: '已在库',
+  submitError: '入库失败',
+  failed: '提取失败',
+  extracting: '提取中…',
+  queued: '排队中…',
+  abstracting: '摘要识别中…',
+  ready: '',
+}
+
+/**
+ * @description 状态码 → 小字色档（danger 红字，faint 弱化，none 不显示）。
+ */
+const STATUS_TONE: Record<PdfRowStatus, 'faint' | 'danger' | 'none'> = {
+  dup: 'faint',
+  submitError: 'danger',
+  failed: 'danger',
+  extracting: 'faint',
+  queued: 'faint',
+  abstracting: 'faint',
+  ready: 'none',
+}
+
+/**
  * @description 表单日期三段的显示文本；全空返回空字符串。
  * @param form 表单状态。
  * @returns 形如 2025-03-14 的日期文本。
@@ -202,19 +233,19 @@ export default function PdfPanel() {
       ?? rows[0]
   const selectedStatus = selectedRow
     ? selectedRow.dup
-      ? '已在库'
+      ? 'dup'
       : selectedRow.submitError
-        ? '入库失败'
+        ? 'submitError'
         : selectedRow.status === 'failed'
-          ? '提取失败'
+          ? 'failed'
           : selectedRow.status === 'extracting'
-            ? '提取中…'
+            ? 'extracting'
             : selectedRow.status === 'queued'
-              ? '排队中…'
+              ? 'queued'
               : selectedRow.abstractBusy
-                ? '摘要识别中…'
-                : ''
-    : ''
+                ? 'abstracting'
+                : 'ready'
+    : null
 
   return (
     <div className="flex items-start gap-6 @max-[45rem]:flex-col @max-[45rem]:items-stretch">
@@ -364,19 +395,17 @@ export default function PdfPanel() {
                   <FileText size={14} className="flex-none text-accent" />
                   <span className="min-w-0 flex-1 truncate">{selectedRow?.name ?? '—'}</span>
                 </div>
-                {selectedStatus
+                {selectedStatus && selectedStatus !== 'ready'
                   ? (
                       <span
                         className={cn(
                           'text-sm',
-                          selectedStatus === '已在库' || selectedStatus === '提取中…' || selectedStatus === '排队中…'
-                            ? 'text-faint'
-                            : selectedStatus === '摘要识别中…'
-                              ? 'text-faint'
-                              : 'text-danger-text',
+                          STATUS_TONE[selectedStatus] === 'danger'
+                            ? 'text-danger-text'
+                            : 'text-faint',
                         )}
                       >
-                        {selectedStatus}
+                        {STATUS_LABEL[selectedStatus]}
                       </span>
                     )
                   : null}

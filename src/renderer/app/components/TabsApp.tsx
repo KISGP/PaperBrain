@@ -231,8 +231,8 @@ export default function TabsApp() {
       setSplitInfo(pl?.split ?? null)
     })
     const unPreview = window.api.on('tab-attach-preview', (e) => {
-      const pl = e.payload as { active?: boolean, title?: string } | null
-      if (pl?.active) {
+      const pl = e.payload
+      if (pl.active) {
         setAttachPreview({
           title: String(pl.title ?? ''),
         })
@@ -244,16 +244,8 @@ export default function TabsApp() {
       }
     })
     const unReveal = window.api.on('tab-reveal-request', (e) => {
-      const request = e.payload as {
-        paperId?: unknown
-        name?: unknown
-        target?: unknown
-      } | null
-      if (typeof request?.paperId !== 'string' || typeof request.name !== 'string')
-        return
-      const target: AttachmentRevealTarget = request.target === 'directory'
-        ? 'directory'
-        : 'file'
+      const request = e.payload
+      const target: AttachmentRevealTarget = request.target
       window.api
         .revealAttachment(request.paperId, request.name, target)
         .then((result) => {
@@ -512,14 +504,14 @@ export default function TabsApp() {
   // 主进程结束手势（光标进入 PDF 区域时壳收不到 pointerup）：清本地手势并按需提交重排
   useIpcEvents(() => [
     window.api.on('tab-drag-finish', (e) => {
-      const pl = e.payload as { tabId?: string, detached?: boolean } | null
-      const tabId = String(pl?.tabId ?? '')
+      const pl = e.payload
+      const tabId = String(pl.tabId ?? '')
       dragCleanupRef.current?.()
       dragCleanupRef.current = null
       const ld = localDragRef.current
       if (!ld || ld.id !== tabId)
         return
-      if (!pl?.detached)
+      if (!pl.detached)
         commitReorder(ld.id, ld.overIndex)
       updateLocalDrag(null)
     }),

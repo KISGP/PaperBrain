@@ -240,7 +240,7 @@ export async function initPdfTheme(): Promise<void> {
   }
   notify()
   try {
-    listen<{ value: unknown }>('pdf-theme-changed', (e) => {
+    listen('pdf-theme-changed', (e) => {
       const value = normalizePdfTheme(e.payload?.value)
       // 发端窗应用在先、主进程回播同一事件在后：同值跳过（避免重复通知）
       if (value === currentTheme)

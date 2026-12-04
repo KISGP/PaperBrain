@@ -13,6 +13,7 @@ import { isChatDocKey } from '@shared/docKey'
 import { readFile } from 'fs-extra'
 import * as attachmentsRepo from '../attachments'
 import * as annotationsRepo from '../papers'
+import { listPaperAnnotations } from './annotationList'
 import { handleChatToolCall, trunc } from './chatTools'
 import {
   ANNOTATE_TIMEOUT_MS,
@@ -478,74 +479,6 @@ export class McpBridge {
       })
       this.deps.emit(event, payload)
     })
-  }
-}
-
-/**
- * @description list_annotations 的清单条目：id/类型/页码/笔记/摘录文本；quads 几何坐标不外发（模型无用，控制输出体积）。
- */
-interface AnnListItem {
-  id: string
-  kind: string
-  page: number
-  comment: string
-  segments: Array<{ page: number, text: string }>
-}
-
-/**
- * @description 论文批注清单取数（list_annotations / list_paper_annotations 共用实现）：
- * 按附件解析批注行并压成模型侧条目；total 恒为过滤前总数，供模型核对清单完整性。
- * @param handle 数据库句柄。
- * @param paperId 论文 id。
- * @param fileName 附件名；空串回落主 PDF 附件。
- * @param onlyEmpty true 时只返回未写笔记的批注（补笔记场景）。
- * @returns total（过滤前总数）、annotations（映射后清单）、attached（附件是否存在，供调用方决定报错形态）。
- */
-export function listPaperAnnotations(
-  handle: DbHandle,
-  paperId: string,
-  fileName: string,
-  onlyEmpty: boolean,
-): { total: number, annotations: AnnListItem[], attached: boolean } {
-  const att = fileName
-    ? attachmentsRepo.getAttachmentByItem(handle, paperId, fileName)
-    : (() => {
-        const m = attachmentsRepo.defaultPdfAttachment(handle, paperId)
-        return m
-          ? {
-              id: String(m.id),
-            }
-          : null
-      })()
-  if (!att)
-    return { total: 0, annotations: [], attached: false }
-  const all = annotationsRepo.listAnnotations(handle, att.id)
-  const list = onlyEmpty
-    ? all.filter(a => !String(a.comment ?? '').trim())
-    : all
-  return {
-    total: all.length,
-    annotations: list.map(toAnnListItem),
-    attached: true,
-  }
-}
-
-/**
- * @description 标注行压成模型侧清单条目（写笔记的原文依据是 segments[].text）。
- */
-export function toAnnListItem(a: Record<string, unknown>): AnnListItem {
-  const segs = Array.isArray(a.segments)
-    ? (a.segments as Array<Record<string, unknown>>)
-    : []
-  return {
-    id: String(a.id ?? ''),
-    kind: String(a.kind ?? 'highlight'),
-    page: Number(a.page ?? 0),
-    comment: String(a.comment ?? ''),
-    segments: segs.map(s => ({
-      page: Number(s.page ?? 0),
-      text: String(s.text ?? ''),
-    })),
   }
 }
 

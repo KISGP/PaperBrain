@@ -110,16 +110,6 @@ function selectionPage(): number | null {
 }
 
 /**
- * @description 大纲检测进度事件。
- */
-interface OutlineExtractProgress {
-  paperId: string
-  fileName: string
-  page: number
-  totalPages: number
-}
-
-/**
  * @description PDF 阅读标签：页面渲染 + 批注 + 侧边栏 + 阅读进度采集。
  */
 export default function ReaderPdf() {
@@ -241,7 +231,7 @@ export default function ReaderPdf() {
     let un: (() => void) | undefined
     void (() => {
       try {
-        un = listen<{ colors?: AnnColor[] }>(
+        un = listen(
           'ann-colors-changed',
           (ev) => {
             setUserColors(
@@ -270,7 +260,7 @@ export default function ReaderPdf() {
     let unlisten: (() => void) | undefined
     void (() => {
       try {
-        unlisten = listen<OutlineExtractProgress>(
+        unlisten = listen(
           'outline-extract-progress',
           ({ payload }) => {
             if (
@@ -473,7 +463,7 @@ export default function ReaderPdf() {
   )
 
   useEffect(() => {
-    const unlisten = listen<{ page?: number }>('reader-page-jump', ({ payload }) => {
+    const unlisten = listen('reader-page-jump', ({ payload }) => {
       const target = Number(payload.page)
       if (!Number.isInteger(target) || target < 1)
         return
@@ -864,7 +854,7 @@ export default function ReaderPdf() {
         )
       }
     }
-    const unlisten = listen<{ paperId: string, pdfName: string }>(
+    const unlisten = listen(
       'formulas-extracted',
       ({ payload }) => {
         if (payload.paperId === pid && payload.pdfName === fname)
@@ -1195,15 +1185,16 @@ export default function ReaderPdf() {
   useEffect(() => {
     if (!docKey)
       return
-    const un = listen<{ docKey: string, snapshot: ChatSnapshot }>(
+    const un = listen(
       'agent-chat-return',
       (e) => {
-        if (!e.payload || e.payload.docKey !== docKey)
+        if (e.payload?.docKey !== docKey)
           return
+        const snapshot = e.payload.snapshot as ChatSnapshot
         const st = useAgentStore.getState()
-        st.importSnapshot(docKey, e.payload.snapshot)
-        if (e.payload.snapshot.conv.chatId) {
-          void st.refreshSessionState(e.payload.snapshot.conv.chatId, e.payload.snapshot.pages)
+        st.importSnapshot(docKey, snapshot)
+        if (snapshot.conv.chatId) {
+          void st.refreshSessionState(snapshot.conv.chatId, snapshot.pages)
         }
         st.setUndocked(docKey, false)
         st.setPanelOpen(true)

@@ -184,7 +184,7 @@ export async function initUiTheme(): Promise<void> {
     applyThemeSetting(DEFAULT_THEME)
   }
   try {
-    listen<{ setting: unknown, animated?: unknown }>('theme-changed', (e) => {
+    listen('theme-changed', (e) => {
       const setting = normalizeTheme(e.payload?.setting)
       /* 发端窗应用在先、主进程回播同一事件在后：同值跳过二次应用，
          否则重复起过渡会抢占前一个并触发其 ready reject */
@@ -192,7 +192,7 @@ export async function initUiTheme(): Promise<void> {
         return
       applyThemeSetting(setting, e.payload?.animated === true)
     })
-    listen<{ scheme?: unknown, pair?: unknown }>('theme-scheme-changed', (e) => {
+    listen('theme-scheme-changed', (e) => {
       const ref = normalizeThemeSchemeRef(e.payload?.scheme)
       const pair = normalizeSchemePair(e.payload?.pair)
       const resolvedPair = isCustomSchemeRef(ref)
@@ -301,7 +301,7 @@ export function useThemeScheme(): string {
   useEffect(() => {
     const sync = () => setKey(schemeKey(currentScheme, currentPair))
     sync()
-    const unlisten = listen<{ scheme?: unknown, pair?: unknown }>('theme-scheme-changed', (e) => {
+    const unlisten = listen('theme-scheme-changed', (e) => {
       const ref = normalizeThemeSchemeRef(e.payload?.scheme)
       const pair = normalizeSchemePair(e.payload?.pair)
       const resolvedPair = isCustomSchemeRef(ref)

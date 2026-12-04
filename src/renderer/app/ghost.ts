@@ -13,11 +13,6 @@ void initUiTypography()
 void initUiTheme()
 initUiMotion()
 
-/**
- * @description 浮层载荷：标题（分屏组两条）、pill 宽度与窗口内坐标。
- */
-interface PillPayload { titles: string[], w: number, x: number, y: number }
-
 const pill = document.getElementById('pb-pill') as HTMLDivElement
 const card = document.getElementById('pb-card') as HTMLDivElement
 const thumb = document.getElementById('pb-thumb') as HTMLImageElement
@@ -26,7 +21,7 @@ const thumb = document.getElementById('pb-thumb') as HTMLImageElement
 let titlesKey = ''
 
 window.api.on('ghost-pill', (e) => {
-  const p = e.payload as PillPayload | null
+  const p = e.payload
   if (!p) {
     pill.style.display = 'none'
     card.style.display = 'none'
@@ -46,8 +41,8 @@ window.api.on('ghost-pill', (e) => {
 })
 
 window.api.on('ghost-preview', (e) => {
-  const pl = e.payload as { img?: string | null } | null
-  const img = typeof pl?.img === 'string' && pl.img.length > 0
+  const pl = e.payload
+  const img = typeof pl.img === 'string' && pl.img.length > 0
     ? pl.img
     : null
   if (!img) {

@@ -1,4 +1,3 @@
-import type { LibrarySearchProgress } from '@shared/search/local/types'
 import { useEffect } from 'react'
 import { listen } from '@/lib/ipc'
 import { useUiStore } from '@/store/store'
@@ -10,7 +9,7 @@ import { useLocalSearchStore } from '../store'
 export function useLocalSearchIndexEvents(): void {
   useEffect(() => {
     let lastSearchedCount = 0
-    return listen<LibrarySearchProgress>('library-search-index-progress', ({ payload }) => {
+    return listen('library-search-index-progress', ({ payload }) => {
       const searchStore = useLocalSearchStore.getState()
       searchStore.setProgress(payload)
       if (payload.indexing && payload.completed === 0)

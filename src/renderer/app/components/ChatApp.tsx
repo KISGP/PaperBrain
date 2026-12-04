@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react'
-import type { ChatAttachOp } from '../../features/agent/lib/attachOps'
 import type { ChatSnapshot } from '../../features/agent/store/index'
 import { docInfoOf, paperDocKey } from '@shared/docKey'
 import { PanelRightClose } from 'lucide-react'
@@ -59,8 +58,8 @@ export default function ChatApp() {
   useEffect(() => {
     if (!docKey)
       return
-    const un = listen<{ docKey: string }>('agent-chat-dock-request', (e) => {
-      if (!e.payload || e.payload.docKey !== docKey)
+    const un = listen('agent-chat-dock-request', (e) => {
+      if (e.payload?.docKey !== docKey)
         return
       dockBackRef.current()
     })
@@ -71,10 +70,10 @@ export default function ChatApp() {
   useEffect(() => {
     if (!docKey)
       return
-    const un = listen<{ docKey: string, op: unknown }>('chat-attach-deliver', (e) => {
-      if (!e.payload || e.payload.docKey !== docKey)
+    const un = listen('chat-attach-deliver', (e) => {
+      if (e.payload?.docKey !== docKey)
         return
-      applyChatAttachOp(docKey, e.payload.op as ChatAttachOp, docInfo)
+      applyChatAttachOp(docKey, e.payload.op, docInfo)
     })
     // 监听器已挂载：通知主进程补发未就绪期间暂存的 op
     window.api.emit('chat-attach-ready', { docKey })

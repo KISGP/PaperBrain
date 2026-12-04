@@ -1,4 +1,4 @@
-import type { BackendEventPayload } from './events'
+import type { BackendEventPayload, ShellEventPayload } from './events'
 
 /**
  * @description 阅读窗外部页签可用的图标标识。
@@ -71,11 +71,14 @@ export interface TabsChangedPayload {
 }
 
 /**
- * @description 事件通道载荷类型：标签快照优先，业务事件查 BackendEventPayload 表，未登记的名字回落 unknown。
+ * @description 事件通道载荷类型：标签快照优先，业务事件查 BackendEventPayload，壳/窗口通道查
+ *   ShellEventPayload，未登记的名字回落 unknown。
  */
 export type ReaderTabEventPayload<Event extends string>
   = Event extends typeof TABS_CHANGED_EVENT
     ? TabsChangedPayload
     : Event extends keyof BackendEventPayload
       ? BackendEventPayload[Event]
-      : unknown
+      : Event extends keyof ShellEventPayload
+        ? ShellEventPayload[Event]
+        : unknown

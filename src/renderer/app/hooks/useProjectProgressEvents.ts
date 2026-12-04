@@ -1,4 +1,3 @@
-import type { SyncProgress } from '@shared/sync'
 import { useEffect } from 'react'
 import { listen } from '@/lib/ipc'
 import { logger } from '@/lib/logger'
@@ -12,7 +11,7 @@ export function useProjectProgressEvents(): void {
   useEffect(() => {
     let disposed = false
     let receivedEvent = false
-    const stop = listen<SyncProgress | null>('sync-progress', ({ payload }) => {
+    const stop = listen('sync-progress', ({ payload }) => {
       receivedEvent = true
       useProjectProgress.getState().setSyncProgress(payload)
     })
