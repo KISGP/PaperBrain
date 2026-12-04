@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 // PaperBrain Electron 主进程入口：日志 → 就绪 → 存储检查 →（就绪：后端+主界面；未就绪：主窗引导页）。
 import { isCancelledError } from '@shared/cancelledError'
+import { isChatDocKey } from '@shared/docKey'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT } from '@shared/zotero'
 import { app, BrowserWindow, crashReporter, dialog, ipcMain, nativeTheme, protocol } from 'electron'
 import log from 'electron-log/main'
@@ -109,7 +110,7 @@ function startApplication(storage: WelcomeStorage): boolean {
         }
         if (event === 'agent-permission-request' || event === 'agent-permission-resolved') {
           const docKey = String((payload as { docKey?: unknown } | null)?.docKey ?? '')
-          if (docKey.startsWith('chat::')) {
+          if (isChatDocKey(docKey)) {
             const win = getMainWindow()
             if (win && !win.isDestroyed())
               win.webContents.send('event', { event, payload })

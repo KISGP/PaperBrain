@@ -1,28 +1,15 @@
 import type { PdfDocInit } from '../pdfWorker/pdfDocTypes'
 // PDF 文档加载：doc URL 参数解析 + PdfDocClient 生命周期 + 每页 scale=1 尺寸。
+import { docInfoOf } from '@shared/docKey'
 import { useEffect, useMemo, useState } from 'react'
 import { PdfDocClient } from '../pdfWorker/pdfClient'
-
-/**
- * @description doc URL 参数解析：paperId::fileName（每标签一个 WebContentsView，壳通过参数指定文档）。
- */
-export function docInfoOf(): { paperId: string, fileName: string } {
-  const q = new URLSearchParams(window.location.search).get('doc') ?? ''
-  const i = q.indexOf('::')
-  return i > 0
-    ? {
-        paperId: q.slice(0, i),
-        fileName: q.slice(i + 2),
-      }
-    : { paperId: '', fileName: '' }
-}
 
 /**
  * @description 加载当前阅读标签的 PDF 文档客户端与页尺寸。
  * @returns 文档客户端、页尺寸与加载错误状态。
  */
 export default function usePdfDoc() {
-  const docInfo = useMemo(docInfoOf, [])
+  const docInfo = useMemo(() => docInfoOf(window.location.search), [])
   const [client, setClient] = useState<PdfDocClient | null>(null)
   const [pagesMeta, setPagesMeta] = useState<PdfDocInit | null>(null)
   const [docError, setDocError] = useState<string | null>(null)

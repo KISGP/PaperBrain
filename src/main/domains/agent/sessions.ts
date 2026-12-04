@@ -3,6 +3,15 @@ import type { Session } from './types'
 // 纯状态与查询，不发起请求——session/new 与 resume 的编排（适配器、桥补绑、注入组装）在编排层。
 import { svcLog } from './types'
 
+/**
+ * @description 会话归属键：`agentId::docKey`（chatSessions/activeByDoc/opening 三映射共用的复合键；只作整键比较）。
+ * @param agentId agent id。
+ * @param docKey 文档绑定键。
+ */
+export function sessionKeyOf(agentId: string, docKey: string): string {
+  return `${agentId}::${docKey}`
+}
+
 export class SessionStore {
   /** sessionId → 会话 */
   private sessions = new Map<string, Session>()
@@ -42,7 +51,7 @@ export class SessionStore {
    * @remarks 同文档多个聊天时取最近登记的会话；目标会话被弃置后回落到同文档其余会话。
    */
   bindByDocKey(agentId: string, docKey: string): Session | null {
-    const activeId = this.activeByDoc.get(`${agentId}::${docKey}`)
+    const activeId = this.activeByDoc.get(sessionKeyOf(agentId, docKey))
     const active = activeId
       ? this.sessions.get(activeId)
       : undefined
@@ -63,7 +72,7 @@ export class SessionStore {
   register(session: Session, sessionKey: string): void {
     this.sessions.set(session.id, session)
     this.chatSessions.set(sessionKey, session.id)
-    this.activeByDoc.set(`${session.agentId}::${session.docKey}`, session.id)
+    this.activeByDoc.set(sessionKeyOf(session.agentId, session.docKey), session.id)
   }
 
   /**
@@ -90,7 +99,7 @@ export class SessionStore {
       if (id === session.id)
         this.chatSessions.delete(key)
     }
-    const docKey = `${session.agentId}::${session.docKey}`
+    const docKey = sessionKeyOf(session.agentId, session.docKey)
     if (this.activeByDoc.get(docKey) !== session.id)
       return
     const fallback = [

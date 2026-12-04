@@ -9,22 +9,18 @@ import type { AgentUpdate, CanvasSource, ChatDataSources, FigureImageSource, For
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { AGENT_TOOL_GROUPS, toolGroupOf } from '@shared/agent/toolGroups'
+import { chatDocKey, paperDocKey } from '@shared/docKey'
 import { annColorsOf } from '@shared/lib/annColors'
 import { papers } from '../../infra/db/drizzle'
 import { AdapterPool } from './adapter'
 import { McpBridge } from './mcpBridge'
 import { ProbeService } from './probe'
 import * as chatRepo from './repos/chat'
-import { SessionStore } from './sessions'
+import { sessionKeyOf, SessionStore } from './sessions'
 import { IDLE_KILL_MS, svcLog } from './types'
 
 // 域类型统一从这里出口（commands.ts / api 消费方按此 import）
 export type { AgentInfo, AgentTestResult, AgentUpdate, AnnotateResolve } from './types'
-
-/**
- * @description 全局聊天会话的 docKey 前缀（SessionStore 键空间与阅读窗 paperId::fileName 隔离）。
- */
-const CHAT_DOC_PREFIX = 'chat::'
 
 // codex 内核把会话级警告（恢复会话时模型与录制时不一致）作为 agent_message 塞进对话流，
 // 与模型输出共用一条消息通道；按开头特征识别后改判为 system 行。
@@ -46,8 +42,8 @@ interface WarningBuffer {
  */
 function docKeyOf(row: ChatSession): string {
   return row.paperId && row.fileName
-    ? `${row.paperId}::${row.fileName}`
-    : `${CHAT_DOC_PREFIX}${row.id}`
+    ? paperDocKey(row.paperId, row.fileName)
+    : chatDocKey(row.id)
 }
 
 /**
@@ -368,7 +364,7 @@ export class AgentService {
       throw new Error('聊天会话不存在')
     const docKey = docKeyOf(row)
     // 会话按聊天隔离：同文档多个聊天各自建立 ACP 会话；MCP 工具经 activeByDoc 取当前会话
-    const sessionKey = `${agentId}::chat::${chatId}`
+    const sessionKey = sessionKeyOf(agentId, chatDocKey(chatId))
     const existing = this.store.getByKey(sessionKey)
     if (existing)
       return this.openResult(existing, true)

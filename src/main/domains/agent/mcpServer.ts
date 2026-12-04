@@ -7,6 +7,7 @@ import { basename } from 'node:path'
 // 工具执行经命名管道桥转发主进程（BRIDGE_PIPE），本进程不触碰数据库与文件。
 import { createInterface } from 'node:readline'
 import { AGENT_TOOL_GROUPS, toolGroupOf } from '@shared/agent/toolGroups'
+import { isChatDocKey } from '@shared/docKey'
 import { CHAT_TOOLS } from './chatToolSchemas'
 
 /**
@@ -26,7 +27,7 @@ if (!ANN_COLORS_JSON) {
   process.exit(1)
 }
 // 工具面按键空间分流：chat::<chatId> = 全局聊天只读工具；其余 = 绑定论文的批注/图表/画布工具
-const CHAT_MODE = (process.env.DOC_KEY ?? '').startsWith('chat::')
+const CHAT_MODE = isChatDocKey(process.env.DOC_KEY ?? '')
 
 // 工具分组启停（settings.agentToolGroups 经 session/new env 注入启用组 id 清单；缺省 = 全启用）
 const ENABLED_GROUPS: Set<string> = (() => {

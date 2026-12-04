@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { paperDocKey } from '@shared/docKey'
 // agent 独立聊天窗：停靠面板的弹出承载（frameless 自绘窗控，关闭语义 = 收回停靠面板）。
 // 会话在主进程按 agentId::docKey 绑定、agent-update 全窗口广播，窗口切换不影响会话；
 // 消息流快照在弹出/收回时于两个渲染层间迁移，活跃承载方出快照。
@@ -38,7 +39,7 @@ export function peekSnapshot(docKey: string): unknown {
  */
 function sendToReader(docKey: string, event: string, payload: unknown): void {
   for (const t of tabRegistry.values()) {
-    if (t.kind !== 'paper' || `${t.paperId}::${t.fileName}` !== docKey)
+    if (t.kind !== 'paper' || paperDocKey(t.paperId, t.fileName) !== docKey)
       continue
     if (!t.view.webContents.isDestroyed())
       t.view.webContents.send('event', { event, payload })
@@ -70,7 +71,7 @@ export function deliverAgentEvent(docKey: string, event: string, payload: unknow
   }
   const matchingTabs = [
     ...tabRegistry.values(),
-  ].filter(t => t.kind === 'paper' && `${t.paperId}::${t.fileName}` === docKey)
+  ].filter(t => t.kind === 'paper' && paperDocKey(t.paperId, t.fileName) === docKey)
   const tab = matchingTabs.find(item => activeTab.get(item.shellId) === item.id) ?? matchingTabs[0]
   if (!tab || tab.view.webContents.isDestroyed())
     return false

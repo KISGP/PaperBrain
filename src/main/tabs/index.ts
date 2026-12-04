@@ -3,6 +3,7 @@ import type { BrowserWindow, WebContents } from 'electron'
 import type { EditorTabOptions } from '../infra/editorTabs'
 import type { ReaderTab, ShellSplit, SplitSlot } from './registry'
 import { join } from 'node:path'
+import { paperDocKey } from '@shared/docKey'
 // 浏览器式阅读窗：窗壳（tabs.html 标签条）+ 每文档标签一个 WebContentsView
 // （独立进程/主线程）。标签可拖出成独立窗、可拖入其他窗合并（webContents 不重载）。
 // 分屏：内容区左右双槽（registry.splitState），焦点槽承接 focusTab/新标签；槽空即退。
@@ -454,9 +455,9 @@ function attachSlotFocusTracking(tabId: string): void {
  * @param page 可选的 PDF 初始页码。
  */
 export function openTab(paperId: string, fileName: string, title: string, page?: number): void {
-  const docKey = `${paperId}::${fileName}`
+  const docKey = paperDocKey(paperId, fileName)
   for (const t of tabs.values()) {
-    if (t.kind !== 'paper' || `${t.paperId}::${t.fileName}` !== docKey)
+    if (t.kind !== 'paper' || paperDocKey(t.paperId, t.fileName) !== docKey)
       continue
     const win = shells.get(t.shellId)
     if (!win)
@@ -503,7 +504,7 @@ export function openTab(paperId: string, fileName: string, title: string, page?:
   win.focus()
   layoutShell(win, shellId)
   void loadEntry(view.webContents, 'reader.html', {
-    doc: `${paperId}::${fileName}`,
+    doc: paperDocKey(paperId, fileName),
     ...(page && Number.isInteger(page) && page > 0
       ? {
           page: String(page),
@@ -689,7 +690,7 @@ export function openLatexTab(paperId: string, workspaceRoot: string, entryFile: 
   win.focus()
   layoutShell(win, shellId)
   void loadEntry(view.webContents, 'reader.html', {
-    doc: `${paperId}::${fileName}`,
+    doc: paperDocKey(paperId, fileName),
     latexWorkspace: workspaceRoot,
   })
   pushTabs(shellId)
@@ -767,7 +768,7 @@ export function closeTab(tabId: string): void {
   }
   // 该文档的最后一张标签关闭 → 触发文档级钩子（弃置 agent 会话、聊天窗跟随）
   if (t.kind === 'paper') {
-    const docKey = `${t.paperId}::${t.fileName}`
+    const docKey = paperDocKey(t.paperId, t.fileName)
     const remaining = [
       ...tabs.values(),
     ].some(
@@ -1029,7 +1030,9 @@ export async function closeAllTabs(): Promise<string[] | null> {
   const docs = new Set(allTabs.flatMap(([, tab]) => {
     if (tab.kind !== 'paper')
       return []
-    return [`${tab.paperId}::${tab.fileName}`]
+    return [
+      paperDocKey(tab.paperId, tab.fileName),
+    ]
   }))
   if (!(await requestCloseTabs(allTabs.map(([id]) => id))))
     return null

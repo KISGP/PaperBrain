@@ -11,8 +11,8 @@ import type { SidebarTab } from './Sidebar'
 import type { ChatSnapshot } from '@/features/agent'
 import type { OutlineNode, PdfDocClient, ViewMode } from '@/features/pdf'
 import type { PenSettings } from '@/lib/penStroke'
+import { paperDocKey } from '@shared/docKey'
 import {
-
   annColorsOf,
   DEFAULT_ANN_COLOR,
 } from '@shared/lib/annColors'
@@ -317,7 +317,7 @@ export default function ReaderPdf() {
   }
 
   const active: ActiveDoc = {
-    key: `${docInfo.paperId}::${docInfo.fileName}`,
+    key: paperDocKey(docInfo.paperId, docInfo.fileName),
     kind: 'pdf',
     paperId: docInfo.paperId,
     fileName: docInfo.fileName,
@@ -341,7 +341,7 @@ export default function ReaderPdf() {
     const t = active
     if (!t?.client || !t.paperId || !t.fileName)
       return
-    const okey = `${t.paperId}::${t.fileName}`
+    const okey = paperDocKey(t.paperId, t.fileName)
     if (outlines[okey] !== undefined)
       return
     let alive = true
@@ -983,7 +983,7 @@ export default function ReaderPdf() {
   // 当前文档的内嵌大纲（未解析完/无书签均为 null，侧栏显示空态）
   const outlineKey
     = active?.paperId && active?.fileName
-      ? `${active.paperId}::${active.fileName}`
+      ? paperDocKey(active.paperId, active.fileName)
       : null
   const activeOutline = outlineKey
     ? (outlines[outlineKey] ?? null)

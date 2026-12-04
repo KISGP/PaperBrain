@@ -4,6 +4,7 @@ import type { DbHandle } from '../../infra/db/client'
 import type { AnnotateResolve, CanvasSource, ChatDataSources, FigureImageSource, FormulaSource, Session } from './types'
 import { createServer } from 'node:net'
 import { createInterface } from 'node:readline'
+import { isChatDocKey } from '@shared/docKey'
 // MCP 工具桥（主进程侧）：命名管道服务端，接 mcpServer 子进程（见 mcpServer.ts 协议面）转来的
 // 工具调用。get_page_text/list_annotations 直答（pages 注入与标注表直查）；list_images/read_image
 // 经图片源能力直答（缺图自动触发后台提取）；canvas_* 经画布能力直答（读写 .excalidraw 附件与
@@ -189,7 +190,7 @@ export class McpBridge {
       if (!this.deps.toolEnabled(tool)) {
         result = { ok: false, reason: '该工具组已在设置中停用' }
       }
-      else if (docKey.startsWith('chat::')) {
+      else if (isChatDocKey(docKey)) {
         result = await handleChatToolCall(
           { handle: this.handle, core: this.deps.core, dataSources: this.deps.chatData },
           tool,

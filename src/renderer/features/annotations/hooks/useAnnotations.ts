@@ -1,4 +1,5 @@
 import type { Annotation, AnnotationKind, AnnotationSegment } from '@shared/types'
+import { paperDocKey } from '@shared/docKey'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 // 批注数据域：anns 按 docKey 缓存 + IPC CRUD + 合并（阅读序重排）+ 批量删除。
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -84,7 +85,7 @@ export default function useAnnotations(active: { key: string, paperId: string, f
           // style 缺省（NULL）= 直线；波浪由右键「下划线样式」切换
           segments: [seg],
         })
-        const key = `${paperId}::${fileName}`
+        const key = paperDocKey(paperId, fileName)
         setAnns(m => ({
           ...m,
           [key]: [
@@ -150,7 +151,7 @@ export default function useAnnotations(active: { key: string, paperId: string, f
 
   const mergeAnnotations = useCallback(
     async (paperId: string, fileName: string, ids: string[]) => {
-      const key = `${paperId}::${fileName}`
+      const key = paperDocKey(paperId, fileName)
       const list = (anns[key] || []).filter(a => ids.includes(a.id))
       if (list.length < 2)
         return

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { ChatAttachOp } from '../../features/agent/lib/attachOps'
 import type { ChatSnapshot } from '../../features/agent/store/index'
+import { docInfoOf, paperDocKey } from '@shared/docKey'
 import { PanelRightClose } from 'lucide-react'
 // agent 独立聊天窗：停靠面板的弹出承载（frameless 自绘窗控）。
 // 会话快照由本窗挂载时经 IPC 拉取（agentChatSnapshotGet，写入本窗 store 的 chatId 键），流式事件全窗口广播；
@@ -15,24 +16,10 @@ import { applyChatAttachOp } from '../../features/agent/lib/attachOps'
 import { useAgentStore } from '../../features/agent/store/index'
 import WindowControls from './WindowControls'
 
-/**
- * @description doc URL 参数解析：paperId::fileName（与阅读窗 usePdfDoc 的 docInfoOf 同形）。
- */
-function docInfoOf(): { paperId: string, fileName: string } {
-  const q = new URLSearchParams(window.location.search).get('doc') ?? ''
-  const i = q.indexOf('::')
-  return i > 0
-    ? {
-        paperId: q.slice(0, i),
-        fileName: q.slice(i + 2),
-      }
-    : { paperId: '', fileName: '' }
-}
-
 export default function ChatApp() {
-  const docInfo = useMemo(docInfoOf, [])
+  const docInfo = useMemo(() => docInfoOf(window.location.search), [])
   const docKey = docInfo.paperId
-    ? `${docInfo.paperId}::${docInfo.fileName}`
+    ? paperDocKey(docInfo.paperId, docInfo.fileName)
     : ''
   const chatId = useAgentStore(s => s.activeByDoc[docKey]) ?? null
   /** 收回时随快照一起回传的全文锚点页文本（本窗新开会话的 pages 来源） */

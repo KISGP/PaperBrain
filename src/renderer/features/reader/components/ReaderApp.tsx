@@ -1,7 +1,7 @@
+import { docInfoOf } from '@shared/docKey'
 import { isCanvasAttachment, isNoteAttachment } from '@shared/lib/attachmentKinds'
 import { lazy, Suspense } from 'react'
 import ErrorBoundary from '@/components/widget/ErrorBoundary'
-import { docInfoOf } from '@/features/pdf'
 import ReaderExcalidraw from './ReaderExcalidraw'
 import ReaderLoading from './ReaderLoading'
 import ReaderMarkdown from './ReaderMarkdown'
@@ -12,7 +12,7 @@ const LatexWorkspace = lazy(() => import('@/features/latex/components/LatexWorks
  * @description 阅读窗入口：按 doc 参数的文件扩展名分流——Markdown 笔记 / excalidraw 画布走整页编辑，其余为 PDF 阅读。
  */
 export default function ReaderApp() {
-  const docInfo = docInfoOf()
+  const docInfo = docInfoOf(window.location.search)
   const params = new URLSearchParams(window.location.search)
   if (params.has('latexWorkspace')) {
     const workspaceRoot = params.get('latexWorkspace') ?? ''

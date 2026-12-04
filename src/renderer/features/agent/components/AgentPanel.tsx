@@ -1,5 +1,6 @@
 import type { ChatSession } from '@shared/types'
 import type { AgentMsg } from '../store/index'
+import { paperDocKey } from '@shared/docKey'
 import { Check, ChevronDown, Copy, History, Pencil, PictureInPicture2, Plus, Sparkles, Trash2 } from 'lucide-react'
 // agent 批注面板：右侧聊天流 + 聊天输入卡 +「自动批注本篇」快捷（仅空会话时出现）。
 // 消息区基于 shadcn AI Elements 改造件（ai/：Message/Bubble/Response/MessageScroller/ChainOfThought）；
@@ -60,7 +61,7 @@ type RenderItem
  * @description agent 批注面板（阅读窗停靠面板与独立聊天窗共用）；memo 隔离几何状态更新。
  */
 function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: AgentPanelProps) {
-  const docKey = `${paperId}::${fileName}`
+  const docKey = paperDocKey(paperId, fileName)
   const conv = useAgentStore(s => (chatId ? s.convs[chatId] : undefined))
   const agents = useAgentStore(s => s.agents)
   const presets = useAgentStore(s => s.presets)
