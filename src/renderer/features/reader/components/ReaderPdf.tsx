@@ -20,6 +20,7 @@ import { FileWarning } from 'lucide-react'
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -376,8 +377,6 @@ export default function ReaderPdf() {
   ])
 
   const pageCount = pagesMeta?.numPages || 0
-  const pageCountRef = useRef(pageCount)
-  pageCountRef.current = pageCount
   const [selectionTranslation, setSelectionTranslation] = useState<{
     id: number
     text: string
@@ -410,20 +409,47 @@ export default function ReaderPdf() {
   // 侧栏挤压等宽度动画期间引擎冻结 settled 状态并以 transform 桥接页面——零逐帧重渲染。
   const engine = useMemo(() => new PdfViewportEngine(), [])
   const pagesRef = useRef<HTMLDivElement>(null)
+  const initialPositionRef = useRef<{ page: number, ratioY?: number } | null>(null)
+  const pendingPageRef = useRef<number | null>(null)
+  const [positionReady, setPositionReady] = useState(false)
   useEffect(() => () => engine.destroy(), [engine])
   useEffect(() => {
-    engine.setInputs({
+    if (!client || !pageCount || !pageSizes.length)
+      return
+    const inputs = {
       pageSizes,
       pageCount,
       client,
       annotationsVisible,
-    })
+    }
+    if (initialPositionRef.current) {
+      engine.setInputs(inputs)
+      return
+    }
+
+    const saved = readPdfReadingState(docInfo.paperId, docInfo.fileName)
+    const queryPage = Number(new URLSearchParams(window.location.search).get('page'))
+    const linkedPage = Number.isInteger(queryPage) && queryPage > 0
+      ? queryPage
+      : null
+    const explicitPage = pendingPageRef.current ?? linkedPage
+    pendingPageRef.current = null
+    const initialPosition = {
+      page: explicitPage ?? saved?.page ?? 1,
+      ratioY: explicitPage == null
+        ? saved?.ratioY
+        : undefined,
+    }
+    initialPositionRef.current = initialPosition
+    engine.setInputs(inputs, { ...initialPosition, scale: saved?.scale, fitMode: saved?.fitMode })
   }, [
     engine,
     pageSizes,
     pageCount,
     client,
     annotationsVisible,
+    docInfo.fileName,
+    docInfo.paperId,
   ])
 
   const scale = useViewport(engine, s => s.scale)
@@ -454,9 +480,6 @@ export default function ReaderPdf() {
     [engine],
   )
   const goPage = useCallback((n: number) => engine.goPage(n), [engine])
-  const goPageRef = useRef(goPage)
-  goPageRef.current = goPage
-  const pendingPageRef = useRef<number | null>(null)
   const goToPos = useCallback(
     (p: number, r: number) => engine.goToPos(p, r),
     [engine],
@@ -467,44 +490,37 @@ export default function ReaderPdf() {
       const target = Number(payload.page)
       if (!Number.isInteger(target) || target < 1)
         return
-      if (pageCountRef.current > 0)
-        goPageRef.current(target)
+      if (positionReady)
+        goPage(target)
       else pendingPageRef.current = target
     })
     return unlisten
-  }, [])
+  }, [goPage, positionReady])
 
-  useEffect(() => {
-    if (pageCount <= 0)
+  useLayoutEffect(() => {
+    if (positionReady || !layout.heights.length || layout !== engine.store.getState().layout)
       return
-    const saved = readPdfReadingState(docInfo.paperId, docInfo.fileName)
-    if (saved) {
-      engine.setScale(saved.scale)
-      engine.setFitMode(saved.fitMode)
+    if (pendingPageRef.current !== null) {
+      initialPositionRef.current = { page: pendingPageRef.current }
+      pendingPageRef.current = null
     }
-    const queryPage = Number(new URLSearchParams(window.location.search).get('page'))
-    const initialPage = Number.isInteger(queryPage) && queryPage > 0
-      ? queryPage
-      : null
-    const pendingPage = pendingPageRef.current
-    pendingPageRef.current = null
-    const target = pendingPage ?? initialPage
-    if (target != null)
-      goPage(target)
-    else if (saved)
-      engine.goToPos(Math.min(saved.page, pageCount), saved.ratioY, 0)
-    window.api.emit('reader-page-ready', {})
-  }, [
-    docInfo.fileName,
-    docInfo.paperId,
-    engine,
-    goPage,
-    goToPos,
-    pageCount,
-  ])
+    const position = initialPositionRef.current
+    if (!position)
+      return
+    if (position.ratioY === undefined)
+      engine.goPage(position.page, 'instant')
+    else engine.goToPos(position.page, position.ratioY, 0, 'instant')
+    if (layout === engine.store.getState().layout)
+      setPositionReady(true)
+  }, [engine, layout, positionReady])
 
   useEffect(() => {
-    if (pageCount <= 0 || !docInfo.paperId || !docInfo.fileName)
+    if (positionReady)
+      window.api.emit('reader-page-ready', {})
+  }, [positionReady])
+
+  useEffect(() => {
+    if (!positionReady || !docInfo.paperId || !docInfo.fileName)
       return
     const pages = pagesRef.current
     if (!pages)
@@ -555,7 +571,7 @@ export default function ReaderPdf() {
     docInfo.fileName,
     docInfo.paperId,
     engine,
-    pageCount,
+    positionReady,
   ])
 
   // pages 容器：本地 ref（getPageSurface / 横向可见页计算用）+ 引擎接管观测与监听
@@ -1451,7 +1467,7 @@ export default function ReaderPdf() {
         ? <ReaderLoading label="正在加载 PDF…" />
         : null
     }
-    if (!pageSizes.length) {
+    if (!pageSizes.length || !layout.heights.length) {
       return <ReaderLoading label="正在加载 PDF…" />
     }
     if (viewMode === 'horizontal') {
@@ -1628,7 +1644,7 @@ export default function ReaderPdf() {
         <div className="relative min-h-0 min-w-0 flex-1">
           <div
             ref={attachPages}
-            className="relative h-full w-full overflow-auto"
+            className={cn('relative h-full w-full overflow-auto', !positionReady && layout.heights.length > 0 && 'invisible')}
             style={{
               background: pdfGapColor(pdfTheme),
             }}

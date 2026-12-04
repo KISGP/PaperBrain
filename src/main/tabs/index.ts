@@ -779,7 +779,7 @@ export function closeTab(tabId: string): void {
   }
   if (win)
     pushTabs(shellId)
-  retireShell(shellId)
+  retireShell(shellId, true)
 }
 
 /**

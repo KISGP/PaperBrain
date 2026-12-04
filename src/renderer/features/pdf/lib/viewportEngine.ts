@@ -110,6 +110,16 @@ export interface ViewportInputs {
 }
 
 /**
+ * @description 首次生成 PDF 布局时使用的阅读位置和缩放设置。
+ */
+interface InitialView {
+  page: number
+  ratioY?: number
+  scale?: number
+  fitMode?: FitMode
+}
+
+/**
  * @description 页面表面元素：引擎是这些元素 transform 与位图上屏的唯一写手。
  */
 export interface PageSurfaceEls {
@@ -301,12 +311,14 @@ export class PdfViewportEngine {
 
   /**
    * @description 更新文档侧输入：页尺寸变化重建布局并在 fit 模式下重算 scale；其余变更只影响下一次 fit 计算。
-   *  无销毁门：StrictMode 卸载-重挂模拟在 cleanup 后原样重跑 effect，须允许在同一实例上重新接线。
+   * @param inputs 文档尺寸、客户端与批注显示选项。
+   * @param initialView 首次布局的阅读位置和缩放设置。
+   * @remarks StrictMode 重跑 effect 时允许同一实例重新接收文档输入。
    */
-  setInputs(inputs: ViewportInputs): void {
+  setInputs(inputs: ViewportInputs, initialView?: InitialView): void {
     const sizesChanged = inputs.pageSizes !== this.inputs.pageSizes
     this.inputs = inputs
-    if (!sizesChanged) {
+    if (!sizesChanged && !initialView) {
       this.scheduleRasters()
       return
     }
@@ -315,6 +327,20 @@ export class PdfViewportEngine {
     for (const e of this.staged) e.res.bitmap.close()
     this.staged = []
     const s = this.store.getState()
+    if (initialView) {
+      const page = Math.min(initialView.page, inputs.pageCount)
+      this.pageRef = page
+      this.anchor = { page, ratio: initialView.ratioY ?? 0 }
+      const containerW = this.el?.clientWidth ?? s.containerW
+      const fitMode = initialView.fitMode ?? s.fitMode
+      const fitScale = fitMode === 'none'
+        ? null
+        : this.fitScaleFor(fitMode, containerW)
+      const scale = fitScale ?? initialView.scale ?? s.scale
+      this.store.setState({ page, scale, fitMode, containerW })
+      this.relayout()
+      return
+    }
     if (s.fitMode !== 'none' && inputs.pageSizes.length) {
       const next = this.fitScaleFor(s.fitMode, s.containerW)
       if (next !== null && next !== s.scale) {
@@ -385,30 +411,12 @@ export class PdfViewportEngine {
   }
 
   /**
-   * @description 跳页：滚动定位（横向居中落页 / 纵向行顶对齐），抑制期间不计滚动换页。
+   * @description 跳页时将横向页面居中，或将纵向行顶对齐。
+   * @param n 目标页码，超出范围时取最接近的有效页。
+   * @param behavior 首次定位使用 instant，手动跳页默认平滑滚动。
    */
-  goPage(n: number): void {
-    const np = Math.min(Math.max(1, n), this.inputs.pageCount || 1)
-    this.anchor = { page: np, ratio: 0 }
-    this.setPageValue(np)
-    const el = this.el
-    if (!el)
-      return
-    const { rows, colOffsets, widths } = this.store.getState().layout
-    this.suppressScrollUntil = Date.now() + 700
-    if (this.store.getState().viewMode === 'horizontal') {
-      el.scrollTo({
-        left: centeredScrollLeft(np - 1, colOffsets, widths, el.clientWidth),
-        behavior: 'smooth',
-      })
-    }
-    else {
-      const row = rows[rowOfPage(np, rows)]
-      el.scrollTo({
-        top: Math.max(0, (row?.offset ?? 0) - PADY),
-        behavior: 'smooth',
-      })
-    }
+  goPage(n: number, behavior: ScrollBehavior = 'smooth'): void {
+    this.goToPos(n, 0, PADY, behavior)
   }
 
   /**
@@ -416,21 +424,24 @@ export class PdfViewportEngine {
    * @param target 目标页码。
    * @param ratioY 页内纵向比例，0 为页顶，1 为页底。
    * @param verticalOffset 纵向模式下目标位置到视口顶部的留白。
+   * @param behavior 首次定位使用 instant，手动导航默认平滑滚动。
    */
-  goToPos(target: number, ratioY: number, verticalOffset = 80): void {
+  goToPos(target: number, ratioY: number, verticalOffset = 80, behavior: ScrollBehavior = 'smooth'): void {
     const el = this.el
-    const n = this.inputs.pageSizes.length
-    const t = Math.min(Math.max(1, target), Math.max(1, n))
+    const t = Math.min(Math.max(1, target), this.inputs.pageCount || 1)
     this.anchor = { page: t, ratio: ratioY }
     this.setPageValue(t)
     if (!el)
       return
     const { rows, colOffsets, widths, heights } = this.store.getState().layout
-    this.suppressScrollUntil = Date.now() + 700
+    const suppressMs = behavior === 'smooth'
+      ? 700
+      : LAYOUT_SUPPRESS_MS
+    this.suppressScrollUntil = Date.now() + suppressMs
     if (this.store.getState().viewMode === 'horizontal') {
       el.scrollTo({
         left: centeredScrollLeft(t - 1, colOffsets, widths, el.clientWidth),
-        behavior: 'smooth',
+        behavior,
       })
     }
     else {
@@ -439,7 +450,7 @@ export class PdfViewportEngine {
       const y = (row?.offset ?? 0) + Math.round(ratioY * rowH)
       el.scrollTo({
         top: Math.max(0, y - verticalOffset),
-        behavior: 'smooth',
+        behavior,
       })
     }
   }
@@ -588,7 +599,7 @@ export class PdfViewportEngine {
   }
 
   /**
-   * @description scale 提交（缩放 tick / fit 结算共用）：布局一次提交 + 桥接接管 + 过期栅格取消 + 按方向排对齐。
+   * @description 提交缩放与布局，取消过期栅格后重新安排首绘，并按缩放方向延迟对齐已有位图。
    */
   private commitScale(next: number): void {
     const s = this.store.getState()
@@ -600,6 +611,7 @@ export class PdfViewportEngine {
     this.recomputeVirtualization()
     this.cancelStaleRasters()
     this.applySurfaceTransforms()
+    this.scheduleRasters()
     this.scheduleAlign(next > prev
       ? RASTER_DEBOUNCE_MS
       : IDLE_ALIGN_QUIET_MS)

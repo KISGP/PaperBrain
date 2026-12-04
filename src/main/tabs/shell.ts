@@ -1,7 +1,7 @@
 import type { ReaderTab, SplitSlot } from './registry'
 import { join } from 'node:path'
 // 窗壳生命周期与 view 几何：创建/复用/销毁空壳、view 挂载卸下、单视图铺满与分屏双槽布局。
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, screen } from 'electron'
 import log from 'electron-log/main'
 import { resolveIcon } from '../windows/appIcon'
 import { themeBackgroundColor } from '../windows/theme'
@@ -23,6 +23,7 @@ import {
   TABBAR_H,
   tabs,
 } from './registry'
+import { readShellWindowState, saveShellWindowState } from './shellWindowState'
 import { attachMergeWatch } from './windowMerge'
 
 const isDev = !app.isPackaged
@@ -174,8 +175,10 @@ export function attachView(shellId: number, tab: ReaderTab): void {
 
 /**
  * @description 壳变空后的处置：一律销毁（空壳不留后台；下次开标签按需新建）。
+ * @param shellId 阅读窗标识。
+ * @param rememberWindow 关闭最后一个标签时保存窗口尺寸和最大化状态。
  */
-export function retireShell(shellId: number): void {
+export function retireShell(shellId: number, rememberWindow = false): void {
   const win = shells.get(shellId)
   if (!win)
     return
@@ -188,6 +191,8 @@ export function retireShell(shellId: number): void {
   shellOrder.delete(shellId)
   splitState.delete(shellId)
   shells.delete(shellId)
+  if (rememberWindow && !win.isDestroyed())
+    saveShellWindowState(win)
   try {
     win.destroy()
   }
@@ -230,12 +235,16 @@ export function getOrCreateShell(): BrowserWindow {
  * @description 创建全新窗壳。
  */
 function createShell(): BrowserWindow {
+  const saved = readShellWindowState()
+  const minWidth = 520
+  const minHeight = 640
+  const workArea = screen.getPrimaryDisplay().workAreaSize
   const win = new BrowserWindow({
     title: 'PaperBrain · 阅读',
-    width: 900,
-    height: 1000,
-    minWidth: 520,
-    minHeight: 640,
+    width: Math.max(minWidth, Math.min(saved?.width ?? 900, workArea.width)),
+    height: Math.max(minHeight, Math.min(saved?.height ?? 1000, workArea.height)),
+    minWidth,
+    minHeight,
     frame: false,
     show: false,
     backgroundColor: themeBackgroundColor(),
@@ -255,6 +264,8 @@ function createShell(): BrowserWindow {
   win.on('resize', relayout)
   win.on('maximize', relayout)
   win.on('unmaximize', relayout)
+  if (saved?.maximized)
+    win.once('show', () => win.maximize())
   // 关闭：关掉本壳全部标签（浏览器语义；壳随空销毁。退出流程由 app before-quit 放行直关）
   win.on('close', (e) => {
     if (!quitState.quitting) {
