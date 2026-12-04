@@ -1,4 +1,4 @@
-import type { SearchField } from '@shared/arxiv/domain'
+import type { SearchField } from '@shared/search/filters'
 import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
 // Scopus（Elsevier 官方；免费层 = 元数据 + 被引数 + 卷期页，无摘要）。
 // 查询组装：SearchField → Scopus 字段键，行间算符 AND/OR/ANDNOT 原生支持；日期映射 PUBYEAR 区间（Scopus 粒度为年）。

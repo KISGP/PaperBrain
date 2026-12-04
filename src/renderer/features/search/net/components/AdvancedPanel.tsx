@@ -1,18 +1,18 @@
-import type { SearchCondition, SearchField, SearchFilters, SearchOperator } from '@shared/arxiv/domain'
+import type { SearchCondition, SearchField, SearchFilters, SearchOperator } from '@shared/search/filters'
 import type { SearchCapability, SearchSourceCapabilities } from '@shared/search/net/capabilities'
 // 高级搜索内联面板（全源通用）：多字段条件行（联合搜索）/ 排序 / 分类多选（仅 arXiv 消费）/ 日期区间。
 // 受控组件：筛选值由父级持有（store.filters），改动即回调；条件在搜索提交时生效，面板本身不触发检索。
 // 各源按能力表（shared/search/net/capabilities）消费 filters；面板据此展示当前来源会忽略或近似执行的维度。
 import type React from 'react'
 import type { PartialDateValue } from '@/components/ui/PartialDateInput'
+import { ARXIV_CATEGORY_GROUPS } from '@shared/arxiv/taxonomy'
 import {
   FIELD_OPTIONS,
   filtersKey,
   OP_OPTIONS,
 
   SORT_OPTIONS,
-} from '@shared/arxiv/domain'
-import { ARXIV_CATEGORY_GROUPS } from '@shared/arxiv/taxonomy'
+} from '@shared/search/filters'
 import {
 
   sourceCapabilities,

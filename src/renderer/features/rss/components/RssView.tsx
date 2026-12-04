@@ -2,6 +2,7 @@ import type { FeedItem } from '@shared/types'
 import type { ComponentType, CSSProperties } from 'react'
 import type { ListImperativeAPI } from 'react-window'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
+import { authorsSummary } from '@shared/lib/paperOrder'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Check,
@@ -59,16 +60,6 @@ function fmtDate(ts: string | null): string {
     return ''
   const d = new Date(n)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-/**
- * @description 作者单行显示：超过 3 位截为「前 3 位 + 等」。
- */
-function authorLine(it: FeedItem): string {
-  const head = it.authors.slice(0, 3).join(', ')
-  return it.authors.length > 3
-    ? `${head} 等`
-    : head
 }
 
 /**
@@ -205,7 +196,7 @@ function RssRow({
               className="min-w-0 flex-1 overflow-hidden text-sm leading-[1.4] text-muted"
               style={FADE_MASK}
             >
-              {authorLine(it)}
+              {authorsSummary(it.authors)}
             </span>
             <span className="flex-none text-sm leading-[1.4] text-faint tabular-nums">
               {fmtDate(it.publishedAt)}

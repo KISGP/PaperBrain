@@ -45,10 +45,10 @@ export function tagPathsOf(p: Paper | null | undefined, index: Map<string, Tag>)
 
 /**
  * @description 作者字段归一化为字符串数组。
- * @param a 论文行的 authors 原值（数组、分隔串或空）。
+ * @param a 作者原值（数组、分隔串或空；不限于论文行）。
  * @returns 去空后的作者名数组。
  */
-export function normalizeAuthors(a: Paper['authors']): string[] {
+export function normalizeAuthors(a: unknown): string[] {
   if (Array.isArray(a))
     return a.filter(Boolean).map(String)
   if (typeof a === 'string') {
@@ -67,6 +67,20 @@ export function normalizeAuthors(a: Paper['authors']): string[] {
  */
 export function authorsText(p?: Paper | null): string {
   return normalizeAuthors(p?.authors).join(', ')
+}
+
+/**
+ * @description 作者摘要行：归一后取前三人逗号连接，超三人补「等」。
+ * @param a 作者原值（数组、分隔串或空；不限于论文行）。
+ * @returns 格式化文本；空清单返回空串。
+ */
+export function authorsSummary(a: unknown): string {
+  const list = normalizeAuthors(a)
+  if (!list.length)
+    return ''
+  return list.slice(0, 3).join(', ') + (list.length > 3
+    ? ' 等'
+    : '')
 }
 
 /**

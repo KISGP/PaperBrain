@@ -1,4 +1,5 @@
 import type { ChatCardItem, ChatCardState } from '../store/chat'
+import { authorsSummary } from '@shared/lib/paperOrder'
 // MCP 搜索结果的结构化渲染：题录卡片列表 + 逐篇入库操作（判重/已在库/列表定位）。
 import { BookPlus, Check, Loader, LocateFixed } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -59,9 +60,11 @@ function SearchCard({
         <div className="min-w-0">
           <div className="text-base font-medium leading-snug text-text">{card.title}</div>
           <div className="mt-0.5 truncate text-xs text-faint">
-            {[card.authors.slice(0, 3).join('、') + (card.authors.length > 3
-              ? ' 等'
-              : ''), card.year ?? '', card.venue ?? '']
+            {[
+              authorsSummary(card.authors),
+              card.year ?? '',
+              card.venue ?? '',
+            ]
               .filter(Boolean)
               .join(' · ')}
           </div>

@@ -1,9 +1,9 @@
 import type { LibrarySearchItem, LibrarySearchMatch, LibrarySearchProgress } from '@shared/search/local/types'
 import type { ReactNode } from 'react'
+import { authorsSummary } from '@shared/lib/paperOrder'
 import { Search as SearchIcon } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import SearchSkeleton from '@/components/widget/SearchSkeleton'
-import { authorsSummary } from '../lib/format'
 import { highlightRanges } from '../lib/highlight'
 import { LOCAL_SOURCE_LABELS } from '../lib/labels'
 

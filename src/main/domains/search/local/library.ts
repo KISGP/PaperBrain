@@ -125,7 +125,7 @@ export class LibrarySearch {
    */
   search(query: string, cursor: string | null, limit: number): {
     items: WorkerSearchItem[]
-    hasMore: boolean
+    has_more: boolean
     next: string | null
     progress: LibrarySearchProgress
   } {
@@ -138,7 +138,7 @@ export class LibrarySearch {
     if (!terms.length) {
       return {
         items: [],
-        hasMore: false,
+        has_more: false,
         next: null,
         progress: this.snapshotProgress(),
       }
@@ -209,7 +209,7 @@ export class LibrarySearch {
 
     return {
       items,
-      hasMore,
+      has_more: hasMore,
       next: hasMore
         ? String(offset + safeLimit)
         : null,

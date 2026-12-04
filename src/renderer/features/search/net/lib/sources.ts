@@ -39,17 +39,15 @@ export interface SearchSourceDef {
   placeholder?: boolean
 }
 
-/**
- * @description 注册表顺序即聚合去重顺序与各处清单展示顺序。
- */
-export const SEARCH_SOURCES: SearchSourceDef[] = [
-  {
+// 源注册表：键穷尽 shared 源 id 契约（缺项/多写/条目 id 与键不一致均编译错误），键序即注册表顺序。
+const SOURCE_DEFS: { [K in SearchSourceId]: SearchSourceDef & { id: K } } = {
+  arxiv: {
     id: 'arxiv',
     label: 'arXiv',
     icon: 'assets/arxiv.png',
     badgeCls: 'text-[#b3261e] bg-[#fbe9e7]',
   },
-  {
+  openalex: {
     id: 'openalex',
     label: 'OpenAlex',
     icon: 'assets/openalex.png',
@@ -62,7 +60,7 @@ export const SEARCH_SOURCES: SearchSourceDef[] = [
       hintWhenMissing: '未配 Key：仅首页结果',
     },
   },
-  {
+  pubmed: {
     id: 'pubmed',
     label: 'PubMed',
     icon: 'assets/pubmed.png',
@@ -74,7 +72,7 @@ export const SEARCH_SOURCES: SearchSourceDef[] = [
       desc: '不填 Key 也可用（3 次/秒）。在 ncbi.nlm.nih.gov/account 免费申请 API Key 填入可提升至 10 次/秒。',
     },
   },
-  {
+  scopus: {
     id: 'scopus',
     label: 'Elsevier',
     icon: 'assets/elsevier.png',
@@ -86,20 +84,25 @@ export const SEARCH_SOURCES: SearchSourceDef[] = [
       desc: '在 dev.elsevier.com 免费申请 API Key 后填入即可启用：元数据 + 被引数 + 卷期页，摘要与全文属机构订阅。',
     },
   },
-  {
+  crossref: {
     id: 'crossref',
     label: 'Crossref',
     icon: 'assets/Crossref.png',
     badgeCls: 'text-[#3a6a3a] bg-[#e9f3e9]',
   },
-  {
+  google_scholar: {
     id: 'google_scholar',
     label: 'Google 学术',
     icon: null,
     badgeCls: '',
     placeholder: true,
   },
-]
+}
+
+/**
+ * @description 注册表顺序即聚合去重顺序与各处清单展示顺序。
+ */
+export const SEARCH_SOURCES = Object.values(SOURCE_DEFS)
 
 /**
  * @description 源 id → 显示名（徽标、错误提示、降级说明共用派生表）。

@@ -1,10 +1,11 @@
-import type { SearchFilters } from '@shared/arxiv/domain'
+import type { SearchFilters } from '@shared/search/filters'
 import type { SearchSourceId } from '@shared/search/net/sources'
 import type React from 'react'
 import type { ReactNode } from 'react'
 import type { MergedSearchItem, ResultView } from '../lib/aggregate'
 import type { SearchHistoryEntry } from '../store/index'
-import { filtersKey, filtersSummary, hasActiveFilters } from '@shared/arxiv/domain'
+import { authorsSummary } from '@shared/lib/paperOrder'
+import { filtersKey, filtersSummary, hasActiveFilters } from '@shared/search/filters'
 import gsap from 'gsap'
 import { ChevronDown, Layers, Search as SearchIcon, SlidersHorizontal } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -15,7 +16,6 @@ import SearchSkeleton from '@/components/widget/SearchSkeleton'
 import { cn } from '@/lib/cn'
 import { isUiMotionReduced } from '@/lib/motion'
 import { resultView } from '../lib/aggregate'
-import { authorsText } from '../lib/format'
 import {
   SEARCH_SOURCES,
   SOURCE_BADGE_CLS,
@@ -467,7 +467,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                                               title={citeTitle}
                                             >
                                               {[
-                                                authorsText(it.authors),
+                                                authorsSummary(it.authors),
                                                 it.venue,
                                                 it.year,
                                                 citeText,

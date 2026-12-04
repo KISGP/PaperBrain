@@ -1,4 +1,4 @@
-import type { SearchField, SearchSort } from '@shared/arxiv/domain'
+import type { SearchField, SearchSort } from '@shared/search/filters'
 import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
 // OpenAlex（官方 API；2026-02 起需免费 API Key：无 Key 每日额度受限且 cursor 翻页仅首页可用）。
 // 筛选映射：条件行 → .search 过滤器（AND 连接），日期 → from/to_publication_date，

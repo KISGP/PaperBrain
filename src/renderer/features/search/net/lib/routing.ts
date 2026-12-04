@@ -1,6 +1,6 @@
 // 检索派发路由：按能力表过滤派发目标（排序支持 + 纯筛选消费），并给出空目标时的人话拒绝理由。
-import type { SearchFilters } from '@shared/arxiv/domain'
-import { SORT_OPTIONS } from '@shared/arxiv/domain'
+import type { SearchFilters } from '@shared/search/filters'
+import { SORT_OPTIONS } from '@shared/search/filters'
 import {
   sourceCapabilities,
   sourceConsumesFilters,

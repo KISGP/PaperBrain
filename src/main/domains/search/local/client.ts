@@ -69,7 +69,7 @@ export class LibrarySearchClient {
     })
     return {
       items,
-      has_more: res.hasMore,
+      has_more: res.has_more,
       next: res.next,
       progress: res.progress,
     }

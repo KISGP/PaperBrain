@@ -1,4 +1,4 @@
-import type { SearchField } from '@shared/arxiv/domain'
+import type { SearchField } from '@shared/search/filters'
 import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
 // PubMed（NCBI E-utilities）：esearch（字段标签/布尔算符/日期区间）+ efetch 摘要 XML 两步。
 // 分类多选在 PubMed 无对应语法；行间算符 AND/OR/ANDNOT 映射 AND/OR/NOT（PubMed 原生布尔）。

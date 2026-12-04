@@ -43,7 +43,7 @@ export type WorkerResponse
     type: 'search:ok'
     reqId: number
     items: WorkerSearchItem[]
-    hasMore: boolean
+    has_more: boolean
     next: string | null
     progress: LibrarySearchProgress
   }

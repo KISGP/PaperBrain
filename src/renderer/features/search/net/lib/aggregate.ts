@@ -1,4 +1,4 @@
-import type { SearchSort } from '@shared/arxiv/domain'
+import type { SearchSort } from '@shared/search/filters'
 import type { SearchSourceId } from '@shared/search/net/sources'
 // 「全部」聚合：多身份键合并、来源字段补全、跨源名次融合（RRF）与日期排序。
 // 纯函数：输入为各源当前已加载条目，输出合并后的可展示列表（分页追加后重新计算）。

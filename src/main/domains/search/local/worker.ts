@@ -43,7 +43,7 @@ parentPort.on('message', (e) => {
           type: 'search:ok',
           reqId: msg.reqId,
           items: r.items,
-          hasMore: r.hasMore,
+          has_more: r.has_more,
           next: r.next,
           progress: r.progress,
         })

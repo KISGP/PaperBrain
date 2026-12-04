@@ -80,7 +80,7 @@ src/
 │   ├── sync.ts                  # 自备存储同步类型与设置选项
 │   ├── arxiv/                   # arXiv 域知识（domain.ts 契约 + taxonomy.ts 分类）
 │   ├── lib/                     # 跨进程纯逻辑（annColors 色板 / layoutModel 版面契约 / latexWorkspacePreview / pdfiumChars / sanitize / fmtBytes / userAgent / settingsMeta / themeColors）
-│   └── search/                  # 检索契约（net/ 网络检索结果、来源能力、API Key 键名和来源 id；local/ 本地检索结果与索引进度）
+│   └── search/                  # 检索契约（filters.ts 筛选契约单点；net/ 网络检索结果、来源能力、API Key 键名和来源 id；local/ 本地检索结果与索引进度）
 └── renderer/                    # 渲染层（完整 Vite 项目，代码直接在 renderer/ 下；根级 lib/store/styles/hooks 默认跨域共享）
     ├── index.html / tabs.html / reader.html / agent.html # 主窗 / 阅读窗壳 / 文档视图 / 聊天窗
     ├── shims.d.ts               # 环境类型声明（?url / ?worker）

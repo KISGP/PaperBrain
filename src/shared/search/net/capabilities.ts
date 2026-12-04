@@ -1,6 +1,6 @@
 // 搜索能力契约：各检索源对高级筛选各维度的执行方式（native / approximate / unsupported）。
 // main 的查询组装与 renderer 的降级提示、纯筛选路由共用此表，避免两侧各自维护映射口径。
-import type { SearchField, SearchFilters, SearchOperator, SearchSort } from '../../arxiv/domain'
+import type { SearchField, SearchFilters, SearchOperator, SearchSort } from '../filters'
 
 /**
  * @description 能力执行方式：native = 原生支持，approximate = 近似映射，unsupported = 不执行。

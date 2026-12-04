@@ -1,5 +1,6 @@
-// 全局聊天 MCP 工具的 schema 清单（纯数据，零 import）：mcpServer 子进程的 tools/list 与
-// 主进程桥共用；实现面在 chatTools.ts。description 面向模型只写使用面与行为指令。
+// 全局聊天 MCP 工具的 schema 清单：mcpServer 子进程的 tools/list 与主进程桥共用；实现面在
+// chatTools.ts。description 面向模型只写使用面与行为指令。
+import { SEARCH_SOURCE_IDS } from '@shared/search/net/sources'
 
 /**
  * @description get_settings 可读键白名单（凭据类一律不可读）。
@@ -140,21 +141,14 @@ export const CHAT_TOOLS = [
   {
     name: 'search_papers',
     description:
-      '按关键词检索学术论文（单源调用，一次一个源）。source 必填，可选值：arxiv、openalex、crossref、scopus、pubmed、google_scholar。跨源比较时对同一问题分别调用多个源，自行按标题/DOI 判断重复。用户想找论文、补充文献、查某主题最新工作时使用；结果卡片会展示给用户，无需在回复中罗列全部字段。',
+      '按关键词检索学术论文（单源调用，一次一个源）。source 必填。跨源比较时对同一问题分别调用多个源，自行按标题/DOI 判断重复。用户想找论文、补充文献、查某主题最新工作时使用；结果卡片会展示给用户，无需在回复中罗列全部字段。',
     inputSchema: {
       type: 'object',
       properties: {
         query: { type: 'string', description: '检索关键词（主题词、标题片段或作者名）' },
         source: {
           type: 'string',
-          enum: [
-            'arxiv',
-            'openalex',
-            'crossref',
-            'scopus',
-            'pubmed',
-            'google_scholar',
-          ],
+          enum: SEARCH_SOURCE_IDS,
           description: '检索源',
         },
         cursor: { type: 'string', description: '可选，上一页响应返回的 next 游标' },

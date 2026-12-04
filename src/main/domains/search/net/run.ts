@@ -1,9 +1,9 @@
-import type { SearchFilters } from '@shared/arxiv/domain'
+import type { SearchFilters } from '@shared/search/filters'
 import type { Core } from '../../../infra/core'
 import type { SearchPage } from './types'
 // 检索执行核心：源启用校验 + Key 装配 + 单源检索 + 整页超时 + TTL 结果缓存。
 // IPC 命令（commands.ts）与 MCP 全局搜索工具共用此路径。
-import { filtersKey, hasActiveFilters } from '@shared/arxiv/domain'
+import { filtersKey, hasActiveFilters } from '@shared/search/filters'
 import { sourceConsumesFilters } from '@shared/search/net/capabilities'
 import { SEARCH_API_KEY_SETTINGS } from '@shared/search/net/keys'
 import * as settingsRepo from '../../settings/service'

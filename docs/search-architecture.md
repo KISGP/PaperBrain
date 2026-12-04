@@ -35,7 +35,7 @@
 
 ## 查询契约
 
-- 跨进程：`searchPapers(query, source, cursor, limit, filters?)`。分页为游标契约：首传 `cursor=null`，响应 `next` 为下一页游标（`has_more` 时给出），消费方原样回传；各源把游标换算成自家分页参数（数字偏移型源内部 String→Number，令牌型源透传），消费方不感知机制。单页请求带 20s 整页超时（命令层 `AbortSignal.timeout` 注入并透传到各源 HTTP 调用，超时按人话错误返回，不悬挂 IPC）。`filters` 为可选结构化筛选（`SearchFilters`，契约在 `src/shared/arxiv/domain.ts`），各源按能力表消费。
+- 跨进程：`searchPapers(query, source, cursor, limit, filters?)`。分页为游标契约：首传 `cursor=null`，响应 `next` 为下一页游标（`has_more` 时给出），消费方原样回传；各源把游标换算成自家分页参数（数字偏移型源内部 String→Number，令牌型源透传），消费方不感知机制。单页请求带 20s 整页超时（命令层 `AbortSignal.timeout` 注入并透传到各源 HTTP 调用，超时按人话错误返回，不悬挂 IPC）。`filters` 为可选结构化筛选（`SearchFilters`，契约在 `src/shared/search/filters.ts`），各源按能力表消费。
 - `SearchFilters` 用中性字段命名，各源映射到自家语法；五个实现源均消费，降级规则逐源不同（见下）：
   - `conditions`：多字段条件行数组 `{field, text, op?}`（联合搜索）；`field` = `all / ti / au / abs / co / jr`，`op` = 行间连接词 `AND / OR / ANDNOT`（缺省 AND，首个生效条件忽略 op），空词行不参与检索
   - `categories`：分类代码数组，多选之间 OR

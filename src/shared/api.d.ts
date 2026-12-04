@@ -1,4 +1,3 @@
-import type { SearchFilters } from './arxiv/domain'
 import type { AuthorizationReply } from './cancelledError'
 import type { CloudDocsProvider, CloudDocsUploadResult } from './cloudDocs'
 import type { FeishuConnection, FeishuFile, FeishuFileAction, FeishuFileActionResult, FeishuFilePage, FeishuRegistrationStatus, FeishuSearchPage, FeishuWikiNodePage, FeishuWikiSpacePage } from './cloudDocs/feishu'
@@ -6,6 +5,7 @@ import type { GoogleDocsConnection, GoogleDocsDisconnectResult, GoogleDocsFilePa
 import type { TencentDocsEntry, TencentDocsPage, TencentDocsStatus } from './cloudDocs/tencentDocs'
 import type { ExtractModelId, ExtractModelsStatus } from './extractModels'
 import type { ReaderTabEventPayload } from './readerTabs'
+import type { SearchFilters } from './search/filters'
 import type {
   LibrarySearchProgress,
   LibrarySearchResult,

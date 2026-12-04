@@ -1,4 +1,4 @@
-import type { SearchField, SearchFilters } from '@shared/arxiv/domain'
+import type { SearchField, SearchFilters } from '@shared/search/filters'
 import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
 // arXiv 检索源：Atom API 查询组装 + feed 正则解析。
 // 域知识（ID 规范/URL/语义表/查询契约类型）在 src/shared/arxiv/。

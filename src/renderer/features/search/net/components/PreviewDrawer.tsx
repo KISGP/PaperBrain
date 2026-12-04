@@ -1,5 +1,6 @@
 import type { SearchItem } from '@shared/search/net/types'
 import { absUrl } from '@shared/arxiv/domain'
+import { authorsSummary } from '@shared/lib/paperOrder'
 import { useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
 import { BookmarkPlus, X } from 'lucide-react'
@@ -14,7 +15,6 @@ import { isUiMotionReduced } from '@/lib/motion'
 import { paperPayloadFromItem } from '@/lib/paperPayload'
 import { startArxivPdfDownload } from '@/store/arxivDownload'
 import { OVERLAY_Z } from '@/styles/overlayZ'
-import { authorsText } from '../lib/format'
 
 type Item = SearchItem
 
@@ -341,7 +341,7 @@ export default function PreviewDrawer({ item, onClosed }: { item: Item, onClosed
   }, [busy, addPaper, item, settings, qc])
 
   const meta = [
-    authorsText(item.authors),
+    authorsSummary(item.authors),
     item?.venue,
     item?.year,
     typeof item?.cited_by === 'number'

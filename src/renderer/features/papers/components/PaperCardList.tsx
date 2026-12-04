@@ -6,7 +6,7 @@ import type { ComponentType, CSSProperties } from 'react'
 import type React from 'react'
 import type { DownloadTask } from '@/features/papers/store/downloads'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { normalizeAuthors } from '@shared/lib/paperOrder'
+import { authorsSummary, normalizeAuthors } from '@shared/lib/paperOrder'
 import { Pin, X } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -76,18 +76,6 @@ export interface PaperCardListProps {
   isSelected?: (id: string) => boolean
   /** 勾选/取消某论文（父级持有） */
   onToggleSelect?: (id: string) => void
-}
-
-/**
- * @description 作者显示串：前三位以逗号相连，超过补「等」；无作者时返回空串。
- */
-function authorsText(p: Paper): string {
-  const a = normalizeAuthors(p.authors)
-  if (!a.length)
-    return ''
-  return a.slice(0, 3).join(', ') + (a.length > 3
-    ? ' 等'
-    : '')
 }
 
 /**
@@ -293,7 +281,7 @@ function CardRow({
           className="mt-0.5 min-h-4.5 truncate text-sm text-muted"
           title={normalizeAuthors(p.authors).join(', ')}
         >
-          {authorsText(p)}
+          {authorsSummary(p.authors)}
         </div>
         <div className="mt-0.5 flex min-h-4.5 items-center gap-1.5 text-sm text-faint">
           <span className="tabular-nums">{dateTextOf(p)}</span>
