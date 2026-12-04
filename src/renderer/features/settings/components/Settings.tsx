@@ -18,6 +18,7 @@ import {
 import { cn } from '@/lib/cn'
 import { CLOUD_DOCS_LABEL, CLOUD_DOCS_NAV } from '@/lib/sidebarNav'
 import { GroupCaption, SettingRow } from '../ui'
+import AboutCard from './About'
 import AgentSettingsPanel from './AgentSettings'
 import AnnColors from './AnnColors'
 import LatexSettings from './LatexSettings'
@@ -55,6 +56,7 @@ const SECTIONS = [
   { id: 'latex', label: 'LaTeX' },
   { id: 'agent', label: 'Agent' },
   { id: 'advanced', label: '高级' },
+  { id: 'about', label: '关于' },
 ] as const
 
 type SectionId = (typeof SECTIONS)[number]['id']
@@ -101,7 +103,7 @@ const NAV_GROUPS: ReadonlyArray<{
   },
   {
     title: '系统',
-    items: ['proxy', 'advanced'],
+    items: ['proxy', 'advanced', 'about'],
   },
 ]
 
@@ -223,6 +225,7 @@ const SECTION_KEYWORDS: Record<SectionId, string[]> = {
   ],
   'agent': ['agent', '命令行'],
   'advanced': ['存储位置', '日志', '目录'],
+  'about': ['关于', '版本', '更新', '升级', '检查更新', '自动更新'],
 }
 
 const SECTION_MAP = Object.fromEntries(
@@ -505,9 +508,13 @@ export default function Settings({
                                             ? (
                                                 <CloudDocsSettings />
                                               )
-                                            : (
-                                                <AdvancedPanel />
-                                              )}
+                                            : section === 'about'
+                                              ? (
+                                                  <AboutCard />
+                                                )
+                                              : (
+                                                  <AdvancedPanel />
+                                                )}
               </div>
             </div>
           </div>

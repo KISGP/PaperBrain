@@ -1,0 +1,4 @@
+# dev 更新配置：开发模式（未打包）下 electron-updater 固定读取项目根的本文件（打包版读 resources/app-update.yml）。
+provider: github
+owner: KISGP
+repo: PaperBrain

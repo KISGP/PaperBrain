@@ -24,7 +24,6 @@ import type {
   WebDavConnectionInput,
   WebDavTargetSummary,
 } from './sync'
-
 // window.api 全局类型：preload（contextBridge）暴露面的唯一契约。
 // main / preload / renderer 三方共同引用；实现表在 src/preload/index.ts，
 // 命令路由在 src/main/app/ipc.ts（handler 实现在各域 commands.ts）——四处新增/改名须同步。
@@ -67,6 +66,8 @@ import type {
   WelcomeStatus,
   WordbookEntry,
 } from './types'
+
+import type { UpdaterSnapshot } from './updater'
 import type { ZoteroApi } from './zotero'
 
 export interface Api extends ZoteroApi {
@@ -1383,6 +1384,21 @@ export interface Api extends ZoteroApi {
    * @description 取消进行中的迁移（删除目标副本，留在原位置）。
    */
   storageMigrateCancel: () => Promise<null>
+
+  /* 应用更新（GitHub Releases 托管；状态推送经 updater-state 事件） */
+  /**
+   * @description 查询当前更新状态与应用版本号。
+   */
+  updaterStatus: () => Promise<UpdaterSnapshot>
+  /**
+   * @description 手动检查更新；发现新版自动进入后台下载。
+   * @remarks dev 无 dev-app-update.yml 或检查失败时抛错；已有检查/下载/待装任务时直接返回当前快照不重查。
+   */
+  updaterCheck: () => Promise<UpdaterSnapshot>
+  /**
+   * @description 退出应用并静默安装已下载的更新，装完自动重启。
+   */
+  updaterInstall: () => Promise<{ ok: boolean }>
 
   /**
    * @description 读取首次设置或启动存储恢复状态。

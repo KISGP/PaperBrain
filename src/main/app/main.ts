@@ -12,6 +12,7 @@ import * as latexService from '../domains/latex/service'
 import { AttachmentWatcher } from '../domains/papers/attachmentWatcher'
 import * as settingsRepo from '../domains/settings/service'
 import * as syncService from '../domains/sync/service'
+import { scheduleStartupCheck, startUpdater } from '../domains/updater/service'
 import * as readerTabs from '../tabs'
 import * as chatWindow from '../windows/chatWindow'
 import {
@@ -188,6 +189,8 @@ function startApplication(storage: WelcomeStorage): boolean {
   }
 
   stopSyncScheduler = syncService.startScheduler(currentDeps.core, currentDeps.emit)
+  startUpdater(currentDeps.emit)
+  scheduleStartupCheck()
   startupTimings.backend = performance.now() - backendStartedAt
   rootLog.info(`backend ready dataDir=${dataDir}`)
   void cleanupPreviousDir(storage)

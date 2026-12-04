@@ -41,29 +41,30 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # electron-builder 直传：创建 draft release 并上传 exe + latest.yml + blockmap（更新链路所需）
       - name: Build and package
-        run: npm run package:win64
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm run build
+          npx electron-builder --win nsis --x64 --publish always
 
-      - name: Publish GitHub Release
+      - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.ref_name }}
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
           RELEASE_PRERELEASE: ${{ steps.release.outputs.prerelease }}
         run: |
-          assets=(out/installers/win64/*.exe)
-          if [[ ! -f "${assets[0]}" ]]; then
-            echo "No Windows installer found in out/installers/win64" >&2
+          if [[ "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" != "true" ]]; then
+            echo "Draft release $RELEASE_TAG not found; electron-builder publish failed" >&2
             exit 1
           fi
 
-          release_args=(--verify-tag --title "PaperBrain ${RELEASE_VERSION}" --generate-notes)
+          edit_args=(--draft=false --title "PaperBrain ${RELEASE_VERSION}")
           if [[ "${RELEASE_PRERELEASE}" == "true" ]]; then
-            release_args+=(--prerelease)
-          fi
-
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+            edit_args+=(--prerelease)
           else
-            gh release create "$RELEASE_TAG" "${release_args[@]}" "${assets[@]}"
+            edit_args+=(--latest)
           fi
+          gh release edit "$RELEASE_TAG" "${edit_args[@]}"

@@ -26,6 +26,7 @@ import { commands as storageCommands } from '../domains/storage/commands'
 import { migrationLocked } from '../domains/storage/service'
 import { commands as syncCommands } from '../domains/sync/commands'
 import { commands as translateCommands } from '../domains/translate/commands'
+import { commands as updaterCommands } from '../domains/updater/commands'
 import { commands as wordbookCommands } from '../domains/wordbook/commands'
 import { commands as zoteroCommands } from '../domains/zotero/commands'
 import * as readerTabs from '../tabs'
@@ -62,6 +63,7 @@ const domainHandlers: Record<string, Cmd> = {
   ...zoteroCommands,
   ...syncCommands,
   ...latexCommands,
+  ...updaterCommands,
 }
 
 /**

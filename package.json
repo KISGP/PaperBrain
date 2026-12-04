@@ -1,11 +1,15 @@
 {
   "name": "paperbrain",
   "productName": "PaperBrain",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "论文即节点的个人科研知识网络（桌面应用 · Electron · 纯 Node 后端）",
   "private": true,
   "type": "commonjs",
   "main": "out/main/index.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KISGP/PaperBrain"
+  },
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
@@ -17,6 +21,11 @@
   },
   "build": {
     "appId": "app.paperbrain",
+    "publish": {
+      "provider": "github",
+      "owner": "KISGP",
+      "repo": "PaperBrain"
+    },
     "electronLanguages": [
       "en-US",
       "zh-CN"
@@ -100,6 +109,7 @@
     "drizzle-orm": "^0.45.4",
     "electron-context-menu": "^5.1.0",
     "electron-log": "^5.4.4",
+    "electron-updater": "^6.8.11",
     "files-sdk": "^3.2.1",
     "fontkit": "^2.0.4",
     "fs-extra": "^11.4.1",

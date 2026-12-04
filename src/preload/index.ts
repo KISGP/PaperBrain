@@ -16,6 +16,7 @@ import type {
   WebDavConnectionInput,
 } from '@shared/sync'
 import type { AnnotationCardOrder, AttachmentRevealTarget, AttachmentSource } from '@shared/types'
+import type { UpdaterSnapshot } from '@shared/updater'
 import type { ZoteroSelection } from '@shared/zotero'
 import { CANCELLED_ERROR_CODE, CancelledError, isCancelledError } from '@shared/cancelledError'
 import {
@@ -670,6 +671,11 @@ const api = {
   storageProbe: (target: string) => invoke('storage_probe', { target }),
   storageMigrate: (target: string) => invoke('storage_migrate', { target }),
   storageMigrateCancel: () => invoke('storage_migrate_cancel'),
+
+  /* 应用更新（发现新版后台自动下载，安装经 updaterInstall 静默完成；状态推送经 updater-state 事件） */
+  updaterStatus: () => invoke('updater_status') as Promise<UpdaterSnapshot>,
+  updaterCheck: () => invoke('updater_check') as Promise<UpdaterSnapshot>,
+  updaterInstall: () => invoke('updater_install') as Promise<{ ok: boolean }>,
   welcomeGet: () => invoke('welcome_get'),
   welcomeInspectDir: (path: string) => invoke('welcome_inspect_dir', { path }),
   welcomePickDir: () => invoke('welcome_pick_dir'),
