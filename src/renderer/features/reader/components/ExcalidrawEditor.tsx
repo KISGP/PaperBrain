@@ -29,7 +29,8 @@ export default function ExcalidrawEditor({ sceneText, theme, onChange }: Props) 
   try {
     const parsed = JSON.parse(sceneText) as Partial<InitialData> | null
     const { collaborators: _collaborators, ...appState } = parsed?.appState ?? {}
-    initialData = { elements: parsed?.elements ?? [], appState }
+    // 粘贴图片的字节存在 scene.files（dataURL），打开必须一并递回组件，否则图片元素找不到内容渲染成空白
+    initialData = { elements: parsed?.elements ?? [], appState, files: parsed?.files ?? {} }
   }
   catch {
     /* 场景损坏按空画布打开（文件落盘侧由自动保存覆盖修复） */
