@@ -1,43 +1,6 @@
-// 附件文件类型图标：扩展名映射 public/assets 的彩色 SVG（vscode-icons 配色，fill 硬编码），未命中回退 lucide File。
+// 附件文件类型图标：按扩展名解析 public/assets 的彩色 SVG，未命中回退 lucide File。
 import { File } from 'lucide-react'
-
-/**
- * @description 扩展名到彩色 SVG 的映射（public/assets，自带类型色）。
- */
-const EXT_FILE_ICON: Record<string, string> = {
-  'pdf': './assets/pdf.svg',
-  'md': './assets/markdown.svg',
-  'markdown': './assets/markdown.svg',
-  'excalidraw': './assets/excalidraw.svg',
-  'tex': './assets/tex.svg',
-  'aux': './assets/tex.svg',
-  'sty': './assets/tex.svg',
-  'cls': './assets/tex.svg',
-  'bib': './assets/bibliography.svg',
-  'bbl': './assets/bibliography.svg',
-  'blg': './assets/bibliography.svg',
-  'bst': './assets/bibtex-style.svg',
-  'png': './assets/image.svg',
-  'jpg': './assets/image.svg',
-  'jpeg': './assets/image.svg',
-  'gif': './assets/image.svg',
-  'webp': './assets/image.svg',
-  'bmp': './assets/image.svg',
-  'svg': './assets/image.svg',
-  'avif': './assets/image.svg',
-  'doc': './assets/word.svg',
-  'docx': './assets/word.svg',
-  'xls': './assets/table.svg',
-  'xlsx': './assets/table.svg',
-  'csv': './assets/table.svg',
-  'ppt': './assets/powerpoint.svg',
-  'pptx': './assets/powerpoint.svg',
-  'zip': './assets/zip.svg',
-  'rar': './assets/zip.svg',
-  '7z': './assets/zip.svg',
-  'tar': './assets/zip.svg',
-  'gz': './assets/zip.svg',
-}
+import { tabIconSrc } from '@/lib/tabIcon'
 
 /**
  * @description 按文件扩展名显示彩色图标，未命中时回退为文件描边图标。
@@ -51,8 +14,7 @@ export default function FileIcon({
   size?: number
   className?: string
 }) {
-  const ext = fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase()
-  const src = EXT_FILE_ICON[ext]
+  const src = tabIconSrc({ kind: 'file', fileName })
   return src
     ? (
         <img

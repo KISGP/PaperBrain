@@ -1,7 +1,7 @@
-import type { ExternalTabIcon, ReaderTabIcon, ReaderTabItem, ShellSplit, SplitSlot } from '@shared/readerTabs'
+import type { ReaderTabIcon, ReaderTabItem, ShellSplit, SplitSlot } from '@shared/readerTabs'
 import type { AttachmentRevealTarget } from '@shared/types'
 import { opensInReader } from '@shared/lib/attachmentKinds'
-import { EXTERNAL_TAB_ICON, TABS_CHANGED_EVENT } from '@shared/readerTabs'
+import { TABS_CHANGED_EVENT } from '@shared/readerTabs'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
 import { ArrowLeftRight, Columns2, File, Paperclip, X } from 'lucide-react'
@@ -13,11 +13,11 @@ import { ArrowLeftRight, Columns2, File, Paperclip, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
-import FileIcon from '@/components/ui/FileIcon'
 import ReaderLoading from '@/features/reader/components/ReaderLoading'
 import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { cn } from '@/lib/cn'
 import { isUiMotionReduced } from '@/lib/motion'
+import { tabIconSrc } from '@/lib/tabIcon'
 import WindowControls from './WindowControls'
 
 gsap.registerPlugin(Flip)
@@ -38,23 +38,16 @@ type StripEntry
       focusedSlot: SplitSlot
     }
 
-/**
- * @description 外部页签图标的渲染资源。
- */
-const EXTERNAL_TAB_ICON_SRC = {
-  [EXTERNAL_TAB_ICON.feishu]: './assets/feishu.svg',
-  [EXTERNAL_TAB_ICON.tencent]: './assets/tencent.svg',
-} satisfies Record<ExternalTabIcon, string>
-
 function TabIcon({ icon }: { icon?: ReaderTabIcon }) {
   const className = 'flex-none select-none'
-  if (!icon)
+  const src = icon
+    ? tabIconSrc(icon)
+    : null
+  if (!src)
     return <File size={13} className={className} />
-  if (icon.kind === 'file')
-    return <FileIcon fileName={icon.fileName} size={13} className={className} />
   return (
     <img
-      src={EXTERNAL_TAB_ICON_SRC[icon.id]}
+      src={src}
       alt=""
       aria-hidden
       draggable={false}
@@ -76,7 +69,7 @@ function entryKey(e: StripEntry): string {
 /**
  * @description 拖入 ghost 预览状态（closing = 正在播放退场）。
  */
-interface AttachPreview { title: string, closing?: boolean }
+interface AttachPreview { title: string, icon?: ReaderTabIcon, closing?: boolean }
 
 /**
  * @description 标题溢出羽化：右缘 14px 渐隐代替省略号截断（文字未溢出时渐隐区为空白，视觉无感）。
@@ -236,6 +229,7 @@ export default function TabsApp() {
       if (pl.active) {
         setAttachPreview({
           title: String(pl.title ?? ''),
+          icon: pl.icon,
         })
       }
       else {
@@ -842,6 +836,7 @@ export default function TabsApp() {
                 className="attach-pulse flex h-[2rem] max-w-[11.25rem] flex-none items-center gap-1 rounded-md border border-dashed border-accent bg-panel/60 px-2.5 text-sm text-muted opacity-60"
                 style={{ width: TAB_MAX_W }}
               >
+                <TabIcon icon={attachPreview.icon} />
                 <span className={TITLE_FADE}>{attachPreview.title}</span>
               </div>
             )

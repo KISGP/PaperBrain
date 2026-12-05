@@ -1,6 +1,7 @@
 import type { ExtractModelDownloadEvent } from './extractModels'
 import type { AnnColor } from './lib/annColors'
 import type { ThemeSchemeRef } from './lib/themeSchemes'
+import type { ReaderTabIcon } from './readerTabs'
 import type { LibrarySearchProgress } from './search/local/types'
 import type { SyncProgress } from './sync'
 import type { AgentModeState, AgentPermissionRequest, AgentToolOutput, AttachmentRevealTarget, ChatAttachOp, ThemeSetting, TranslateProgress, TranslateRun, UiMotionSetting } from './types'
@@ -102,12 +103,12 @@ export interface BackendEventPayload {
  */
 export interface ShellEventPayload {
   // ---- 标签栏壳 ----
-  'tab-attach-preview': { active: boolean, title?: string }
+  'tab-attach-preview': { active: boolean, title?: string, icon?: ReaderTabIcon }
   'tab-reveal-request': { paperId: string, name: string, target: AttachmentRevealTarget }
   'tab-drag-finish': { tabId: string, detached: boolean }
   'reader-page-jump': { page: number }
   'ghost-preview': { img: string | null }
-  'ghost-pill': { titles: string[], w: number, x: number, y: number } | null
+  'ghost-pill': { titles: string[], icons: ReaderTabIcon[], w: number, x: number, y: number } | null
   'tab-attachments-picker': { x: number, y: number }
   'tab-attachment-open': { paperId: string, fileName: string }
 

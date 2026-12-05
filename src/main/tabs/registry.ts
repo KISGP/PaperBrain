@@ -1,5 +1,5 @@
 // 标签注册表：壳/标签/顺序/活动标签四张表 + 分屏状态 + 序号 + 退出门控 + 壳事件发送与页签列表推送。
-import type { ExternalTabIcon, ReaderTabEventPayload, ReaderTabItem, ShellSplit } from '@shared/readerTabs'
+import type { ExternalTabIcon, ReaderTabEventPayload, ReaderTabIcon, ReaderTabItem, ShellSplit } from '@shared/readerTabs'
 import type { BrowserWindow, WebContentsView } from 'electron'
 import { TABS_CHANGED_EVENT } from '@shared/readerTabs'
 
@@ -110,6 +110,15 @@ export function pushTabsFor(shellId: number): void {
 }
 
 /**
+ * @description 页签图标推导：论文标签按附件文件名、外部标签按图标标识。
+ */
+export function tabIconOf(t: ReaderTab): ReaderTabIcon {
+  return t.kind === 'paper'
+    ? { kind: 'file', fileName: t.fileName }
+    : { kind: 'external', id: t.iconId }
+}
+
+/**
  * @description 组装并推送该壳的页签列表（顺序按 shellOrder、附分屏组；壳据此渲染页签条）。
  */
 export function pushTabs(shellId: number): void {
@@ -130,9 +139,7 @@ export function pushTabs(shellId: number): void {
     .map<ReaderTabItem>(t => ({
       id: t.id,
       title: t.title,
-      icon: t.kind === 'paper'
-        ? { kind: 'file', fileName: t.fileName }
-        : { kind: 'external', id: t.iconId },
+      icon: tabIconOf(t),
       active: focusedId === t.id,
       loading: t.kind === 'external' && t.loading,
       // 壳层按焦点标签定位所属论文（附件弹层等）；LaTeX 工作区标记随行下发供壳排除

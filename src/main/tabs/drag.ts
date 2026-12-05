@@ -22,6 +22,7 @@ import {
   shells,
   splitState,
   TABBAR_H,
+  tabIconOf,
   tabs,
 } from './registry'
 import { attachView, focusTab, layoutShell, loadEntry, pushSplit, retireShell } from './shell'
@@ -173,12 +174,12 @@ function detachDragMouseTracking(): void {
 }
 
 /**
- * @description 归一化壳层传来的浮层元数据（跨进程入口按不可信输入收敛）。
+ * @description 归一化壳层传来的浮层元数据（跨进程入口按不可信输入收敛）；页签图标由主进程推导，不在此收敛。
  * @param raw 原始载荷。
  * @param fallback 缺省标题（页签标题）。
- * @returns 收敛后的浮层元数据。
+ * @returns 收敛后的浮层元数据（图标字段除外）。
  */
-function normGhost(raw: unknown, fallback: string): GhostMeta {
+function normGhost(raw: unknown, fallback: string): Omit<GhostMeta, 'icons'> {
   const g = (raw ?? {}) as Record<string, unknown>
   const w = Number(g.w)
   const gx = Number(g.gx)
@@ -220,11 +221,28 @@ export function dragStart(tabId: string, isGroup = false, rawGhost?: unknown): v
   if (drag)
     resetDrag()
   const fromBounds = fromShell.getBounds()
+  // 图标与标题逐条对齐：分屏组取左右两枚，右槽标签缺失时按单条处理
+  const split = isGroup
+    ? splitState.get(t.shellId)
+    : undefined
+  const other = split
+    ? tabs.get(split.leftId === t.id
+        ? split.rightId
+        : split.leftId)
+    : undefined
+  const icons = [
+    tabIconOf(t),
+  ]
+  if (other)
+    icons.push(tabIconOf(other))
   drag = {
     tabId,
     fromShellId: t.shellId,
     isGroup,
-    ghost: normGhost(rawGhost, t.title),
+    ghost: {
+      ...normGhost(rawGhost, t.title),
+      icons,
+    },
     fromBounds,
     detached: false,
     carrier: null,
@@ -565,6 +583,9 @@ export function dragMove(sx: number, sy: number): void {
       sendToShell(hoverId, 'tab-attach-preview', {
         active: true,
         title: t?.title ?? '',
+        icon: t
+          ? tabIconOf(t)
+          : undefined,
       })
     }
     drag.hoverShellId = hoverId
