@@ -343,6 +343,7 @@ app.on('before-quit', (event) => {
     try {
       const closedDocs = await readerTabs.closeAllTabs()
       if (!closedDocs) {
+        rootLog.warn('阅读标签关闭确认未通过（用户取消或渲染层无响应），退出已中止')
         quitPreparationStarted = false
         return
       }

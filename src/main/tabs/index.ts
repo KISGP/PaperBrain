@@ -106,7 +106,7 @@ export function markLatexWorkspaceReady(webContentsId: number): void {
 /**
  * @description 等待指定 LaTeX 阅读标签的关闭确认界面完成挂载。
  * @param tab 目标 LaTeX 阅读标签。
- * @returns 就绪、标签已销毁或等待超时。
+ * @returns 就绪、标签已销毁/渲染进程崩溃或等待超时。
  */
 function waitForLatexWorkspaceReady(tab: ReaderTab): Promise<'ready' | 'gone' | 'timeout'> {
   if (tab.kind !== 'paper' || tab.latexWorkspace === undefined)
@@ -130,19 +130,21 @@ function waitForLatexWorkspaceReady(tab: ReaderTab): Promise<'ready' | 'gone' | 
       waiters?.delete(onReady)
       if (waiters?.size === 0)
         latexReadyWaiters.delete(webContents.id)
-      webContents.removeListener('destroyed', onDestroyed)
+      webContents.removeListener('destroyed', onGone)
+      webContents.removeListener('render-process-gone', onGone)
       resolveReady(state)
     }
     function onReady(): void {
       finish('ready')
     }
-    function onDestroyed(): void {
+    function onGone(): void {
       finish('gone')
     }
     const waiters = latexReadyWaiters.get(webContents.id) ?? new Set<() => void>()
     waiters.add(onReady)
     latexReadyWaiters.set(webContents.id, waiters)
-    webContents.once('destroyed', onDestroyed)
+    webContents.once('destroyed', onGone)
+    webContents.once('render-process-gone', onGone)
   })
 }
 
@@ -150,6 +152,7 @@ function waitForLatexWorkspaceReady(tab: ReaderTab): Promise<'ready' | 'gone' | 
  * @description 请求阅读标签处理未保存源码，并等待用户决定。
  * @param tabId 目标阅读标签 id。
  * @returns 用户允许关闭或标签已不存在时为真。
+ * @remarks 渲染进程崩溃或工作区未挂载时无从盘点未保存内容，直接放行。
  */
 async function confirmTabClose(tabId: string): Promise<boolean> {
   const tab = tabs.get(tabId)
@@ -158,7 +161,8 @@ async function confirmTabClose(tabId: string): Promise<boolean> {
   if (tab.kind !== 'paper' || tab.latexWorkspace === undefined) {
     return true
   }
-  if (tab.view.webContents.isDestroyed()) {
+  // 崩溃的渲染进程无法应答确认，内存中未保存内容也已随进程丢失：放行关闭
+  if (tab.view.webContents.isDestroyed() || tab.view.webContents.isCrashed()) {
     return true
   }
   const existing = closeRequestsByTab.get(tabId)
@@ -184,9 +188,14 @@ async function confirmTabClose(tabId: string): Promise<boolean> {
           pendingLatexCloseRequests.delete(requestId)
           webContents.removeListener('destroyed', pending.onDestroyed)
         }
+        webContents.removeListener('render-process-gone', onCrashed)
         resolveApproval(allowed)
       }
       const onDestroyed = (): void => finish(true)
+      // 等待确认响应期间渲染进程崩溃：内存内容已不可恢复，放行避免退出卡死
+      function onCrashed(): void {
+        finish(true)
+      }
       pendingLatexCloseRequests.set(requestId, {
         tabId,
         webContentsId: webContents.id,
@@ -194,14 +203,15 @@ async function confirmTabClose(tabId: string): Promise<boolean> {
         onDestroyed,
       })
       webContents.once('destroyed', onDestroyed)
+      webContents.once('render-process-gone', onCrashed)
       responseTimer = setTimeout(() => {
         log.scope('tabs').warn(`LaTeX 关闭确认超时: tab=${tabId} request=${requestId}`)
         finish(false)
       }, 10_000)
       void waitForLatexWorkspaceReady(tab).then((state) => {
         if (state !== 'ready' || !tabs.has(tabId)) {
-          // 工作区已销毁/未就绪：无未保存编辑器内容，放行；超时则取消关闭
-          finish(state === 'gone')
+          // 工作区未挂载/已销毁/崩溃或标签已移除：不存在待保护的未保存编辑器内容，放行关闭
+          finish(true)
           return
         }
         try {
