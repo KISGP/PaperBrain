@@ -107,7 +107,6 @@ export interface ShellEventPayload {
   'tab-reveal-request': { paperId: string, name: string, target: AttachmentRevealTarget }
   'tab-drag-finish': { tabId: string, detached: boolean }
   'reader-page-jump': { page: number }
-  'ghost-preview': { img: string | null }
   'ghost-pill': { titles: string[], icons: ReaderTabIcon[], w: number, x: number, y: number } | null
   'tab-attachments-picker': { x: number, y: number }
   'tab-attachment-open': { paperId: string, fileName: string }

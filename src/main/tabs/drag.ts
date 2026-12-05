@@ -2,14 +2,14 @@ import type { MouseInputEvent, WebContents } from 'electron'
 import type { GhostMeta } from './ghost'
 import type { ReaderTab } from './registry'
 import { join } from 'node:path'
-// 拖出/拖入手势状态机：越出标签条进入预览态（浮层+缩略图跟手、预热承载壳，松手才成窗）、
+// 拖出/拖入手势状态机：越出标签条进入预览态（浮层跟手、预热承载壳，松手才成窗）、
 // 拖入 ghost 预览、跨 view 的 before-mouse-event 鼠标感知；
 // 分屏组条目整体拖拽（isGroup）复用同一手势链路但永不构成拖出；
 // 单页签窗的页签是壳层原生窗口拖动区，不进入本手势链路。
 import { BrowserWindow } from 'electron'
 import { resolveIcon } from '../windows/appIcon'
 import { themeBackgroundColor } from '../windows/theme'
-import { hideGhost, moveGhost, setGhostPreview } from './ghost'
+import { hideGhost, moveGhost } from './ghost'
 import { closeShellTabs } from './index'
 import {
   activeTab,
@@ -46,7 +46,7 @@ function shellAtPoint(sx: number, sy: number, excludeShellId?: number): BrowserW
 
 /**
  * @description 拖出 / 拖入（Firefox 语义）：光标**越过标签条边界外扩的缓冲带**进入预览态。
- *  （浮层+缩略图跟手、后台预热承载壳，不创建不跟手任何窗口）；拖回条内回到重排态；
+ *  （浮层跟手、后台预热承载壳，不创建不跟手任何窗口）；拖回条内回到重排态；
  *  松手 = 条内落位 / 并入目标壳标签条 / 在松手位置成窗。
  */
 interface DragState {
@@ -310,48 +310,6 @@ function warmCarrier(d: DragState): void {
 }
 
 /**
- * @description 截取被拖页签的一帧作为预览卡缩略图（resize 到 360 宽，失败则仅胶囊预览）。
- *  capturePage 可能以空帧结算（合成器未出帧/绘制节流），短延重试至多 3 次；
- *  后台 view 已脱离合成树、空帧是结构性结果（electron #44590/#31992），重试无法救回。
- * @param d 手势状态。
- */
-function captureThumb(d: DragState): void {
-  const t = tabs.get(d.tabId)
-  if (!t || t.view.webContents.isDestroyed())
-    return
-  const attempt = (left: number): void => {
-    try {
-      if (t.view.webContents.isDestroyed())
-        return
-      void t.view.webContents
-        .capturePage()
-        .then((img) => {
-          if (drag !== d || !d.detached)
-            return
-          if (img.isEmpty()) {
-            if (left > 0) {
-              setTimeout(() => {
-                if (drag !== d || !d.detached)
-                  return
-                attempt(left - 1)
-              }, 120)
-            }
-            return
-          }
-          setGhostPreview(img.resize({ width: 360 }).toDataURL())
-        })
-        .catch(() => {
-          /* 截图失败：仅胶囊预览 */
-        })
-    }
-    catch {
-
-    }
-  }
-  attempt(3)
-}
-
-/**
  * @description 从源壳卸下 view：分屏槽退出（另一槽铺满）/ 活动标签补位 / 从 contentView 移除。
  * @param t 被拖走的标签。
  * @param shellId 源壳 id。
@@ -535,7 +493,7 @@ export function moveTabsToNewWindow(shellId: number, tabIds: string[], sx: numbe
 
 /**
  * @description 拖动跟随：浮层逐帧跟手（叠加上层窗口绘制，不受阅读器窗口裁切）；
- *  光标越过标签条边界外扩 TEAR_MARGIN 的缓冲带 → 进入预览态（预热承载壳 + 截缩略图，
+ *  光标越过标签条边界外扩 TEAR_MARGIN 的缓冲带 → 进入预览态（预热承载壳，
  *  此时不创建任何跟手窗口）；拖回条内 → 回到重排态；预览态下每次移动更新拖入预览
  *  （悬停目标壳显示 ghost 页签）。组条目整体拖拽不构成拖出，此处直接返回。
  */
@@ -559,12 +517,10 @@ export function dragMove(sx: number, sy: number): void {
       return // 标签条缓冲带内：重排态
     drag.detached = true
     warmCarrier(drag)
-    captureThumb(drag)
   }
   else if (inside) {
-    // 拖回条内：回到重排态，预览卡退场
+    // 拖回条内：回到重排态
     drag.detached = false
-    setGhostPreview(null)
     if (drag.hoverShellId != null) {
       sendToShell(drag.hoverShellId, 'tab-attach-preview', { active: false })
       drag.hoverShellId = null

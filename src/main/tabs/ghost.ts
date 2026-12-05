@@ -19,8 +19,6 @@ let displayId: number | null = null
 let origin = { x: 0, y: 0 }
 /** 当前是否已显示 */
 let shown = false
-/** 最近一次预览卡缩略图：叠加层页面晚于事件就绪时在 did-finish-load 补发（预览是一次性事件，胶囊是连续流可自愈） */
-let previewImg: string | null = null
 
 /**
  * @description 创建/复用叠加层窗口：透明无边框、置顶、穿透、不可交互。
@@ -50,14 +48,6 @@ function ensureGhost(): BrowserWindow | null {
   win.setAlwaysOnTop(true, 'screen-saver')
   markTransparentWindow(win)
   void loadEntry(win, 'ghost.html')
-  void win.webContents.once('did-finish-load', () => {
-    if (shown && previewImg && !win.isDestroyed()) {
-      win.webContents.send('event', {
-        event: 'ghost-preview',
-        payload: { img: previewImg },
-      })
-    }
-  })
   ghostWin = win
   return win
 }
@@ -109,27 +99,12 @@ export function moveGhost(meta: GhostMeta, sx: number, sy: number): void {
 }
 
 /**
- * @description 预览卡缩略图（拖出预览态）：img 为 dataURL，null = 隐藏预览卡。
- * @param img 页面截图 dataURL 或 null。
- */
-export function setGhostPreview(img: string | null): void {
-  previewImg = img
-  if (!ghostWin || ghostWin.isDestroyed() || !shown)
-    return
-  ghostWin.webContents.send('event', {
-    event: 'ghost-preview',
-    payload: { img },
-  })
-}
-
-/**
  * @description 隐藏浮层（拖拽结束/拆窗接管/应用退出时调用；幂等）。
  */
 export function hideGhost(): void {
   if (!shown)
     return
   shown = false
-  previewImg = null
   if (ghostWin && !ghostWin.isDestroyed()) {
     ghostWin.webContents.send('event', { event: 'ghost-pill', payload: null })
     ghostWin.hide()

@@ -87,28 +87,10 @@
         -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 10px), transparent);
       }
       /* 拖出预览卡（pill 下方缩略图） */
-      #pb-card {
-        position: fixed;
-        left: 0;
-        top: 0;
-        display: none;
-        width: 240px;
-        overflow: hidden;
-        border-radius: 0.5rem;
-        border: 1px solid var(--pb-border);
-        background: var(--pb-panel);
-        box-shadow: var(--pb-float);
-        pointer-events: none;
-      }
-      #pb-thumb {
-        display: block;
-        width: 100%;
-      }
     </style>
   </head>
   <body>
     <div id="pb-pill"></div>
-    <div id="pb-card"><img id="pb-thumb" alt="" draggable="false" /></div>
     <script type="module" src="./app/ghost.ts"></script>
   </body>
 </html>

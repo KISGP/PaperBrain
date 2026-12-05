@@ -1,4 +1,4 @@
-// 拖拽浮层页：置顶透明叠加层的唯一内容——页签 pill（+ 拖出预览态下的缩略图预览卡）。
+// 拖拽浮层页：置顶透明叠加层的唯一内容——页签 pill。
 // 位置由主进程逐帧推送，1:1 跟随光标（无旋转/无插值——任何动效都会以页签撬动的形式暴露），
 // 因此可以浮出阅读器窗口之外而不被裁切。
 // 样式自给：本页不引全局 styles/index.css（其 ：root { color-scheme } 会触发 Chromium 对
@@ -16,8 +16,6 @@ void initUiTheme()
 initUiMotion()
 
 const pill = document.getElementById('pb-pill') as HTMLDivElement
-const card = document.getElementById('pb-card') as HTMLDivElement
-const thumb = document.getElementById('pb-thumb') as HTMLImageElement
 
 /** 已渲染的 pill 内容键（标题/图标变化时才重建内容） */
 let pillKey = ''
@@ -26,7 +24,6 @@ window.api.on('ghost-pill', (e) => {
   const p = e.payload
   if (!p) {
     pill.style.display = 'none'
-    card.style.display = 'none'
     pillKey = ''
     return
   }
@@ -38,22 +35,6 @@ window.api.on('ghost-pill', (e) => {
   pill.style.display = 'flex'
   pill.style.width = `${p.w}px`
   pill.style.transform = `translate(${p.x}px, ${p.y}px)`
-  if (card.style.display === 'block')
-    card.style.transform = `translate(${p.x}px, ${p.y + 40}px)`
-})
-
-window.api.on('ghost-preview', (e) => {
-  const pl = e.payload
-  const img = typeof pl.img === 'string' && pl.img.length > 0
-    ? pl.img
-    : null
-  if (!img) {
-    card.style.display = 'none'
-    return
-  }
-  if (thumb.getAttribute('src') !== img)
-    thumb.src = img
-  card.style.display = 'block'
 })
 
 /**
