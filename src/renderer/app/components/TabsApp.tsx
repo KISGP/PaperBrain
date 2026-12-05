@@ -1,9 +1,10 @@
 import type { ExternalTabIcon, ReaderTabIcon, ReaderTabItem, ShellSplit, SplitSlot } from '@shared/readerTabs'
 import type { AttachmentRevealTarget } from '@shared/types'
+import { opensInReader } from '@shared/lib/attachmentKinds'
 import { EXTERNAL_TAB_ICON, TABS_CHANGED_EVENT } from '@shared/readerTabs'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
-import { ArrowLeftRight, Columns2, File, X } from 'lucide-react'
+import { ArrowLeftRight, Columns2, File, Paperclip, X } from 'lucide-react'
 // 阅读窗壳：标签条 + 分屏（选择器/分隔条拖拽交换）+ 窗控。每个标签是独立 WebContentsView
 // （主进程 tabs 域管理），本壳负责页签渲染、窗内拖拽重排（分屏组条目整体换位）、
 // 拖出/拖入手势与拖入预览（拖拽浮层本体绘制在主进程的置顶叠加层里，可浮出窗口不被裁切）；
@@ -673,6 +674,26 @@ export default function TabsApp() {
     ? tab.id === splitInfo.leftId || tab.id === splitInfo.rightId
     : tab.active))
 
+  /* ---------- 附件选择：当前焦点标签所属论文的附件清单（原生菜单，条目点击经主进程回发） ---------- */
+  const focusedTab = tabs.find(t => t.active) ?? null
+  const attachPaperId = focusedTab?.paperId
+  /** LaTeX 工作区标签与外部页签无「所属论文附件」语义，按钮置灰禁用 */
+  const attachDisabled = !attachPaperId || focusedTab?.latexWorkspace != null
+  const attachButtonRef = useRef<HTMLButtonElement>(null)
+  /** 按主窗附件点击同一分流打开：可进阅读窗的类型开/聚焦阅读标签，其余交系统默认程序 */
+  const openAttachmentEntry = (paperId: string, fileName: string) => {
+    const request = opensInReader(fileName)
+      ? window.api.openReader(paperId, fileName)
+      : window.api.openAttachment(paperId, fileName)
+    request.catch(e => toast.error(String((e as Error)?.message ?? e)))
+  }
+  useIpcEvents(() => [
+    // 原生菜单条目点击由主进程回发：壳层 DOM 只占标签条条带，自绘弹层伸进内容区必被 view 遮挡
+    window.api.on('tab-attachment-open', (e) => {
+      openAttachmentEntry(e.payload.paperId, e.payload.fileName)
+    }),
+  ])
+
   return (
     <div
       ref={barRef}
@@ -844,6 +865,33 @@ export default function TabsApp() {
             </Button>
           )
         : null}
+
+      {/* 附件选择器：当前焦点标签所属论文的附件清单（LaTeX 工作区/外部页签置灰；列表走原生菜单） */}
+      <Button
+        variant="ghost"
+        type="button"
+        ref={attachButtonRef}
+        aria-label="附件"
+        aria-haspopup="menu"
+        title={attachDisabled ? '当前标签无所属论文附件' : '附件'}
+        disabled={attachDisabled}
+        className={
+          `flex w-[2.625rem] h-full rounded-none flex-none cursor-pointer items-center justify-center border-0 bg-transparent p-0 transition-colors ${
+            attachDisabled
+              ? 'text-faint disabled:pointer-events-auto disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-faint'
+              : 'text-muted hover:bg-hover hover:text-text'}`
+        }
+        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+        onClick={() => {
+          const rect = attachButtonRef.current?.getBoundingClientRect()
+          window.api.emit('tab-attachments-picker', {
+            x: Math.round(rect?.left ?? 0),
+            y: Math.round((rect?.bottom ?? 0) + 2),
+          })
+        }}
+      >
+        <Paperclip size={15} />
+      </Button>
 
       {/* 分屏按钮：根容器独立项、与窗控三键同构（通栏高度内部居中；选择器走原生菜单） */}
       <Button

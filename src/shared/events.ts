@@ -108,6 +108,8 @@ export interface ShellEventPayload {
   'reader-page-jump': { page: number }
   'ghost-preview': { img: string | null }
   'ghost-pill': { titles: string[], w: number, x: number, y: number } | null
+  'tab-attachments-picker': { x: number, y: number }
+  'tab-attachment-open': { paperId: string, fileName: string }
 
   // ---- 独立聊天窗 ----
   'agent-chat-dock-request': { docKey: string }

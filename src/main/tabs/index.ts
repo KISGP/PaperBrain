@@ -1,7 +1,7 @@
 import type { AttachmentRevealTarget } from '@shared/types'
 import type { BrowserWindow, WebContents } from 'electron'
 import type { EditorTabOptions } from '../infra/editorTabs'
-import type { ReaderTab, ShellSplit, SplitSlot } from './registry'
+import type { PaperReaderTab, ReaderTab, ShellSplit, SplitSlot } from './registry'
 import { join } from 'node:path'
 import { paperDocKey } from '@shared/docKey'
 // 浏览器式阅读窗：窗壳（tabs.html 标签条）+ 每文档标签一个 WebContentsView
@@ -34,8 +34,23 @@ import {
 import { attachView, focusTab, getOrCreateShell, layoutShell, loadEntry, pushSplit, retireShell, setFocusedSlot } from './shell'
 
 export { dragEnd, dragMove, dragStart, moveTabsToNewWindow } from './drag'
-export { pushTabsFor, reorderTabs, shells, TABBAR_H } from './registry'
+export { pushTabsFor, reorderTabs, sendToShell, shells, TABBAR_H } from './registry'
 export { focusTab, setFocusedSlot } from './shell'
+
+/**
+ * @description 取壳的焦点标签，仅限论文且非 LaTeX 工作区标签。
+ * @param shellId 壳 webContents id。
+ * @returns 命中的论文标签；无焦点、外部页签或 LaTeX 工作区标签时 undefined。
+ */
+export function focusedPaperTab(shellId: number): PaperReaderTab | undefined {
+  const tabId = activeTab.get(shellId)
+  const tab = tabId != null
+    ? tabs.get(tabId)
+    : undefined
+  return tab?.kind === 'paper' && tab.latexWorkspace === undefined
+    ? tab
+    : undefined
+}
 
 /**
  * @description 应用退出前调用：放行窗壳 close。

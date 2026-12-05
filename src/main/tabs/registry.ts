@@ -135,6 +135,13 @@ export function pushTabs(shellId: number): void {
         : { kind: 'external', id: t.iconId },
       active: focusedId === t.id,
       loading: t.kind === 'external' && t.loading,
+      // 壳层按焦点标签定位所属论文（附件弹层等）；LaTeX 工作区标记随行下发供壳排除
+      paperId: t.kind === 'paper'
+        ? t.paperId
+        : undefined,
+      latexWorkspace: t.kind === 'paper'
+        ? t.latexWorkspace
+        : undefined,
     }))
   sendToShell(shellId, TABS_CHANGED_EVENT, {
     tabs: list,

@@ -34,6 +34,10 @@ export interface ReaderTabItem {
   active: boolean
   /** 是否正在初始化外部文档视图。 */
   loading: boolean
+  /** 所属论文 id；外部页签无所属论文时缺省。 */
+  paperId?: string
+  /** LaTeX 工作区根目录；存在即 LaTeX 工作区标签。 */
+  latexWorkspace?: string
 }
 
 /**
