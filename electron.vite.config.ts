@@ -10,23 +10,6 @@ import { DEFAULT_THEME_SCHEME, schemeCssVars } from './src/shared/lib/themeSchem
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
-function disableStreamdownMermaidPlugin(): Plugin {
-  return {
-    name: 'disable-streamdown-mermaid',
-    enforce: 'pre',
-    resolveId(source, importer) {
-      if (
-        importer?.replaceAll('\\', '/').includes('/node_modules/streamdown/dist/')
-        && source.startsWith('./mermaid-')
-        && source.endsWith('.js')
-      ) {
-        return r('./src/renderer/lib/streamdownMermaidDisabled.ts')
-      }
-      return null
-    },
-  }
-}
-
 // 预置字体清单（目录即真相）：扫描 public/fonts 生成 manifest.json。
 // 命名 <Family>[-_]<Weight>.<ext>，同前缀聚合家族；显示名 = 前缀 -/_ 转空格。
 const WEIGHT_MAP: Record<string, string> = {
@@ -190,13 +173,11 @@ export default defineConfig({
       themeDefaultPlugin(),
       tailwindcss(),
       fontManifestPlugin(),
-      disableStreamdownMermaidPlugin(),
     ],
     resolve: {
       alias: {
         '@': r('./src/renderer'),
         '@shared': r('./src/shared'),
-        '@excalidraw/mermaid-to-excalidraw': r('./src/renderer/lib/mermaidDisabled.ts'),
       },
     },
     build: {

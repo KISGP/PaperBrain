@@ -5,11 +5,12 @@ import type {
 } from '@tiptap/core'
 import type { Level } from '@tiptap/extension-heading'
 import type { TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
-import type { Editor } from '@tiptap/react'
+import type { Editor, ReactNodeViewProps } from '@tiptap/react'
 import type { ElementType, Ref } from 'react'
 import type { MdShortcutDiff } from '@/lib/mdShortcuts'
 import { mathPlugin } from '@benrbray/prosemirror-math'
 import { Extension, InputRule, mergeAttributes, Node } from '@tiptap/core'
+import { CodeBlock } from '@tiptap/extension-code-block'
 import {
   Details,
   DetailsContent,
@@ -42,6 +43,9 @@ import {
 import {
 
   EditorContent,
+  NodeViewContent,
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
   useEditor,
   useEditorState,
 } from '@tiptap/react'
@@ -63,12 +67,17 @@ import {
   List,
   ListOrdered,
   ListTree,
+  Maximize2,
+  MoveHorizontal,
   PaintBucket,
+  Pencil,
   Pin,
   PinOff,
   Plus,
   Replace,
   ReplaceAll,
+  RotateCcw,
+  Scan,
   Search,
   Sigma,
   SquareSigma,
@@ -78,6 +87,7 @@ import {
   Table as TableIcon,
   TextQuote,
   Unlink,
+  Workflow,
   X,
 } from 'lucide-react'
 // Typora 式 Markdown 所见即所得输入（TipTap v3 + @tiptap/markdown）。
@@ -95,15 +105,23 @@ import {
 // 颜色/sub/sup/details 经 HTML 持久化（md 文件存 <span style>/<sub>/<sup>/<details>，官方序列化器
 // 对无 renderMarkdown 规则的节点丢输出，由 Doc 变体补规则）；公式与表格/高亮落盘为原生 md 语法
 // （$…$/$$…$$/GFM 表格/==…==）；裸 URL 不自动识别为链接（marked 无 linkify），编辑中的 URL 仍由
-// Link autolink 转换。
+// Link autolink 转换；mermaid 围栏渲染为交互图（默认按容器宽度适应，滚轮缩放/拖拽平移/最大化
+// 查看看全图概览），源码经图右上悬浮钮或空块点击进入，编辑态经输入光标移出本块、editor blur
+// 或 Esc 退出。
 import {
+  useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
+import { Button } from '@/components/ui/Button'
+import ModalShell from '@/components/ui/ModalShell'
 import { cn } from '@/lib/cn'
+import { pushEscHandler } from '@/lib/escStack'
 import { isImeComposing } from '@/lib/imeGuard'
 import { logger } from '@/lib/logger'
 import {
@@ -116,7 +134,10 @@ import {
   readMdToolbarPinned,
   writeMdToolbarPinned,
 } from '@/lib/mdToolbarPref'
+import { renderMermaidSvg } from '@/lib/mermaid'
+import { useResolvedTheme } from '@/lib/theme'
 import { MENU_SEPARATOR_CLS } from '@/styles/menu'
+import { OVERLAY_Z } from '@/styles/overlayZ'
 import '@benrbray/prosemirror-math/dist/prosemirror-math.css'
 import 'katex/dist/katex.min.css'
 
@@ -459,7 +480,389 @@ function ColorPanel({
   )
 }
 
-/** 插入子面板：表格/折叠块/行内公式/块级公式（同构按钮，仅载荷不同）。 */
+/* ===== Mermaid 代码块：渲染替换式 NodeView ===== */
+
+/**
+ * @description Mermaid 舞台句柄：宿主按钮驱动的视图动作。
+ */
+interface MermaidStageHandle {
+  /** 重置视图：100% 缩放、顶对齐，窄图水平居中 */
+  reset: () => void
+  /** 适应视图：按 fitMode 缩放并居中，并恢复随容器尺寸变化自动适应 */
+  fit: () => void
+}
+
+interface MermaidStageProps {
+  /** 渲染好的 mermaid svg 字符串 */
+  svg: string
+  /** width=按容器宽度缩放（窄图不放大），舞台高度取缩放后图高；contain=整图缩放进容器并居中，舞台尺寸由外部给定 */
+  fitMode: 'width' | 'contain'
+  /** 容器类名（外框/尺寸） */
+  className?: string
+  /** 句柄 ref（reset/fit 按钮） */
+  ref?: Ref<MermaidStageHandle>
+}
+
+/** 缩放倍率钳制范围。 */
+const MERMAID_SCALE_MIN = 0.1
+const MERMAID_SCALE_MAX = 8
+
+/**
+ * @description 读取 mermaid 输出 svg 的原始像素尺寸。
+ * @param svg mermaid render 返回的 svg 字符串。
+ * @returns 原始宽高；根 svg 标签既无像素 width/height 也无可用 viewBox 时返回 null。
+ */
+function mermaidSvgSize(svg: string): { w: number, h: number } | null {
+  const openTag = /<svg\b[^>]*>/.exec(svg)?.[0]
+  if (!openTag)
+    return null
+  const attrs = new Map<string, string>()
+  for (const [, name, value] of openTag.matchAll(/\s([\w:-]+)="([^"]*)"/g))
+    attrs.set(name, value)
+  const w = Number(attrs.get('width'))
+  const h = Number(attrs.get('height'))
+  if (w > 0 && h > 0)
+    return { w, h }
+  const viewBox = (attrs.get('viewBox') ?? '').split(/[\s,]+/).map(Number)
+  return viewBox.length === 4 && viewBox[2] > 0 && viewBox[3] > 0
+    ? { w: viewBox[2], h: viewBox[3] }
+    : null
+}
+
+/**
+ * @description mermaid 图交互舞台：滚轮以光标为中心缩放（悬停即缩放，拦截文档滚动与浏览器页缩放），
+ * 按住拖拽平移；挂载与容器尺寸变化时按 fitMode 适应并居中（小图不放大）。
+ * @remarks 变换模型为视口：图层绝对定位于容器左上角，translate+scale 即容器坐标（origin 0 0），缩放锚点算式与之配套；
+ * width 模式舞台高度取缩放后图高（transform 不参与布局，不设则容器按原图高撑开），限高由外部 max-height 给定；
+ * 用户手动缩放/平移后不再随容器尺寸变化自动适应；React 合成 onWheel 是被动监听，缩放走原生非被动监听以拦住默认行为；
+ * 首帧适应在绘制前同步完成，隐藏中挂载（宽度为 0）的舞台经 ResizeObserver 在可见后补做。
+ */
+function MermaidStage({ svg, fitMode, className, ref }: MermaidStageProps) {
+  const boxRef = useRef<HTMLDivElement | null>(null)
+  const size = useMemo(() => mermaidSvgSize(svg), [svg])
+  const [view, setView] = useState({ scale: 1, x: 0, y: 0 })
+  const [dragging, setDragging] = useState(false)
+  const dragRef = useRef<{ px: number, py: number } | null>(null)
+  // 用户手动缩放/平移过：此后容器尺寸变化不再自动重新适应（fit 按钮清除标记）
+  const adjustedRef = useRef(false)
+  const applyFit = useCallback(() => {
+    const box = boxRef.current
+    const cw = box?.clientWidth ?? 0
+    const ch = box?.clientHeight ?? 0
+    // 宽度为 0（隐藏中或未挂入文档）时不适应当前尺寸，避免缩放到 0；交由 ResizeObserver 在可见后补做
+    if (!size || cw <= 0 || (fitMode === 'contain' && ch <= 0))
+      return
+    // width 模式的舞台高度由缩放结果决定，容器高度不参与计算
+    const scale = Math.min(1, cw / size.w, fitMode === 'contain'
+      ? ch / size.h
+      : Number.POSITIVE_INFINITY)
+    adjustedRef.current = false
+    setView((v) => {
+      const next = {
+        scale,
+        x: (cw - size.w * scale) / 2,
+        y: fitMode === 'contain'
+          ? (ch - size.h * scale) / 2
+          : 0,
+      }
+      return v.scale === next.scale && v.x === next.x && v.y === next.y
+        ? v
+        : next
+    })
+  }, [fitMode, size])
+  useImperativeHandle(ref, () => ({
+    reset: () => {
+      const cw = boxRef.current?.clientWidth ?? 0
+      const ch = boxRef.current?.clientHeight ?? 0
+      adjustedRef.current = true
+      setView(size
+        ? {
+            scale: 1,
+            x: Math.max(0, (cw - size.w) / 2),
+            y: fitMode === 'contain'
+              ? Math.max(0, (ch - size.h) / 2)
+              : 0,
+          }
+        : { scale: 1, x: 0, y: 0 })
+    },
+    fit: applyFit,
+  }), [applyFit, fitMode, size])
+  // 首帧在绘制前同步适应，不闪现原始尺寸；此后仅当用户未手动调整时随容器尺寸变化重新适应
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    if (!box)
+      return
+    applyFit()
+    const observer = new ResizeObserver(() => {
+      if (!adjustedRef.current)
+        applyFit()
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [applyFit])
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box)
+      return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      adjustedRef.current = true
+      const rect = box.getBoundingClientRect()
+      const cx = e.clientX - rect.left
+      const cy = e.clientY - rect.top
+      setView((v) => {
+        const scale = Math.min(MERMAID_SCALE_MAX, Math.max(MERMAID_SCALE_MIN, v.scale * Math.exp(-e.deltaY * 0.0015)))
+        const k = scale / v.scale
+        return { scale, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }
+      })
+    }
+    box.addEventListener('wheel', onWheel, { passive: false })
+    return () => box.removeEventListener('wheel', onWheel)
+  }, [])
+  return (
+    <div
+      ref={boxRef}
+      className={cn(
+        'relative select-none overflow-hidden',
+        dragging ? 'cursor-grabbing' : 'cursor-grab',
+        className,
+      )}
+      style={
+        fitMode === 'width' && size
+          ? { height: size.h * view.scale }
+          : undefined
+      }
+      onPointerDown={(e) => {
+        if ((e.target as HTMLElement).closest('button'))
+          return
+        dragRef.current = { px: e.clientX, py: e.clientY }
+        setDragging(true)
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        const drag = dragRef.current
+        if (!drag)
+          return
+        adjustedRef.current = true
+        setView(v => ({ ...v, x: v.x + e.clientX - drag.px, y: v.y + e.clientY - drag.py }))
+        dragRef.current = { px: e.clientX, py: e.clientY }
+      }}
+      onPointerUp={(e) => {
+        dragRef.current = null
+        setDragging(false)
+        e.currentTarget.releasePointerCapture(e.pointerId)
+      }}
+      onPointerCancel={() => {
+        dragRef.current = null
+        setDragging(false)
+      }}
+    >
+      <div
+        className="absolute left-0 top-0 origin-top-left [&_svg]:block"
+        style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+        // mermaid 输出经内置 DOMPurify 清洗（securityLevel strict），仅来自本文档源码。
+        // eslint-disable-next-line react/dom-no-dangerously-set-innerhtml
+        dangerouslySetInnerHTML={{ __html: svg }}
+      />
+    </div>
+  )
+}
+
+/** 渲染图悬浮工具条按钮（pointerdown 截停，避免触发舞台拖拽）。 */
+function MermaidStageButton({ icon: Icon, title, onRun }: { icon: ElementType, title: string, onRun: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      title={title}
+      aria-label={title}
+      onPointerDown={(e) => {
+        e.stopPropagation()
+        e.preventDefault()
+      }}
+      onClick={onRun}
+    >
+      <Icon size={14} />
+    </Button>
+  )
+}
+
+/**
+ * @description mermaid 代码块视图：非 mermaid 语言保持默认代码形态；mermaid 默认渲染交互舞台
+ * （滚轮缩放、拖拽平移），右上悬浮钮编辑源码/重置视图/适应宽度/最大化查看；点击图不切源码，
+ * 空块占位盒点击进源码，输入光标移出本块、编辑器失焦或 Escape 回到渲染；空块与渲染失败保持源码编辑态（失败附错误条）。
+ * @remarks contentDOM 所在的 pre 始终挂载于同一位置，渲染态仅以 display:none 隐藏，保证 PM 文档引用稳定；
+ * 行内舞台限高，超出部分拖拽查看，全图概览走最大化查看（portal 到 body 的模态，escape contain 祖先）；
+ * 舞台随编辑态卸载，回到渲染时视图复位为默认适应。
+ */
+function MermaidCodeBlockView({
+  node,
+  editor,
+  getPos,
+}: ReactNodeViewProps) {
+  const source = node.textContent
+  const isMermaid = node.attrs.language === 'mermaid'
+  const dark = useResolvedTheme() === 'dark'
+  // 空块直接进编辑态（插入按钮的空图块即落此态）
+  const [editing, setEditing] = useState(() => isMermaid && source.trim() === '')
+  const [svg, setSvg] = useState('')
+  const [error, setError] = useState('')
+  const [maximized, setMaximized] = useState(false)
+  const stageRef = useRef<MermaidStageHandle>(null)
+  const modalStageRef = useRef<MermaidStageHandle>(null)
+  useEffect(() => {
+    // 空源码不渲染（占位盒不消费 svg）；错误条在编辑期间保持，直到下次渲染成功才清
+    if (!isMermaid || editing || source.trim() === '')
+      return
+    let stale = false
+    renderMermaidSvg(source, dark)
+      .then((out) => {
+        if (!stale) {
+          setSvg(out)
+          setError('')
+        }
+      })
+      .catch((e) => {
+        if (stale)
+          return
+        setError(e instanceof Error
+          ? e.message
+          : String(e))
+        setEditing(true)
+      })
+    return () => {
+      stale = true
+    }
+  }, [isMermaid, editing, source, dark])
+  // 进入编辑态后把光标送入源码（此时源码 pre 已随渲染切换显示）
+  useEffect(() => {
+    if (!editing)
+      return
+    const pos = getPos()
+    if (typeof pos === 'number')
+      editor.chain().focus().setTextSelection(pos + 1).run()
+  }, [editing, editor, getPos])
+  // 编辑态退出：点击编辑器内其他位置=输入光标移出本块（PM 根仍持焦，editor blur 不触发），
+  // 点击编辑器外=editor blur；两条路径都监听，Esc 走仲裁栈（一次按键只走栈顶）
+  useEffect(() => {
+    if (!editing)
+      return
+    const exit = () => setEditing(false)
+    const checkSelection = () => {
+      const pos = getPos()
+      if (typeof pos !== 'number')
+        return
+      const { from, to } = editor.state.selection
+      if (from < pos || to > pos + node.nodeSize)
+        exit()
+    }
+    editor.on('blur', exit)
+    editor.on('selectionUpdate', checkSelection)
+    const unlistenEsc = pushEscHandler(exit)
+    return () => {
+      editor.off('blur', exit)
+      editor.off('selectionUpdate', checkSelection)
+      unlistenEsc()
+    }
+  }, [editing, editor, getPos, node])
+
+  const language = String(node.attrs.language ?? '')
+  return (
+    <NodeViewWrapper as="div">
+      {error && (
+        <div className="my-[3px] rounded border border-danger/40 bg-danger/10 px-2 py-1 font-mono text-xs whitespace-pre-wrap text-danger">
+          {error}
+        </div>
+      )}
+      {isMermaid && !editing && (
+        source.trim() === ''
+          ? (
+              <div
+                className="my-[3px] cursor-pointer rounded border border-dashed border-hairline bg-chipbg px-2 py-3 text-center text-xs text-faint"
+                title="点击编辑 Mermaid 源码"
+                onClick={() => setEditing(true)}
+              >
+                空 Mermaid 图——点击输入源码
+              </div>
+            )
+          : (
+              <div className="group/mermaid relative my-[3px]">
+                {svg
+                  ? (
+                      <MermaidStage
+                        ref={stageRef}
+                        svg={svg}
+                        fitMode="width"
+                        className="max-h-[60vh] rounded border border-hairline bg-chipbg"
+                      />
+                    )
+                  : (
+                      <div className="rounded border border-hairline bg-chipbg py-3 text-center text-xs text-faint">渲染中…</div>
+                    )}
+                {svg && (
+                  <div className="absolute end-1 top-1 z-10 flex gap-0.5 rounded border border-hairline bg-panel/90 p-0.5 opacity-0 shadow-pb-float transition-opacity group-focus-within/mermaid:opacity-100 group-hover/mermaid:opacity-100">
+                    <MermaidStageButton icon={Pencil} title="编辑源码" onRun={() => setEditing(true)} />
+                    <MermaidStageButton icon={RotateCcw} title="重置视图" onRun={() => stageRef.current?.reset()} />
+                    <MermaidStageButton icon={MoveHorizontal} title="适应宽度" onRun={() => stageRef.current?.fit()} />
+                    <MermaidStageButton icon={Maximize2} title="最大化查看" onRun={() => setMaximized(true)} />
+                  </div>
+                )}
+              </div>
+            )
+      )}
+      <pre
+        className={cn(!editing && isMermaid && 'hidden')}
+        data-language={language || undefined}
+      >
+        <NodeViewContent<'code'>
+          as="code"
+          className={language
+            ? `language-${language}`
+            : undefined}
+        />
+      </pre>
+      {maximized
+        && svg
+        && createPortal(
+          <ModalShell
+            z={OVERLAY_Z.modal}
+            onDismiss={() => setMaximized(false)}
+            dismissOnBackdrop
+            escClose
+            ariaLabel="Mermaid 图最大化查看"
+            panelClassName="flex h-[85vh] w-[60rem] max-w-[92vw] flex-col overflow-hidden"
+          >
+            <div className="flex items-center gap-1 border-b border-hairline px-2 py-1">
+              <span className="min-w-0 flex-1 truncate text-xs text-faint">Mermaid 图</span>
+              <Button variant="ghost" size="icon-xs" title="重置视图" aria-label="重置视图" onClick={() => modalStageRef.current?.reset()}>
+                <RotateCcw />
+              </Button>
+              <Button variant="ghost" size="icon-xs" title="适应视图" aria-label="适应视图" onClick={() => modalStageRef.current?.fit()}>
+                <Scan />
+              </Button>
+              <Button variant="ghost" size="icon-xs" title="关闭" aria-label="关闭" onClick={() => setMaximized(false)}>
+                <X />
+              </Button>
+            </div>
+            <MermaidStage ref={modalStageRef} svg={svg} fitMode="contain" className="min-h-0 flex-1" />
+          </ModalShell>,
+          document.body,
+        )}
+    </NodeViewWrapper>
+  )
+}
+
+/**
+ * @description codeBlock 接管版：mermaid 语言块走渲染图 NodeView，其余能力（围栏输入规则/键位/markdown 往返）与官方一致。
+ */
+const MermaidCodeBlock = CodeBlock.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(MermaidCodeBlockView)
+  },
+})
+
+/** 插入子面板：表格/折叠块/行内公式/块级公式/Mermaid 图（同构按钮，仅载荷不同）。 */
 function InsertPanel({ editor, close }: { editor: Editor, close: () => void }) {
   const insert = (content: Record<string, unknown>) => {
     editor.chain().focus().insertContent(content).run()
@@ -468,6 +871,18 @@ function InsertPanel({ editor, close }: { editor: Editor, close: () => void }) {
   const insertMath = (type: 'math_inline' | 'math_display') => {
     editor.chain().focus().run()
     insertEmptyMath(editor, type)
+    close()
+  }
+  // 插入空 mermaid 块并把光标送入源码（NodeView 空块默认进编辑态）
+  const insertMermaid = () => {
+    editor.chain().focus().insertContent({
+      type: 'codeBlock',
+      attrs: { language: 'mermaid' },
+    }).run()
+    // insertContent 后选区紧随新块，nodeBefore 即刚插入的 codeBlock
+    const inserted = editor.state.selection.$from.nodeBefore
+    if (inserted?.type.name === 'codeBlock' && inserted.attrs.language === 'mermaid')
+      editor.chain().focus().setTextSelection(editor.state.selection.from - inserted.nodeSize + 1).run()
     close()
   }
   return (
@@ -511,6 +926,11 @@ function InsertPanel({ editor, close }: { editor: Editor, close: () => void }) {
         icon={SquareSigma}
         title="插入块级公式"
         onRun={() => insertMath('math_display')}
+      />
+      <BubbleButton
+        icon={Workflow}
+        title="插入 Mermaid 图"
+        onRun={insertMermaid}
       />
     </div>
   )
@@ -1548,6 +1968,8 @@ function MarkdownInputCore({
       StarterKit.configure({
         heading: { levels: HEADING_LEVELS },
         link: { openOnClick: false, autolink: true },
+        // 代码块由 MermaidCodeBlock 接管（mermaid 语言块渲染图，其余行为一致）
+        codeBlock: false,
         ...mdShortcuts.starterKitDisable,
       }),
       ...markdownExtensions,
@@ -1560,6 +1982,7 @@ function MarkdownInputCore({
       MathInline,
       MathDisplay,
       ProseMirrorMath,
+      MermaidCodeBlock,
       ...(doc
         ? [
             dragHandleExtension,

@@ -2,13 +2,15 @@
 // remark-math 只认 $ / $$，\( \[ 必须在文本进入 Streamdown 前完成转换。
 import { cjk } from '@streamdown/cjk'
 import { createMathPlugin } from '@streamdown/math'
+import { mermaidDiagramPlugin } from '@/lib/mermaid'
 
 /**
- * @description Streamdown 插件表：cjk 中文断行 + math；singleDollarTextMath 开启后单 $ 与预处理产物 $…$ 均可渲染。
+ * @description Streamdown 插件表：cjk 中文断行 + math + mermaid 图表；singleDollarTextMath 开启后单 $ 与预处理产物 $…$ 均可渲染。
  */
 export const streamdownPlugins = {
   cjk,
   math: createMathPlugin({ singleDollarTextMath: true }),
+  mermaid: mermaidDiagramPlugin,
 }
 
 /** i 前紧邻的连续反斜杠个数，用于转义奇偶判定。 */
