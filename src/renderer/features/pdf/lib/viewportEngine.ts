@@ -347,7 +347,7 @@ export class PdfViewportEngine {
       for (const e of this.staged) e.res.bitmap.close()
       this.staged = []
       const bitmaps = this.store.getState().bitmaps
-      for (const key of Object.keys(bitmaps)) bitmaps[key].bitmap?.close()
+      for (const key of Object.keys(bitmaps)) bitmaps[+key].bitmap?.close()
       this.inFlight.clear()
       for (const [, pend] of this.pendingRaster) window.clearTimeout(pend.timer)
       this.pendingRaster.clear()

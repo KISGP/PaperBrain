@@ -1,5 +1,5 @@
+import type { SearchCondition, SearchFilters } from '@shared/search/filters'
 import type { Cmd } from '../../../app/backend'
-import type { SearchCondition, SearchFilters, SearchOperator } from '@shared/search/filters'
 import * as repos from './repos'
 import { runSearch } from './run'
 
@@ -19,12 +19,18 @@ function sanitizeFiltersInput(v: unknown): SearchFilters | null {
       if (!c || typeof c !== 'object')
         continue
       const op = c.op === 'AND' || c.op === 'OR' || c.op === 'ANDNOT'
-        ? (c.op as SearchOperator)
+        ? (c.op)
         : undefined
       rows.push({
-        field: typeof c.field === 'string' ? c.field : 'all',
-        text: typeof c.text === 'string' ? c.text : '',
-        ...(op ? { op } : {}),
+        field: typeof c.field === 'string'
+          ? c.field
+          : 'all',
+        text: typeof c.text === 'string'
+          ? c.text
+          : '',
+        ...(op
+          ? { op }
+          : {}),
       })
     }
     out.conditions = rows
@@ -36,8 +42,10 @@ function sanitizeFiltersInput(v: unknown): SearchFilters | null {
   if (typeof f.dateTo === 'string' && f.dateTo)
     out.dateTo = f.dateTo
   if (typeof f.sort === 'string' && f.sort)
-    out.sort = f.sort as SearchFilters['sort']
-  return Object.keys(out).length ? out : null
+    out.sort = f.sort
+  return Object.keys(out).length
+    ? out
+    : null
 }
 
 /**

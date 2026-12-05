@@ -1,5 +1,5 @@
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import type * as React from 'react'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 // 通用受控下拉选择器：Radix dropdown-menu 自绘浮层。
 // 触发器与输入框同款（h-8 边框、整宽），浮层宽度跟随触发器，选中项右侧打勾；
 // 选项可带前导标记，触发器可整体换成消费方自己的钮（aria 与开合由 Radix 组合接管）。
