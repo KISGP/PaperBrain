@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { getStroke } from 'perfect-freehand'
 // 激光笔指读层，交互与视觉对齐 Excalidraw 官方激光笔：光标 = 手持激光笔 SVG data URL（浏览器级跟随，明/暗两版）；
-// 按住拖动出轨迹、松手整段衰减——轨迹点存 [x, y, 采样时刻]，每帧把「尾距/年龄双衰减」写进压力槽后
+// 按住拖动出轨迹、松手整段衰减——轨迹点存 [x, y, 采样时刻]，每帧裁掉头部衰减到零压力的点，再把「尾距/年龄双衰减」写进压力槽后
 // 经 perfect-freehand getStroke（thinning=1，半径 = size × easing(压力)）生成变宽填充轮廓，
 // 单个 SVG path 每帧重设 d，轨迹全部衰减即停 rAF（静止时零持续开销）。
 // 只接管页面滚动容器：捕获阶段拦截按下/点击/右键（防选择、防链接跳转、防批注菜单），滚轮与滚动条零干预——滚页等原生滚动全部保留，工具栏/侧栏/面板始终可点。
@@ -29,6 +29,10 @@ const STREAMLINE = 0.4
  * @description 基准半径（px）：thinning=1 且 easing=identity 时半径 = size × 压力槽值。
  */
 const LASER_SIZE = 2
+/**
+ * @description 采样最小间距（屏幕像素）：更密的移动点直接丢弃，控制轮廓规模。
+ */
+const MIN_SAMPLE_DIST = 2
 
 /**
  * @description easeOut 四次幂缓出（0→1），衰减映射用。
@@ -85,6 +89,30 @@ function trailAlive(t: LaserTrail, now: number): boolean {
 }
 
 /**
+ * @description 裁掉轨迹头部已衰减到零压力的点，返回其余点的压力槽点列。
+ * @param t 轨迹段；其点列被就地裁剪。
+ * @param now 当前时刻（performance.now()）。
+ * @returns 带压力点列，全部衰减后为空数组。
+ * @remarks 压力沿轨迹单调不减，零压力点恒为前缀。轮廓生成的半径有 0.01px 下限，零压力点留在输入里会沿衰减段画出极细线条。
+ */
+function livePoints(t: LaserTrail, now: number): Array<[number, number, number]> {
+  const { pts } = t
+  const live = pts.map(([x, y, ts], i): [number, number, number] => [
+    x,
+    y,
+    decayPressure(ts, i, pts.length, now),
+  ])
+  let dead = 0
+  while (dead < live.length && live[dead][2] === 0)
+    dead += 1
+  if (dead > 0) {
+    pts.splice(0, dead)
+    live.splice(0, dead)
+  }
+  return live
+}
+
+/**
  * @description 激光笔手写轨迹渲染组件（手绘抖动由 perfect-freehand 轮廓生成）。
  * @param containerRef 页面滚动容器（ReaderPdf 的 pagesRef）；其上挂捕获阶段指针拦截与光标样式。
  */
@@ -118,24 +146,14 @@ export default function LaserPointer({ containerRef }: { containerRef: RefObject
     const pastTrails: LaserTrail[] = []
 
     /**
-     * @description 单帧：对当前段与全部存活松手段各算一次轮廓（衰减值进压力槽），非空者序列化进 path 的 d。
-     * 按住期间恒续帧，否则仅在还有存活段时续帧，全部耗尽停表。
+     * @description 单帧：对当前段与全部存活松手段各算一次轮廓（先裁掉零压力点，衰减值进压力槽），非空者序列化进 path 的 d。
+     *  按住期间恒续帧，否则仅在还有存活段时续帧，全部耗尽停表。
      */
     const draw = () => {
       const now = performance.now()
       const parts: string[] = []
-      if (currentTrail && currentTrail.pts.length) {
-        const total = currentTrail.pts.length
-        const d = getSvgPathFromStroke(
-          getStroke(
-            currentTrail.pts.map(([x, y, ts], i) => [
-              x,
-              y,
-              decayPressure(ts, i, total, now),
-            ]),
-            strokeOptions,
-          ),
-        )
+      if (currentTrail) {
+        const d = getSvgPathFromStroke(getStroke(livePoints(currentTrail, now), strokeOptions))
         if (d)
           parts.push(d)
       }
@@ -145,17 +163,7 @@ export default function LaserPointer({ containerRef }: { containerRef: RefObject
           pastTrails.splice(i, 1)
           continue
         }
-        const total = t.pts.length
-        const d = getSvgPathFromStroke(
-          getStroke(
-            t.pts.map(([x, y, ts], i) => [
-              x,
-              y,
-              decayPressure(ts, i, total, now),
-            ]),
-            strokeOptions,
-          ),
-        )
+        const d = getSvgPathFromStroke(getStroke(livePoints(t, now), strokeOptions))
         if (d)
           parts.push(d)
       }
@@ -209,11 +217,19 @@ export default function LaserPointer({ containerRef }: { containerRef: RefObject
       wake()
     }
 
-    /** 按住移动：平滑采样进当前段（capture 下拖到页面区外仍持续收点） */
+    /** 按住移动：按最小间距节流采样进当前段（capture 下拖到页面区外仍持续收点；点列已全部衰减时不节流） */
     const onPointerMove = (e: PointerEvent) => {
       if (!pressing || !currentTrail)
         return
-      currentTrail.pts.push([
+      const pts = currentTrail.pts
+      const last = pts[pts.length - 1]
+      if (last) {
+        const dx = e.clientX - last[0]
+        const dy = e.clientY - last[1]
+        if (dx * dx + dy * dy < MIN_SAMPLE_DIST * MIN_SAMPLE_DIST)
+          return
+      }
+      pts.push([
         e.clientX,
         e.clientY,
         performance.now(),
