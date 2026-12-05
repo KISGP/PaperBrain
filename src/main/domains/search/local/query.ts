@@ -10,7 +10,7 @@ export const DEFAULT_PAGE_SIZE = 20
 /** 每篇论文最终返回的证据行数。 */
 export const MATCH_LINES_MAX = 6
 /** 参与摘录构造与去重的候选行数（去重后截回 MATCH_LINES_MAX）。 */
-export const EXCERPT_ROWS_MAX = 10
+const EXCERPT_ROWS_MAX = 10
 
 /** 摘录互含判定阈值（归一化后字符数，短摘录不做互含判定）。 */
 const DUP_EXCERPT_MIN = 80

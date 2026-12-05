@@ -52,7 +52,10 @@ interface DownloadsState {
   clearTask: (taskId: string) => void
 }
 
-function pdfTaskId(paperId: string): string {
+/**
+ * @description PDF 下载任务 id（任务表键）。
+ */
+export function pdfTaskId(paperId: string): string {
   return `pdf:${paperId}`
 }
 

@@ -8,8 +8,8 @@
 
 ## 源模块与能力
 
-- 域收拢：arXiv 域知识（ID 规范 / abs·PDF URL / 文件名约定 / 字段·排序语义表 / 查询契约类型 / 分类 taxonomy）单点在 `src/shared/arxiv/`（domain.ts + taxonomy.ts）；renderer 只留 UI 接线，下载发起统一走 `@/store/arxivDownload.ts`（startArxivPdfDownload）。
-- 一个源一个文件（`src/main/domains/search/net/sources/`），实现统一 `SearchSource` 接口；布尔串型源（arXiv / PubMed / Scopus）的条件组装共用 `net/queryTerms.ts`，出站 HTTP（统一 UA / 联系邮箱 / JSON 兜底）共用 `net/http.ts`，PubMed 的 efetch XML 解析独立在 `net/sources/pubmedXml.ts`。源注册表 `findSource` 在 `net/registry.ts`；域门面 `net/index.ts` 是唯一公共入口（类型 + `findSource` + `runSearch` 转出）。加源 = 加文件 + 注册表登记。
+- 域收拢：arXiv 域知识（ID 规范 / abs·PDF URL / 文件名约定 / 字段·排序语义表 / 查询契约类型 / 分类 taxonomy）单点在 `src/shared/arxiv/`（domain.ts + taxonomy.ts）；renderer 只留 UI 接线，下载发起统一走 `@/store/pdfDownload.ts`（startPdfDownload）。
+- 一个源一个文件（`src/main/domains/search/net/sources/`），实现统一 `SearchSource` 接口；布尔串型源（arXiv / PubMed / Scopus）的条件组装共用 `net/queryTerms.ts`，出站 HTTP（统一 UA / 联系邮箱 / JSON 兜底）共用 `net/http.ts`，PubMed 的 efetch XML 解析独立在 `net/sources/pubmedXml.ts`。源注册表 `findSource` 在 `net/registry.ts`；域门面 `net/index.ts` 是唯一公共入口（类型 + `runSearch` 转出）。加源 = 加文件 + 注册表登记。
 - 能力表：高级搜索能力在 `src/shared/search/net/capabilities.ts` 单点声明（每源：字段 / 行间算符 / 分类 / 日期区间与精度 / 排序，分 native / approximate / unsupported 三档），main 查询组装与 renderer 降级提示、纯筛选路由共用。查询组装跳过 unsupported 字段、对 unsupported 排序退回默认排序，不把不支持的维度伪装成精确执行；纯筛选检索由 `sourceConsumesFilters` 判定至少一项筛选被真正消费。
 - 能力维度：基础搜索（必有）、高级搜索（能力表声明）、PDF 下载直链（可选）。下载入口为「入库 + autoDownloadPdf 自动下载」，不设独立下载按钮。
 - 源启用：设置页「检索 → 搜索源」清单每源开关（`settings.searchSources[id].enabled`，缺省视为启用），注册表在 `src/renderer/features/search/net/lib/sources.ts`（id/显示名/图标/徽标/凭据声明单一事实源）；API Key（Elsevier / NCBI / OpenAlex）内嵌各源行 chevron 详情，禁用源在 main `search_papers` 入口拒绝。

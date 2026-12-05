@@ -12,6 +12,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
 import MathText from '@/components/ui/MathText'
+import Select from '@/components/ui/Select'
 import SearchSkeleton from '@/components/widget/SearchSkeleton'
 import { cn } from '@/lib/cn'
 import { isUiMotionReduced } from '@/lib/motion'
@@ -25,7 +26,6 @@ import {
 } from '../lib/sources'
 import { useSearchStore } from '../store/index'
 import AdvancedPanel from './AdvancedPanel'
-import { PopSelect } from './PopSelect'
 import PreviewDrawer from './PreviewDrawer'
 import SearchAbstract from './SearchAbstract'
 
@@ -206,11 +206,11 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
       ? `搜索 ${enabledDefs.map(d => d.label).join('、')} 上的论文…`
       : `在 ${curOpt.label} 搜索论文…`
   const renderSourceSelector = (showLabel: boolean) => (
-    <PopSelect
+    <Select
       ariaLabel="选择检索范围"
       value={effSel}
       options={sourceOptions.map(opt => ({
-        v: opt.id,
+        value: opt.id,
         label: opt.label,
         mark: (
           <span className={SRC_ROW_MARK}>
@@ -221,19 +221,15 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
       onChange={(v) => {
         store.setSel(v as SourceOpt['id'])
       }}
-      popoverClassName="min-w-[10.5rem]"
-      trigger={(open, toggle) => (
+      contentClassName="min-w-[10.5rem]"
+      trigger={(
         <Button
           variant="ghost"
           type="button"
           className={cn(SRC_TRIGGER, showLabel ? 'gap-2 px-2' : 'mr-0.5 w-[2.125rem] rounded-full')}
-          aria-label="选择检索范围"
-          aria-haspopup="listbox"
-          aria-expanded={open ? 'true' : 'false'}
           title={effSel === 'all'
             ? '全部来源'
             : curOpt.label}
-          onClick={toggle}
         >
           <SourceMark opt={curOpt} size={18} />
           {showLabel

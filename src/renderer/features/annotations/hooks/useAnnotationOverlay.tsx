@@ -173,7 +173,7 @@ export default function useAnnotationOverlay(opts: {
     ],
   )
 
-  // 排布稳定后上报溢出页底的深度：宿主登记转交下一页作同栏初始占位，跨页卡与本页首卡不再叠压
+  // 排布稳定后上报溢出页底的深度：并入上游基线透传（无卡中间页不断链），宿主登记转交下一页作同栏初始占位
   useLayoutEffect(() => {
     const spill: AnnotationSpill = { left: 0, right: 0 }
     for (const side of ['left', 'right'] as const) {
@@ -181,8 +181,12 @@ export default function useAnnotationOverlay(opts: {
       const last = lastId
         ? cardLayout.positions.get(lastId)
         : undefined
-      if (last)
-        spill[side] = Math.max(0, last.top + last.height + ANNOTATION_CARD_GAP - H)
+      const own = last
+        ? last.top + last.height + ANNOTATION_CARD_GAP - H
+        : 0
+      // 上游溢入深度超出本页页底的部分（spillIn 以本页顶为原点）继续向下游预留
+      const carried = (spillIn?.[side] ?? 0) - H
+      spill[side] = Math.max(0, own, carried)
     }
     onSpillChange(pageNumber, spill)
   }, [
@@ -190,6 +194,7 @@ export default function useAnnotationOverlay(opts: {
     H,
     onSpillChange,
     pageNumber,
+    spillIn,
   ])
 
   const hitTest = (nx: number, ny: number): string | null => {

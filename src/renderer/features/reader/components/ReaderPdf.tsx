@@ -329,8 +329,15 @@ export default function ReaderPdf() {
   const cardLayouts = useAnnotationCardLayouts(active)
   // 各页 gutter 溢出深度登记：下一页排布消费上一页条目作链式预留，跨页卡与本页首卡不再叠压
   const [gutterSpills, setGutterSpills] = useState<Map<number, AnnotationSpill>>(() => new Map())
-  const onGutterSpillChange = useCallback((page: number, spill: AnnotationSpill) => {
+  const onGutterSpillChange = useCallback((page: number, spill: AnnotationSpill | null) => {
     setGutterSpills((prev) => {
+      if (!spill) {
+        if (!prev.has(page))
+          return prev
+        const next = new Map(prev)
+        next.delete(page)
+        return next
+      }
       const current = prev.get(page)
       if (current && current.left === spill.left && current.right === spill.right)
         return prev

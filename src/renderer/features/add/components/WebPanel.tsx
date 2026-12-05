@@ -44,6 +44,11 @@ export default function WebPanel() {
       return
     st.setWebBusy(true)
     const res = await addPaper(paperPatchOf(st.webForm))
+    if (res.duplicate) {
+      toast('已在库')
+      st.setWebBusy(false)
+      return
+    }
     if (res.error || !res.paper) {
       toast.error(res.error ?? '入库失败')
       st.setWebBusy(false)

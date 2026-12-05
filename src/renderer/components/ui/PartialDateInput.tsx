@@ -4,10 +4,11 @@
 // 月网格；钻取即写回——点年写 YYYY、点月写 YYYY/MM（均不关弹层），点日写完整并关闭，
 // 关闭保留已写值。
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { DayPicker } from 'react-day-picker'
 import { IMaskInput } from 'react-imask'
 import { cn } from '@/lib/cn'
+import { useDismiss } from '@/lib/useDismiss'
 import { FIELD_LG_CLS } from '@/styles/formField'
 
 export interface PartialDateValue {
@@ -168,24 +169,8 @@ export default function PartialDateInput({
   }
 
   /* 点外部 / Esc 关闭弹层 */
-  useEffect(() => {
-    if (!open)
-      return
-    const onDown = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node))
-        setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape')
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  const closePopover = useCallback(() => setOpen(false), [])
+  useDismiss(open, wrapRef, closePopover)
 
   /* 年网格分页：以 1900 为锚的 12 年一页 */
   const pageStart = YEAR_MIN + Math.floor((y - YEAR_MIN) / YEARS_PER_PAGE) * YEARS_PER_PAGE

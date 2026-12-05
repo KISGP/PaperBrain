@@ -22,10 +22,23 @@ import { SLOT_IDLE_DESTROY_MS, SlotPoolBase } from './slotPool'
 
 const engLog = log.scope('extractor')
 
+/**
+ * @description 页框异步回投：槽位可能在取消信号未置位时已被销毁，postMessage 抛错只记日志（迟到回框无补救语义）。
+ */
+function postBoxesSafe(child: UtilityProcess, payload: Msg): void {
+  try {
+    child.postMessage(payload)
+  }
+  catch (e) {
+    engLog.warn('页框回投失败（槽位已销毁）', e)
+  }
+}
+
 const FIGURES_TIMEOUT_MS = 600_000
 const FORMULAS_TIMEOUT_MS = 1_800_000
 const PAGE_LAYOUT_TIMEOUT_MS = 20_000
-const TRANSLATE_DETECT_TIMEOUT_MS = 180_000
+// 页检测类任务（翻译检测/大纲生成）共用的长超时
+const DETECT_TASK_TIMEOUT_MS = 180_000
 
 /**
  * @description 按任务种类登记回值形态、派发超时与所需模型。
@@ -38,12 +51,12 @@ const KIND_INFO = {
   },
   translateDetect: {
     isDetect: true,
-    timeoutMs: TRANSLATE_DETECT_TIMEOUT_MS,
+    timeoutMs: DETECT_TASK_TIMEOUT_MS,
     models: ['layout'],
   },
   outline: {
     isDetect: true,
-    timeoutMs: TRANSLATE_DETECT_TIMEOUT_MS,
+    timeoutMs: DETECT_TASK_TIMEOUT_MS,
     models: ['layout'],
   },
   formulas: {
@@ -654,7 +667,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
         })
         .then((boxes) => {
           if (!signal.aborted) {
-            child.postMessage({
+            postBoxesSafe(child, {
               type: 'boxes',
               taskId: p.taskId,
               page,
@@ -664,7 +677,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
         })
         .catch((e: unknown) => {
           if (!signal.aborted) {
-            child.postMessage({
+            postBoxesSafe(child, {
               type: 'boxesError',
               taskId: p.taskId,
               page,

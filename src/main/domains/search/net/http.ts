@@ -3,7 +3,7 @@ import { scopedUa } from '@shared/lib/userAgent'
 import { appFetch } from '../../../infra/proxy'
 
 // 出站请求统一 User-Agent（各搜索源共享）
-export const UA = scopedUa('paper search')
+const UA = scopedUa('paper search')
 
 // Crossref / OpenAlex 礼貌池与 NCBI E-utilities 的联系邮箱
 export const CONTACT_EMAIL = 'paperbrain@example.com'

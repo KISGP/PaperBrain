@@ -2124,7 +2124,8 @@ export async function synctexEdit(
   let lineNumber = hit.line
   const staged = stagedSynctexCompiles.has(stagedKey)
     || (settingsRepo.getSettings(core) as Record<string, unknown>).latexSkipImages === true
-  if (staged && fileName === entryFile) {
+  // 比较前双侧经同一规整：synctex 输入与入口记录可能出现 ./ 前缀等形态差
+  if (staged && normalizeSynctexPath(fileName) === normalizeSynctexPath(entryFile)) {
     const insertionLine = await stagedInsertionLine(root, entryFile)
     if (insertionLine !== null && lineNumber >= insertionLine)
       lineNumber -= imageDraftPreambleLines()

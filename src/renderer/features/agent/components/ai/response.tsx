@@ -4,22 +4,28 @@ import type { ComponentProps } from 'react'
 import { memo } from 'react'
 import { Streamdown } from 'streamdown'
 import { cn } from '@/lib/cn'
+import { useResolvedTheme } from '@/lib/theme'
 import { normalizeMathDelimiters, streamdownPlugins } from './streamdownShared'
 
 export type ResponseProps = ComponentProps<typeof Streamdown>
 
 export const Response = memo(
-  ({ className, children, ...props }: ResponseProps) => (
-    <Streamdown
-      className={cn('[&>*:first-child]:mt-0 [&>*:last-child]:mb-0', className)}
-      plugins={streamdownPlugins}
-      {...props}
-    >
-      {typeof children === 'string'
-        ? normalizeMathDelimiters(children)
-        : children}
-    </Streamdown>
-  ),
+  ({ className, children, ...props }: ResponseProps) => {
+    // 深浅翻转即换 key 重挂载：已渲染的 mermaid svg 随主题重绘（memo 比较器只看 children，主题变化走内部订阅）
+    const dark = useResolvedTheme() === 'dark'
+    return (
+      <Streamdown
+        key={dark ? 'dark' : 'light'}
+        className={cn('[&>*:first-child]:mt-0 [&>*:last-child]:mb-0', className)}
+        plugins={streamdownPlugins}
+        {...props}
+      >
+        {typeof children === 'string'
+          ? normalizeMathDelimiters(children)
+          : children}
+      </Streamdown>
+    )
+  },
   (prev, next) => prev.children === next.children,
 )
 Response.displayName = 'Response'

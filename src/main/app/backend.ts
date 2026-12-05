@@ -13,6 +13,7 @@ import {
   normalizeOnnxGpuDeviceId,
   normalizeOnnxInferenceDevice,
 } from '@shared/lib/inferenceDevice'
+import { clampRange, DETECT_CONCURRENCY, EXTRACT_CONCURRENCY } from '@shared/lib/settingsMeta'
 // 后端装配：打开 SQLite、构建各域服务实例并组装 Deps——IPC 命令层的统一依赖面。
 import log from 'electron-log/main'
 import { AgentService } from '../domains/agent'
@@ -317,15 +318,8 @@ function prepareBackend(
   const gpuDeviceId = normalizeOnnxGpuDeviceId(settings.onnxGpuDeviceId)
   extractor.setInferenceDevice(inferenceDevice, gpuDeviceId)
   detectPool.setInferenceDevice(inferenceDevice, gpuDeviceId)
-  const concurrency = Number(settings.extractConcurrency)
-  extractor.setConcurrency(Number.isFinite(concurrency)
-    ? concurrency
-    : 1)
-  // 版面检测池并发初值（设置页 1–4，默认 2）
-  const detectConcurrency = Number(settings.detectConcurrency)
-  detectPool.setConcurrency(Number.isFinite(detectConcurrency)
-    ? detectConcurrency
-    : 2)
+  extractor.setConcurrency(clampRange(settings.extractConcurrency, EXTRACT_CONCURRENCY))
+  detectPool.setConcurrency(clampRange(settings.detectConcurrency, DETECT_CONCURRENCY))
   const figDeps: figures.FigureDeps = {
     core,
     extractor,

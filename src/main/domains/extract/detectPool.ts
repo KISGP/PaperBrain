@@ -4,6 +4,7 @@ import type { UtilityProcess } from 'electron'
 import type { DbHandle } from '../../infra/db/client'
 import type { PoolSlot } from './slotPool'
 import { LAYOUT_MODEL } from '@shared/lib/layoutModel'
+import { clampRange, DETECT_CONCURRENCY } from '@shared/lib/settingsMeta'
 // 版面检测池：页级请求的内存调度器——同页 in-flight 合并 + 优先级队列（业务任务优先级
 // 传导，交互任务不排在批量自动检测后面）+ 失败重试 1 次 + 独立 UtilityProcess 槽位池
 // （懒 fork、全部空闲 10 分钟 kill）。检测结果按附件写入页面缓存（无附件关联的请求只
@@ -23,10 +24,6 @@ const PAGE_TIMEOUT_MS = 60_000
  * @description 单页失败重试上限：达到后整个请求判失败。
  */
 const PAGE_MAX_ATTEMPTS = 2
-/**
- * @description 并发上限（设置页 1–4）。
- */
-const MAX_CONCURRENCY = 4
 
 /**
  * @description 合并页请求中可独立取消的等待者。
@@ -81,8 +78,7 @@ export class DetectPool extends SlotPoolBase<PageRequest> {
   constructor(deps: DetectPoolDeps) {
     super()
     this.localHandle = deps.localHandle
-    // 检测池默认并发 2（设置页调 1–4 后经 setConcurrency 覆盖）
-    this.maxConcurrency = 2
+    this.maxConcurrency = DETECT_CONCURRENCY.def
   }
 
   /**
@@ -189,10 +185,10 @@ export class DetectPool extends SlotPoolBase<PageRequest> {
   }
 
   /**
-   * @description 并发上限（1–4）：调大后立即派发，调小时在跑请求不动，超限空闲槽随后被裁。
+   * @description 并发上限（按设置区间钳制）：调大后立即派发，调小时在跑请求不动，超限空闲槽随后被裁。
    */
   setConcurrency(n: number): void {
-    this.shrinkTo(Math.min(MAX_CONCURRENCY, Math.max(1, Math.round(n) || 1)))
+    this.shrinkTo(clampRange(n, DETECT_CONCURRENCY))
     this.dispatch()
   }
 

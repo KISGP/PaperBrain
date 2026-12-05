@@ -21,10 +21,11 @@ import { Check, ChevronDown, Plus, Search, X } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import PartialDateInput from '@/components/ui/PartialDateInput'
+import Select from '@/components/ui/Select'
 import { cn } from '@/lib/cn'
-import { useDismiss } from '../hooks/useDismiss'
+import { useDismiss } from '@/lib/useDismiss'
+import { menuItemCls } from '@/styles/menu'
 import { SOURCE_LABEL } from '../lib/sources'
-import { OPTION_CLS, PANEL_BTN, POPOVER_CLS, PopSelect } from './PopSelect'
 
 const COND_INPUT
   = 'h-8 min-w-0 flex-1 rounded-md border border-panel-border bg-panel px-2 text-base text-text outline-none placeholder:text-faint focus:border-accent'
@@ -32,6 +33,14 @@ const DEL_BTN
   = 'flex h-8 w-8 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-text'
 const ADD_BTN
   = 'flex h-8 cursor-pointer items-center gap-1 rounded-md border border-dashed border-panel-border bg-transparent px-2 text-base text-muted hover:border-accent-line hover:text-text'
+const PANEL_BTN
+  = 'flex h-8 cursor-pointer items-center gap-1 rounded-md border border-panel-border bg-panel px-2 text-base text-text hover:border-accent-line'
+const CATEGORY_POPOVER_CLS
+  = 'absolute left-0 top-full z-40 mt-1 rounded-lg border border-panel-border bg-panel p-1 shadow-pb-float'
+const CATEGORY_OPTION_CLS = menuItemCls(false)
+const OP_SELECT_OPTIONS = OP_OPTIONS.map(o => ({ value: o.v, label: o.label }))
+const FIELD_SELECT_OPTIONS = FIELD_OPTIONS.map(o => ({ value: o.v, label: o.label }))
+const SORT_SELECT_OPTIONS = SORT_OPTIONS.map(o => ({ value: o.v, label: o.label }))
 
 /**
  * @description 能力项的人话说明：优先用近似/不支持的具体行为，缺省按执行方式兜底。
@@ -148,7 +157,7 @@ function CategoryPicker({
       </Button>
       {open
         ? (
-            <div className={`${POPOVER_CLS} w-[20rem] p-2`} role="listbox" aria-label="分类过滤">
+            <div className={`${CATEGORY_POPOVER_CLS} w-[20rem] p-2`} role="listbox" aria-label="分类过滤">
               <input
                 className="mb-1.5 h-7 w-full rounded-md border border-panel-border bg-panel px-2 text-base text-text outline-none placeholder:text-faint focus:border-accent"
                 value={q}
@@ -178,7 +187,7 @@ function CategoryPicker({
                             type="button"
                             role="option"
                             aria-selected={on}
-                            className={cn(OPTION_CLS, 'py-[0.25rem]', on && 'text-primary')}
+                            className={cn(CATEGORY_OPTION_CLS, 'py-[0.25rem]', on && 'text-primary')}
                             onClick={() =>
                               onChange(on
                                 ? selected.filter(s => s !== c.code)
@@ -318,20 +327,20 @@ export default function AdvancedPanel({
             {i > 0
               ? (
                   <div className="w-[5.375rem] flex-none">
-                    <PopSelect
+                    <Select
                       ariaLabel="连接词"
                       value={c.op ?? 'AND'}
-                      options={OP_OPTIONS}
+                      options={OP_SELECT_OPTIONS}
                       onChange={v => patchCond(i, { op: v as SearchOperator })}
                     />
                   </div>
                 )
               : null}
             <div className="w-[7rem] flex-none">
-              <PopSelect
+              <Select
                 ariaLabel="字段限定"
                 value={c.field}
-                options={FIELD_OPTIONS}
+                options={FIELD_SELECT_OPTIONS}
                 onChange={v => patchCond(i, { field: v as SearchField })}
               />
             </div>
@@ -368,10 +377,10 @@ export default function AdvancedPanel({
           <Plus size={13} />
           添加条件
         </Button>
-        <PopSelect
+        <Select
           ariaLabel="排序"
           value={filters.sort ?? 'relevance'}
-          options={SORT_OPTIONS}
+          options={SORT_SELECT_OPTIONS}
           onChange={v => onChange({
             ...filters,
             sort: v === 'relevance'

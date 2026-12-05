@@ -295,6 +295,8 @@ export class PdfViewportEngine {
   private pendingRaster = new Map<number, { timer: number, scale: number }>()
   /** 在途栅格请求：page → 请求所用 scale（settle 后据此取消过期请求，避免 worker 空转） */
   private inFlight = new Map<number, number>()
+  /** 光栅代际令牌：文档重接线时自增，过期请求的结果按代际丢弃 */
+  private docEpoch = 0
   /** 页面表面注册表：transform 与位图上屏的唯一写手 */
   private surfaces = new Map<number, PageSurfaceEls>()
   private openingPages: number[] = []
@@ -340,8 +342,16 @@ export class PdfViewportEngine {
       return
     }
     if (documentChanged) {
+      // 旧文档的光栅资产整体作废：位图关闭、在途与已排请求清空，过期结果由代际令牌拦截
+      this.docEpoch += 1
       for (const e of this.staged) e.res.bitmap.close()
       this.staged = []
+      const bitmaps = this.store.getState().bitmaps
+      for (const key of Object.keys(bitmaps)) bitmaps[key].bitmap?.close()
+      this.inFlight.clear()
+      for (const [, pend] of this.pendingRaster) window.clearTimeout(pend.timer)
+      this.pendingRaster.clear()
+      this.store.setState({ bitmaps: {} })
     }
     const s = this.store.getState()
     if (initialView) {
@@ -1142,10 +1152,15 @@ export class PdfViewportEngine {
     if (!client)
       return
     const scale = s.scale
+    const epoch = this.docEpoch
     this.inFlight.set(page, scale)
     client
       .render(page, scale, this.dpr(), `page:${page}`)
       .then((res) => {
+        if (epoch !== this.docEpoch) {
+          res?.bitmap.close()
+          return
+        }
         if (this.inFlight.get(page) === scale)
           this.inFlight.delete(page)
         if (!res)
@@ -1191,6 +1206,8 @@ export class PdfViewportEngine {
         this.applySurfaceTransforms()
       })
       .catch((err: unknown) => {
+        if (epoch !== this.docEpoch)
+          return
         if (this.inFlight.get(page) === scale)
           this.inFlight.delete(page)
         const prev = this.store.getState().bitmaps[page]

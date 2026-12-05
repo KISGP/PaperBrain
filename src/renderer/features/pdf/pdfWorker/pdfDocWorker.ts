@@ -38,6 +38,8 @@ function measurePage(page: number): Promise<PageInfo> {
     docRef.pageInfos[page - 1] = info
     return info
   })
+  // 失败页移出共享表：后续请求重建测量，不永久命中被拒 Promise（占位尺寸只作降级）
+  measurement.catch(() => measuredPages.delete(page))
   measuredPages.set(page, measurement)
   return measurement
 }

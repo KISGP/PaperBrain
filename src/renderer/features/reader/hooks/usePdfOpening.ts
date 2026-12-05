@@ -82,7 +82,7 @@ export function usePdfOpening({
     const pendingGutters = container.querySelectorAll<HTMLElement>('[data-annotation-cards-pending="true"]')
     if (Array.from(pendingGutters).some((element) => {
       const rect = element.getBoundingClientRect()
-      return rect.right > left && rect.left < right && rect.top < bottom
+      return rect.right > left && rect.left < right && rect.top < bottom && rect.bottom > top
     })) {
       return
     }

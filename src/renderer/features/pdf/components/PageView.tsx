@@ -100,8 +100,8 @@ function PageView({
   annotationCardOrder: AnnotationCardOrder | null
   /** 上一页 gutter 溢入本页页底的深度（跨页链式预留的输入；首页或横向模式为 null） */
   gutterSpillIn: AnnotationSpill | null
-  /** 本页 gutter 溢出深度上报：宿主登记后转交下一页作链式预留 */
-  onGutterSpillChange: (page: number, spill: AnnotationSpill) => void
+  /** 本页 gutter 溢出深度上报：宿主登记后转交下一页作链式预留；卸载清除传 null */
+  onGutterSpillChange: (page: number, spill: AnnotationSpill | null) => void
   annotationCardDragEnabled: boolean
   annotationCardDragging: boolean
   annotationCardDragOwnsPointer: React.RefObject<boolean>
@@ -435,6 +435,8 @@ function PageView({
     onDelete,
   })
   useLayoutEffect(() => onOpeningCardLayout?.(), [onOpeningCardLayout, ov.cardsReady])
+  // 页卸载即清除登记：虚拟化滚出窗口的页不再向下游供陈旧预留
+  useEffect(() => () => onGutterSpillChange(pageNumber, null), [onGutterSpillChange, pageNumber])
   const linkOccurrences = new Map<string, number>()
 
   return (

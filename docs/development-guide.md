@@ -92,10 +92,10 @@ src/
     ├── features/                # add / agent / annotations / graph / groups / latex / papers / pdf / reader / rss / search / settings / tags / translate / wordbook / zotero
     │   │                        #   域内四层 components/ hooks/ store/ lib/；域内不嵌域（papers/inspector 为特例；search 按 net/local 功能分组）；annotations=批注域、pdf=PDF 文档引擎与页面渲染域
     │   │                        #   专有目录保持：agent/ai-elements/（消息流展示组件）、pdf/pdfWorker/（pdfDocWorker 入口 + pdfDocCtx/pdfDocCitation/pdfDocRender/pdfDocQuote/pdfAnchorMatch/pdfDocTypes/pdfDocApi + pdfClient RPC 客户端）
-    │   │                        #   papers/store/{listColumns,downloads,figureJobs,expandAnimation,attachments}；settings/ui.tsx=设置域专属原语（SettingRow/GroupCaption）；reader/components/：ReaderMarkdown（md 笔记）/ ReaderExcalidraw+ExcalidrawEditor（画布，懒加载 chunk）
+    │   │                        #   papers/store/{listColumns,figureJobs,attachments,windowRev}；settings/ui.tsx=设置域专属原语（SettingRow/GroupCaption）；reader/components/：ReaderMarkdown（md 笔记）/ ReaderExcalidraw+ExcalidrawEditor（画布，懒加载 chunk）
     ├── hooks/                   # 跨 feature 共享 hook（useGroupToggle）
-    ├── lib/                     # 跨域共享逻辑与工具（ipc / logger / theme / toast / paper / paperPayload / pdfTheme / fonts / settings / mdShortcuts / mdToolbarPref / agentIcons / tagTree / cn / useSettledWidth / pageGeometry）
-    ├── store/                   # 跨域共享状态（store / arxivDownload）
+    ├── lib/                     # 跨域共享逻辑与工具（ipc / logger / theme / toast / paper / paperPayload / pdfTheme / fonts / settings / mdShortcuts / mdToolbarPref / agentIcons / tagTree / cn / useSettledWidth / pageGeometry / useDismiss / mermaid）
+    ├── store/                   # 跨域共享状态（store / downloads / pdfDownload / projectProgress）
     └── styles/                  # 样式单一事实源：index.css（@theme 令牌）+ formField.ts（FIELD_CLS / FIELD_LG_CLS / INLINE_INPUT_CLS）+ menu.ts（MENU_PANEL_CLS / menuItemCls / MENU_SEPARATOR_CLS）+ overlayZ.ts（浮层 z 阶梯）
 resources/                       # 运行时资产（asar 外随包分发）
 ├── icons/                       #   应用图标

@@ -77,10 +77,12 @@ export default function usePdfDoc() {
         return prev
       const measuredPages = new Set(prev.measuredPages)
       const next = [...prev.pages]
+      // 仅测量成功的页才标记已测：失败页保持缺失，由后台全量补齐完成放行打开门
       for (const page of pages) {
-        measuredPages.add(page)
-        if (measured[page])
+        if (measured[page]) {
+          measuredPages.add(page)
           next[page - 1] = measured[page]
+        }
       }
       return { ...prev, pages: next, measuredPages }
     })

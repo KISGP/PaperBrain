@@ -42,18 +42,24 @@ let renderSeq = 0
  * @returns 已按离线安全默认初始化（strict 安全级、禁 HTML 标签、不渲染错误炸弹图）的 mermaid 适配器。
  */
 export function loadMermaidPlugin(): Promise<DiagramPlugin> {
-  pluginPromise ??= import('@streamdown/mermaid').then(m =>
-    m.createMermaidPlugin({
-      // 保留 mermaid 原生字体外观；主题由每次渲染的 config 按深浅注入。
-      useMermaidDefaults: true,
-      config: {
-        startOnLoad: false,
-        securityLevel: 'strict',
-        suppressErrorRendering: true,
-        ...FIXED_SIZE_DIAGRAMS,
-      },
-    }),
-  )
+  pluginPromise ??= import('@streamdown/mermaid')
+    .then(m =>
+      m.createMermaidPlugin({
+        // 保留 mermaid 原生字体外观；主题由每次渲染的 config 按深浅注入。
+        useMermaidDefaults: true,
+        config: {
+          startOnLoad: false,
+          securityLevel: 'strict',
+          suppressErrorRendering: true,
+          ...FIXED_SIZE_DIAGRAMS,
+        },
+      }),
+    )
+    // 首败即清空缓存：rejected Promise 不作永久占位，下次调用重建加载
+    .catch((error: unknown) => {
+      pluginPromise = null
+      throw error
+    })
   return pluginPromise
 }
 

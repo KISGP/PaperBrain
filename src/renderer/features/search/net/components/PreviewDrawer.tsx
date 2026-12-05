@@ -318,6 +318,10 @@ export default function PreviewDrawer({ item, onClosed }: { item: Item, onClosed
     setBusy(true)
     const res = await addPaper(paperPayloadFromItem(item))
     setBusy(false)
+    if (res.duplicate) {
+      toast('已在库')
+      return
+    }
     if (res.error) {
       toast.error(res.error)
       return

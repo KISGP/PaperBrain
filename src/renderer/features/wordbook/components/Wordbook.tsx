@@ -1,13 +1,14 @@
 import type { WordbookEntry } from '@shared/types'
 import { Plus, Search, Trash2 } from 'lucide-react'
 // 词句收藏页：个人收藏的单词/短语（原文 + 释义），支持搜索、编辑释义、删除、手动新建。
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
 import { Button } from '@/components/ui/Button'
 import { addWordbookEntry } from '@/features/wordbook/lib/addEntry'
 import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { cn } from '@/lib/cn'
+import { useDismiss } from '@/lib/useDismiss'
 import { INLINE_INPUT_CLS } from '@/styles/formField'
 
 // 搜索框沿用行内输入家族（accent 边、panel 底），仅放大内边距适配独立搜索行。
@@ -50,23 +51,12 @@ export default function Wordbook() {
   })
 
   /** 关闭新建浮层并清空草稿 */
-  const closeCreate = () => {
+  const closeCreate = useCallback(() => {
     setCreating(false)
     setNewText('')
     setNewMeaning('')
-  }
-
-  useEffect(() => {
-    if (!creating)
-      return
-    /** 点击浮层与触发按钮之外的区域时收起浮层 */
-    const onPointerDown = (e: MouseEvent) => {
-      if (createRef.current && !createRef.current.contains(e.target as Node))
-        closeCreate()
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    return () => document.removeEventListener('mousedown', onPointerDown)
-  }, [creating])
+  }, [])
+  useDismiss(creating, createRef, closeCreate)
 
   const filtered = useMemo(() => {
     const k = q.trim().toLowerCase()
