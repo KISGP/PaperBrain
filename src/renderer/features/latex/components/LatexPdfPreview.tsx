@@ -1,4 +1,5 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api'
+import type { PdfPreviewSynctexPoint } from './PdfPreviewPage'
 import { FileWarning } from 'lucide-react'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -16,11 +17,13 @@ export default function LatexPdfPreview({
   workspaceRoot,
   entryFile,
   version,
+  onSynctexEdit,
 }: {
   paperId: string
   workspaceRoot: string
   entryFile: string
   version: number
+  onSynctexEdit?: (point: PdfPreviewSynctexPoint) => void
 }) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const previewKey = JSON.stringify([
@@ -30,20 +33,23 @@ export default function LatexPdfPreview({
     version,
   ])
   const [result, setResult] = useState<{
-    key: string
     document: PDFDocumentProxy | null
     error: string
   } | null>(null)
+  // previewVersion 每轮编译归零后从 1 重计，previewKey 会在不同编译间重复出现；以 seenKey
+  // 记录上一渲染见过的 key，key 一变化就在渲染期作废旧结果，避免已销毁的文档被当成当前预览复用
+  const [seenKey, setSeenKey] = useState(previewKey)
+  if (seenKey !== previewKey) {
+    setSeenKey(previewKey)
+    setResult(null)
+  }
   const width = useSettledWidth(viewportRef, 250)
   const canLoad = version >= 1 && !!entryFile
-  const currentResult = result?.key === previewKey
-    ? result
-    : null
   const previewDocument = canLoad
-    ? currentResult?.document ?? null
+    ? result?.document ?? null
     : null
-  const loading = canLoad && currentResult === null
-  const error = currentResult?.error ?? ''
+  const loading = canLoad && result === null
+  const error = result?.error ?? ''
 
   useEffect(() => {
     if (!canLoad)
@@ -61,12 +67,11 @@ export default function LatexPdfPreview({
           void next.destroy()
           return
         }
-        setResult({ key: previewKey, document: next, error: '' })
+        setResult({ document: next, error: '' })
       })
       .catch((e) => {
         if (alive) {
           setResult({
-            key: previewKey,
             document: null,
             error: String((e as Error)?.message ?? e),
           })
@@ -81,9 +86,7 @@ export default function LatexPdfPreview({
     paperId,
     workspaceRoot,
     entryFile,
-    version,
     canLoad,
-    previewKey,
   ])
 
   return (
@@ -113,6 +116,7 @@ export default function LatexPdfPreview({
                     maxScale={2}
                     root={viewportRef.current}
                     className="flex min-h-24 flex-col items-center bg-white shadow-md"
+                    onSynctexEdit={onSynctexEdit}
                   />
                 ))}
               </div>

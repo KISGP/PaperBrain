@@ -4,6 +4,7 @@ import type {
   LatexImportEntry,
   LatexImportResolution,
   LatexImportResult,
+  LatexSynctexEditResult,
   LatexWorkspaceEntry,
 } from '@shared/types'
 import type { Dirent } from 'fs-extra'
@@ -51,6 +52,7 @@ import { appFetch } from '../../infra/proxy'
 import * as attachments from '../attachments'
 import * as papers from '../papers'
 import * as settingsRepo from '../settings'
+import { querySynctexSourceHit } from './synctex'
 
 const latexLog = log.scope('latex')
 const SOURCE_EXTENSIONS = new Set([
@@ -68,6 +70,9 @@ const activeCompiles = new Map<
 >()
 // 同工作区编译串行：检查与登记之间若有 await，两个调用会同时 spawn 并互相覆盖产物
 const compileQueues = new Map<string, Promise<unknown>>()
+// 最近一次成功编译使用跳图暂存的入口：键为 `paperId::workspaceRoot::entryFile`，值为该轮
+// 编译的暂存根绝对路径，反查时据此剥掉 Input 记录里的镜像路径前缀
+const stagedSynctexCompiles = new Map<string, string>()
 /**
  * @description 同工作区编译串行队列。
  * @param key 论文与工作区键。
@@ -219,6 +224,18 @@ function previewFile(paperId: string, workspaceRoot: string, entryFile: string):
   if (extname(entryFile).toLowerCase() !== '.tex')
     throw new Error('编译入口必须是 .tex 文件')
   return join(previewDirectory(paperId, workspaceRoot, entryFile), `${basename(entryFile, extname(entryFile))}.pdf`)
+}
+
+/**
+ * @description 编译入口对应的临时 synctex.gz 路径。
+ * @param paperId 条目 id。
+ * @param workspaceRoot 工作区相对附件目录的路径。
+ * @param entryFile 工作区内的 `.tex` 文件。
+ * @returns 与预览 PDF 同目录同词干的 synctex 数据绝对路径。
+ */
+function previewSynctexPath(paperId: string, workspaceRoot: string, entryFile: string): string {
+  const pdf = previewFile(paperId, workspaceRoot, entryFile)
+  return join(dirname(pdf), `${basename(pdf, extname(pdf))}.synctex.gz`)
 }
 
 /**
@@ -1670,6 +1687,7 @@ export async function compile(
   if (!cacheDirectory || !isAbsolute(cacheDirectory))
     return { ok: false, needsSetup: true }
   const output = previewFile(paperId, workspaceRoot, entryFile)
+  const synctexPath = previewSynctexPath(paperId, workspaceRoot, entryFile)
   const outputDir = dirname(output)
   await mkdir(outputDir, { recursive: true })
   await mkdir(cacheDirectory, { recursive: true })
@@ -1684,6 +1702,10 @@ export async function compile(
     }
 
     await remove(output)
+    // synctex.gz 与 PDF 同生同灭：开编译先清掉上一轮产物，失败时不留过期反查数据
+    await rm(synctexPath, { force: true }).catch((error: unknown) => {
+      latexLog.warn(`清理上一轮 synctex 数据失败：${String(error)}`)
+    })
     const env = await tectonicEnvironment()
     env.TECTONIC_CACHE_DIR = resolve(cacheDirectory)
     let input = pathParts(entryFile).join(sep)
@@ -1714,6 +1736,7 @@ export async function compile(
       'compile',
       '--print',
       '--untrusted',
+      '--synctex',
     ]
     if (continueOnError)
       args.push('-Z', 'continue-on-errors')
@@ -1811,22 +1834,21 @@ export async function compile(
       await rm(output, { force: true }).catch((error: unknown) => {
         latexLog.warn(`清理未完成的编译 PDF 失败：${String(error)}`)
       })
+      await rm(synctexPath, { force: true }).catch((error: unknown) => {
+        latexLog.warn(`清理未完成的 synctex 数据失败：${String(error)}`)
+      })
     }
+    const stagedKey = `${paperId}::${workspaceRoot}::${entryFile}`
+    if (result.pdfName && skipImages)
+      stagedSynctexCompiles.set(stagedKey, stagingRoot)
+    else
+      stagedSynctexCompiles.delete(stagedKey)
     return result
   })
 }
 
-/**
- * @description 在编译副本中启用普通图片占位，并让 `pdfpages` 导入的页面保留原样。
- * @param source LaTeX 主文件源码。
- * @returns 在文档正文前加入图片预览设置后的源码。
- */
-function addImageDraft(source: string): string {
-  const documentStart = /^[\t ]*\\begin\s*\{document\}/m
-  const insertionPoint = source.search(documentStart)
-  if (insertionPoint < 0)
-    throw new Error('跳过图片编译需要主文件包含 \\begin{document}')
-  const preamble = String.raw`\makeatletter
+// 跳图预览注入入口文件 preamble 的设置块；反查行号回移的行数也取自这里，保持单一来源。
+const IMAGE_DRAFT_PREAMBLE = String.raw`\makeatletter
 \@ifpackageloaded{graphicx}{\setkeys{Gin}{draft}}{}
 \@ifpackageloaded{graphics}{\setkeys{Gin}{draft}}{}
 \@ifpackageloaded{pdfpages}{%
@@ -1840,7 +1862,25 @@ function addImageDraft(source: string): string {
 }{}
 \makeatother
 `
-  return `${source.slice(0, insertionPoint)}${preamble}${source.slice(insertionPoint)}`
+
+/**
+ * @description 跳图暂存注入的 preamble 行数。
+ */
+function imageDraftPreambleLines(): number {
+  return IMAGE_DRAFT_PREAMBLE.split('\n').length - 1
+}
+
+/**
+ * @description 在编译副本中启用普通图片占位，并让 `pdfpages` 导入的页面保留原样。
+ * @param source LaTeX 主文件源码。
+ * @returns 在文档正文前加入图片预览设置后的源码。
+ */
+function addImageDraft(source: string): string {
+  const documentStart = /^[\t ]*\\begin\s*\{document\}/m
+  const insertionPoint = source.search(documentStart)
+  if (insertionPoint < 0)
+    throw new Error('跳过图片编译需要主文件包含 \\begin{document}')
+  return `${source.slice(0, insertionPoint)}${IMAGE_DRAFT_PREAMBLE}${source.slice(insertionPoint)}`
 }
 
 /**
@@ -1940,6 +1980,161 @@ export async function readPreview(
   if (!st.isFile() || st.isSymbolicLink())
     throw new Error('预览 PDF 不存在，请重新编译')
   return readFile(target)
+}
+
+/**
+ * @description 规整相对路径形态：统一分隔符并剥离 `./` 前缀。
+ * @param value 相对路径原文。
+ * @returns 可通过 pathParts 校验的相对路径；空串或仍带根符号时为 null。
+ */
+function normalizeSynctexPath(value: string): string | null {
+  const normalized = value.replaceAll('\\', '/').replace(/^(?:\.\/)+/, '')
+  if (!normalized || normalized.startsWith('/'))
+    return null
+  return normalized
+}
+
+/**
+ * @description 将 synctex Input 记录的源文件路径映射为工作区相对路径。
+ * @param value Input 记录中的原始路径。
+ * @param root 工作区绝对路径。
+ * @param stagingRoot 跳图暂存根绝对路径，未走暂存编译时为空串。
+ * @returns 可通过 pathParts 校验的相对路径；相对路径原样规整，绝对路径按暂存根、
+ *   工作区根的顺序剥前缀，两者都不匹配时为 null。
+ * @remarks Tectonic 将入口文件规整为绝对路径写入 Input 记录；跳图暂存编译的记录
+ *   指向工作区镜像目录，剥前缀后与工作区同构。
+ */
+function resolveSynctexFileName(value: string, root: string, stagingRoot: string): string | null {
+  const unified = value.replaceAll('\\', '/')
+  if (!isAbsolute(unified))
+    return normalizeSynctexPath(unified)
+  const bases = stagingRoot
+    ? [stagingRoot, root]
+    : [root]
+  for (const base of bases) {
+    let rel: string
+    try {
+      rel = relative(base, unified)
+    }
+    catch {
+      continue
+    }
+    if (!rel || rel.split(sep).includes('..') || isAbsolute(rel))
+      continue
+    const fileName = normalizeSynctexPath(rel)
+    if (fileName)
+      return fileName
+  }
+  return null
+}
+
+/**
+ * @description 读取入口文件中跳图 preamble 的注入行号（与 addImageDraft 使用同一正则）。
+ * @param root 工作区绝对路径。
+ * @param entryFile 工作区内的 `.tex` 入口文件。
+ * @returns 一基注入行号；读取失败或缺少 `\begin{document}` 时为 null。
+ */
+async function stagedInsertionLine(root: string, entryFile: string): Promise<number | null> {
+  let source: string
+  try {
+    source = await readFile(workspaceFile(root, entryFile), 'utf8')
+  }
+  catch (e) {
+    latexLog.warn(`读取跳图编译入口失败：${entryFile}: ${String((e as Error)?.message ?? e)}`)
+    return null
+  }
+  const match = /^[\t ]*\\begin\s*\{document\}/m.exec(source)
+  if (!match)
+    return null
+  return source.slice(0, match.index).split('\n').length
+}
+
+/**
+ * @description 反查预览 PDF 上的一个点对应的源码位置。
+ * @param core 存储上下文。
+ * @param paperId 条目 id。
+ * @param workspaceRoot 工作区相对附件目录的路径。
+ * @param entryFile 工作区内的 `.tex` 编译入口。
+ * @param pageNumber 一基页码。
+ * @param x 页面左上原点的横坐标（PDF bp）。
+ * @param y 页面左上原点的纵坐标（PDF bp）。
+ * @returns 命中源码位置，或区分「缺少同步数据」与「该区域无源码记录」的失败状态。
+ * @remarks Input 记录的路径既可能是入口文件的绝对路径，也可能是子文件的相对路径，
+ *   统一映射回工作区相对路径后再校验存在性；跳图暂存编译会在入口文件
+ *   `\begin{document}` 前注入固定行数的 preamble，命中主文件时行号需按注入点回移。
+ */
+export async function synctexEdit(
+  core: Core,
+  paperId: string,
+  workspaceRoot: string,
+  entryFile: string,
+  pageNumber: number,
+  x: number,
+  y: number,
+): Promise<LatexSynctexEditResult> {
+  if (!Number.isInteger(pageNumber) || pageNumber < 1 || !Number.isFinite(x) || !Number.isFinite(y))
+    throw new Error('反查坐标无效')
+  const root = workspaceDirectory(core, paperId, workspaceRoot)
+  if (extname(entryFile).toLowerCase() !== '.tex')
+    throw new Error('编译入口必须是 .tex 文件')
+  workspaceFile(root, entryFile)
+  let data: Buffer
+  try {
+    data = await readFile(previewSynctexPath(paperId, workspaceRoot, entryFile))
+  }
+  catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT')
+      return { status: 'missing' }
+    throw e
+  }
+  let outcome: ReturnType<typeof querySynctexSourceHit>
+  try {
+    outcome = querySynctexSourceHit(data, pageNumber, x, y)
+  }
+  catch (e) {
+    latexLog.warn(`解析 synctex 数据失败：${entryFile}: ${String((e as Error)?.message ?? e)}`)
+    return { status: 'missing' }
+  }
+  const hit = outcome.hit
+  if (!hit)
+    return { status: 'unmapped' }
+  const rawPath = outcome.inputPaths.get(hit.tag)
+  if (!rawPath) {
+    latexLog.warn(`synctex 标签缺少 Input 记录：tag=${hit.tag} entry=${entryFile}`)
+    return { status: 'unmapped' }
+  }
+  const stagedKey = `${paperId}::${workspaceRoot}::${entryFile}`
+  const fileName = resolveSynctexFileName(rawPath, root, stagedSynctexCompiles.get(stagedKey) ?? '')
+  if (!fileName) {
+    latexLog.warn(`synctex 源文件路径无效：${rawPath} entry=${entryFile}`)
+    return { status: 'unmapped' }
+  }
+  let validTarget = false
+  try {
+    validTarget = existsSync(join(root, ...pathParts(fileName)))
+  }
+  catch {
+    validTarget = false
+  }
+  if (!validTarget) {
+    latexLog.warn(`synctex 源文件路径无效：${rawPath} entry=${entryFile}`)
+    return { status: 'unmapped' }
+  }
+  // 跳图暂存只改写入口文件：仅命中入口文件时回移行号；内存无记录时按全局开关回退
+  let lineNumber = hit.line
+  const staged = stagedSynctexCompiles.has(stagedKey)
+    || (settingsRepo.getSettings(core) as Record<string, unknown>).latexSkipImages === true
+  if (staged && fileName === entryFile) {
+    const insertionLine = await stagedInsertionLine(root, entryFile)
+    if (insertionLine !== null && lineNumber >= insertionLine)
+      lineNumber -= imageDraftPreambleLines()
+  }
+  return {
+    status: 'ok',
+    fileName,
+    lineNumber: Math.max(lineNumber, 1),
+    columnNumber: Math.max(hit.column, 1),
+  }
 }
 
 /**

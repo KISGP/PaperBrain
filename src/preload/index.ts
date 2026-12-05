@@ -481,6 +481,32 @@ const api = {
     invoke('latex_compile_cancel', { paperId, workspaceRoot }),
   latexPreviewRead: (paperId: string, workspaceRoot: string, entryFile: string) =>
     invokeBinary('latex_preview_read', { paperId, workspaceRoot, entryFile }),
+  /**
+   * @description 反查预览 PDF 上的一个点对应的源码位置。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param entryFile 工作区内的 `.tex` 编译入口。
+   * @param pageNumber 一基页码。
+   * @param x 页面左上原点的横坐标（PDF bp）。
+   * @param y 页面左上原点的纵坐标（PDF bp）。
+   * @returns 命中源码位置；缺少同步数据或该区域无源码记录时返回对应失败状态。
+   */
+  latexPreviewSynctexEdit: (
+    paperId: string,
+    workspaceRoot: string,
+    entryFile: string,
+    pageNumber: number,
+    x: number,
+    y: number,
+  ) =>
+    invoke('latex_preview_synctex_edit', {
+      paperId,
+      workspaceRoot,
+      entryFile,
+      pageNumber,
+      x,
+      y,
+    }) as Promise<import('@shared/types').LatexSynctexEditResult>,
   latexPreviewSave: (paperId: string, workspaceRoot: string, entryFile: string) =>
     invoke('latex_preview_save', { paperId, workspaceRoot, entryFile }),
   exportPdfToMarkdown: (paperId: string, attachmentId: string) =>

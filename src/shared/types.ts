@@ -421,6 +421,25 @@ export interface LatexCompileResult {
 }
 
 /**
+ * @description LaTeX 预览反查结果。
+ */
+export type LatexSynctexEditResult
+  = | {
+    /** 命中源码位置。 */
+    status: 'ok'
+    /** 工作区内的源文件相对路径。 */
+    fileName: string
+    /** 一基行号。 */
+    lineNumber: number
+    /** 一基列号；synctex 未记录列时为 1。 */
+    columnNumber: number
+  }
+  /** 预览缺少同步信息或已过期。 */
+  | { status: 'missing' }
+  /** 同步信息存在，但该位置没有源码记录。 */
+  | { status: 'unmapped' }
+
+/**
  * @description 画笔笔型参数快照（perfect-freehand 选项子集；渲染按快照确定性重放，改设置不重画旧笔迹）。
  */
 export interface PenStrokeOptions {

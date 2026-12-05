@@ -1,6 +1,7 @@
 import type { LatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import type { LatexImportEntry, LatexWorkspaceEntry } from '@shared/types'
 import type { StoreApi } from 'zustand/vanilla'
+import type { PdfPreviewSynctexPoint } from './PdfPreviewPage'
 import {
   AlertCircle,
   ArrowUpRight,
@@ -113,6 +114,7 @@ export interface LatexWorkspaceContextValue {
   onImport: (entries: LatexImportEntry[], targetDirectory: string) => void
   onCopyLog: () => void
   onNavigate: (entry: LatexCompileLogLine) => void
+  onSynctexEdit: (point: PdfPreviewSynctexPoint) => void
   onOpenAppSettings: () => void
   onToggleOutput: () => void
   onOpenSettings: () => void
@@ -393,6 +395,7 @@ export function LatexPreviewPanel() {
         workspaceRoot={context.workspaceRoot}
         entryFile={compiledFile}
         version={previewVersion}
+        onSynctexEdit={context.onSynctexEdit}
       />
     </div>
   )

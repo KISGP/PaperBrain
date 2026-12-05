@@ -1,5 +1,18 @@
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist/types/src/display/api'
+import { TextLayer } from 'pdfjs-dist'
 import { useEffect, useRef, useState } from 'react'
+import { logger } from '@/lib/logger'
+
+/**
+ * @description 预览页上的反查请求坐标。
+ */
+export interface PdfPreviewSynctexPoint {
+  pageNumber: number
+  /** 页面左上原点的横坐标（PDF bp，已除以渲染缩放）。 */
+  x: number
+  /** 页面左上原点的纵坐标（PDF bp，已除以渲染缩放）。 */
+  y: number
+}
 
 export default function PdfPreviewPage({
   document,
@@ -8,6 +21,7 @@ export default function PdfPreviewPage({
   maxScale,
   root,
   className,
+  onSynctexEdit,
 }: {
   document: PDFDocumentProxy
   pageNumber: number
@@ -15,9 +29,11 @@ export default function PdfPreviewPage({
   maxScale: number
   root: HTMLElement | null
   className: string
+  onSynctexEdit?: (point: PdfPreviewSynctexPoint) => void
 }) {
   const pageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const textLayerRef = useRef<HTMLDivElement>(null)
   const renderTaskRef = useRef<RenderTask | null>(null)
   const [pageResult, setPageResult] = useState<{
     document: PDFDocumentProxy
@@ -138,16 +154,88 @@ export default function PdfPreviewPage({
     width,
   ])
 
+  // 文本层跟随可视范围与缩放重建，为原生拖选和双击反查提供文字目标
+  useEffect(() => {
+    const container = textLayerRef.current
+    if (!page || !nearViewport || !container || width < 1)
+      return
+    let alive = true
+    let layer: TextLayer | null = null
+    const build = async (): Promise<void> => {
+      try {
+        const textContent = await page.getTextContent()
+        if (!alive)
+          return
+        const viewport = page.getViewport({ scale })
+        container.innerHTML = ''
+        container.style.width = `${viewport.width}px`
+        container.style.height = `${viewport.height}px`
+        container.style.setProperty('--scale-factor', String(scale))
+        layer = new TextLayer({ textContentSource: textContent as never, container, viewport })
+        await layer.render()
+      }
+      catch (reason: unknown) {
+        if (alive)
+          logger().warn(`预览文本层构建失败 page=${pageNumber}: ${String((reason as Error)?.message ?? reason)}`)
+      }
+    }
+    void build()
+    return () => {
+      alive = false
+      try {
+        layer?.cancel()
+      }
+      catch {
+        /* 在途构建被取消属常规路径 */
+      }
+    }
+  }, [
+    page,
+    nearViewport,
+    scale,
+    width,
+    pageNumber,
+  ])
+
   return (
-    <div ref={pageRef} className={className} style={{ height: pageHeight }}>
+    <div
+      ref={pageRef}
+      className={className}
+      style={{ height: pageHeight }}
+      onMouseDown={(event) => {
+        // 双击反查不走浏览器默认选词，拦截 detail>=2 的按下即可保留第一次按下的拖选起点
+        if (event.detail >= 2)
+          event.preventDefault()
+      }}
+      onDoubleClick={(event) => {
+        const target = event.target
+        // 只在命中文字时反查；空白与图片区域保持静默
+        if (!(target instanceof HTMLElement) || !target.closest('.textLayer span'))
+          return
+        const canvas = canvasRef.current
+        if (!canvas)
+          return
+        const rect = canvas.getBoundingClientRect()
+        if (rect.width < 1 || rect.height < 1)
+          return
+        onSynctexEdit?.({
+          pageNumber,
+          x: (event.clientX - rect.left) / scale,
+          y: (event.clientY - rect.top) / scale,
+        })
+      }}
+    >
       {nearViewport && baseViewport
         ? (
-            <canvas
-              ref={canvasRef}
-              className="block"
-              style={{ width: pageWidth, height: pageHeight }}
-              aria-label={`PDF 第 ${pageNumber} 页`}
-            />
+            <div className="relative flex-none" style={{ width: pageWidth, height: pageHeight }}>
+              <canvas
+                ref={canvasRef}
+                className="block"
+                style={{ width: pageWidth, height: pageHeight }}
+                aria-label={`PDF 第 ${pageNumber} 页`}
+              />
+              <div ref={textLayerRef} className="textLayer" />
+            </div>
           )
         : null}
       {error

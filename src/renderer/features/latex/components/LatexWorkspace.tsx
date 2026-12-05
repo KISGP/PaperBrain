@@ -3,10 +3,12 @@ import type {
   LatexImportEntry,
   LatexImportResolution,
   LatexImportResult,
+  LatexSynctexEditResult,
   LatexWorkspaceEntry,
 } from '@shared/types'
 import type { GridImperativeHandle } from 'react-resizable-panels'
 import type { LatexCompileLogLine, LatexCompileViewState, LatexCompileViewStore, LatexDocumentState, LatexDocumentStateStore, LatexWorkspaceTabItem } from './LatexDockviewPanels'
+import type { PdfPreviewSynctexPoint } from './PdfPreviewPage'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { sanitizeId } from '@shared/lib/sanitize'
@@ -480,14 +482,12 @@ export default function LatexWorkspace({
         for (const timer of timerRef.current.values()) clearTimeout(timer)
         timerRef.current.clear()
       }
+      else if (key === 'latexSkipImages') {
+        skipImagesRef.current = next
+        setSkipImages(next)
+      }
       else {
-        if (key === 'latexSkipImages') {
-          skipImagesRef.current = next
-          setSkipImages(next)
-        }
-        else {
-          setContinueOnError(next)
-        }
+        setContinueOnError(next)
       }
     }
     finally {
@@ -960,6 +960,51 @@ export default function LatexWorkspace({
       requestId: ++navigationSequenceRef.current,
     })
   }
+
+  const handleSynctexEdit = useCallback(async (point: PdfPreviewSynctexPoint): Promise<void> => {
+    const entryFile = compileViewStore.getState().compiledFile
+    if (!entryFile)
+      return
+    let result: LatexSynctexEditResult
+    try {
+      result = await window.api.latexPreviewSynctexEdit(
+        paperId,
+        workspaceRoot,
+        entryFile,
+        point.pageNumber,
+        point.x,
+        point.y,
+      )
+    }
+    catch (e) {
+      const message = String((e as Error)?.message ?? e)
+      logger().error(`[latex] 预览反查失败: ${message}`)
+      toast.error(message)
+      return
+    }
+    if (result.status === 'missing') {
+      toast.error('请重新编译后再试')
+      return
+    }
+    if (result.status === 'unmapped') {
+      toast.error('该区域无对应源码')
+      return
+    }
+    await selectFile(result.fileName, false)
+    if (activeFileRef.current !== result.fileName)
+      return
+    setNavigationTarget({
+      fileName: result.fileName,
+      lineNumber: Math.max(result.lineNumber, 1),
+      columnNumber: Math.max(result.columnNumber, 1),
+      requestId: ++navigationSequenceRef.current,
+    })
+  }, [
+    compileViewStore,
+    paperId,
+    selectFile,
+    workspaceRoot,
+  ])
 
   const refreshWorkspaceFiles = useCallback(async (): Promise<LatexWorkspaceEntry[]> => {
     const next = await window.api.latexWorkspaceFiles(paperId, workspaceRoot)
@@ -1828,6 +1873,7 @@ export default function LatexWorkspace({
       void copyText(compileViewStore.getState().compileLog, '编译输出')
     },
     onNavigate: (entry: LatexCompileLogLine) => { void navigateToDiagnostic(entry) },
+    onSynctexEdit: (point: PdfPreviewSynctexPoint) => { void handleSynctexEdit(point) },
     onOpenAppSettings: () => emit('open-settings', { section: 'latex' }),
     onToggleOutput: toggleOutputPanel,
     onOpenSettings: () => setSettingsOpen(true),

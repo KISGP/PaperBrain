@@ -220,6 +220,16 @@ export const commands: Record<string, Cmd> = {
       String(a.workspaceRoot ?? ''),
       String(a.entryFile ?? ''),
     ),
+  latex_preview_synctex_edit: (d, a) =>
+    latex.synctexEdit(
+      d.core,
+      String(a.paperId ?? ''),
+      String(a.workspaceRoot ?? ''),
+      String(a.entryFile ?? ''),
+      Number(a.pageNumber ?? 0),
+      Number(a.x ?? Number.NaN),
+      Number(a.y ?? Number.NaN),
+    ),
   latex_preview_save: async (d, a) => {
     const paperId = String(a.paperId ?? '')
     const result = await latex.savePreviewToAttachment(
