@@ -4,6 +4,7 @@ import type { PageHitRegion } from '../lib/pageHitRegions'
 import type { PdfViewportEngine } from '../lib/viewportEngine'
 import type { PdfDocClient } from '../pdfWorker/pdfClient'
 import type { PageInfo } from '../pdfWorker/pdfDocTypes'
+import type { AnnotationSpill } from '@/features/annotations'
 import type { Rect } from '@/lib/pageGeometry'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -45,6 +46,8 @@ function PageView({
   annotations,
   onOpeningCardLayout,
   annotationCardOrder,
+  gutterSpillIn,
+  onGutterSpillChange,
   annotationCardDragEnabled,
   annotationCardDragging,
   annotationCardDragOwnsPointer,
@@ -95,6 +98,10 @@ function PageView({
   annotations: Annotation[]
   onOpeningCardLayout?: () => void
   annotationCardOrder: AnnotationCardOrder | null
+  /** 上一页 gutter 溢入本页页底的深度（跨页链式预留的输入；首页或横向模式为 null） */
+  gutterSpillIn: AnnotationSpill | null
+  /** 本页 gutter 溢出深度上报：宿主登记后转交下一页作链式预留 */
+  onGutterSpillChange: (page: number, spill: AnnotationSpill) => void
   annotationCardDragEnabled: boolean
   annotationCardDragging: boolean
   annotationCardDragOwnsPointer: React.RefObject<boolean>
@@ -412,6 +419,8 @@ function PageView({
     size,
     annotations,
     cardOrder: annotationCardOrder,
+    spillIn: gutterSpillIn,
+    onSpillChange: onGutterSpillChange,
     cardDragging: annotationCardDragging,
     showAnns: annotationsVisible,
     gutterWidth,

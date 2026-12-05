@@ -8,4 +8,5 @@ export { default as SelectionTranslationPanel } from './components/SelectionTran
 export { default as useAnnotationCardLayouts } from './hooks/useAnnotationCardLayouts'
 export { type PageAnnotationOverlay, default as useAnnotationOverlay } from './hooks/useAnnotationOverlay'
 export { default as useAnnotations } from './hooks/useAnnotations'
+export { type AnnotationSpill } from './lib/annotationLayout'
 export { sortAnnotationsByReadingOrder } from './lib/readingOrder'

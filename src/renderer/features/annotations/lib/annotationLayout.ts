@@ -7,6 +7,14 @@ import type { Rect } from '@/lib/pageGeometry'
 export const ANNOTATION_CARD_GAP = 8
 
 /**
+ * @description 上一页 gutter 卡片溢入本页页底的深度，单位为 CSS 像素，按栏分列；无溢出为 0。
+ */
+export interface AnnotationSpill {
+  left: number
+  right: number
+}
+
+/**
  * @description 批注卡片所在的页边栏。
  */
 export type AnnotationCardSide = keyof AnnotationCardOrder
@@ -112,8 +120,18 @@ function placeNearAnchor(anchorTop: number, bottom: number): number {
   return Math.max(anchorTop, bottom + ANNOTATION_CARD_GAP)
 }
 
-function displacement(cards: Card[]): number {
-  const bottom = { left: -Infinity, right: -Infinity }
+/** 溢入深度作列底初始值；无溢出回退 -Infinity，保持锚点处放得下就不动的语义。 */
+function initialBottomOf(spill: number): number {
+  return spill > 0
+    ? spill
+    : -Infinity
+}
+
+function displacement(cards: Card[], spillIn: AnnotationSpill): number {
+  const bottom = {
+    left: initialBottomOf(spillIn.left),
+    right: initialBottomOf(spillIn.right),
+  }
   let total = 0
   for (const card of cards) {
     const top = placeNearAnchor(card.top, bottom[card.side])
@@ -125,7 +143,9 @@ function displacement(cards: Card[]): number {
 
 /**
  * @description 按已保存顺序落位，或为跨多行的批注试排可减少纵向挤压的栏位。
- * @remarks 调用方只传本页有几何的卡片，手动顺序中找不到的 ID 会跳过。
+ * @remarks spillIn 是上一页溢入本页页底的卡片深度，作为各栏初始占位参与落位与试排——
+ *          锚点处放得下就不动，与溢入卡尾真碰撞才下推本页卡片。
+ *          调用方只传本页有几何的卡片，手动顺序中找不到的 ID 会跳过。
  */
 export function layoutAnnotationCards(
   annotations: Annotation[],
@@ -133,6 +153,7 @@ export function layoutAnnotationCards(
   pageHeight: number,
   heights: ReadonlyMap<string, number>,
   manual: AnnotationCardOrder | null,
+  spillIn: AnnotationSpill = { left: 0, right: 0 },
 ): PageCardLayout {
   const cards = annotations.map((annotation): Card => {
     const quads = quadsForOf(annotation, page)
@@ -180,7 +201,7 @@ export function layoutAnnotationCards(
     }
   }
   else {
-    let cost = displacement(cards)
+    let cost = displacement(cards, spillIn)
     if (cost > 0) {
       const candidates = cards.filter(card => card.flexible)
         .sort((a, b) => b.height - a.height || byAnchor(a, b))
@@ -189,7 +210,7 @@ export function layoutAnnotationCards(
         card.side = originalSide === 'left'
           ? 'right'
           : 'left'
-        const candidateCost = displacement(cards)
+        const candidateCost = displacement(cards, spillIn)
         if (candidateCost < cost)
           cost = candidateCost
         else card.side = originalSide
@@ -205,7 +226,7 @@ export function layoutAnnotationCards(
   for (const side of SIDES) {
     // 手动换序共用列内锚点槽位，使拖到顶部的卡片能真正上移。
     const slotTops = columns[side].map(card => card.top).sort((a, b) => a - b)
-    let bottom = -Infinity
+    let bottom = initialBottomOf(spillIn[side])
     for (const [index, card] of columns[side].entries()) {
       const top = placeNearAnchor(slotTops[index], bottom)
       positions.set(card.id, { side, top, height: card.height })

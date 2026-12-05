@@ -9,6 +9,7 @@ import type {
 import type React from 'react'
 import type { SidebarTab } from './Sidebar'
 import type { ChatSnapshot } from '@/features/agent'
+import type { AnnotationSpill } from '@/features/annotations'
 import type { OutlineNode, PdfDocClient, ViewMode } from '@/features/pdf'
 import type { PenSettings } from '@/lib/penStroke'
 import { paperDocKey } from '@shared/docKey'
@@ -326,6 +327,18 @@ export default function ReaderPdf() {
     deleteAnnotations,
   } = useAnnotations(active)
   const cardLayouts = useAnnotationCardLayouts(active)
+  // 各页 gutter 溢出深度登记：下一页排布消费上一页条目作链式预留，跨页卡与本页首卡不再叠压
+  const [gutterSpills, setGutterSpills] = useState<Map<number, AnnotationSpill>>(() => new Map())
+  const onGutterSpillChange = useCallback((page: number, spill: AnnotationSpill) => {
+    setGutterSpills((prev) => {
+      const current = prev.get(page)
+      if (current && current.left === spill.left && current.right === spill.right)
+        return prev
+      const next = new Map(prev)
+      next.set(page, spill)
+      return next
+    })
+  }, [])
 
   // 优先读取 PDF 内嵌大纲；没有时回退到按附件保存的生成大纲。
   useEffect(() => {
@@ -1427,6 +1440,10 @@ export default function ReaderPdf() {
       )
     }
     const pendingLayout = cardLayouts.pending.get(`${active.key}::${n}`)
+    // 纵向链式预留的上游页：单栏取上一页，双栏取同屏列上一页（行=1-2/3-4 配对）；横向单行无下游消费
+    const spillFrom = viewMode === 'dual'
+      ? n - 2
+      : n - 1
     return (
       <PageView
         key={n}
@@ -1437,6 +1454,10 @@ export default function ReaderPdf() {
         scale={scale}
         priority={priority}
         gutterWidth={gutterWidth}
+        gutterSpillIn={viewMode === 'horizontal'
+          ? null
+          : gutterSpills.get(spillFrom) ?? null}
+        onGutterSpillChange={onGutterSpillChange}
         annotationsVisible={annotationsVisible}
         annotations={activeAnns}
         onOpeningCardLayout={notifyCardLayout}

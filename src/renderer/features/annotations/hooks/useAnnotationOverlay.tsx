@@ -5,13 +5,14 @@ import type {
   ReactNode,
   RefObject,
 } from 'react'
+import type { AnnotationSpill } from '../lib/annotationLayout'
 import type { Rect, SelBar } from '@/lib/pageGeometry'
 // 页内批注上屏编排 hook：单页批注的状态与交互中枢——选区创建、卡片列避让重排、命中钉住、
 // 页内右键菜单、把手拖动与高亮几何；由 pdf/PageView 编排进页面表面，呈现交给本域组件。
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { buildSelectionQuads } from '@/lib/pageGeometry'
 import { inkHitAt } from '@/lib/penStroke'
-import { firstPageOf, layoutAnnotationCards, quadsForOf } from '../lib/annotationLayout'
+import { ANNOTATION_CARD_GAP, firstPageOf, layoutAnnotationCards, quadsForOf } from '../lib/annotationLayout'
 import useEdgeDrag from './useEdgeDrag'
 
 /**
@@ -40,6 +41,10 @@ export default function useAnnotationOverlay(opts: {
   size: { w: number, h: number }
   annotations: Annotation[]
   cardOrder: AnnotationCardOrder | null
+  /** 上一页 gutter 溢入本页页底的深度（跨页链式预留的输入；首页或无上游页为 null） */
+  spillIn: AnnotationSpill | null
+  /** 本页 gutter 溢出深度上报：宿主登记后转交下一页作链式预留 */
+  onSpillChange: (page: number, spill: AnnotationSpill) => void
   cardDragging: boolean
   showAnns: boolean
   gutterWidth: number
@@ -62,6 +67,8 @@ export default function useAnnotationOverlay(opts: {
     size,
     annotations,
     cardOrder,
+    spillIn,
+    onSpillChange,
     cardDragging,
     showAnns,
     gutterWidth,
@@ -155,15 +162,35 @@ export default function useAnnotationOverlay(opts: {
     [pageAnns, pageNumber],
   )
   const cardLayout = useMemo(
-    () => layoutAnnotationCards(cardAnns, pageNumber, H, heights, cardOrder),
+    () => layoutAnnotationCards(cardAnns, pageNumber, H, heights, cardOrder, spillIn ?? undefined),
     [
       cardAnns,
       pageNumber,
       H,
       heights,
       cardOrder,
+      spillIn,
     ],
   )
+
+  // 排布稳定后上报溢出页底的深度：宿主登记转交下一页作同栏初始占位，跨页卡与本页首卡不再叠压
+  useLayoutEffect(() => {
+    const spill: AnnotationSpill = { left: 0, right: 0 }
+    for (const side of ['left', 'right'] as const) {
+      const lastId = cardLayout.order[side].at(-1)
+      const last = lastId
+        ? cardLayout.positions.get(lastId)
+        : undefined
+      if (last)
+        spill[side] = Math.max(0, last.top + last.height + ANNOTATION_CARD_GAP - H)
+    }
+    onSpillChange(pageNumber, spill)
+  }, [
+    cardLayout,
+    H,
+    onSpillChange,
+    pageNumber,
+  ])
 
   const hitTest = (nx: number, ny: number): string | null => {
     const sw = size.w || 600
