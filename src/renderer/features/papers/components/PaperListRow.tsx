@@ -37,6 +37,8 @@ import {
   COLUMN_SHIFT_TRANSITION,
 
   columnShift,
+  FALLBACK_MIN_WIDTH,
+  fitWidths,
   gridTemplate,
   useListColumnsStore,
   visibleColumns,
@@ -44,6 +46,7 @@ import {
 import { cn } from '@/lib/cn'
 import { fmtBytes } from '@/lib/format'
 import { addedDateTextOf, dateTextOf, shortAuthors } from '@/lib/paper'
+import { usedRootFontSize } from '@/lib/rootFontSize'
 import { DOWNLOAD_KIND_NOUNS } from '@/store/downloads'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
 import AttachmentCloudDocsMenu from './AttachmentCloudDocsMenu'
@@ -89,6 +92,71 @@ export interface AttachEntry {
  * @description 缺省标签索引（未注入时的空映射，避免每次渲染新建）。
  */
 const EMPTY_TAG_INDEX = new Map<string, Tag>()
+
+/* ---------- 标签列铺满布局：canvas 测宽 + 贪心放置 ----------
+   常量与标签 chip / 单元格的 Tailwind 类一一对应：text-xs=0.6875rem（应用自定义档）、
+   px-1.5=左右各 0.375rem、gap-1=0.25rem、单元格 pr-3 与 sep 时的 pl-3 各 0.75rem。 */
+const TAG_CHIP_FONT_REM = 0.6875
+const TAG_CHIP_PAD_REM = 0.75
+const TAG_GAP_REM = 0.25
+const TAG_CELL_PAD_REM = 0.75
+
+const chipTextWidthCache = new Map<string, number>()
+let chipMeasureCtx: CanvasRenderingContext2D | null = null
+
+// canvas 侧无法感知 webfont 异步加载完成，加载完成事件后清缓存让后续渲染按新字体度量重算
+if (typeof document !== 'undefined')
+  document.fonts.addEventListener('loadingdone', () => chipTextWidthCache.clear())
+
+// 字体串随根字号使用值（系统文字缩放）与 body 字体（UI 字体设置）变化，入缓存键后无需订阅失效
+function chipFontSpec(): string {
+  return `${TAG_CHIP_FONT_REM * usedRootFontSize()}px ${getComputedStyle(document.body).fontFamily}`
+}
+
+// canvas 测量单行文本宽度（px）；canvas 不可用时按字数粗估（偏保守，chip 少放不溢出）
+function chipTextWidth(text: string, font: string): number {
+  const key = `${font}\u0000${text}`
+  const cached = chipTextWidthCache.get(key)
+  if (cached !== undefined)
+    return cached
+  const ctx = chipMeasureCtx ?? document.createElement('canvas').getContext('2d')
+  chipMeasureCtx = ctx
+  let w: number
+  if (ctx) {
+    ctx.font = font
+    w = ctx.measureText(text).width
+  }
+  else {
+    w = text.length * TAG_CHIP_FONT_REM * usedRootFontSize()
+  }
+  chipTextWidthCache.set(key, w)
+  return w
+}
+
+// 贪心铺满：返回可用宽度内能完整放置的 chip 数（0 = 连第一颗都放不下，调用方强制截断显示第一颗）
+function fitChipCount(
+  widths: number[],
+  avail: number,
+  gap: number,
+  counterWidthOf: (rest: number) => number,
+): number {
+  let acc = 0
+  let shown = 0
+  for (let i = 0; i < widths.length; i++) {
+    const end = acc + (shown > 0
+      ? gap
+      : 0) + widths[i]
+    const rest = widths.length - i - 1
+    const need = rest > 0
+      ? end + gap + counterWidthOf(rest)
+      : end
+    if (need > avail)
+      break
+    acc = end
+    shown = i + 1
+  }
+  return shown
+}
 
 /**
  * @description 论文表格行的内容类型。
@@ -138,6 +206,7 @@ function Cell({
   tagIndex,
   cellStyle,
   sep,
+  colWidth,
   onTogglePin,
 }: {
   col: ColumnDef
@@ -147,6 +216,8 @@ function Cell({
   cellStyle?: React.CSSProperties
   /** 是否为非首列：非首列加左分隔线与左内边距 */
   sep?: boolean
+  /** 本列实际轨道宽 px（固定列由 fitWidths/调宽快照给出；弹性列为 undefined） */
+  colWidth?: number
   onRemoveFromGroup?: (p: Paper) => void
   onTogglePin?: (p: Paper) => void
 }) {
@@ -248,6 +319,24 @@ function Cell({
           color: effectiveTagColor(t, tagIndex),
         }))
         .filter(c => c.path !== '')
+      // 按本列轨道宽贪心铺满 chip（整颗放下才放），放不下的进「+N」；
+      // 连第一颗都放不下时强制截断显示第一颗，保证格子不空
+      const rem = usedRootFontSize()
+      const font = chipFontSpec()
+      const cellPad = TAG_CELL_PAD_REM * rem
+      const avail = (colWidth ?? col.width ?? col.minWidth ?? FALLBACK_MIN_WIDTH) - cellPad - (sep
+        ? cellPad + 1
+        : 0)
+      const shown = fitChipCount(
+        chips.map(c => chipTextWidth(c.path, font) + TAG_CHIP_PAD_REM * rem),
+        avail,
+        TAG_GAP_REM * rem,
+        rest => chipTextWidth(`+${rest}`, font),
+      )
+      const faceChips = chips.slice(0, shown > 0
+        ? shown
+        : 1)
+      const rest = chips.length - faceChips.length
       return (
         <div
           className={cn(
@@ -257,7 +346,7 @@ function Cell({
           style={cellStyle}
           title={chips.map(c => c.path).join('、') || undefined}
         >
-          {chips.slice(0, 2).map(c => (
+          {faceChips.map(c => (
             <span
               key={c.id}
               className="max-w-full truncate rounded-full px-1.5 py-px text-xs leading-[1.6]"
@@ -266,11 +355,11 @@ function Cell({
               {c.path}
             </span>
           ))}
-          {chips.length > 2
+          {rest > 0
             ? (
                 <span className="flex-none text-xs text-faint">
                   +
-                  {chips.length - 2}
+                  {rest}
                 </span>
               )
             : null}
@@ -1114,6 +1203,11 @@ export const PaperRowContent = React.memo((props: RowProps) => {
     () => gridTemplate(visible, widths, trackSpace, resize?.eff),
     [visible, widths, trackSpace, resize],
   )
+  // 各固定列的实际轨道宽（与 template 同源），供标签格按列宽铺满 chip
+  const effWidths = useMemo(
+    () => resize?.eff ?? fitWidths(visible, widths, trackSpace),
+    [visible, widths, trackSpace, resize],
+  )
 
   // 未加载区段：等高空骨架（行高与论文行一致，滚动条位置稳定）
   if (row.type === 'skeleton') {
@@ -1246,6 +1340,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
               tagIndex={tagIndex}
               cellStyle={cellStyle}
               sep={slot > 0}
+              colWidth={effWidths[col.id]}
               onRemoveFromGroup={onRemoveFromGroup}
               onTogglePin={onTogglePin}
             />
