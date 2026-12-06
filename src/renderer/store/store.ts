@@ -16,6 +16,7 @@ export type View
     | 'feishu-docs'
     | 'tencent-docs'
     | 'google-docs'
+    | 'manage'
 
 /**
  * @description 检索页的活动标签。

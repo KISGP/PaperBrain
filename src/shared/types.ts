@@ -279,6 +279,8 @@ export interface DictPayload {
   groupCounts: Record<string, number>
   /** 标签 id → 子树内去重论文数 */
   tagCounts: Record<string, number>
+  /** 标签 id → 直接挂载论文数（不含子孙） */
+  tagDirectCounts: Record<string, number>
 }
 
 /**

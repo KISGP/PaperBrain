@@ -426,6 +426,10 @@ export interface Api extends ZoteroApi {
     parentId: string | null,
     ids: string[],
   ) => Promise<{ ok: boolean }>
+  /** 标签改名：目标名支持 a/b 路径——路径指向已有标签则跨级并入（引用重指、子标签递归并入同名子级并删源行），末段不存在则移动+改名；裸名在原父下改名或并入同名兄弟；返回是否并入与受影响论文数 */
+  renameTag: (id: string, name: string) => Promise<{ merged: boolean, moved: number }>
+  /** 批量删除标签（摘除式）：连同各自子树删除并从所有引用论文摘除（论文不动）；返回删除标签数与受影响论文数 */
+  deleteTags: (ids: string[]) => Promise<{ removed: number, affected: number }>
   /**
    * @description 分组（名义集合）：新增 / 改名（唯一名冲突报错）/ 删除（级联清成员关系，条目不受影响）。
    */
@@ -480,6 +484,12 @@ export interface Api extends ZoteroApi {
     tagId: string,
     spec: BulkPaperSpec,
   ) => Promise<{ added: number }>
+  /** 出处改名：目标名已存在则并入（引用重指并删源条目），否则仅改名；返回是否并入与受影响论文数 */
+  renameVenue: (id: string, name: string) => Promise<{ merged: boolean, moved: number }>
+  /** 删除零引用出处条目；仍被引用时报错 */
+  deleteVenue: (id: string) => Promise<{ ok: boolean }>
+  /** 新建出处：名字折大小写幂等（已存在返回现有行） */
+  addVenue: (name: string) => Promise<{ id: string, name: string }>
   /** 图谱重算（内核重写延后；主进程返回明确提示错误） */
   recomputeGraph: (opts: unknown) => Promise<{ ok: boolean }>
   /**

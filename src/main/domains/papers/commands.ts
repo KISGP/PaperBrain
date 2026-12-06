@@ -67,6 +67,29 @@ export const commands: Record<string, Cmd> = {
       added: papersRepo.attachTagToItems(d.core.handle, String(a.tagId), ids),
     }
   },
+  add_venue: (d, a) => {
+    const name = String(a.name ?? '').trim()
+    const id = venuesRepo.ensureVenue(d.core.handle, name)
+    if (!id)
+      throw new Error('出处名不能为空')
+    // 字典变更随 server-changed 广播（与标签写命令同语义）
+    d.emit('server-changed', null)
+    return { id, name }
+  },
+  rename_venue: (d, a) => {
+    const r = venuesRepo.renameVenue(d.core.handle, String(a.id), String(a.name ?? ''))
+    // 出处名影响引用论文的展示与全文索引内容：置脏受影响论文；字典变更随 server-changed 广播
+    if (r.referrerIds.length)
+      d.markLibraryDirty(r.referrerIds)
+    d.emit('server-changed', null)
+    return { merged: r.merged, moved: r.referrerIds.length }
+  },
+  delete_venue: (d, a) => {
+    const ok = venuesRepo.deleteVenue(d.core.handle, String(a.id))
+    // 字典变更随 server-changed 广播（与标签写命令同语义）
+    d.emit('server-changed', null)
+    return { ok }
+  },
   /* 单篇完整行（摘要+附件）：详情面板按需取，整包载荷不含这两个重字段 */
   paper_get: (d, a) => {
     const r = papersRepo.getPaper(d.core.handle, String(a.id))
@@ -188,6 +211,22 @@ export const commands: Record<string, Cmd> = {
       (a.ids ?? []) as string[],
     )
     return { ok: true }
+  },
+  rename_tag: (d, a) => {
+    const r = papersRepo.renameTag(d.core.handle, String(a.id), String(a.name ?? ''))
+    // 标签名影响挂载论文的展示与全文索引内容：置脏受影响论文；字典变更随 server-changed 广播
+    if (r.itemIds.length)
+      d.markLibraryDirty(r.itemIds)
+    d.emit('server-changed', null)
+    return { merged: r.merged, moved: r.itemIds.length }
+  },
+  delete_tags: (d, a) => {
+    const r = papersRepo.deleteTags(d.core.handle, (a.ids ?? []) as string[])
+    // 摘除式删除改变论文标签：置脏受影响论文；字典变更广播
+    if (r.itemIds.length)
+      d.markLibraryDirty(r.itemIds)
+    d.emit('server-changed', null)
+    return { removed: r.removed, affected: r.itemIds.length }
   },
 
   /* 分组（名义集合） */

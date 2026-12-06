@@ -32,6 +32,7 @@ import { useRssEvents } from '@/features/rss/hooks/useRssEvents'
 import { useRssAutoRefresh } from '@/features/rss/useRssAutoRefresh'
 import { useLocalSearchIndexEvents } from '@/features/search/local/hooks/useLocalSearchEvents'
 import Settings from '@/features/settings/components/Settings'
+import LibraryManagePage from '@/features/tags/components/LibraryManagePage'
 import TagView from '@/features/tags/components/TagView'
 import { useTranslateEvents } from '@/features/translate/hooks/useTranslateEvents'
 import Wordbook from '@/features/wordbook/components/Wordbook'
@@ -258,49 +259,53 @@ function AppShell() {
             ? (
                 <Settings request={settingsRequest} onRequestHandled={clearSettingsRequest} />
               )
-            : view === 'add'
+            : view === 'manage'
               ? (
-                  <Add />
+                  <LibraryManagePage />
                 )
-              : view === 'group'
+              : view === 'add'
                 ? (
-                    <GroupView />
+                    <Add />
                   )
-                : view === 'tag'
+                : view === 'group'
                   ? (
-                      <TagView />
+                      <GroupView />
                     )
-                  : view === 'words'
+                  : view === 'tag'
                     ? (
-                        <Wordbook />
+                        <TagView />
                       )
-                    : view === 'chat'
+                    : view === 'words'
                       ? (
-                          <ChatPage />
+                          <Wordbook />
                         )
-                      : view === 'search'
+                      : view === 'chat'
                         ? (
-                            <SearchPage />
+                            <ChatPage />
                           )
-                        : view === 'rss'
+                        : view === 'search'
                           ? (
-                              <RssView />
+                              <SearchPage />
                             )
-                          : view === 'feishu-docs'
+                          : view === 'rss'
                             ? (
-                                <FeishuDocs openSettings={() => openCloudDocsSettings('feishu-docs')} />
+                                <RssView />
                               )
-                            : view === 'tencent-docs'
+                            : view === 'feishu-docs'
                               ? (
-                                  <TencentDocsPage openSettings={() => openCloudDocsSettings('tencent-docs')} />
+                                  <FeishuDocs openSettings={() => openCloudDocsSettings('feishu-docs')} />
                                 )
-                              : view === 'google-docs'
+                              : view === 'tencent-docs'
                                 ? (
-                                    <GoogleDocsPage openSettings={() => openCloudDocsSettings('google-docs')} />
+                                    <TencentDocsPage openSettings={() => openCloudDocsSettings('tencent-docs')} />
                                   )
-                                : (
-                                    <PaperList onBackground={clearPaperRows} />
-                                  )}
+                                : view === 'google-docs'
+                                  ? (
+                                      <GoogleDocsPage openSettings={() => openCloudDocsSettings('google-docs')} />
+                                    )
+                                  : (
+                                      <PaperList onBackground={clearPaperRows} />
+                                    )}
       </div>
       <InspectorDrawer />
     </main>

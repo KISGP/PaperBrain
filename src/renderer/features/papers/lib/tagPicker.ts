@@ -37,6 +37,10 @@ export function buildTagRows(tags: Tag[], excludeIds?: Set<string>): TagRow[] {
       roots.push(t)
     }
   }
+  const byName = (a: Tag, b: Tag): number =>
+    a.name.localeCompare(b.name, 'zh', { sensitivity: 'base' })
+  for (const list of children.values()) list.sort(byName)
+  roots.sort(byName)
   /** 该节点或其任意后代是否为候选（非排除） */
   const hasCandidate = (t: Tag): boolean => {
     if (!excluded.has(t.id))
@@ -64,7 +68,7 @@ export function buildTagRows(tags: Tag[], excludeIds?: Set<string>): TagRow[] {
 
 /**
  * @description 路径串按字典解析出叶标签（任一段不存在即 null）：段名 trim、空段忽略。
- * 段匹配 = 同父下同名（与 addTag 幂等规则一致）。
+ * 段匹配 = 同父下同名（与 addTag 幂等规则一致），忽略大小写。
  */
 export function resolveTagPath(tags: Tag[], path: string): Tag | null {
   const segs = path
@@ -76,7 +80,7 @@ export function resolveTagPath(tags: Tag[], path: string): Tag | null {
   let parentId: string | null = null
   let cur: Tag | undefined
   for (const seg of segs) {
-    cur = tags.find(t => t.name === seg && (t.parentId ?? null) === parentId)
+    cur = tags.find(t => t.name.toLowerCase() === seg.toLowerCase() && (t.parentId ?? null) === parentId)
     if (!cur)
       return null
     parentId = cur.id

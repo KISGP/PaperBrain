@@ -9,9 +9,10 @@ import {
   ChevronDown,
   ChevronRight,
   Cloud,
+  DatabaseCog,
   FilePlus2,
   GraphStar,
-  LayoutList,
+  Library,
   Menu,
   MessagesSquare,
   Rss as RssIcon,
@@ -47,11 +48,12 @@ const NAV_ICON: Record<SidebarNavId, React.ElementType> = {
   'search': SearchIcon,
   'chat': MessagesSquare,
   'add': FilePlus2,
-  'list': LayoutList,
+  'list': Library,
   'cloud-docs': Cloud,
   'rss': RssIcon,
   'words': BookMarked,
   'graph': GraphStar,
+  'manage': DatabaseCog,
 }
 
 /**

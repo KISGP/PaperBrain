@@ -1,6 +1,6 @@
 import type { DbHandle, Json } from '../../../infra/db/client'
 import { normalizeDoi } from '@shared/arxiv/domain'
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 // 条目域（items + papers 同事务双行）与标签字典域；论文详情行内联 attachments 域的附件行。
 import log from 'electron-log/main'
 import { newId, nowTs } from '../../../infra/db/client'
@@ -380,6 +380,7 @@ export function papersByIds(handle: DbHandle, ids: string[]): Json[] {
 export function membershipCounts(handle: DbHandle): {
   groupCounts: Record<string, number>
   tagCounts: Record<string, number>
+  tagDirectCounts: Record<string, number>
 } {
   const groupCounts: Record<string, number> = {}
   for (const r of handle.db.all<{ id: string, n: number }>(sql`
@@ -400,7 +401,14 @@ export function membershipCounts(handle: DbHandle): {
     SELECT tag_id AS id, count(DISTINCT item_id) AS n FROM up GROUP BY tag_id
   `))
     tagCounts[r.id] = Number(r.n)
-  return { groupCounts, tagCounts }
+  const tagDirectCounts: Record<string, number> = {}
+  for (const r of handle.db.all<{ id: string, n: number }>(sql`
+    SELECT it.tag_id AS id, count(DISTINCT it.item_id) AS n
+    FROM item_tags it JOIN items i ON i.id = it.item_id AND i.type = 'paper'
+    GROUP BY it.tag_id
+  `))
+    tagDirectCounts[r.id] = Number(r.n)
+  return { groupCounts, tagCounts, tagDirectCounts }
 }
 
 /**
@@ -729,7 +737,8 @@ export function addTag(handle: DbHandle, name: string, parentId?: string | null)
       sortOrder: tags.sortOrder,
     })
     .from(tags)
-    .where(and(eq(tags.name, name), parent === null
+    // 同名判定折大小写：防止「Few shot」与「Few-shot」式仅大小写差异的近重复条目
+    .where(and(sql`lower(${tags.name}) = ${name.toLowerCase()}`, parent === null
       ? isNull(tags.parentId)
       : eq(tags.parentId, parent)))
     .get()
@@ -787,4 +796,207 @@ export function reorderTags(handle: DbHandle, parentId: string | null, ids: stri
     })
   })
   bumpPapersVersion()
+}
+
+/**
+ * @description 标签改名/并入/移动（路径寻址）：目标名不含斜杠时在原父下改名或并入同名兄弟；含斜杠时按路径
+ * 逐段解析既有前缀（段匹配同父下同名，与 addTag 幂等规则一致）——末段叶标签已存在则跨级并入
+ * （子树递归随迁、引用重指后删源行），不存在则移动到该父下并改为此名；中间段缺失自动创建（排同父末尾）。
+ * @param handle 库句柄。
+ * @param id 标签 id。
+ * @param targetName 目标名或 a/b 路径（trim 后须非空）。
+ * @returns merged=是否并入，itemIds=挂源标签的论文 id（改名与并入都返回，供全文索引置脏）。
+ * @remarks 全程单事务执行（含缺失段创建），拒绝或失败时不残留半建的链段；
+ * 环守卫在缺失段创建前对已解析前缀判定（新建链都挂在前缀之下，守住前缀即守住整链），
+ * 目标父链不得穿过源标签自身或其子树；并入目标折大小写匹配且排除源自身（仅大小写差异的目标按纯改名走）；
+ * 解析出的目标位置与原位置完全一致时不产生任何写入。
+ */
+export function renameTag(handle: DbHandle, id: string, targetName: string): { merged: boolean, itemIds: string[] } {
+  const raw = targetName.trim()
+  if (!raw)
+    throw new Error('标签名不能为空')
+  const source = handle.db
+    .select({ id: tags.id, parentId: tags.parentId, name: tags.name })
+    .from(tags)
+    .where(eq(tags.id, id))
+    .get()
+  if (!source)
+    throw new Error('标签不存在')
+  const sourceParent = source.parentId == null
+    ? null
+    : String(source.parentId)
+  const sourceName = String(source.name)
+
+  // 解析目标位置：裸名 = 原父 + 该名；路径 = 逐段查既有前缀，自首个缺失段起整段待建
+  let targetParent = sourceParent
+  let targetLeaf = raw
+  let missing: string[] = []
+  if (raw.includes('/')) {
+    const segs = raw.split('/').map(s => s.trim()).filter(Boolean)
+    if (segs.length === 0)
+      throw new Error('标签名不能为空')
+    targetParent = null
+    const chain = segs.slice(0, -1)
+    let i = 0
+    for (const seg of chain) {
+      const node = handle.db
+        .select({ id: tags.id })
+        .from(tags)
+        .where(and(sql`lower(${tags.name}) = ${seg.toLowerCase()}`, targetParent === null
+          ? isNull(tags.parentId)
+          : eq(tags.parentId, targetParent)))
+        .get()
+      if (!node)
+        break
+      targetParent = String(node.id)
+      i++
+    }
+    missing = chain.slice(i)
+    const leaf = segs.at(-1)
+    if (!leaf)
+      throw new Error('标签名不能为空')
+    targetLeaf = leaf
+  }
+
+  // 环守卫：已解析的目标父不得是源自身或其后代（缺失段将建在该父之下）
+  if (targetParent !== null) {
+    let cursor: string | null = targetParent
+    while (cursor !== null) {
+      if (cursor === id)
+        throw new Error('不能移动或并入自身及其子级')
+      const row = handle.db
+        .select({ parentId: tags.parentId })
+        .from(tags)
+        .where(eq(tags.id, cursor))
+        .get()
+      cursor = row?.parentId == null
+        ? null
+        : String(row.parentId)
+    }
+  }
+
+  if (missing.length === 0 && targetParent === sourceParent && targetLeaf === sourceName)
+    return { merged: false, itemIds: [] }
+  const itemIds = handle.db
+    .select({ itemId: itemTags.itemId })
+    .from(itemTags)
+    .where(eq(itemTags.tagId, id))
+    .all()
+    .map(r => String(r.itemId))
+  let merged = false
+  handle.db.transaction((tx) => {
+    // 缺失段排到同父末尾补建；链自首个缺失段起全新，段名不会撞同父唯一索引
+    for (const seg of missing) {
+      const nid = newId()
+      const maxRow = tx
+        .select({ m: sql<number>`coalesce(max(${tags.sortOrder}), -1)` })
+        .from(tags)
+        .where(targetParent === null
+          ? isNull(tags.parentId)
+          : eq(tags.parentId, targetParent))
+        .get()
+      tx
+        .insert(tags)
+        .values({
+          id: nid,
+          parentId: targetParent,
+          name: seg,
+          createdAt: nowTs(),
+          sortOrder: (maxRow?.m ?? -1) + 1,
+        })
+        .run()
+      targetParent = nid
+    }
+    const twin = tx
+      .select({ id: tags.id })
+      .from(tags)
+      // 同名判定折大小写并排除源自身：仅大小写差异的目标按纯改名走，不得并入自己
+      .where(and(sql`lower(${tags.name}) = ${targetLeaf.toLowerCase()}`, targetParent === null
+        ? isNull(tags.parentId)
+        : eq(tags.parentId, targetParent), ne(tags.id, id)))
+      .get()
+    if (!twin) {
+      tx.update(tags).set({ name: targetLeaf, parentId: targetParent }).where(eq(tags.id, id)).run()
+      return
+    }
+    merged = true
+    /** 把 sourceId 并入同父下的 targetId：子标签逐一并入目标同名子级，引用重指去重后删源行 */
+    const mergeInto = (sourceId: string, targetId: string): void => {
+      const kids = tx
+        .select({ id: tags.id, name: tags.name })
+        .from(tags)
+        .where(eq(tags.parentId, sourceId))
+        .all()
+      for (const kid of kids) {
+        const kidTwin = tx
+          .select({ id: tags.id })
+          .from(tags)
+          .where(and(eq(tags.parentId, targetId), sql`lower(${tags.name}) = ${String(kid.name).toLowerCase()}`))
+          .get()
+        if (kidTwin)
+          mergeInto(String(kid.id), String(kidTwin.id))
+        else
+          tx.update(tags).set({ parentId: targetId }).where(eq(tags.id, String(kid.id))).run()
+      }
+      const refs = tx
+        .select({ itemId: itemTags.itemId })
+        .from(itemTags)
+        .where(eq(itemTags.tagId, sourceId))
+        .all()
+      for (const r of refs) {
+        tx.insert(itemTags).values({
+          itemId: String(r.itemId),
+          tagId: targetId,
+        }).onConflictDoNothing().run()
+      }
+      tx.delete(itemTags).where(eq(itemTags.tagId, sourceId)).run()
+      tx.delete(tags).where(eq(tags.id, sourceId)).run()
+    }
+    mergeInto(id, String(twin.id))
+  })
+  bumpPapersVersion()
+  return { merged, itemIds }
+}
+
+/**
+ * @description 批量删除标签（摘除式）：连同各自子树整枝删除，并从所有引用论文上摘除这些标签（论文本身不动）。
+ * @param handle 库句柄。
+ * @param ids 待删标签 id 集合（重复与父子重叠自动归并）。
+ * @returns removed=实际删除的标签行数（含子树展开），itemIds=被摘除引用的论文 id（去重，供全文索引置脏）。
+ * @remarks 引用摘除与删行单事务执行；删行按先子后父顺序满足自引用外键约束。
+ */
+export function deleteTags(handle: DbHandle, ids: string[]): { removed: number, itemIds: string[] } {
+  const roots = [
+    ...new Set(ids.map(s => String(s))),
+  ]
+  if (roots.length === 0)
+    return { removed: 0, itemIds: [] }
+  // 子树展开为后序序列（先子后父），跨根自动去重
+  const ordered: string[] = []
+  const seen = new Set<string>()
+  const collect = (tid: string): void => {
+    if (seen.has(tid))
+      return
+    seen.add(tid)
+    for (const kid of handle.db.select({ id: tags.id }).from(tags).where(eq(tags.parentId, tid)).all())
+      collect(String(kid.id))
+    ordered.push(tid)
+  }
+  for (const tid of roots)
+    collect(tid)
+  const itemIds = [
+    ...new Set(handle.db
+      .select({ itemId: itemTags.itemId })
+      .from(itemTags)
+      .where(inArray(itemTags.tagId, ordered))
+      .all()
+      .map(r => String(r.itemId))),
+  ]
+  handle.db.transaction((tx) => {
+    tx.delete(itemTags).where(inArray(itemTags.tagId, ordered)).run()
+    for (const tid of ordered)
+      tx.delete(tags).where(eq(tags.id, tid)).run()
+  })
+  bumpPapersVersion()
+  return { removed: ordered.length, itemIds }
 }

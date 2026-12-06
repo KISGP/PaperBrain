@@ -333,6 +333,9 @@ const api = {
   bulkDelete: (spec: unknown) => invoke('bulk_delete', { spec }),
   bulkAddGroup: (groupId: string, spec: unknown) => invoke('bulk_add_group', { groupId, spec }),
   bulkAddTag: (tagId: string, spec: unknown) => invoke('bulk_add_tag', { tagId, spec }),
+  renameVenue: (id: string, name: string) => invoke('rename_venue', { id, name }),
+  deleteVenue: (id: string) => invoke('delete_venue', { id }),
+  addVenue: (name: string) => invoke('add_venue', { name }),
   recomputeGraph: (opts: unknown) => invoke('recompute_graph', { opts }),
   /** 取论文 BibTeX：库内已有直接返回，否则按 arXiv ID/DOI 联网获取并落库 */
   fetchPaperBibtex: (id: string) => invoke('fetch_paper_bibtex', { id }),
@@ -795,6 +798,8 @@ const api = {
   addTag: (name: string, parentId?: string | null) => invoke('add_tag', { name, parentId }),
   reorderTags: (parentId: string | null, ids: string[]) =>
     invoke('reorder_tags', { parentId, ids }),
+  renameTag: (id: string, name: string) => invoke('rename_tag', { id, name }),
+  deleteTags: (ids: string[]) => invoke('delete_tags', { ids }),
 
   /* 分组（名义集合） */
   addGroup: (name: string) => invoke('add_group', { name }),

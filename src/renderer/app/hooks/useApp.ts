@@ -93,6 +93,7 @@ export function useApp() {
   )
   const groupCounts = useMemo<Record<string, number>>(() => dict?.groupCounts ?? {}, [dict])
   const tagCounts = useMemo<Record<string, number>>(() => dict?.tagCounts ?? {}, [dict])
+  const tagDirectCounts = useMemo<Record<string, number>>(() => dict?.tagDirectCounts ?? {}, [dict])
 
   const settings: Settings = (configQuery.data as Settings) || {}
   const loaded = dictQuery.isFetched || dictQuery.isError
@@ -223,6 +224,58 @@ export function useApp() {
       reloadDict()
       bumpPaperWindow()
       return r.added
+    },
+    [reloadDict],
+  )
+
+  /** 出处改名/并入（目标名已存在则合并）；完成后重取字典与窗口 */
+  const renameVenue = useCallback(
+    async (id: string, name: string): Promise<{ merged: boolean, moved: number }> => {
+      const r = await window.api.renameVenue(id, name)
+      reloadDict()
+      bumpPaperWindow()
+      return r
+    },
+    [reloadDict],
+  )
+
+  /** 删除零引用出处条目；完成后重取字典（论文行不受影响，不刷窗口） */
+  const deleteVenue = useCallback(
+    async (id: string): Promise<void> => {
+      await window.api.deleteVenue(id)
+      reloadDict()
+    },
+    [reloadDict],
+  )
+
+  /** 新建出处（名字折大小写幂等，已存在返回现有行）；完成后重取字典（论文行不受影响，不刷窗口） */
+  const addVenue = useCallback(
+    async (name: string): Promise<{ id: string, name: string }> => {
+      const r = await window.api.addVenue(name)
+      reloadDict()
+      return r
+    },
+    [reloadDict],
+  )
+
+  /** 标签改名（支持 a/b 路径：跨级并入或移动+改名）；完成后重取字典与窗口 */
+  const renameTag = useCallback(
+    async (id: string, name: string): Promise<{ merged: boolean, moved: number }> => {
+      const r = await window.api.renameTag(id, name)
+      reloadDict()
+      bumpPaperWindow()
+      return r
+    },
+    [reloadDict],
+  )
+
+  /** 批量删除标签（摘除式，含子树）；完成后重取字典与窗口 */
+  const deleteTag = useCallback(
+    async (ids: string[]): Promise<{ removed: number, affected: number }> => {
+      const r = await window.api.deleteTags(ids)
+      reloadDict()
+      bumpPaperWindow()
+      return r
     },
     [reloadDict],
   )
@@ -379,6 +432,7 @@ export function useApp() {
     venues,
     groupCounts,
     tagCounts,
+    tagDirectCounts,
     settings,
     loaded,
     error,
@@ -423,9 +477,14 @@ export function useApp() {
     removeFromGroup,
     bulkAddGroup,
     bulkAddTag,
+    renameVenue,
+    deleteVenue,
+    addVenue,
     reorderGroups,
     previewGroupsOrder,
     reorderTags,
+    renameTag,
+    deleteTag,
     previewTagsOrder,
     reload,
     reloadDict,

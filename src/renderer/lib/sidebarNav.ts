@@ -6,7 +6,7 @@ import { filterKnownIds, readIdOrder } from '@/lib/sidebarOrder'
 /**
  * @description 侧边栏顶部可配置的导航项。
  */
-export type SidebarNavId = 'search' | 'chat' | 'add' | 'list' | 'rss' | 'words' | 'graph' | 'cloud-docs'
+export type SidebarNavId = 'search' | 'chat' | 'add' | 'list' | 'rss' | 'words' | 'graph' | 'manage' | 'cloud-docs'
 
 /**
  * @description 侧栏与设置目录共用的云文档分组名称。
@@ -25,6 +25,7 @@ export const SIDEBAR_NAV: ReadonlyArray<{ id: SidebarNavId, label: string }> = [
   { id: 'rss', label: 'RSS 订阅' },
   { id: 'words', label: '词句收藏' },
   { id: 'graph', label: '图谱' },
+  { id: 'manage', label: '库管理' },
 ]
 
 /**

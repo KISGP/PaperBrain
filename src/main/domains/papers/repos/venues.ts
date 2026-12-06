@@ -1,8 +1,9 @@
 import type { DbHandle, Json } from '../../../infra/db/client'
 // 期刊/出处字典域：纯库内聚合（无预置种子），写入点按名字 upsert，行含引用计数供下拉排序。
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, ne, sql } from 'drizzle-orm'
 import { newId, nowTs } from '../../../infra/db/client'
-import { venues } from '../../../infra/db/drizzle'
+import { papers, venues } from '../../../infra/db/drizzle'
+import { bumpPapersVersion } from '../../../infra/papersVersion'
 
 /**
  * @description 全部 venue + 引用论文数（下拉按频次排序用）。
@@ -13,21 +14,22 @@ export function allVenues(handle: DbHandle): Json[] {
       id: venues.id,
       name: venues.name,
       createdAt: venues.createdAt,
-      count: sql<number>`(select count(*) from papers pp where pp.venue_id = ${venues.id})`,
+      // 子查询列引用写死限定名：sql 模板插值列只渲染裸 "id"，会被内层 pp.id 遮蔽恒得 0
+      count: sql<number>`(select count(*) from papers pp where pp.venue_id = venues.id)`,
     })
     .from(venues)
     .all()
 }
 
 /**
- * @description 按精确名字查 venue 行（写入点先查后插）。
+ * @description 按名字查 venue 行（写入点先查后插）：折大小写匹配，防止仅大小写差异的近重复条目。
  */
 function venueByName(handle: DbHandle, name: string): Json | null {
   return (
     handle.db
       .select({ id: venues.id, name: venues.name })
       .from(venues)
-      .where(eq(venues.name, name))
+      .where(sql`lower(${venues.name}) = ${name.toLowerCase()}`)
       .get() ?? null
   )
 }
@@ -63,4 +65,75 @@ export function venueNameMap(handle: DbHandle): Map<string, string> {
     .from(venues)
     .all()
   return new Map(rows.map(r => [r.id, r.name]))
+}
+
+/**
+ * @description 出处改名或并入：目标名不存在时仅改源条目名；已存在时把引用论文重指到目标条目并删除源条目。
+ * @param handle 库句柄。
+ * @param sourceId 源 venue id。
+ * @param targetName 目标名（trim 后须非空）。
+ * @returns merged=是否并入（目标已存在），referrerIds=引用源条目的论文 id（改名与并入都返回，供全文索引置脏）。
+ * @remarks 名字折大小写与既有条目比对且排除源自身（仅大小写差异的目标按纯改名走，不得删源自并）；
+ * 重指与删源单事务执行；源名未变化时不产生任何写入。
+ */
+export function renameVenue(
+  handle: DbHandle,
+  sourceId: string,
+  targetName: string,
+): { merged: boolean, referrerIds: string[] } {
+  const name = targetName.trim()
+  if (!name)
+    throw new Error('出处名不能为空')
+  const source = handle.db
+    .select({ id: venues.id, name: venues.name })
+    .from(venues)
+    .where(eq(venues.id, sourceId))
+    .get()
+  if (!source)
+    throw new Error('出处不存在')
+  if (name === String(source.name))
+    return { merged: false, referrerIds: [] }
+  const referrerIds = handle.db
+    .select({ id: papers.id })
+    .from(papers)
+    .where(eq(papers.venueId, sourceId))
+    .all()
+    .map(r => String(r.id))
+  let merged = false
+  handle.db.transaction((tx) => {
+    const target = tx
+      .select({ id: venues.id })
+      .from(venues)
+      .where(and(sql`lower(${venues.name}) = ${name.toLowerCase()}`, ne(venues.id, sourceId)))
+      .get()
+    if (!target) {
+      tx.update(venues).set({ name }).where(eq(venues.id, sourceId)).run()
+      return
+    }
+    merged = true
+    tx.update(papers).set({
+      venueId: String(target.id),
+    }).where(eq(papers.venueId, sourceId)).run()
+    tx.delete(venues).where(eq(venues.id, sourceId)).run()
+  })
+  bumpPapersVersion()
+  return { merged, referrerIds }
+}
+
+/**
+ * @description 删除零引用出处条目；仍被论文引用时抛错。
+ * @param handle 库句柄。
+ * @param id venue id。
+ * @returns 是否实际删除了行。
+ */
+export function deleteVenue(handle: DbHandle, id: string): boolean {
+  const refCount = handle.db
+    .select({ n: sql<number>`count(*)` })
+    .from(papers)
+    .where(eq(papers.venueId, id))
+    .get()
+    ?.n ?? 0
+  if (Number(refCount) > 0)
+    throw new Error(`该出处仍被 ${Number(refCount)} 篇论文引用，不能删除`)
+  return handle.db.delete(venues).where(eq(venues.id, id)).run().changes > 0
 }
