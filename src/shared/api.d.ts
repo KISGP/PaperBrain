@@ -740,6 +740,18 @@ export interface Api extends ZoteroApi {
     workspaceRoot: string,
   ) => Promise<LatexWorkspaceEntry[]>
   /**
+   * @description 在系统资源管理器中定位工作区条目或打开所在目录。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param entryPath 工作区内的条目相对路径；文件定位所在文件夹并选中，文件夹直接打开，空串表示打开工作区根目录。
+   * @returns 成功结果；路径无效或目录无法打开时返回 error。
+   */
+  latexWorkspaceReveal: (
+    paperId: string,
+    workspaceRoot: string,
+    entryPath: string,
+  ) => Promise<{ ok: true } | { error: string }>
+  /**
    * @description 在 LaTeX 工作区中新建文件或文件夹。
    * @param paperId 论文条目 id。
    * @param workspaceRoot 附件目录中的工作区相对路径。

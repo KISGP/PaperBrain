@@ -30,6 +30,13 @@ export const commands: Record<string, Cmd> = {
   latex_project_create: (d, a) => createLatexProject(d, String(a.paperId ?? '')),
   latex_workspace_files: (d, a) =>
     latex.listWorkspaceFiles(d.core, String(a.paperId ?? ''), String(a.workspaceRoot ?? '')),
+  latex_workspace_reveal: (d, a) =>
+    latex.revealWorkspaceEntry(
+      d.core,
+      String(a.paperId ?? ''),
+      String(a.workspaceRoot ?? ''),
+      String(a.entryPath ?? ''),
+    ),
   latex_workspace_create: async (d, a) => {
     const paperId = String(a.paperId ?? '')
     if (a.kind !== 'file' && a.kind !== 'directory')

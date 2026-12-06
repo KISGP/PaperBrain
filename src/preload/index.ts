@@ -397,6 +397,8 @@ const api = {
   latexProjectCreate: (paperId: string) => invoke('latex_project_create', { paperId }),
   latexWorkspaceFiles: (paperId: string, workspaceRoot: string) =>
     invoke('latex_workspace_files', { paperId, workspaceRoot }),
+  latexWorkspaceReveal: (paperId: string, workspaceRoot: string, entryPath: string) =>
+    invoke('latex_workspace_reveal', { paperId, workspaceRoot, entryPath }),
   latexWorkspaceCreate: (
     paperId: string,
     workspaceRoot: string,

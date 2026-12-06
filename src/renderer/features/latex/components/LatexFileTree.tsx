@@ -140,6 +140,7 @@ export default function LatexFileTree({
   onDelete,
   onMove,
   onImport,
+  onReveal,
 }: {
   paperId: string
   workspaceRoot: string
@@ -155,6 +156,7 @@ export default function LatexFileTree({
   onDelete: (path: string, directory: boolean) => void
   onMove: (sourcePath: string, targetDirectory: string) => void
   onImport: (entries: LatexImportEntry[], targetDirectory: string) => void
+  onReveal: (entryPath: string) => void
 }) {
   const [menuTarget, setMenuTarget] = useState<MenuTarget>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
@@ -589,6 +591,11 @@ export default function LatexFileTree({
           <ContextMenu.Item className={menuItemCls(false)} onSelect={() => startCreate('directory', targetDirectory)}>
             <FolderPlus size={14} />
             新建文件夹
+          </ContextMenu.Item>
+          <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
+          <ContextMenu.Item className={menuItemCls(false)} onSelect={() => onReveal(menuTarget?.path ?? '')}>
+            <FolderOpen size={14} />
+            资源管理器打开
           </ContextMenu.Item>
           {menuTarget
             ? (

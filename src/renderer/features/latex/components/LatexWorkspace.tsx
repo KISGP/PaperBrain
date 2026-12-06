@@ -1976,6 +1976,14 @@ export default function LatexWorkspace({
     onDelete: (path: string, directory: boolean) => setDeleteTarget({ path, directory }),
     onMove: (sourcePath: string, targetDirectory: string) => { void moveWorkspaceEntry(sourcePath, targetDirectory) },
     onImport: (entries: LatexImportEntry[], targetDirectory: string) => { void importWorkspaceEntries(entries, targetDirectory) },
+    onReveal: (entryPath: string) => {
+      void window.api.latexWorkspaceReveal(paperId, workspaceRoot, entryPath)
+        .then((result) => {
+          if ('error' in result)
+            toast.error(`打开失败：${result.error}`)
+        })
+        .catch((e: unknown) => toast.error(`打开失败：${String((e as Error)?.message ?? e)}`))
+    },
     onCopyLog: () => {
       void copyText(compileViewStore.getState().compileLog, '编译输出')
     },

@@ -22,7 +22,7 @@ import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
 import { LATEX_PREVIEW_RETENTION_DAYS, LATEX_PREVIEW_RETENTION_DEFAULT } from '@shared/lib/settingsMeta'
 // LaTeX 工作区文件、Tectonic 引擎与临时 PDF 编译产物。
-import { app, session } from 'electron'
+import { app, session, shell } from 'electron'
 import log from 'electron-log/main'
 import {
   access,
@@ -857,6 +857,42 @@ export function getWorkspaceEntryInfo(
     fileName: workspaceAttachmentName(workspaceRoot, entryPath),
     directory,
   }
+}
+
+/**
+ * @description 在系统资源管理器中定位工作区条目或打开所在目录。
+ * @param core 存储上下文。
+ * @param paperId 条目 id。
+ * @param workspaceRoot 工作区相对附件目录的路径。
+ * @param entryPath 工作区内的条目相对路径；文件定位所在文件夹并选中，文件夹直接打开，空串表示打开工作区根目录。
+ * @returns 成功结果；路径无效或目录无法打开时返回 error。
+ */
+export async function revealWorkspaceEntry(
+  core: Core,
+  paperId: string,
+  workspaceRoot: string,
+  entryPath: string,
+): Promise<{ ok: true } | { error: string }> {
+  let root: string
+  let path = ''
+  try {
+    root = workspaceDirectory(core, paperId, workspaceRoot)
+    if (entryPath)
+      path = workspaceEntryPath(root, entryPath)
+  }
+  catch (e) {
+    return {
+      error: String((e as Error)?.message ?? e),
+    }
+  }
+  if (!path || lstatSync(path).isDirectory()) {
+    const error = await shell.openPath(path || root)
+    if (error)
+      return { error }
+    return { ok: true }
+  }
+  shell.showItemInFolder(path)
+  return { ok: true }
 }
 
 /**

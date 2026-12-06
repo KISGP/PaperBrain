@@ -112,6 +112,7 @@ export interface LatexWorkspaceContextValue {
   onDelete: (path: string, directory: boolean) => void
   onMove: (sourcePath: string, targetDirectory: string) => void
   onImport: (entries: LatexImportEntry[], targetDirectory: string) => void
+  onReveal: (entryPath: string) => void
   onCopyLog: () => void
   onNavigate: (entry: LatexCompileLogLine) => void
   onSynctexEdit: (point: PdfPreviewSynctexPoint) => void
@@ -287,6 +288,7 @@ export function LatexFilesPanel() {
       onDelete={context.onDelete}
       onMove={context.onMove}
       onImport={context.onImport}
+      onReveal={context.onReveal}
     />
   )
 }
