@@ -116,6 +116,10 @@ html[data-motion="reduce"] .shimmer {
    prefers-color-scheme 只作 system 档的监听源，不直接驱动样式。 */
 :root {
   color-scheme: light;
+  /* 标签淡彩底参数（shared/lib/tagColor 的 color-mix 模板消费）：底色混面板比例 / 文字混合基色 / 文字保留标签色比例 */
+  --tag-tint: 12%;
+  --tag-fg-base: #161616;
+  --tag-fg-self: 58%;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -130,6 +134,11 @@ html[data-motion="reduce"] .shimmer {
   --color-danger-active: #ec5d5e;
   --color-danger-soft: #3b1219;
   --color-danger-text: #ff9592;
+
+  /* 标签淡彩底参数：深色底加浓、文字翻转向白混 */
+  --tag-tint: 24%;
+  --tag-fg-base: #ffffff;
+  --tag-fg-self: 42%;
 
   /* 阴影：暗底下加大不透明度保证可辨 */
   --shadow-pb: 0 1px 2px rgba(0, 0, 0, 0.4);

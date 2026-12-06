@@ -280,6 +280,15 @@ export function useApp() {
     [reloadDict],
   )
 
+  /** 设标签显式色（HEX，无清除入口）；仅展示变化，重取字典不刷窗口 */
+  const setTagColor = useCallback(
+    async (id: string, color: string): Promise<void> => {
+      await window.api.setTagColor(id, color)
+      reloadDict()
+    },
+    [reloadDict],
+  )
+
   /** 按传入 id 顺序重排缓存中的 groups（仅内存，不落盘）；拖拽实时预览用 */
   const previewGroupsOrder = useCallback(
     (ids: string[]): void => {
@@ -485,6 +494,7 @@ export function useApp() {
     reorderTags,
     renameTag,
     deleteTag,
+    setTagColor,
     previewTagsOrder,
     reload,
     reloadDict,

@@ -114,6 +114,8 @@ export interface Tag {
   name: string
   /** 同级兄弟排序位（仅在同一父下比较；缺省按名称排序） */
   sortOrder?: number
+  /** 显式颜色（HEX）；null=未改过，展示色按 id 派生（shared/lib/tagColor） */
+  color?: string | null
 }
 
 /**

@@ -228,6 +228,12 @@ export const commands: Record<string, Cmd> = {
     d.emit('server-changed', null)
     return { removed: r.removed, affected: r.itemIds.length }
   },
+  set_tag_color: (d, a) => {
+    // 颜色只影响展示：不改论文内容，不置脏检索；字典变更随 server-changed 广播
+    papersRepo.setTagColor(d.core.handle, String(a.id), String(a.color ?? ''))
+    d.emit('server-changed', null)
+    return { ok: true }
+  },
 
   /* 分组（名义集合） */
   add_group: (d, a) => {

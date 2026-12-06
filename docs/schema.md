@@ -110,6 +110,7 @@ erDiagram
         TEXT id PK "nanoid"
         TEXT parent_id FK "父标签id（NULL=顶级，单父树；自引用RESTRICT：有子不可删）"
         TEXT name "同父下唯一（表达式唯一索引 COALESCE(parent_id,'')+name）"
+        TEXT color "显式颜色（HEX，可空）；NULL=未改过，展示色按 id 派生"
         INTEGER sort_order "同父兄弟排序位"
         TEXT created_at
     }

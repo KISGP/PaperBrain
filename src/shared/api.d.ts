@@ -430,6 +430,8 @@ export interface Api extends ZoteroApi {
   renameTag: (id: string, name: string) => Promise<{ merged: boolean, moved: number }>
   /** 批量删除标签（摘除式）：连同各自子树删除并从所有引用论文摘除（论文不动）；返回删除标签数与受影响论文数 */
   deleteTags: (ids: string[]) => Promise<{ removed: number, affected: number }>
+  /** 标签设显式色（HEX）；非法格式或标签不存在报错，无清除入口（展示派生色不落库） */
+  setTagColor: (id: string, color: string) => Promise<{ ok: boolean }>
   /**
    * @description 分组（名义集合）：新增 / 改名（唯一名冲突报错）/ 删除（级联清成员关系，条目不受影响）。
    */

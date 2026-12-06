@@ -3,7 +3,8 @@ import type { ColumnDef } from '@/features/papers/store/listColumns'
 import type { DownloadTask } from '@/store/downloads'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { isNoteAttachment } from '@shared/lib/attachmentKinds'
-import { tagPathsOf } from '@shared/lib/paperOrder'
+import { tagPathIn } from '@shared/lib/paperOrder'
+import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
 import {
   Check,
   ChevronDown,
@@ -238,7 +239,15 @@ function Cell({
         </div>
       )
     case 'tags': {
-      const names = tagPathsOf(p, tagIndex)
+      const chips = (p.tagIds ?? [])
+        .map(id => tagIndex.get(id))
+        .filter((t): t is Tag => !!t)
+        .map(t => ({
+          id: t.id,
+          path: tagPathIn(tagIndex, t.id),
+          color: effectiveTagColor(t, tagIndex),
+        }))
+        .filter(c => c.path !== '')
       return (
         <div
           className={cn(
@@ -246,21 +255,22 @@ function Cell({
             sepCls,
           )}
           style={cellStyle}
-          title={names.join('、') || undefined}
+          title={chips.map(c => c.path).join('、') || undefined}
         >
-          {names.slice(0, 2).map(n => (
+          {chips.slice(0, 2).map(c => (
             <span
-              key={n}
-              className="max-w-full truncate rounded-full border border-chipborder bg-chipbg px-1.5 py-px text-xs leading-[1.6] text-muted"
+              key={c.id}
+              className="max-w-full truncate rounded-full px-1.5 py-px text-xs leading-[1.6]"
+              style={tagChipFace(c.color)}
             >
-              {n}
+              {c.path}
             </span>
           ))}
-          {names.length > 2
+          {chips.length > 2
             ? (
                 <span className="flex-none text-xs text-faint">
                   +
-                  {names.length - 2}
+                  {chips.length - 2}
                 </span>
               )
             : null}

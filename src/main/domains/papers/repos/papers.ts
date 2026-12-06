@@ -1,5 +1,6 @@
 import type { DbHandle, Json } from '../../../infra/db/client'
 import { normalizeDoi } from '@shared/arxiv/domain'
+import { isHexColor } from '@shared/lib/tagColor'
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 // 条目域（items + papers 同事务双行）与标签字典域；论文详情行内联 attachments 域的附件行。
 import log from 'electron-log/main'
@@ -717,10 +718,26 @@ export function allTags(handle: DbHandle): Json[] {
       parentId: tags.parentId,
       name: tags.name,
       sortOrder: tags.sortOrder,
+      color: tags.color,
     })
     .from(tags)
     .orderBy(tags.name)
     .all()
+}
+
+/**
+ * @description 设标签显式色（HEX）。派生色不落库：仅此处写入 tags.color，无清除入口（改了即显式）。
+ */
+export function setTagColor(handle: DbHandle, id: string, color: string): void {
+  if (!isHexColor(color))
+    throw new Error('颜色格式无效')
+  const r = handle.db
+    .update(tags)
+    .set({ color })
+    .where(eq(tags.id, id))
+    .run()
+  if (r.changes === 0)
+    throw new Error('标签不存在')
 }
 
 /**

@@ -1,6 +1,8 @@
 import type { Tag, Venue } from '@shared/types'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
-import { Check, Contrast, ExternalLink, FolderInput, ListChecks, MousePointerClick, Plus, Trash2, X } from 'lucide-react'
+import { effectiveTagColor, isHexColor, TAG_COLOR_SWATCHES, tagChipFace } from '@shared/lib/tagColor'
+import Sketch from '@uiw/react-color-sketch'
+import { Check, Contrast, ExternalLink, FolderInput, ListChecks, MousePointerClick, Pipette, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
@@ -87,14 +89,14 @@ export default function LibraryManagePage() {
       : all
   }, [tags, tagFilter])
 
+  /** 标签索引（胶囊取有效色与路径解析共用） */
+  const tagIndex = useMemo(() => buildTagIndex(tags), [tags])
+
   /** 标签 id → 完整路径（对话框提示用） */
-  const pathById = useMemo(() => {
-    const idx = buildTagIndex(tags)
-    return new Map(tags.map(t => [
-      t.id,
-      tagPathIn(idx, t.id),
-    ] as const))
-  }, [tags])
+  const pathById = useMemo(() => new Map(tags.map(t => [
+    t.id,
+    tagPathIn(tagIndex, t.id),
+  ] as const)), [tagIndex, tags])
 
   /** 全部标签完整路径（批量目标联想用） */
   const tagPathSuggestions = useMemo(() => tagRows.map(r => r.path), [tagRows])
@@ -695,6 +697,10 @@ export default function LibraryManagePage() {
                 )
               : tagRows.map((r, index) => {
                   const picked = batch && tagSel.has(r.tag.id)
+                  // 未进批量选中态的胶囊带标签色淡彩底；批量选中恢复标准选中样式（accent 描边+选中底）
+                  const face = picked
+                    ? undefined
+                    : tagChipFace(effectiveTagColor(r.tag, tagIndex))
                   return (
                     <Chip
                       key={r.tag.id}
@@ -705,7 +711,12 @@ export default function LibraryManagePage() {
                       aria-pressed={batch
                         ? picked
                         : undefined}
-                      className={cn('max-w-[22rem]', flashId === r.tag.id && 'ring-2 ring-accent-line')}
+                      style={face}
+                      className={cn(
+                        'max-w-[22rem]',
+                        !picked && 'border-transparent',
+                        flashId === r.tag.id && 'ring-2 ring-accent-line',
+                      )}
                       onClick={e => (batch
                         ? toggleTagChip(r.tag.id, index, e.shiftKey)
                         : setEditingTag(r.tag))}
@@ -1320,8 +1331,12 @@ interface TagManageDialogProps {
  * @description 标签管理对话框：改名/移动（a/b 路径寻址，跨级并入或移动+改名）、查看引用论文与摘除式删除集中一处；有未保存修改时关闭先确认。
  */
 function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogProps) {
-  const { tags, tagDirectCounts, renameTag, deleteTag, openTag } = useApp()
+  const { tags, tagDirectCounts, renameTag, deleteTag, openTag, setTagColor } = useApp()
   const [name, setName] = useState(tag.name)
+  /** 待存显式色（null=未改过，展示派生色）；无清除入口，选定即显式 */
+  const [color, setColor] = useState<string | null>(tag.color ?? null)
+  /** 自定义取色卡：null=收起；hex 为输入框自由文本，color 为最近一次合法值（渐变面显示用） */
+  const [picker, setPicker] = useState<{ color: string, hex: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -1333,6 +1348,8 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
   const refCount = tagDirectCounts[tag.id] ?? 0
   /** 待删子树规模（含自身），确认文案用 */
   const subtreeCount = useMemo(() => subtreeSize(tags, tag.id), [tags, tag.id])
+  /** 标签索引（色板行实时预览取有效色用） */
+  const tagIndex = useMemo(() => buildTagIndex(tags), [tags])
   /** 目标路径联想（含自身路径排除） */
   const tagMatches = useMemo(() => {
     const own = pathById.get(tag.id) ?? ''
@@ -1345,7 +1362,11 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
       .filter(p => p.toLowerCase().includes(key) && p !== own)
       .slice(0, 8)
   }, [pathById, name, tag.id])
-  const dirty = name.trim() !== tag.name
+  const nameChanged = name.trim() !== tag.name
+  const colorChanged = color !== (tag.color ?? null)
+  const dirty = nameChanged || colorChanged
+  /** 条目胶囊实时预览：未设显式色展示有效色（含继承），改色即切草稿色 */
+  const previewFace = tagChipFace(color ?? effectiveTagColor(tag, tagIndex))
 
   /** 有未保存修改时，Esc/遮罩/关闭钮先走放弃确认 */
   const handleDismiss = () => {
@@ -1356,16 +1377,25 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
 
   const save = async () => {
     const raw = name.trim()
-    if (!raw || res.kind === 'same' || res.kind === 'invalid' || busy)
+    const wantRename = !!raw && res.kind !== 'same' && res.kind !== 'invalid'
+    if ((!wantRename && !colorChanged) || busy)
       return
     setBusy(true)
     try {
-      const r = await renameTag(tag.id, raw)
-      toast.success(r.merged
-        ? `已并入，${r.moved} 篇论文引用已更新`
-        : '已改名')
-      if (!r.merged)
+      if (wantRename) {
+        const r = await renameTag(tag.id, raw)
+        toast.success(r.merged
+          ? `已并入，${r.moved} 篇论文引用已更新`
+          : '已改名')
+        if (r.merged) {
+          // 并入后源行删除，颜色无处可写
+          onClose()
+          return
+        }
         onSaved?.(tag.id)
+      }
+      if (colorChanged && color)
+        await setTagColor(tag.id, color)
       onClose()
     }
     catch (e) {
@@ -1392,6 +1422,17 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
     }
   }
 
+  /** 取色卡「完成」：HEX 合法才写入色草稿（非法时按钮已禁用，此处再守一道） */
+  const commitPicker = () => {
+    if (!picker)
+      return
+    const hex = picker.hex.trim().toLowerCase()
+    if (!isHexColor(hex))
+      return
+    setColor(hex)
+    setPicker(null)
+  }
+
   return (
     <>
       <ModalShell
@@ -1403,11 +1444,14 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
         panelClassName="w-[32rem] p-5"
       >
         <div className="flex items-center gap-2.5">
-          <span className="flex min-w-0 items-center gap-2 rounded-full bg-blue-soft px-3.5 py-1.5">
-            <span id="tag-manage-title" className="truncate text-sm font-semibold text-accent">
+          <span
+            className="flex min-w-0 items-center gap-2 rounded-full px-3.5 py-1.5"
+            style={previewFace}
+          >
+            <span id="tag-manage-title" className="truncate text-sm font-semibold">
               {pathById.get(tag.id) ?? tag.name}
             </span>
-            <span className="flex-none rounded-full bg-panel px-2 py-px text-xs text-accent">
+            <span className="flex-none rounded-full bg-panel px-2 py-px text-xs" style={{ color: previewFace.color }}>
               {refCount}
               {' '}
               篇
@@ -1474,6 +1518,117 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
               </div>
             )
           : null}
+        <div className="mt-5">
+          <div className="text-sm font-semibold text-muted">颜色</div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {TAG_COLOR_SWATCHES.map(c => (
+              <Button
+                key={c}
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`设为颜色 ${c}`}
+                aria-pressed={color === c}
+                title={color === c
+                  ? '当前颜色'
+                  : undefined}
+                className={cn(
+                  'rounded-full p-0',
+                  color === c && 'ring-2 ring-accent-line ring-offset-2 ring-offset-panel',
+                )}
+                style={{ background: c }}
+                onClick={() => setColor(c)}
+              />
+            ))}
+            {/* 自定义格：显式色不在色相快选内时直接显示该色，否则显示吸管图标 */}
+            {(() => {
+              const custom = color != null && !TAG_COLOR_SWATCHES.includes(color)
+              return (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="自定义颜色"
+                  aria-pressed={picker != null || custom}
+                  title="自定义颜色"
+                  className={cn(
+                    'rounded-full p-0',
+                    (picker != null || custom) && 'ring-2 ring-accent-line ring-offset-2 ring-offset-panel',
+                  )}
+                  style={custom
+                    ? { background: color }
+                    : undefined}
+                  onClick={() => (picker
+                    ? setPicker(null)
+                    : setPicker({
+                        color: color ?? effectiveTagColor(tag, tagIndex),
+                        hex: color ?? '',
+                      }))}
+                >
+                  {custom
+                    ? null
+                    : <Pipette />}
+                </Button>
+              )
+            })()}
+          </div>
+          {picker
+            ? (
+                <div className="ann-picker mt-2 flex gap-3.5 rounded-lg border border-panel-border bg-panel-soft p-3.5 shadow-pb-md">
+                  <Sketch
+                    color={isHexColor(picker.hex.trim().toLowerCase())
+                      ? picker.hex.trim().toLowerCase()
+                      : picker.color}
+                    disableAlpha
+                    width={170}
+                    presetColors={false}
+                    editableDisable={false}
+                    style={{ background: 'transparent', boxShadow: 'none' }}
+                    onChange={(c) => {
+                      setPicker(p => (p
+                        ? { ...p, color: c.hex, hex: c.hex }
+                        : p))
+                    }}
+                  />
+                  <div className="flex min-w-0 flex-1 flex-col justify-between pt-1 pb-0.5">
+                    <Input
+                      value={picker.hex}
+                      spellCheck={false}
+                      aria-label="颜色 HEX 值"
+                      placeholder="#2383e2"
+                      onChange={e => setPicker(p => (p
+                        ? { ...p, hex: e.target.value }
+                        : p))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter')
+                          commitPicker()
+                      }}
+                      className="h-[30px] text-sm"
+                    />
+                    <div className="flex justify-end gap-1.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setPicker(null)}
+                      >
+                        取消
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={!isHexColor(picker.hex.trim().toLowerCase())}
+                        onClick={commitPicker}
+                      >
+                        <Check />
+                        完成
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )
+            : null}
+        </div>
         <DialogFooter
           className="mt-4 gap-1.5"
           confirm={{
@@ -1481,7 +1636,7 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
               ? '并入'
               : '保存',
             icon: <Check />,
-            disabled: res.kind === 'same' || res.kind === 'invalid' || busy,
+            disabled: !dirty || res.kind === 'invalid' || busy,
             onClick: () => void save(),
           }}
         >

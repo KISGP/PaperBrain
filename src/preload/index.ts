@@ -800,6 +800,7 @@ const api = {
     invoke('reorder_tags', { parentId, ids }),
   renameTag: (id: string, name: string) => invoke('rename_tag', { id, name }),
   deleteTags: (ids: string[]) => invoke('delete_tags', { ids }),
+  setTagColor: (id: string, color: string) => invoke('set_tag_color', { id, color }),
 
   /* 分组（名义集合） */
   addGroup: (name: string) => invoke('add_group', { name }),

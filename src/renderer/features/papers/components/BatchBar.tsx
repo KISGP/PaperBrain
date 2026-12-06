@@ -1,6 +1,8 @@
+import { buildTagIndex } from '@shared/lib/paperOrder'
+import { effectiveTagColor } from '@shared/lib/tagColor'
 import { FolderPlus, GripVertical, Plus, Tag as TagIcon, Trash2, X } from 'lucide-react'
 // 多选批量操作条：打标签 / 加入分组 / 删除（二次确认）。选中 ≥1 篇时浮在列表顶部。
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
@@ -23,6 +25,8 @@ export default function BatchBar({
 }) {
   const { tags, groups, bulkAddTag, bulkAddGroup, bulkDelete } = useApp()
   const [menu, setMenu] = useState<'tag' | 'group' | null>(null)
+  /** 标签索引（菜单行色点取有效色用） */
+  const tagIndex = useMemo(() => buildTagIndex(tags), [tags])
   const [confirmDel, setConfirmDel] = useState(false)
   const [busy, setBusy] = useState(false)
   const [newTag, setNewTag] = useState('')
@@ -174,6 +178,13 @@ export default function BatchBar({
                                   : undefined}
                                 onClick={() => void applyTag(row.tag.id)}
                               >
+                                <span
+                                  className="size-2 flex-none rounded-full"
+                                  style={{
+                                    background: effectiveTagColor(row.tag, tagIndex),
+                                  }}
+                                  aria-hidden="true"
+                                />
                                 <span className="min-w-0 truncate">{row.tag.name}</span>
                               </Button>
                             ))}

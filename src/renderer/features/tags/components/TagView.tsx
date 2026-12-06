@@ -1,4 +1,5 @@
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
+import { effectiveTagColor } from '@shared/lib/tagColor'
 // 标签视图：只读展示某标签（含全部子孙标签）下的论文，复用列表行组件；不提供加成员/移出。
 import { useCallback, useMemo } from 'react'
 import { useApp } from '@/app/hooks/useApp'
@@ -44,6 +45,13 @@ export default function TagView() {
       <div
         className="relative z-[40] flex h-11 flex-none items-center gap-2 border-b border-chipborder bg-panel pl-pane-label pr-titlebar-reserve"
       >
+        <span
+          className="size-2 flex-none rounded-full"
+          style={{
+            background: effectiveTagColor(tag, tagIndex),
+          }}
+          aria-hidden="true"
+        />
         <span
           className="min-w-0 truncate text-md font-semibold text-text"
           title={tagPathIn(tagIndex, tag.id)}

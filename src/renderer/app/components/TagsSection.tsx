@@ -16,6 +16,8 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import { buildTagIndex } from '@shared/lib/paperOrder'
+import { derivedTagColor, effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
 import { tagChildrenIndex } from '@shared/lib/tagTree'
 import { ChevronDown, ChevronRight, GripVertical, Tag as TagIcon, Tags } from 'lucide-react'
 // rail 标签区块：树形缩进展示、同级拖拽排序、含子孙聚合计数；只读导航（不新建/改名/删除）。
@@ -39,6 +41,8 @@ interface TagTreeRowData {
   hasChildren: boolean
   expanded: boolean
   parentId: string | null
+  /** 有效色（显式/继承/派生，HEX）：行图标染色用 */
+  color: string
 }
 
 interface TagDragData {
@@ -192,7 +196,11 @@ function TagTreeRow({
         {...(listeners ?? {})}
         aria-pressed={active || keyboardSorting || isDragging}
       >
-        <TagIcon size={14} className="shrink-0 transition-opacity group-hover:opacity-0" />
+        <TagIcon
+          size={14}
+          className="shrink-0 transition-opacity group-hover:opacity-0"
+          style={{ color: row.color }}
+        />
         <GripVertical
           size={13}
           className="absolute cursor-grab text-faint opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
@@ -652,7 +660,12 @@ function VirtualTagTree({
         {pointerTag
           ? (
               <div className="flex h-[2.125rem] items-center gap-2 rounded-md bg-panel px-2 text-sm text-text shadow-pb">
-                <TagIcon size={14} />
+                <TagIcon
+                  size={14}
+                  style={{
+                    color: effectiveTagColor(pointerTag, tagById),
+                  }}
+                />
                 <span className="max-w-56 truncate">{pointerTag.name}</span>
               </div>
             )
@@ -669,6 +682,8 @@ interface CompactRootRowProps {
   index: number
   style: React.CSSProperties
   roots: Tag[]
+  /** 标签 id → 有效色（收起态圆片淡彩底用） */
+  colorById: Map<string, string>
   activeTagId: string | null
   view: string
   focusedTagId: string | null
@@ -685,6 +700,7 @@ function CompactRootRow({
   index,
   style,
   roots,
+  colorById,
   activeTagId,
   view,
   focusedTagId,
@@ -719,8 +735,11 @@ function CompactRootRow({
             'flex h-6 w-6 flex-none items-center justify-center rounded-full border text-xs leading-none',
             active
               ? 'border-transparent bg-selected text-text'
-              : 'border-chipborder bg-chipbg text-muted',
+              : 'border-transparent',
           )}
+          style={active
+            ? undefined
+            : tagChipFace(colorById.get(tag.id) ?? derivedTagColor(tag.id))}
           aria-hidden="true"
         >
           {tagInitial(tag.name)}
@@ -732,12 +751,14 @@ function CompactRootRow({
 
 function CompactRootList({
   roots,
+  colorById,
   activeTagId,
   view,
   rowHeight,
   onOpenTag,
 }: {
   roots: Tag[]
+  colorById: Map<string, string>
   activeTagId: string | null
   view: string
   rowHeight: number
@@ -791,6 +812,7 @@ function CompactRootList({
   const rowProps = useMemo(
     () => ({
       roots,
+      colorById,
       activeTagId,
       view,
       focusedTagId,
@@ -800,6 +822,7 @@ function CompactRootList({
     }),
     [
       activeTagId,
+      colorById,
       focusedTagId,
       handleRowKeyDown,
       onOpenTag,
@@ -879,6 +902,14 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
 
   const { roots, children } = useMemo(() => tagChildrenIndex(tags), [tags])
   const counts = useMemo(() => new Map(Object.entries(tagCounts)), [tagCounts])
+  /** 标签 id → 有效色（树行图标与收起态圆片共用） */
+  const colorById = useMemo(() => {
+    const index = buildTagIndex(tags)
+    return new Map(tags.map(t => [
+      t.id,
+      effectiveTagColor(t, index),
+    ] as const))
+  }, [tags])
   const rowHeight = useRailRowHeight()
   const rows = useMemo(() => {
     const result: TagTreeRowData[] = []
@@ -893,6 +924,7 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
           hasChildren: kids.length > 0,
           expanded,
           parentId: tag.parentId ?? null,
+          color: colorById.get(tag.id) ?? derivedTagColor(tag.id),
         })
         if (expanded && kids.length > 0)
           appendLevel(kids, depth + 1)
@@ -900,7 +932,13 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
     }
     appendLevel(roots, 0)
     return result
-  }, [children, counts, roots, tagExpanded])
+  }, [
+    children,
+    colorById,
+    counts,
+    roots,
+    tagExpanded,
+  ])
   const treeVisible = sideOpen && !tagsCollapsed
 
   return (
@@ -965,6 +1003,7 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
         ? (
             <CompactRootList
               roots={roots}
+              colorById={colorById}
               activeTagId={activeTagId}
               view={view}
               rowHeight={rowHeight}

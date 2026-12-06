@@ -307,6 +307,8 @@ export const tags = sqliteTable('tags', {
   // 父标签 id（子标签体系，单父树）；NULL=顶级。自引用外键守门：父必存在、不可先于子删除
   parentId: text('parent_id').references((): AnySQLiteColumn => tags.id),
   name: text('name').notNull(),
+  // 显式颜色（HEX）；NULL=未改过，展示色按 id 派生（shared/lib/tagColor）
+  color: text('color'),
   createdAt: text('created_at'),
   // 同级兄弟排序位（仅在同一父下比较；rail 拖拽只重排同父兄弟）
   sortOrder: integer('sort_order').notNull().default(0),

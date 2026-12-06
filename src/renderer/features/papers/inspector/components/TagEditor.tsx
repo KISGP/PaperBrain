@@ -1,6 +1,7 @@
 import type { Paper, PaperPatch, Tag } from '@shared/types'
 import type { TagRow } from '../../lib/tagPicker'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
+import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
 import { Plus, X } from 'lucide-react'
 // 标签编辑：chips（全路径显示，移除）+ 墙尾「+ 新建标签」chip 点击原地展开胶囊输入（聚焦树形浏览
 // 字典 / 输入过滤扁平候选 / 斜杠路径建链），失焦或 Esc 收起回 chip。
@@ -114,7 +115,8 @@ export default function TagEditor({
               : ''
             return (
               <span
-                className="inline-flex items-center gap-1.25 whitespace-nowrap rounded-full bg-chipbg py-1.25 pl-2.5 pr-1.25 text-xs text-text"
+                className="inline-flex items-center gap-1.25 whitespace-nowrap rounded-full py-1.25 pl-2.5 pr-1.25 text-xs"
+                style={tagChipFace(effectiveTagColor(t, tagIndex))}
                 key={t.id}
               >
                 {parents
@@ -232,6 +234,17 @@ export default function TagEditor({
                       }
                     }}
                   >
+                    {!row.structural
+                      ? (
+                          <span
+                            className="size-2 flex-none rounded-full"
+                            style={{
+                              background: effectiveTagColor(row.tag, tagIndex),
+                            }}
+                            aria-hidden="true"
+                          />
+                        )
+                      : null}
                     {flat && row.path !== row.tag.name
                       ? (
                           <span className="min-w-0 truncate text-faint">
