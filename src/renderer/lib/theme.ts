@@ -293,6 +293,18 @@ export function useSystemPrefersDark(): boolean {
 }
 
 /**
+ * @description 解析实际生效深浅：显式档直用，system 档跟系统偏好。不经 data-theme 回读，过渡回调帧与回播事件存在时序竞争。
+ * @param setting 主题设置档。
+ * @returns 实际生效深浅。
+ */
+export function useEffectiveTheme(setting: ThemeSetting): 'light' | 'dark' {
+  const systemDark = useSystemPrefersDark()
+  return setting === 'system'
+    ? (systemDark ? 'dark' : 'light')
+    : setting
+}
+
+/**
  * @description React 侧配色方案订阅：引用或自定义配对变化都会换键，供 canvas/three 等绘制层重取令牌。
  * @returns 方案状态键（引用 + 配对）。
  */

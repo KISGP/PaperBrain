@@ -14,7 +14,7 @@ import { saveSetting } from '@/lib/settings'
 import {
   broadcastUiTheme,
   normalizeTheme,
-  useSystemPrefersDark,
+  useEffectiveTheme,
 } from '@/lib/theme'
 import { isPaperView } from '@/store/store'
 
@@ -148,12 +148,7 @@ export default function TopBar() {
   const { target: controlsTarget } = useTitlebarControls()
   const shareHeader = controlsTarget !== null
   /* 生效主题由设置值 + 系统偏好确定，不经 data-theme 回读（过渡回调帧与回播事件存在时序竞争） */
-  const setting = normalizeTheme(settings.theme)
-  const systemDark = useSystemPrefersDark()
-  const effective: 'light' | 'dark'
-    = setting === 'system'
-      ? (systemDark ? 'dark' : 'light')
-      : setting
+  const effective = useEffectiveTheme(normalizeTheme(settings.theme))
   const [isMax, setIsMax] = useState(false)
   const [syncing, setSyncing] = useState(false)
 

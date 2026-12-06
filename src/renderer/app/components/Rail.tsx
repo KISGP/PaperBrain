@@ -33,6 +33,7 @@ import {
   sidebarNavIdForView,
 } from '@/lib/sidebarNav'
 import { readSidebarOrder } from '@/lib/sidebarSections'
+import { normalizeTheme, useEffectiveTheme } from '@/lib/theme'
 import { MENU_PANEL_CLS, menuItemCls } from '@/styles/menu'
 import GroupsSection from './GroupsSection'
 import { RailProgressBadge, RailProgressSection } from './RailProgress'
@@ -237,6 +238,9 @@ export default function Rail() {
   const [cloudDocsOpen, setCloudDocsOpen] = useState(true)
   const showCloudDocs = sideOpen && cloudDocsOpen
   const activeNav = sidebarNavIdForView(view)
+  // logo 反色走 CSS invert：白芯片贴浅底隐形，浅色主题反色成深芯片，dark 用原图
+  const effectiveTheme = useEffectiveTheme(normalizeTheme(settings.theme))
+  const logoInvert = effectiveTheme === 'light'
   const visibleSections = readSidebarOrder(settings.sidebarOrder).filter(id =>
     id === 'groups'
       ? settings.showGroups !== false
@@ -352,7 +356,8 @@ export default function Rail() {
             onClick={() => setSideOpen(v => !v)}
           >
             <img
-              className="block h-7 w-7 flex-none object-contain transition-transform duration-150 ease-out group-hover/button:scale-105 group-active/button:scale-95"
+              className={cn('block h-7 w-7 flex-none rounded object-contain transition-transform duration-150 ease-out group-hover/button:scale-105 group-active/button:scale-95', logoInvert && 'invert')}
+              draggable={false}
               src="assets/logo.png"
               alt=""
             />
