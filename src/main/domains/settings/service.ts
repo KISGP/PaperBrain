@@ -100,6 +100,10 @@ export function getSettings(core: Core): Json {
     latexEngineDir: '',
     latexCacheDir: '',
     latexPreviewRetentionDays: LATEX_PREVIEW_RETENTION_DEFAULT,
+    // LaTeX 主编译文件：开启时所有编译以该文件为入口（按工作区根解析，可为子目录路径，不做存在性校验）；
+    // 关闭或值为空时编译当前聚焦的 .tex 文件
+    latexMainEntryEnabled: true,
+    latexMainEntryFile: 'main.tex',
   }
   const accountRow = core.handle.db
     .select({ value: settings.value })

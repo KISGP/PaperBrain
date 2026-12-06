@@ -3,7 +3,7 @@ import type { PdfPreviewSynctexPoint } from './PdfPreviewPage'
 import { FileWarning } from 'lucide-react'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSettledWidth } from '@/lib/useSettledWidth'
 import PdfPreviewPage from './PdfPreviewPage'
 
@@ -43,6 +43,12 @@ export default function LatexPdfPreview({
     setSeenKey(previewKey)
     setResult(null)
   }
+  // 滚动跟踪出的当前页码；同入口文件重编译后滚回该页。
+  const currentPageRef = useRef(1)
+  // 上一个成功加载的入口文件：区分「同文件重编译」（恢复页码）与「换了入口」（回第 1 页）。
+  const loadedEntryRef = useRef('')
+  // 待恢复页码；大于 0 表示新文档提交后需要滚回，恢复完成后归零。
+  const restorePageRef = useRef(0)
   const width = useSettledWidth(viewportRef, 250)
   const canLoad = version >= 1 && !!entryFile
   const previewDocument = canLoad
@@ -50,6 +56,25 @@ export default function LatexPdfPreview({
     : null
   const loading = canLoad && result === null
   const error = result?.error ?? ''
+
+  // 视口顶边所在页记为当前页；页面列表为空是文档销毁期间的内容塌缩，此时滚动复位不代表翻页。
+  const syncCurrentPage = useCallback(() => {
+    const viewport = viewportRef.current
+    if (!viewport)
+      return
+    const pages = viewport.querySelectorAll<HTMLElement>('[data-latex-page]')
+    if (pages.length === 0)
+      return
+    const viewportTop = viewport.getBoundingClientRect().top
+    let current = 1
+    for (const page of pages) {
+      if (page.getBoundingClientRect().bottom <= viewportTop)
+        current++
+      else
+        break
+    }
+    currentPageRef.current = current
+  }, [])
 
   useEffect(() => {
     if (!canLoad)
@@ -67,6 +92,15 @@ export default function LatexPdfPreview({
           void next.destroy()
           return
         }
+        // 同入口文件重编译恢复原页码（页数缩减时夹到最后一页）；换入口文件回到第 1 页。
+        const restorePage = loadedEntryRef.current === entryFile
+          ? Math.min(currentPageRef.current, next.numPages)
+          : 1
+        loadedEntryRef.current = entryFile
+        currentPageRef.current = restorePage
+        restorePageRef.current = restorePage > 1
+          ? restorePage
+          : 0
         setResult({ document: next, error: '' })
       })
       .catch((e) => {
@@ -89,6 +123,43 @@ export default function LatexPdfPreview({
     canLoad,
   ])
 
+  // 新文档提交后滚回原页码：各页高度要等 getPage 返回才写入内联样式，期间布局塌缩，需等目标页
+  // 及其前所有页高度就位再定位，否则按塌缩布局算出的偏移会落错。
+  useLayoutEffect(() => {
+    const restorePage = restorePageRef.current
+    const viewport = viewportRef.current
+    if (!restorePage || !previewDocument || !viewport)
+      return
+    let raf = 0
+    let attempts = 0
+    const step = () => {
+      if (restorePageRef.current === 0)
+        return
+      const pages = Array.from(viewport.querySelectorAll<HTMLElement>('[data-latex-page]'))
+      const target = pages.find(el => Number(el.dataset.latexPage) === restorePage)
+      // 内联高度写在包装层内 PdfPreviewPage 的根节点上（包装层自身无高度），getPage 返回后才写入
+      const pageReady = (el: HTMLElement): boolean => {
+        const page = el.firstElementChild
+        return page instanceof HTMLElement && page.style.height !== ''
+      }
+      const settled = !!target
+        && pageReady(target)
+        && pages.slice(0, restorePage - 1).every(pageReady)
+      if (target && settled) {
+        restorePageRef.current = 0
+        viewport.scrollTop += target.getBoundingClientRect().top - viewport.getBoundingClientRect().top
+        return
+      }
+      // 高度长时间未就位则放弃恢复，避免无限轮询。
+      if (++attempts < 240)
+        raf = requestAnimationFrame(step)
+      else
+        restorePageRef.current = 0
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [previewDocument])
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-panel-soft">
       {previewDocument
@@ -103,21 +174,22 @@ export default function LatexPdfPreview({
             </div>
           )
         : null}
-      <div ref={viewportRef} className="min-h-0 flex-1 overflow-auto p-4">
+      <div ref={viewportRef} className="min-h-0 flex-1 overflow-auto p-4" onScroll={syncCurrentPage}>
         {previewDocument
           ? (
               <div className="flex min-w-0 flex-col items-center gap-4">
                 {Array.from({ length: previewDocument.numPages }, (_, index) => index + 1).map(pageNumber => (
-                  <PdfPreviewPage
-                    key={`${entryFile}:${version}:${pageNumber}`}
-                    document={previewDocument}
-                    pageNumber={pageNumber}
-                    width={width}
-                    maxScale={2}
-                    root={viewportRef.current}
-                    className="flex min-h-24 flex-col items-center bg-white shadow-md"
-                    onSynctexEdit={onSynctexEdit}
-                  />
+                  <div key={`${entryFile}:${version}:${pageNumber}`} data-latex-page={pageNumber}>
+                    <PdfPreviewPage
+                      document={previewDocument}
+                      pageNumber={pageNumber}
+                      width={width}
+                      maxScale={2}
+                      root={viewportRef.current}
+                      className="flex min-h-24 flex-col items-center bg-white shadow-md"
+                      onSynctexEdit={onSynctexEdit}
+                    />
+                  </div>
                 ))}
               </div>
             )

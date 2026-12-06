@@ -33,6 +33,7 @@ import {
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import ModalShell from '@/components/ui/ModalShell'
 import Switch from '@/components/ui/Switch'
 import ConfirmDialog from '@/components/widget/ConfirmDialog'
@@ -62,6 +63,8 @@ import './LatexWorkspace.css'
 
 const AUTOSAVE_MS = 800
 const MAX_LOG_LENGTH = 50_000
+// 主编译入口设置默认值，与 main 侧 getSettings 的合并默认保持一致。
+const DEFAULT_MAIN_ENTRY_FILE = 'main.tex'
 
 interface Props {
   paperId: string
@@ -90,6 +93,16 @@ interface LatexNavigationTarget {
 
 function normalizeLogPath(value: string): string {
   return value.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/\/$/, '').toLowerCase()
+}
+
+// 规整主编译文件名：去首尾空白、反斜杠统一为正斜杠、剥 ./ 与前导 /；空串表示未配置。
+function normalizeMainEntryFile(value: unknown): string {
+  if (typeof value !== 'string')
+    return ''
+  const normalized = value.trim().replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/^\//, '')
+  return normalized === '.'
+    ? ''
+    : normalized
 }
 
 function getTabTitle(fileName: string, tabs: LatexWorkspaceTabItem[]): string {
@@ -203,6 +216,50 @@ function parseCompileLog(
       columnNumber,
     }
   })
+}
+
+// 主编译文件设置行：编辑态为本地草稿，settingsValue 变化时丢弃草稿回显真值；失焦提交规整后的文件名。
+function LatexMainEntryRow({
+  enabled,
+  fileName,
+  disabled,
+  onToggle,
+  onFileNameCommit,
+}: {
+  enabled: boolean
+  fileName: string
+  disabled: boolean
+  onToggle: () => void
+  onFileNameCommit: (raw: string) => void
+}) {
+  const [draft, setDraft] = useState<{ settingsValue: string, value: string } | null>(null)
+  const value = draft?.settingsValue === fileName
+    ? draft.value
+    : fileName
+  return (
+    <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-text">主编译文件</div>
+        <p className="mt-1 text-xs leading-5 text-muted">
+          开启后所有编译都以该文件为入口（按工作区根解析，可填子目录路径，不校验是否存在）；关闭后编译当前聚焦的 `.tex` 文件。
+        </p>
+        <Input
+          className="mt-2 w-64"
+          value={value}
+          placeholder="main.tex"
+          disabled={disabled || !enabled}
+          onChange={e => setDraft({ settingsValue: fileName, value: e.target.value })}
+          onBlur={() => {
+            if (!draft)
+              return
+            setDraft(null)
+            onFileNameCommit(draft.value)
+          }}
+        />
+      </div>
+      <Switch checked={enabled} label="使用主编译文件" disabled={disabled} onChange={onToggle} />
+    </div>
+  )
 }
 
 /**
@@ -341,6 +398,8 @@ export default function LatexWorkspace({
   const [autoSave, setAutoSave] = useState(true)
   const [skipImages, setSkipImages] = useState(false)
   const [continueOnError, setContinueOnError] = useState(true)
+  const [mainEntryEnabled, setMainEntryEnabled] = useState(true)
+  const [mainEntryFile, setMainEntryFile] = useState(DEFAULT_MAIN_ENTRY_FILE)
   const [autoCompileReady, setAutoCompileReady] = useState(false)
   const [settingsSaving, setSettingsSaving] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -370,6 +429,8 @@ export default function LatexWorkspace({
   const editorGridRef = useGridRef()
   const autoSaveRef = useRef(true)
   const skipImagesRef = useRef(false)
+  const mainEntryEnabledRef = useRef(true)
+  const mainEntryFileRef = useRef(DEFAULT_MAIN_ENTRY_FILE)
   const timerRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
   const draggedTabRef = useRef('')
@@ -425,14 +486,20 @@ export default function LatexWorkspace({
         const autoSaveEnabled = settings.latexAutoSave !== false
         const skipImagesEnabled = settings.latexSkipImages === true
         const continueOnErrorEnabled = settings.latexContinueOnError !== false
+        const mainEntryOn = settings.latexMainEntryEnabled !== false
+        const mainEntryFileValue = normalizeMainEntryFile(settings.latexMainEntryFile)
         autoCompileRef.current = enabled
         autoSaveRef.current = autoSaveEnabled
         skipImagesRef.current = skipImagesEnabled
+        mainEntryEnabledRef.current = mainEntryOn
+        mainEntryFileRef.current = mainEntryFileValue
         autoCompileReadyRef.current = true
         setAutoCompile(enabled)
         setAutoSave(autoSaveEnabled)
         setSkipImages(skipImagesEnabled)
         setContinueOnError(continueOnErrorEnabled)
+        setMainEntryEnabled(mainEntryOn)
+        setMainEntryFile(mainEntryFileValue)
         setAutoCompileReady(true)
       })
       .catch((error: unknown) => {
@@ -457,7 +524,7 @@ export default function LatexWorkspace({
   }, [])
 
   const updateLatexSetting = useCallback(async (
-    key: 'latexAutoCompile' | 'latexAutoSave' | 'latexSkipImages' | 'latexContinueOnError',
+    key: 'latexAutoCompile' | 'latexAutoSave' | 'latexSkipImages' | 'latexContinueOnError' | 'latexMainEntryEnabled',
   ) => {
     if (!autoCompileReadyRef.current || settingsSaving)
       return
@@ -467,7 +534,9 @@ export default function LatexWorkspace({
         ? autoSaveRef.current
         : key === 'latexSkipImages'
           ? skipImagesRef.current
-          : continueOnError
+          : key === 'latexContinueOnError'
+            ? continueOnError
+            : mainEntryEnabledRef.current
     const next = !current
     setSettingsSaving(true)
     try {
@@ -487,14 +556,49 @@ export default function LatexWorkspace({
         skipImagesRef.current = next
         setSkipImages(next)
       }
-      else {
+      else if (key === 'latexContinueOnError') {
         setContinueOnError(next)
+      }
+      else {
+        mainEntryEnabledRef.current = next
+        setMainEntryEnabled(next)
       }
     }
     finally {
       setSettingsSaving(false)
     }
   }, [continueOnError, settingsSaving])
+
+  // 提交规整后的主编译文件名；与当前值相同或落盘失败时保留原值。
+  const commitMainEntryFile = useCallback(async (raw: string) => {
+    if (!autoCompileReadyRef.current || settingsSaving)
+      return
+    const next = normalizeMainEntryFile(raw)
+    if (next === mainEntryFileRef.current)
+      return
+    setSettingsSaving(true)
+    try {
+      if (!(await saveSetting({ latexMainEntryFile: next })))
+        return
+      mainEntryFileRef.current = next
+      setMainEntryFile(next)
+    }
+    finally {
+      setSettingsSaving(false)
+    }
+  }, [settingsSaving])
+
+  // 解析一次编译的入口文件：主编译入口开启且已配置时恒用配置值（不做存在性校验），
+  // 否则用聚焦的 .tex，再回落工作区根的 main.tex。
+  const resolveCompileEntry = useCallback((focusedFile: string): string => {
+    if (mainEntryEnabledRef.current && mainEntryFileRef.current)
+      return mainEntryFileRef.current
+    if (focusedFile.toLowerCase().endsWith('.tex'))
+      return focusedFile
+    return fileTreeRef.current.some(entry => entry.path === 'main.tex' && entry.editable)
+      ? 'main.tex'
+      : ''
+  }, [])
 
   const copyText = useCallback(
     async (text: string, label: string): Promise<void> => {
@@ -798,9 +902,14 @@ export default function LatexWorkspace({
       && autoCompileRef.current
       && fileName.toLowerCase().endsWith('.tex')
     ) {
-      await compileFile(fileName)
+      await compileFile(resolveCompileEntry(fileName))
     }
-  }, [clearSaveTimer, compileFile, persistCurrentExplicitly])
+  }, [
+    clearSaveTimer,
+    compileFile,
+    persistCurrentExplicitly,
+    resolveCompileEntry,
+  ])
 
   const saveAfterEdit = useCallback(async (fileName: string, text: string) => {
     const saved = await persist(fileName, text)
@@ -810,9 +919,9 @@ export default function LatexWorkspace({
       && autoCompileRef.current
       && fileName.toLowerCase().endsWith('.tex')
     ) {
-      await compileFile(fileName)
+      await compileFile(resolveCompileEntry(fileName))
     }
-  }, [compileFile, persist])
+  }, [compileFile, persist, resolveCompileEntry])
 
   const flushAndCompile = useCallback(
     async (entryFile: string): Promise<void> => {
@@ -918,7 +1027,7 @@ export default function LatexWorkspace({
         activateOpenFile(fileName)
         if (entry.editable && shouldCompile && !wasActive && autoCompileReadyRef.current && autoCompileRef.current && fileName.toLowerCase().endsWith('.tex')) {
           if (selectionSequence === tabSelectionSequenceRef.current)
-            await compileFile(fileName)
+            await compileFile(resolveCompileEntry(fileName))
         }
         return
       }
@@ -938,13 +1047,14 @@ export default function LatexWorkspace({
         activateOpenFile(fileName)
       // 选择已被后续点击取代时不再发起编译，避免旧文件结果覆盖当前预览
       if (selectionSequence === tabSelectionSequenceRef.current && entry.editable && shouldCompile && autoCompileReadyRef.current && autoCompileRef.current && fileName.toLowerCase().endsWith('.tex'))
-        await compileFile(fileName)
+        await compileFile(resolveCompileEntry(fileName))
     },
     [
       activateOpenFile,
       addFileTab,
       compileFile,
       loadDocument,
+      resolveCompileEntry,
     ],
   )
 
@@ -1622,17 +1732,20 @@ export default function LatexWorkspace({
         const initialTask = selectFile(initialSourceFile, false)
         const initialSequence = tabSelectionSequenceRef.current
         await initialTask
-        // 保留期内重新打开：先尝试复用已有预览，缺失时保持未编译态等待用户编译
-        try {
-          await window.api.latexPreviewRead(paperId, workspaceRoot, initialSourceFile)
-          compileViewStore.setState({
-            compiledFile: initialSourceFile,
-            previewVersion: 1,
-            compileState: 'idle',
-          })
-        }
-        catch {
-          /* 预览已过期或被清理，等待本次编译 */
+        // 保留期内重新打开：按解析出的编译入口尝试复用已有预览，缺失时保持未编译态等待用户编译
+        const previewEntry = resolveCompileEntry(initialSourceFile)
+        if (previewEntry) {
+          try {
+            await window.api.latexPreviewRead(paperId, workspaceRoot, previewEntry)
+            compileViewStore.setState({
+              compiledFile: previewEntry,
+              previewVersion: 1,
+              compileState: 'idle',
+            })
+          }
+          catch {
+            /* 预览已过期或被清理，等待本次编译 */
+          }
         }
         const pendingFile = pendingOpenFileRef.current
         if (pendingFile && pendingFile !== initialSourceFile) {
@@ -1661,6 +1774,7 @@ export default function LatexWorkspace({
     filesLoaded,
     initialSourceFile,
     paperId,
+    resolveCompileEntry,
     selectFile,
     setLoading,
     workspaceRoot,
@@ -1794,15 +1908,7 @@ export default function LatexWorkspace({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [saveCurrent])
 
-  const activeIsTex = activeFile.toLowerCase().endsWith('.tex')
-  const mainFileExists = files.some(
-    entry => entry.path === 'main.tex' && entry.editable,
-  )
-  const manualEntry = activeIsTex
-    ? activeFile
-    : mainFileExists
-      ? 'main.tex'
-      : ''
+  const manualEntry = resolveCompileEntry(activeFile)
 
   const savePreview = async () => {
     try {
@@ -2300,6 +2406,13 @@ export default function LatexWorkspace({
                       onChange={() => void updateLatexSetting('latexAutoCompile')}
                     />
                   </div>
+                  <LatexMainEntryRow
+                    enabled={mainEntryEnabled}
+                    fileName={mainEntryFile}
+                    disabled={!autoCompileReady || settingsSaving}
+                    onToggle={() => void updateLatexSetting('latexMainEntryEnabled')}
+                    onFileNameCommit={raw => void commitMainEntryFile(raw)}
+                  />
                   <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-text">自动保存</div>
