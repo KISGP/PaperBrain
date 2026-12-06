@@ -51,6 +51,15 @@ function fileSystemEntryPath(entry: DroppedEntry): string {
   return entry.fullPath.replace(/^\/+/, '')
 }
 
+// 落点目录与右键菜单同语义：目录行取自身路径，文件行取父目录。
+function rowTargetDirectory(row: { path: string, directory: boolean }): string {
+  if (row.directory)
+    return row.path
+  return row.path.includes('/')
+    ? row.path.slice(0, row.path.lastIndexOf('/'))
+    : ''
+}
+
 async function collectExternalEntries(dataTransfer: DataTransfer): Promise<LatexImportEntry[]> {
   const result: LatexImportEntry[] = []
   type ExternalDropItem
@@ -331,22 +340,19 @@ export default function LatexFileTree({
   }
 
   const targetDirectory = menuTarget
-    ? menuTarget.directory
-      ? menuTarget.path
-      : menuTarget.path.includes('/')
-        ? menuTarget.path.slice(0, menuTarget.path.lastIndexOf('/'))
-        : ''
+    ? rowTargetDirectory(menuTarget)
     : ''
 
-  const directoryForTarget = (target: EventTarget | null): string | null => {
+  const directoryForTarget = (target: EventTarget | null): string => {
     const row = target instanceof HTMLElement
       ? target.closest<HTMLElement>('[data-tree-entry]')
       : null
     if (!row)
       return ''
-    return row.dataset.treeDirectory === 'true'
-      ? row.dataset.treePath ?? ''
-      : null
+    return rowTargetDirectory({
+      path: row.dataset.treePath ?? '',
+      directory: row.dataset.treeDirectory === 'true',
+    })
   }
 
   const onDragStart = (event: ReactDragEvent, path: string, directory: boolean): void => {
@@ -372,12 +378,12 @@ export default function LatexFileTree({
       return
     event.preventDefault()
     event.stopPropagation()
-    const target = directoryForTarget(event.target)
-    if (busy || target === null) {
+    if (busy) {
       event.dataTransfer.dropEffect = 'none'
       setDropTarget(null)
       return
     }
+    const target = directoryForTarget(event.target)
     event.dataTransfer.dropEffect = types.includes(INTERNAL_DND_TYPE)
       ? 'move'
       : 'copy'
@@ -400,8 +406,10 @@ export default function LatexFileTree({
     event.stopPropagation()
     const target = directoryForTarget(event.target)
     setDropTarget(null)
-    if (busy || target === null)
+    if (busy) {
+      toast.error('文件操作进行中，请稍后再试')
       return
+    }
     const internal = event.dataTransfer.getData(INTERNAL_DND_TYPE)
     if (internal) {
       try {
