@@ -141,8 +141,8 @@ html[data-motion="reduce"] .shimmer {
   filter: invert(1) hue-rotate(180deg);
 }
 
-/* ===== 预置界面字体：public/fonts 目录即真相（vite 插件生成 fonts/manifest.json，
-   启动时 renderer/lib/fonts.ts 按清单 FontFace 动态注册、惰性下载）——此处不再写 @font-face ===== */
+/* ===== 预置界面字体：Google Fonts css2 分片直链（启动时 renderer/lib/fonts.ts 拉
+   unicode-range CSS 注入 <style>）——此处不写 @font-face ===== */
 
 /* ===== 全局基元 ===== */
 @layer components {

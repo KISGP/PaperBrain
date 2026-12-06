@@ -66,6 +66,8 @@ export function getSettings(core: Core): Json {
     searchCacheTtl: SEARCH_CACHE_TTL_DEF,
     uiFont: '',
     uiFontSize: 16,
+    // 从 Google Fonts 添加的字体家族名清单（css2 直链，选中态 uiFont 存 online:<Family>）
+    onlineFonts: [],
     uiMotion: 'system',
     annotationColors: [],
     mdShortcuts: {},

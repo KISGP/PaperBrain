@@ -10,6 +10,6 @@
 - Markdown 导出：附件行右键将任意 PDF 转成同目录 Markdown；缺失的图表、参考文献与公式结果通过提取任务引擎补齐，正文按 V3 文本框归属与分栏，PDF.js 文本坐标只用于框内匹配和排序；图表引用 PDF 旁 `.figure/<attachmentId>` / `.table/<attachmentId>` 裁剪目录。
 - 阅读页由 pdf.js 绘制（每标签文档 Worker，ImageBitmap 回主线程上屏），与后台提取的 pdfium 引擎相互独立；后台提取工作进程崩溃/被杀只影响当前任务（遗留 running 行由启动修复回收）。
 - pdf.js 渲染失败不回退其他引擎：页面显示错误态（可用系统程序打开原文件）
-- 预置字体 = `renderer/public/fonts` 目录即真相（「家族-字重.ttf」自动聚合，构建时生成 manifest）
+- 预置字体 = Google Fonts css2 分片直链（仅 Noto Serif SC 可变字重，源回退链 fonts.googleapis.cn → fonts.font.im → fonts.googleapis.com）；无本地字体资产，三源均不可达时静默回落系统栈，已用分片由 Chromium 磁盘缓存跨启动复用
 - schema 无迁移机制：改 schema 后删库重建（删除存储根下的 server.sqlite；local.sqlite 同规则，chats.sqlite 按其文件单独重建）
 - 存储根可在设置页迁移：「更改位置」先开应用内弹窗（弹窗内选存放文件夹 → 预填「上级文件夹/PaperBrain」，最终路径可编辑并实时校验可写性与空间）→ 关阅读标签/结束 agent 进程/停提取 → WAL checkpoint → 复制并核对文件数与字节 → 写配置 → 重启；迁移期间 IPC 写命令被写锁拒绝，成功后旧副本在新进程启动时移入回收站。存储未就绪时主窗带 `?boot=welcome` 参数进引导页（不初始化后端、不显示主界面），引导期间关窗即退出。设置页通用分类「打开引导」可在运行中换库（不迁移数据、原库保留原位），确认后主进程延时自动重启生效。

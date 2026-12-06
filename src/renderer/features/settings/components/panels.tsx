@@ -2,6 +2,7 @@ import type { DragEndEvent } from '@dnd-kit/core'
 import type { OnnxGpuDevice, OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
 import type { CustomThemeScheme, RadixAccentId, RadixNeutralId, ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import type { ThemeSetting, UiMotionSetting } from '@shared/types'
+import type { GoogleFontAddResult } from './GoogleFontDialog'
 import type { SidebarNavId } from '@/lib/sidebarNav'
 import type { SidebarSectionId } from '@/lib/sidebarSections'
 import {
@@ -46,7 +47,7 @@ import {
 
 } from '@shared/lib/themeSchemes'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Compass, FolderOpen, GripVertical, Plus, Trash2 } from 'lucide-react'
+import { Compass, FolderOpen, GripVertical, Trash2 } from 'lucide-react'
 import { nanoid } from 'nanoid'
 // 设置页分类面板：通用、外观、提取、检索、高级。
 // 每个面板返回一张组卡；写入统一走 lib/settings 的 saveSetting（patch 合并语义）+ config 查询失效。
@@ -66,8 +67,10 @@ import { cn } from '@/lib/cn'
 import {
   broadcastUiFont,
   broadcastUiFontSize,
-  loadPresetFonts,
+  ensureOnlineFontCss,
   normalizeUiFontSize,
+  PRESET_FONTS,
+  removeOnlineFontCss,
   UI_FONT_SIZES,
 } from '@/lib/fonts'
 import { logger } from '@/lib/logger'
@@ -95,6 +98,7 @@ import { GroupCaption, SettingRow } from '../ui'
 import CustomSchemeDialog from './CustomSchemeDialog'
 import ExtractModelsSettings from './ExtractModelsSettings'
 import FontPicker from './FontPicker'
+import GoogleFontDialog from './GoogleFontDialog'
 import SearchSourcesPanel from './SearchSources'
 import StorageLocationCard from './StorageLocation'
 import ThemeSchemeSelect from './ThemeSchemeSelect'
@@ -346,12 +350,40 @@ export function AppearancePanel() {
     queryFn: () => window.api.fonts_list(),
   })
   const fonts = fontsQuery.data?.fonts ?? []
-  // 预置字体 = public/fonts 目录即真相（vite 插件生成的 manifest），加字体无需改代码
-  const presetQuery = useQuery({
-    queryKey: ['preset-fonts'],
-    queryFn: loadPresetFonts,
-  })
-  const presets = presetQuery.data ?? []
+  // 预置字体 = 常量清单（Google Fonts 分片直链，启动时 lib/fonts.ts 注入 CSS）
+  const presets = PRESET_FONTS
+  // 在线字体清单（settings.onlineFonts，css2 直链家族名）
+  const onlineFamilies = Array.isArray(settings.onlineFonts)
+    ? settings.onlineFonts.map(String)
+    : []
+  const [onlineDialog, setOnlineDialog] = useState(false)
+  // 选中字体 = 存设置 + 跨窗广播（onPick 与导入后自动应用共用）
+  const pickFont = (id: string) => {
+    void saveSetting({ uiFont: id }).then(() =>
+      void qc.invalidateQueries({
+        queryKey: ['config'],
+      }),
+    )
+    void broadcastUiFont(id)
+  }
+  // 在线字体校验落库：css2 验证通过写入 settings 并立即应用
+  const addOnlineFont = async (family: string): Promise<GoogleFontAddResult> => {
+    const name = family.trim()
+    if (!name || onlineFamilies.includes(name))
+      return 'duplicate'
+    const result = await ensureOnlineFontCss(name)
+    if (result !== 'ok')
+      return result
+    await saveSetting({
+      onlineFonts: [...onlineFamilies, name],
+    }).then(() =>
+      void qc.invalidateQueries({
+        queryKey: ['config'],
+      }),
+    )
+    pickFont(`online:${name}`)
+    return 'ok'
+  }
   const uiFontSize = normalizeUiFontSize(settings.uiFontSize)
   const themeSetting = normalizeTheme(settings.theme)
   const uiMotion = normalizeUiMotion(settings.uiMotion)
@@ -624,75 +656,82 @@ export function AppearancePanel() {
         <SettingRow
           label="界面字体"
           control={(
-            <div className="flex w-full items-center gap-1.5">
-              <div className="min-w-0 flex-1">
-                <FontPicker
-                  value={String(settings.uiFont ?? '')}
-                  options={[
-                    ...presets.map(p => ({
-                      id: `preset:${p.id}`,
-                      kind: 'preset' as const,
-                      family: p.name,
-                      previewFamily: p.css,
-                      deletable: false,
-                    })),
-                    ...fonts.map(f => ({
-                      id: f.id,
-                      kind: 'custom' as const,
-                      family: String(f.family ?? f.id),
-                      previewFamily: `pb-custom-${f.id}`,
-                      deletable: true,
-                    })),
-                  ]}
-                  onPick={(id) => {
-                    void saveSetting({ uiFont: id }).then(() =>
+            <div className="min-w-0 flex-1">
+              <FontPicker
+                value={String(settings.uiFont ?? '')}
+                options={[
+                  ...presets.map(p => ({
+                    id: `preset:${p.id}`,
+                    kind: 'preset' as const,
+                    family: p.name,
+                    previewFamily: p.css,
+                    deletable: false,
+                  })),
+                  ...fonts.map(f => ({
+                    id: f.id,
+                    kind: 'custom' as const,
+                    family: String(f.family ?? f.id),
+                    previewFamily: `pb-custom-${f.id}`,
+                    deletable: true,
+                  })),
+                  ...onlineFamilies.map(f => ({
+                    id: `online:${f}`,
+                    kind: 'online' as const,
+                    family: f,
+                    previewFamily: f,
+                    deletable: true,
+                  })),
+                ]}
+                onPick={pickFont}
+                onAddLocal={() => {
+                  void window.api.fonts_add().then((r) => {
+                    void qc.invalidateQueries({
+                      queryKey: ['fonts'],
+                    })
+                    // 导入即应用：取最后导入的字体（对齐配色方案「新建后立即启用」模式）
+                    const last = (r?.fonts ?? []).at(-1)?.id
+                    if (last)
+                      pickFont(last)
+                  }).catch(e =>
+                    logger().error(
+                      '[fonts] add failed',
+                      e instanceof Error
+                        ? e.stack
+                        : String(e),
+                    ),
+                  )
+                }}
+                onAddOnline={() => setOnlineDialog(true)}
+                onDelete={(id) => {
+                  if (id.startsWith('online:')) {
+                    const family = id.slice('online:'.length)
+                    removeOnlineFontCss(family)
+                    void saveSetting({
+                      onlineFonts: onlineFamilies.filter(f => f !== family),
+                    }).then(() =>
                       void qc.invalidateQueries({
                         queryKey: ['config'],
                       }),
                     )
-                    void broadcastUiFont(id)
-                  }}
-                  onDelete={(id) => {
-                    void window.api.fonts_delete(id).then((r) => {
-                      void qc.invalidateQueries({
-                        queryKey: ['fonts'],
-                      })
-                      if (r?.resetToSystem) {
-                        void saveSetting({ uiFont: '' }).then(() =>
-                          void qc.invalidateQueries({
-                            queryKey: ['config'],
-                          }),
-                        )
-                        void broadcastUiFont('')
-                      }
-                    })
-                  }}
-                />
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="添加字体文件（.ttf / .otf / .ttc）"
-                title="添加字体文件（.ttf / .otf / .ttc）"
-                onClick={() => {
-                  void window.api
-                    .fonts_add()
-                    .then(() => qc.invalidateQueries({
+                    if (String(settings.uiFont ?? '') === id)
+                      pickFont('')
+                    return
+                  }
+                  void window.api.fonts_delete(id).then((r) => {
+                    void qc.invalidateQueries({
                       queryKey: ['fonts'],
-                    }))
-                    .catch(e =>
-                      logger().error(
-                        '[fonts] add failed',
-                        e instanceof Error
-                          ? e.stack
-                          : String(e),
-                      ),
-                    )
+                    })
+                    if (r?.resetToSystem) {
+                      void saveSetting({ uiFont: '' }).then(() =>
+                        void qc.invalidateQueries({
+                          queryKey: ['config'],
+                        }),
+                      )
+                      void broadcastUiFont('')
+                    }
+                  })
                 }}
-              >
-                <Plus />
-              </Button>
+              />
             </div>
           )}
         />
@@ -834,6 +873,14 @@ export function AppearancePanel() {
               onCancel={() => setSchemeEditor(null)}
               onSave={saveCustomScheme}
               onDelete={deleteCustomScheme}
+            />
+          )
+        : null}
+      {onlineDialog
+        ? (
+            <GoogleFontDialog
+              onAdd={addOnlineFont}
+              onClose={() => setOnlineDialog(false)}
             />
           )
         : null}

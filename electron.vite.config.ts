@@ -1,5 +1,5 @@
 import type { Plugin } from 'vite'
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -9,23 +9,6 @@ import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import { DEFAULT_THEME_SCHEME, schemeCssVars } from './src/shared/lib/themeSchemes'
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url))
-
-// 预置字体清单（目录即真相）：扫描 public/fonts 生成 manifest.json。
-// 命名 <Family>[-_]<Weight>.<ext>，同前缀聚合家族；显示名 = 前缀 -/_ 转空格。
-const WEIGHT_MAP: Record<string, string> = {
-  thin: '100',
-  extralight: '200',
-  light: '300',
-  regular: '400',
-  normal: '400',
-  medium: '500',
-  semibold: '600',
-  demibold: '600',
-  bold: '700',
-  extrabold: '800',
-  black: '900',
-  heavy: '900',
-}
 
 // 默认配色方案的静态 CSS 令牌：Tailwind @theme 与首帧兜底共用同一份生成值。
 function themeDefaultPlugin(): Plugin {
@@ -57,57 +40,6 @@ function themeDefaultPlugin(): Plugin {
     name: 'pb-theme-default',
     buildStart: generate,
     configureServer: generate,
-  }
-}
-
-function fontManifestPlugin(): Plugin {
-  const fontsDir = r('./src/renderer/public/fonts')
-  const generate = () => {
-    try {
-      mkdirSync(fontsDir, { recursive: true })
-      const families = new Map<string, { file: string, weight: string }[]>()
-      for (const f of readdirSync(fontsDir)) {
-        const m = /^(.+)\.(?:ttf|otf|ttc|woff2)$/i.exec(f)
-        if (!m)
-          continue
-        const stem = m[1]
-        const wm
-          = /^(.+?)[-_](thin|extralight|light|regular|normal|medium|semibold|demibold|bold|extrabold|black|heavy)$/i.exec(
-            stem,
-          )
-        const family = wm ? wm[1] : stem
-        const weight = wm
-          ? (WEIGHT_MAP[wm[2].toLowerCase()] ?? '400')
-          : '400'
-        const arr = families.get(family) ?? []
-        arr.push({ file: f, weight })
-        families.set(family, arr)
-      }
-      const fonts = [
-        ...families.entries(),
-      ]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([id, files]) => ({
-          id,
-          name: id.replace(/[_-]+/g, ' '),
-          css: `pb-preset-${id}`,
-          files,
-        }))
-      writeFileSync(`${fontsDir}/manifest.json`, JSON.stringify({ fonts }, null, 2))
-      console.log(`[font-manifest] ${fonts.length} 个预置字体家族`)
-    }
-    catch (e) {
-      console.warn('[font-manifest] 生成失败（预置字体将不可用）:', e)
-    }
-  }
-  return {
-    name: 'pb-font-manifest',
-    buildStart() {
-      generate()
-    },
-    configureServer() {
-      generate()
-    },
   }
 }
 
@@ -172,7 +104,6 @@ export default defineConfig({
       react(),
       themeDefaultPlugin(),
       tailwindcss(),
-      fontManifestPlugin(),
     ],
     resolve: {
       alias: {
