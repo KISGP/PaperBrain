@@ -55,7 +55,6 @@ export function getSettings(core: Core): Json {
     showSyncButton: false,
     zoteroConnectorEnabled: true,
     attachmentDeleteWarn: true,
-    hideAppLogo: false,
     // 论文列表布局：table（表格）/ card（卡片）
     listLayout: 'table',
     // 论文列表允许同时展开多篇附件。

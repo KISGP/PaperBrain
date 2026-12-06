@@ -13,7 +13,6 @@ import {
   FilePlus2,
   GraphStar,
   Library,
-  Menu,
   MessagesSquare,
   Rss as RssIcon,
   Search as SearchIcon,
@@ -238,7 +237,6 @@ export default function Rail() {
   const [cloudDocsOpen, setCloudDocsOpen] = useState(true)
   const showCloudDocs = sideOpen && cloudDocsOpen
   const activeNav = sidebarNavIdForView(view)
-  const hideLogo = settings.hideAppLogo === true
   const visibleSections = readSidebarOrder(settings.sidebarOrder).filter(id =>
     id === 'groups'
       ? settings.showGroups !== false
@@ -331,7 +329,7 @@ export default function Rail() {
 
   return (
     <aside
-      className="relative z-[2] flex h-full w-full flex-col items-stretch overflow-hidden bg-win pb-[0.625rem]"
+      className="relative z-2 flex h-full w-full flex-col items-stretch overflow-hidden bg-win pb-2.5"
       aria-label="侧栏"
       onContextMenu={(event) => {
         if (event.defaultPrevented)
@@ -347,23 +345,22 @@ export default function Rail() {
           <Button
             variant="ghost"
             type="button"
-            className="flex h-[1.875rem] w-[1.875rem] flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted transition-colors hover:bg-hover hover:text-text"
+            className="flex h-pane-label w-pane-label flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0.5 text-muted transition-colors hover:bg-hover hover:text-text"
             aria-label={sideOpen ? '收起侧栏' : '展开侧栏'}
             aria-pressed={sideOpen}
             title={sideOpen ? '收起侧栏' : '展开侧栏'}
             onClick={() => setSideOpen(v => !v)}
           >
-            <Menu size={16} />
+            <img
+              className="block h-7 w-7 flex-none object-contain transition-transform duration-150 ease-out group-hover/button:scale-105 group-active/button:scale-95"
+              src="assets/logo.png"
+              alt=""
+            />
           </Button>
         </div>
-        {!hideLogo && sideOpen
+        {sideOpen
           ? (
-              <div className="flex min-w-0 items-center gap-[0.4375rem] whitespace-nowrap text-base font-semibold text-text">
-                <img
-                  className="block h-5 w-5 flex-none rounded-md object-contain"
-                  src="assets/logo.png"
-                  alt=""
-                />
+              <div className="flex min-w-0 items-center whitespace-nowrap text-base font-semibold text-text">
                 <span className="truncate">PaperBrain</span>
               </div>
             )

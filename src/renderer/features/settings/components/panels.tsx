@@ -366,7 +366,6 @@ export function AppearancePanel() {
   const [schemeEditor, setSchemeEditor] = useState<{
     scheme: CustomThemeScheme | null
   } | null>(null)
-  const hideLogo = settings.hideAppLogo === true
   const listLayout: 'table' | 'card'
     = settings.listLayout === 'card'
       ? 'card'
@@ -450,15 +449,6 @@ export function AppearancePanel() {
       return
     }
     saveSidebar({ hiddenNav: next })
-  }
-
-  // 隐藏顶栏 logo：即时落库并刷新配置
-  const saveHideLogo = (v: boolean) => {
-    void saveSetting({ hideAppLogo: v }).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
   }
 
   // 列表布局：即时落库并刷新配置
@@ -717,16 +707,6 @@ export function AppearancePanel() {
       </SectionCard>
       <GroupCaption>界面</GroupCaption>
       <SectionCard>
-        <SettingRow
-          label="隐藏应用 logo"
-          control={(
-            <Switch
-              checked={hideLogo}
-              label="隐藏应用 logo"
-              onChange={() => saveHideLogo(!hideLogo)}
-            />
-          )}
-        />
         <SettingRow
           label="圆角面板"
           control={(
