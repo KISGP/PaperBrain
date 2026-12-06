@@ -37,6 +37,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { Button, buttonVariants } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import { cn } from '@/lib/cn'
 import { PDF_THEMES, setPdfTheme, usePdfTheme } from '@/lib/pdfTheme'
 import {
@@ -316,11 +317,9 @@ export default function ReaderToolbar({
     const toolbar = (
       <Button
         variant="ghost"
+        size="icon-sm"
         key={`tb-${mode}`}
-        className={cn(
-          'flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded border-0 transition-colors',
-          active ? 'bg-active' : 'bg-transparent text-muted hover:bg-hover hover:text-text',
-        )}
+        className={cn('flex-none', active && 'bg-active')}
         style={active
           ? { color: lastColor }
           : undefined}
@@ -331,7 +330,7 @@ export default function ReaderToolbar({
           : `${label}：点击激活，选中文字直接创建`}
         onClick={toggle}
       >
-        <Icon size={15} />
+        <Icon />
       </Button>
     )
     const menu = (
@@ -349,7 +348,7 @@ export default function ReaderToolbar({
           setMoreOpen(false)
         }}
       >
-        <Icon size={15} />
+        <Icon />
         {' '}
         {label}
       </Button>
@@ -385,7 +384,7 @@ export default function ReaderToolbar({
           disabled={!pageCount}
           onClick={togglePen}
         >
-          <Pen size={15} />
+          <Pen />
         </Button>
         {penActive
           && penPanelOpen
@@ -480,7 +479,7 @@ export default function ReaderToolbar({
           setMoreOpen(false)
         }}
       >
-        <Pen size={15} />
+        <Pen />
         {' '}
         画笔涂写
       </Button>
@@ -502,10 +501,10 @@ export default function ReaderToolbar({
       onClick={onSelect}
     >
       <span
-        className={
-          `h-3.5 w-3.5 flex-none rounded-full border border-panel-border ${
-            theme.color ? '' : 'bg-white'}`
-        }
+        className={cn(
+          'h-3.5 w-3.5 flex-none rounded-full border border-panel-border',
+          !theme.color && 'bg-white',
+        )}
         style={theme.color
           ? { background: theme.color }
           : undefined}
@@ -661,7 +660,7 @@ export default function ReaderToolbar({
         title="更多阅读工具"
         onClick={() => setMoreOpen(open => !open)}
       >
-        <MoreHorizontal size={15} />
+        <MoreHorizontal />
       </Button>
       {moreOpen && (
         <>
@@ -687,7 +686,7 @@ export default function ReaderToolbar({
                   setMoreOpen(false)
                 }}
               >
-                <BookOpen size={15} />
+                <BookOpen />
                 {' '}
                 双栏视图
               </Button>
@@ -704,7 +703,7 @@ export default function ReaderToolbar({
                   setMoreOpen(false)
                 }}
               >
-                <GalleryHorizontal size={15} />
+                <GalleryHorizontal />
                 {' '}
                 横向滚动
               </Button>
@@ -724,8 +723,8 @@ export default function ReaderToolbar({
                 }}
               >
                 {annotationsVisible
-                  ? <Eye size={15} />
-                  : <EyeOff size={15} />}
+                  ? <Eye />
+                  : <EyeOff />}
                 {annotationsVisible ? '隐藏批注' : '显示批注'}
               </Button>
             )}
@@ -747,7 +746,7 @@ export default function ReaderToolbar({
                   setMoreOpen(false)
                 }}
               >
-                <Flashlight size={15} />
+                <Flashlight />
                 {' '}
                 激光笔指读
               </Button>
@@ -769,7 +768,7 @@ export default function ReaderToolbar({
                   setMoreOpen(false)
                 }}
               >
-                <Lambda size={15} />
+                <Lambda />
                 {' '}
                 公式点击识别
               </Button>
@@ -791,7 +790,7 @@ export default function ReaderToolbar({
                   setMoreOpen(false)
                 }}
               >
-                <MessagesSquare size={15} />
+                <MessagesSquare />
                 {' '}
                 添加到聊天
               </Button>
@@ -813,7 +812,7 @@ export default function ReaderToolbar({
                   setMoreOpen(false)
                 }}
               >
-                <Maximize2 size={15} />
+                <Maximize2 />
                 {' '}
                 图表全屏预览
               </Button>
@@ -862,7 +861,7 @@ export default function ReaderToolbar({
           disabled={!pageCount}
           onClick={onToggleSidebar}
         >
-          <PanelLeft size={15} />
+          <PanelLeft />
         </Button>
         <div ref={dividerRef} className="mx-2 h-5 w-px bg-hairline" />
         <div
@@ -877,10 +876,10 @@ export default function ReaderToolbar({
             onClick={() => goPage(page - 1)}
             disabled={!pageCount}
           >
-            <ChevronLeft size={15} />
+            <ChevronLeft />
           </Button>
-          <input
-            className="h-7 w-10 flex-none rounded border border-panel-border bg-panel text-center text-sm text-text outline-none"
+          <Input
+            className="h-7 w-10 flex-none px-0 text-center text-sm"
             aria-label="当前页码"
             value={page}
             onChange={e => goPage(parseInt(e.target.value || '1', 10))}
@@ -897,7 +896,7 @@ export default function ReaderToolbar({
             onClick={() => goPage(page + 1)}
             disabled={!pageCount}
           >
-            <ChevronRight size={15} />
+            <ChevronRight />
           </Button>
         </div>
         <div className="mx-2 h-5 w-px bg-hairline" />
@@ -911,7 +910,7 @@ export default function ReaderToolbar({
               setScale(s => Math.max(0.4, +(s - 0.2).toFixed(2)))
             }}
           >
-            <Minus size={15} />
+            <Minus />
           </Button>
           <span className="w-10 flex-none text-center text-sm tabular-nums text-muted">
             {Math.round(scale * 100)}
@@ -926,7 +925,7 @@ export default function ReaderToolbar({
               setScale(s => Math.min(4, +(s + 0.2).toFixed(2)))
             }}
           >
-            <Plus size={15} />
+            <Plus />
           </Button>
           <Button
             variant="ghost"
@@ -937,7 +936,7 @@ export default function ReaderToolbar({
             disabled={fitDisabled}
             onClick={onToggleFitWidth}
           >
-            <MoveHorizontal size={15} />
+            <MoveHorizontal />
           </Button>
           <Button
             variant="ghost"
@@ -951,7 +950,7 @@ export default function ReaderToolbar({
                 ? 'none'
                 : 'height'))}
           >
-            <MoveVertical size={15} />
+            <MoveVertical />
           </Button>
         </div>
       </div>
@@ -972,7 +971,7 @@ export default function ReaderToolbar({
             disabled={!pageCount}
             onClick={onToggleDual}
           >
-            <BookOpen size={15} />
+            <BookOpen />
           </Button>
         )}
         {!hideHorizontal && (
@@ -988,7 +987,7 @@ export default function ReaderToolbar({
             disabled={!pageCount}
             onClick={onToggleHorizontal}
           >
-            <GalleryHorizontal size={15} />
+            <GalleryHorizontal />
           </Button>
         )}
         {hasVisibleViewMode && hasVisibleReadingTool && (
@@ -1008,8 +1007,8 @@ export default function ReaderToolbar({
             onClick={onToggleAnnotations}
           >
             {annotationsVisible
-              ? <Eye size={15} />
-              : <EyeOff size={15} />}
+              ? <Eye />
+              : <EyeOff />}
           </Button>
         )}
         {/* 连续标注激活态：互斥、可全灭；会话内记忆。未激活时拖选弹创建浮条（随时可标注）。
@@ -1033,7 +1032,7 @@ export default function ReaderToolbar({
             disabled={!pageCount}
             onClick={onToggleLaser}
           >
-            <Flashlight size={15} />
+            <Flashlight />
           </Button>
         )}
         {!hideImagePreview && (
@@ -1052,7 +1051,7 @@ export default function ReaderToolbar({
             disabled={!pageCount || layoutModelMissing}
             onClick={onToggleImagePreview}
           >
-            <Maximize2 size={15} />
+            <Maximize2 />
           </Button>
         )}
         {!hideAttachHit && (
@@ -1071,7 +1070,7 @@ export default function ReaderToolbar({
             disabled={!pageCount || layoutModelMissing}
             onClick={onToggleAttachHit}
           >
-            <MessagesSquare size={15} />
+            <MessagesSquare />
           </Button>
         )}
         {!hideFormula && (
@@ -1092,7 +1091,7 @@ export default function ReaderToolbar({
             disabled={!pageCount || formulaModelMissing}
             onClick={onToggleFormulaPick}
           >
-            <Lambda size={15} />
+            <Lambda />
           </Button>
         )}
         {!hideTheme && (
@@ -1107,7 +1106,7 @@ export default function ReaderToolbar({
               title={`PDF 页面主题：${currentItem.label}（点击选择）`}
               onClick={() => setThemeOpen(open => !open)}
             >
-              <Palette size={15} />
+              <Palette />
             </Button>
             {themeOpen
               && createPortal(
@@ -1129,10 +1128,10 @@ export default function ReaderToolbar({
                     {PDF_THEMES.map(theme =>
                       themeOption(
                         theme,
-                        `flex w-full cursor-pointer items-center gap-1.5 rounded border-0 px-1.5 py-1 text-left text-sm ${
-                          theme.value === pdfTheme
-                            ? 'bg-active text-text'
-                            : 'bg-transparent text-muted hover:bg-hover'}`,
+                        cn(
+                          'h-auto w-full justify-start gap-1.5 px-1.5 py-1 text-left text-sm',
+                          theme.value === pdfTheme && 'bg-active text-text',
+                        ),
                         () => {
                           void setPdfTheme(theme.value)
                           setThemeOpen(false)
@@ -1172,7 +1171,7 @@ export default function ReaderToolbar({
         }
         onClick={onToggleRightPanel}
       >
-        <PanelRight size={15} />
+        <PanelRight />
       </Button>
     </div>
   )

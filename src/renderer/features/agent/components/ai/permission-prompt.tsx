@@ -63,7 +63,9 @@ export function PermissionPrompt({
       <div className="flex flex-none items-center gap-1">
         {request.options.map((option, index) => (
           <Button
-            variant="ghost"
+            variant={index === 0
+              ? 'default'
+              : 'ghost'}
             size="xs"
             key={option.optionId}
             type="button"
@@ -71,9 +73,7 @@ export function PermissionPrompt({
             onClick={() => void choose(option.optionId)}
             title={KIND_LABELS[option.kind]?.label || option.name}
             className={cn(
-              'cursor-pointer border border-panel-border bg-panel-soft text-text hover:bg-hover',
-              index === 0 && 'border-accent bg-accent text-primary-text hover:border-accent hover:bg-accent hover:brightness-105 hover:text-primary-text',
-              option.kind.startsWith('reject') && 'hover:border-danger-text hover:text-danger-text',
+              index !== 0 && option.kind.startsWith('reject') && 'hover:bg-danger/15 hover:text-danger',
             )}
           >
             <span className="max-w-20 truncate">{KIND_LABELS[option.kind]?.short ?? option.name}</span>

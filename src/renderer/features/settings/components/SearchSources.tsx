@@ -8,6 +8,7 @@ import { ChevronDown, Globe } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import SectionCard from '@/components/ui/SectionCard'
 import Switch from '@/components/ui/Switch'
 import {
@@ -20,7 +21,6 @@ import {
 } from '@/features/search/net'
 import { cn } from '@/lib/cn'
 import { saveSetting } from '@/lib/settings'
-import { FIELD_CLS } from '@/styles/formField'
 
 export default function SearchSourcesPanel() {
   const { settings } = useApp()
@@ -132,9 +132,7 @@ export default function SearchSourcesPanel() {
                     size="icon-sm"
                     className="flex-none"
                   >
-
                     <ChevronDown
-                      size={15}
                       className={cn('transition-transform duration-150', open && 'rotate-180')}
                     />
                   </Button>
@@ -159,9 +157,9 @@ export default function SearchSourcesPanel() {
                           : null}
                     {cred
                       ? (
-                          <input
+                          <Input
                             type="password"
-                            className={cn(FIELD_CLS, ' mt-2 w-full')}
+                            className="mt-2"
                             placeholder={cred.placeholder}
                             value={keyDrafts[cred.key] ?? String(settings[cred.key] ?? '')}
                             onChange={e => setKeyDrafts(m => ({ ...m, [cred.key]: e.target.value }))}

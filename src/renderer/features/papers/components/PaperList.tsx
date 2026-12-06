@@ -591,6 +591,7 @@ export default function PaperList({
         <Button
           variant="ghost"
           type="button"
+          size="icon-sm"
           aria-pressed={selectMode}
           aria-label="多选"
           title="多选"
@@ -602,29 +603,24 @@ export default function PaperList({
               return nv
             })
           }}
-          className={cn(
-            'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border-0 [-webkit-app-region:no-drag]',
-            selectMode
-              ? 'bg-hover text-text'
-              : 'bg-transparent text-muted hover:bg-hover hover:text-text active:bg-active',
-          )}
+          className={cn('[-webkit-app-region:no-drag]', selectMode && 'bg-hover text-text')}
         >
-          <CheckSquare size={16} />
+          <CheckSquare />
         </Button>
         {selectMode
           ? (
               <Button
                 variant="ghost"
                 type="button"
+                size="sm"
                 aria-pressed={selectAll}
                 className={cn(
-                  'h-7 cursor-pointer rounded-md border-0 px-2 text-sm [-webkit-app-region:no-drag]',
-                  selectAll
-                    ? 'bg-hover text-text'
-                    : 'bg-transparent text-muted hover:bg-hover hover:text-text active:bg-active',
+                  'px-2 [-webkit-app-region:no-drag]',
+                  selectAll && 'bg-hover text-text',
                 )}
                 onClick={toggleSelectAll}
               >
+                <CheckSquare />
                 {selectAll ? '取消全选' : '全选'}
               </Button>
             )
@@ -657,7 +653,7 @@ export default function PaperList({
                 </span>
                 {!win.error && !win.loading && emptyAction
                   ? (
-                      <Button type="button" variant="outline" onClick={emptyAction.onClick}>
+                      <Button type="button" variant="ghost" onClick={emptyAction.onClick}>
                         {emptyAction.label}
                       </Button>
                     )

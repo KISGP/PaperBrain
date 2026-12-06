@@ -1,8 +1,8 @@
 // 设置页排版原语：设置行、分节标题与详情字段行；通用原语（开关/分段/图标钮/分组容器/说明气泡/输入外观）在 components/ui。
 import type { ReactNode } from 'react'
 import InfoTip from '@/components/ui/InfoTip'
+import { Input } from '@/components/ui/Input'
 import { cn } from '@/lib/cn'
-import { FIELD_CLS } from '@/styles/formField'
 
 /**
  * @description 详情字段行：左标签右输入，标签宽固定跨行对齐（展开详情编辑区用）。
@@ -17,11 +17,11 @@ export function DetailField({
   /** 标签列宽（含长文案标签如 AccessKey Secret 时加宽）。 */
   labelWidth?: string
   className?: string
-} & React.InputHTMLAttributes<HTMLInputElement>) {
+} & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'>) {
   return (
     <div className={cn('flex items-center gap-3 py-1.5', className)}>
       <span className={cn(labelWidth, 'flex-none text-sm text-muted')}>{label}</span>
-      <input {...input} className={cn(FIELD_CLS, ' min-w-0 flex-1')} />
+      <Input {...input} className="min-w-0 flex-1" />
     </div>
   )
 }

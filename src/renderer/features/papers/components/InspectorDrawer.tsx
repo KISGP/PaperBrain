@@ -402,7 +402,7 @@ export default function InspectorDrawer() {
                           .catch(e => toast.error(String((e as Error)?.message ?? e)))
                       }}
                     >
-                      <ExternalLink size={15} />
+                      <ExternalLink />
                     </IconBtn>
                   )
                 : null}
@@ -421,7 +421,7 @@ export default function InspectorDrawer() {
                           )
                         }}
                       >
-                        <FileText size={15} />
+                        <FileText />
                       </IconBtn>
                       <IconBtn
                         title="在资源管理器中显示"
@@ -433,13 +433,13 @@ export default function InspectorDrawer() {
                             )
                         }}
                       >
-                        <FolderOpen size={15} />
+                        <FolderOpen />
                       </IconBtn>
                     </>
                   )
                 : null}
               <IconBtn title="编辑信息" onClick={() => setEditOpen(true)}>
-                <Pencil size={15} />
+                <Pencil />
               </IconBtn>
               <BibtexButton key={p.id} paper={p} />
               {!paperUrl(p) && !main
@@ -448,14 +448,15 @@ export default function InspectorDrawer() {
                   )
                 : null}
               <Button
-                variant="destructive"
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 title="删除论文"
                 aria-label="删除论文"
                 onClick={() => setConfirmDel(true)}
-                className="ml-auto flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted hover:bg-danger-soft hover:text-danger-text active:bg-[#f8d7d7]"
+                className="ml-auto text-muted hover:bg-danger-soft hover:text-danger-text"
               >
-                <Trash2 size={15} />
+                <Trash2 />
               </Button>
             </div>
           </div>

@@ -8,6 +8,7 @@ import { buildTagIndex } from '@shared/lib/paperOrder'
 import { useMemo } from 'react'
 import { List } from 'react-window'
 import { useApp } from '@/app/hooks/useApp'
+import { Button } from '@/components/ui/Button'
 import ListPane from './ListPane'
 import PaperCardList from './PaperCardList'
 import { Row, ROW_HEIGHT } from './PaperListRow'
@@ -62,13 +63,9 @@ export default function PaperRowsView({
         </span>
         {emptyAction
           ? (
-              <button
-                type="button"
-                className="cursor-pointer rounded-md border border-chipborder bg-panel px-3 py-1.5 text-sm text-accent hover:bg-hover"
-                onClick={emptyAction.onClick}
-              >
+              <Button type="button" variant="default" size="sm" onClick={emptyAction.onClick}>
                 {emptyAction.label}
-              </button>
+              </Button>
             )
           : null}
       </div>

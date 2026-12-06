@@ -5,9 +5,9 @@ import { useCallback, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import ConfirmDialog from '@/components/widget/ConfirmDialog'
 import PaperList from '@/features/papers/components/PaperList'
-import { INLINE_INPUT_CLS } from '@/styles/formField'
 import { OVERLAY_Z } from '@/styles/overlayZ'
 import AddMembersPicker from './AddMembersPicker'
 
@@ -88,34 +88,34 @@ export default function GroupView() {
   const groupActions = (
     <div className="flex flex-none items-center gap-1 [-webkit-app-region:no-drag]">
       <Button
-        variant="ghost"
         type="button"
+        variant="ghost"
+        size="icon-sm"
         title="添加到此分组"
         aria-label="添加到此分组"
         onClick={() => setAdding(true)}
-        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted hover:bg-hover hover:text-text active:bg-active"
       >
-        <Plus size={16} />
+        <Plus />
       </Button>
       <Button
-        variant="ghost"
         type="button"
+        variant="ghost"
+        size="icon-sm"
         title="重命名"
         aria-label="重命名"
         onClick={startRename}
-        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted hover:bg-hover hover:text-text active:bg-active"
       >
-        <Pencil size={16} />
+        <Pencil />
       </Button>
       <Button
-        variant="ghost"
         type="button"
+        variant="ghost"
+        size="icon-sm"
         title="删除分组"
         aria-label="删除分组"
         onClick={() => setConfirmDel(true)}
-        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted hover:bg-hover hover:text-text active:bg-active"
       >
-        <Trash2 size={16} />
+        <Trash2 />
       </Button>
     </div>
   )
@@ -145,9 +145,10 @@ export default function GroupView() {
           toolbarStart={
             renaming
               ? (
-                  <input
+                  <Input
                     ref={inputRef}
-                    className={`${INLINE_INPUT_CLS} min-w-0 flex-1 [-webkit-app-region:no-drag]`}
+                    size="inline"
+                    className="min-w-0 flex-1 [-webkit-app-region:no-drag]"
                     value={name}
                     autoFocus
                     onChange={e => setName(e.target.value)}

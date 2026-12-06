@@ -1,9 +1,7 @@
-import toast from 'react-hot-toast'
-import { logger } from '@/lib/logger'
-// 全局自定义右键菜单（应用自有窗口统一替换原生菜单）：
+// 自定义右键菜单（纯工具项）：
 // document 捕获 contextmenu（bubble 段——React 领域菜单如批注色板先 preventDefault，此处跳过）→
-// 组装菜单（基础「复制」项 + 各工具 provider 追加项）→ vanilla DOM 挂 body，视口夹紧定位。
-// 外部网页（预览子视图无 preload，加载任意 http）不经此模块，保留原生菜单。
+// 汇总各工具 provider 的追加项；仅当存在工具项时 preventDefault 并弹菜单，其余右键不拦（Electron
+// 默认无菜单，即无反应）。外部网页（预览子视图无 preload，加载任意 http）不经此模块。
 import { MENU_SEPARATOR_CLS } from '@/styles/menu'
 
 /**
@@ -22,44 +20,11 @@ export interface ContextMenuContext {
 }
 
 /**
- * @description 菜单项提供器：返回追加在「复制」之后的项；空数组表示本场景无追加项。
+ * @description 菜单项提供器：返回本场景的工具项；空数组表示本场景无菜单。
  */
 type MenuProvider = (ctx: ContextMenuContext) => ContextMenuItem[]
-type SelectionTextProvider = (target: EventTarget | null) => string | null
 
 const providers: MenuProvider[] = []
-const selectionTextProviders = new Set<SelectionTextProvider>()
-
-/**
- * @description 注册右键目标的选中文本解析器。
- * @param provider 根据目标返回选中文本；不匹配时返回 null。
- * @returns 取消注册函数。
- */
-export function registerContextMenuSelectionProvider(provider: SelectionTextProvider): () => void {
-  selectionTextProviders.add(provider)
-  return () => selectionTextProviders.delete(provider)
-}
-
-async function writeClipboardText(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text)
-  }
-  catch {
-    const textarea = document.createElement('textarea')
-    textarea.value = text
-    textarea.style.position = 'fixed'
-    textarea.style.opacity = '0'
-    document.body.appendChild(textarea)
-    try {
-      textarea.select()
-      if (!document.execCommand('copy'))
-        throw new Error('剪贴板写入失败。')
-    }
-    finally {
-      textarea.remove()
-    }
-  }
-}
 
 /**
  * @description 注册菜单项提供器（工具在其宿主窗口调用，返回退订函数）。
@@ -143,35 +108,18 @@ function openMenu(x: number, y: number, items: ContextMenuItem[]): void {
 }
 
 /**
- * @description 安装全局自定义右键菜单（各窗口入口调用一次；领域菜单以 preventDefault 优先）。
+ * @description 安装自定义右键菜单（各窗口入口调用一次；领域菜单以 preventDefault 优先）。
  */
 export function installAppContextMenu(): void {
   document.addEventListener('contextmenu', (e) => {
     if (e.defaultPrevented)
       return
+    const selectionText = window.getSelection()?.toString() ?? ''
+    const items = providers.flatMap(p => p({ selectionText }))
+    // 无工具项不弹（Electron 默认无菜单，右键无反应）
+    if (items.length === 0)
+      return
     e.preventDefault()
-    const providedSelection = Array.from(selectionTextProviders)
-      .map(provider => provider(e.target))
-      .find((text): text is string => text !== null)
-    const selectionText = providedSelection ?? window.getSelection()?.toString() ?? ''
-    const items: ContextMenuItem[] = [
-      {
-        label: '复制',
-        enabled: selectionText.trim().length > 0,
-        onSelect: () => {
-          void writeClipboardText(selectionText).catch((error: unknown) => {
-            const message = String((error as Error)?.message ?? error)
-            logger().error(`[context-menu] 复制失败: ${message}`)
-            toast.error('复制失败')
-          })
-        },
-      },
-    ]
-    for (const p of providers) {
-      const extra = p({ selectionText })
-      if (extra.length)
-        items.push('separator', ...extra)
-    }
     openMenu(e.clientX, e.clientY, items)
   })
 }

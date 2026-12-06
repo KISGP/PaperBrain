@@ -85,8 +85,8 @@ export default function ExtractModelsSettings() {
               )
             : statusQuery.isError ? '读取目录失败' : '正在读取目录'}
           control={(
-            <Button type="button" variant="outline" disabled={picking || anyDownload} onClick={() => void chooseDirectory()}>
-              <FolderOpen size={14} />
+            <Button type="button" variant="ghost" disabled={picking || anyDownload} onClick={() => void chooseDirectory()}>
+              <FolderOpen />
               选择目录
             </Button>
           )}
@@ -115,8 +115,8 @@ export default function ExtractModelsSettings() {
                       : undefined}
               control={progress
                 ? (
-                    <Button type="button" variant="outline" disabled aria-label={`正在下载${EXTRACT_MODEL_LABELS[id]}`}>
-                      <LoaderCircle size={14} className="animate-spin" />
+                    <Button type="button" variant="ghost" disabled aria-label={`正在下载${EXTRACT_MODEL_LABELS[id]}`}>
+                      <LoaderCircle className="animate-spin" />
                       正在下载
                     </Button>
                   )
@@ -125,12 +125,12 @@ export default function ExtractModelsSettings() {
                   : (
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="ghost"
                         aria-label={`下载${EXTRACT_MODEL_LABELS[id]}`}
                         disabled={!asset || picking || starting.includes(id)}
                         onClick={() => void download(id)}
                       >
-                        <Download size={14} />
+                        <Download />
                         {error ? '重试' : '下载'}
                       </Button>
                     )}

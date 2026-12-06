@@ -11,10 +11,8 @@ import { Button } from '@/components/ui/Button'
 import SectionCard from '@/components/ui/SectionCard'
 import Segmented from '@/components/ui/Segmented'
 import { useLatexEngineDownload } from '@/features/latex/store/engineDownload'
-import { cn } from '@/lib/cn'
 import { logger } from '@/lib/logger'
 import { saveSetting } from '@/lib/settings'
-import { FIELD_CLS } from '@/styles/formField'
 import { GroupCaption, SettingRow } from '../ui'
 
 /**
@@ -113,22 +111,21 @@ export default function LatexSettings() {
           note={statusText}
           control={(
             <Button
-              variant="outline"
+              variant="ghost"
               type="button"
               disabled={busy || downloading}
-              className={cn(FIELD_CLS, 'flex h-8 w-auto cursor-pointer items-center gap-1.5 px-3')}
               onClick={() => void install()}
             >
               {busy || downloading
                 ? (
-                    <LoaderCircle size={14} className="animate-spin" />
+                    <LoaderCircle className="animate-spin" />
                   )
                 : status?.installed
                   ? (
-                      <RefreshCw size={14} />
+                      <RefreshCw />
                     )
                   : (
-                      <Download size={14} />
+                      <Download />
                     )}
               {busy || downloading
                 ? '正在下载'
@@ -142,12 +139,11 @@ export default function LatexSettings() {
           note={engineDir || '尚未选择目录'}
           control={(
             <Button
-              variant="outline"
+              variant="ghost"
               type="button"
-              className={cn(FIELD_CLS, 'flex h-8 w-auto cursor-pointer items-center gap-1.5 px-3')}
               onClick={() => void savePath('latexEngineDir')}
             >
-              <FolderOpen size={14} />
+              <FolderOpen />
               选择目录
             </Button>
           )}
@@ -158,12 +154,11 @@ export default function LatexSettings() {
           note={cacheDir || '尚未选择目录'}
           control={(
             <Button
-              variant="outline"
+              variant="ghost"
               type="button"
-              className={cn(FIELD_CLS, 'flex h-8 w-auto cursor-pointer items-center gap-1.5 px-3')}
               onClick={() => void savePath('latexCacheDir')}
             >
-              <FolderOpen size={14} />
+              <FolderOpen />
               选择目录
             </Button>
           )}

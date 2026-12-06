@@ -17,9 +17,10 @@ import {
 
   sourceCapabilities,
 } from '@shared/search/net/capabilities'
-import { Check, ChevronDown, Plus, Search, X } from 'lucide-react'
+import { Check, ChevronDown, FilterX, Plus, Search, X } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Input, inputVariants } from '@/components/ui/Input'
 import PartialDateInput from '@/components/ui/PartialDateInput'
 import Select from '@/components/ui/Select'
 import { cn } from '@/lib/cn'
@@ -27,14 +28,6 @@ import { useDismiss } from '@/lib/useDismiss'
 import { menuItemCls } from '@/styles/menu'
 import { SOURCE_LABEL } from '../lib/sources'
 
-const COND_INPUT
-  = 'h-8 min-w-0 flex-1 rounded-md border border-panel-border bg-panel px-2 text-base text-text outline-none placeholder:text-faint focus:border-accent'
-const DEL_BTN
-  = 'flex h-8 w-8 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-text'
-const ADD_BTN
-  = 'flex h-8 cursor-pointer items-center gap-1 rounded-md border border-dashed border-panel-border bg-transparent px-2 text-base text-muted hover:border-accent-line hover:text-text'
-const PANEL_BTN
-  = 'flex h-8 cursor-pointer items-center gap-1 rounded-md border border-panel-border bg-panel px-2 text-base text-text hover:border-accent-line'
 const CATEGORY_POPOVER_CLS
   = 'absolute left-0 top-full z-40 mt-1 rounded-lg border border-panel-border bg-panel p-1 shadow-pb-float'
 const CATEGORY_OPTION_CLS = menuItemCls(false)
@@ -143,7 +136,7 @@ function CategoryPicker({
       <Button
         variant="ghost"
         type="button"
-        className={PANEL_BTN}
+        className={cn(inputVariants({ size: 'field' }), 'cursor-pointer')}
         aria-label="分类过滤"
         aria-haspopup="listbox"
         aria-expanded={open ? 'true' : 'false'}
@@ -153,13 +146,13 @@ function CategoryPicker({
         {selected.length
           ? ` · ${selected.length}`
           : ''}
-        <ChevronDown size={13} className="text-muted" />
+        <ChevronDown className="text-muted" />
       </Button>
       {open
         ? (
-            <div className={`${CATEGORY_POPOVER_CLS} w-[20rem] p-2`} role="listbox" aria-label="分类过滤">
-              <input
-                className="mb-1.5 h-7 w-full rounded-md border border-panel-border bg-panel px-2 text-base text-text outline-none placeholder:text-faint focus:border-accent"
+            <div className={cn(CATEGORY_POPOVER_CLS, 'w-[20rem] p-2')} role="listbox" aria-label="分类过滤">
+              <Input
+                className="mb-1.5 h-7 px-2"
                 value={q}
                 onChange={e => setQ(e.target.value)}
                 placeholder="过滤分类代码或名称…"
@@ -216,11 +209,12 @@ function CategoryPicker({
                 ? (
                     <Button
                       variant="ghost"
+                      size="sm"
                       type="button"
-                      className="mt-1 flex w-full cursor-pointer items-center justify-center gap-1 rounded-md border-0 bg-transparent px-2 py-1.25 text-sm text-muted hover:bg-hover hover:text-text"
+                      className="mt-1 w-full justify-center"
                       onClick={() => onChange([])}
                     >
-                      <X size={12} />
+                      <X />
                       清除已选
                       {' '}
                       {selected.length}
@@ -307,12 +301,13 @@ export default function AdvancedPanel({
         <Button
           variant="ghost"
           type="button"
-          className="flex h-8 w-8 flex-none items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-text"
+          size="icon"
+          className="flex-none"
           aria-label="收起高级检索"
           title="收起高级检索"
           onClick={onClose}
         >
-          <X size={16} />
+          <X />
         </Button>
       </div>
       {conds.map((c, i) => {
@@ -344,8 +339,8 @@ export default function AdvancedPanel({
                 onChange={v => patchCond(i, { field: v as SearchField })}
               />
             </div>
-            <input
-              className={COND_INPUT}
+            <Input
+              className="min-w-0 flex-1"
               value={c.text}
               onChange={e => patchCond(i, { text: e.target.value })}
               placeholder="关键词…"
@@ -354,12 +349,13 @@ export default function AdvancedPanel({
             <Button
               variant="ghost"
               type="button"
-              className={DEL_BTN}
+              size="icon"
+              className="flex-none"
               aria-label="删除条件"
               title="删除条件"
               onClick={() => setConds(conds.filter((_, j) => j !== i))}
             >
-              <X size={13} />
+              <X />
             </Button>
           </div>
         )
@@ -368,13 +364,13 @@ export default function AdvancedPanel({
         <Button
           variant="ghost"
           type="button"
-          className={ADD_BTN}
+          className="gap-1 border border-dashed border-panel-border px-2 hover:border-accent-line"
           onClick={() => setConds([
             ...conds,
             { field: 'all', text: '', op: 'AND' },
           ])}
         >
-          <Plus size={13} />
+          <Plus />
           添加条件
         </Button>
         <Select
@@ -427,9 +423,10 @@ export default function AdvancedPanel({
               <Button
                 variant="ghost"
                 type="button"
-                className="ml-auto h-8 cursor-pointer rounded-md border-0 bg-transparent px-2 text-base text-muted hover:bg-hover hover:text-text"
+                className="ml-auto px-2"
                 onClick={() => onChange({})}
               >
+                <FilterX />
                 清除筛选
               </Button>
             )
@@ -446,12 +443,12 @@ export default function AdvancedPanel({
         : null}
       <div className="flex justify-end border-t border-hairline pt-2">
         <Button
-          variant="ghost"
           type="button"
-          className="flex h-9 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-white hover:bg-accent/90 hover:text-white active:bg-accent/80"
+          size="lg"
+          className="rounded-full px-4 text-sm font-medium"
           onClick={onSubmit}
         >
-          <Search size={15} />
+          <Search />
           搜索论文
         </Button>
       </div>

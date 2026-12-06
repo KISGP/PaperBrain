@@ -4,10 +4,8 @@ import type { Venue } from '@shared/types'
 // 落库时由后端 upsert 字典行。
 import type React from 'react'
 import { useMemo, useState } from 'react'
+import { Input, inputVariants } from '@/components/ui/Input'
 import { cn } from '@/lib/cn'
-import { FIELD_LG_CLS } from '@/styles/formField'
-
-const INPUT_CLS = FIELD_LG_CLS
 
 export default function VenueCombobox({
   id,
@@ -23,7 +21,7 @@ export default function VenueCombobox({
   /** 选中已有项传其名字；「新建」与自由输入传当前文本 */
   onChange: (name: string) => void
   placeholder?: string
-  /** 覆盖默认字段外观（如属性卡的无边框形态）；缺省用统一字段样式 */
+  /** 覆盖默认字段外观（如属性卡的无边框形态，用 inputVariants({ size }) 给出）；缺省用 lg 字段样式 */
   className?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -94,9 +92,9 @@ export default function VenueCombobox({
 
   return (
     <div className="relative">
-      <input
+      <Input
         id={id}
-        className={cn(className ?? INPUT_CLS, 'w-full')}
+        className={cn(className ?? inputVariants({ size: 'lg' }), 'w-full')}
         value={value}
         placeholder={placeholder}
         autoComplete="off"

@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { GalleryVertical, List } from 'lucide-react'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
 import { saveSetting } from '@/lib/settings'
 
 export default function ListLayoutSwitch() {
@@ -29,18 +28,16 @@ export default function ListLayoutSwitch() {
     <Button
       variant="ghost"
       type="button"
+      size="icon-sm"
       title={label}
       aria-label={label}
       aria-pressed={cur === v}
       onClick={() => pick(v)}
-      className={cn(
-        'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border-0 ',
-        cur === v
-          ? 'bg-hover text-text'
-          : 'bg-transparent text-muted hover:bg-hover hover:text-text active:bg-active',
-      )}
+      className={cur === v
+        ? 'bg-hover text-text'
+        : undefined}
     >
-      <Icon size={16} />
+      <Icon />
     </Button>
   )
   return (

@@ -1,5 +1,6 @@
 import type { UseInfiniteQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { ChevronDown, Loader, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 
 export default function InfiniteListStates({
@@ -11,7 +12,6 @@ export default function InfiniteListStates({
   pageText = '加载更多',
   enabled = true,
   as: Row = 'div',
-  variant = 'outline',
   children,
 }: {
   query: Pick<UseInfiniteQueryResult, 'error' | 'isError' | 'isPending' | 'refetch' | 'hasNextPage' | 'fetchNextPage' | 'isFetching' | 'isFetchingNextPage' | 'isFetchNextPageError'>
@@ -22,7 +22,6 @@ export default function InfiniteListStates({
   pageText?: string
   enabled?: boolean
   as?: 'div' | 'li'
-  variant?: 'outline' | 'ghost'
   children: ReactNode
 }) {
   if (!enabled)
@@ -42,7 +41,10 @@ export default function InfiniteListStates({
               {message
                 ? <span role="alert" className="text-danger-text">{message}</span>
                 : null}
-              <Button size="sm" variant={variant} disabled={isFetching} onClick={() => void query.refetch()}>重试读取</Button>
+              <Button size="sm" variant="ghost" disabled={isFetching} onClick={() => void query.refetch()}>
+                <RefreshCw />
+                重试读取
+              </Button>
             </Row>
           )
         : null}
@@ -56,7 +58,10 @@ export default function InfiniteListStates({
               {isFetchNextPageError && message
                 ? <span role="alert" className="text-danger-text">{message}</span>
                 : null}
-              <Button size="sm" variant={variant} disabled={isFetching} onClick={() => void query.fetchNextPage()}>
+              <Button size="sm" variant="ghost" disabled={isFetching} onClick={() => void query.fetchNextPage()}>
+                {isFetchingNextPage
+                  ? <Loader className="animate-spin" />
+                  : <ChevronDown />}
                 {isFetchingNextPage
                   ? '正在加载…'
                   : isFetchNextPageError ? '重试加载更多' : pageText}

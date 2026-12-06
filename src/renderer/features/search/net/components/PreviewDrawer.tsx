@@ -3,7 +3,7 @@ import { absUrl } from '@shared/arxiv/domain'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
-import { BookmarkPlus, X } from 'lucide-react'
+import { BookmarkPlus, RefreshCw, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -380,13 +380,12 @@ export default function PreviewDrawer({ item, onClosed }: { item: Item, onClosed
               </Dialog.Description>
             </div>
             <Button
-              variant="default"
               type="button"
-              className="flex h-8 flex-none cursor-pointer items-center gap-1 rounded-md border-0 bg-primary px-3 text-base font-medium text-primary-text hover:opacity-90 disabled:cursor-default disabled:opacity-60"
+              className="flex-none font-medium"
               onClick={() => void onAdd()}
               disabled={busy}
             >
-              <BookmarkPlus size={14} />
+              <BookmarkPlus />
               {busy ? '保存中…' : '保存'}
             </Button>
             <Button
@@ -398,7 +397,7 @@ export default function PreviewDrawer({ item, onClosed }: { item: Item, onClosed
               aria-label="关闭预览"
               title="关闭"
             >
-              <X size={16} />
+              <X />
             </Button>
           </header>
           <div className="relative flex min-h-0 flex-1">
@@ -419,7 +418,8 @@ export default function PreviewDrawer({ item, onClosed }: { item: Item, onClosed
                       <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-base text-danger-text">
                         <p>网页加载失败</p>
                         <p className="max-w-full break-all text-muted">{loadError}</p>
-                        <Button variant="outline" type="button" onClick={() => openAtCurrentBounds(url)}>
+                        <Button variant="ghost" type="button" onClick={() => openAtCurrentBounds(url)}>
+                          <RefreshCw />
                           重试
                         </Button>
                       </div>

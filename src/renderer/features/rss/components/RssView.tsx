@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Inbox,
   Languages,
+  Mail,
   Plus,
   RefreshCw,
 } from 'lucide-react'
@@ -651,34 +652,37 @@ export default function RssView() {
         <Button
           variant="ghost"
           type="button"
+          size="sm"
           onClick={() => setUnreadOnly(v => !v)}
+          aria-pressed={unreadOnly}
           className={cn(
-            'flex h-7 flex-none items-center gap-1 rounded-md px-2 text-sm transition-colors',
-            unreadOnly
-              ? 'bg-selected text-text'
-              : 'text-muted hover:bg-hover hover:text-text',
+            'flex-none',
+            unreadOnly && 'bg-selected text-text',
             '[-webkit-app-region:no-drag]',
           )}
           title="仅看未读"
         >
+          <Mail />
           仅未读
         </Button>
         <Button
           variant="ghost"
           type="button"
+          size="sm"
           onClick={() => void markAll()}
-          className="flex h-7 flex-none items-center gap-1 rounded-md px-2 text-sm text-muted hover:bg-hover hover:text-text [-webkit-app-region:no-drag]"
+          className="flex-none [-webkit-app-region:no-drag]"
           title="全部已读"
         >
-          <CheckCheck size={14} />
+          <CheckCheck />
           已读
         </Button>
         <Button
           variant="ghost"
           type="button"
+          size="sm"
           onClick={() => void refresh()}
           disabled={refreshing}
-          className="flex h-7 flex-none items-center gap-1 rounded-md px-2 text-sm text-muted hover:bg-hover hover:text-text disabled:opacity-60 [-webkit-app-region:no-drag]"
+          className="flex-none [-webkit-app-region:no-drag]"
           title={selectedFeed === 'all'
             ? '刷新全部源'
             : '刷新当前源'}

@@ -22,7 +22,9 @@ import {
   useState,
 } from 'react'
 import toast from 'react-hot-toast'
+import { Button } from '@/components/ui/Button'
 import FileIcon from '@/components/ui/FileIcon'
+import { Input } from '@/components/ui/Input'
 import FileTree from '@/components/widget/file-tree/FileTree'
 import { cn } from '@/lib/cn'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
@@ -290,7 +292,6 @@ export default function LatexFileTree({
 
   const renameInputProps = {
     'autoFocus': true,
-    'className': 'min-w-0 flex-1 rounded border border-accent bg-win px-1.5 py-0.5 text-sm text-text outline-none',
     'value': editing?.value ?? '',
     'disabled': busy || renameSubmitting,
     'onChange': (event: ChangeEvent<HTMLInputElement>) => {
@@ -322,7 +323,7 @@ export default function LatexFileTree({
           : (
               <FileIcon fileName={editing.value} size={14} className="flex-none" />
             )}
-        <input {...renameInputProps} />
+        <Input size="inline" className="min-w-0 flex-1 text-sm" {...renameInputProps} />
       </div>
     )
   }
@@ -480,29 +481,31 @@ export default function LatexFileTree({
                                   ? <ChevronRight size={13} />
                                   : <ChevronDown size={13} />}
                                 <FolderIcon size={14} className="flex-none" />
-                                <input {...renameInputProps} />
+                                <Input size="inline" className="min-w-0 flex-1 text-sm" {...renameInputProps} />
                               </div>
                             )
                           : (
-                              <button
+                              <Button
                                 type="button"
+                                variant="ghost"
+                                size="sm"
                                 draggable={!busy}
                                 aria-expanded={!collapsed}
                                 title={node.path}
                                 onClick={toggle}
                                 onDragStart={event => onDragStart(event, node.path, true)}
                                 className={cn(
-                                  'flex h-7 w-full items-center gap-1.5 truncate pr-2 text-left text-sm text-muted hover:bg-hover',
+                                  'w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
                                   dropTarget === node.path && 'bg-accent/15 outline outline-1 -outline-offset-1 outline-accent',
                                 )}
                                 style={{ paddingLeft: 8 + depth * 14 }}
                               >
                                 {collapsed
-                                  ? <ChevronRight size={13} />
-                                  : <ChevronDown size={13} />}
+                                  ? <ChevronRight />
+                                  : <ChevronDown />}
                                 <FolderIcon size={14} className="flex-none" />
                                 <span className="truncate">{node.name}</span>
-                              </button>
+                              </Button>
                             )}
                         {children}
                         {editing?.kind === 'create' && editing.targetDirectory === node.path
@@ -536,12 +539,14 @@ export default function LatexFileTree({
                               >
                                 <span className="w-[13px] flex-none" />
                                 <FileIcon fileName={entry.name} size={14} className="flex-none" />
-                                <input {...renameInputProps} />
+                                <Input size="inline" className="min-w-0 flex-1 text-sm" {...renameInputProps} />
                               </div>
                             )
                           : (
-                              <button
+                              <Button
                                 type="button"
+                                variant="ghost"
+                                size="sm"
                                 aria-disabled={!openable}
                                 aria-current={activeFile === entry.path
                                   ? 'page'
@@ -554,18 +559,16 @@ export default function LatexFileTree({
                                     onSelect(entry.path)
                                 }}
                                 className={cn(
-                                  'flex h-7 w-full items-center gap-1.5 truncate pr-2 text-left text-sm',
-                                  openable ? 'cursor-pointer hover:bg-hover' : 'cursor-default opacity-55',
-                                  activeFile === entry.path
-                                    ? 'bg-selected text-text'
-                                    : 'text-muted',
+                                  'w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
+                                  !openable && 'cursor-default opacity-55',
+                                  activeFile === entry.path && 'bg-selected text-text',
                                 )}
                                 style={{ paddingLeft: 8 + depth * 14 }}
                               >
                                 <span className="w-[13px] flex-none" />
                                 <FileIcon fileName={entry.name} size={14} className="flex-none" />
                                 <span className="truncate">{entry.name}</span>
-                              </button>
+                              </Button>
                             )}
                       </div>
                     )

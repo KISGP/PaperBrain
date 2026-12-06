@@ -3,6 +3,7 @@ import { Copy } from 'lucide-react'
 import { useMemo } from 'react'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
+import { Textarea } from '@/components/ui/Textarea'
 import { logger } from '@/lib/logger'
 
 export default function FormulaPanel({
@@ -73,22 +74,22 @@ export default function FormulaPanel({
           <Button
             variant="ghost"
             type="button"
-            className="flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-xs text-muted hover:bg-hover hover:text-text disabled:cursor-default disabled:opacity-40"
+            size="xs"
             onClick={() => void copy()}
             title="复制编辑区中的 LaTeX"
             disabled={!latex}
           >
-            <Copy size={13} />
+            <Copy />
             复制
           </Button>
         </div>
-        <textarea
+        <Textarea
           aria-label="LaTeX 编辑区"
           value={latex}
           onChange={event => onLatexChange(event.currentTarget.value)}
           placeholder={placeholder}
           spellCheck={false}
-          className="min-h-0 flex-1 resize-none rounded border border-hairline bg-chipbg p-3 font-mono text-sm leading-5 text-text outline-none placeholder:text-faint focus:border-primary"
+          className="min-h-0 flex-1 p-3 font-mono text-sm leading-5"
         />
       </section>
       <section className="flex min-h-0 flex-1 flex-col gap-1.5">

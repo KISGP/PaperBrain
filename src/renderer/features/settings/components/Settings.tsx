@@ -1,10 +1,10 @@
 // 设置页壳：左侧目录（含设置搜索）+ 右侧单列卡片内容区。
 // 目录选中态是会话内组件状态；切换分类时内容区滚回顶部。
 import { useQueryClient } from '@tanstack/react-query'
-import { Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import ScrollPane from '@/components/ui/ScrollPane'
+import { SearchField } from '@/components/ui/SearchField'
 import SectionCard from '@/components/ui/SectionCard'
 import FeishuSettings from '@/features/cloud-docs/feishu/FeishuSettings'
 import GoogleDocsSettings from '@/features/cloud-docs/google-docs/GoogleDocsSettings'
@@ -256,10 +256,8 @@ function SectionButton({ id, active, onSelect }: {
       aria-pressed={active}
       onClick={() => onSelect(id)}
       className={cn(
-        'relative h-8 w-full cursor-pointer justify-start border-0 px-3 text-left text-base transition-colors',
-        active
-          ? 'bg-selected font-medium text-text'
-          : 'bg-transparent text-muted hover:bg-hover hover:text-text',
+        'relative h-8 w-full justify-start px-3 text-left',
+        active && 'bg-selected font-medium text-text',
       )}
     >
       {active
@@ -398,16 +396,12 @@ export default function Settings({
           aria-label="设置分类"
         >
           <div className="relative z-40 px-3 pb-2 [-webkit-app-region:no-drag]">
-            <div className="flex items-center gap-2 rounded-lg border border-chipborder bg-panel-soft px-2.5 py-1.5 text-muted">
-              <Search size={14} className="flex-none" />
-              <input
-                value={query}
-                onChange={event => setQuery(event.target.value)}
-                placeholder="搜索设置"
-                aria-label="搜索设置"
-                className="min-w-0 flex-1 border-0 bg-transparent text-base text-text outline-none placeholder:text-faint"
-              />
-            </div>
+            <SearchField
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              placeholder="搜索设置"
+              aria-label="搜索设置"
+            />
           </div>
           <ScrollPane className="min-h-0 flex-1">
             <div className="px-2 pb-3">

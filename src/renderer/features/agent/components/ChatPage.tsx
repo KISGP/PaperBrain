@@ -2,12 +2,14 @@ import type { ChatAttachDraft } from '../store'
 import type { ChatCardItem } from '../store/chat'
 import {
   Bot,
+  Eye,
   Loader,
   MessagesSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
   Plus,
+  Square,
   Trash2,
 } from 'lucide-react'
 // 全局 Agent 聊天页：左侧常驻会话栏（折叠态存 pb:chatSidebarOpen）+ 右侧消息区与输入区。
@@ -17,6 +19,7 @@ import toast from 'react-hot-toast'
 import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import { agentIconOf } from '@/lib/agentIcons'
 import { cn } from '@/lib/cn'
 import { isImeComposing } from '@/lib/imeGuard'
@@ -80,8 +83,9 @@ function SessionRow({
     >
       {editing
         ? (
-            <input
+            <Input
               autoFocus
+              size="bare"
               value={editName}
               onChange={e => onEditNameChange(e.target.value)}
               onClick={e => e.stopPropagation()}
@@ -94,7 +98,7 @@ function SessionRow({
                 if (e.key === 'Escape')
                   onCancelRename()
               }}
-              className="min-w-0 flex-1 rounded border-0 bg-transparent px-0 text-base text-text outline-none"
+              className="min-w-0 flex-1 px-0"
             />
           )
         : (
@@ -547,17 +551,21 @@ export default function ChatPage() {
           <Button
             variant="ghost"
             type="button"
+            size="xs"
             onClick={() => void useChatStore.getState().selectSession(generatingId)}
-            className="cursor-pointer rounded px-1.5 py-0.5 text-accent hover:bg-hover"
+            className="px-1.5"
           >
+            <Eye />
             查看
           </Button>
           <Button
             variant="ghost"
             type="button"
+            size="xs"
             onClick={() => void useChatStore.getState().cancel(generatingId)}
-            className="cursor-pointer rounded px-1.5 py-0.5 text-danger-text hover:bg-hover"
+            className="px-1.5 text-danger-text hover:bg-danger/15 hover:text-danger"
           >
+            <Square />
             停止
           </Button>
         </div>

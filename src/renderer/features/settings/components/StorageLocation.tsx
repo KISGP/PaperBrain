@@ -1,18 +1,18 @@
 import type { StorageMigrationProgress } from '@shared/events'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleAlert, FolderOpen } from 'lucide-react'
+import { CircleAlert, FolderOpen, RotateCcw } from 'lucide-react'
 // 存储位置设置卡：展示当前路径并提供打开、更改与恢复默认入口。
 // 更改流程 = 选上级文件夹 → 预览弹窗（最终路径可编辑、实时校验）→ 全窗进度遮罩 → 主进程自动重启；
 // 迁移期间主进程拒绝一切写命令，遮罩不可交互。
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import ModalShell from '@/components/ui/ModalShell'
 import SectionCard from '@/components/ui/SectionCard'
+import { DialogFooter } from '@/components/widget/DialogFooter'
 import { useIpcEvents } from '@/hooks/useIpcEvents'
-import { cn } from '@/lib/cn'
 import { logger } from '@/lib/logger'
-import { FIELD_CLS } from '@/styles/formField'
 import { OVERLAY_Z } from '@/styles/overlayZ'
 
 /**
@@ -51,9 +51,6 @@ function formatBytes(n: number): string {
     ? Math.round(v)
     : v.toFixed(1)} ${units[i]}`
 }
-
-const BTN_CLS
-  = 'flex h-8 flex-none cursor-pointer items-center gap-1.5 rounded-md border border-chipborder bg-panel px-3 text-base text-text transition-colors hover:bg-hover'
 
 export default function StorageLocationCard() {
   const qc = useQueryClient()
@@ -233,11 +230,13 @@ export default function StorageLocationCard() {
             {data && !data.isDefault
               ? (
                   <Button
-                    variant="link"
+                    variant="ghost"
                     type="button"
-                    className="mt-1 cursor-pointer border-0 bg-transparent p-0 text-sm text-accent hover:underline"
+                    size="sm"
+                    className="mt-1 p-0"
                     onClick={openRestore}
                   >
+                    <RotateCcw />
                     恢复默认位置
                   </Button>
                 )
@@ -254,7 +253,6 @@ export default function StorageLocationCard() {
             <Button
               variant="ghost"
               type="button"
-              className={BTN_CLS}
               onClick={() => {
                 void window.api
                   .storageOpen()
@@ -268,10 +266,15 @@ export default function StorageLocationCard() {
                   )
               }}
             >
-              <FolderOpen size={15} strokeWidth={1.75} />
+              <FolderOpen strokeWidth={1.75} />
               打开当前位置
             </Button>
-            <Button variant="ghost" type="button" className={BTN_CLS} onClick={openChange}>
+            <Button
+              variant="ghost"
+              type="button"
+              onClick={openChange}
+            >
+              <FolderOpen strokeWidth={1.75} />
               更改位置
             </Button>
           </div>
@@ -315,21 +318,21 @@ export default function StorageLocationCard() {
                 数据文件夹
               </label>
               <div className="mt-1.5 flex items-center gap-2">
-                <input
+                <Input
                   id="storage-target-path"
                   value={pathInput}
                   onChange={e => updatePathInput(e.target.value)}
                   spellCheck={false}
                   placeholder="完整路径"
-                  className={cn(FIELD_CLS, 'min-w-0 flex-1 text-base')}
+                  className="min-w-0 flex-1"
                 />
                 <Button
                   variant="ghost"
                   type="button"
-                  className={BTN_CLS}
+                  className="flex-none"
                   onClick={() => void chooseFolder()}
                 >
-                  <FolderOpen size={14} strokeWidth={1.75} />
+                  <FolderOpen strokeWidth={1.75} />
                   {parent || restoring
                     ? '重新选择'
                     : '选择文件夹'}
@@ -372,25 +375,15 @@ export default function StorageLocationCard() {
                             )
                           : null}
               </div>
-              <div className="mt-5 flex justify-end gap-2">
-                <Button
-                  variant="outline"
-                  type="button"
-                  className="h-8 cursor-pointer rounded-md border border-chipborder bg-transparent px-3 text-sm text-text transition-colors hover:bg-hover active:bg-active"
-                  onClick={closeConfirm}
-                >
-                  取消
-                </Button>
-                <Button
-                  variant="default"
-                  type="button"
-                  disabled={starting || !pathInput.trim()}
-                  className="h-8 cursor-pointer rounded-md border border-primary bg-primary px-3 text-sm text-primary-text transition-colors hover:brightness-105 active:brightness-95 disabled:cursor-default disabled:opacity-60"
-                  onClick={() => void startMigrate()}
-                >
-                  {starting ? '正在校验…' : '开始迁移'}
-                </Button>
-              </div>
+              <DialogFooter
+                className="mt-5"
+                cancel={{ onClick: closeConfirm }}
+                confirm={{
+                  label: starting ? '正在校验…' : '开始迁移',
+                  onClick: () => void startMigrate(),
+                  disabled: starting || !pathInput.trim(),
+                }}
+              />
             </ModalShell>
           )
         : null}
@@ -431,10 +424,11 @@ export default function StorageLocationCard() {
                 {phase === 'migrating'
                   ? (
                       <Button
-                        variant="outline"
+                        variant="ghost"
                         type="button"
+                        size="sm"
+                        className="px-3"
                         disabled={canceling}
-                        className="cursor-pointer rounded-md border border-chipborder bg-transparent px-3 py-1.25 text-sm text-text hover:bg-hover active:bg-active disabled:cursor-default disabled:opacity-60"
                         onClick={cancelMigrate}
                       >
                         {canceling ? '正在取消…' : '取消迁移'}

@@ -1,7 +1,7 @@
 import type { TencentDocsEntry } from '@shared/cloudDocs/tencentDocs'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, FilePlus2, FileText, Folder, Plus } from 'lucide-react'
+import { ExternalLink, FilePlus2, FileText, Folder, Home, Plus, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
@@ -11,6 +11,7 @@ import ModalShell from '@/components/ui/ModalShell'
 import ScrollPane from '@/components/ui/ScrollPane'
 import { Textarea } from '@/components/ui/Textarea'
 import { CloudDocActionsMenu, CloudDocsToolbar } from '@/components/widget/CloudDocsActions'
+import { DialogFooter } from '@/components/widget/DialogFooter'
 import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@/styles/cloudDocs'
 import { menuItemCls } from '@/styles/menu'
 import { OVERLAY_Z } from '@/styles/overlayZ'
@@ -54,7 +55,7 @@ function DocumentActions({ file, editorFallback, openingBrowser, onOpenInBrowser
         {editorFallback
           ? url
             ? (
-                <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onOpenInBrowser(url)}>
+                <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => onOpenInBrowser(url)}>
                   <ExternalLink aria-hidden="true" />
                   在浏览器打开
                 </Button>
@@ -68,7 +69,10 @@ function DocumentActions({ file, editorFallback, openingBrowser, onOpenInBrowser
           ? (
               <div className="flex items-center gap-2 text-sm text-danger-text">
                 <p role="alert">{smart.error.message}</p>
-                <Button variant="ghost" size="sm" type="button" disabled={smart.isFetching} onClick={() => void smart.refetch()}>重试</Button>
+                <Button variant="ghost" size="sm" type="button" disabled={smart.isFetching} onClick={() => void smart.refetch()}>
+                  <RefreshCw />
+                  重试
+                </Button>
               </div>
             )
           : null}
@@ -79,7 +83,7 @@ function DocumentActions({ file, editorFallback, openingBrowser, onOpenInBrowser
                 <Textarea
                   rows={6}
                   maxLength={100_000}
-                  className="resize-y rounded-md border border-chipborder bg-panel-soft px-3 py-2 focus-visible:border-accent"
+                  className="px-3"
                   placeholder="输入文本或 Markdown，追加到文档末尾"
                   disabled={busy}
                   value={content}
@@ -94,16 +98,18 @@ function DocumentActions({ file, editorFallback, openingBrowser, onOpenInBrowser
         {append.isError
           ? <p role="alert" className="text-sm text-danger-text">{append.error.message}</p>
           : null}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>关闭</Button>
-          {smart.data
-            ? (
-                <Button type="submit" disabled={busy || !content.trim()}>
-                  {append.isPending ? '正在追加…' : '追加正文'}
-                </Button>
-              )
-            : null}
-        </div>
+        <DialogFooter
+          cancel={{ label: '关闭', onClick: onClose, disabled: busy }}
+          confirm={smart.data
+            ? {
+                label: append.isPending
+                  ? '正在追加…'
+                  : '追加正文',
+                submit: true,
+                disabled: busy || !content.trim(),
+              }
+            : undefined}
+        />
       </form>
     </ModalShell>
   )
@@ -159,7 +165,10 @@ function DocumentList() {
         onRefresh={() => void client.resetQueries({ queryKey: folderKey })}
         leading={(
           <nav aria-label="腾讯文档目录" className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <Button type="button" variant="ghost" size="sm" disabled={!path.length || create.isPending} onClick={() => setPath([])}>我的文档</Button>
+            <Button type="button" variant="ghost" size="sm" disabled={!path.length || create.isPending} onClick={() => setPath([])}>
+              <Home />
+              我的文档
+            </Button>
             {path.map((folder, index) => (
               <span className="flex min-w-0 items-center gap-1.5 text-muted" key={folder.id}>
                 /
@@ -180,7 +189,7 @@ function DocumentList() {
             setTitle('')
           }}
         >
-          <Plus aria-hidden="true" />
+          <Plus />
           新建智能文档
         </Button>
       </CloudDocsToolbar>
@@ -197,6 +206,7 @@ function DocumentList() {
             >
               <Input aria-label="文档标题" placeholder="文档标题" maxLength={36} className="min-w-40 flex-1" disabled={create.isPending} value={title} onChange={event => setTitle(event.target.value)} />
               <Button type="submit" size="sm" disabled={!title.trim() || create.isPending}>
+                <Plus />
                 {create.isPending
                   ? '正在创建…'
                   : '创建智能文档'}
@@ -306,7 +316,10 @@ export default function TencentDocsPage({ openSettings }: { openSettings: () => 
           ? (
               <div className="m-5 space-y-3">
                 <p role="alert" className="text-sm text-danger-text">{status.error.message}</p>
-                <Button variant="outline" onClick={() => void status.refetch()}>重试</Button>
+                <Button variant="ghost" onClick={() => void status.refetch()}>
+                  <RefreshCw />
+                  重试
+                </Button>
               </div>
             )
           : status.data.connected
@@ -314,7 +327,10 @@ export default function TencentDocsPage({ openSettings }: { openSettings: () => 
             : (
                 <div className="m-5 space-y-3 text-sm text-muted">
                   <p>连接腾讯文档后即可浏览文档和创建智能文档。</p>
-                  <Button variant="outline" onClick={openSettings}>前往腾讯文档设置</Button>
+                  <Button variant="ghost" onClick={openSettings}>
+                    <ExternalLink />
+                    前往腾讯文档设置
+                  </Button>
                 </div>
               )}
     </section>

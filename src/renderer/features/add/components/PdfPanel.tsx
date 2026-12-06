@@ -6,7 +6,7 @@ import type React from 'react'
 import type { FormState } from '../lib/form'
 import { paperPatchOf } from '@shared/lib/paperForm'
 import { useQueryClient } from '@tanstack/react-query'
-import { FileText, Plus, X } from 'lucide-react'
+import { FileText, FileUp, Plus, X } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
@@ -263,11 +263,12 @@ export default function PdfPanel() {
                   <span className="text-sm text-muted">
                     继续拖入 PDF 追加队列，或
                     <Button
-                      variant="link"
+                      variant="ghost"
                       type="button"
-                      className="mx-1 cursor-pointer border-0 bg-transparent p-0 text-accent hover:underline"
+                      className="mx-1 px-1"
                       onClick={() => fileInputRef.current?.click()}
                     >
+                      <FileUp />
                       选择文件
                     </Button>
                   </span>
@@ -300,12 +301,13 @@ export default function PdfPanel() {
                     <Button
                       variant="ghost"
                       type="button"
-                      className="flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted hover:bg-hover hover:text-text"
+                      size="icon-sm"
+                      className="flex-none"
                       onClick={() => useAddStore.getState().clearPdf()}
                       aria-label="移除 PDF"
                       title="移除"
                     >
-                      <X size={15} />
+                      <X />
                     </Button>
                   </div>
                 )
@@ -319,11 +321,12 @@ export default function PdfPanel() {
                     <div className="text-base text-text">
                       拖拽 PDF 到此处（可多选），或
                       <Button
-                        variant="link"
+                        variant="ghost"
                         type="button"
-                        className="mx-1 cursor-pointer border-0 bg-transparent p-0 text-accent hover:underline"
+                        className="mx-1 px-1"
                         onClick={() => fileInputRef.current?.click()}
                       >
+                        <FileUp />
                         选择文件
                       </Button>
                     </div>
@@ -460,7 +463,7 @@ export default function PdfPanel() {
             ? void submitAll()
             : void submit())}
         >
-          <Plus size={15} />
+          <Plus />
           {inQueue
             ? submitting
               ? '入库中…'

@@ -13,6 +13,7 @@ import { Check, ChevronDown, MoreHorizontal, Plus } from 'lucide-react'
 // 配色方案下拉：预设与自定义方案同列表展示，底部提供新建入口，自定义项可进入编辑弹窗。
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { inputVariants } from '@/components/ui/Input'
 import { cn } from '@/lib/cn'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
 
@@ -63,13 +64,16 @@ export default function ThemeSchemeSelect({
       <DropdownMenu.Trigger asChild>
         <Button
           type="button"
-          variant="outline"
-          className="w-full justify-between gap-2 px-2.5 font-normal hover:border-accent-line hover:bg-panel"
+          variant="ghost"
+          className={cn(
+            inputVariants({ size: 'field' }),
+            'flex w-full cursor-pointer items-center justify-between gap-2 font-normal hover:bg-panel',
+          )}
           aria-label="配色方案"
         >
           <Swatches colors={schemeCoresOf(value, customs).light} compact />
           <span className="min-w-0 flex-1 truncate text-left">{currentName}</span>
-          <ChevronDown size={13} className="flex-none text-muted" />
+          <ChevronDown className="flex-none text-muted" />
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -127,7 +131,7 @@ export default function ThemeSchemeSelect({
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  className="size-5 flex-none text-faint hover:text-text"
+                  className="size-5 flex-none"
                   aria-label={`管理 ${custom.name}`}
                   title={`管理 ${custom.name}`}
                   onPointerDown={(event) => {
@@ -144,7 +148,7 @@ export default function ThemeSchemeSelect({
                     }, 0)
                   }}
                 >
-                  <MoreHorizontal size={13} />
+                  <MoreHorizontal />
                 </Button>
               </DropdownMenu.Item>
             )

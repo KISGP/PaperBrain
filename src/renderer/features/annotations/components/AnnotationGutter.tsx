@@ -19,6 +19,7 @@ import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import { GripVertical, Maximize2, RotateCcw, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Button } from '@/components/ui/Button'
 import MarkdownInput from '@/components/ui/MarkdownInput'
 import ModalShell from '@/components/ui/ModalShell'
 import { cn } from '@/lib/cn'
@@ -43,7 +44,8 @@ interface DragSnapshot {
 
 const SIDES = ['left', 'right'] as const
 const CARD_ROW_CLASS = 'flex h-5.5 shrink-0 select-none items-center gap-1 border-b border-panel-border bg-panel-soft px-1.5 text-muted'
-const ROW_BTN_CLASS = 'flex size-4 items-center justify-center rounded-sm hover:bg-hover hover:text-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent'
+/* 头行图标钮的形状覆盖：头行仅 22px 高，取最小档并保留 4px 圆角，焦点环收细到 1px 以贴合行高 */
+const CARD_BTN_CLASS = 'rounded-sm focus-visible:ring-1 focus-visible:ring-accent'
 
 const gutterCollision: CollisionDetection = args =>
   pointerWithin(args).map(collision => ({
@@ -144,49 +146,61 @@ function AnnotationCard({
           {...listeners}
           className={cn(CARD_ROW_CLASS, enabled ? 'cursor-grab touch-none active:cursor-grabbing' : 'cursor-default')}
         >
-          <button
+          <Button
             ref={setActivatorNodeRef}
             type="button"
+            variant="ghost"
+            size="icon-2xs"
             {...attributes}
             aria-describedby={undefined}
             aria-label="拖动批注卡片，或按方向键移动"
             title="拖动批注卡片"
             aria-disabled={!enabled}
-            className={cn(ROW_BTN_CLASS, 'cursor-grab active:cursor-grabbing aria-disabled:cursor-default')}
+            className={cn(CARD_BTN_CLASS, 'cursor-grab active:cursor-grabbing aria-disabled:cursor-default')}
             onKeyDown={onKeyDown}
           >
-            <GripVertical aria-hidden="true" className="size-3" />
-          </button>
+            <GripVertical aria-hidden="true" />
+          </Button>
           <span className="flex-1" />
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-2xs"
             title="全屏编辑"
             aria-label="全屏编辑"
-            className={cn(ROW_BTN_CLASS, suspendHover && 'invisible')}
+            className={cn(CARD_BTN_CLASS, suspendHover && 'invisible')}
             onClick={openEditor}
           >
-            <Maximize2 aria-hidden="true" className="size-3" />
-          </button>
+            <Maximize2 aria-hidden="true" />
+          </Button>
           {!suspendHover && onReset && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-2xs"
               title="恢复本页自动排布"
               aria-label="恢复本页自动排布"
-              className={ROW_BTN_CLASS}
+              className={CARD_BTN_CLASS}
               onClick={onReset}
             >
-              <RotateCcw aria-hidden="true" className="size-3" />
-            </button>
+              <RotateCcw aria-hidden="true" />
+            </Button>
           )}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-2xs"
             title="删除批注"
             aria-label="删除批注"
-            className={cn(ROW_BTN_CLASS, 'text-danger-text hover:bg-danger/15 hover:text-danger', suspendHover && 'invisible')}
+            className={cn(
+              CARD_BTN_CLASS,
+              '[&_svg]:size-2.5 text-danger-text hover:bg-danger/15 hover:text-danger',
+              suspendHover && 'invisible',
+            )}
             onClick={() => onDelete(id)}
           >
-            <X aria-hidden="true" className="size-2.5" strokeWidth={2.4} />
-          </button>
+            <X aria-hidden="true" strokeWidth={2.4} />
+          </Button>
         </div>
         <CardComment a={annotation} onSave={saveComment} focusAnnId={focusAnnId} />
       </div>
@@ -203,15 +217,17 @@ function AnnotationCard({
           >
             <div className="flex h-9 shrink-0 items-center justify-between border-b border-panel-border px-3 text-sm text-muted">
               <span>编辑批注</span>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-2xs"
                 title="关闭并保存"
                 aria-label="关闭并保存"
-                className={ROW_BTN_CLASS}
+                className={CARD_BTN_CLASS}
                 onClick={commitEditor}
               >
-                <X aria-hidden="true" className="size-3" />
-              </button>
+                <X aria-hidden="true" />
+              </Button>
             </div>
             <MarkdownInput
               value={commentDraftOf(id) ?? (annotation.comment || '')}

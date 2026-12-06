@@ -6,16 +6,14 @@ import type React from 'react'
 import { paperPatchOf } from '@shared/lib/paperForm'
 import { authorsText } from '@shared/lib/paperOrder'
 import { useState } from 'react'
-import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import ModalShell from '@/components/ui/ModalShell'
 import PartialDateInput from '@/components/ui/PartialDateInput'
-import { cn } from '@/lib/cn'
-import { FIELD_LG_CLS } from '@/styles/formField'
+import { Textarea } from '@/components/ui/Textarea'
+import { DialogFooter } from '@/components/widget/DialogFooter'
 import { OVERLAY_Z } from '@/styles/overlayZ'
 import VenueCombobox from '../../components/VenueCombobox'
 
-const INPUT_CLS = cn(FIELD_LG_CLS, 'w-full')
-const TEXTAREA_CLS = cn(FIELD_LG_CLS, 'h-auto w-full resize-y py-2 leading-relaxed')
 const LABEL_CLS = 'mb-1 block text-sm font-medium text-muted'
 
 /**
@@ -125,9 +123,9 @@ export default function EditPaperDialog({
             标题
             <span className="text-accent"> *</span>
           </label>
-          <input
+          <Input
             id="edit-title"
-            className={INPUT_CLS}
+            size="lg"
             value={form.title}
             onChange={set('title')}
             autoFocus
@@ -137,9 +135,9 @@ export default function EditPaperDialog({
           <label className={LABEL_CLS} htmlFor="edit-authors">
             作者
           </label>
-          <input
+          <Input
             id="edit-authors"
-            className={INPUT_CLS}
+            size="lg"
             value={form.authors}
             onChange={set('authors')}
             placeholder="逗号分隔，如 Ada Lovelace, Alan Turing"
@@ -176,15 +174,15 @@ export default function EditPaperDialog({
           <label className={LABEL_CLS} htmlFor="edit-doi">
             DOI
           </label>
-          <input id="edit-doi" className={INPUT_CLS} value={form.doi} onChange={set('doi')} />
+          <Input id="edit-doi" size="lg" value={form.doi} onChange={set('doi')} />
         </div>
         <div>
           <label className={LABEL_CLS} htmlFor="edit-url">
             链接
           </label>
-          <input
+          <Input
             id="edit-url"
-            className={INPUT_CLS}
+            size="lg"
             value={form.url}
             onChange={set('url')}
             placeholder="论文主页 / 出版社页面"
@@ -194,32 +192,20 @@ export default function EditPaperDialog({
           <label className={LABEL_CLS} htmlFor="edit-abstract">
             摘要
           </label>
-          <textarea
+          <Textarea
             id="edit-abstract"
-            className={TEXTAREA_CLS}
+            size="lg"
+            className="resize-y leading-relaxed"
             value={form.abstract}
             onChange={set('abstract')}
             rows={5}
           />
         </div>
-        <div className="flex flex-none justify-end gap-2 pt-1">
-          <Button
-            variant="outline"
-            type="button"
-            className="cursor-pointer rounded-md border border-chipborder bg-transparent px-3 py-1.25 text-sm text-text hover:bg-hover active:bg-active"
-            onClick={onClose}
-          >
-            取消
-          </Button>
-          <Button
-            variant="default"
-            type="submit"
-            className="cursor-pointer rounded-md border border-transparent bg-primary px-3 py-1.25 text-sm font-medium text-primary-text hover:opacity-90 disabled:cursor-default disabled:opacity-50"
-            disabled={!form.title.trim()}
-          >
-            保存
-          </Button>
-        </div>
+        <DialogFooter
+          className="flex-none pt-1"
+          cancel={{ label: '取消', onClick: onClose }}
+          confirm={{ label: '保存', submit: true, disabled: !form.title.trim() }}
+        />
       </form>
     </ModalShell>
   )

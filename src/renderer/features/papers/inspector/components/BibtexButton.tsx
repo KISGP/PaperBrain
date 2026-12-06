@@ -149,7 +149,7 @@ export default function BibtexButton({ paper }: { paper: Paper }) {
             setOpen(value => !value)
           }}
         >
-          <Quote size={15} />
+          <Quote />
         </IconBtn>
       </span>
       {open
@@ -177,11 +177,12 @@ export default function BibtexButton({ paper }: { paper: Paper }) {
                         <Button
                           variant="ghost"
                           type="button"
+                          size="xs"
                           title="重新获取"
-                          className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1 py-0.5 text-xs text-muted hover:bg-hover hover:text-text"
+                          className="shrink-0 px-1"
                           onClick={() => setNonce(n => n + 1)}
                         >
-                          <RefreshCw size={13} />
+                          <RefreshCw />
                           重试
                         </Button>
                       </div>
@@ -195,10 +196,11 @@ export default function BibtexButton({ paper }: { paper: Paper }) {
                           <Button
                             variant="ghost"
                             type="button"
-                            className="flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1 py-0.5 text-xs text-muted hover:bg-hover hover:text-text"
+                            size="xs"
+                            className="px-1"
                             onClick={() => void copy()}
                           >
-                            <Copy size={13} />
+                            <Copy />
                             复制
                           </Button>
                         </div>

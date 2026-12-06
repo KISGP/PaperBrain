@@ -72,12 +72,16 @@ function MessageScrollerItem({
   )
 }
 
+// 浮钮外观全部经 render 的 Button 合并（cn 消解 border-0 与 border 的冲突）；原语自身只带状态属性。
+const SCROLLER_BUTTON_CLS
+  = 'absolute left-1/2 -translate-x-1/2 rounded-full border border-hairline bg-panel text-muted shadow-float transition-[translate,scale,opacity] duration-200 hover:bg-hover hover:text-text data-[active=false]:pointer-events-none data-[active=false]:scale-95 data-[active=false]:opacity-0 data-[active=false]:duration-300 data-[active=true]:translate-y-0 data-[active=true]:scale-100 data-[active=true]:opacity-100 data-[direction=end]:bottom-3 data-[direction=end]:data-[active=false]:translate-y-full data-[direction=start]:top-3 data-[direction=start]:data-[active=false]:-translate-y-full'
+
 function MessageScrollerButton({
   direction = 'end',
   className,
   children,
   render,
-  variant = 'secondary',
+  variant = 'ghost',
   size = 'icon-sm',
   ...props
 }: React.ComponentProps<typeof MessageScrollerPrimitive.Button>
@@ -89,11 +93,16 @@ function MessageScrollerButton({
       data-variant={variant}
       data-size={size}
       direction={direction}
-      className={cn(
-        'absolute left-1/2 -translate-x-1/2 rounded-full border border-hairline bg-panel text-muted shadow-float transition-[translate,scale,opacity] duration-200 hover:bg-hover hover:text-text data-[active=false]:pointer-events-none data-[active=false]:scale-95 data-[active=false]:opacity-0 data-[active=false]:duration-300 data-[active=true]:translate-y-0 data-[active=true]:scale-100 data-[active=true]:opacity-100 data-[direction=end]:bottom-3 data-[direction=end]:data-[active=false]:translate-y-full data-[direction=start]:top-3 data-[direction=start]:data-[active=false]:-translate-y-full',
-        className,
+      className={render
+        ? className
+        : undefined}
+      render={render ?? (
+        <Button
+          variant={variant}
+          size={size}
+          className={cn(SCROLLER_BUTTON_CLS, className)}
+        />
       )}
-      render={render ?? <Button variant={variant} size={size} className="rounded-full" />}
       {...props}
     >
       {children ?? (

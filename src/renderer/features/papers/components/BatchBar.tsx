@@ -1,10 +1,11 @@
-import { FolderPlus, GripVertical, Tag as TagIcon, Trash2, X } from 'lucide-react'
+import { FolderPlus, GripVertical, Plus, Tag as TagIcon, Trash2, X } from 'lucide-react'
 // 多选批量操作条：打标签 / 加入分组 / 删除（二次确认）。选中 ≥1 篇时浮在列表顶部。
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import { cn } from '@/lib/cn'
 import { buildTagRows, ensureTagChain } from '../lib/tagPicker'
 import { PaperDeleteDialog } from './PaperDeleteDialog'
@@ -94,8 +95,7 @@ export default function BatchBar({
     }
   }
 
-  const btn
-    = 'flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-sm text-text hover:bg-hover disabled:cursor-default disabled:opacity-50'
+  const btn = 'gap-1 px-2'
   const panel
     = 'absolute bottom-[calc(100%+0.25rem)] right-0 z-50 min-w-[11rem] rounded-md border border-panel-border bg-panel p-1 text-base text-text shadow-pb-float'
 
@@ -144,6 +144,7 @@ export default function BatchBar({
           <div className="relative">
             <Button
               variant="ghost"
+              size="sm"
               type="button"
               className={btn}
               disabled={busy}
@@ -151,7 +152,7 @@ export default function BatchBar({
                 ? null
                 : 'tag'))}
             >
-              <TagIcon size={13} />
+              <TagIcon />
               打标签
             </Button>
             {menu === 'tag'
@@ -163,10 +164,11 @@ export default function BatchBar({
                             {buildTagRows(tags).map(row => (
                               <Button
                                 variant="ghost"
+                                size="sm"
                                 key={row.tag.id}
                                 type="button"
                                 disabled={busy}
-                                className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left text-sm text-text hover:bg-hover disabled:opacity-50"
+                                className="w-full justify-start gap-2 px-2 text-left"
                                 style={row.depth > 0
                                   ? { paddingLeft: `${0.5 + row.depth * 0.875}rem` }
                                   : undefined}
@@ -181,8 +183,8 @@ export default function BatchBar({
                           <div className="px-1 py-1 text-sm text-faint">暂无标签，可在下方新建。</div>
                         )}
                     <div className="flex items-center gap-1 border-t border-hairline pt-1">
-                      <input
-                        className="min-w-0 flex-1 rounded border border-panel-border bg-panel px-1.5 py-1 text-sm text-text outline-none"
+                      <Input
+                        className="h-7 min-w-0 flex-1 px-2 text-sm"
                         placeholder="新标签名或 A/B 路径…"
                         value={newTag}
                         onChange={e => setNewTag(e.target.value)}
@@ -194,12 +196,13 @@ export default function BatchBar({
                         }}
                       />
                       <Button
-                        variant="outline"
+                        variant="ghost"
+                        size="xs"
                         type="button"
                         disabled={busy}
-                        className="cursor-pointer rounded border border-chipborder bg-panel px-2 py-1 text-xs text-accent hover:bg-hover disabled:opacity-50"
                         onClick={() => void createTag()}
                       >
+                        <Plus />
                         新建并套用
                       </Button>
                     </div>
@@ -210,6 +213,7 @@ export default function BatchBar({
           <div className="relative">
             <Button
               variant="ghost"
+              size="sm"
               type="button"
               className={btn}
               disabled={busy}
@@ -217,7 +221,7 @@ export default function BatchBar({
                 ? null
                 : 'group'))}
             >
-              <FolderPlus size={13} />
+              <FolderPlus />
               加入分组
             </Button>
             {menu === 'group'
@@ -231,10 +235,11 @@ export default function BatchBar({
                           groups.map(g => (
                             <Button
                               variant="ghost"
+                              size="sm"
                               key={g.id}
                               type="button"
                               disabled={busy}
-                              className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm text-text hover:bg-hover disabled:opacity-50"
+                              className="w-full justify-start gap-2 px-2 text-left"
                               onClick={() => void applyGroup(g.id)}
                             >
                               <span className="min-w-0 truncate">{g.name}</span>
@@ -247,23 +252,25 @@ export default function BatchBar({
           </div>
           <Button
             variant="ghost"
+            size="sm"
             type="button"
-            className={cn(btn, ' text-danger-text')}
+            className={cn(btn, 'text-danger-text')}
             disabled={busy}
             onClick={() => setConfirmDel(true)}
           >
-            <Trash2 size={13} />
+            <Trash2 />
             删除
           </Button>
           <Button
-            variant="ghost"
             type="button"
+            variant="ghost"
+            size="icon-xs"
             aria-label="清除选择"
             title="清除选择"
-            className="ml-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-muted hover:bg-hover hover:text-text"
+            className="ml-1 rounded-full"
             onClick={onClear}
           >
-            <X size={14} />
+            <X />
           </Button>
         </div>,
         document.body,

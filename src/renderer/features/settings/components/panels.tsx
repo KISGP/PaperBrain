@@ -46,7 +46,7 @@ import {
 
 } from '@shared/lib/themeSchemes'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { FolderOpen, GripVertical, Plus } from 'lucide-react'
+import { Compass, FolderOpen, GripVertical, Plus, Trash2 } from 'lucide-react'
 import { nanoid } from 'nanoid'
 // 设置页分类面板：通用、外观、提取、检索、高级。
 // 每个面板返回一张组卡；写入统一走 lib/settings 的 saveSetting（patch 合并语义）+ config 查询失效。
@@ -56,7 +56,6 @@ import { useApp } from '@/app/hooks/useApp'
 import Welcome from '@/app/Welcome'
 import { Button } from '@/components/ui/Button'
 import EmptyHint from '@/components/ui/EmptyHint'
-import IconButton from '@/components/ui/IconButton'
 import { NumberInput } from '@/components/ui/NumberInput'
 import SectionCard from '@/components/ui/SectionCard'
 import Segmented from '@/components/ui/Segmented'
@@ -92,7 +91,6 @@ import {
   THEME_OPTIONS,
 } from '@/lib/theme'
 import { useUiStore } from '@/store/store'
-import { FIELD_CLS } from '@/styles/formField'
 import { GroupCaption, SettingRow } from '../ui'
 import CustomSchemeDialog from './CustomSchemeDialog'
 import ExtractModelsSettings from './ExtractModelsSettings'
@@ -255,11 +253,12 @@ export function GeneralPanel() {
           description="重新打开首次启动的引导页；可切换已有库或新建空库，换库不迁移数据，确认后自动重启生效。"
           control={(
             <Button
-              variant="outline"
+              variant="ghost"
               type="button"
-              className="flex h-8 flex-none cursor-pointer items-center gap-1.5 rounded-md border border-chipborder bg-panel px-3 text-base text-text transition-colors hover:bg-hover"
+              className="flex-none"
               onClick={() => setWelcomeOpen(true)}
             >
+              <Compass />
               打开引导
             </Button>
           )}
@@ -310,10 +309,10 @@ function SidebarSectionRow({
         transform: CSS.Transform.toString(transform),
         transition,
       }}
-      className={
-        `flex items-center gap-2 rounded-lg border border-chipborder bg-panel px-3 py-2${
-          isDragging ? ' z-10 opacity-70 shadow-sm' : ''}`
-      }
+      className={cn(
+        'flex items-center gap-2 rounded-lg border border-chipborder bg-panel px-3 py-2',
+        isDragging && 'z-10 opacity-70 shadow-sm',
+      )}
     >
       <span
         className="flex h-5 w-4 flex-none cursor-grab touch-none items-center justify-center text-faint active:cursor-grabbing"
@@ -670,8 +669,12 @@ export function AppearancePanel() {
                   }}
                 />
               </div>
-              <IconButton
-                label="添加字体文件（.ttf / .otf / .ttc）"
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="添加字体文件（.ttf / .otf / .ttc）"
+                title="添加字体文件（.ttf / .otf / .ttc）"
                 onClick={() => {
                   void window.api
                     .fonts_add()
@@ -688,8 +691,8 @@ export function AppearancePanel() {
                     )
                 }}
               >
-                <Plus size={14} />
-              </IconButton>
+                <Plus />
+              </Button>
             </div>
           )}
         />
@@ -1222,7 +1225,7 @@ export function SearchPanel() {
           control={(
             <NumberInput
               className="w-[7.5rem]"
-              fieldClassName={cn(FIELD_CLS, 'text-right')}
+              fieldClassName="text-right"
               min={0}
               placeholder="5"
               value={cacheTtl}
@@ -1247,11 +1250,8 @@ export function SearchPanel() {
               variant="ghost"
               type="button"
               onClick={() => void clearCache()}
-              className={cn(
-                FIELD_CLS,
-                ' h-8 w-auto cursor-pointer px-3 text-danger-text hover:bg-hover',
-              )}
             >
+              <Trash2 />
               清空缓存
             </Button>
           )}
@@ -1276,9 +1276,9 @@ export function AdvancedPanel() {
           label="日志"
           control={(
             <Button
-              variant="outline"
+              variant="ghost"
               type="button"
-              className="flex h-8 flex-none cursor-pointer items-center gap-1.5 rounded-md border border-chipborder bg-panel px-3 text-base text-text transition-colors hover:bg-hover"
+              className="flex-none"
               onClick={() => {
                 void window.api
                   .openLogs()
@@ -1292,7 +1292,7 @@ export function AdvancedPanel() {
                   )
               }}
             >
-              <FolderOpen size={15} strokeWidth={1.75} />
+              <FolderOpen strokeWidth={1.75} />
               打开日志文件夹
             </Button>
           )}

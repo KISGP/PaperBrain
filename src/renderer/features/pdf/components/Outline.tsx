@@ -1,5 +1,5 @@
 import type { OutlineNode } from '../pdfWorker/pdfDocTypes'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, ListTree } from 'lucide-react'
 // 阅读器侧栏「大纲」tab：PDF 内嵌书签树（由 PDF 文档 Worker 解析并解析 dest）。
 // 点击条目跳转到章节位置（页码 + 页内纵向比例，复用标注的页内定位语义）；
 // 无内嵌书签 → outline 为 null，侧栏显示空态提示。默认全展开，可手动收起，切文档重置。
@@ -52,8 +52,8 @@ function OutlineTree({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon-xs"
-                      className="size-4 p-0 [&_svg]:size-3 flex-none"
+                      size="icon-2xs"
+                      className="flex-none"
                       aria-label={collapsed ? '展开' : '收起'}
                       onClick={(e) => {
                         e.stopPropagation()
@@ -61,7 +61,6 @@ function OutlineTree({
                       }}
                     >
                       <ChevronRight
-                        size={11}
                         className={cn('transition-transform', !collapsed && 'rotate-90')}
                       />
                     </Button>
@@ -139,7 +138,8 @@ export default function Outline({
                     : '此 PDF 无内嵌大纲'}
               </div>
               {!loading && !extracting && (
-                <Button type="button" size="sm" variant="outline" onClick={onExtract}>
+                <Button type="button" size="sm" variant="ghost" onClick={onExtract}>
+                  <ListTree />
                   提取大纲
                 </Button>
               )}

@@ -1264,7 +1264,7 @@ export default function GraphView() {
                 </SettingsSection>
               </div>
               <div className="flex flex-none justify-end border-t border-chipborder/40 px-5 py-2.5">
-                <Button variant="outline" className="gap-2 px-3 py-1.5 text-xs" onClick={resetLayout}>
+                <Button variant="ghost" className="gap-2 px-3 py-1.5 text-xs" onClick={resetLayout}>
                   <RotateCcw size={12} />
                   重置布局
                 </Button>

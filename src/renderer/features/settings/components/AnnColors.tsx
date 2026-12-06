@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
-import IconButton from '@/components/ui/IconButton'
+import { Input } from '@/components/ui/Input'
 import { cn } from '@/lib/cn'
 import { emit } from '@/lib/ipc'
 import { saveSetting } from '@/lib/settings'
@@ -33,18 +33,6 @@ const SWATCH
  * @description 完整 6 位 HEX（小写 #rrggbb）；不完整输入在提交侧被拦下。
  */
 const HEX_RE = /^#[0-9a-f]{6}$/
-
-/**
- * @description 填充式输入框：无外框、chipbg 底、聚焦描边。
- */
-const FILLED
-  = 'h-[34px] rounded-lg border border-transparent bg-chipbg px-2.5 text-base text-text outline-none transition-colors focus:border-accent'
-
-/**
- * @description 编辑卡动作行的安静图标按钮。
- */
-const GHOST_ICON
-  = 'flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-40'
 
 /**
  * @description 随机柔和色的 HEX 形式（h 均匀随机、s=70%、l=62%），作为新增色的初值。
@@ -188,8 +176,12 @@ export default function AnnColors() {
                   setEditing({ index: i, color: c.c, desc: c.desc ?? '' })}
               />
             ))}
-            <IconButton
-              label="添加标注颜色"
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="添加标注颜色"
+              title="添加标注颜色"
               onClick={() =>
                 setEditing({
                   index: 'new',
@@ -197,8 +189,8 @@ export default function AnnColors() {
                   desc: '',
                 })}
             >
-              <Plus size={14} />
-            </IconButton>
+              <Plus />
+            </Button>
           </div>
         )}
       />
@@ -224,18 +216,18 @@ export default function AnnColors() {
             <div className="mb-1 text-xs tracking-[0.05em] text-faint">
               语义描述
             </div>
-            <input
+            <Input
               value={editing.color}
               spellCheck={false}
               aria-label="颜色 HEX 值"
               onChange={e => setHex(e.target.value)}
-              className={cn(FILLED, ' w-[140px]')}
+              className="h-[34px] w-[140px] rounded-lg border-transparent bg-chipbg focus:border-accent"
             />
             <div>
               <div className="mb-1 text-xs tracking-[0.05em] text-faint">
                 语义描述
               </div>
-              <input
+              <Input
                 value={editing.desc}
                 placeholder="AI 选色依据，如：核心观点"
                 aria-label="语义描述"
@@ -245,7 +237,7 @@ export default function AnnColors() {
                       ? { ...cur, desc: e.target.value }
                       : cur,
                   )}
-                className={cn(FILLED, ' w-full placeholder:text-faint')}
+                className="h-[34px] rounded-lg border-transparent bg-chipbg focus:border-accent"
               />
             </div>
             <div className="flex items-center">
@@ -255,29 +247,31 @@ export default function AnnColors() {
                       <Button
                         variant="ghost"
                         type="button"
-                        className={GHOST_ICON}
+                        size="icon-xs"
                         title="左移"
                         aria-label="左移"
                         disabled={editing.index <= 0}
                         onClick={() => void move(editing.index, -1)}
                       >
-                        <ArrowLeft size={14} />
+                        <ArrowLeft />
                       </Button>
                       <Button
                         variant="ghost"
                         type="button"
-                        className={cn(GHOST_ICON, ' mr-1')}
+                        size="icon-xs"
+                        className="mr-1"
                         title="右移"
                         aria-label="右移"
                         disabled={editing.index >= colors.length - 1}
                         onClick={() => void move(editing.index, 1)}
                       >
-                        <ArrowRight size={14} />
+                        <ArrowRight />
                       </Button>
                       <Button
                         variant="destructive"
                         type="button"
-                        className="flex h-6 cursor-pointer items-center gap-[5px] rounded-full border-0 bg-transparent px-2 text-xs text-danger-text transition-colors hover:bg-danger-soft disabled:cursor-default disabled:opacity-40"
+                        size="xs"
+                        className="rounded-full"
                         title={
                           colors.length <= 1
                             ? '至少保留一个颜色'
@@ -286,7 +280,7 @@ export default function AnnColors() {
                         disabled={colors.length <= 1}
                         onClick={() => void removeAt(editing.index)}
                       >
-                        <Trash2 size={12} />
+                        <Trash2 />
                         删除
                       </Button>
                     </>
@@ -296,27 +290,26 @@ export default function AnnColors() {
               <Button
                 variant="ghost"
                 type="button"
-                className="flex h-6 cursor-pointer items-center rounded-full border-0 bg-transparent px-2.5 text-xs text-muted transition-colors hover:bg-hover"
+                size="xs"
+                className="rounded-full"
                 onClick={() => setEditing(null)}
               >
                 取消
               </Button>
               <Button
-                variant="default"
                 type="button"
+                size="xs"
                 autoFocus
-                className={cn(
-                  'ml-1.5 flex h-6 cursor-pointer items-center rounded-full border-0 px-3 text-xs transition-colors ',
-                  editing.index === 'new' || dirty
-                    ? 'bg-primary text-primary-text hover:opacity-90'
-                    : 'bg-transparent text-muted hover:bg-hover',
-                )}
+                variant={editing.index === 'new' || dirty
+                  ? 'default'
+                  : 'ghost'}
+                className="ml-1.5 rounded-full"
                 onClick={() => void commit()}
               >
                 {editing.index === 'new'
                   ? (
                       <>
-                        <Check size={12} />
+                        <Check />
                         添加
                       </>
                     )

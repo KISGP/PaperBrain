@@ -3,11 +3,14 @@ import { fmtBytes } from '@shared/lib/fmtBytes'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { ZOTERO_MERGE_FIELDS } from '@shared/zotero'
 import {
+  CheckSquare,
   ChevronDown,
   ChevronRight,
+  Download,
   Folder,
   FolderOpen,
   RefreshCw,
+  RotateCcw,
 } from 'lucide-react'
 // Zotero 只读扫描、逐篇选择与导入面板。双栏结构：左侧数据目录与文献列表（勾选、重复徽标），
 // 右侧常驻卡片承载选中文献的重复处理方式与字段取舍、附件选择、已选统计与唯一导入入口。
@@ -18,6 +21,7 @@ import Checkbox from '@/components/ui/Checkbox'
 import FileIcon from '@/components/ui/FileIcon'
 import Radio from '@/components/ui/Radio'
 import Segmented from '@/components/ui/Segmented'
+import Select from '@/components/ui/Select'
 import { cn } from '@/lib/cn'
 import { useProjectProgress } from '@/store/projectProgress'
 
@@ -437,10 +441,11 @@ export default function ZoteroMigrate() {
             className="flex h-9 items-center gap-2 border-t border-hairline px-3 first:border-t-0"
             style={{ paddingLeft: `${12 + depth * 16}px` }}
           >
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-2xs"
               aria-label={`${expanded ? '收起' : '展开'}文件夹 ${node.name}`}
-              className="flex size-4 items-center justify-center text-faint"
               onClick={() =>
                 setExpandedFolders((current) => {
                   const next = new Set(current)
@@ -453,12 +458,12 @@ export default function ZoteroMigrate() {
             >
               {expanded
                 ? (
-                    <ChevronDown size={14} />
+                    <ChevronDown />
                   )
                 : (
-                    <ChevronRight size={14} />
+                    <ChevronRight />
                   )}
-            </button>
+            </Button>
             <Checkbox
               checked={
                 descendants.length > 0 && checkedCount === descendants.length
@@ -503,10 +508,11 @@ export default function ZoteroMigrate() {
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={() => void pickDirectory()}
           >
+            <FolderOpen />
             选择目录
           </Button>
           <Button
@@ -515,7 +521,7 @@ export default function ZoteroMigrate() {
             disabled={!directory || busy}
             onClick={() => void runScan()}
           >
-            <RefreshCw size={14} className={cn(busy && 'animate-spin')} />
+            <RefreshCw className={cn(busy && 'animate-spin')} />
             {busy && !scan
               ? '扫描中'
               : '扫描'}
@@ -537,9 +543,11 @@ export default function ZoteroMigrate() {
                     {' '}
                     个附件
                   </span>
-                  <button
+                  <Button
                     type="button"
-                    className="ml-auto cursor-pointer text-accent hover:underline"
+                    variant="ghost"
+                    size="xs"
+                    className="ml-auto"
                     onClick={() => {
                       const clear = selectedPapers.size === scan.papers.length
                       setSelectedPapers(
@@ -559,10 +567,11 @@ export default function ZoteroMigrate() {
                       )
                     }}
                   >
+                    <CheckSquare />
                     {selectedPapers.size === scan.papers.length
                       ? '取消全选'
                       : '全选文献'}
-                  </button>
+                  </Button>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto">
                   {scan.papers.map((paper) => {
@@ -582,9 +591,11 @@ export default function ZoteroMigrate() {
                           onChange={checked => togglePaper(paper, checked)}
                           aria-label={`选择文献 ${paper.metadata.title}`}
                         />
-                        <button
+                        <Button
                           type="button"
-                          className="min-w-0 flex-1 cursor-pointer text-left"
+                          variant="ghost"
+                          size="sm"
+                          className="h-auto min-w-0 flex-1 flex-col items-stretch justify-start gap-0 rounded-none px-0 text-left hover:bg-transparent"
                           onClick={() => setFocusedId(paper.id)}
                         >
                           <span
@@ -602,7 +613,7 @@ export default function ZoteroMigrate() {
                               .filter(Boolean)
                               .join(' · ')}
                           </span>
-                        </button>
+                        </Button>
                         {paper.duplicate
                           ? (
                               <span className="flex-none rounded-full border border-want/30 px-2 py-0.5 text-xs text-want-text">
@@ -724,10 +735,10 @@ export default function ZoteroMigrate() {
                         {!choiceOf(focused) && mergeDiffFields.length
                           ? (
                               <Button
-                                variant="link"
+                                variant="ghost"
                                 size="xs"
                                 type="button"
-                                className="h-auto w-fit cursor-pointer justify-start gap-1 border-0 bg-transparent p-0 text-xs text-accent hover:underline"
+                                className="h-auto w-fit justify-start p-0"
                                 aria-expanded={expandedDuplicates.has(focused.id)}
                                 onClick={() => toggleFieldPanel(focused.id)}
                               >
@@ -738,10 +749,10 @@ export default function ZoteroMigrate() {
                                 项不同
                                 {expandedDuplicates.has(focused.id)
                                   ? (
-                                      <ChevronDown size={12} />
+                                      <ChevronDown />
                                     )
                                   : (
-                                      <ChevronRight size={12} />
+                                      <ChevronRight />
                                     )}
                               </Button>
                             )
@@ -749,12 +760,13 @@ export default function ZoteroMigrate() {
                         {choiceIsOverridden(focused)
                           ? (
                               <Button
-                                variant="link"
+                                variant="ghost"
                                 size="xs"
                                 type="button"
-                                className="h-auto w-fit cursor-pointer justify-start border-0 bg-transparent p-0 text-xs text-accent hover:underline"
+                                className="h-auto w-fit justify-start p-0"
                                 onClick={() => followDuplicateDefault(focused.id)}
                               >
+                                <RotateCcw />
                                 已单独设置 · 恢复跟随默认
                               </Button>
                             )
@@ -764,61 +776,65 @@ export default function ZoteroMigrate() {
                           && mergeDiffFields.length
                           ? (
                               <div className="rounded-md border border-panel-border bg-panel px-2.5">
-                                {mergeDiffFields.map(field => (
-                                  <div
-                                    key={field}
-                                    className="border-b border-hairline py-2 last:border-b-0"
-                                  >
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="text-xs text-muted">
-                                        {FIELD_LABELS[field]}
-                                      </span>
-                                      <select
-                                        aria-label={`${FIELD_LABELS[field]}合并来源`}
-                                        className="h-6 rounded border border-chipborder bg-panel px-1.5 text-xs text-text"
-                                        value={fieldChoiceOf(focused, field)}
-                                        onChange={event =>
-                                          setFieldChoices(current => ({
-                                            ...current,
-                                            [focused.id]: {
-                                              ...current[focused.id],
-                                              [field]: event.target.value as
-                                              | 'library'
-                                              | 'zotero',
-                                            },
-                                          }))}
-                                      >
-                                        <option value="library">保留库内</option>
-                                        {/* Zotero 侧为空的字段禁用「采用」:空值方向会被导入端忽略,展示可选会误导 */}
-                                        <option
-                                          value="zotero"
-                                          disabled={isEmptyValue(focused.metadata[field])}
+                                {mergeDiffFields.map((field) => {
+                                  // Zotero 侧为空的字段不提供「采用」项：空值方向会被导入端忽略，列为可选会误导
+                                  const canTakeZotero = !isEmptyValue(focused.metadata[field])
+                                  return (
+                                    <div
+                                      key={field}
+                                      className="border-b border-hairline py-2 last:border-b-0"
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs text-muted">
+                                          {FIELD_LABELS[field]}
+                                        </span>
+                                        <Select
+                                          ariaLabel={`${FIELD_LABELS[field]}合并来源`}
+                                          triggerClassName="h-6 w-auto px-1.5 py-0 text-xs"
+                                          contentClassName="w-auto"
+                                          value={fieldChoiceOf(focused, field)}
+                                          options={[
+                                            { value: 'library', label: '保留库内' },
+                                            ...(canTakeZotero
+                                              ? [
+                                                  { value: 'zotero', label: '采用 Zotero' },
+                                                ]
+                                              : []),
+                                          ]}
+                                          onChange={value =>
+                                            setFieldChoices(current => ({
+                                              ...current,
+                                              [focused.id]: {
+                                                ...current[focused.id],
+                                                [field]: value as
+                                                | 'library'
+                                                | 'zotero',
+                                              },
+                                            }))}
+                                        />
+                                      </div>
+                                      <div className="mt-1 flex flex-col gap-0.5 text-xs">
+                                        <span
+                                          className="truncate text-faint"
+                                          title={displayValue(
+                                            focusedDuplicate.fields[field],
+                                          )}
                                         >
-                                          采用 Zotero
-                                        </option>
-                                      </select>
+                                          库内：
+                                          {displayValue(focusedDuplicate.fields[field])
+                                            || '（空）'}
+                                        </span>
+                                        <span
+                                          className="truncate text-text"
+                                          title={displayValue(focused.metadata[field])}
+                                        >
+                                          Zotero：
+                                          {displayValue(focused.metadata[field]) || '（空）'}
+                                        </span>
+                                      </div>
                                     </div>
-                                    <div className="mt-1 flex flex-col gap-0.5 text-xs">
-                                      <span
-                                        className="truncate text-faint"
-                                        title={displayValue(
-                                          focusedDuplicate.fields[field],
-                                        )}
-                                      >
-                                        库内：
-                                        {displayValue(focusedDuplicate.fields[field])
-                                          || '（空）'}
-                                      </span>
-                                      <span
-                                        className="truncate text-text"
-                                        title={displayValue(focused.metadata[field])}
-                                      >
-                                        Zotero：
-                                        {displayValue(focused.metadata[field]) || '（空）'}
-                                      </span>
-                                    </div>
-                                  </div>
-                                ))}
+                                  )
+                                })}
                               </div>
                             )
                           : null}
@@ -938,6 +954,7 @@ export default function ZoteroMigrate() {
           disabled={!scan || !selectedPapers.size || busy || Boolean(summary)}
           onClick={() => void importSelected()}
         >
+          <Download />
           {busy
             ? '正在处理…'
             : `导入选中文献（${selectedPapers.size}）`}

@@ -11,6 +11,7 @@ import { useCallback } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
+import { SearchField } from '@/components/ui/SearchField'
 import Switch from '@/components/ui/Switch'
 import { cn } from '@/lib/cn'
 import { isImeComposing } from '@/lib/imeGuard'
@@ -103,40 +104,32 @@ export default function WebPanel() {
   return (
     <div className="flex items-start gap-6 @max-[45rem]:flex-col @max-[45rem]:items-stretch">
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div
-          className={cn(
-            'flex h-10 items-center gap-2.5 rounded-md border bg-panel px-3 transition-colors',
-            error
-              ? 'border-danger'
-              : 'border-panel-border focus-within:border-accent',
-          )}
-        >
-          <Globe size={15} className="flex-none text-faint" />
-          <input
-            className="h-full w-full border-0 bg-transparent text-base text-text outline-none placeholder:text-faint disabled:text-faint"
-            value={input}
-            placeholder="粘贴文章页链接或 DOI，如 https://…"
-            onChange={e => useAddStore.getState().setWebInput(e.target.value)}
-            onPaste={(e) => {
-              const text = e.clipboardData.getData('text')
-              if (!text.trim())
-                return
+        <SearchField
+          size="lg"
+          icon={<Globe size={15} aria-hidden="true" className="flex-none text-faint" />}
+          className={cn(error && 'border-danger hover:border-danger focus-within:border-danger')}
+          value={input}
+          placeholder="粘贴文章页链接或 DOI，如 https://…"
+          onChange={e => useAddStore.getState().setWebInput(e.target.value)}
+          onPaste={(e) => {
+            const text = e.clipboardData.getData('text')
+            if (!text.trim())
+              return
+            e.preventDefault()
+            useAddStore.getState().setWebInput(text)
+            void useAddStore.getState().fetchWebMeta(text)
+          }}
+          onKeyDown={(e) => {
+            if (isImeComposing(e))
+              return
+            if (e.key === 'Enter') {
               e.preventDefault()
-              useAddStore.getState().setWebInput(text)
-              void useAddStore.getState().fetchWebMeta(text)
-            }}
-            onKeyDown={(e) => {
-              if (isImeComposing(e))
-                return
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                void useAddStore.getState().fetchWebMeta(input)
-              }
-            }}
-            disabled={phase === 'fetching'}
-            aria-label="网页链接或 DOI"
-          />
-        </div>
+              void useAddStore.getState().fetchWebMeta(input)
+            }
+          }}
+          disabled={phase === 'fetching'}
+          aria-label="网页链接或 DOI"
+        />
         {phase === 'fetching'
           ? (
               <div className="text-sm text-muted">正在抓取网页元数据…</div>
@@ -259,7 +252,7 @@ export default function WebPanel() {
           disabled={actionDisabled}
           onClick={onAction}
         >
-          <Plus size={15} />
+          <Plus />
           {actionLabel}
         </Button>
       </aside>

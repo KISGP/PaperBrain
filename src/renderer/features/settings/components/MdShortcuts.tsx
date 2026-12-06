@@ -1,10 +1,12 @@
 import type { MdShortcutAction, MdShortcutDiff } from '@/lib/mdShortcuts'
 import { useQueryClient } from '@tanstack/react-query'
+import { RotateCcw } from 'lucide-react'
 // 录制经 window 捕获级 keydown 完成（Esc 取消、Backspace/Delete 清除绑定，其余键须含 Ctrl 或 Alt）；
 // 保存走 settings.mdShortcuts diff；冲突按「覆盖并提示」——被覆盖动作回退无键并黄字提示（会话内提示）。
 import { useCallback, useEffect, useState } from 'react'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
+import { inputVariants } from '@/components/ui/Input'
 import SectionCard from '@/components/ui/SectionCard'
 import { cn } from '@/lib/cn'
 import {
@@ -78,16 +80,18 @@ function MdShortcutRow({
       note={note ?? undefined}
       control={(
         <>
-          <span className="flex w-16 flex-none justify-end">
+          <span className="flex w-20 flex-none justify-end">
             {modified
               ? (
                   <Button
                     variant="ghost"
                     type="button"
+                    size="sm"
+                    className="h-8 px-1"
                     aria-label={`恢复「${action.label}」默认快捷键`}
                     onClick={onRestore}
-                    className="h-8 flex-none cursor-pointer rounded-md border-0 bg-transparent px-1.5 text-sm text-muted transition-colors hover:bg-hover hover:text-text"
                   >
+                    <RotateCcw />
                     恢复默认
                   </Button>
                 )
@@ -99,14 +103,15 @@ function MdShortcutRow({
             aria-label={`录制「${action.label}」快捷键，当前 ${mdKeyDisplay(value)}`}
             onClick={onRecord}
             className={cn(
-              'h-8 w-[8.25rem] flex-none cursor-pointer rounded-md border px-2.5 text-base tabular-nums transition-colors ',
+              inputVariants({ size: 'field' }),
+              'w-[8.25rem] flex-none tabular-nums',
               recording
-                ? 'border-accent bg-hover text-accent'
+                ? 'border-accent bg-hover text-accent hover:border-accent'
                 : value === null
-                  ? 'border-chipborder bg-panel text-faint hover:bg-hover'
+                  ? 'text-faint hover:bg-hover'
                   : modified
-                    ? 'border-chipborder bg-panel text-accent hover:bg-hover'
-                    : 'border-chipborder bg-panel text-text hover:bg-hover',
+                    ? 'text-accent hover:bg-hover'
+                    : 'hover:bg-hover',
             )}
           >
             {recording

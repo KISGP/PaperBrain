@@ -4,7 +4,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@radix-ui/r
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { isFeishuMovableFileType } from '@shared/cloudDocs/feishu'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, Copy, FileText, Folder, FolderInput, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Folder, FolderInput, FolderOpen, FolderPlus, Pencil, Plus, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
@@ -12,9 +12,11 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import ModalShell from '@/components/ui/ModalShell'
 import ScrollPane from '@/components/ui/ScrollPane'
+import { SearchField } from '@/components/ui/SearchField'
 import Tabs from '@/components/ui/Tabs'
 import { CloudDocActionsMenu, CloudDocsToolbar } from '@/components/widget/CloudDocsActions'
 import ConfirmDialog from '@/components/widget/ConfirmDialog'
+import { DialogFooter } from '@/components/widget/DialogFooter'
 import { cn } from '@/lib/cn'
 import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@/styles/cloudDocs'
 import { MENU_PANEL_CLS, menuItemCls } from '@/styles/menu'
@@ -210,7 +212,6 @@ function FeishuTreeItem({
                     loadingText="正在读取文件夹…"
                     emptyText="此文件夹为空"
                     as="li"
-                    variant="ghost"
                   >
                     {childFiles.map(item => (
                       <FeishuTreeItem
@@ -443,7 +444,10 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                 : (
                     <div className="space-y-3">
                       <p className="text-muted">连接飞书后即可浏览和编辑云文档。</p>
-                      <Button variant="outline" onClick={openSettings}>前往飞书设置</Button>
+                      <Button variant="ghost" onClick={openSettings}>
+                        <ExternalLink />
+                        前往飞书设置
+                      </Button>
                     </div>
                   )}
             </div>
@@ -470,7 +474,7 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                         leading={(
                           <form
                             role="search"
-                            className="flex h-8 w-full max-w-64 items-center rounded-md border border-panel-border bg-panel-soft px-0.5 focus-within:border-accent"
+                            className="w-full max-w-64"
                             onSubmit={(event) => {
                               event.preventDefault()
                               const query = searchText.trim()
@@ -481,44 +485,45 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                               setShowFolderForm(false)
                             }}
                           >
-                            <Input
+                            <SearchField
                               ref={searchInputRef}
+                              size="lg"
                               aria-label="搜索飞书文档"
                               placeholder="搜索文档和文件夹"
-                              className="h-full flex-1 border-0 bg-transparent"
                               value={searchText}
                               onChange={event => setSearchText(event.target.value)}
-                            />
-                            {searchText || searchQuery
-                              ? (
-                                  <Button
-                                    type="button"
-                                    size="icon-xs"
-                                    variant="ghost"
-                                    aria-label="清除搜索"
-                                    title="清除搜索"
-                                    className={CLOUD_DOCS_FOCUS_CLS}
-                                    onClick={() => {
-                                      setSearchQuery('')
-                                      setSearchText('')
-                                      searchInputRef.current?.focus()
-                                    }}
-                                  >
-                                    <X />
-                                  </Button>
-                                )
-                              : null}
-                            <Button
-                              type="submit"
-                              size="icon-xs"
-                              variant="ghost"
-                              aria-label="搜索"
-                              title="搜索"
-                              className={CLOUD_DOCS_FOCUS_CLS}
-                              disabled={!searchText.trim() || search.isFetching}
                             >
-                              <Search />
-                            </Button>
+                              {searchText || searchQuery
+                                ? (
+                                    <Button
+                                      type="button"
+                                      size="icon-xs"
+                                      variant="ghost"
+                                      aria-label="清除搜索"
+                                      title="清除搜索"
+                                      className={CLOUD_DOCS_FOCUS_CLS}
+                                      onClick={() => {
+                                        setSearchQuery('')
+                                        setSearchText('')
+                                        searchInputRef.current?.focus()
+                                      }}
+                                    >
+                                      <X />
+                                    </Button>
+                                  )
+                                : null}
+                              <Button
+                                type="submit"
+                                size="icon-xs"
+                                variant="ghost"
+                                aria-label="搜索"
+                                title="搜索"
+                                className={CLOUD_DOCS_FOCUS_CLS}
+                                disabled={!searchText.trim() || search.isFetching}
+                              >
+                                <Search />
+                              </Button>
+                            </SearchField>
                           </form>
                         )}
                       >
@@ -590,35 +595,39 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                       {showFolderForm
                         ? (
                             <form
-                              className="flex max-w-xl shrink-0 items-center gap-2"
+                              className="w-full max-w-xl shrink-0"
                               onSubmit={(event) => {
                                 event.preventDefault()
                                 if (folderName.trim() && !createFolder.isPending)
                                   createFolder.mutate(folderName.trim())
                               }}
                             >
-                              <Input
+                              <SearchField
                                 ref={folderInputRef}
-                                className="h-8 flex-1"
+                                size="lg"
+                                icon={<Folder />}
                                 aria-label="新文件夹名称"
                                 maxLength={100}
                                 placeholder="输入文件夹名称"
                                 value={folderName}
                                 onChange={event => setFolderName(event.target.value)}
-                              />
-                              <Button type="submit" variant="outline" disabled={!folderName.trim() || createFolder.isPending}>
-                                {createFolder.isPending ? '正在创建…' : '创建'}
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => {
-                                  setShowFolderForm(false)
-                                  setFolderName('')
-                                }}
                               >
-                                取消
-                              </Button>
+                                <Button type="submit" size="sm" disabled={!folderName.trim() || createFolder.isPending}>
+                                  <FolderPlus />
+                                  {createFolder.isPending ? '正在创建…' : '创建'}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setShowFolderForm(false)
+                                    setFolderName('')
+                                  }}
+                                >
+                                  取消
+                                </Button>
+                              </SearchField>
                             </form>
                           )
                         : null}
@@ -641,7 +650,12 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                             ? <p role="status" className="px-2 py-3 text-sm text-muted">正在搜索…</p>
                             : null}
                           {searchQuery && search.isError
-                            ? <Button variant="outline" size="sm" onClick={() => void search.refetch()}>重试搜索</Button>
+                            ? (
+                                <Button variant="ghost" size="sm" onClick={() => void search.refetch()}>
+                                  <RefreshCw />
+                                  重试搜索
+                                </Button>
+                              )
                             : null}
                           {searchQuery && search.data && !search.isError && !files.length
                             ? <p className="px-2 py-3 text-sm text-muted">没有找到匹配的内容。</p>
@@ -742,15 +756,24 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                             ? destinationFolder ? '已选择目标文件夹' : '我的空间'
                             : '目标文件夹：我的空间'}
                         </span>
-                        <Button size="sm" variant="outline" disabled={manage.isPending} onClick={() => setPickingFolder(true)}>选择文件夹</Button>
+                        <Button size="sm" variant="ghost" disabled={manage.isPending} onClick={() => setPickingFolder(true)}>
+                          <FolderOpen />
+                          选择文件夹
+                        </Button>
                       </div>
                     )
                   : null}
-                <div className="mt-4 flex justify-end gap-2">
-                  <Button variant="outline" disabled={manage.isPending} onClick={() => setFileAction(null)}>取消</Button>
-                  <Button
-                    disabled={manage.isPending || (fileAction.action !== 'move' && !actionName.trim()) || (fileAction.action !== 'rename' && !destinationChosen)}
-                    onClick={() => {
+                <DialogFooter
+                  className="mt-4"
+                  cancel={{
+                    label: '取消',
+                    onClick: () => setFileAction(null),
+                    disabled: manage.isPending,
+                  }}
+                  confirm={{
+                    label: manage.isPending ? '正在提交…' : '确认',
+                    disabled: manage.isPending || (fileAction.action !== 'move' && !actionName.trim()) || (fileAction.action !== 'rename' && !destinationChosen),
+                    onClick: () => {
                       const input: FeishuFileAction = fileAction.action === 'rename'
                         ? {
                             action: 'rename',
@@ -764,11 +787,9 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                             }
                           : { action: 'move', folder: destinationFolder }
                       manage.mutate({ file: fileAction.file, input })
-                    }}
-                  >
-                    {manage.isPending ? '正在提交…' : '确认'}
-                  </Button>
-                </div>
+                    },
+                  }}
+                />
               </ModalShell>
             )
           : null}

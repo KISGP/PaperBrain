@@ -74,12 +74,12 @@ function SearchCard({
           {st === 'exists' && state?.paperId
             ? (
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   type="button"
+                  size="xs"
                   onClick={() => onLocate(state.paperId!)}
-                  className="flex cursor-pointer items-center gap-1 rounded-md border border-panel-border px-2 py-1 text-xs text-muted transition-colors hover:bg-hover hover:text-text"
                 >
-                  <LocateFixed size={12} />
+                  <LocateFixed />
                   在列表中定位
                 </Button>
               )

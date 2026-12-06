@@ -36,6 +36,7 @@ import { Button } from '@/components/ui/Button'
 import ModalShell from '@/components/ui/ModalShell'
 import Switch from '@/components/ui/Switch'
 import ConfirmDialog from '@/components/widget/ConfirmDialog'
+import { DialogFooter } from '@/components/widget/DialogFooter'
 import { cn } from '@/lib/cn'
 import { emit } from '@/lib/ipc'
 import { logger } from '@/lib/logger'
@@ -256,7 +257,7 @@ function LatexPreviewToolbar({
         </Button>
         {compileState === 'compiling'
           ? (
-              <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+              <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
                 <Square />
                 取消
               </Button>
@@ -264,7 +265,7 @@ function LatexPreviewToolbar({
           : null}
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           disabled={!compiledFile || previewVersion < 1}
           onClick={onSave}
@@ -2154,31 +2155,29 @@ export default function LatexWorkspace({
                     {dirtyPromptFile}
                     」有尚未保存的更改。保存后继续、丢弃更改，或取消当前操作。
                   </p>
-                  <div className="mt-5 flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={dirtyPromptBusy}
-                      onClick={() => void answerDirtyDecision('cancel')}
-                    >
-                      取消
-                    </Button>
+                  <DialogFooter
+                    className="mt-5"
+                    cancel={{
+                      label: '取消',
+                      onClick: () => void answerDirtyDecision('cancel'),
+                      disabled: dirtyPromptBusy,
+                    }}
+                    confirm={{
+                      label: '保存',
+                      onClick: () => void answerDirtyDecision('save'),
+                      disabled: dirtyPromptBusy,
+                    }}
+                  >
                     <Button
                       type="button"
                       variant="ghost"
+                      className="mr-auto"
                       disabled={dirtyPromptBusy}
                       onClick={() => void answerDirtyDecision('discard')}
                     >
                       丢弃
                     </Button>
-                    <Button
-                      type="button"
-                      disabled={dirtyPromptBusy}
-                      onClick={() => void answerDirtyDecision('save')}
-                    >
-                      保存
-                    </Button>
-                  </div>
+                  </DialogFooter>
                 </ModalShell>
               )
             : null}
@@ -2211,34 +2210,32 @@ export default function LatexWorkspace({
                       ))}
                     </ul>
                   </div>
-                  <div className="mt-5 flex flex-wrap justify-end gap-2">
+                  <DialogFooter
+                    className="mt-5 flex-wrap"
+                    cancel={{
+                      label: '取消导入',
+                      onClick: cancelPendingImport,
+                      disabled: fileOperationBusy,
+                    }}
+                    confirm={{
+                      label: '覆盖冲突',
+                      onClick: () => void resolvePendingImport('overwrite'),
+                      disabled: fileOperationBusy,
+                      icon: fileOperationBusy
+                        ? <LoaderCircle className="animate-spin" />
+                        : undefined,
+                    }}
+                  >
                     <Button
                       type="button"
-                      variant="outline"
-                      disabled={fileOperationBusy}
-                      onClick={cancelPendingImport}
-                    >
-                      取消导入
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
+                      variant="ghost"
+                      className="mr-auto"
                       disabled={fileOperationBusy}
                       onClick={() => void resolvePendingImport('skip')}
                     >
                       跳过冲突
                     </Button>
-                    <Button
-                      type="button"
-                      disabled={fileOperationBusy}
-                      onClick={() => void resolvePendingImport('overwrite')}
-                    >
-                      {fileOperationBusy
-                        ? <LoaderCircle className="animate-spin" />
-                        : null}
-                      覆盖冲突
-                    </Button>
-                  </div>
+                  </DialogFooter>
                 </ModalShell>
               )
             : null}

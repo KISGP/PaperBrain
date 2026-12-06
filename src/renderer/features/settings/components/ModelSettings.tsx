@@ -1,7 +1,7 @@
 import type { TranslateProfile } from '@shared/lib/translateEngines'
 import { profilesOf } from '@shared/lib/translateEngines'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, PlugZap, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
@@ -83,10 +83,12 @@ export default function ModelSettings() {
           <Button
             variant="ghost"
             type="button"
-            className="flex h-7 flex-none cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1 text-sm text-muted hover:bg-hover hover:text-text"
+            size="icon-sm"
+            aria-label="添加模型"
+            title="添加模型"
             onClick={addProfile}
           >
-            <Plus size={13} />
+            <Plus />
           </Button>
         )}
       >
@@ -119,10 +121,12 @@ export default function ModelSettings() {
                         <Button
                           variant="ghost"
                           type="button"
+                          size="sm"
+                          className="px-1"
                           disabled={testingId === p.id}
                           onClick={() => void test(p)}
-                          className="h-7 flex-none cursor-pointer rounded-md border-0 bg-transparent px-1 text-sm text-muted hover:bg-hover hover:text-text disabled:text-faint"
                         >
+                          <PlugZap />
                           {testingId === p.id
                             ? '测试中…'
                             : '测试连接'}
@@ -135,7 +139,7 @@ export default function ModelSettings() {
                           aria-label="删除此模型"
                           onClick={() => removeProfile(p.id)}
                         >
-                          <Trash2 size={13} />
+                          <Trash2 />
                         </Button>
                         {/* 右侧固定折叠列（w-7）跨行对齐，对齐检索源清单 */}
                         <span className="flex w-7 items-center justify-center">
@@ -149,7 +153,6 @@ export default function ModelSettings() {
                             className="flex-none"
                           >
                             <ChevronDown
-                              size={15}
                               className={cn('transition-transform duration-150', open && 'rotate-180')}
                             />
                           </Button>

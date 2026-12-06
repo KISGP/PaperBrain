@@ -18,9 +18,9 @@ export default function FigureThumb({
   const showImg = !!src && failedSrc !== src
   return (
     <Button
-      variant="outline"
+      variant="ghost"
       type="button"
-      className="block cursor-pointer overflow-hidden rounded border border-panel-border bg-panel p-0 text-left hover:border-accent-line"
+      className="block h-auto overflow-hidden rounded border border-panel-border bg-panel p-0 text-left hover:border-accent-line"
       onClick={onOpen}
       title={caption}
     >

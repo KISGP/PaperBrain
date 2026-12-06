@@ -10,6 +10,7 @@ import {
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/Button'
 import { addWordbookEntry } from '@/features/wordbook/lib/addEntry'
+import { cn } from '@/lib/cn'
 
 const MIN_WIDTH = 220
 const MIN_HEIGHT = 140
@@ -258,25 +259,25 @@ export default function SelectionTranslationPanel({
         <Button
           variant="ghost"
           type="button"
-          size="icon"
-          className={pinned ? 'size-7 rounded-md text-accent' : 'size-7 rounded-md text-muted'}
+          size="icon-sm"
+          className={cn('rounded-md', pinned && 'text-accent')}
           title={pinned ? '取消固定' : '固定面板'}
           aria-label={pinned ? '取消固定面板' : '固定面板'}
           aria-pressed={pinned}
           onClick={() => onPinnedChange(!pinned)}
         >
-          <Pin size={14} />
+          <Pin />
         </Button>
         <Button
           variant="ghost"
           type="button"
-          size="icon"
-          className="size-7 rounded-md text-muted hover:text-text"
+          size="icon-sm"
+          className="rounded-md"
           title="关闭"
           aria-label="关闭翻译面板"
           onClick={onClose}
         >
-          <X size={14} />
+          <X />
         </Button>
       </div>
       <div className="min-h-0 flex-1 select-text overflow-auto whitespace-pre-wrap px-3 py-2 text-base leading-relaxed">
@@ -289,13 +290,13 @@ export default function SelectionTranslationPanel({
           <Button
             variant="ghost"
             type="button"
-            size="icon"
-            className="size-7 rounded-md text-muted hover:text-text"
+            size="icon-sm"
+            className="rounded-md"
             title="收藏到词句收藏"
             aria-label="收藏到词句收藏"
             onClick={() => void addToWordbook()}
           >
-            <BookmarkPlus size={13} />
+            <BookmarkPlus />
           </Button>
         </div>
       )}

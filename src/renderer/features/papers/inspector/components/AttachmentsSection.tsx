@@ -12,10 +12,12 @@ import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
 import FileIcon from '@/components/ui/FileIcon'
+import { Input } from '@/components/ui/Input'
 import ConfirmDialog from '@/components/widget/ConfirmDialog'
 import FileTree from '@/components/widget/file-tree/FileTree'
 import { useCloudDocsConnections } from '@/features/cloud-docs/useCloudDocsConnections'
 import { invalidateAttachments, useAttachmentsStore } from '@/features/papers/store/attachments'
+import { cn } from '@/lib/cn'
 import { attachmentSourcesFromDataTransfer } from '@/lib/ipc'
 import { MENU_PANEL_CLS, menuItemCls } from '@/styles/menu'
 import AttachmentCloudDocsMenu from '../../components/AttachmentCloudDocsMenu'
@@ -366,16 +368,16 @@ export default function AttachmentsSection({
       <input ref={fileInputRef} type="file" multiple className="hidden" onChange={onPickFiles} />
       <div className="flex items-center gap-1">
         <Button
-          variant="ghost"
           type="button"
+          variant="ghost"
+          size="icon-xs"
           aria-label="添加附件"
           title="添加附件"
-          className="flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-0.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-text"
+          className="size-5.25 rounded-md [&_svg]:size-3.5"
           onClick={() => fileInputRef.current?.click()}
         >
-          <Plus size={13} />
+          <Plus />
         </Button>
-
       </div>
     </>
   )
@@ -410,10 +412,10 @@ export default function AttachmentsSection({
     >
       <Section label="附件" action={addButton} collapsible collapsed={collapsed} onToggle={onToggle}>
         <div
-          className={
-            `flex flex-col gap-0.5 rounded-md${
-              dragOver ? ' bg-hover ring-1 ring-accent-line' : ''}`
-          }
+          className={cn(
+            'flex flex-col gap-0.5 rounded-md',
+            dragOver && 'bg-hover ring-1 ring-accent-line',
+          )}
           onDragOver={(e) => {
             if (Array.from(e.dataTransfer.types).includes(ATTACHMENT_DRAG_TYPE))
               return
@@ -478,9 +480,10 @@ export default function AttachmentsSection({
                                   {isCollapsed
                                     ? <Folder size={14} />
                                     : <FolderOpen size={14} />}
-                                  <input
+                                  <Input
                                     autoFocus
-                                    className="min-w-0 flex-1 rounded border border-accent bg-win px-1.5 py-0.5 text-base text-text outline-none"
+                                    size="inline"
+                                    className="min-w-0 flex-1"
                                     value={editingFolder.value}
                                     onChange={e => setEditingFolder({ path: node.path, value: e.target.value })}
                                     onKeyDown={(e) => {
@@ -498,21 +501,23 @@ export default function AttachmentsSection({
                                 </div>
                               )
                             : (
-                                <button
+                                <Button
                                   type="button"
+                                  variant="ghost"
+                                  size="sm"
                                   aria-expanded={!isCollapsed}
-                                  className="flex w-full items-center gap-1.5 rounded-md py-1 pr-1.5 text-left text-sm text-muted hover:bg-hover hover:text-text"
+                                  className="h-auto w-full justify-start gap-1.5 rounded-none py-1 pl-0 pr-1.5 text-left text-sm"
                                   style={{ paddingLeft: 6 + depth * 14 }}
                                   onClick={toggle}
                                 >
                                   {isCollapsed
-                                    ? <ChevronRight size={13} />
-                                    : <ChevronDown size={13} />}
+                                    ? <ChevronRight />
+                                    : <ChevronDown />}
                                   {isCollapsed
-                                    ? <Folder size={14} />
-                                    : <FolderOpen size={14} />}
+                                    ? <Folder />
+                                    : <FolderOpen />}
                                   <span className="min-w-0 flex-1 truncate">{node.name}</span>
-                                </button>
+                                </Button>
                               )}
                         </div>
                       </ContextMenu.Trigger>
@@ -556,9 +561,10 @@ export default function AttachmentsSection({
                           : null}
                         {isEdit
                           ? (
-                              <input
+                              <Input
                                 autoFocus
-                                className="min-w-0 flex-1 rounded border border-accent bg-win px-1.5 py-0.5 text-base text-text outline-none"
+                                size="inline"
+                                className="min-w-0 flex-1"
                                 value={editing.value}
                                 onChange={e => setEditing({ name: f.fileName, value: e.target.value })}
                                 onKeyDown={(e) => {
@@ -576,9 +582,9 @@ export default function AttachmentsSection({
                             )
                           : (
                               <Button
-                                variant="link"
+                                variant="ghost"
                                 type="button"
-                                className="min-w-0 flex-1 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-base text-text hover:underline"
+                                className="h-auto min-w-0 flex-1 justify-start truncate p-0 text-left text-base text-text hover:underline"
                                 title={f.fileName}
                                 onClick={() => open(f.fileName)}
                               >
@@ -589,18 +595,18 @@ export default function AttachmentsSection({
                           {!f.isMain
                             ? (
                                 <IconBtn title="设为主文件" onClick={() => void setMain(f.id)}>
-                                  <Star size={14} />
+                                  <Star />
                                 </IconBtn>
                               )
                             : null}
                           <IconBtn title="在资源管理器中显示" onClick={() => reveal(f.fileName)}>
-                            <FolderOpen size={14} />
+                            <FolderOpen />
                           </IconBtn>
                           <IconBtn title="重命名" onClick={() => setEditing({ name: f.fileName, value: node.name })}>
-                            <Pencil size={14} />
+                            <Pencil />
                           </IconBtn>
                           <IconBtn title="删除" onClick={() => void requestDelete(f.fileName)}>
-                            <Trash2 size={14} />
+                            <Trash2 />
                           </IconBtn>
                         </div>
                       </div>

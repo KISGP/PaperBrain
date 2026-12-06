@@ -32,12 +32,10 @@ export function Section({
                   aria-label={(collapsed ? '展开' : '折叠') + label}
                   onClick={onToggle}
                   variant="ghost"
-                  size="icon-xs"
-                  className="size-4 p-0 [&_svg]:size-2.5"
+                  size="icon-2xs"
+                  className="[&_svg]:size-2.5"
                 >
-
                   <ChevronRight
-                    size={13}
                     className={cn('transition-transform duration-150', !collapsed && 'rotate-90')}
                   />
                 </Button>

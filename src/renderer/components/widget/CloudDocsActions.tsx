@@ -19,7 +19,7 @@ export function CloudDocsToolbar({ leading, refreshing, onRefresh, children }: {
         <Button
           type="button"
           size="icon"
-          variant="outline"
+          variant="ghost"
           aria-label="刷新文档列表"
           title="刷新文档列表"
           className={cn('rounded-md', CLOUD_DOCS_FOCUS_CLS)}

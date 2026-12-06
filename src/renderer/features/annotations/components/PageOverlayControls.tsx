@@ -151,38 +151,36 @@ export default function PageOverlayControls({
               size="icon"
               className={cn(
                 'rounded-full',
-                barKind === 'highlight'
-                  ? 'bg-blue-soft font-medium text-accent'
-                  : 'text-muted hover:text-text',
+                barKind === 'highlight' && 'bg-blue-soft font-medium text-accent',
               )}
               title="高亮"
               aria-label="高亮"
               aria-pressed={barKind === 'highlight'}
               onClick={() => onBarKindChange('highlight')}
             >
-              <Highlighter size={14} />
+              <Highlighter />
             </Button>
             <Button
               variant="ghost"
               type="button"
               size="icon"
               className={cn(
-                ' rounded-full ',
-                barKind === 'underline'
-                  ? 'bg-blue-soft font-medium text-accent'
-                  : 'text-muted hover:text-text',
+                'rounded-full',
+                barKind === 'underline' && 'bg-blue-soft font-medium text-accent',
               )}
               title="下划线"
               aria-label="下划线"
               aria-pressed={barKind === 'underline'}
               onClick={() => onBarKindChange('underline')}
             >
-              <Underline size={14} />
+              <Underline />
             </Button>
             <div className="mx-1 h-4 w-px flex-none bg-hairline" />
             {PALETTE.map(c => (
               <Button
                 key={c.c}
+                type="button"
+                variant="ghost"
                 size="icon"
                 className={cn(
                   'size-5 rounded-full transition-transform duration-100 hover:scale-110 active:scale-95',
@@ -212,7 +210,7 @@ export default function PageOverlayControls({
                 aria-label="添加到聊天"
                 onClick={() => onAddSelectionToChat(selBar.text, pageNumber)}
               >
-                <MessagesSquare size={14} />
+                <MessagesSquare />
               </Button>
             )}
             <div className="mx-1 h-4 w-px flex-none bg-hairline" />
@@ -225,7 +223,7 @@ export default function PageOverlayControls({
               aria-label="复制选中文本"
               onClick={copySelection}
             >
-              <Copy size={14} />
+              <Copy />
             </Button>
             <div className="mx-1 h-4 w-px flex-none bg-hairline" />
             <Button
@@ -237,7 +235,7 @@ export default function PageOverlayControls({
               aria-label="翻译选中文本"
               onClick={() => void runTranslate()}
             >
-              <Languages size={14} />
+              <Languages />
             </Button>
             <div className="mx-1 h-4 w-px flex-none bg-hairline" />
             <Button
@@ -249,7 +247,7 @@ export default function PageOverlayControls({
               aria-label="收藏到词句收藏"
               onClick={() => void addWordbookEntry(selBar.text, '')}
             >
-              <BookmarkPlus size={14} />
+              <BookmarkPlus />
             </Button>
           </div>
         </div>

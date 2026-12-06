@@ -5,20 +5,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
+import { Chip } from '@/components/ui/Chip'
+import { Input } from '@/components/ui/Input'
 import ModalShell from '@/components/ui/ModalShell'
 import ConfirmDialog from '@/components/widget/ConfirmDialog'
+import { DialogFooter } from '@/components/widget/DialogFooter'
 import { buildTagRows, ensureTagChain, resolveTagPath } from '@/features/papers/lib/tagPicker'
 import { cn } from '@/lib/cn'
-import { FIELD_CLS } from '@/styles/formField'
 import { OVERLAY_Z } from '@/styles/overlayZ'
-
-const BTN_CLS
-  = 'flex h-8 flex-none cursor-pointer items-center gap-1.5 rounded-md border border-chipborder bg-panel px-3 text-base text-text transition-colors hover:bg-hover'
-const CHIP_CLS = 'cursor-pointer rounded-full border px-3 py-1 text-sm text-text transition-colors max-w-[22rem] truncate'
-const CHIP_OFF_CLS = 'border-chipborder bg-chipbg hover:bg-hover'
-const CHIP_ON_CLS = 'border-accent-line bg-selected'
-const CHIP_DIM_CLS = 'opacity-60 hover:opacity-80'
-const UNDERLINE_CLS = 'w-full rounded-none border-0 border-b border-hairline bg-transparent px-0.5 py-1.5 text-base text-text placeholder:text-faint outline-none transition-colors focus:border-accent'
 
 /**
  * @description 标签改名目标解析结果：与主进程 renameTag 的路径语义一一对应，供对话框实时提示与按钮门控。
@@ -511,19 +505,18 @@ export default function LibraryManagePage() {
                     <Button
                       variant="ghost"
                       type="button"
-                      className={BTN_CLS}
                       onClick={() => setVenueMergeOpen(true)}
                     >
-                      <FolderInput size={15} strokeWidth={1.75} />
+                      <FolderInput strokeWidth={1.75} />
                       并入
                     </Button>
                     <Button
                       variant="ghost"
                       type="button"
-                      className={cn(BTN_CLS, 'text-danger-text')}
+                      className="text-danger-text hover:text-danger-text"
                       onClick={() => setVenueDelConfirm(true)}
                     >
-                      <Trash2 size={15} strokeWidth={1.75} />
+                      <Trash2 strokeWidth={1.75} />
                       {`删除所选（${chosenVenues.length}）`}
                     </Button>
                   </>
@@ -532,19 +525,19 @@ export default function LibraryManagePage() {
             <Button
               variant="ghost"
               type="button"
-              className={cn(BTN_CLS, venueBatch && 'border-accent-line bg-selected')}
+              className={cn(venueBatch && 'border border-accent-line bg-selected')}
               onClick={switchVenueBatch}
             >
-              <MousePointerClick size={15} strokeWidth={1.75} />
+              <MousePointerClick strokeWidth={1.75} />
               {venueBatch ? '退出批量' : '批量选择'}
             </Button>
-            <input
+            <Input
               value={venueFilter}
               onChange={e => setVenueFilter(e.target.value)}
               aria-label="筛选出处"
               spellCheck={false}
               placeholder="筛选出处…"
-              className={cn(FIELD_CLS, 'w-56 text-sm')}
+              className="w-56 text-sm"
             />
           </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -559,35 +552,34 @@ export default function LibraryManagePage() {
               : venueRows.map((v) => {
                   const picked = venueBatch && venueSel.has(v.id)
                   return (
-                    <button
+                    <Chip
                       key={v.id}
-                      type="button"
                       data-chip-id={v.id}
                       title={`${v.count ?? 0} 篇 · ${v.name}`}
+                      selected={picked}
+                      dimmed={venueBatch && !picked}
                       aria-pressed={venueBatch
                         ? picked
                         : undefined}
-                      className={cn(
-                        CHIP_CLS,
-                        picked ? CHIP_ON_CLS : CHIP_OFF_CLS,
-                        venueBatch && !picked && CHIP_DIM_CLS,
-                        flashId === v.id && 'ring-2 ring-accent-line',
-                      )}
+                      className={cn('max-w-[22rem]', flashId === v.id && 'ring-2 ring-accent-line')}
                       onClick={() => (venueBatch
                         ? toggleVenueChip(v.id)
                         : setEditingVenue(v))}
                     >
-                      {v.name}
-                      <span className="ml-1.5 text-xs text-faint">
-                        {(v.count ?? 0).toString()}
+                      <span className="min-w-0 truncate">
+                        {v.name}
+                        <span className="ml-1.5 text-xs text-faint">
+                          {(v.count ?? 0).toString()}
+                        </span>
                       </span>
-                    </button>
+                    </Chip>
                   )
                 })}
             {/* 墙尾「+ 新建出处」胶囊：点击原地变输入框，Enter/失焦提交、Esc 取消，不经弹窗 */}
             {!venueBatch && (venueAdding
               ? (
-                  <input
+                  <Input
+                    size="inline"
                     value={venueDraft}
                     onChange={e => setVenueDraft(e.target.value)}
                     onKeyDown={(e) => {
@@ -609,18 +601,14 @@ export default function LibraryManagePage() {
                     aria-label="新建出处"
                     spellCheck={false}
                     placeholder="新出处名"
-                    className="h-[30px] w-44 rounded-full border border-accent-line bg-panel px-3 text-sm text-text outline-none placeholder:text-faint"
+                    className="h-[30px] w-44 rounded-full border-accent-line px-3 py-0 text-sm"
                   />
                 )
               : (
-                  <button
-                    type="button"
-                    className={cn(CHIP_CLS, CHIP_OFF_CLS, 'inline-flex items-center gap-1 text-muted')}
-                    onClick={() => setVenueAdding(true)}
-                  >
-                    <Plus size={12} />
+                  <Chip className="gap-1" onClick={() => setVenueAdding(true)}>
+                    <Plus />
                     新建出处
-                  </button>
+                  </Chip>
                 ))}
           </div>
         </section>
@@ -644,12 +632,12 @@ export default function LibraryManagePage() {
             {batch
               ? (
                   <>
-                    <Button variant="ghost" type="button" className={BTN_CLS} onClick={selectAllFiltered}>
-                      <ListChecks size={15} strokeWidth={1.75} />
+                    <Button variant="ghost" type="button" onClick={selectAllFiltered}>
+                      <ListChecks strokeWidth={1.75} />
                       全选
                     </Button>
-                    <Button variant="ghost" type="button" className={BTN_CLS} onClick={invertFiltered}>
-                      <Contrast size={15} strokeWidth={1.75} />
+                    <Button variant="ghost" type="button" onClick={invertFiltered}>
+                      <Contrast strokeWidth={1.75} />
                       反选
                     </Button>
                   </>
@@ -661,19 +649,18 @@ export default function LibraryManagePage() {
                     <Button
                       variant="ghost"
                       type="button"
-                      className={BTN_CLS}
                       onClick={() => setTagBatchAction('tag-move')}
                     >
-                      <FolderInput size={15} strokeWidth={1.75} />
+                      <FolderInput strokeWidth={1.75} />
                       归类
                     </Button>
                     <Button
                       variant="ghost"
                       type="button"
-                      className={cn(BTN_CLS, 'text-danger-text')}
+                      className="text-danger-text hover:text-danger-text"
                       onClick={requestDeleteSelected}
                     >
-                      <Trash2 size={15} strokeWidth={1.75} />
+                      <Trash2 strokeWidth={1.75} />
                       {`删除所选（${chosenTags.length}）`}
                     </Button>
                   </>
@@ -682,19 +669,19 @@ export default function LibraryManagePage() {
             <Button
               variant="ghost"
               type="button"
-              className={cn(BTN_CLS, batch && 'border-accent-line bg-selected')}
+              className={cn(batch && 'border border-accent-line bg-selected')}
               onClick={switchBatch}
             >
-              <MousePointerClick size={15} strokeWidth={1.75} />
+              <MousePointerClick strokeWidth={1.75} />
               {batch ? '退出批量' : '批量选择'}
             </Button>
-            <input
+            <Input
               value={tagFilter}
               onChange={e => setTagFilter(e.target.value)}
               aria-label="筛选标签"
               spellCheck={false}
               placeholder="筛选标签…"
-              className={cn(FIELD_CLS, 'w-56 text-sm')}
+              className="w-56 text-sm"
             />
           </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -709,35 +696,34 @@ export default function LibraryManagePage() {
               : tagRows.map((r, index) => {
                   const picked = batch && tagSel.has(r.tag.id)
                   return (
-                    <button
+                    <Chip
                       key={r.tag.id}
-                      type="button"
                       data-chip-id={r.tag.id}
                       title={`${tagDirectCounts[r.tag.id] ?? 0} 篇 · ${r.path}`}
+                      selected={picked}
+                      dimmed={batch && !picked}
                       aria-pressed={batch
                         ? picked
                         : undefined}
-                      className={cn(
-                        CHIP_CLS,
-                        picked ? CHIP_ON_CLS : CHIP_OFF_CLS,
-                        batch && !picked && CHIP_DIM_CLS,
-                        flashId === r.tag.id && 'ring-2 ring-accent-line',
-                      )}
+                      className={cn('max-w-[22rem]', flashId === r.tag.id && 'ring-2 ring-accent-line')}
                       onClick={e => (batch
                         ? toggleTagChip(r.tag.id, index, e.shiftKey)
                         : setEditingTag(r.tag))}
                     >
-                      {r.path}
-                      <span className="ml-1.5 text-xs text-faint">
-                        {(tagDirectCounts[r.tag.id] ?? 0).toString()}
+                      <span className="min-w-0 truncate">
+                        {r.path}
+                        <span className="ml-1.5 text-xs text-faint">
+                          {(tagDirectCounts[r.tag.id] ?? 0).toString()}
+                        </span>
                       </span>
-                    </button>
+                    </Chip>
                   )
                 })}
             {/* 墙尾「+ 新建」胶囊：点击原地变输入框，Enter/失焦提交、Esc 取消，不经弹窗 */}
             {!batch && (adding
               ? (
-                  <input
+                  <Input
+                    size="inline"
                     value={tagDraft}
                     onChange={e => setTagDraft(e.target.value)}
                     onKeyDown={(e) => {
@@ -759,18 +745,14 @@ export default function LibraryManagePage() {
                     aria-label="新建标签"
                     spellCheck={false}
                     placeholder="新标签名，支持 a/b"
-                    className="h-[30px] w-44 rounded-full border border-accent-line bg-panel px-3 text-sm text-text outline-none placeholder:text-faint"
+                    className="h-[30px] w-44 rounded-full border-accent-line px-3 py-0 text-sm"
                   />
                 )
               : (
-                  <button
-                    type="button"
-                    className={cn(CHIP_CLS, CHIP_OFF_CLS, 'inline-flex items-center gap-1 text-muted')}
-                    onClick={() => setAdding(true)}
-                  >
-                    <Plus size={12} />
+                  <Chip className="gap-1" onClick={() => setAdding(true)}>
+                    <Plus />
                     新建标签
-                  </button>
+                  </Chip>
                 ))}
           </div>
         </section>
@@ -927,7 +909,7 @@ interface BatchInputDialogProps {
 }
 
 /**
- * @description 批量操作的路径/名称输入对话框：出处并入、标签批量移动与并入共用；V1 视觉（胶囊头+下划线输入+图标确认），带目标联想与实时语义提示。
+ * @description 批量操作的路径/名称输入对话框：出处并入、标签批量移动与并入共用；V1 视觉（胶囊头+带框字段+图标确认），带目标联想与实时语义提示。
  */
 function BatchInputDialog({ kind, count, busy, progressText, suggestions, liveHint, onClose, onSubmit }: BatchInputDialogProps) {
   const meta = BATCH_DIALOG_META[kind]
@@ -971,18 +953,19 @@ function BatchInputDialog({ kind, count, busy, progressText, suggestions, liveHi
         <Button
           variant="ghost"
           type="button"
-          className="cursor-pointer rounded-md border-0 bg-transparent p-1.5 text-faint hover:bg-chipbg hover:text-text"
+          size="icon-sm"
           aria-label="关闭"
           onClick={onClose}
         >
-          <X size={15} />
+          <X />
         </Button>
       </div>
       <label htmlFor="batch-input-value" className="mt-5 block text-sm font-semibold text-muted">
         {meta.label}
       </label>
-      <input
+      <Input
         id="batch-input-value"
+        size="underline"
         value={value}
         onChange={e => setValue(e.target.value)}
         onKeyDown={(e) => {
@@ -992,7 +975,7 @@ function BatchInputDialog({ kind, count, busy, progressText, suggestions, liveHi
         autoFocus
         spellCheck={false}
         placeholder={meta.placeholder}
-        className={cn(UNDERLINE_CLS, 'mt-2 text-base')}
+        className="mt-2 py-1.5 text-base"
       />
       <SuggestRow matches={matches} onPick={setValue} />
       <div className="mt-2 min-h-[1.25rem] text-sm leading-[1.5]">
@@ -1006,18 +989,15 @@ function BatchInputDialog({ kind, count, busy, progressText, suggestions, liveHi
               )
             : null}
       </div>
-      <div className="mt-4 flex items-center justify-end">
-        <Button
-          variant="default"
-          type="button"
-          className="gap-1.5 rounded-lg"
-          disabled={!trimmed || busy}
-          onClick={submit}
-        >
-          <Check size={13} />
-          {meta.confirm}
-        </Button>
-      </div>
+      <DialogFooter
+        className="mt-4"
+        confirm={{
+          label: meta.confirm,
+          icon: <Check />,
+          disabled: !trimmed || busy,
+          onClick: submit,
+        }}
+      />
     </ModalShell>
   )
 }
@@ -1031,14 +1011,9 @@ function SuggestRow({ matches, onPick }: { matches: string[], onPick: (value: st
   return (
     <div className="mt-1.5 flex flex-wrap gap-1.5">
       {matches.map(s => (
-        <button
-          key={s}
-          type="button"
-          className="max-w-full cursor-pointer truncate rounded-full border border-chipborder bg-chipbg px-2.5 py-0.5 text-xs text-text transition-colors hover:bg-hover"
-          onClick={() => onPick(s)}
-        >
+        <Chip key={s} size="xs" onClick={() => onPick(s)}>
           {s}
-        </button>
+        </Chip>
       ))}
     </div>
   )
@@ -1230,18 +1205,19 @@ function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
           <Button
             variant="ghost"
             type="button"
-            className="cursor-pointer rounded-md border-0 bg-transparent p-1.5 text-faint hover:bg-chipbg hover:text-text"
+            size="icon-sm"
             aria-label="关闭"
             onClick={handleDismiss}
           >
-            <X size={15} />
+            <X />
           </Button>
         </div>
         <label htmlFor="venue-manage-name" className="mt-5 block text-sm font-semibold text-muted">
           新名称
         </label>
-        <input
+        <Input
           id="venue-manage-name"
+          size="underline"
           value={name}
           onChange={e => setName(e.target.value)}
           onKeyDown={(e) => {
@@ -1251,7 +1227,7 @@ function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
           autoFocus
           spellCheck={false}
           placeholder="输入新名称…"
-          className={cn(UNDERLINE_CLS, 'mt-2 text-base')}
+          className="mt-2 py-1.5 text-base"
         />
         <SuggestRow matches={venueNameMatches} onPick={setName} />
         {matched
@@ -1270,32 +1246,29 @@ function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
               </div>
             )
           : null}
-        <div className="mt-4 flex items-center gap-1.5">
+        <DialogFooter
+          className="mt-4"
+          confirm={{
+            label: '保存',
+            icon: <Check />,
+            disabled: !target || same || busy,
+            onClick: () => void save(),
+          }}
+        >
           <Button
-            variant="ghost"
             type="button"
-            className="h-8 cursor-pointer gap-1.5 rounded-lg px-2.5 text-sm text-danger-text hover:bg-danger-soft"
+            variant="ghost"
+            className="mr-auto px-2.5 text-sm text-danger-text hover:bg-danger-soft"
             disabled={refCount > 0}
             title={refCount > 0
               ? '仅 0 篇引用的出处可删除'
               : undefined}
             onClick={() => setConfirmingDelete(true)}
           >
-            <Trash2 size={13} />
+            <Trash2 />
             删除
           </Button>
-          <span className="min-w-4 flex-1" />
-          <Button
-            variant="default"
-            type="button"
-            className="gap-1.5 rounded-lg"
-            disabled={!target || same || busy}
-            onClick={() => void save()}
-          >
-            <Check size={13} />
-            保存
-          </Button>
-        </div>
+        </DialogFooter>
       </ModalShell>
       {confirmingDelete
         ? (
@@ -1444,18 +1417,19 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
           <Button
             variant="ghost"
             type="button"
-            className="cursor-pointer rounded-md border-0 bg-transparent p-1.5 text-faint hover:bg-chipbg hover:text-text"
+            size="icon-sm"
             aria-label="关闭"
             onClick={handleDismiss}
           >
-            <X size={15} />
+            <X />
           </Button>
         </div>
         <label htmlFor="tag-manage-name" className="mt-5 block text-sm font-semibold text-muted">
           新名称
         </label>
-        <input
+        <Input
           id="tag-manage-name"
+          size="underline"
           value={name}
           onChange={e => setName(e.target.value)}
           onKeyDown={(e) => {
@@ -1465,7 +1439,7 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
           autoFocus
           spellCheck={false}
           placeholder="输入新名称…"
-          className={cn(UNDERLINE_CLS, 'mt-2 text-base')}
+          className="mt-2 py-1.5 text-base"
         />
         <SuggestRow matches={tagMatches} onPick={setName} />
         {res.kind === 'invalid'
@@ -1500,39 +1474,36 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
               </div>
             )
           : null}
-        <div className="mt-4 flex items-center gap-1.5">
+        <DialogFooter
+          className="mt-4 gap-1.5"
+          confirm={{
+            label: res.kind === 'merge'
+              ? '并入'
+              : '保存',
+            icon: <Check />,
+            disabled: res.kind === 'same' || res.kind === 'invalid' || busy,
+            onClick: () => void save(),
+          }}
+        >
           <Button
-            variant="ghost"
             type="button"
-            className="h-8 cursor-pointer gap-1.5 rounded-lg px-2.5 text-sm text-danger-text hover:bg-danger-soft"
+            variant="ghost"
+            className="px-2.5 text-sm text-danger-text hover:bg-danger-soft"
             onClick={() => setConfirmingDelete(true)}
           >
-            <Trash2 size={13} />
+            <Trash2 />
             删除
           </Button>
           <Button
-            variant="ghost"
             type="button"
-            className="h-8 cursor-pointer gap-1.5 rounded-lg px-2.5 text-sm text-muted hover:bg-hover hover:text-text"
+            variant="ghost"
+            className="mr-auto px-2.5 text-sm"
             onClick={() => openTag(tag.id)}
           >
-            <ExternalLink size={13} />
+            <ExternalLink />
             查看引用
           </Button>
-          <span className="min-w-4 flex-1" />
-          <Button
-            variant="default"
-            type="button"
-            className="gap-1.5 rounded-lg"
-            disabled={res.kind === 'same' || res.kind === 'invalid' || busy}
-            onClick={() => void save()}
-          >
-            <Check size={13} />
-            {res.kind === 'merge'
-              ? '并入'
-              : '保存'}
-          </Button>
-        </div>
+        </DialogFooter>
       </ModalShell>
       {confirmingDelete
         ? (

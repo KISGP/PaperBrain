@@ -2,7 +2,6 @@ import Editor, { loader } from '@monaco-editor/react'
 import * as monaco from 'monaco-editor/editor/editor.api.js'
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { registerContextMenuSelectionProvider } from '@/lib/appContextMenu'
 
 const monacoWindow = window as typeof window & {
   MonacoEnvironment?: { getWorker: (_moduleId: string, _label: string) => Worker }
@@ -98,21 +97,6 @@ function LatexEditor({
     })
     return () => observer.disconnect()
   }, [])
-
-  useEffect(() => {
-    if (!editorInstance)
-      return
-    return registerContextMenuSelectionProvider((target) => {
-      const editorNode = editorInstance.getDomNode()
-      if (!(target instanceof Node) || !editorNode?.contains(target))
-        return null
-      const selection = editorInstance.getSelection()
-      const model = editorInstance.getModel()
-      return selection && model
-        ? model.getValueInRange(selection)
-        : ''
-    })
-  }, [editorInstance])
 
   useEffect(() => {
     if (

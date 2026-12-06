@@ -7,11 +7,12 @@ import type { SearchHistoryEntry } from '../store/index'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { filtersKey, filtersSummary, hasActiveFilters } from '@shared/search/filters'
 import gsap from 'gsap'
-import { ChevronDown, Layers, Search as SearchIcon, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, Layers, Loader, RefreshCw, Search as SearchIcon, SlidersHorizontal } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
 import MathText from '@/components/ui/MathText'
+import { SearchField } from '@/components/ui/SearchField'
 import Select from '@/components/ui/Select'
 import SearchSkeleton from '@/components/widget/SearchSkeleton'
 import { cn } from '@/lib/cn'
@@ -43,8 +44,6 @@ interface SourceOpt {
 const ALL_OPT: SourceOpt = { id: 'all', label: '全部', icon: Layers }
 
 const SRC_IMG = 'block rounded object-contain'
-const SRC_TRIGGER
-  = 'flex h-8 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-text active:bg-active'
 const SRC_ROW_MARK = 'flex h-[1.125rem] w-[1.125rem] items-center justify-center'
 
 function SourceMark({ opt, size = 18 }: { opt: SourceOpt, size?: number }) {
@@ -226,7 +225,11 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
         <Button
           variant="ghost"
           type="button"
-          className={cn(SRC_TRIGGER, showLabel ? 'gap-2 px-2' : 'mr-0.5 w-[2.125rem] rounded-full')}
+          size="icon"
+          className={cn(
+            'flex-none rounded-full active:bg-active [&_svg]:size-[18px]',
+            showLabel ? 'w-auto gap-2 px-2' : 'mr-0.5 w-[2.125rem]',
+          )}
           title={effSel === 'all'
             ? '全部来源'
             : curOpt.label}
@@ -242,48 +245,42 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
       )}
     />
   )
-  const searchFormInner = (
-    <>
-      {renderSourceSelector(false)}
-
-      {!advOpen
-        ? (
-            <input
-              className="h-full min-w-0 flex-1 border-0 bg-transparent font-pb text-lg text-text outline-none placeholder:text-faint"
-              value={q}
-              onChange={e => store.setQ(e.target.value)}
-              placeholder={placeholder}
-              aria-label="搜索网络论文"
-            />
-          )
-        : null}
-      <Button
-        variant="ghost"
-        type="button"
-        className={
-          `flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 active:bg-active ${
-            hasActiveFilters(filters)
-              ? 'text-primary'
-              : 'text-muted hover:bg-hover hover:text-text'}`
-        }
-        aria-label="高级搜索"
-        aria-expanded={advOpen ? 'true' : 'false'}
-        title={advOpen ? '收起高级搜索' : '高级搜索'}
-        onClick={toggleAdv}
+  const searchForm = (
+    <form onSubmit={submit} role="search">
+      <SearchField
+        size="hero"
+        icon={renderSourceSelector(false)}
+        value={q}
+        onChange={e => store.setQ(e.target.value)}
+        placeholder={placeholder}
+        aria-label="搜索网络论文"
       >
-        <SlidersHorizontal size={16} />
-      </Button>
-      <Button
-        type="submit"
-        variant="ghost"
-        size="icon"
-        className="size-10 flex-none rounded-full bg-accent p-0 text-white hover:bg-accent/90 hover:text-white active:bg-accent/80"
-        aria-label="搜索"
-        title="搜索"
-      >
-        <SearchIcon size={16} />
-      </Button>
-    </>
+        <Button
+          variant="ghost"
+          type="button"
+          size="icon"
+          className={cn(
+            'flex-none rounded-full active:bg-active',
+            hasActiveFilters(filters) && 'text-primary',
+          )}
+          aria-label="高级搜索"
+          aria-expanded={advOpen ? 'true' : 'false'}
+          title={advOpen ? '收起高级搜索' : '高级搜索'}
+          onClick={toggleAdv}
+        >
+          <SlidersHorizontal />
+        </Button>
+        <Button
+          type="submit"
+          size="icon"
+          className="size-10 flex-none rounded-full p-0"
+          aria-label="搜索"
+          title="搜索"
+        >
+          <SearchIcon />
+        </Button>
+      </SearchField>
+    </form>
   )
   const advPanel = (
     <AdvancedPanel
@@ -328,13 +325,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                       : (
                           <div className="mb-3">{tabs}</div>
                         )}
-                    <form
-                      className="relative flex h-[3.375rem] items-center gap-2 rounded-full border border-panel-border bg-panel px-2 pl-3 shadow-sm transition focus-within:border-accent-line"
-                      onSubmit={submit}
-                      role="search"
-                    >
-                      {searchFormInner}
-                    </form>
+                    {searchForm}
                   </>
                 )}
           </div>
@@ -351,10 +342,11 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                     <span className="text-sm text-faint">最近搜索</span>
                     {history.map((h: SearchHistoryEntry) => (
                       <Button
-                        variant="outline"
+                        variant="ghost"
+                        size="sm"
                         key={`${h.word}\n${filtersKey(h.filters)}`}
                         type="button"
-                        className="h-[1.5rem] cursor-pointer rounded-full border border-panel-border bg-transparent px-2.5 text-sm text-muted hover:border-accent-line hover:text-text"
+                        className="rounded-full"
                         onClick={() => restoreHistory(h)}
                       >
                         {h.word || filtersSummary(h.filters)}
@@ -493,11 +485,12 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                                     {sourceError
                                       ? (
                                           <Button
-                                            variant="outline"
+                                            variant="ghost"
                                             type="button"
-                                            className="h-[1.75rem] rounded-md px-2 text-sm"
+                                            size="sm"
                                             onClick={() => store.retry(viewIds)}
                                           >
+                                            <RefreshCw />
                                             重试
                                           </Button>
                                         )
@@ -509,12 +502,14 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                               ? (
                                   <div className="flex justify-center pb-0.5 pt-[0.625rem]">
                                     <Button
-                                      variant="outline"
+                                      variant="ghost"
                                       type="button"
-                                      className="h-[1.875rem] cursor-pointer rounded-md border border-panel-border bg-transparent px-[0.875rem] font-pb text-base text-muted hover:bg-hover active:bg-active disabled:cursor-default disabled:opacity-60"
                                       onClick={loadMore}
                                       disabled={loading}
                                     >
+                                      {loading
+                                        ? <Loader className="animate-spin" />
+                                        : <ChevronDown />}
                                       {loading ? '加载中…' : '加载更多'}
                                     </Button>
                                   </div>

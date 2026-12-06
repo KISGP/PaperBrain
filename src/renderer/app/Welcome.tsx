@@ -2,10 +2,13 @@ import type { ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import type { ThemeSetting, WelcomeStatus } from '@shared/types'
 import { normalizeThemeSchemeRef, THEME_SCHEMES } from '@shared/lib/themeSchemes'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, ArrowLeftRight, Bookmark, Check, Database, FolderOpen, LogOut, Minus, Play, Plus, RefreshCw, Square, Wrench, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import ModalShell from '@/components/ui/ModalShell'
 import Segmented from '@/components/ui/Segmented'
+import { DialogFooter } from '@/components/widget/DialogFooter'
 import { cn } from '@/lib/cn'
 import { broadcastUiFontSize, normalizeUiFontSize, UI_FONT_SIZES } from '@/lib/fonts'
 import { logger } from '@/lib/logger'
@@ -207,7 +210,7 @@ function AppearanceStep({ settings, onFinish }: { settings: boolean, onFinish: (
           {THEME_SCHEMES.map(scheme => (
             <Button
               key={scheme.id}
-              variant="outline"
+              variant="ghost"
               type="button"
               aria-pressed={schemeRef === scheme.id}
               onClick={() => saveScheme(scheme.id)}
@@ -228,7 +231,8 @@ function AppearanceStep({ settings, onFinish }: { settings: boolean, onFinish: (
         <Segmented label="界面字号" value={uiFontSize} options={UI_FONT_SIZES} onChange={saveFontSize} />
       </div>
       <div className="mt-7 flex items-center justify-end">
-        <Button type="button" onClick={onFinish} className="h-9 px-4 text-sm">
+        <Button type="button" size="lg" onClick={onFinish} className="text-sm">
+          <Check />
           {settings ? '完成' : '进入 PaperBrain'}
         </Button>
       </div>
@@ -532,34 +536,37 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                       </p>
                       <div className="mt-6 flex flex-col gap-3">
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           type="button"
                           disabled={busy}
                           onClick={() => beginFirstSetup('first-create')}
-                          className="rounded-md border border-chipborder bg-panel px-4 py-3 text-left hover:border-primary hover:bg-hover disabled:opacity-60"
+                          className="h-auto border border-chipborder px-4 py-3 text-left"
                         >
+                          <Plus />
                           <span className="flex-none text-sm font-medium">创建新库</span>
                           <span className="min-w-0 whitespace-normal text-xs leading-5 text-muted">选择一个空文件夹，新建 PaperBrain 数据库</span>
                         </Button>
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           type="button"
                           disabled={busy}
                           onClick={() => beginFirstSetup('first-open')}
-                          className="rounded-md border border-chipborder bg-panel px-4 py-3 text-left hover:border-primary hover:bg-hover disabled:opacity-60"
+                          className="h-auto border border-chipborder px-4 py-3 text-left"
                         >
+                          <FolderOpen />
                           <span className="flex-none text-sm font-medium">打开已有库</span>
                           <span className="min-w-0 whitespace-normal text-xs leading-5 text-muted">定位包含 PaperBrain 数据库的现有文件夹</span>
                         </Button>
                         {settings && currentDataDir
                           ? (
                               <Button
-                                variant="outline"
+                                variant="ghost"
                                 type="button"
                                 disabled={busy}
                                 onClick={enterAppearance}
-                                className="rounded-md border border-chipborder bg-panel px-4 py-3 text-left hover:border-primary hover:bg-hover disabled:opacity-60"
+                                className="h-auto border border-chipborder px-4 py-3 text-left"
                               >
+                                <Bookmark />
                                 <span className="flex-none text-sm font-medium">保持当前库</span>
                                 <span className="min-w-0 whitespace-normal text-xs leading-5 text-muted">{currentDataDir}</span>
                               </Button>
@@ -573,15 +580,19 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                       <StepDots active={2} firstLabel={settings ? '选择' : '欢迎'} />
                       {fromChoose
                         ? (
-                            <Button variant="ghost" type="button" onClick={backToFirstSetup} className="mb-4 text-xs text-muted hover:text-text h-auto">← 返回</Button>
+                            <Button variant="ghost" type="button" size="xs" onClick={backToFirstSetup} className="mb-4 h-auto">
+                              <ArrowLeft />
+                              返回
+                            </Button>
                           )
                         : null}
                       <h1 className="text-xl font-semibold leading-6">{titleFor(status, flow)}</h1>
                       <p className="mt-1 text-sm leading-6 text-muted">{descriptionFor(status, flow, settings)}</p>
                       <label htmlFor="storage-path" className="mb-1.5 mt-5 block text-sm font-medium text-muted">存储目录</label>
                       <div className="flex gap-2">
-                        <input
+                        <Input
                           id="storage-path"
+                          size="lg"
                           value={path}
                           onChange={(event) => {
                             const value = event.target.value
@@ -592,9 +603,12 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                             setActionError('')
                           }}
                           placeholder="输入现有文件夹的绝对路径"
-                          className="h-9 min-w-0 flex-1 rounded-md border border-chipborder bg-panel px-3 text-base outline-none focus:border-primary"
+                          className="min-w-0 flex-1"
                         />
-                        <Button variant="outline" type="button" disabled={busy} onClick={() => void choosePath()} className="h-9 shrink-0 rounded-md border border-chipborder px-3 text-sm hover:bg-hover disabled:opacity-60">浏览…</Button>
+                        <Button variant="ghost" type="button" size="lg" disabled={busy} onClick={() => void choosePath()} className="shrink-0 px-3 text-sm">
+                          <FolderOpen />
+                          浏览…
+                        </Button>
                       </div>
 
                       {showDetails
@@ -617,10 +631,18 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                 数据不会复制，原库保留在原位置；应用将重启以生效。
                                 {confirmCreate ? ' 新库为空库，稍后可通过迁移把现有数据搬过去。' : ''}
                               </div>
-                              <div className="mt-3 flex justify-end gap-2">
-                                <Button variant="outline" type="button" disabled={busy} onClick={() => setConfirming(false)} className="h-9 rounded-md border border-chipborder px-3.5 text-sm hover:bg-hover">取消</Button>
-                                <Button type="button" disabled={busy} onClick={() => void applySelectedPath(confirmCreate)} className="h-9 px-3.5 text-sm">{confirmCreate ? '确认新建' : '确认切换'}</Button>
-                              </div>
+                              <DialogFooter
+                                className="mt-3"
+                                cancel={{
+                                  onClick: () => setConfirming(false),
+                                  disabled: busy,
+                                }}
+                                confirm={{
+                                  label: confirmCreate ? '确认新建' : '确认切换',
+                                  onClick: () => void applySelectedPath(confirmCreate),
+                                  disabled: busy,
+                                }}
+                              />
                             </div>
                           )
                         : (
@@ -632,24 +654,32 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                         ? (
                                             <Button
                                               type="button"
+                                              size="lg"
                                               disabled={busy}
                                               onClick={() => {
                                                 setConfirmCreate(true)
                                                 setConfirming(true)
                                               }}
-                                              className="h-9 px-3.5 text-sm"
+                                              className="px-3.5 text-sm"
                                             >
+                                              <Plus />
                                               在此新建库
                                             </Button>
                                           )
                                         : (
-                                            <Button type="button" disabled={busy} onClick={() => void applySelectedPath(true)} className="h-9 px-3.5 text-sm">新建数据库并启动</Button>
+                                            <Button type="button" size="lg" disabled={busy} onClick={() => void applySelectedPath(true)} className="px-3.5 text-sm">
+                                              <Database />
+                                              新建数据库并启动
+                                            </Button>
                                           )
                                     )
                                   : null}
                                 {status?.kind === 'directory-no-database' && status.empty && flow === 'first-open'
                                   ? (
-                                      <Button type="button" disabled={busy} onClick={() => setFlow('first-create')} variant="outline" size="lg" className="h-9 px-3">切换到创建新库</Button>
+                                      <Button type="button" disabled={busy} onClick={() => setFlow('first-create')} variant="ghost" size="lg" className="px-3">
+                                        <ArrowLeftRight />
+                                        切换到创建新库
+                                      </Button>
                                     )
                                   : null}
                                 {status?.kind === 'directory-ready' && flow !== 'first-create'
@@ -658,52 +688,75 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                         ? (
                                             <Button
                                               type="button"
+                                              size="lg"
                                               disabled={busy || sameDir}
                                               title={sameDir ? '此目录就是当前使用的库' : undefined}
                                               onClick={() => {
                                                 setConfirmCreate(false)
                                                 setConfirming(true)
                                               }}
-                                              className="h-9 px-3.5 text-sm"
+                                              className="px-3.5 text-sm"
                                             >
+                                              <Check />
                                               切换到此库
                                             </Button>
                                           )
                                         : (
-                                            <Button type="button" disabled={busy} onClick={() => void applySelectedPath(false)} className="h-9 px-3.5 text-sm">使用此库并启动</Button>
+                                            <Button type="button" size="lg" disabled={busy} onClick={() => void applySelectedPath(false)} className="px-3.5 text-sm">
+                                              <Play />
+                                              使用此库并启动
+                                            </Button>
                                           )
                                     )
                                   : null}
                                 {status?.kind === 'directory-ready' && flow === 'first-create'
                                   ? (
-                                      <Button type="button" disabled={busy} onClick={() => setFlow('first-open')} variant="outline" size="lg" className="h-9 px-3">切换到打开已有库</Button>
+                                      <Button type="button" disabled={busy} onClick={() => setFlow('first-open')} variant="ghost" size="lg" className="px-3">
+                                        <ArrowLeftRight />
+                                        切换到打开已有库
+                                      </Button>
                                     )
                                   : null}
                                 {status?.kind === 'config-unreadable' || status?.kind === 'config-invalid'
                                   ? (
-                                      <Button type="button" disabled={busy} onClick={retryCurrent} className="h-9 px-3.5 text-sm">修复后重试</Button>
+                                      <Button type="button" size="lg" disabled={busy} onClick={retryCurrent} className="px-3.5 text-sm">
+                                        <Wrench />
+                                        修复后重试
+                                      </Button>
                                     )
                                   : null}
                                 {status?.kind === 'config-write-error'
                                   ? (
-                                      <Button type="button" disabled={busy} onClick={() => void applySelectedPath(false)} className="h-9 px-3.5 text-sm">重试保存</Button>
+                                      <Button type="button" size="lg" disabled={busy} onClick={() => void applySelectedPath(false)} className="px-3.5 text-sm">
+                                        <RefreshCw />
+                                        重试保存
+                                      </Button>
                                     )
                                   : null}
                                 {status?.kind === 'setup-marker-write-error'
                                   ? (
-                                      <Button type="button" disabled={busy} onClick={retryCurrent} className="h-9 px-3.5 text-sm">重试保存</Button>
+                                      <Button type="button" size="lg" disabled={busy} onClick={retryCurrent} className="px-3.5 text-sm">
+                                        <RefreshCw />
+                                        重试保存
+                                      </Button>
                                     )
                                   : null}
                                 {status?.kind === 'directory-missing' || status?.kind === 'directory-unavailable' || status?.kind === 'database-corrupt'
                                   ? (
-                                      <Button type="button" disabled={busy} onClick={retryCurrent} className="h-9 px-3.5 text-sm">修复后重试</Button>
+                                      <Button type="button" size="lg" disabled={busy} onClick={retryCurrent} className="px-3.5 text-sm">
+                                        <Wrench />
+                                        修复后重试
+                                      </Button>
                                     )
                                   : null}
                                 {databasePath
                                   && status?.kind !== 'config-missing'
                                   && (status?.kind !== 'directory-no-database' || !status.empty)
                                   ? (
-                                      <Button variant="outline" type="button" onClick={() => void reveal(databasePath)} className="h-9 rounded-md border border-chipborder px-3 text-sm hover:bg-hover">打开所在位置</Button>
+                                      <Button variant="ghost" type="button" size="lg" onClick={() => void reveal(databasePath)} className="px-3 text-sm">
+                                        <FolderOpen />
+                                        打开所在位置
+                                      </Button>
                                     )
                                   : null}
                                 {sameDir
@@ -714,7 +767,10 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                               </div>
                               {!settings
                                 ? (
-                                    <Button variant="outline" type="button" onClick={() => window.api.winClose()} className="h-9 rounded-md border border-chipborder px-3.5 text-sm hover:bg-hover">退出</Button>
+                                    <Button variant="ghost" type="button" size="lg" onClick={() => window.api.winClose()} className="px-3.5 text-sm">
+                                      <LogOut />
+                                      退出
+                                    </Button>
                                   )
                                 : null}
                             </div>
@@ -746,9 +802,15 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
     <main className="min-h-screen bg-win text-text">
       <header className="fixed inset-x-0 top-0 z-[200] flex h-11 items-center justify-end bg-win px-0 [-webkit-app-region:drag]">
         <div className="flex h-full [-webkit-app-region:no-drag]">
-          <Button variant="ghost" type="button" aria-label="最小化" onClick={() => window.api.winMinimize()} className="w-11 text-muted hover:bg-hover h-auto">−</Button>
-          <Button variant="ghost" type="button" aria-label="最大化" onClick={() => window.api.winMaximize()} className="w-11 text-muted hover:bg-hover h-auto">□</Button>
-          <Button variant="destructive" type="button" aria-label="退出" onClick={() => window.api.winClose()} className="w-11 text-muted hover:bg-danger hover:text-white h-auto">×</Button>
+          <Button variant="ghost" type="button" size="icon" aria-label="最小化" onClick={() => window.api.winMinimize()} className="w-11 h-auto rounded-md">
+            <Minus />
+          </Button>
+          <Button variant="ghost" type="button" size="icon" aria-label="最大化" onClick={() => window.api.winMaximize()} className="w-11 h-auto rounded-md">
+            <Square />
+          </Button>
+          <Button variant="ghost" type="button" size="icon" aria-label="退出" onClick={() => window.api.winClose()} className="w-11 h-auto rounded-md hover:bg-danger hover:text-white">
+            <X />
+          </Button>
         </div>
       </header>
 

@@ -11,10 +11,11 @@ import {
 // 自定义配色弹窗：名称 + 中性/强调纯色块色板 + 明暗预览；编辑态可删除。
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import ModalShell from '@/components/ui/ModalShell'
 import ConfirmDialog from '@/components/widget/ConfirmDialog'
+import { DialogFooter } from '@/components/widget/DialogFooter'
 import { cn } from '@/lib/cn'
-import { FIELD_CLS } from '@/styles/formField'
 import { OVERLAY_Z } from '@/styles/overlayZ'
 
 const cap = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1)
@@ -100,8 +101,7 @@ export default function CustomSchemeDialog({
       </div>
       <label className="mt-4 flex flex-col gap-1.5">
         <span className="text-xs text-muted">名称</span>
-        <input
-          className={cn(FIELD_CLS, 'w-full')}
+        <Input
           value={name}
           maxLength={40}
           aria-label="配色方案名称"
@@ -219,36 +219,34 @@ export default function CustomSchemeDialog({
         </div>
       </div>
 
-      <div className="mt-4 flex items-center gap-2">
+      <DialogFooter
+        className="mt-4"
+        cancel={{ onClick: onCancel }}
+        confirm={{
+          label: '保存',
+          onClick: () =>
+            onSave({
+              id: initial?.id,
+              name: name.trim() || defaultName,
+              neutral,
+              accent,
+            }),
+        }}
+      >
         {initial
           ? (
               <Button
                 type="button"
                 variant="destructive"
                 size="sm"
+                className="mr-auto"
                 onClick={() => setConfirmingDelete(true)}
               >
                 删除
               </Button>
             )
           : null}
-        <span className="flex-1" />
-        <Button type="button" variant="outline" onClick={onCancel}>
-          取消
-        </Button>
-        <Button
-          type="button"
-          onClick={() =>
-            onSave({
-              id: initial?.id,
-              name: name.trim() || defaultName,
-              neutral,
-              accent,
-            })}
-        >
-          保存
-        </Button>
-      </div>
+      </DialogFooter>
       {initial && confirmingDelete
         ? (
             <ConfirmDialog

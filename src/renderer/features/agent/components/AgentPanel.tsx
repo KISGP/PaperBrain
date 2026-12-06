@@ -8,6 +8,7 @@ import { Check, ChevronDown, Copy, History, Pencil, PictureInPicture2, Plus, Spa
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import { cn } from '@/lib/cn'
 import { isImeComposing } from '@/lib/imeGuard'
 import { logger } from '@/lib/logger'
@@ -328,8 +329,9 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                       <div key={s.id} className="group relative flex items-center">
                         {editingId === s.id
                           ? (
-                              <input
+                              <Input
                                 autoFocus
+                                size="prop"
                                 value={editName}
                                 onChange={e => setEditName(e.target.value)}
                                 onBlur={() => void commitRename(s.id)}
@@ -341,7 +343,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                   if (e.key === 'Escape')
                                     setEditingId(null)
                                 }}
-                                className="min-w-0 flex-1 rounded bg-transparent px-2.5 py-1.5 text-sm text-text outline-none"
+                                className="min-w-0 flex-1 text-sm"
                               />
                             )
                           : (
@@ -517,7 +519,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
           <div className="mb-1.5 flex flex-col gap-1.5">
             {presets.map(p => (
               <Button
-                variant="outline"
+                variant="ghost"
                 key={`${p.title}-${p.text}`}
                 type="button"
                 onClick={() => {

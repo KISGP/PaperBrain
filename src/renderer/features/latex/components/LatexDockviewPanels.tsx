@@ -356,14 +356,15 @@ export function LatexOutputPanel() {
                     >
                       {entry.fileName && entry.lineNumber
                         ? (
-                            <button
+                            <Button
                               type="button"
+                              variant="ghost"
                               onClick={() => context.onNavigate(entry)}
                               title={`跳转到 ${entry.fileName}:${entry.lineNumber}`}
-                              className="block w-full whitespace-pre-wrap wrap-break-word text-left font-[inherit] underline decoration-dotted underline-offset-2 hover:decoration-solid focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent"
+                              className="block h-auto w-full justify-start gap-0 whitespace-pre-wrap wrap-break-word rounded-none p-0 text-left text-inherit [font-size:inherit] underline decoration-dotted underline-offset-2 hover:bg-transparent hover:text-inherit hover:decoration-solid"
                             >
                               {entry.text || '\u00A0'}
-                            </button>
+                            </Button>
                           )
                         : entry.text || '\u00A0'}
                     </span>

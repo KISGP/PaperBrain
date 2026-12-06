@@ -1,7 +1,7 @@
 import type { LibrarySearchItem, LibrarySearchMatch, LibrarySearchProgress } from '@shared/search/local/types'
 import type { ReactNode } from 'react'
 import { authorsSummary } from '@shared/lib/paperOrder'
-import { Search as SearchIcon } from 'lucide-react'
+import { ChevronDown, Loader, RefreshCw, Search as SearchIcon } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import SearchSkeleton from '@/components/widget/SearchSkeleton'
 import { highlightRanges } from '../lib/highlight'
@@ -66,7 +66,8 @@ export default function LocalSearchResults({
                 本地索引更新失败：
                 {progress.error}
               </span>
-              <Button variant="link" type="button" size="xs" onClick={onRetryIndex}>
+              <Button variant="ghost" type="button" size="xs" onClick={onRetryIndex}>
+                <RefreshCw />
                 重试索引
               </Button>
             </div>
@@ -79,7 +80,8 @@ export default function LocalSearchResults({
                 检索失败：
                 {error}
               </span>
-              <Button variant="outline" type="button" className="h-[1.75rem] rounded-md px-2 text-sm" onClick={onRetry}>
+              <Button variant="ghost" type="button" size="sm" onClick={onRetry}>
+                <RefreshCw />
                 重试
               </Button>
             </div>
@@ -195,12 +197,14 @@ export default function LocalSearchResults({
                       ? (
                           <div className="flex justify-center pb-0.5 pt-[0.625rem]">
                             <Button
-                              variant="outline"
+                              variant="ghost"
                               type="button"
-                              className="h-[1.875rem] cursor-pointer rounded-md border border-panel-border bg-transparent px-[0.875rem] font-pb text-base text-muted hover:bg-hover active:bg-active disabled:cursor-default disabled:opacity-60"
                               onClick={onLoadMore}
                               disabled={loading}
                             >
+                              {loading
+                                ? <Loader className="animate-spin" />
+                                : <ChevronDown />}
                               {loading ? '加载中…' : '加载更多'}
                             </Button>
                           </div>

@@ -101,17 +101,38 @@ utility（如 `py-1.25`）。
 能匹配就不手写；确需手写时在下面「特例清单」登记原因。
 
 - **按钮（禁裸 `<button>`）**：`ui/` 与 `widget/` 之外禁止出现 `<button>` 元素——一律用
-  `ui/Button`（variant：default=主操作 / outline=次级 / secondary / ghost=幽灵文字 /
-  destructive=危险 / link；size：default/sm/xs/lg/icon*）。形状差异（圆形、宽扁、全宽）
-  用 className 覆盖，不登记为特例；`ui/` 原语自身实现与 BubbleButton 除外。
+  `ui/Button`。variant 只有三档且只表达语义：`default`=主操作实底 / `ghost`=次级与图标钮 /
+  `destructive`=危险确认；size：`default`/`sm`/`xs`/`lg` 与图标钮 `icon`(32)/`icon-sm`(28)/
+  `icon-xs`(24)/`icon-2xs`(16)。图标钮写 `variant="ghost" size="icon*"` 并给 `aria-label` 与 `title`。
+  形状差异（圆形、胶囊、整行、全宽）只用 className 覆盖，不登记为特例；className 禁止重绘
+  底色 / 文字色 / 边框去模拟别的变体（需要实底就换 `default`，需要红底就换 `destructive`）。
+  允许的 className 着色仅限状态：危险态图标钮（`text-danger-text`）、选中态（`bg-selected`、
+  `text-primary`、`aria-pressed`）、色板钮的内容色块。size 档的 `[&_svg]:size-*` 会覆盖子图标的
+  `size` 属性，图标不手写尺寸。
+- **图标**：操作钮（工具栏 / 面板 / 行内 / 空态 / 重试 / 加载更多 / 设置页动作）首个子元素放
+  lucide 图标。保持纯文字的只有三类：对话框取消 / 确认对（经 `DialogFooter`）、文字即数据的行
+  选择钮（条目名、历史词、面包屑名）、没有贴切图标语义的态（录制按键、纯加载文案）。
+  禁止用字符充当图标（`←` `−` `□` `×` `✕` 一律换 lucide）。
+- **胶囊选择钮**：`ui/Chip`（`selected` / `dimmed` 表状态，`size="xs"` 为对话框内候选项）。
+- **搜索框**：`ui/SearchField`——`size`: `field` 面板与浮层内 / `lg` 录入页 / `hero` 检索页主
+  搜索条；`icon` 换前导图标（URL 录入用 Globe），`children` 放输入框后的行内控件。
 - **条件类名一律 cn()**：`className` 内的字符串拼接（`"a" + x`、模板串插值）禁止——
-  一律 `cn("a", x)`（`lib/cn.ts`，clsx+tailwind-merge）。
+  一律 `cn("a", x)`（`lib/cn.ts`，clsx+tailwind-merge）。把 `Button` 经 `render` 交给第三方
+  原语时，外观类写在 `Button` 的 className 上、不同时传给原语：原语按字符串拼接合并，不消解
+  冲突，而样式表里 `.border-0` 排在 `.border` 之后会胜出。
 - **菜单**：面板用 `styles/menu.ts` 的 `MENU_PANEL_CLS`，条目用 `menuItemCls(active)`，
   分组线用 `MENU_SEPARATOR_CLS`；radix Content/Item 与手写浮层同源消费。
-- **输入**：设置页字段 `FIELD_CLS`、弹窗大字段 `FIELD_LG_CLS`、行内就地编辑 `INLINE_INPUT_CLS`
-  （`styles/formField.ts`），禁止再造字段常量。
+- **输入（禁裸 `<input>`/`<textarea>`/`<select>`，禁自造字段常量）**：文本字段一律
+  `ui/Input` / `ui/Textarea`，`size` 六档——`field` 设置页与弹窗常规字段 / `lg` 新增论文弹窗系
+  大字段 / `inline` 列表行与清单内就地编辑 / `prop` 属性卡值列（无边框）/ `bare` 容器自己承担
+  边框时的内嵌输入 / `underline` 选择器与名称输入的下划线形态（仅下框线、无图标）。刻意设计的
+  形态不算手搓漂移，只能收编定义、不能改变外观。`ui/Select` 触发器与 `SearchField` 外壳同源取
+  `inputVariants({ size })`；需要外观类而不是组件时同样取 `inputVariants`。复选框 `ui/Checkbox`、
+  滑杆 `ui/Slider`、下拉 `ui/Select`；数字 `ui/NumberInput` 的 `fieldClassName` 只传额外类。
 - **分隔线**：`ui/Divider`（横/竖）；**空态**：`ui/EmptyHint`（卡片式提示块）。
-- **模态**：`widget/ModalShell`（壳）+ `widget/ConfirmDialog`（危险确认），z 走 `styles/overlayZ.ts`。
+- **模态**：`widget/ModalShell`（壳）+ `widget/DialogFooter`（底钮行：取消 / 确认对，左侧
+  附加钮作 children 加 `mr-auto`）+ `widget/ConfirmDialog`（危险确认），z 走 `styles/overlayZ.ts`。
+  弹窗内不再手写底部按钮行；非模态的紧凑浮层直写 `<Button size="sm">`。
 - **z 层级**：一律从 `styles/overlayZ.ts` 取档，禁止裸写 `z-40/z-50`（菜单/浮层新档位先在阶梯登记）。
 
 ### 特例清单（允许手写的登记处）
@@ -121,16 +142,27 @@ utility（如 `py-1.25`）。
 | `ui/` 原语自身实现（Switch/Select/Segmented/PartialDateInput 等） | 组件即为原语本体，无再包装对象 |
 | `MarkdownInput.tsx` 内 `BubbleButton` | 浮条工具栏 h-6 密度形态，属编辑器内部件（已改用 Button 包装，允许模块内私有） |
 | `settings/components/AnnColors.tsx` Sketch 色卡 | 独立设计定稿：深色卡（14px 圆角、白描边、深阴影），不受面板令牌约束 |
+| `features/latex/components/LatexDockviewPanels.tsx` 工作区页签（标题钮与关闭钮） | 未保存圆点与关闭符的切换、焦点样式由 `LatexWorkspace.css` 的页签状态类承担，`Button` 形态不适配 |
+| `<input type="file" className="hidden">` | 无视觉形态，由相邻的 `Button` 触发文件选择 |
+| `features/reader/components/ReaderToolbar.tsx` 笔宽滑条 `<input type="range" class="pen-range">` | 画笔工具自绘填充轨道（`--pb-fill`），与 `ui/Slider` 外观不同源 |
 | 列表行网格 `pl-pane-label` / `pl-pane-attach` | 与 `ListPane.PANE_PAD_X` 数值契约耦合，见组件注释 |
 
 ### 检查命令（验收/自查用）
 
 ```bash
-# 裸 <button>（应为 0；ui/ widget/ 原语自身实现除外）
-grep -rn "<button" src/renderer --include="*.tsx" | grep -vE "components.(ui|widget)." | wc -l
+# 裸 <button>（应为 0；ui/ widget/ 原语自身实现与特例清单登记项除外）
+grep -rn "<button" src/renderer --include="*.tsx" | grep -vE "components.(ui|widget).|LatexDockviewPanels" | wc -l
+# 裸 input/textarea/select（逐条核对，只应剩特例清单登记项）
+grep -rnE "<(input|textarea|select)" src/renderer --include="*.tsx" | grep -vE "components.(ui|widget)."
+# Button 已删除的变体（应为 0）
+grep -rnE "variant=\"(outline|link|secondary)\"" src/renderer --include="*.tsx" | wc -l
+# 字段外观常量（应为 0：字段一律走 ui/Input 的 size 档）
+grep -rnE "styles/formField|FIELD_CLS|INLINE_INPUT_CLS|PROP_FIELD_CLS" src/renderer | wc -l
 # className 手拼（应为 0）
 grep -rnE "className=\{\"[^\"]*\" \+|className=\{\`" src/renderer --include="*.tsx" | grep -vE "components.(ui|widget)." | wc -l
 # 任意值圆角/字号（应为 0）
 grep -rE "rounded-\[[0-9.]+rem\]|text-\[[0-9.]+rem\]" src/renderer --include="*.tsx" | wc -l
 ```
+
+图标政策无法用 grep 判定（需看 JSX 子元素），按「图标」条的三类豁免在评审时核对。
 

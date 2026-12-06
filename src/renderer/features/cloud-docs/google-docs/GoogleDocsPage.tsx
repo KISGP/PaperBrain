@@ -1,6 +1,6 @@
 import type { GoogleDocsFile } from '@shared/cloudDocs/googleDocs'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, FileText, LoaderCircle } from 'lucide-react'
+import { ExternalLink, FileText, LoaderCircle, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
 import { Button } from '@/components/ui/Button'
@@ -65,7 +65,8 @@ export default function GoogleDocsPage({ openSettings }: { openSettings: () => v
           ? (
               <div className="m-5 space-y-3 text-sm text-muted">
                 <p>无法读取 Google 连接状态。</p>
-                <Button variant="outline" size="sm" disabled={status.isFetching} onClick={() => void status.refetch()}>
+                <Button variant="ghost" size="sm" disabled={status.isFetching} onClick={() => void status.refetch()}>
+                  <RefreshCw />
                   重试
                 </Button>
               </div>
@@ -74,7 +75,10 @@ export default function GoogleDocsPage({ openSettings }: { openSettings: () => v
               ? (
                   <div className="m-5 max-w-xl space-y-3 text-sm text-muted">
                     <p>{status.data.configured ? '连接 Google 账号后即可浏览 Drive 中的 Google Docs。' : 'PaperBrain 尚未配置 Google OAuth Client ID。'}</p>
-                    <Button variant="outline" onClick={openSettings}>前往 Google Docs 设置</Button>
+                    <Button variant="ghost" onClick={openSettings}>
+                      <ExternalLink />
+                      前往 Google Docs 设置
+                    </Button>
                   </div>
                 )
               : (

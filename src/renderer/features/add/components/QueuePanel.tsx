@@ -1,13 +1,13 @@
 import type { FormState } from '../lib/form'
 import type { QueueRow } from '../store/index'
-import { ChevronDown, ChevronRight, FileText, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, FileText, RefreshCw, X } from 'lucide-react'
 // 批量队列审阅（展示组件）：整个队列一张卡，行间 hairline 分隔；收起态显示标题行内编辑 +
 // 文件名 / 作者 / 状态小字，展开态进入紧凑属性行（无标题字段，标题由行头编辑）。
 // 提交入口在 PdfPanel 的吸底动作条（唯一提交点）；行状态与提取编排由 features/add/store.ts 持有。
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import { cn } from '@/lib/cn'
-import { PROP_FIELD_CLS } from '@/styles/formField'
 import { PaperFields } from './fields'
 
 /**
@@ -74,14 +74,15 @@ function QueueRowItem({
         <Button
           variant="ghost"
           type="button"
-          className="mt-1 flex h-6 w-6 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-faint hover:bg-hover hover:text-text"
+          size="icon-xs"
+          className="mt-1 flex-none"
           onClick={onToggle}
           aria-label={expanded ? '收起' : '展开全部字段'}
           aria-expanded={expanded}
         >
           {expanded
-            ? <ChevronDown size={15} />
-            : <ChevronRight size={15} />}
+            ? <ChevronDown />
+            : <ChevronRight />}
         </Button>
         <FileText
           size={16}
@@ -90,11 +91,11 @@ function QueueRowItem({
             : 'text-accent')}
         />
         <div className="min-w-0 flex-1">
-          <input
+          <Input
+            size="prop"
             className={cn(
-              PROP_FIELD_CLS,
               'py-1 font-medium',
-              row.status === 'failed' && 'cursor-default text-faint',
+              row.status === 'failed' && 'text-faint disabled:opacity-100',
             )}
             value={row.form.title}
             placeholder={row.status === 'failed'
@@ -125,10 +126,12 @@ function QueueRowItem({
               <Button
                 variant="ghost"
                 type="button"
-                className="mt-1 flex h-7 flex-none cursor-pointer items-center rounded-md border-0 bg-transparent px-1.5 text-sm text-muted hover:bg-hover hover:text-text"
+                size="sm"
+                className="mt-1 flex-none px-1.5"
                 onClick={onRetry}
                 title="重新提取"
               >
+                <RefreshCw />
                 重试
               </Button>
             )
@@ -136,12 +139,13 @@ function QueueRowItem({
         <Button
           variant="ghost"
           type="button"
-          className="mt-1 flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted hover:bg-hover hover:text-text"
+          size="icon-sm"
+          className="mt-1 flex-none"
           onClick={onRemove}
           aria-label="移除该文件"
           title="移除"
         >
-          <X size={15} />
+          <X />
         </Button>
       </div>
       {expanded

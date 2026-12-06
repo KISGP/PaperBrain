@@ -1,7 +1,7 @@
 import type { AgentModeState } from '@shared/types'
 import type { ModelChoice } from '../../lib/modelOptions'
 import type { AgentAvailability, AgentConfigOption, ChatAttachDraft } from '../../store'
-import { ArrowUp, Bot, Check, ChevronDown, ImageOff, Loader, Paperclip, ShieldAlert, Square, X } from 'lucide-react'
+import { ArrowUp, Bot, Check, ChevronDown, ImageOff, Loader, Paperclip, RefreshCw, ShieldAlert, Square, X } from 'lucide-react'
 // 聊天输入卡（L3 定稿）：卡内顶行「对话对象」（agent 身份，细分隔线压底）、中行 textarea、
 // 底行显示 Agent 模式、模型与发送操作。选择器全部 ghost 钮；菜单向上弹。
 // Enter 提交 / Shift+Enter 换行在组件内处理；busy 时发送钮切换为停止钮。
@@ -254,14 +254,16 @@ export function ChatInputCard({
                   : (
                       <ImageOff size={14} className="flex-none text-danger-text" />
                     )}
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-2xs"
                 onClick={() => onRemoveChip?.(c.id)}
-                className="flex h-4 w-4 flex-none cursor-pointer items-center justify-center rounded text-faint hover:bg-hover hover:text-text"
+                className="flex-none text-faint"
                 title="移除引用"
               >
-                <X size={11} />
-              </button>
+                <X />
+              </Button>
             </span>
           ))}
         </div>
@@ -330,6 +332,7 @@ export function ChatInputCard({
       {/* 输入行（field-sizing 随内容长高，46px 起、240px 封顶后窗内滚动） */}
       <Textarea
         ref={textareaRef}
+        size="bare"
         className="min-h-[46px] max-h-60 field-sizing-content overflow-y-auto px-0.5 py-1 text-base leading-relaxed"
         rows={1}
         value={value}
@@ -389,11 +392,13 @@ export function ChatInputCard({
                   <Button
                     variant="ghost"
                     type="button"
+                    size="xs"
                     onClick={onRetryConnection}
                     disabled={!onRetryConnection}
-                    className="flex max-w-45 cursor-pointer items-center gap-1 truncate rounded-md px-1.5 py-1 text-[12px] text-danger-text transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-50"
+                    className="h-auto max-w-45 truncate px-1.5 py-1 text-danger-text"
                     title={connectionStatus.message}
                   >
+                    <RefreshCw />
                     连接失败，重试
                   </Button>
                 )
@@ -525,25 +530,26 @@ export function ChatInputCard({
           {busy
             ? (
                 <Button
-                  variant="ghost"
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={onCancel}
-                  className="flex size-[30px] flex-none items-center justify-center rounded-full bg-hover text-text transition-colors hover:bg-active"
+                  className="size-[30px] rounded-full bg-hover text-text hover:bg-active"
                   title="停止"
                 >
-                  <Square size={13} />
+                  <Square />
                 </Button>
               )
             : (
                 <Button
-                  variant="ghost"
                   type="button"
+                  size="icon"
                   onClick={onSubmit}
                   disabled={disabled || !canSubmit || hasLoadingAttachment}
-                  className="flex size-[30px] flex-none items-center justify-center rounded-full bg-accent text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                  className="size-[30px] rounded-full"
                   title="发送"
                 >
-                  <ArrowUp size={14} />
+                  <ArrowUp />
                 </Button>
               )}
         </div>

@@ -35,9 +35,9 @@ import toast from 'react-hot-toast'
 import { List, useListRef } from 'react-window'
 import { useRailRowHeight } from '@/app/hooks/useRailRowHeight'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import { cn } from '@/lib/cn'
 import { isImeComposing } from '@/lib/imeGuard'
-import { INLINE_INPUT_CLS } from '@/styles/formField'
 import { MENU_PANEL_CLS, menuItemCls } from '@/styles/menu'
 import RailEmptyCard from './RailEmptyCard'
 
@@ -105,9 +105,10 @@ function groupInitial(name: string): string {
 }
 
 function labelCls(open: boolean) {
-  return `min-w-0 flex-1 truncate text-left transition-opacity duration-150 ${
-    open ? 'pl-1 pr-2 opacity-100' : 'pl-0 pr-0 opacity-0'
-  }`
+  return cn(
+    'min-w-0 flex-1 truncate text-left transition-opacity duration-150',
+    open ? 'pl-1 pr-2 opacity-100' : 'pl-0 pr-0 opacity-0',
+  )
 }
 
 /**
@@ -232,8 +233,8 @@ function GroupRow({
 
       {editing
         ? (
-            <input
-              className={INLINE_INPUT_CLS}
+            <Input
+              size="inline"
               value={editName}
               autoFocus
               onClick={event => event.stopPropagation()}
@@ -265,18 +266,19 @@ function GroupRow({
                     <Button
                       variant="destructive"
                       type="button"
-                      className="cursor-pointer rounded border-0 bg-transparent px-1 py-0.5 text-2xs leading-none text-danger-text hover:bg-danger-soft"
+                      size="xs"
                       onClick={(event) => {
                         event.stopPropagation()
                         onConfirmDelete()
                       }}
                     >
+                      <Trash2 />
                       删除
                     </Button>
                     <Button
                       variant="ghost"
                       type="button"
-                      className="cursor-pointer rounded border-0 bg-transparent px-1 py-0.5 text-2xs leading-none text-muted hover:bg-hover"
+                      size="xs"
                       onClick={(event) => {
                         event.stopPropagation()
                         onCancelDelete()
@@ -303,7 +305,7 @@ function GroupRow({
                               type="button"
                               variant="ghost"
                               size="icon-xs"
-                              className="size-5 [&_svg]:size-3"
+                              className="size-5"
                               aria-label={`重命名分组 ${group.name}`}
                               title="重命名"
                               onClick={(event) => {
@@ -311,13 +313,13 @@ function GroupRow({
                                 onStartRename()
                               }}
                             >
-                              <Pencil size={12} />
+                              <Pencil />
                             </Button>
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon-xs"
-                              className="size-5 text-faint hover:bg-danger-soft hover:text-danger-text [&_svg]:size-3"
+                              className="size-5 text-faint hover:bg-danger-soft hover:text-danger-text"
                               aria-label={`删除分组 ${group.name}`}
                               title="删除"
                               onClick={(event) => {
@@ -325,7 +327,7 @@ function GroupRow({
                                 onRequestDelete()
                               }}
                             >
-                              <Trash2 size={12} />
+                              <Trash2 />
                             </Button>
                           </span>
                         )
@@ -898,12 +900,8 @@ export default function GroupsSection({
             <Button
               variant="ghost"
               type="button"
-              className={cn(
-                'flex flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted transition-colors hover:bg-hover hover:text-text',
-                !sideOpen
-                  ? 'mx-auto h-[2.125rem] w-8'
-                  : 'h-6 w-6',
-              )}
+              size="icon-xs"
+              className={cn('flex-none [&_svg]:size-4', !sideOpen && 'mx-auto h-[2.125rem] w-8')}
               aria-label={!sideOpen
                 ? '分组'
                 : '新建分组'}
@@ -920,8 +918,8 @@ export default function GroupsSection({
               }}
             >
               {!sideOpen
-                ? <Folder size={17} className="shrink-0" />
-                : <Plus size={14} />}
+                ? <Folder />
+                : <Plus />}
             </Button>
           </div>
         </ContextMenu.Trigger>
@@ -937,8 +935,8 @@ export default function GroupsSection({
       {!groupsCollapsed && creating
         ? (
             <div className="flex h-[1.875rem] items-center px-1">
-              <input
-                className={INLINE_INPUT_CLS}
+              <Input
+                size="inline"
                 placeholder="分组名…"
                 value={name}
                 autoFocus

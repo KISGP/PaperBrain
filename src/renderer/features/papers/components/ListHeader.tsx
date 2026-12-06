@@ -7,6 +7,7 @@ import * as ContextMenu from '@radix-ui/react-context-menu'
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
   Check,
   ChevronRight,
   Columns3,
@@ -326,12 +327,14 @@ export default function ListHeader() {
                 <Button
                   variant="ghost"
                   type="button"
+                  size="xs"
                   data-reset-sort
                   onPointerDown={e => e.stopPropagation()}
                   onClick={() => useListColumnsStore.getState().clearSort()}
                   title="重置全部排序"
-                  className="absolute right-2 top-1/2 z-20 -translate-y-1/2 cursor-pointer rounded border-0 bg-transparent px-1.5 py-0.5 text-2xs text-faint hover:bg-hover hover:text-text"
+                  className="absolute right-2 top-1/2 z-20 -translate-y-1/2 px-1.5"
                 >
+                  <ArrowUpDown />
                   重置排序
                 </Button>
               )
@@ -342,7 +345,7 @@ export default function ListHeader() {
         <ContextMenu.Content className={MENU_CLS}>
           <ContextMenu.Sub>
             <ContextMenu.SubTrigger
-              className={`${ITEM_CLS} data-[state=open]:bg-hover`}
+              className={cn(ITEM_CLS, 'data-[state=open]:bg-hover')}
             >
               <Columns3 size={13} className="text-muted" />
               列
@@ -520,22 +523,22 @@ function WidthResizer({ col }: { col: ColumnDef }) {
       className="group/resizer absolute inset-y-0 -right-1.5 z-20 flex w-3 cursor-col-resize items-center justify-center"
     >
       <span
-        className={
-          `h-full w-px transition-colors ${
-            resizing
-              ? 'bg-accent'
-              : 'bg-transparent group-hover/resizer:bg-accent'}`
-        }
+        className={cn(
+          'h-full w-px transition-colors',
+          resizing
+            ? 'bg-accent'
+            : 'bg-transparent group-hover/resizer:bg-accent',
+        )}
       />
       <GripVertical
         size={10}
         aria-hidden="true"
-        className={
-          `pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded bg-panel text-accent transition-opacity ${
-            resizing
-              ? 'opacity-100'
-              : 'opacity-0 group-hover/resizer:opacity-100'}`
-        }
+        className={cn(
+          'pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded bg-panel text-accent transition-opacity',
+          resizing
+            ? 'opacity-100'
+            : 'opacity-0 group-hover/resizer:opacity-100',
+        )}
       />
     </span>
   )

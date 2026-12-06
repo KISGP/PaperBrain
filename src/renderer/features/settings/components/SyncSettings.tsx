@@ -13,6 +13,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ChevronDown,
   Cloud,
+  CloudCheck,
+  CloudDownload,
+  CloudUpload,
   Eye,
   EyeOff,
   RefreshCw,
@@ -20,7 +23,9 @@ import {
 import { useEffect, useId, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
+import Checkbox from '@/components/ui/Checkbox'
 import EmptyHint from '@/components/ui/EmptyHint'
+import { Input } from '@/components/ui/Input'
 import { NumberInput } from '@/components/ui/NumberInput'
 import SectionCard from '@/components/ui/SectionCard'
 import Select from '@/components/ui/Select'
@@ -29,7 +34,6 @@ import { cn } from '@/lib/cn'
 import { listen } from '@/lib/ipc'
 import { logger } from '@/lib/logger'
 import { saveSetting } from '@/lib/settings'
-import { FIELD_CLS } from '@/styles/formField'
 import { GroupCaption, SettingRow } from '../ui'
 
 const EMPTY_DRAFT: WebDavConnectionInput = {
@@ -502,12 +506,11 @@ export default function SyncSettings() {
                   type="button"
                   aria-expanded={isExpanded}
                   onClick={toggleExpanded}
-                  className="flex min-w-0 flex-1 cursor-pointer items-center justify-start gap-2.5 border-0 bg-transparent p-0 text-left hover:bg-transparent"
+                  className="min-w-0 flex-1 justify-start gap-2.5 p-0 text-left hover:bg-transparent"
                 >
                   {option.value === 'webdav'
                     ? (
                         <Cloud
-                          size={16}
                           aria-hidden="true"
                           className="flex-none text-muted"
                         />
@@ -566,7 +569,6 @@ export default function SyncSettings() {
                     className="flex-none"
                   >
                     <ChevronDown
-                      size={15}
                       className={cn(
                         'transition-transform duration-150',
                         isExpanded && 'rotate-180',
@@ -583,8 +585,7 @@ export default function SyncSettings() {
                             <>
                               <label className="flex flex-col gap-1.5 text-sm text-text">
                                 <span>WebDAV 地址</span>
-                                <input
-                                  className={cn(FIELD_CLS, 'w-full')}
+                                <Input
                                   value={draft.baseUrl}
                                   onChange={event =>
                                     update('baseUrl', event.target.value)}
@@ -594,8 +595,7 @@ export default function SyncSettings() {
                               </label>
                               <label className="flex flex-col gap-1.5 text-sm text-text">
                                 <span>远端目录</span>
-                                <input
-                                  className={cn(FIELD_CLS, 'w-full')}
+                                <Input
                                   value={draft.root}
                                   onChange={event =>
                                     update('root', event.target.value)}
@@ -606,8 +606,7 @@ export default function SyncSettings() {
                               <div className="grid grid-cols-2 gap-3">
                                 <label className="flex flex-col gap-1.5 text-sm text-text">
                                   <span>用户名</span>
-                                  <input
-                                    className={cn(FIELD_CLS, 'w-full')}
+                                  <Input
                                     value={draft.username}
                                     onChange={event =>
                                       update('username', event.target.value)}
@@ -648,8 +647,7 @@ export default function SyncSettings() {
                               <div className="grid grid-cols-2 gap-3">
                                 <label className="flex flex-col gap-1.5 text-sm text-text">
                                   <span>存储桶</span>
-                                  <input
-                                    className={cn(FIELD_CLS, 'w-full')}
+                                  <Input
                                     value={s3Draft.bucket}
                                     onChange={event =>
                                       updateS3('bucket', event.target.value)}
@@ -658,8 +656,7 @@ export default function SyncSettings() {
                                 </label>
                                 <label className="flex flex-col gap-1.5 text-sm text-text">
                                   <span>AWS 区域</span>
-                                  <input
-                                    className={cn(FIELD_CLS, 'w-full')}
+                                  <Input
                                     value={s3Draft.region}
                                     onChange={event =>
                                       updateS3('region', event.target.value)}
@@ -670,8 +667,7 @@ export default function SyncSettings() {
                               </div>
                               <label className="flex flex-col gap-1.5 text-sm text-text">
                                 <span>S3 端点（可选）</span>
-                                <input
-                                  className={cn(FIELD_CLS, 'w-full')}
+                                <Input
                                   value={s3Draft.endpoint}
                                   onChange={event =>
                                     updateS3('endpoint', event.target.value)}
@@ -681,8 +677,7 @@ export default function SyncSettings() {
                               </label>
                               <label className="flex flex-col gap-1.5 text-sm text-text">
                                 <span>桶内前缀（可选）</span>
-                                <input
-                                  className={cn(FIELD_CLS, 'w-full')}
+                                <Input
                                   value={s3Draft.prefix}
                                   onChange={event =>
                                     updateS3('prefix', event.target.value)}
@@ -691,18 +686,16 @@ export default function SyncSettings() {
                                 />
                               </label>
                               <label className="flex items-center gap-2 text-sm text-text">
-                                <input
-                                  type="checkbox"
+                                <Checkbox
                                   checked={s3Draft.forcePathStyle}
-                                  onChange={event =>
-                                    updateS3('forcePathStyle', event.target.checked)}
+                                  onChange={checked =>
+                                    updateS3('forcePathStyle', checked)}
                                 />
                                 使用路径风格寻址
                               </label>
                               <label className="flex flex-col gap-1.5 text-sm text-text">
                                 <span>访问密钥 ID</span>
-                                <input
-                                  className={cn(FIELD_CLS, 'w-full')}
+                                <Input
                                   value={s3Draft.accessKeyId}
                                   onChange={event =>
                                     updateS3('accessKeyId', event.target.value)}
@@ -735,8 +728,7 @@ export default function SyncSettings() {
                               <div className="grid grid-cols-2 gap-3">
                                 <label className="flex flex-col gap-1.5 text-sm text-text">
                                   <span>存储桶</span>
-                                  <input
-                                    className={cn(FIELD_CLS, 'w-full')}
+                                  <Input
                                     value={r2Draft.bucket}
                                     onChange={event =>
                                       updateR2('bucket', event.target.value)}
@@ -745,8 +737,7 @@ export default function SyncSettings() {
                                 </label>
                                 <label className="flex flex-col gap-1.5 text-sm text-text">
                                   <span>Cloudflare 账号 ID（自定义端点时可留空）</span>
-                                  <input
-                                    className={cn(FIELD_CLS, 'w-full')}
+                                  <Input
                                     value={r2Draft.accountId}
                                     onChange={event =>
                                       updateR2('accountId', event.target.value)}
@@ -756,8 +747,7 @@ export default function SyncSettings() {
                               </div>
                               <label className="flex flex-col gap-1.5 text-sm text-text">
                                 <span>R2 端点覆盖（可选）</span>
-                                <input
-                                  className={cn(FIELD_CLS, 'w-full')}
+                                <Input
                                   value={r2Draft.endpoint}
                                   onChange={event =>
                                     updateR2('endpoint', event.target.value)}
@@ -767,8 +757,7 @@ export default function SyncSettings() {
                               </label>
                               <label className="flex flex-col gap-1.5 text-sm text-text">
                                 <span>桶内前缀（可选）</span>
-                                <input
-                                  className={cn(FIELD_CLS, 'w-full')}
+                                <Input
                                   value={r2Draft.prefix}
                                   onChange={event =>
                                     updateR2('prefix', event.target.value)}
@@ -778,8 +767,7 @@ export default function SyncSettings() {
                               </label>
                               <label className="flex flex-col gap-1.5 text-sm text-text">
                                 <span>访问密钥 ID</span>
-                                <input
-                                  className={cn(FIELD_CLS, 'w-full')}
+                                <Input
                                   value={r2Draft.accessKeyId}
                                   onChange={event =>
                                     updateR2('accessKeyId', event.target.value)}
@@ -803,6 +791,7 @@ export default function SyncSettings() {
                         onClick={() => void configure(option.value)}
                         disabled={saving || configuration.isLoading || syncing}
                       >
+                        <CloudCheck />
                         {saving
                           ? '正在检查…'
                           : `检查并使用 ${providerLabel(option.value)}`}
@@ -849,7 +838,6 @@ export default function SyncSettings() {
             <div className="flex items-center justify-end gap-2">
               <NumberInput
                 className="w-20"
-                fieldClassName={FIELD_CLS}
                 aria-label="自动同步间隔（分钟）"
                 min={SYNC_INTERVAL_MINUTES.min}
                 max={SYNC_INTERVAL_MINUTES.max}
@@ -904,7 +892,8 @@ export default function SyncSettings() {
           <Button
             variant="ghost"
             type="button"
-            className="flex h-7 cursor-pointer items-center rounded-md border-0 bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-text"
+            size="sm"
+            className="px-2"
             onClick={() => void runSync()}
             disabled={
               !target
@@ -915,14 +904,11 @@ export default function SyncSettings() {
             }
           >
             <RefreshCw
-              size={13}
               className={cn(
-                syncing || Boolean(activeSync)
-                  ? 'animate-spin'
-                  : '',
+                (syncing || Boolean(activeSync)) && 'animate-spin',
               )}
             />
-            <span className="ml-1">
+            <span>
               {syncing || activeSync
                 ? '同步中'
                 : target && !syncEnabled
@@ -1177,10 +1163,11 @@ export default function SyncSettings() {
                       <Button
                         type="button"
                         size="sm"
-                        variant="outline"
+                        variant="ghost"
                         onClick={() => void resolveConflict(conflict.id, 'local')}
                         disabled={resolvingConflict !== null || !syncEnabled}
                       >
+                        <CloudDownload />
                         {resolvingConflict === conflict.id
                           ? '正在处理…'
                           : '保留本机'}
@@ -1188,10 +1175,11 @@ export default function SyncSettings() {
                       <Button
                         type="button"
                         size="sm"
-                        variant="outline"
+                        variant="ghost"
                         onClick={() => void resolveConflict(conflict.id, 'remote')}
                         disabled={resolvingConflict !== null || !syncEnabled}
                       >
+                        <CloudUpload />
                         采用远端
                       </Button>
                     </div>
@@ -1227,9 +1215,9 @@ function SecretField({
     <div className="flex flex-col gap-1.5 text-sm text-text">
       <label htmlFor={inputId}>{label}</label>
       <div className="relative">
-        <input
+        <Input
           id={inputId}
-          className={cn(FIELD_CLS, 'w-full pr-10')}
+          className="pr-10"
           type={show ? 'text' : 'password'}
           value={value}
           onChange={event => onChange(event.target.value)}

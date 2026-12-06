@@ -30,6 +30,7 @@ import React, { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import Checkbox from '@/components/ui/Checkbox'
 import FileIcon from '@/components/ui/FileIcon'
+import { Input } from '@/components/ui/Input'
 import MathText from '@/components/ui/MathText'
 import {
   COLUMN_SHIFT_TRANSITION,
@@ -43,7 +44,6 @@ import { cn } from '@/lib/cn'
 import { fmtBytes } from '@/lib/format'
 import { addedDateTextOf, dateTextOf, shortAuthors } from '@/lib/paper'
 import { DOWNLOAD_KIND_NOUNS } from '@/store/downloads'
-import { INLINE_INPUT_CLS } from '@/styles/formField'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
 import AttachmentCloudDocsMenu from './AttachmentCloudDocsMenu'
 import {
@@ -171,7 +171,7 @@ function Cell({
                   size="icon-xs"
                   aria-label="取消置顶"
                   title="取消置顶"
-                  className="text-accent hover:text-text"
+                  className="text-accent"
                   onClick={(e) => {
                     e.stopPropagation()
                     onTogglePin?.(p)
@@ -181,7 +181,7 @@ function Cell({
                       e.stopPropagation()
                   }}
                 >
-                  <Pin size={13} aria-hidden="true" />
+                  <Pin aria-hidden="true" />
                 </Button>
               )
             : null}
@@ -617,9 +617,10 @@ function FolderRow({
                   {row.collapsed
                     ? <Folder size={14} />
                     : <FolderOpen size={14} />}
-                  <input
+                  <Input
                     autoFocus
-                    className="min-w-0 flex-1 rounded border border-accent bg-win px-1.5 py-0.5 text-sm text-text outline-none"
+                    size="inline"
+                    className="min-w-0 flex-1 text-sm"
                     value={value}
                     onChange={e => setValue(e.target.value)}
                     onClick={e => e.stopPropagation()}
@@ -649,10 +650,12 @@ function FolderRow({
                 </div>
               )
             : (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   aria-expanded={!row.collapsed}
-                  className="flex w-full items-center gap-2 pr-3 text-left text-sm text-muted hover:bg-hover hover:text-text"
+                  className="w-full justify-start gap-2 rounded-none pl-0 pr-3 text-left text-sm"
                   style={{ height: ROW_HEIGHT, paddingLeft: `calc(var(--spacing-pane-attach) + ${row.depth * 16}px)` }}
                   onClick={(e) => {
                     e.stopPropagation()
@@ -660,13 +663,13 @@ function FolderRow({
                   }}
                 >
                   {row.collapsed
-                    ? <ChevronRight size={13} />
-                    : <ChevronDown size={13} />}
+                    ? <ChevronRight />
+                    : <ChevronDown />}
                   {row.collapsed
-                    ? <Folder size={14} />
-                    : <FolderOpen size={14} />}
+                    ? <Folder />
+                    : <FolderOpen />}
                   <span className="min-w-0 truncate">{row.name}</span>
-                </button>
+                </Button>
               )}
         </div>
       </ContextMenu.Trigger>
@@ -827,9 +830,9 @@ function DownloadRow({
                 }}
                 variant="ghost"
                 size="icon-xs"
-                className="size-5 p-0 [&_svg]:size-3 flex-none"
+                className="size-5"
               >
-                <X size={12} />
+                <X />
               </Button>
             )}
       </div>
@@ -919,8 +922,9 @@ function FileRow({
               : null}
             {isEditing
               ? (
-                  <input
-                    className={INLINE_INPUT_CLS}
+                  <Input
+                    size="inline"
+                    className="w-auto"
                     defaultValue={f.fileName.split(/[\\/]/).pop() ?? f.fileName}
                     autoFocus
                     onClick={e => e.stopPropagation()}

@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn'
  */
 type NumberInputProps = Omit<
   React.ComponentProps<'input'>,
-  'type' | 'className' | 'step'
+  'type' | 'className' | 'step' | 'size'
 > & {
   step?: number
   className?: string

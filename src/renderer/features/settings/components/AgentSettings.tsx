@@ -7,6 +7,7 @@ import {
   CircleAlert,
   CircleCheck,
   FolderOpen,
+  PlugZap,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -18,8 +19,10 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import SectionCard from '@/components/ui/SectionCard'
 import Switch from '@/components/ui/Switch'
+import { Textarea } from '@/components/ui/Textarea'
 import { agentIconOf } from '@/lib/agentIcons'
 import { cn } from '@/lib/cn'
 // 设置页 Agent 面板：agent 清单（探测状态 / 启用开关 / 测试连接），诊断细节收进展开详情。
@@ -83,12 +86,6 @@ function engineDirOf(
     ? dir.trim()
     : null
 }
-
-/**
- * @description 预置消息编辑行输入样式：融入软底块，无描边。
- */
-const PRESET_FIELD_CLS
-  = 'border-0 bg-transparent px-0 text-text outline-none placeholder:text-faint'
 
 /**
  * @description 详情区图标按钮：引擎目录的选择与恢复自动探测。
@@ -343,11 +340,12 @@ export default function AgentSettingsPanel() {
           <Button
             variant="ghost"
             type="button"
-            className="flex h-7 cursor-pointer items-center rounded-md border-0 bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-text"
-            onClick={() => void recheck()}
+            size="icon-sm"
             aria-label="重新探测引擎"
+            title="重新探测引擎"
+            onClick={() => void recheck()}
           >
-            <RefreshCw size={13} className={cn(rechecking && 'animate-spin')} />
+            <RefreshCw className={cn(rechecking && 'animate-spin')} />
           </Button>
         )}
       >
@@ -376,7 +374,7 @@ export default function AgentSettingsPanel() {
                   type="button"
                   aria-expanded={open}
                   onClick={() => toggleOpen(a.id)}
-                  className="flex min-w-0 flex-1 cursor-pointer justify-start items-center gap-2.5 border-0 bg-transparent p-0 text-left hover:bg-transparent"
+                  className="min-w-0 flex-1 justify-start gap-2.5 p-0 text-left hover:bg-transparent"
                 >
                   {(() => {
                     const icon = agentIconOf(a.id)
@@ -430,7 +428,6 @@ export default function AgentSettingsPanel() {
                     className="flex-none"
                   >
                     <ChevronDown
-                      size={15}
                       className={cn(
                         'transition-transform duration-150',
                         open && 'rotate-180',
@@ -477,7 +474,7 @@ export default function AgentSettingsPanel() {
                                               title="恢复自动探测"
                                               onClick={() => void saveEngineDir(a.id, null)}
                                             >
-                                              <RotateCcw size={13} />
+                                              <RotateCcw />
                                             </IconBtn>
                                           )
                                         : null}
@@ -485,7 +482,7 @@ export default function AgentSettingsPanel() {
                                         title="选择引擎目录"
                                         onClick={() => void pickEngineDir(a.id)}
                                       >
-                                        <FolderOpen size={14} />
+                                        <FolderOpen />
                                       </IconBtn>
                                     </div>
                                   )
@@ -549,12 +546,14 @@ export default function AgentSettingsPanel() {
                           <div className="flex items-center gap-2">
                             {a.available && (
                               <Button
-                                variant="outline"
+                                variant="ghost"
                                 type="button"
-                                className="h-6 flex-none cursor-pointer rounded-md border border-panel-border bg-panel px-2 text-sm text-text hover:bg-hover disabled:cursor-default disabled:opacity-40"
+                                size="sm"
+                                className="h-6 px-2"
                                 disabled={!!testing[a.id]}
                                 onClick={() => void runTest(a.id)}
                               >
+                                <PlugZap />
                                 {testing[a.id] ? '测试中…' : '测试连接'}
                               </Button>
                             )}
@@ -632,7 +631,8 @@ export default function AgentSettingsPanel() {
           <Button
             variant="ghost"
             type="button"
-            className="flex h-7 flex-none cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1 text-sm text-muted hover:bg-hover hover:text-text"
+            size="sm"
+            className="px-1"
             onClick={() => savePresets([
               ...presetEntries,
               {
@@ -641,7 +641,7 @@ export default function AgentSettingsPanel() {
               },
             ])}
           >
-            <Plus size={13} />
+            <Plus />
             添加
           </Button>
         )}
@@ -668,33 +668,29 @@ export default function AgentSettingsPanel() {
                     >
                       {i + 1}
                     </span>
-                    <input
+                    <Input
+                      size="prop"
                       value={p.title}
                       placeholder="标题（聊天面板按钮上显示）"
                       onChange={e => editPreset(i, { title: e.target.value })}
                       onBlur={() => savePresets(presetEntries)}
-                      className={cn(
-                        PRESET_FIELD_CLS,
-                        ' min-w-0 flex-1 text-md font-semibold',
-                      )}
+                      className="min-w-0 flex-1 text-md font-semibold"
                     />
                     <IconBtn
                       title="删除这条预置消息"
                       onClick={() => savePresets(presetEntries.filter((_, j) => j !== i))}
                     >
-                      <Trash2 size={13} />
+                      <Trash2 />
                     </IconBtn>
                   </div>
-                  <textarea
+                  <Textarea
+                    size="prop"
                     value={p.text}
                     placeholder="发送给 agent 的完整指令"
                     rows={3}
                     onChange={e => editPreset(i, { text: e.target.value })}
                     onBlur={() => savePresets(presetEntries)}
-                    className={cn(
-                      PRESET_FIELD_CLS,
-                      ' mt-1.5 w-full resize-y text-base leading-[1.65]',
-                    )}
+                    className="mt-1.5 resize-y text-base leading-[1.65]"
                   />
                 </div>
               ))

@@ -1,18 +1,16 @@
 import type { WordbookEntry } from '@shared/types'
-import { Plus, Search, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 // 词句收藏页：个人收藏的单词/短语（原文 + 释义），支持搜索、编辑释义、删除、手动新建。
 import { useCallback, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { SearchField } from '@/components/ui/SearchField'
 import { addWordbookEntry } from '@/features/wordbook/lib/addEntry'
 import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { cn } from '@/lib/cn'
 import { useDismiss } from '@/lib/useDismiss'
-import { INLINE_INPUT_CLS } from '@/styles/formField'
-
-// 搜索框沿用行内输入家族（accent 边、panel 底），仅放大内边距适配独立搜索行。
-const INPUT_CLS = cn(INLINE_INPUT_CLS, 'px-2 py-1')
 
 /**
  * 词句收藏视图。
@@ -111,18 +109,12 @@ export default function Wordbook() {
         className="relative z-40 flex min-h-11 flex-none items-center gap-2 border-b border-hairline pl-3.5 py-2 pr-titlebar-reserve"
         data-drag-region
       >
-        <div className="relative flex min-w-0 max-w-48 flex-1 items-center [-webkit-app-region:no-drag]">
-          <Search
-            size={13}
-            className="pointer-events-none absolute left-2.25 text-faint"
-          />
-          <input
-            value={q}
-            onChange={e => setQ(e.target.value)}
-            placeholder="搜索词或释义…"
-            className={`${INPUT_CLS} w-full bg-panel-soft pl-7`}
-          />
-        </div>
+        <SearchField
+          className="min-w-0 max-w-48 flex-1 [-webkit-app-region:no-drag]"
+          value={q}
+          onChange={e => setQ(e.target.value)}
+          placeholder="搜索词或释义…"
+        />
         <div
           ref={createRef}
           className="relative flex-none [-webkit-app-region:no-drag]"
@@ -130,31 +122,26 @@ export default function Wordbook() {
           <Button
             variant="ghost"
             type="button"
+            size="icon-sm"
             onClick={() => (creating
               ? closeCreate()
               : setCreating(true))}
             aria-label="新建"
             aria-expanded={creating}
             title="新建"
-            className={
-              `flex h-7 w-7 items-center justify-center rounded-md border bg-transparent transition-colors ${
-                creating
-                  ? 'border-accent text-accent'
-                  : 'border-hairline text-muted hover:bg-hover hover:text-text'}`
-            }
+            className={cn(creating && 'text-accent hover:text-accent')}
           >
-            <Plus size={15} />
+            <Plus />
           </Button>
           {creating && (
             <div className="absolute left-0 top-8.5 z-30 flex w-74 flex-col gap-2 rounded-lg border border-chipborder bg-panel p-3 shadow-pb-float">
               <label className="flex flex-col gap-1">
                 <span className="text-xs text-faint">单词或短语</span>
-                <input
+                <Input
                   autoFocus
                   value={newText}
                   onChange={e => setNewText(e.target.value)}
                   placeholder=""
-                  className={INPUT_CLS}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter')
                       void add()
@@ -165,11 +152,10 @@ export default function Wordbook() {
               </label>
               <label className="flex flex-col gap-1">
                 <span className="text-xs text-faint">释义</span>
-                <input
+                <Input
                   value={newMeaning}
                   onChange={e => setNewMeaning(e.target.value)}
                   placeholder="释义"
-                  className={INPUT_CLS}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter')
                       void add()
@@ -182,17 +168,17 @@ export default function Wordbook() {
                 <Button
                   variant="ghost"
                   type="button"
+                  size="sm"
                   onClick={closeCreate}
-                  className="flex h-6.5 items-center rounded-md border border-hairline bg-transparent px-2.5 text-sm text-muted transition-colors hover:bg-hover"
                 >
                   取消
                 </Button>
                 <Button
-                  variant="ghost"
                   type="button"
+                  size="sm"
                   onClick={() => void add()}
-                  className="flex h-6.5 items-center rounded-md border border-accent bg-accent px-2.5 text-sm font-semibold text-white transition-colors hover:opacity-90"
                 >
+                  <Plus />
                   添加
                 </Button>
               </div>
@@ -225,11 +211,12 @@ export default function Wordbook() {
                       </div>
                       {editId === it.id
                         ? (
-                            <input
+                            <Input
+                              size="inline"
                               autoFocus
                               value={editMeaning}
                               onChange={e => setEditMeaning(e.target.value)}
-                              className={cn(INPUT_CLS, ' mt-1 w-full')}
+                              className="mt-1"
                               onBlur={() => {
                                 if (skipMeaningBlurSaveRef.current) {
                                   skipMeaningBlurSaveRef.current = false
@@ -266,7 +253,7 @@ export default function Wordbook() {
                                 setEditId(it.id)
                                 setEditMeaning(it.meaning)
                               }}
-                              className="mt-0.5 block w-full cursor-text wrap-break-word rounded border-0 bg-transparent p-0 text-left text-sm leading-[1.55] text-muted transition-colors hover:text-text"
+                              className="mt-0.5 block w-full cursor-text whitespace-normal wrap-break-word p-0 text-left text-sm leading-[1.55]"
                             >
                               {it.meaning
                                 ? (
@@ -281,12 +268,13 @@ export default function Wordbook() {
                     <Button
                       variant="ghost"
                       type="button"
+                      size="icon-xs"
+                      className="mt-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                       onClick={() => void del(it.id)}
-                      className="mt-0.5 flex justify-center text-faint opacity-0 transition-opacity hover:text-text group-hover:opacity-100 focus-visible:opacity-100"
                       aria-label="删除"
                       title="删除"
                     >
-                      <Trash2 size={13} />
+                      <Trash2 />
                     </Button>
                   </li>
                 ))}

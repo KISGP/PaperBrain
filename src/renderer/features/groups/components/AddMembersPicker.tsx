@@ -1,4 +1,4 @@
-import { Search, X } from 'lucide-react'
+import { X } from 'lucide-react'
 // 组内「添加到此分组」弹层：全库候选（排除现有成员）搜索 + 勾选，确认批量进组；空分组靠它填充。
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -6,6 +6,8 @@ import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
 import Checkbox from '@/components/ui/Checkbox'
 import ModalShell from '@/components/ui/ModalShell'
+import { SearchField } from '@/components/ui/SearchField'
+import { DialogFooter } from '@/components/widget/DialogFooter'
 import { usePaperWindow } from '@/features/papers/hooks/usePaperWindow'
 import { OVERLAY_Z } from '@/styles/overlayZ'
 
@@ -94,29 +96,23 @@ export default function AddMembersPicker({
       <div className="flex items-center justify-between">
         <div className="text-md font-semibold text-text">添加到此分组</div>
         <Button
-          variant="ghost"
           type="button"
-          className="cursor-pointer rounded border-0 bg-transparent p-1 text-muted hover:bg-hover hover:text-text"
+          variant="ghost"
+          size="icon-sm"
           aria-label="关闭"
           onClick={onClose}
         >
-          <X size={14} />
+          <X />
         </Button>
       </div>
 
-      <div className="relative mt-3">
-        <Search
-          size={13}
-          className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-faint"
-        />
-        <input
-          className="w-full rounded border border-chipborder bg-win py-1.5 pl-7 pr-2 text-sm text-text outline-none focus:border-accent"
-          placeholder="搜索题名 / 作者…"
-          value={q}
-          autoFocus
-          onChange={e => setQ(e.target.value)}
-        />
-      </div>
+      <SearchField
+        className="mt-3"
+        placeholder="搜索题名 / 作者…"
+        value={q}
+        autoFocus
+        onChange={e => setQ(e.target.value)}
+      />
 
       <div
         ref={scrollRef}
@@ -165,36 +161,24 @@ export default function AddMembersPicker({
             )}
       </div>
 
-      <div className="mt-3 flex items-center justify-between">
-        <span className="text-sm text-faint">
+      <DialogFooter
+        className="mt-3"
+        cancel={{ label: '取消', onClick: onClose }}
+        confirm={{
+          label: picked.size > 0
+            ? `添加（${picked.size}）`
+            : '添加',
+          disabled: picked.size === 0 || busy,
+          onClick: () => void confirm(),
+        }}
+      >
+        <span className="mr-auto text-sm text-faint">
           已选
           {picked.size}
           {' '}
           篇
         </span>
-        <div className="flex gap-2">
-          <Button
-            variant="ghost"
-            type="button"
-            className="cursor-pointer rounded-md border-0 bg-transparent px-2 py-1 text-sm text-muted hover:text-text"
-            onClick={onClose}
-          >
-            取消
-          </Button>
-          <Button
-            variant="outline"
-            type="button"
-            className="cursor-pointer rounded-md border border-chipborder bg-panel px-3 py-1 text-sm text-accent hover:bg-hover disabled:cursor-default disabled:opacity-50"
-            disabled={picked.size === 0 || busy}
-            onClick={() => void confirm()}
-          >
-            添加
-            {picked.size > 0
-              ? `（${picked.size}）`
-              : ''}
-          </Button>
-        </div>
-      </div>
+      </DialogFooter>
     </ModalShell>
   )
 }

@@ -1,6 +1,8 @@
 import type { ErrorInfo, ReactNode } from 'react'
 // 懒加载组件错误边界：chunk 加载/初始化失败时展示可重试界面，避免整窗空白。
+import { RefreshCw } from 'lucide-react'
 import { Component } from 'react'
+import { Button } from '@/components/ui/Button'
 import { logger } from '@/lib/logger'
 
 interface ErrorBoundaryProps { children: ReactNode }
@@ -24,13 +26,14 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
       <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
         <p className="text-base text-text">界面加载失败</p>
         <p className="max-w-md text-sm text-muted">{this.state.error.message}</p>
-        <button
+        <Button
           type="button"
-          className="cursor-pointer rounded-md border border-panel-border px-3 py-1.5 text-sm text-text hover:bg-hover"
+          variant="ghost"
           onClick={() => window.location.reload()}
         >
+          <RefreshCw />
           重新加载
-        </button>
+        </Button>
       </div>
     )
   }

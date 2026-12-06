@@ -2,12 +2,11 @@ import type { ReactNode } from 'react'
 import type { CloudDocsAccountState } from '../CloudDocsAccountCard'
 import { isCancelledError, unwrapAuthorization } from '@shared/cancelledError'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, LogOut, RefreshCw } from 'lucide-react'
+import { Eraser, ExternalLink, KeyRound, LogOut, RefreshCw, Save, Settings, X } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { FIELD_CLS } from '@/styles/formField'
 
 import CloudDocsAccountCard from '../CloudDocsAccountCard'
 import { cloudDocsQueryKeys } from '../queryKeys'
@@ -115,10 +114,11 @@ export default function GoogleDocsSettings({ icon }: { icon: string }) {
     actions = (
       <>
         <Button variant="ghost" size="sm" disabled={busy} onClick={() => disconnect.mutate()}>
+          <Eraser />
           清除本机连接
         </Button>
-        <Button variant="outline" size="sm" disabled={status.isFetching || busy} onClick={() => void status.refetch()}>
-          <RefreshCw aria-hidden="true" />
+        <Button variant="ghost" size="sm" disabled={status.isFetching || busy} onClick={() => void status.refetch()}>
+          <RefreshCw />
           重试
         </Button>
       </>
@@ -129,8 +129,8 @@ export default function GoogleDocsSettings({ icon }: { icon: string }) {
     accountTitle = connection.name
     description = connection.email
     actions = (
-      <Button variant="outline" size="sm" disabled={busy} onClick={() => disconnect.mutate()}>
-        <LogOut aria-hidden="true" />
+      <Button variant="ghost" size="sm" disabled={busy} onClick={() => disconnect.mutate()}>
+        <LogOut />
         断开连接
       </Button>
     )
@@ -139,7 +139,8 @@ export default function GoogleDocsSettings({ icon }: { icon: string }) {
     accountState = 'waiting'
     description = '请在浏览器中登录 Google 并确认授权。'
     actions = (
-      <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+      <Button variant="ghost" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+        <X />
         {cancel.isPending ? '正在取消…' : '取消授权'}
       </Button>
     )
@@ -164,12 +165,13 @@ export default function GoogleDocsSettings({ icon }: { icon: string }) {
             ? closeConfig()
             : setConfigOpen(true)}
         >
+          <Settings />
           {configOpen ? '取消配置' : '配置 Google OAuth'}
         </Button>
         {configured && !configOpen
           ? (
               <Button size="sm" disabled={settingsChanged || busy} onClick={() => connect.mutate()}>
-                <ExternalLink aria-hidden="true" />
+                <ExternalLink />
                 连接 Google
               </Button>
             )
@@ -206,14 +208,18 @@ export default function GoogleDocsSettings({ icon }: { icon: string }) {
                       setClientSecretDraft(undefined)
                   }}
                   placeholder="粘贴 Google Cloud 中的桌面应用 Client ID"
-                  className={FIELD_CLS}
                 />
               </div>
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-sm text-text" htmlFor="google-docs-client-secret">Google OAuth Client Secret</label>
                   {hasClientSecret && clientSecretDraft !== ''
-                    ? <Button type="button" variant="ghost" size="xs" disabled={busy} onClick={() => setClientSecretDraft('')}>清除密钥</Button>
+                    ? (
+                        <Button type="button" variant="ghost" size="xs" disabled={busy} onClick={() => setClientSecretDraft('')}>
+                          <KeyRound />
+                          清除密钥
+                        </Button>
+                      )
                     : null}
                 </div>
                 <Input
@@ -229,13 +235,13 @@ export default function GoogleDocsSettings({ icon }: { icon: string }) {
                     : hasClientSecret
                       ? '已保存，输入新密钥可替换'
                       : '粘贴同一个桌面应用的 Client Secret'}
-                  className={FIELD_CLS}
                 />
                 <p className="text-xs text-muted">密钥加密保存在本机。</p>
               </div>
               <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={closeConfig}>取消</Button>
                 <Button type="submit" size="sm" disabled={busy || !settingsChanged}>
+                  <Save />
                   {saveClient.isPending ? '保存中…' : '保存配置'}
                 </Button>
               </div>

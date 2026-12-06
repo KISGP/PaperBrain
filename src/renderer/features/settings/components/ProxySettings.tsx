@@ -4,11 +4,11 @@ import { Activity, Loader } from 'lucide-react'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
-import IconButton from '@/components/ui/IconButton'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import SectionCard from '@/components/ui/SectionCard'
 // 设置页「代理」分区：整个应用的网络请求使用的代理（HTTP/HTTPS/SOCKS5）；留空跟随系统代理。
 import { saveSetting } from '@/lib/settings'
-import { FIELD_CLS } from '@/styles/formField'
 import { GroupCaption, SettingRow } from '../ui'
 
 /**
@@ -63,8 +63,8 @@ export default function ProxySettings() {
           label="代理地址"
           control={(
             <>
-              <input
-                className={`${FIELD_CLS} min-w-0 flex-1`}
+              <Input
+                className="min-w-0 flex-1"
                 value={proxy}
                 placeholder="http://127.0.0.1:7890 或 socks5://127.0.0.1:1080"
                 onChange={e => setProxyDraft({ settingsValue: settingsProxy, value: e.target.value })}
@@ -74,15 +74,19 @@ export default function ProxySettings() {
                     void save(v)
                 }}
               />
-              <IconButton
-                label="测试代理连通性"
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="测试代理连通性"
+                title="测试代理连通性"
                 onClick={() => void test()}
                 disabled={!proxy.trim() || testing}
               >
                 {testing
-                  ? <Loader className="h-4 w-4 animate-spin" />
-                  : <Activity className="h-4 w-4" />}
-              </IconButton>
+                  ? <Loader className="animate-spin" />
+                  : <Activity />}
+              </Button>
             </>
           )}
         />

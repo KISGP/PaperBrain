@@ -1,5 +1,6 @@
 import type React from 'react'
 // 检索结果条目摘要：两行截断 + 展开收起（动画经 max-height 直写，收起不走动画防跳位）。
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import MathText from '@/components/ui/MathText'
@@ -57,11 +58,15 @@ export default function SearchAbstract({ text }: { text: string }) {
       {overflows
         ? (
             <Button
-              variant="link"
+              variant="ghost"
               type="button"
-              className="absolute bottom-0 right-0 m-0 h-[1.6em] cursor-pointer border-0 bg-panel px-[0.125rem] pl-[0.625rem] font-pb text-sm leading-[1.6em] text-accent hover:underline group-hover:bg-hover group-active:bg-active"
+              size="xs"
+              className="absolute bottom-0 right-0 m-0 h-[1.6em] gap-0.5 rounded-none bg-panel pl-[0.625rem] pr-[0.125rem] font-pb text-sm leading-[1.6em] group-hover:bg-hover group-active:bg-active"
               onClick={toggle}
             >
+              {exp
+                ? <ChevronUp />
+                : <ChevronDown />}
               {exp ? '收起' : '展开'}
             </Button>
           )

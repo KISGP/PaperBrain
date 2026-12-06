@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 // 设置页「关于」卡：当前版本、检查更新与静默安装。
 // 状态以 updater-state 事件推送为准（主进程状态机），快照查询仅做挂载初值。
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Power, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import SectionCard from '@/components/ui/SectionCard'
@@ -97,16 +98,18 @@ export default function AboutCard() {
                   disabled={installing}
                   onClick={() => void install()}
                 >
+                  <Power />
                   重启并安装
                 </Button>
               )
             : (
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   type="button"
                   disabled={busy}
                   onClick={() => void check()}
                 >
+                  <RefreshCw />
                   检查更新
                 </Button>
               )}

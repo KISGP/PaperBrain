@@ -1,5 +1,6 @@
 import type { FigureItem } from '@shared/types'
 import { useQuery } from '@tanstack/react-query'
+import { ImageDown } from 'lucide-react'
 // 图表区：figures 查询 + 两级分组（类型→来源 PDF）+ 提取任务进度 + Zmage 图集预览。
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import toast from 'react-hot-toast'
@@ -129,10 +130,11 @@ export default function FiguresSection({
       onToggle={onToggle}
       action={(
         <Button
-          variant="link"
+          variant="ghost"
           type="button"
+          size="xs"
           disabled={extracting || !mainIsPdf}
-          className="cursor-pointer rounded border-0 bg-transparent px-1 text-xs text-accent hover:underline disabled:cursor-default disabled:text-muted disabled:no-underline"
+          className="h-5 px-1"
           onClick={() => {
             if (!paperId || !mainIsPdf)
               return
@@ -144,6 +146,7 @@ export default function FiguresSection({
             })
           }}
         >
+          <ImageDown />
           {extracting
             ? `提取中 ${figureJob.page}/${figureJob.totalPages} 页`
             : figures.length > 0

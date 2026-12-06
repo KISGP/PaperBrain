@@ -447,7 +447,7 @@ export default function Rail() {
                             <Button
                               variant="ghost"
                               type="button"
-                              className={`${rowCls(view === id)} h-7 gap-1.5 pr-2 pl-9`}
+                              className={cn(rowCls(view === id), 'h-7 gap-1.5 pr-2 pl-9')}
                               aria-current={view === id
                                 ? 'page'
                                 : undefined}

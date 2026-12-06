@@ -3,7 +3,7 @@ import type { CloudDocsAccountState } from '../CloudDocsAccountCard'
 import { isCancelledError, unwrapAuthorization } from '@shared/cancelledError'
 import { FEISHU_REDIRECT_URI } from '@shared/cloudDocs/feishu'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, ExternalLink, LoaderCircle, LogOut, RefreshCw } from 'lucide-react'
+import { Check, Copy, Eraser, ExternalLink, LoaderCircle, LogOut, PlugZap, RefreshCw, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { renderSVG } from 'uqr'
@@ -221,9 +221,10 @@ export default function FeishuSettings({ icon }: { icon: string }) {
     actions = (
       <>
         <Button variant="ghost" size="sm" disabled={status.isFetching || disconnect.isPending} onClick={() => openResetDialog('connection')}>
+          <RotateCcw />
           重置飞书连接
         </Button>
-        <Button variant="outline" size="sm" disabled={status.isFetching || disconnect.isPending} onClick={() => void status.refetch()}>
+        <Button variant="ghost" size="sm" disabled={status.isFetching || disconnect.isPending} onClick={() => void status.refetch()}>
           <RefreshCw aria-hidden="true" />
           重试
         </Button>
@@ -235,7 +236,7 @@ export default function FeishuSettings({ icon }: { icon: string }) {
     accountTitle = status.data.name
     description = '飞书账号'
     actions = (
-      <Button variant="outline" size="sm" disabled={disconnect.isPending} onClick={() => disconnect.mutate(false)}>
+      <Button variant="ghost" size="sm" disabled={disconnect.isPending} onClick={() => disconnect.mutate(false)}>
         <LogOut aria-hidden="true" />
         断开连接
       </Button>
@@ -246,7 +247,8 @@ export default function FeishuSettings({ icon }: { icon: string }) {
     if (!registering) {
       description = '请在浏览器中登录飞书并确认授权。'
       actions = (
-        <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+        <Button variant="ghost" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+          <X />
           {cancel.isPending ? '正在取消…' : '取消授权'}
         </Button>
       )
@@ -259,6 +261,7 @@ export default function FeishuSettings({ icon }: { icon: string }) {
         {showReset
           ? (
               <Button variant="ghost" size="sm" disabled={disconnect.isPending} onClick={() => openResetDialog('application')}>
+                <Eraser />
                 清除应用绑定
               </Button>
             )
@@ -273,6 +276,7 @@ export default function FeishuSettings({ icon }: { icon: string }) {
             connect.mutate('register')
           }}
         >
+          <PlugZap />
           {connectLabel}
         </Button>
       </>
@@ -342,16 +346,17 @@ export default function FeishuSettings({ icon }: { icon: string }) {
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-hairline py-2.25">
                   <Button
-                    variant="link"
+                    variant="ghost"
                     size="sm"
                     className="h-auto whitespace-normal px-0 py-1 text-left"
                     disabled={!registrationUrl || openRegistration.isPending}
                     onClick={() => openRegistration.mutate()}
                   >
                     在浏览器打开
-                    <ExternalLink aria-hidden="true" />
+                    <ExternalLink aria-hidden="true" className="ml-0.5 size-3.5" />
                   </Button>
-                  <Button variant="outline" size="sm" className="ml-auto" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+                  <Button variant="ghost" size="sm" className="ml-auto" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+                    <X />
                     {cancel.isPending ? '正在取消…' : '取消连接'}
                   </Button>
                 </div>
@@ -371,7 +376,7 @@ export default function FeishuSettings({ icon }: { icon: string }) {
                   </div>
                 </div>
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
                   disabled={disconnect.isPending}
                   onClick={() => {
@@ -380,6 +385,7 @@ export default function FeishuSettings({ icon }: { icon: string }) {
                     connect.mutate('browser')
                   }}
                 >
+                  <ExternalLink />
                   改用浏览器授权
                 </Button>
               </div>

@@ -71,8 +71,8 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
                 key={kind}
                 type="button"
                 className={cn(
-                  'flex h-pane-label w-full cursor-pointer justify-baseline items-center gap-2 rounded border-0 bg-transparent px-2.5 text-left hover:bg-hover ',
-                  cur ? 'text-text' : 'text-muted',
+                  'h-pane-label w-full justify-baseline gap-2 px-2.5 text-left',
+                  cur && 'text-text',
                 )}
                 onClick={() => {
                   if (!cur)
@@ -80,10 +80,10 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
                   setPageMenu(null)
                 }}
               >
-                <Icon size={13} className="flex-none" />
+                <Icon className="flex-none" />
                 {label}
                 {cur && (
-                  <Check size={13} className="ml-auto flex-none text-accent" />
+                  <Check className="ml-auto flex-none text-accent" />
                 )}
               </Button>
             )
@@ -92,13 +92,13 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
         <Button
           variant="ghost"
           type="button"
-          className="flex h-pane-label justify-baseline w-full cursor-pointer items-center gap-2 rounded border-0 bg-transparent px-2.5 text-left text-danger-text hover:bg-hover"
+          className="h-pane-label w-full justify-baseline gap-2 px-2.5 text-left text-danger-text"
           onClick={() => {
             onDelete(pageMenu.a.id)
             setPageMenu(null)
           }}
         >
-          <Trash2 size={13} className="flex-none" />
+          <Trash2 className="flex-none" />
           删除标注
         </Button>
       </div>

@@ -141,14 +141,14 @@ function DownloadStatus({
                     disabled={task.status === 'cancelling'}
                     variant="ghost"
                     size="icon-xs"
-                    className="size-5 p-0 [&_svg]:size-3"
+                    className="size-5"
                     onClick={(event) => {
                       event.stopPropagation()
                       onCancelAttachmentCopy(batchId)
                     }}
                     onKeyDown={event => event.stopPropagation()}
                   >
-                    <X size={12} />
+                    <X />
                   </Button>
                 )
               : null}

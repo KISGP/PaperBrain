@@ -2,14 +2,14 @@ import type { AnnColor } from '@shared/lib/annColors'
 import type { Annotation, AnnotationKind } from '@shared/types'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
-import { Pencil } from 'lucide-react'
+import { CheckSquare, Merge, Pencil, Square, Trash2 } from 'lucide-react'
 // 阅读器侧栏「标注」tab：批注列表。
 // 交互原则：实体按钮优先——多选用条目前置复选框、合并/删除用按钮条，不做 Ctrl/⌘+点等键鼠组合；点击条目本体 = 跳页定位高亮。
 // 改色：右键条目弹 radix 颜色菜单（内置四色+用户色），另有「改为高亮/下划线」与下划线样式（直线/波浪）子菜单；下划线条目摘录带同色下划线装饰。
 import React, { useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Textarea } from '@/components/ui/Textarea'
 import { cn } from '@/lib/cn'
-import { INLINE_INPUT_CLS } from '@/styles/formField'
 
 function firstPageOf(a: Annotation): number {
   return a.segments && a.segments.length
@@ -25,9 +25,8 @@ function excerptOf(a: Annotation): string {
   return (t || '').replace(/\s+/g, ' ').trim()
 }
 
-const ACT_BTN
-  // whitespace-nowrap + flex-none：CJK 文本最小内容宽度为单字，缺省可被 flex 压到逐字竖排
-  = 'cursor-pointer flex-none whitespace-nowrap rounded border-0 bg-transparent px-1.5 py-0.5 text-xs hover:bg-hover disabled:cursor-default disabled:opacity-40'
+// 操作条钮只覆盖内边距：防 CJK 文本被 flex 压成逐字竖排所需的 nowrap 与不收缩由 Button 基类提供
+const ACT_BTN = 'px-1.5'
 
 function AnnotationList({
   annotations,
@@ -95,19 +94,23 @@ function AnnotationList({
         <Button
           variant="ghost"
           type="button"
-          className={cn(ACT_BTN, ' text-muted')}
+          size="xs"
+          className={ACT_BTN}
           disabled={annotations.length === 0}
           onClick={() => setSelected(new Set(annotations.map(a => a.id)))}
         >
+          <CheckSquare />
           全选
         </Button>
         <Button
           variant="ghost"
           type="button"
-          className={cn(ACT_BTN, ' text-muted')}
+          size="xs"
+          className={ACT_BTN}
           disabled={selected.size === 0}
           onClick={() => setSelected(new Set())}
         >
+          <Square />
           清除
         </Button>
         <div className="flex-1" />
@@ -115,11 +118,13 @@ function AnnotationList({
           <Button
             variant="ghost"
             type="button"
-            className={cn(ACT_BTN, ' text-accent hover:text-accent')}
+            size="xs"
+            className={ACT_BTN}
             disabled={selected.size < 2}
             title="合并所选批注"
             onClick={() => onMerge([...selected])}
           >
+            <Merge />
             合并
             {selected.size >= 2
               ? ` ${selected.size}`
@@ -132,13 +137,12 @@ function AnnotationList({
                 <Button
                   variant="destructive"
                   type="button"
+                  size="xs"
                   autoFocus
-                  className={cn(
-                    ACT_BTN,
-                    ' bg-danger-soft text-danger-text hover:bg-[#fbe4e4]',
-                  )}
+                  className={ACT_BTN}
                   onClick={doDelete}
                 >
+                  <Trash2 />
                   删除
                   {' '}
                   {selected.size}
@@ -148,7 +152,8 @@ function AnnotationList({
                 <Button
                   variant="ghost"
                   type="button"
-                  className={cn(ACT_BTN, ' text-muted')}
+                  size="xs"
+                  className={ACT_BTN}
                   onClick={() => setConfirmDel(false)}
                 >
                   取消
@@ -159,11 +164,13 @@ function AnnotationList({
               <Button
                 variant="ghost"
                 type="button"
-                className={cn(ACT_BTN, ' text-danger-text hover:text-danger-text')}
+                size="xs"
+                className={cn(ACT_BTN, 'text-danger-text hover:bg-danger/15 hover:text-danger')}
                 disabled={selected.size === 0}
                 title="删除所选批注"
                 onClick={() => setConfirmDel(true)}
               >
+                <Trash2 />
                 删除
                 {selected.size > 0
                   ? ` ${selected.size}`
@@ -190,10 +197,10 @@ function AnnotationList({
                   <ContextMenu.Root key={a.id}>
                     <ContextMenu.Trigger asChild>
                       <div
-                        className={
-                          `group relative mb-0.5 flex items-start gap-1.5 rounded p-1 ${
-                            checked ? 'bg-active' : 'hover:bg-hover'}`
-                        }
+                        className={cn(
+                          'group relative mb-0.5 flex items-start gap-1.5 rounded p-1',
+                          checked ? 'bg-active' : 'hover:bg-hover',
+                        )}
                       >
                         {/* 复选框 = 唯一的选择入口（实体按钮） */}
                         <Button
@@ -202,12 +209,12 @@ function AnnotationList({
                           role="checkbox"
                           aria-checked={checked}
                           aria-label={`选中第 ${firstPageOf(a)} 页的批注`}
-                          className={
-                            `mt-0.5 flex h-3.5 w-3.5 flex-none cursor-pointer items-center justify-center rounded border p-0 transition-colors ${
-                              checked
-                                ? 'border-accent bg-accent text-white'
-                                : 'border-panel-border bg-panel hover:border-accent'}`
-                          }
+                          className={cn(
+                            'mt-0.5 h-3.5 w-3.5 flex-none rounded border p-0 transition-colors',
+                            checked
+                              ? 'border-accent bg-accent text-white'
+                              : 'border-panel-border bg-panel hover:border-accent',
+                          )}
                           onClick={() => toggle(a.id)}
                         >
                           {checked && (
@@ -275,12 +282,13 @@ function AnnotationList({
                             </div>
                             {editingId === a.id
                               ? (
-                                  <textarea
+                                  <Textarea
                                     autoFocus
+                                    size="inline"
+                                    className="min-h-0 py-0.5"
                                     defaultValue={a.comment || ''}
                                     placeholder="添加笔记…"
                                     rows={1}
-                                    className={INLINE_INPUT_CLS}
                                     ref={(el) => {
                                       if (el) {
                                         el.style.height = 'auto'
@@ -350,12 +358,12 @@ function AnnotationList({
                                     }}
                                   >
                                     <span
-                                      className={
-                                        `h-4 w-4 rounded-full ${
-                                          a.color === c.c
-                                            ? 'ring-[1.5px] ring-text'
-                                            : 'ring-1 ring-black/10'}`
-                                      }
+                                      className={cn(
+                                        'h-4 w-4 rounded-full',
+                                        a.color === c.c
+                                          ? 'ring-[1.5px] ring-text'
+                                          : 'ring-1 ring-black/10',
+                                      )}
                                       style={{ background: c.c }}
                                     />
                                   </ContextMenu.Item>

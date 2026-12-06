@@ -1,9 +1,10 @@
 import type { FeishuFile } from '@shared/cloudDocs/feishu'
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { ChevronRight, Folder } from 'lucide-react'
+import { ChevronRight, Folder, FolderCheck, Home } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import ModalShell from '@/components/ui/ModalShell'
+import { DialogFooter } from '@/components/widget/DialogFooter'
 import { OVERLAY_Z } from '@/styles/overlayZ'
 import InfiniteListStates from '../InfiniteListStates'
 import { cloudDocsQueryKeys } from '../queryKeys'
@@ -36,11 +37,14 @@ export default function FeishuFolderPicker({
     <ModalShell z={OVERLAY_Z.confirm} onDismiss={onClose} dismissOnBackdrop escClose panelClassName="flex max-h-[min(75vh,42rem)] w-[34rem] flex-col p-5">
       <h2 className="mb-3 text-lg font-semibold text-text">选择目标文件夹</h2>
       <nav className="mb-3 flex flex-wrap items-center gap-1 text-sm" aria-label="目标文件夹路径">
-        <Button variant="ghost" onClick={() => setPath([])}>我的空间</Button>
+        <Button variant="ghost" size="sm" onClick={() => setPath([])}>
+          <Home />
+          我的空间
+        </Button>
         {path.map((item, index) => (
           <span key={item.token} className="flex items-center gap-1 text-muted">
             /
-            <Button variant="ghost" onClick={() => setPath(path.slice(0, index + 1))}>{item.name}</Button>
+            <Button variant="ghost" size="sm" onClick={() => setPath(path.slice(0, index + 1))}>{item.name}</Button>
           </span>
         ))}
       </nav>
@@ -67,10 +71,16 @@ export default function FeishuFolderPicker({
           ))}
         </InfiniteListStates>
       </div>
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="outline" onClick={onClose}>取消</Button>
-        <Button disabled={list.isPending || (list.isError && !list.isFetchNextPageError)} onClick={() => onSelect(folder)}>选择当前文件夹</Button>
-      </div>
+      <DialogFooter
+        className="mt-4"
+        cancel={{ label: '取消', onClick: onClose }}
+        confirm={{
+          label: '选择当前文件夹',
+          icon: <FolderCheck />,
+          disabled: list.isPending || (list.isError && !list.isFetchNextPageError),
+          onClick: () => onSelect(folder),
+        }}
+      />
     </ModalShell>
   )
 }

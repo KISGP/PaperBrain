@@ -66,20 +66,11 @@ export default function AbstractSection({
       disabled={translating}
       onClick={onTranslate}
       size="icon-sm"
-      className={cn(
-        'disabled:opacity-60 absolute right-2 top-2',
-        showTranslated
-          ? 'text-accent hover:bg-hover'
-          : 'text-muted hover:bg-hover hover:text-text',
-      )}
+      className={cn('absolute right-2 top-2', showTranslated && 'text-accent')}
     >
       {translating
-        ? (
-            <RefreshCw size={13} className="animate-spin" />
-          )
-        : (
-            <Languages size={13} />
-          )}
+        ? <RefreshCw className="animate-spin" />
+        : <Languages />}
     </Button>
   )
 

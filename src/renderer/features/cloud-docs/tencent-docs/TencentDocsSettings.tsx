@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { CloudDocsAccountState } from '../CloudDocsAccountCard'
 import { isCancelledError, unwrapAuthorization } from '@shared/cancelledError'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, LogOut, RefreshCw } from 'lucide-react'
+import { Check, ExternalLink, LogOut, RefreshCw, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 
 import CloudDocsAccountCard from '../CloudDocsAccountCard'
@@ -47,7 +47,7 @@ export default function TencentDocsSettings({ icon }: { icon: string }) {
     accountState = 'error'
     description = <span role="alert">{status.error.message}</span>
     actions = (
-      <Button variant="outline" size="sm" disabled={status.isFetching} onClick={() => void status.refetch()}>
+      <Button variant="ghost" size="sm" disabled={status.isFetching} onClick={() => void status.refetch()}>
         <RefreshCw aria-hidden="true" />
         重试
       </Button>
@@ -57,7 +57,7 @@ export default function TencentDocsSettings({ icon }: { icon: string }) {
     accountState = 'connected'
     description = '可浏览文档、创建智能文档、追加正文和上传 Markdown 附件。'
     actions = (
-      <Button variant="outline" size="sm" disabled={mcpAction.isPending} onClick={() => mcpAction.mutate('disconnect')}>
+      <Button variant="ghost" size="sm" disabled={mcpAction.isPending} onClick={() => mcpAction.mutate('disconnect')}>
         <LogOut aria-hidden="true" />
         断开连接
       </Button>
@@ -68,12 +68,18 @@ export default function TencentDocsSettings({ icon }: { icon: string }) {
     description = '在浏览器中完成授权后，点击「我已授权」。'
     actions = (
       <>
-        <Button variant="ghost" size="sm" disabled={mcpAction.isPending} onClick={() => mcpAction.mutate('disconnect')}>取消授权</Button>
-        <Button variant="outline" size="sm" disabled={mcpAction.isPending} onClick={() => mcpAction.mutate('authorize')}>
+        <Button variant="ghost" size="sm" disabled={mcpAction.isPending} onClick={() => mcpAction.mutate('disconnect')}>
+          <X />
+          取消授权
+        </Button>
+        <Button variant="ghost" size="sm" disabled={mcpAction.isPending} onClick={() => mcpAction.mutate('authorize')}>
           <ExternalLink aria-hidden="true" />
           重新打开授权
         </Button>
-        <Button size="sm" disabled={mcpAction.isPending} onClick={() => mcpAction.mutate('finish')}>我已授权</Button>
+        <Button size="sm" disabled={mcpAction.isPending} onClick={() => mcpAction.mutate('finish')}>
+          <Check />
+          我已授权
+        </Button>
       </>
     )
   }

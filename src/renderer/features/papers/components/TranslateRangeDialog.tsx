@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
-import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import ModalShell from '@/components/ui/ModalShell'
+import { DialogFooter } from '@/components/widget/DialogFooter'
 import { OVERLAY_Z } from '@/styles/overlayZ'
 
 /**
@@ -61,12 +61,11 @@ export default function TranslateRangeDialog({
           <li>分隔符两侧可留空格；顺序不限，重复、重叠或相邻范围自动合并。</li>
           <li>留空翻译全部；超出 PDF 页数会报错，未选页保留原样。</li>
         </ul>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onCancel}>
-            取消
-          </Button>
-          <Button type="submit">开始翻译</Button>
-        </div>
+        <DialogFooter
+          className="mt-4"
+          cancel={{ label: '取消', onClick: onCancel }}
+          confirm={{ label: '开始翻译', submit: true }}
+        />
       </form>
     </ModalShell>
   )

@@ -4,12 +4,16 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 // 触发器与输入框同款（h-8 边框、整宽），浮层宽度跟随触发器，选中项右侧打勾；
 // 选项可带前导标记，触发器可整体换成消费方自己的钮（aria 与开合由 Radix 组合接管）。
 import { Check, ChevronDown } from 'lucide-react'
+import { inputVariants } from '@/components/ui/Input'
 import { cn } from '@/lib/cn'
 
 const ITEM
   = 'relative flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-sm text-text outline-none data-[highlighted]:bg-hover'
 const TRIGGER
-  = 'flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-chipborder bg-panel px-2.5 text-base text-text transition-colors hover:border-accent-line disabled:cursor-not-allowed disabled:opacity-60'
+  = cn(
+    inputVariants({ size: 'field' }),
+    'flex cursor-pointer items-center justify-between gap-2',
+  )
 
 export interface SelectOption {
   value: string

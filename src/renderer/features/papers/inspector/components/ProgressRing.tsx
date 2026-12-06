@@ -1,10 +1,11 @@
 import type { Paper, PaperPatch } from '@shared/types'
+import { RotateCcw } from 'lucide-react'
 // 阅读进度：圆环徽标 + 百分比；点击弹迷你滑杆气泡即时设置（松手回写 progress 0..1）。
 // 手动优先：拖过即标记 manual（手动值为下限，自动估算高于时抬升），气泡内提供「恢复自动估算」。
-import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
+import Slider from '@/components/ui/Slider'
 
 export default function ProgressRing({
   paper,
@@ -42,8 +43,7 @@ export default function ProgressRing({
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
 
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const v = Number(e.target.value)
+  const onChange = (v: number) => {
     setValueState({ paperId: paper.id, progress: paper.progress, value: v })
     if (timerRef.current)
       window.clearTimeout(timerRef.current)
@@ -70,10 +70,11 @@ export default function ProgressRing({
       <Button
         variant="ghost"
         type="button"
+        size="xs"
         title={`阅读进度 ${val}%`}
         aria-label={`阅读进度 ${val}%`}
         onClick={() => setOpen(o => !o)}
-        className="flex h-5 cursor-pointer items-center gap-1 rounded border-0 bg-transparent px-1 py-0.5 text-xs text-muted hover:bg-hover hover:text-text"
+        className="h-5 px-1 [&_svg]:size-4"
       >
         <svg width="16" height="16" viewBox="0 0 18 18" className="flex-none -rotate-90">
           <circle cx="9" cy="9" r={R} fill="none" stroke="var(--color-hairline)" strokeWidth="2.5" />
@@ -104,23 +105,22 @@ export default function ProgressRing({
                   %
                 </span>
               </div>
-              <input
-                type="range"
+              <Slider
+                value={val}
                 min={0}
                 max={100}
                 step={1}
-                value={val}
-                autoFocus
-                aria-label="阅读进度"
                 onChange={onChange}
-                className="h-1 w-full cursor-pointer accent-accent"
+                label="阅读进度"
               />
               <Button
                 variant="ghost"
                 type="button"
+                size="xs"
                 onClick={() => void resetToAuto()}
-                className="mt-1.5 h-5 w-full cursor-pointer rounded text-xs text-muted hover:bg-hover hover:text-text"
+                className="mt-1.5 h-5 w-full"
               >
+                <RotateCcw />
                 恢复自动估算
               </Button>
             </div>

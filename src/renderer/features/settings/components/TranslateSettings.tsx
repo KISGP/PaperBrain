@@ -20,7 +20,7 @@ import {
   WORD_ENGINE_EXTRA_OPTIONS,
 } from '@shared/lib/translateEngines'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, PlugZap, Trash2 } from 'lucide-react'
 // 排版沿用设置页原语：GroupCaption 分组 + SectionCard 列表 + SettingRow 行；引擎控件统一为下拉框。
 // 引擎下拉 = 「模型」页接入的档案（具名 OpenAI 兼容端点）+ 内置免费引擎 + 凭证齐备的商业引擎；
 // 单词翻译另含词典（dictionaryapi）、相关词（datamuse）、有道词典（jsonapi），三者仅处理单个英文单词。
@@ -37,7 +37,6 @@ import { cn } from '@/lib/cn'
 // 设置页「翻译」分区：PDF / 单词 / 句子三类场景引擎选择 + 商业引擎（BYOK）凭证卡 + 数据清理。
 import { logger } from '@/lib/logger'
 import { saveSetting } from '@/lib/settings'
-import { FIELD_CLS } from '@/styles/formField'
 import { DetailField, GroupCaption, SettingRow } from '../ui'
 
 const CONCURRENCY_OPTIONS = TRANSLATE_CONCURRENCY_GEARS.map(n => ({
@@ -175,10 +174,12 @@ function CommercialCards() {
                   <Button
                     variant="ghost"
                     type="button"
+                    size="sm"
+                    className="px-1"
                     disabled={testing === engine}
                     onClick={() => void test(engine)}
-                    className="h-7 flex-none cursor-pointer rounded-md border-0 bg-transparent px-1 text-sm text-muted hover:bg-hover hover:text-text disabled:text-faint"
                   >
+                    <PlugZap />
                     {testing === engine
                       ? '测试中…'
                       : '测试连接'}
@@ -195,7 +196,6 @@ function CommercialCards() {
                       className="flex-none"
                     >
                       <ChevronDown
-                        size={15}
                         className={cn('transition-transform duration-150', open && 'rotate-180')}
                       />
                     </Button>
@@ -417,7 +417,7 @@ export default function TranslateSettings() {
           control={(
             <NumberInput
               className="w-[7.5rem]"
-              fieldClassName={cn(FIELD_CLS, 'text-right')}
+              fieldClassName="text-right"
               min={0}
               placeholder="30"
               value={cacheTtl}
@@ -439,11 +439,8 @@ export default function TranslateSettings() {
               variant="ghost"
               type="button"
               onClick={() => void clearCache()}
-              className={cn(
-                FIELD_CLS,
-                ' h-8 w-auto cursor-pointer px-3 text-danger-text hover:bg-hover',
-              )}
             >
+              <Trash2 />
               清空缓存
             </Button>
           )}
@@ -456,11 +453,8 @@ export default function TranslateSettings() {
               variant="ghost"
               type="button"
               onClick={() => void clearGlossary()}
-              className={cn(
-                FIELD_CLS,
-                ' h-8 w-auto cursor-pointer px-3 text-danger-text hover:bg-hover',
-              )}
             >
+              <Trash2 />
               清空术语表
             </Button>
           )}

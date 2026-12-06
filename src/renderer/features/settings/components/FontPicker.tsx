@@ -5,6 +5,8 @@ import { Check, ChevronDown, Trash2 } from 'lucide-react'
 // 自定义项 hover 出 ×，两步内联删除确认；分组：跟随系统 / 预置 / 自定义。
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { inputVariants } from '@/components/ui/Input'
+import { cn } from '@/lib/cn'
 import { registerCustomFont } from '@/lib/fonts'
 import { MENU_SEPARATOR_CLS } from '@/styles/menu'
 
@@ -20,8 +22,6 @@ export interface FontOption {
 
 const ITEM
   = 'relative flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-sm text-text outline-none data-[highlighted]:bg-hover'
-const TRIGGER
-  = 'flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-chipborder bg-panel px-2.5 text-base text-text transition-colors hover:border-accent-line'
 
 function FontPicker({
   value,
@@ -49,7 +49,14 @@ function FontPicker({
       }}
     >
       <DropdownMenu.Trigger asChild>
-        <Button variant="ghost" type="button" className={TRIGGER}>
+        <Button
+          variant="ghost"
+          type="button"
+          className={cn(
+            inputVariants({ size: 'field' }),
+            'flex cursor-pointer items-center justify-between gap-2 font-normal hover:bg-panel',
+          )}
+        >
           <span
             className="min-w-0 flex-1 truncate text-left"
             style={
@@ -60,7 +67,7 @@ function FontPicker({
           >
             {current}
           </span>
-          <ChevronDown size={13} className="flex-none text-muted" />
+          <ChevronDown className="flex-none text-muted" />
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -122,7 +129,7 @@ function FontPicker({
                       aria-label={`删除字体 ${o.family}`}
                       variant="ghost"
                       size="icon-xs"
-                      className="size-5 p-0 [&_svg]:size-3 flex-none text-faint hover:bg-danger-soft hover:text-danger-text"
+                      className="size-5 flex-none text-faint hover:bg-danger-soft hover:text-danger-text"
                       onClick={(e) => {
                         e.stopPropagation()
                         setDeletingId(deletingId === o.id
@@ -130,7 +137,7 @@ function FontPicker({
                           : o.id)
                       }}
                     >
-                      <Trash2 size={12} />
+                      <Trash2 />
                     </Button>
                   )}
                 </DropdownMenu.Item>
@@ -141,19 +148,22 @@ function FontPicker({
                         <Button
                           variant="destructive"
                           type="button"
-                          className="cursor-pointer rounded border-0 bg-transparent px-1 py-0.5 text-xs text-danger-text hover:bg-danger-soft"
+                          size="xs"
+                          className="px-1"
                           onClick={(e) => {
                             e.stopPropagation()
                             onDelete(o.id)
                             setDeletingId(null)
                           }}
                         >
+                          <Trash2 />
                           删除
                         </Button>
                         <Button
                           variant="ghost"
                           type="button"
-                          className="cursor-pointer rounded border-0 bg-transparent px-1 py-0.5 text-xs text-muted hover:bg-hover"
+                          size="xs"
+                          className="px-1"
                           onClick={(e) => {
                             e.stopPropagation()
                             setDeletingId(null)

@@ -5,6 +5,7 @@ import {
   Loader,
   Plus,
   Rss as RssIcon,
+  Save,
   Trash2,
 } from 'lucide-react'
 // 设置页「订阅源」面板：自定义 feed 添加、源清单（启停 / 展开编辑名称与地址 / 删除）。
@@ -12,9 +13,11 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useApp } from '@/app/hooks/useApp'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import SectionCard from '@/components/ui/SectionCard'
 import Select from '@/components/ui/Select'
 import Switch from '@/components/ui/Switch'
+import { Textarea } from '@/components/ui/Textarea'
 import {
   intervalHoursOf,
   REFRESH_TIERS,
@@ -23,7 +26,6 @@ import {
 import { useIpcEvents } from '@/hooks/useIpcEvents'
 import { cn } from '@/lib/cn'
 import { saveSetting } from '@/lib/settings'
-import { FIELD_CLS } from '@/styles/formField'
 import { GroupCaption } from '../ui'
 
 export default function RssSources() {
@@ -260,8 +262,8 @@ export default function RssSources() {
       <SectionCard>
         {/* 自定义 feed 添加 */}
         <div className="flex flex-wrap items-center gap-2 py-3">
-          <input
-            className={cn(FIELD_CLS, ' min-w-[16rem] flex-1')}
+          <Input
+            className="min-w-[16rem] flex-1"
             placeholder="RSS/Atom feed 地址（https://…）"
             value={url}
             onChange={e => setUrl(e.target.value)}
@@ -271,34 +273,28 @@ export default function RssSources() {
             }}
             aria-label="feed 地址"
           />
-          <input
-            className={cn(FIELD_CLS, 'w-[9rem]')}
+          <Input
+            className="w-[9rem]"
             placeholder="名称（必填）"
             value={title}
             onChange={e => setTitle(e.target.value)}
             aria-label="feed 名称"
           />
           <Button
-            variant="ghost"
             type="button"
+            size="icon"
             disabled={adding || !url.trim() || !title.trim()}
             aria-busy={adding}
             aria-label={adding ? '添加中' : '添加订阅源'}
             title="添加订阅源"
             onClick={() => void add(url, title)}
-            className={cn(
-              'flex h-8 w-8 flex-none items-center justify-center rounded-md border-0 bg-accent text-white ',
-              adding
-                ? 'cursor-default'
-                : 'cursor-pointer disabled:cursor-default disabled:opacity-50',
-            )}
           >
             {adding
               ? (
-                  <Loader size={14} className="animate-spin" />
+                  <Loader className="animate-spin" />
                 )
               : (
-                  <Plus size={15} />
+                  <Plus />
                 )}
           </Button>
         </div>
@@ -367,7 +363,6 @@ export default function RssSources() {
                               className="flex-none"
                             >
                               <ChevronDown
-                                size={15}
                                 className={cn(
                                   'transition-transform duration-150',
                                   open && 'rotate-180',
@@ -390,8 +385,7 @@ export default function RssSources() {
                       {open
                         ? (
                             <div className="mt-2 rounded-md bg-panel-soft px-3 pb-2.5 pt-2.5">
-                              <input
-                                className={cn(FIELD_CLS, ' w-full')}
+                              <Input
                                 placeholder="名称"
                                 value={d.title}
                                 onChange={e => setDraft(f, { title: e.target.value })}
@@ -401,8 +395,8 @@ export default function RssSources() {
                                 }}
                                 aria-label="订阅源名称"
                               />
-                              <input
-                                className={cn(FIELD_CLS, ' mt-2 w-full')}
+                              <Input
+                                className="mt-2"
                                 placeholder="RSS/Atom feed 地址（https://…）"
                                 value={d.url}
                                 onChange={e => setDraft(f, { url: e.target.value })}
@@ -419,16 +413,17 @@ export default function RssSources() {
                                         <Button
                                           variant="destructive"
                                           type="button"
+                                          size="sm"
                                           onClick={() => void remove(f)}
-                                          className="flex h-7 cursor-pointer items-center rounded-md border-0 bg-danger px-2.5 text-sm text-white hover:bg-danger-hover"
                                         >
+                                          <Trash2 />
                                           确认删除
                                         </Button>
                                         <Button
                                           variant="ghost"
                                           type="button"
+                                          size="sm"
                                           onClick={() => setConfirmId(null)}
-                                          className="flex h-7 cursor-pointer items-center rounded-md border-0 bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-text"
                                         >
                                           取消
                                         </Button>
@@ -438,10 +433,11 @@ export default function RssSources() {
                                       <Button
                                         variant="destructive"
                                         type="button"
+                                        size="sm"
+                                        className="px-1.5"
                                         onClick={() => setConfirmId(f.id)}
-                                        className="flex h-7 cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1.5 text-sm text-faint hover:bg-danger-soft hover:text-danger-text"
                                       >
-                                        <Trash2 size={13} />
+                                        <Trash2 />
                                         删除
                                       </Button>
                                     )}
@@ -461,17 +457,18 @@ export default function RssSources() {
                                     />
                                   </div>
                                   <Button
-                                    variant="ghost"
                                     type="button"
+                                    size="sm"
                                     disabled={!dirty || saving}
                                     onClick={() => void save(f)}
-                                    className="flex h-7 items-center gap-1 rounded-md border-0 bg-accent px-3 text-sm text-white disabled:cursor-default disabled:opacity-50"
                                   >
                                     {saving
                                       ? (
-                                          <Loader size={13} className="animate-spin" />
+                                          <Loader className="animate-spin" />
                                         )
-                                      : null}
+                                      : (
+                                          <Save />
+                                        )}
                                     {saving ? '保存中…' : '保存'}
                                   </Button>
                                 </div>
@@ -492,8 +489,8 @@ export default function RssSources() {
           <p className="text-sm leading-[1.6] text-muted">
             填写有效正则后自动生效，命中标题或摘要的条目会从列表中隐藏。
           </p>
-          <textarea
-            className="mt-2 min-h-[5.5rem] w-full resize-y rounded-md border border-chipborder bg-panel px-2.5 py-2 font-mono text-sm leading-[1.6] text-text outline-none transition-colors placeholder:text-faint hover:border-accent-line focus:border-accent"
+          <Textarea
+            className="mt-2 min-h-[5.5rem] resize-y font-mono text-sm leading-[1.6]"
             placeholder={'每行一条正则，例如：\\bsponsored\\b'}
             value={regexText ?? filterRegexes.join('\n')}
             onChange={e => setRegexText(e.target.value)}

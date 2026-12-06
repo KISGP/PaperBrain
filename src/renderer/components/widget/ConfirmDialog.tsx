@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 // 确认对话框：danger 确认钮 + 取消钮的窄面板模态；遮罩与 Esc 均不关闭，仅按钮关闭。
 import { useId } from 'react'
-import { Button } from '@/components/ui/Button'
 import Checkbox from '@/components/ui/Checkbox'
 import ModalShell from '@/components/ui/ModalShell'
+import { DialogFooter } from '@/components/widget/DialogFooter'
 import { OVERLAY_Z } from '@/styles/overlayZ'
 
 interface ConfirmDialogProps {
@@ -56,23 +56,16 @@ export default function ConfirmDialog({
             </label>
           )
         : null}
-      <div className="mt-4 flex justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onCancel}
-        >
-          {cancelText ?? '取消'}
-        </Button>
-        <Button
-          type="button"
-          disabled={busy}
-          variant="destructive"
-          onClick={onConfirm}
-        >
-          {confirmText ?? '删除'}
-        </Button>
-      </div>
+      <DialogFooter
+        className="mt-4"
+        cancel={{ label: cancelText ?? '取消', onClick: onCancel }}
+        confirm={{
+          label: confirmText ?? '删除',
+          onClick: onConfirm,
+          disabled: busy,
+          destructive: true,
+        }}
+      />
     </ModalShell>
   )
 }

@@ -5,10 +5,14 @@
 import type React from 'react'
 import type { FormState } from '../lib/form'
 import { useApp } from '@/app/hooks/useApp'
+import { Input, inputVariants } from '@/components/ui/Input'
 import PartialDateInput from '@/components/ui/PartialDateInput'
+import { Textarea } from '@/components/ui/Textarea'
 import VenueCombobox from '@/features/papers/components/VenueCombobox'
 import { cn } from '@/lib/cn'
-import { FIELD_LG_CLS, PROP_FIELD_CLS } from '@/styles/formField'
+
+// row 布局值列的紧凑附加类：属性卡形态上收小上下内边距与字号
+const PROP_COMPACT = 'py-1 text-sm'
 
 /**
  * @description 论文表单字段组属性布局：grid = 标签在上的两列栅格，row = 队列展开行（不含标题）。
@@ -128,9 +132,9 @@ export function PaperFields({
           auto={autoFields.has('title')}
           full
         >
-          <input
+          <Input
             id={`${idPrefix}-title`}
-            className={FIELD_LG_CLS}
+            size="lg"
             value={form.title}
             onChange={set('title')}
             placeholder="论文标题（必填）"
@@ -142,9 +146,9 @@ export function PaperFields({
           auto={autoFields.has('authors')}
           full
         >
-          <input
+          <Input
             id={`${idPrefix}-authors`}
-            className={FIELD_LG_CLS}
+            size="lg"
             value={form.authors}
             onChange={set('authors')}
             placeholder="逗号分隔，如 Ada Lovelace, Alan Turing"
@@ -155,7 +159,6 @@ export function PaperFields({
             idPrefix={idPrefix}
             value={{ year: form.year, month: form.month, day: form.day }}
             onChange={d => onEdit({ year: d.year, month: d.month, day: d.day })}
-            className={cn(FIELD_LG_CLS, 'w-full pr-9 tabular-nums')}
           />
         </GridField>
         <GridField htmlFor={`${idPrefix}-venue`} label="出处 / 期刊">
@@ -165,22 +168,21 @@ export function PaperFields({
             venues={venues}
             onChange={name => onEdit({ venue: name })}
             placeholder="输入筛选已有出处，或输入新名字新建"
-            className={FIELD_LG_CLS}
           />
         </GridField>
         <GridField htmlFor={`${idPrefix}-doi`} label="DOI" auto={autoFields.has('doi')}>
-          <input
+          <Input
             id={`${idPrefix}-doi`}
-            className={FIELD_LG_CLS}
+            size="lg"
             value={form.doi}
             onChange={set('doi')}
             placeholder="10.xxxx/xxxxx"
           />
         </GridField>
         <GridField htmlFor={`${idPrefix}-url`} label="链接">
-          <input
+          <Input
             id={`${idPrefix}-url`}
-            className={FIELD_LG_CLS}
+            size="lg"
             value={form.url}
             onChange={set('url')}
             placeholder="论文主页 / 出版社页面"
@@ -192,9 +194,10 @@ export function PaperFields({
           auto={autoFields.has('abstract')}
           full
         >
-          <textarea
+          <Textarea
             id={`${idPrefix}-abstract`}
-            className={cn(FIELD_LG_CLS, 'h-auto resize-y py-2 leading-relaxed')}
+            size="lg"
+            className="min-h-0 resize-y leading-relaxed"
             value={form.abstract}
             onChange={set('abstract')}
             placeholder="论文摘要"
@@ -202,9 +205,10 @@ export function PaperFields({
           />
         </GridField>
         <GridField htmlFor={`${idPrefix}-comment`} label="注释" full>
-          <textarea
+          <Textarea
             id={`${idPrefix}-comment`}
-            className={cn(FIELD_LG_CLS, 'h-auto resize-y py-2 leading-relaxed')}
+            size="lg"
+            className="min-h-0 resize-y leading-relaxed"
             value={form.comment}
             onChange={set('comment')}
             placeholder="arXiv 注释（页数、录用信息等）或随手记"
@@ -215,7 +219,6 @@ export function PaperFields({
     )
   }
 
-  const fieldCls = cn(PROP_FIELD_CLS, 'py-1 text-sm')
   const row = (
     props: Omit<Parameters<typeof PropRow>[0], 'children'>,
     children: React.ReactNode,
@@ -228,9 +231,10 @@ export function PaperFields({
           label: '作者',
           auto: autoFields.has('authors'),
         },
-        <input
+        <Input
           id={`${idPrefix}-authors`}
-          className={fieldCls}
+          size="prop"
+          className={PROP_COMPACT}
           value={form.authors}
           onChange={set('authors')}
           placeholder="逗号分隔，如 Ada Lovelace, Alan Turing"
@@ -242,7 +246,7 @@ export function PaperFields({
           idPrefix={idPrefix}
           value={{ year: form.year, month: form.month, day: form.day }}
           onChange={d => onEdit({ year: d.year, month: d.month, day: d.day })}
-          className={cn(fieldCls, 'pr-9 tabular-nums')}
+          className={cn(inputVariants({ size: 'prop' }), PROP_COMPACT, 'pr-9 tabular-nums')}
         />,
       )}
       {row(
@@ -253,7 +257,7 @@ export function PaperFields({
           venues={venues}
           onChange={name => onEdit({ venue: name })}
           placeholder="输入筛选已有出处，或输入新名字新建"
-          className={fieldCls}
+          className={cn(inputVariants({ size: 'prop' }), PROP_COMPACT)}
         />,
       )}
       {row(
@@ -262,9 +266,10 @@ export function PaperFields({
           label: 'DOI',
           auto: autoFields.has('doi'),
         },
-        <input
+        <Input
           id={`${idPrefix}-doi`}
-          className={fieldCls}
+          size="prop"
+          className={PROP_COMPACT}
           value={form.doi}
           onChange={set('doi')}
           placeholder="10.xxxx/xxxxx"
@@ -272,9 +277,10 @@ export function PaperFields({
       )}
       {row(
         { htmlFor: `${idPrefix}-url`, label: '链接' },
-        <input
+        <Input
           id={`${idPrefix}-url`}
-          className={fieldCls}
+          size="prop"
+          className={PROP_COMPACT}
           value={form.url}
           onChange={set('url')}
           placeholder="论文主页 / 出版社页面"
@@ -287,9 +293,10 @@ export function PaperFields({
           auto: autoFields.has('abstract'),
           start: true,
         },
-        <textarea
+        <Textarea
           id={`${idPrefix}-abstract`}
-          className={cn(fieldCls, 'resize-y leading-relaxed')}
+          size="prop"
+          className={cn(PROP_COMPACT, 'min-h-0 resize-y leading-relaxed')}
           value={form.abstract}
           onChange={set('abstract')}
           placeholder="论文摘要"
@@ -298,9 +305,10 @@ export function PaperFields({
       )}
       {row(
         { htmlFor: `${idPrefix}-comment`, label: '注释', start: true },
-        <textarea
+        <Textarea
           id={`${idPrefix}-comment`}
-          className={cn(fieldCls, 'resize-y leading-relaxed')}
+          size="prop"
+          className={cn(PROP_COMPACT, 'min-h-0 resize-y leading-relaxed')}
           value={form.comment}
           onChange={set('comment')}
           placeholder="arXiv 注释（页数、录用信息等）或随手记"

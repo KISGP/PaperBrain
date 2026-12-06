@@ -72,7 +72,7 @@ export default function AttachmentCloudDocsMenu({ paperId, fileName }: { paperId
                 <Button
                   type="button"
                   size="xs"
-                  variant="outline"
+                  variant="ghost"
                   onClick={() => {
                     void openDocument(provider, document).then(() => toast.dismiss(toastId)).catch((error: unknown) => {
                       toast.error(error instanceof Error

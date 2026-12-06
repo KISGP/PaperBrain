@@ -88,7 +88,7 @@ src/
     ├── app/                     # 壳层域：窗口入口 main.tsx / tabs.tsx / reader.tsx / agent.tsx 留根
     │   ├── components/          # App / TabsApp / ChatApp / SearchPage / Rail / RailProgress / RailEmptyCard / TopBar / WindowControls / TagsSection / TitlebarControls
     │   └── hooks/               # useApp（组合上下文）
-    ├── components/              # 全局公共层：ui/（单控件 21 个：Button / IconButton / Input / Textarea / Select / Switch / Checkbox / Segmented / Divider / EmptyHint / ModalShell / Tooltip / InfoTip / Badge / Spinner / FileIcon / MathText / PartialDateInput / SectionCard / ScrollPane / MarkdownInput）+ widget/（组合件：ConfirmDialog / InputGroup / CodeBlock / PaperRowsView / FileTree / ErrorBoundary）
+    ├── components/              # 全局公共层：ui/（单控件 26 个：Badge / Button / Checkbox / Chip / Divider / EmptyHint / FileIcon / InfoTip / Input / MarkdownInput / MathText / ModalShell / NumberInput / PartialDateInput / Radio / ScrollPane / SearchField / SectionCard / Segmented / Select / Slider / Spinner / Switch / Tabs / Textarea / Tooltip）+ widget/（组合件：CloudDocsActions / CodeBlock / ConfirmDialog / DialogFooter / ErrorBoundary / SearchSkeleton / file-tree）
     ├── features/                # add / agent / annotations / graph / groups / latex / papers / pdf / reader / rss / search / settings / tags / translate / wordbook / zotero
     │   │                        #   域内四层 components/ hooks/ store/ lib/；域内不嵌域（papers/inspector 为特例；search 按 net/local 功能分组）；annotations=批注域、pdf=PDF 文档引擎与页面渲染域
     │   │                        #   专有目录保持：agent/ai-elements/（消息流展示组件）、pdf/pdfWorker/（pdfDocWorker 入口 + pdfDocCtx/pdfDocCitation/pdfDocRender/pdfDocQuote/pdfAnchorMatch/pdfDocTypes/pdfDocApi + pdfClient RPC 客户端）
@@ -96,7 +96,7 @@ src/
     ├── hooks/                   # 跨 feature 共享 hook（useGroupToggle）
     ├── lib/                     # 跨域共享逻辑与工具（ipc / logger / theme / toast / paper / paperPayload / pdfTheme / fonts / settings / mdShortcuts / mdToolbarPref / agentIcons / tagTree / cn / useSettledWidth / pageGeometry / useDismiss / mermaid）
     ├── store/                   # 跨域共享状态（store / downloads / pdfDownload / projectProgress）
-    └── styles/                  # 样式单一事实源：index.css（@theme 令牌）+ formField.ts（FIELD_CLS / FIELD_LG_CLS / INLINE_INPUT_CLS）+ menu.ts（MENU_PANEL_CLS / menuItemCls / MENU_SEPARATOR_CLS）+ overlayZ.ts（浮层 z 阶梯）
+    └── styles/                  # 样式单一事实源：index.css（@theme 令牌）+ menu.ts（MENU_PANEL_CLS / menuItemCls / MENU_SEPARATOR_CLS）+ overlayZ.ts（浮层 z 阶梯）+ cloudDocs.ts（云文档焦点环）
 resources/                       # 运行时资产（asar 外随包分发）
 ├── icons/                       #   应用图标
 └── models/                      #   图谱模型资源
@@ -117,8 +117,8 @@ out/                             # electron-vite 产物（可随时删）
 - 目录形态：代码直接在 `src/renderer/` 下（无嵌套 src），html 入口与 `public/` 留 renderer 根；根级 `lib/ store/ styles/ hooks/` 默认跨域共享
 - feature 四层：域内一律 `components/ hooks/ store/ lib/`（状态一律叫 store；lib=纯逻辑非 React 模块），没有的层不建空目录；窗口入口与域门面 `index.ts` 留域根
 - 域内不嵌域：子目录不构成子域（特例明示：papers/inspector、pdf/pdfWorker 专有目录）
-- 公共层双域上收：`components/` 只放被两个及以上域使用的组件，单域专用留域内 `components/`；`components/ui/` 放单控件（对外是一个输入/选择/开关/容器件），`components/widget/` 放多组件组合件（对话框等界面区块）；非组件 ts 常量归 `styles/`（formField.ts / menu.ts / overlayZ.ts）
-- 组件优先与按钮/条件类名/菜单/输入/模态/z 层级的具体硬约定见 [style-guide.md](./style-guide.md)「组件优先」（禁裸 `<button>`、条件类名一律 cn()、菜单三件套、字段三档、ModalShell/ConfirmDialog、OVERLAY_Z 阶梯）
+- 公共层双域上收：`components/` 只放被两个及以上域使用的组件，单域专用留域内 `components/`；`components/ui/` 放单控件（对外是一个输入/选择/开关/容器件），`components/widget/` 放多组件组合件（对话框等界面区块）；非组件 ts 常量归 `styles/`（menu.ts / overlayZ.ts / cloudDocs.ts）
+- 组件优先与按钮/图标/条件类名/菜单/输入/模态/z 层级的具体硬约定见 [style-guide.md](./style-guide.md)「组件优先」（Button 三档变体、操作钮带图标、禁裸 `<button>` 与裸输入、条件类名一律 cn()、菜单三件套、ui/Input 五档、Chip/SearchField/DialogFooter、ModalShell/ConfirmDialog、OVERLAY_Z 阶梯）
 - AI 对话类 UI 优先取用 [shadcn AI Elements](https://ui.shadcn.com/docs/ai-elements) 组件：手动复制源码改造（radix 变体，不 npx），shadcn 令牌类改写为项目令牌；原子件入 `components/ui/`、组合件入 `components/widget/`（多域共用时），AI 消息域专用件留 `features/agent/components/ai/`；组件源码在 GitHub 仓库 `apps/v4/registry/bases/radix/ui`（文档页不含源码）
 - 域间引用：业务引用必须经域门面 `index.ts`；组装层（app/）可直接深路径
 - 数据统一 `useApp()`；组件样式一律 Tailwind 工具类
