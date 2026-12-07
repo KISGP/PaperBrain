@@ -1,14 +1,17 @@
+/**
+ * @description 基础输入框：全部文本字段的唯一外观来源，Select 触发器与 SearchField 外壳同源取 inputVariants。
+ * size 六档：field 设置页与弹窗常规字段 / lg 新增论文弹窗系大字段 / inline 列表行与清单内就地编辑 /
+ * prop 属性卡值列（无边框）/ bare 容器承担边框时的内嵌输入（输入卡、带图标外壳内）/
+ * underline 选择器与名称输入的下划线形态（仅一条下框线，无图标）。
+ */
+
 import type { VariantProps } from 'class-variance-authority'
-// 基础输入框：全部文本字段的唯一外观来源，Select 触发器与 SearchField 外壳同源取 inputVariants。
-// size 六档：field 设置页与弹窗常规字段 / lg 新增论文弹窗系大字段 / inline 列表行与清单内就地编辑 /
-// prop 属性卡值列（无边框）/ bare 容器承担边框时的内嵌输入（输入卡、带图标外壳内）/
-// underline 选择器与名称输入的下划线形态（仅一条下框线，无图标）。
 import type * as React from 'react'
+import { cn } from '@renderer/lib/cn'
 import { cva } from 'class-variance-authority'
-import { cn } from '@/lib/cn'
 
 const inputVariants = cva(
-  'w-full min-w-0 rounded-md text-base text-text outline-none transition-colors placeholder:text-faint disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
+  'w-full min-w-0 rounded-md text-base text-text transition-colors outline-none placeholder:text-faint disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       size: {

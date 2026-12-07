@@ -1,6 +1,24 @@
+/**
+ * @description 设置页「翻译」分区：PDF / 单词 / 句子三类场景引擎选择 + 商业引擎（BYOK）凭证卡 + 数据清理。
+ * 排版沿用设置页原语：GroupCaption 分组 + SectionCard 列表 + SettingRow 行；引擎控件统一为下拉框。
+ * 引擎下拉 = 「模型」页接入的档案（具名 OpenAI 兼容端点）+ 内置免费引擎 + 凭证齐备的商业引擎；
+ * 单词翻译另含词典（dictionaryapi）、相关词（datamuse）、有道词典（jsonapi），三者仅处理单个英文单词。
+ * 值域选项表与主进程解析同源于 shared/lib/translateEngines。引擎即时保存，数据清理计数进页刷新。
+ */
+
+import type { SelectOption } from '@renderer/components/ui/Select'
 import type { CommercialTranslateEngine, TranslateCommercialCfgs } from '@shared/lib/translateEngines'
 import type { Settings } from '@shared/types'
-import type { SelectOption } from '@/components/ui/Select'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { NumberInput } from '@renderer/components/ui/NumberInput'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import Segmented from '@renderer/components/ui/Segmented'
+import Select from '@renderer/components/ui/Select'
+import { DetailField, GroupCaption, SettingRow } from '@renderer/features/settings/ui'
+import { cn } from '@renderer/lib/cn'
+import { logger } from '@renderer/lib/logger'
+import { saveSetting } from '@renderer/lib/settings'
 import {
   clampRange,
   TRANSLATE_CACHE_TTL_DEF,
@@ -21,23 +39,8 @@ import {
 } from '@shared/lib/translateEngines'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, PlugZap, Trash2 } from 'lucide-react'
-// 排版沿用设置页原语：GroupCaption 分组 + SectionCard 列表 + SettingRow 行；引擎控件统一为下拉框。
-// 引擎下拉 = 「模型」页接入的档案（具名 OpenAI 兼容端点）+ 内置免费引擎 + 凭证齐备的商业引擎；
-// 单词翻译另含词典（dictionaryapi）、相关词（datamuse）、有道词典（jsonapi），三者仅处理单个英文单词。
-// 值域选项表与主进程解析同源于 shared/lib/translateEngines。引擎即时保存，数据清理计数进页刷新。
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { NumberInput } from '@/components/ui/NumberInput'
-import SectionCard from '@/components/ui/SectionCard'
-import Segmented from '@/components/ui/Segmented'
-import Select from '@/components/ui/Select'
-import { cn } from '@/lib/cn'
-// 设置页「翻译」分区：PDF / 单词 / 句子三类场景引擎选择 + 商业引擎（BYOK）凭证卡 + 数据清理。
-import { logger } from '@/lib/logger'
-import { saveSetting } from '@/lib/settings'
-import { DetailField, GroupCaption, SettingRow } from '../ui'
 
 const CONCURRENCY_OPTIONS = TRANSLATE_CONCURRENCY_GEARS.map(n => ({
   label: String(n),
@@ -158,13 +161,13 @@ function CommercialCards() {
                         src={ENGINE_ICONS[engine]}
                         alt=""
                         draggable={false}
-                        className="h-5 w-5 flex-none object-contain"
+                        className="size-5 flex-none object-contain"
                       />
                     )
                   : (
                       <span
                         aria-hidden
-                        className="flex h-6 w-6 flex-none items-center justify-center rounded-md border border-chipborder bg-chipbg text-xs font-medium text-muted"
+                        className="flex size-6 flex-none items-center justify-center rounded-md border border-chipborder bg-chipbg text-xs font-medium text-muted"
                       >
                         {label.charAt(0).toUpperCase()}
                       </span>
@@ -205,7 +208,7 @@ function CommercialCards() {
 
               {open
                 ? (
-                    <div className="mt-2 rounded-md bg-panel-soft px-3 pb-2.5 pt-2">
+                    <div className="mt-2 rounded-md bg-panel-soft px-3 pt-2 pb-2.5">
                       {COMMERCIAL_ENGINE_FIELDS[engine].map(f => (
                         <DetailField
                           key={f.key}
@@ -223,7 +226,7 @@ function CommercialCards() {
                           aria-label={`${label} ${f.label}`}
                         />
                       ))}
-                      <p className="mt-1.5 text-sm leading-[1.5] text-faint">{COMMERCIAL_ENGINE_HINTS[engine]}</p>
+                      <p className="mt-1.5 text-sm leading-normal text-faint">{COMMERCIAL_ENGINE_HINTS[engine]}</p>
                     </div>
                   )
                 : null}
@@ -416,7 +419,7 @@ export default function TranslateSettings() {
           description="超过该时长（分钟）的翻译缓存不再复用，应用启动时自动清理；0 表示永久。"
           control={(
             <NumberInput
-              className="w-[7.5rem]"
+              className="w-30"
               fieldClassName="text-right"
               min={0}
               placeholder="30"

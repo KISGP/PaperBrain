@@ -1,20 +1,20 @@
 import type { ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import type { ThemeSetting, WelcomeStatus } from '@shared/types'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import ModalShell from '@renderer/components/ui/ModalShell'
+import Segmented from '@renderer/components/ui/Segmented'
+import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import { cn } from '@renderer/lib/cn'
+import { broadcastUiFontSize, normalizeUiFontSize, UI_FONT_SIZES } from '@renderer/lib/fonts'
+import { logger } from '@renderer/lib/logger'
+import { saveSetting } from '@renderer/lib/settings'
+import { broadcastUiTheme, broadcastUiThemeScheme, normalizeTheme, THEME_OPTIONS } from '@renderer/lib/theme'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { normalizeThemeSchemeRef, THEME_SCHEMES } from '@shared/lib/themeSchemes'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowLeftRight, Bookmark, Check, Database, FolderOpen, LogOut, Minus, Play, Plus, RefreshCw, Square, Wrench, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import ModalShell from '@/components/ui/ModalShell'
-import Segmented from '@/components/ui/Segmented'
-import { DialogFooter } from '@/components/widget/DialogFooter'
-import { cn } from '@/lib/cn'
-import { broadcastUiFontSize, normalizeUiFontSize, UI_FONT_SIZES } from '@/lib/fonts'
-import { logger } from '@/lib/logger'
-import { saveSetting } from '@/lib/settings'
-import { broadcastUiTheme, broadcastUiThemeScheme, normalizeTheme, THEME_OPTIONS } from '@/lib/theme'
-import { OVERLAY_Z } from '@/styles/overlayZ'
 
 type WelcomeFlow = 'choose' | 'first-open' | 'first-create' | 'recovery' | 'appearance'
 
@@ -196,7 +196,7 @@ function AppearanceStep({ settings, onFinish }: { settings: boolean, onFinish: (
   return (
     <>
       <StepDots active={3} firstLabel={settings ? '选择' : '欢迎'} />
-      <h1 className="text-xl font-semibold leading-6">外观偏好</h1>
+      <h1 className="text-xl leading-6 font-semibold">外观偏好</h1>
       <p className="mt-1 text-sm leading-6 text-muted">
         选择界面外观，选卡即时生效并保存；保持默认也可以，之后随时在设置中调整。
       </p>
@@ -504,8 +504,8 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
   const content = settings && restarting
     ? (
         <div>
-          <div className="text-xl font-semibold leading-6">正在切换库</div>
-          <p className="mt-2 break-all text-sm leading-6 text-muted">{path}</p>
+          <div className="text-xl leading-6 font-semibold">正在切换库</div>
+          <p className="mt-2 text-sm leading-6 break-all text-muted">{path}</p>
           <p className="mt-1 text-sm leading-6 text-muted">配置已保存，应用即将自动重启以切换到新库。</p>
         </div>
       )
@@ -513,7 +513,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
         <>
           {flow === null
             ? (
-                <div className="rounded-md border border-panel-border bg-panel-soft px-3 py-3 text-sm text-muted">正在读取设置并检查数据库…</div>
+                <div className="rounded-md border border-panel-border bg-panel-soft p-3 text-sm text-muted">正在读取设置并检查数据库…</div>
               )
             : flow === 'appearance'
               ? (
@@ -525,15 +525,10 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                       <StepDots active={1} firstLabel={settings ? '选择' : '欢迎'} />
                       <div className="flex items-center gap-3">
                         <img src="assets/logo.png" alt="" className="size-11 flex-none rounded-lg" />
-                        <h1 className="text-xl font-semibold leading-6">
+                        <h1 className="text-xl leading-6 font-semibold">
                           {settings ? '选择论文库' : '欢迎使用 PaperBrain'}
                         </h1>
                       </div>
-                      <p className="mt-2 text-sm leading-6 text-muted">
-                        {settings
-                          ? '指向另一个已有库，或选择空目录新建。切换不会复制数据，原库保留在原位置。'
-                          : '论文知识图谱与研究工作台。开始之前，先确定你的论文库放在哪里——数据完全保存在本地，随时可以迁移。'}
-                      </p>
                       <div className="mt-6 flex flex-col gap-3">
                         <Button
                           variant="ghost"
@@ -544,7 +539,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                         >
                           <Plus />
                           <span className="flex-none text-sm font-medium">创建新库</span>
-                          <span className="min-w-0 whitespace-normal text-xs leading-5 text-muted">选择一个空文件夹，新建 PaperBrain 数据库</span>
+                          <span className="min-w-0 text-xs leading-5 whitespace-normal text-muted">选择一个空文件夹，新建 PaperBrain 数据库</span>
                         </Button>
                         <Button
                           variant="ghost"
@@ -555,7 +550,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                         >
                           <FolderOpen />
                           <span className="flex-none text-sm font-medium">打开已有库</span>
-                          <span className="min-w-0 whitespace-normal text-xs leading-5 text-muted">定位包含 PaperBrain 数据库的现有文件夹</span>
+                          <span className="min-w-0 text-xs leading-5 whitespace-normal text-muted">定位包含 PaperBrain 数据库的现有文件夹</span>
                         </Button>
                         {settings && currentDataDir
                           ? (
@@ -568,7 +563,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                               >
                                 <Bookmark />
                                 <span className="flex-none text-sm font-medium">保持当前库</span>
-                                <span className="min-w-0 whitespace-normal text-xs leading-5 text-muted">{currentDataDir}</span>
+                                <span className="min-w-0 text-xs leading-5 whitespace-normal text-muted">{currentDataDir}</span>
                               </Button>
                             )
                           : null}
@@ -586,9 +581,9 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                             </Button>
                           )
                         : null}
-                      <h1 className="text-xl font-semibold leading-6">{titleFor(status, flow)}</h1>
+                      <h1 className="text-xl leading-6 font-semibold">{titleFor(status, flow)}</h1>
                       <p className="mt-1 text-sm leading-6 text-muted">{descriptionFor(status, flow, settings)}</p>
-                      <label htmlFor="storage-path" className="mb-1.5 mt-5 block text-sm font-medium text-muted">存储目录</label>
+                      <label htmlFor="storage-path" className="mt-5 mb-1.5 block text-sm font-medium text-muted">存储目录</label>
                       <div className="flex gap-2">
                         <Input
                           id="storage-path"
@@ -621,15 +616,15 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
 
                       {confirmVisible
                         ? (
-                            <div className="mt-6 rounded-md border border-panel-border bg-panel-soft px-3 py-3">
-                              <div className="break-all text-sm text-text">
+                            <div className="mt-6 rounded-md border border-panel-border bg-panel-soft p-3">
+                              <div className="text-sm break-all text-text">
                                 切换到
                                 {path}
                                 ？
                               </div>
                               <div className="mt-1 text-xs leading-5 text-muted">
                                 数据不会复制，原库保留在原位置；应用将重启以生效。
-                                {confirmCreate ? ' 新库为空库，稍后可通过迁移把现有数据搬过去。' : ''}
+                                {confirmCreate ? ' 新库初始为空，稍后可通过迁移导入现有数据。' : ''}
                               </div>
                               <DialogFooter
                                 className="mt-3"
@@ -800,15 +795,15 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
 
   return (
     <main className="min-h-screen bg-win text-text">
-      <header className="fixed inset-x-0 top-0 z-[200] flex h-11 items-center justify-end bg-win px-0 [-webkit-app-region:drag]">
+      <header className="fixed inset-x-0 top-0 z-200 flex h-11 items-center justify-end bg-win px-0 [-webkit-app-region:drag]">
         <div className="flex h-full [-webkit-app-region:no-drag]">
-          <Button variant="ghost" type="button" size="icon" aria-label="最小化" onClick={() => window.api.winMinimize()} className="w-11 h-auto rounded-md">
+          <Button variant="ghost" type="button" size="icon" aria-label="最小化" onClick={() => window.api.winMinimize()} className="h-auto w-11 rounded-md">
             <Minus />
           </Button>
-          <Button variant="ghost" type="button" size="icon" aria-label="最大化" onClick={() => window.api.winMaximize()} className="w-11 h-auto rounded-md">
+          <Button variant="ghost" type="button" size="icon" aria-label="最大化" onClick={() => window.api.winMaximize()} className="h-auto w-11 rounded-md">
             <Square />
           </Button>
-          <Button variant="ghost" type="button" size="icon" aria-label="退出" onClick={() => window.api.winClose()} className="w-11 h-auto rounded-md hover:bg-danger hover:text-white">
+          <Button variant="ghost" type="button" size="icon" aria-label="退出" onClick={() => window.api.winClose()} className="h-auto w-11 rounded-md hover:bg-danger hover:text-white">
             <X />
           </Button>
         </div>

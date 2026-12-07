@@ -1,12 +1,34 @@
+import type { LatexEngineDownloadTask } from '@renderer/features/latex/store/engineDownload'
+import type { FigureJob } from '@renderer/features/papers/store/figureJobs'
+import type { RssImportJob } from '@renderer/features/rss/store'
+import type { TranslateTask } from '@renderer/features/translate/store'
+import type { DownloadTask } from '@renderer/store/downloads'
+import type { ZoteroImportProgress } from '@renderer/store/projectProgress'
 import type { LibrarySearchProgress } from '@shared/search/local/types'
 import type { SyncProgress } from '@shared/sync'
-import type { LatexEngineDownloadTask } from '@/features/latex/store/engineDownload'
-import type { FigureJob } from '@/features/papers/store/figureJobs'
-import type { RssImportJob } from '@/features/rss/store'
-import type { TranslateTask } from '@/features/translate/store/index'
-import type { DownloadTask } from '@/store/downloads'
-import type { ZoteroImportProgress } from '@/store/projectProgress'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import { Button } from '@renderer/components/ui/Button'
+import { useModelDownloads } from '@renderer/features/extract/store/modelDownloads'
+import {
+
+  useLatexEngineDownload,
+} from '@renderer/features/latex/store/engineDownload'
+import { useFigureJobs } from '@renderer/features/papers/store/figureJobs'
+import { useRssImportStore } from '@renderer/features/rss/store'
+import { useLocalSearchStore } from '@renderer/features/search/local/store'
+import {
+  stageLabel,
+
+  useTranslations,
+} from '@renderer/features/translate/store'
+import { cn } from '@renderer/lib/cn'
+import { fmtBytes } from '@renderer/lib/format'
+import {
+
+  useDownloads,
+} from '@renderer/store/downloads'
+import { useProjectProgress } from '@renderer/store/projectProgress'
+import { useUiStore } from '@renderer/store/store'
 import {
   Activity,
   BookOpen,
@@ -21,29 +43,6 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
-// Rail 底部项目进度区：展开态显示混合任务列表，收起态显示聚合徽标与任务浮层。
-import { Button } from '@/components/ui/Button'
-import { useModelDownloads } from '@/features/extract/store/modelDownloads'
-import {
-
-  useLatexEngineDownload,
-} from '@/features/latex/store/engineDownload'
-import { useFigureJobs } from '@/features/papers/store/figureJobs'
-import { useRssImportStore } from '@/features/rss/store'
-import { useLocalSearchStore } from '@/features/search/local/store'
-import {
-  stageLabel,
-
-  useTranslations,
-} from '@/features/translate/store/index'
-import { cn } from '@/lib/cn'
-import { fmtBytes } from '@/lib/format'
-import {
-
-  useDownloads,
-} from '@/store/downloads'
-import { useProjectProgress } from '@/store/projectProgress'
-import { useUiStore } from '@/store/store'
 
 /**
  * @description 字节数 → 人话大小（任务行右端已收字节与悬停速度显示用）。
@@ -522,9 +521,9 @@ function TaskRow({
         </span>
         <span
           className={cn(
-            'flex-none tabular-nums text-xs',
+            'flex-none text-xs tabular-nums',
             failed ? 'text-danger-text' : 'text-faint',
-            (failed || cancellable) && 'group-hover/progress-row:invisible group-focus-within/progress-row:invisible',
+            (failed || cancellable) && 'group-focus-within/progress-row:invisible group-hover/progress-row:invisible',
           )}
         >
           {row.text}
@@ -549,7 +548,7 @@ function TaskRow({
             e.stopPropagation()
             onCancel()
           }}
-          className="pointer-events-none absolute right-2.5 top-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-faint opacity-0 outline-none hover:bg-hover hover:text-text group-hover/progress-row:pointer-events-auto group-hover/progress-row:opacity-100 group-focus-within/progress-row:pointer-events-auto group-focus-within/progress-row:opacity-100"
+          className="pointer-events-none absolute top-1.5 right-2.5 flex size-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-faint opacity-0 outline-none group-focus-within/progress-row:pointer-events-auto group-focus-within/progress-row:opacity-100 group-hover/progress-row:pointer-events-auto group-hover/progress-row:opacity-100 hover:bg-hover hover:text-text"
         >
           <X size={12} />
         </Button>
@@ -566,7 +565,7 @@ function TaskRow({
               event.preventDefault()
               dismissProgressRow(row.dismissKey)
             }}
-            className="pointer-events-none ml-0.5 flex h-5 w-5 flex-none cursor-pointer items-center justify-center rounded text-faint opacity-0 outline-none hover:bg-hover hover:text-text focus-visible:pointer-events-auto focus-visible:opacity-100 data-highlighted:pointer-events-auto data-highlighted:bg-hover data-highlighted:opacity-100 group-hover/progress-row:pointer-events-auto group-hover/progress-row:opacity-100 group-focus-within/progress-row:pointer-events-auto group-focus-within/progress-row:opacity-100"
+            className="pointer-events-none ml-0.5 flex size-5 flex-none cursor-pointer items-center justify-center rounded text-faint opacity-0 outline-none group-focus-within/progress-row:pointer-events-auto group-focus-within/progress-row:opacity-100 group-hover/progress-row:pointer-events-auto group-hover/progress-row:opacity-100 hover:bg-hover hover:text-text focus-visible:pointer-events-auto focus-visible:opacity-100 data-highlighted:pointer-events-auto data-highlighted:bg-hover data-highlighted:opacity-100"
           >
             <X size={12} />
           </DropdownMenu.Item>
@@ -582,7 +581,7 @@ function TaskRow({
               event.stopPropagation()
               dismissProgressRow(row.dismissKey)
             }}
-            className="pointer-events-none absolute right-2.5 top-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-faint opacity-0 outline-none hover:bg-hover hover:text-text group-hover/progress-row:pointer-events-auto group-hover/progress-row:opacity-100 group-focus-within/progress-row:pointer-events-auto group-focus-within/progress-row:opacity-100"
+            className="pointer-events-none absolute top-1.5 right-2.5 flex size-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-faint opacity-0 outline-none group-focus-within/progress-row:pointer-events-auto group-focus-within/progress-row:opacity-100 group-hover/progress-row:pointer-events-auto group-hover/progress-row:opacity-100 hover:bg-hover hover:text-text"
           >
             <X size={12} />
           </Button>
@@ -657,7 +656,7 @@ export function RailProgressSection({
           type="button"
           variant="ghost"
           size="icon-xs"
-          className="size-5 flex-none [&_svg]:size-3 flex-none"
+          className="size-5 flex-none flex-none [&_svg]:size-3"
           aria-label={collapsed ? '展开项目进度列表' : '收起项目进度列表'}
           aria-expanded={!collapsed}
           title={collapsed ? '展开项目进度列表' : '收起项目进度列表'}
@@ -667,7 +666,7 @@ export function RailProgressSection({
             ? <ChevronRight size={13} />
             : <ChevronDown size={13} />}
         </Button>
-        <span className="truncate pl-0.5 text-xs font-medium uppercase tracking-wide text-faint">
+        <span className="truncate pl-0.5 text-xs font-medium tracking-wide text-faint uppercase">
           项目进度
           {' '}
           {rows.length}
@@ -760,7 +759,7 @@ export function RailProgressBadge({
         <Button
           variant="ghost"
           type="button"
-          className="relative flex h-[2rem] w-full cursor-pointer items-center justify-center rounded-md border-0 bg-transparent outline-none hover:bg-active [&_svg]:size-auto"
+          className="relative flex h-8 w-full cursor-pointer items-center justify-center rounded-md border-0 bg-transparent outline-none hover:bg-active [&_svg]:size-auto"
           aria-label={label}
           title={label}
         >
@@ -774,7 +773,7 @@ export function RailProgressBadge({
             </span>
             <span
               className={cn(
-                'absolute -right-1.5 -top-1.5 flex h-4 min-w-4 scale-70 items-center justify-center rounded-full px-1 text-2xs font-medium leading-none text-white ',
+                'absolute -top-1.5 -right-1.5 flex h-4 min-w-4 scale-70 items-center justify-center rounded-full px-1 text-2xs leading-none font-medium text-white ',
                 anyFailed ? 'bg-danger' : 'bg-accent',
               )}
             >

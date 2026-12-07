@@ -1,13 +1,16 @@
-// 设置页「格式栏常驻」卡片：md 编辑器工具栏是否吸顶常驻（localStorage 偏好，与编辑器内图钉钮双写同源；
-// 改动对新打开的编辑器生效）。
-import { useState } from 'react'
-import SectionCard from '@/components/ui/SectionCard'
-import Switch from '@/components/ui/Switch'
+/**
+ * @description 设置页「格式栏常驻」卡片：md 编辑器工具栏是否吸顶常驻（localStorage 偏好，与编辑器内图钉钮双写同源；
+ * 改动对新打开的编辑器生效）。
+ */
+
+import SectionCard from '@renderer/components/ui/SectionCard'
+import Switch from '@renderer/components/ui/Switch'
+import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import {
   readMdToolbarPinned,
   writeMdToolbarPinned,
-} from '@/lib/mdToolbarPref'
-import { GroupCaption, SettingRow } from '../ui'
+} from '@renderer/lib/mdToolbarPref'
+import { useState } from 'react'
 
 export default function MdToolbarCard() {
   const [pinned, setPinned] = useState(readMdToolbarPinned)

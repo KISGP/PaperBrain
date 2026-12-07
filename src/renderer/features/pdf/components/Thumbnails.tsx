@@ -1,10 +1,10 @@
+import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import type { KeyboardEvent } from 'react'
-import type { PdfDocClient } from '../pdfWorker/pdfClient'
+import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
+import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@renderer/lib/pdfTheme'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from 'react-window'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
-import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@/lib/pdfTheme'
 
 const CSS_W = 116
 const BUTTON_PADDING = 2
@@ -153,7 +153,7 @@ const Thumb = memo(({
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className={cn('h-full w-full border border-panel-border', status !== 'ready' && 'invisible')}
+        className={cn('size-full border border-panel-border', status !== 'ready' && 'invisible')}
         style={pdfBitmapStyle(pdfTheme)}
       />
       {status === 'failed' && (
@@ -319,7 +319,7 @@ function Thumbnails({
     <div
       ref={setElement}
       data-thumbs-root
-      className="h-full w-full overflow-x-hidden overflow-y-auto bg-panel focus-visible:inset-ring-1 focus-visible:inset-ring-accent [overflow-anchor:none]"
+      className="size-full overflow-x-hidden overflow-y-auto bg-panel [overflow-anchor:none] focus-visible:inset-ring-1 focus-visible:inset-ring-accent"
       role="region"
       aria-label="页面缩略图"
       aria-keyshortcuts="ArrowUp ArrowDown Home End"
@@ -335,7 +335,7 @@ function Thumbnails({
         }
       }}
     >
-      <div role="list" className="relative mx-auto w-[140px] max-w-full" style={{ height: offsets[heights.length] }}>
+      <div role="list" className="relative mx-auto w-35 max-w-full" style={{ height: offsets[heights.length] }}>
         {items.map(({ index, size, offset }) => {
           const n = index + 1
           const current = n === page
@@ -364,7 +364,7 @@ function Thumbnails({
                 type="button"
                 tabIndex={-1}
                 className={cn(
-                  'flex h-full w-full flex-col items-center rounded border-0 bg-transparent focus-visible:ring-2 focus-visible:ring-accent',
+                  'flex size-full flex-col items-center rounded border-0 bg-transparent focus-visible:ring-2 focus-visible:ring-accent',
                   current ? 'ring-1 ring-accent' : 'hover:bg-hover',
                 )}
                 style={{ gap: BUTTON_GAP, padding: BUTTON_PADDING }}
@@ -385,7 +385,7 @@ function Thumbnails({
                   end={offset + size}
                 />
                 <span
-                  className={cn('select-none text-xs', current ? 'text-accent' : 'text-faint')}
+                  className={cn('text-xs select-none', current ? 'text-accent' : 'text-faint')}
                   style={{ lineHeight: `${LABEL_HEIGHT}px` }}
                 >
                   {n}

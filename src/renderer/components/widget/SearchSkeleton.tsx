@@ -11,12 +11,12 @@ const SKELETON_ROW_KEYS = [
 export default function SearchSkeleton() {
   return (
     <ul
-      className="m-0 mt-1.5 list-none p-0 [animation:skel-pulse_1.2s_ease-in-out_infinite]"
+      className="m-0 mt-1.5 animate-[skel-pulse_1.2s_ease-in-out_infinite] list-none p-0"
       aria-hidden="true"
     >
       {SKELETON_ROW_KEYS.map(key => (
         <li
-          className="flex flex-col gap-2.25 border-b border-hairline px-2.5 py-[0.8125rem]"
+          className="flex flex-col gap-2.25 border-b border-hairline px-2.5 py-3.25"
           key={key}
         >
           <span className={SKEL_LINE} />

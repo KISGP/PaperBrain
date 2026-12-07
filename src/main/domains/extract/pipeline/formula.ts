@@ -1,10 +1,10 @@
-// 公式字符判定（BabelDOC formular_helper 三层规则移植）：字体名三层 + Unicode 类别。
-// 仅用于检测段把公式字符聚成占位段；broad 层含 Times/Arial 等正文字体名是 BabelDOC 原表
-// 语义（其排除层先于 broad 生效），移植时保持判定顺序不可调换。
-
 /**
- * @description 精确层：数学伴生字体 → 公式。
+ * @description 公式字符判定（BabelDOC formular_helper 三层规则移植）：字体名三层 + Unicode 类别。
+ * 仅用于检测段把公式字符聚成占位段；broad 层含 Times/Arial 等正文字体名是 BabelDOC 原表
+ * 语义（其排除层先于 broad 生效），移植时保持判定顺序不可调换。
+ * 精确层：数学伴生字体 → 公式。
  */
+
 const FORMULA_PRECISE_RE
   = /^(?:.*Asana.*|.*MiriamMonoCLM.*|.*Miriam Mono CLM.*|.*Logix.*|.*AeBonum.*|.*AeMRoman.*|.*AePagella.*|.*AeSchola.*|.*Concrete.*|.*LatinModernMath.*|.*Latin Modern Math.*|.*RalphSmithsFormalScript.*|.*Ralph Smiths Formal Script.*|.*TeXGyreBonumMath.*|.*TeX Gyre Bonum.*|.*TeXGyrePagellaMath.*|.*TeX Gyre Pagella Math.*|.*TeXGyreTermesMath.*|.*TeX Gyre Termes Math.*|.*XITSMath.*|.*XITS Math.*|.*Erewhon.*|.*Euler-Math.*|.*Euler Math.*|.*FiraMath.*|.*Fira Math.*|.*Garamond-Math.*|.*GFSNeohellenicMath.*|.*KpMath.*|.*LeteSansMath.*|.*Lete Sans Math.*|.*Linux Libertine O.*|.*LibertinusMath.*|.*Libertinus Math.*|.*Luciole.*|.*NewCM.*|.*NewComputerModern.*|.*OldStandard-Math.*|.*STIXTwoMath.*|.*STIX Two Math.*|.*IBMPlexMath.*|.*IBM Plex Math.*)$/
 

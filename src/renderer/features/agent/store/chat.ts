@@ -1,15 +1,18 @@
+/**
+ * @description 全局聊天页会话级状态（主窗独立 store，键 = chat_sessions.id，与阅读窗 docKey store 互不引用）。
+ * 消息流在内存累积，turn 终态（done/error/cancel/发送失败）整批落库；重启后从库加载重放。
+ */
+
+import type { AgentConfigOption, AgentMsg, ChatAttachDraft } from '@renderer/features/agent/store'
 import type { AgentModeState, AgentPermissionRequest, AgentToolOutput, ChatSession } from '@shared/types'
-import type { AgentConfigOption, AgentMsg, ChatAttachDraft } from './index'
+import { composeRefs } from '@renderer/features/agent/store'
+import { msgsToRows, nextMsgId, rowsToMsgs } from '@renderer/features/agent/store/chatRows'
+import { appendThoughtMsg, systemNoteMsg, toolNoteMsg } from '@renderer/features/agent/store/messageOps'
+import { logger } from '@renderer/lib/logger'
+import { paperPayloadFromItem } from '@renderer/lib/paperPayload'
+import { startPdfDownload } from '@renderer/store/pdfDownload'
 import toast from 'react-hot-toast'
-// 全局聊天页会话级状态（主窗独立 store，键 = chat_sessions.id，与阅读窗 docKey store 互不引用）。
-// 消息流在内存累积，turn 终态（done/error/cancel/发送失败）整批落库；重启后从库加载重放。
 import { create } from 'zustand'
-import { logger } from '@/lib/logger'
-import { paperPayloadFromItem } from '@/lib/paperPayload'
-import { startPdfDownload } from '@/store/pdfDownload'
-import { msgsToRows, nextMsgId, rowsToMsgs } from './chatRows'
-import { composeRefs } from './index'
-import { appendThoughtMsg, systemNoteMsg, toolNoteMsg } from './messageOps'
 
 /**
  * @description 搜索结果卡片状态（入库链路：待入库 → 入库中 → 已入库 / 已在库）。

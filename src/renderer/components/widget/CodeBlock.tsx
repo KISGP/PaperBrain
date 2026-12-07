@@ -1,20 +1,23 @@
+/**
+ * @description shadcn/ui Code Block（radix 变体，手动复制改造）：代码块容器（行号/复制/换行档）。
+ * 改造点：cva 变体由 cn-* 钩子改写为项目令牌具体类；行号栅格类在 Content 内按条件内联（剔除 in-data-* 祖先变体）；
+ * 剔除 scroll-fade/scrollbar-* 自定义滚动工具类；图标经 lucide 直引。
+ */
+
 import type { VariantProps } from 'class-variance-authority'
+import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
 import { cva } from 'class-variance-authority'
 import { Check, Copy } from 'lucide-react'
-// shadcn/ui Code Block（radix 变体，手动复制改造）：代码块容器（行号/复制/换行档）。
-// 改造点：cva 变体由 cn-* 钩子改写为项目令牌具体类；行号栅格类在 Content 内按条件内联（剔除 in-data-* 祖先变体）；
-// 剔除 scroll-fade/scrollbar-* 自定义滚动工具类；图标经 lucide 直引。
 import * as React from 'react'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
 
 const codeBlockVariants = cva(
   'group/code-block relative flex w-full min-w-0 flex-col overflow-hidden rounded-lg',
   {
     variants: {
       variant: {
-        default: 'bg-chipbg border border-hairline',
-        destructive: 'bg-danger/10 border border-danger/40',
+        default: 'border border-hairline bg-chipbg',
+        destructive: 'border border-danger/40 bg-danger/10',
       },
     },
     defaultVariants: {
@@ -147,8 +150,8 @@ function CodeBlockContent({
       tabIndex={0}
       style={{ counterReset: `line ${startLine - 1}`, ...style }}
       className={cn(
-        'min-h-0 min-w-0 select-text overflow-auto p-2 text-start font-mono text-xs leading-relaxed text-muted outline-none',
-        wrap && 'whitespace-pre-wrap wrap-break-word',
+        'min-h-0 min-w-0 overflow-auto p-2 text-start font-mono text-xs leading-relaxed text-muted outline-none select-text',
+        wrap && 'wrap-break-word whitespace-pre-wrap',
         className,
       )}
       {...props}
@@ -206,7 +209,7 @@ function CodeBlockLine({
       {...props}
     >
       {numbered && (
-        <span className="me-3 inline-block w-6 select-none text-end text-faint/70 tabular-nums" aria-hidden>
+        <span className="me-3 inline-block w-6 text-end text-faint/70 tabular-nums select-none" aria-hidden>
           {startLine}
         </span>
       )}

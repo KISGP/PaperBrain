@@ -1,9 +1,12 @@
-import type { ChatCardItem, ChatCardState } from '../store/chat'
+/**
+ * @description MCP 搜索结果的结构化渲染：题录卡片列表 + 逐篇入库操作（判重/已在库/列表定位）。
+ */
+
+import type { ChatCardItem, ChatCardState } from '@renderer/features/agent/store/chat'
+import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
 import { authorsSummary } from '@shared/lib/paperOrder'
-// MCP 搜索结果的结构化渲染：题录卡片列表 + 逐篇入库操作（判重/已在库/列表定位）。
 import { BookPlus, Check, Loader, LocateFixed } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
 
 /**
  * @description 从工具输出文本解析搜索结果 JSON；形状不符返回 null（按普通工具输出兜底渲染）。
@@ -58,7 +61,7 @@ function SearchCard({
     <div className="rounded-xl border border-panel-border bg-panel-soft p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-base font-medium leading-snug text-text">{card.title}</div>
+          <div className="text-base leading-snug font-medium text-text">{card.title}</div>
           <div className="mt-0.5 truncate text-xs text-faint">
             {[
               authorsSummary(card.authors),

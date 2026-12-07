@@ -1,15 +1,18 @@
+/**
+ * @description 图表区：figures 查询 + 两级分组（类型→来源 PDF）+ 提取任务进度 + Zmage 图集预览。
+ */
+
 import type { FigureItem } from '@shared/types'
+import { Button } from '@renderer/components/ui/Button'
+import FigureThumb from '@renderer/features/papers/inspector/components/FigureThumb'
+import { Section } from '@renderer/features/papers/inspector/components/primitives'
+import { figureCaption, figureImageUrl } from '@renderer/features/papers/inspector/lib/figureUtils'
+import { useFigureJobs } from '@renderer/features/papers/store/figureJobs'
 import { useQuery } from '@tanstack/react-query'
 import { ImageDown } from 'lucide-react'
-// 图表区：figures 查询 + 两级分组（类型→来源 PDF）+ 提取任务进度 + Zmage 图集预览。
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import toast from 'react-hot-toast'
 import Zmage from 'react-zmage'
-import { Button } from '@/components/ui/Button'
-import { useFigureJobs } from '@/features/papers/store/figureJobs'
-import { figureCaption, figureImageUrl } from '../lib/figureUtils'
-import FigureThumb from './FigureThumb'
-import { Section } from './primitives'
 
 export default function FiguresSection({
   paperId,

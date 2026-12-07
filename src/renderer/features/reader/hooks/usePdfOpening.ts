@@ -1,7 +1,7 @@
+import type { PageLayout, PdfViewportEngine } from '@renderer/features/pdf/lib/viewportEngine'
 import type { RefObject } from 'react'
-import type { PageLayout, PdfViewportEngine } from '@/features/pdf'
+import { useViewport } from '@renderer/features/pdf/hooks/useViewport'
 import { useLayoutEffect, useReducer, useRef } from 'react'
-import { useViewport } from '@/features/pdf'
 
 /**
  * @description 监测首次显示所需的定位、尺寸、位图和批注卡排布。

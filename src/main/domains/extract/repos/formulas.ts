@@ -1,13 +1,12 @@
+import type { FormulaRegion } from '@main/domains/extract/pipeline/grouping'
+import type { DbHandle, Json } from '@main/infra/db/client'
 import type { FormulaItem, FormulaRegionRect } from '@shared/types'
-import type { DbHandle, Json } from '../../../infra/db/client'
-import type { FormulaRegion } from '../pipeline/grouping'
+import { groupFormulaRegions, groupInlineFormulaRegions } from '@main/domains/extract/pipeline/grouping'
+import { get } from '@main/domains/extract/repos/layoutCache'
+import { newId, nowTs } from '@main/infra/db/client'
+import { attachments, formulaRegions, formulas } from '@main/infra/db/drizzle'
 import { LAYOUT_MODEL } from '@shared/lib/layoutModel'
-// 公式域（formulas，附件关联 attachment_id）。
 import { and, eq, gte, inArray, isNull, lte } from 'drizzle-orm'
-import { newId, nowTs } from '../../../infra/db/client'
-import { attachments, formulaRegions, formulas } from '../../../infra/db/drizzle'
-import { groupFormulaRegions, groupInlineFormulaRegions } from '../pipeline/grouping'
-import * as layoutCache from './layoutCache'
 
 /**
  * @description 清除论文与附件的全部公式结果。
@@ -288,7 +287,7 @@ export function listFormulas(handle: DbHandle, paperId: string, local: DbHandle)
     const candidates: Array<{ page: number, region: FormulaRegionRect }> = []
     let complete = true
     for (let page = 1; page <= lastFormulaPage; page++) {
-      const boxes = layoutCache.get(local, attachmentId, LAYOUT_MODEL.id, page)
+      const boxes = get(local, attachmentId, LAYOUT_MODEL.id, page)
       if (!boxes) {
         complete = false
         break
@@ -382,7 +381,7 @@ export function listFormulasForAttachment(
   const displayRegions: Array<FormulaRegion & { page: number }> = []
   const inlineRegions: Array<FormulaRegion & { page: number }> = []
   for (let page = 1; page <= lastPage; page++) {
-    const boxes = layoutCache.get(local, attachmentId, LAYOUT_MODEL.id, page)
+    const boxes = get(local, attachmentId, LAYOUT_MODEL.id, page)
     if (!boxes)
       continue
     displayRegions.push(...groupFormulaRegions(boxes).map(region => ({ ...region, page })))

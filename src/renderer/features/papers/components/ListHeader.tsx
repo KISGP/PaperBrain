@@ -1,20 +1,14 @@
-// 列表表头：右键列显隐菜单 + 表头拖拽整列换位（列体随拖实时跟随）+ 每列排序气泡。
-// 拖拽为 pointer 自绘：位移写入列配置 store，表头与行单元格共用同一几何函数（columnShift）；
-// 落位提交与位移清除在同一事件批次内完成，两者逐像素相等故无跳变。
+/**
+ * @description 列表表头：右键列显隐菜单 + 表头拖拽整列换位（列体随拖实时跟随）+ 每列排序气泡。
+ * 拖拽为 pointer 自绘：位移写入列配置 store，表头与行单元格共用同一几何函数（columnShift）；
+ * 落位提交与位移清除在同一事件批次内完成，两者逐像素相等故无跳变。
+ */
+
+import type { ColumnDef, ColumnDrag, ColumnId } from '@renderer/features/papers/store/listColumns'
 import type React from 'react'
-import type { ColumnDef, ColumnDrag, ColumnId } from '@/features/papers/store/listColumns'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  Check,
-  ChevronRight,
-  Columns3,
-  GripVertical,
-} from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button } from '@/components/ui/Button'
+import { Button } from '@renderer/components/ui/Button'
+import { useTrackSpace } from '@renderer/features/papers/components/ListPane'
 import {
   COLUMN_SHIFT_TRANSITION,
 
@@ -25,9 +19,18 @@ import {
   settleOffset,
   useListColumnsStore,
   visibleColumns,
-} from '@/features/papers/store/listColumns'
-import { cn } from '@/lib/cn'
-import { useTrackSpace } from './ListPane'
+} from '@renderer/features/papers/store/listColumns'
+import { cn } from '@renderer/lib/cn'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Check,
+  ChevronRight,
+  Columns3,
+  GripVertical,
+} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 /**
  * @description 激活拖拽所需的指针位移阈值（px）；阈值内松手视为普通点击，不进入拖拽。
@@ -245,7 +248,7 @@ export default function ListHeader() {
       <ContextMenu.Trigger asChild>
         <div
           ref={gridRef}
-          className="relative grid h-8.5 flex-none items-stretch border-b border-chipborder bg-panel pl-pane-label pr-3 text-xs text-muted"
+          className="relative grid h-8.5 flex-none items-stretch border-b border-chipborder bg-panel pr-3 pl-pane-label text-xs text-muted"
           style={{ gridTemplateColumns: template }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -297,7 +300,7 @@ export default function ListHeader() {
                 style={cellStyle}
                 title={`点击按「${col.label}」排序`}
                 className={cn(
-                  'group/cell relative flex min-w-0 select-none items-center gap-1 pr-3 ',
+                  'group/cell relative flex min-w-0 items-center gap-1 pr-3 select-none ',
                   slot > 0
                     ? 'border-l border-hairline pl-3 '
                     : '',
@@ -332,7 +335,7 @@ export default function ListHeader() {
                   onPointerDown={e => e.stopPropagation()}
                   onClick={() => useListColumnsStore.getState().clearSort()}
                   title="重置全部排序"
-                  className="absolute right-2 top-1/2 z-20 -translate-y-1/2 px-1.5"
+                  className="absolute top-1/2 right-2 z-20 -translate-y-1/2 px-1.5"
                 >
                   <ArrowUpDown />
                   重置排序
@@ -534,7 +537,7 @@ function WidthResizer({ col }: { col: ColumnDef }) {
         size={10}
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded bg-panel text-accent transition-opacity',
+          'pointer-events-none absolute top-1/2 left-1/2 -translate-1/2 rounded bg-panel text-accent transition-opacity',
           resizing
             ? 'opacity-100'
             : 'opacity-0 group-hover/resizer:opacity-100',

@@ -1,4 +1,8 @@
 import type { ExtractModelId } from '@shared/extractModels'
+import { Button } from '@renderer/components/ui/Button'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import { useModelDownloads } from '@renderer/features/extract/store/modelDownloads'
+import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import {
   EXTRACT_MODEL_LABELS,
 
@@ -7,10 +11,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, FolderOpen, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import SectionCard from '@/components/ui/SectionCard'
-import { useModelDownloads } from '@/features/extract/store/modelDownloads'
-import { GroupCaption, SettingRow } from '../ui'
 
 const queryKey = ['extract-models-status']
 const models = Object.keys(EXTRACT_MODEL_LABELS) as ExtractModelId[]

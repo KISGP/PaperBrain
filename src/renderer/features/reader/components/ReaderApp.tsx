@@ -1,13 +1,13 @@
+import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
+import ReaderExcalidraw from '@renderer/features/reader/components/ReaderExcalidraw'
+import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
+import ReaderMarkdown from '@renderer/features/reader/components/ReaderMarkdown'
+import ReaderPdf from '@renderer/features/reader/components/ReaderPdf'
 import { docInfoOf } from '@shared/docKey'
 import { isCanvasAttachment, isNoteAttachment } from '@shared/lib/attachmentKinds'
 import { lazy, Suspense } from 'react'
-import ErrorBoundary from '@/components/widget/ErrorBoundary'
-import ReaderExcalidraw from './ReaderExcalidraw'
-import ReaderLoading from './ReaderLoading'
-import ReaderMarkdown from './ReaderMarkdown'
-import ReaderPdf from './ReaderPdf'
 
-const LatexWorkspace = lazy(() => import('@/features/latex/components/LatexWorkspace'))
+const LatexWorkspace = lazy(() => import('@renderer/features/latex/components/LatexWorkspace'))
 /**
  * @description 阅读窗入口：按 doc 参数的文件扩展名分流——Markdown 笔记 / excalidraw 画布走整页编辑，其余为 PDF 阅读。
  */

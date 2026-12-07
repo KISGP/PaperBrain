@@ -1,9 +1,12 @@
-import type { Core, Emitter } from '../../infra/core'
-// 删除论文编排：阅读标签关闭确认 → 在途任务取消 → 条目删除 → 本机数据与聊天清理 → 字典事件。
+/**
+ * @description 删除论文编排：阅读标签关闭确认 → 在途任务取消 → 条目删除 → 本机数据与聊天清理 → 字典事件。
+ */
+
+import type { Core, Emitter } from '@main/infra/core'
+import { attachmentsOf } from '@main/domains/attachments'
+import { deletePaper as papersDeletePaper } from '@main/domains/papers'
+import { closeTabsForPaper } from '@main/tabs'
 import log from 'electron-log/main'
-import { attachmentsOf } from '../../domains/attachments'
-import * as papers from '../../domains/papers'
-import * as readerTabs from '../../tabs'
 
 /**
  * @description 删除论文编排依赖：条目删除、在途任务取消与本机数据清理。
@@ -33,7 +36,7 @@ export interface DeletePaperDeps {
  */
 export async function deletePaper(deps: DeletePaperDeps, paperId: string): Promise<boolean> {
   // 承载先关：确认未保存源码后再删除条目。
-  if ((await readerTabs.closeTabsForPaper(paperId)) === null)
+  if ((await closeTabsForPaper(paperId)) === null)
     throw new Error('已取消删除论文')
   // 在途工作再收：提取任务（运行中杀槽/排队行置 cancelled）与进行中翻译（检测桥/编排中止）
   deps.extractor.cancelByPaper(paperId)
@@ -42,7 +45,7 @@ export async function deletePaper(deps: DeletePaperDeps, paperId: string): Promi
     attachmentIds.push(String(att.id))
     deps.trans.cancel(String(att.id))
   }
-  const gone = papers.deletePaper(deps.core, paperId)
+  const gone = papersDeletePaper(deps.core, paperId)
   if (gone) {
     log.scope('papers').info(`论文记录删除完成: paper=${paperId} count=1`)
     // 本机表随删（extract_tasks/layout_page_cache/paper_glossary 跨库无 FK 级联，遗漏由启动清扫兜底）

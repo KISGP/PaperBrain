@@ -1,9 +1,9 @@
-// 画布域元素类型与工具函数（核心规范化算法与类型抽取自 yctimlin/mcp_excalidraw v2.x，MIT License，Copyright (c) yctimlin）。
-// 仅收录元素操作链所需子集：类型定义 + id 生成 + 字体名归一 + 元素校验。
-
 /**
- * @description Excalidraw 元素公共字段（本地子集定义，不依赖 @excalidraw 包）。
+ * @description 画布域元素类型与工具函数（核心规范化算法与类型抽取自 yctimlin/mcp_excalidraw v2.x，MIT License，Copyright (c) yctimlin）。
+ * 仅收录元素操作链所需子集：类型定义 + id 生成 + 字体名归一 + 元素校验。
+ * Excalidraw 元素公共字段（本地子集定义，不依赖 @excalidraw 包）。
  */
+
 export interface ExcalidrawElementBase {
   id: string
   type: ExcalidrawElementType

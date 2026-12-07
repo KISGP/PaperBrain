@@ -1,14 +1,13 @@
+import type { AttachmentFiles } from '@main/domains/extract/attachmentFiles'
+import type { ExtractorService } from '@main/domains/extract/service'
+import type { Core } from '@main/infra/core'
 import type { PdfOutlineNode, TranslateDetectResult } from '@shared/types'
-import type { Core } from '../../infra/core'
-import type { AttachmentFiles } from './attachmentFiles'
-import type { ExtractorService } from './service'
+import { requireModels } from '@main/domains/extract/modelAssets'
+import { get, put } from '@main/domains/extract/repos/attachmentOutlines'
+import { insertTask } from '@main/domains/extract/repos/extractTasks'
+import { attachmentPath } from '@main/infra/paths'
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
-// 附件大纲提取：复用全页版面检测任务并持久化 paragraph_title 节点。
 import { existsSync } from 'fs-extra'
-import { attachmentPath } from '../../infra/paths'
-import { requireModels } from './modelAssets'
-import * as outlinesRepo from './repos/attachmentOutlines'
-import * as tasksRepo from './repos/extractTasks'
 
 /**
  * @description 大纲检测所需依赖。
@@ -63,7 +62,7 @@ export function getForAttachment(
   fileName: string,
 ): PdfOutlineNode[] | null {
   const { attachmentId } = resolvePdf(core, files, paperId, fileName)
-  return outlinesRepo.get(core.handle, attachmentId)
+  return get(core.handle, attachmentId)
 }
 
 /**
@@ -81,13 +80,13 @@ export async function extractForAttachment(
 ): Promise<PdfOutlineNode[]> {
   const { core, extractor, waiters } = deps
   const { attachmentId, path } = resolvePdf(core, deps.files, paperId, fileName)
-  const saved = outlinesRepo.get(core.handle, attachmentId)
+  const saved = get(core.handle, attachmentId)
   if (saved)
     return saved
   if (!existsSync(path))
     throw new Error(`PDF 文件不存在：${fileName}`)
   requireModels(core, 'layout')
-  const rowId = tasksRepo.insertTask(core.localHandle, {
+  const rowId = insertTask(core.localHandle, {
     kind: 'outline',
     paperId,
     attachmentId,
@@ -127,7 +126,7 @@ export async function extractForAttachment(
   }
   if (!nodes.length)
     throw new Error('未识别到可用标题')
-  outlinesRepo.put(core.handle, attachmentId, nodes)
+  put(core.handle, attachmentId, nodes)
   deps.markLibraryDirty([paperId])
   return nodes
 }

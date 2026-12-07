@@ -1,4 +1,7 @@
-// 标签选择器共用工具：树形候选行构建、路径解析、斜杠路径建链（TagEditor 与 BatchBar 共用）。
+/**
+ * @description 标签选择器共用工具：树形候选行构建、路径解析、斜杠路径建链（TagEditor 与 BatchBar 共用）。
+ */
+
 import type { Tag } from '@shared/types'
 
 /**

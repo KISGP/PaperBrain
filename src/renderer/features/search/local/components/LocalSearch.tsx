@@ -1,13 +1,13 @@
 import type { FormEvent, ReactNode } from 'react'
+import { Button } from '@renderer/components/ui/Button'
+import { SearchField } from '@renderer/components/ui/SearchField'
+import LocalSearchResults from '@renderer/features/search/local/components/LocalSearchResults'
+import { useLocalSearchLibraryEvents } from '@renderer/features/search/local/hooks/useLocalSearchEvents'
+import { openMatch, openPaper } from '@renderer/features/search/local/lib/openTarget'
+import { useLocalSearchStore } from '@renderer/features/search/local/store'
+import { cn } from '@renderer/lib/cn'
 import { Search as SearchIcon } from 'lucide-react'
 import { useEffect } from 'react'
-import { Button } from '@/components/ui/Button'
-import { SearchField } from '@/components/ui/SearchField'
-import { cn } from '@/lib/cn'
-import { useLocalSearchLibraryEvents } from '../hooks/useLocalSearchEvents'
-import { openMatch, openPaper } from '../lib/openTarget'
-import { useLocalSearchStore } from '../store'
-import LocalSearchResults from './LocalSearchResults'
 
 export default function LocalSearch({ tabs }: { tabs: ReactNode }) {
   const { input, query, items, loading, error, cursor, progress, setInput, refreshIndex, search } = useLocalSearchStore()
@@ -51,7 +51,7 @@ export default function LocalSearch({ tabs }: { tabs: ReactNode }) {
 
   return (
     <div className="absolute inset-0 overflow-auto bg-panel">
-      <div className={cn('relative mx-auto box-border min-h-full max-w-205 px-6', started && 'pb-16 pt-14')}>
+      <div className={cn('relative mx-auto box-border min-h-full max-w-205 px-6', started && 'pt-14 pb-16')}>
         {started
           ? (
               <>
@@ -77,9 +77,9 @@ export default function LocalSearch({ tabs }: { tabs: ReactNode }) {
               </>
             )
           : (
-              <div className="absolute left-6 right-6 top-1/2 -translate-y-1/2 max-[700px]:static max-[700px]:mt-[calc(50vh-1.6875rem)] max-[700px]:translate-y-0">
+              <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 max-[700px]:static max-[700px]:mt-[calc(50vh-1.6875rem)] max-[700px]:translate-y-0">
                 <div className="relative">
-                  <div className="absolute bottom-[calc(100%+0.75rem)] left-0 right-0 max-[700px]:bottom-[calc(100%+0.5rem)]">
+                  <div className="absolute inset-x-0 bottom-[calc(100%+0.75rem)] max-[700px]:bottom-[calc(100%+0.5rem)]">
                     {tabs}
                   </div>
                   {searchForm}

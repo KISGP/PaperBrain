@@ -1,10 +1,21 @@
+/**
+ * @description 高级搜索内联面板（全源通用）：多字段条件行（联合搜索）/ 排序 / 分类多选（仅 arXiv 消费）/ 日期区间。
+ * 受控组件：筛选值由父级持有（store.filters），改动即回调；条件在搜索提交时生效，面板本身不触发检索。
+ * 各源按能力表（shared/search/net/capabilities）消费 filters；面板据此展示当前来源会忽略或近似执行的维度。
+ */
+
+import type { PartialDateValue } from '@renderer/components/ui/PartialDateInput'
 import type { SearchCondition, SearchField, SearchFilters, SearchOperator } from '@shared/search/filters'
 import type { SearchCapability, SearchSourceCapabilities } from '@shared/search/net/capabilities'
-// 高级搜索内联面板（全源通用）：多字段条件行（联合搜索）/ 排序 / 分类多选（仅 arXiv 消费）/ 日期区间。
-// 受控组件：筛选值由父级持有（store.filters），改动即回调；条件在搜索提交时生效，面板本身不触发检索。
-// 各源按能力表（shared/search/net/capabilities）消费 filters；面板据此展示当前来源会忽略或近似执行的维度。
 import type React from 'react'
-import type { PartialDateValue } from '@/components/ui/PartialDateInput'
+import { Button } from '@renderer/components/ui/Button'
+import { Input, inputVariants } from '@renderer/components/ui/Input'
+import PartialDateInput from '@renderer/components/ui/PartialDateInput'
+import Select from '@renderer/components/ui/Select'
+import { SOURCE_LABEL } from '@renderer/features/search/net/lib/sources'
+import { cn } from '@renderer/lib/cn'
+import { useDismiss } from '@renderer/lib/useDismiss'
+import { menuItemCls } from '@renderer/styles/menu'
 import { ARXIV_CATEGORY_GROUPS } from '@shared/arxiv/taxonomy'
 import {
   FIELD_OPTIONS,
@@ -19,14 +30,6 @@ import {
 } from '@shared/search/net/capabilities'
 import { Check, ChevronDown, FilterX, Plus, Search, X } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { Input, inputVariants } from '@/components/ui/Input'
-import PartialDateInput from '@/components/ui/PartialDateInput'
-import Select from '@/components/ui/Select'
-import { cn } from '@/lib/cn'
-import { useDismiss } from '@/lib/useDismiss'
-import { menuItemCls } from '@/styles/menu'
-import { SOURCE_LABEL } from '../lib/sources'
 
 const CATEGORY_POPOVER_CLS
   = 'absolute left-0 top-full z-40 mt-1 rounded-lg border border-panel-border bg-panel p-1 shadow-pb-float'
@@ -158,14 +161,14 @@ function CategoryPicker({
                 placeholder="过滤分类代码或名称…"
                 aria-label="过滤分类"
               />
-              <div className="max-h-[18.75rem] overflow-auto pr-0.5">
+              <div className="max-h-75 overflow-auto pr-0.5">
                 {ARXIV_CATEGORY_GROUPS.map((grp) => {
                   const items = grp.items.filter(c => match(c.code, c.name))
                   if (!items.length)
                     return null
                   return (
                     <div key={grp.arch}>
-                      <div className="sticky top-0 bg-panel px-1 py-1 text-xs text-faint">
+                      <div className="sticky top-0 bg-panel p-1 text-xs text-faint">
                         {grp.arch}
                         {' '}
                         ·
@@ -180,13 +183,13 @@ function CategoryPicker({
                             type="button"
                             role="option"
                             aria-selected={on}
-                            className={cn(CATEGORY_OPTION_CLS, 'py-[0.25rem]', on && 'text-primary')}
+                            className={cn(CATEGORY_OPTION_CLS, 'py-1', on && 'text-primary')}
                             onClick={() =>
                               onChange(on
                                 ? selected.filter(s => s !== c.code)
                                 : [...selected, c.code])}
                           >
-                            <span className="w-[0.875rem] flex-none">
+                            <span className="w-3.5 flex-none">
                               {on
                                 ? <Check size={13} />
                                 : null}
@@ -285,7 +288,7 @@ export default function AdvancedPanel({
   const conditionOccurrences = new Map<string, number>()
   return (
     <div
-      className="mx-0.5 flex flex-col gap-2 rounded-xl border border-panel-border bg-panel px-3 py-3 shadow-sm"
+      className="mx-0.5 flex flex-col gap-2 rounded-xl border border-panel-border bg-panel p-3 shadow-sm"
       onKeyDown={(event) => {
         if (event.key === 'Enter' && !event.defaultPrevented && event.target instanceof HTMLInputElement) {
           event.preventDefault()
@@ -321,7 +324,7 @@ export default function AdvancedPanel({
           <div key={`${identity}-${occurrence}`} className="flex items-center gap-1.5">
             {i > 0
               ? (
-                  <div className="w-[5.375rem] flex-none">
+                  <div className="w-21.5 flex-none">
                     <Select
                       ariaLabel="连接词"
                       value={c.op ?? 'AND'}
@@ -331,7 +334,7 @@ export default function AdvancedPanel({
                   </div>
                 )
               : null}
-            <div className="w-[7rem] flex-none">
+            <div className="w-28 flex-none">
               <Select
                 ariaLabel="字段限定"
                 value={c.field}
@@ -396,7 +399,7 @@ export default function AdvancedPanel({
             )
           : null}
         <div className="flex items-center gap-1" role="group" aria-label="提交日期区间">
-          <div className="w-[7.375rem]">
+          <div className="w-29.5">
             <PartialDateInput
               value={from3}
               ariaLabel="起始日期"
@@ -407,7 +410,7 @@ export default function AdvancedPanel({
             />
           </div>
           <span className="text-base text-faint">~</span>
-          <div className="w-[7.375rem]">
+          <div className="w-29.5">
             <PartialDateInput
               value={to3}
               ariaLabel="截止日期"
@@ -434,7 +437,7 @@ export default function AdvancedPanel({
       </div>
       {notes.length
         ? (
-            <div className="mt-0.5 flex flex-col gap-0.5 border-t border-hairline pt-1.5 text-sm leading-[1.5] text-faint">
+            <div className="mt-0.5 flex flex-col gap-0.5 border-t border-hairline pt-1.5 text-sm leading-normal text-faint">
               {notes.map(n => (
                 <span key={n.key}>{n.text}</span>
               ))}

@@ -1,11 +1,14 @@
+/**
+ * @description 阅读进度：圆环徽标 + 百分比；点击弹迷你滑杆气泡即时设置（松手回写 progress 0..1）。
+ * 手动优先：拖过即标记 manual（手动值为下限，自动估算高于时抬升），气泡内提供「恢复自动估算」。
+ */
+
 import type { Paper, PaperPatch } from '@shared/types'
+import { Button } from '@renderer/components/ui/Button'
+import Slider from '@renderer/components/ui/Slider'
 import { RotateCcw } from 'lucide-react'
-// 阅读进度：圆环徽标 + 百分比；点击弹迷你滑杆气泡即时设置（松手回写 progress 0..1）。
-// 手动优先：拖过即标记 manual（手动值为下限，自动估算高于时抬升），气泡内提供「恢复自动估算」。
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import Slider from '@/components/ui/Slider'
 
 export default function ProgressRing({
   paper,
@@ -97,10 +100,10 @@ export default function ProgressRing({
       </Button>
       {open
         ? (
-            <div className="absolute right-0 top-full z-20 mt-1 w-44 rounded-md border border-panel-border bg-panel p-2.5 shadow-pb-md">
+            <div className="absolute top-full right-0 z-20 mt-1 w-44 rounded-md border border-panel-border bg-panel p-2.5 shadow-pb-md">
               <div className="mb-1.5 flex items-center justify-between text-xs text-muted">
                 <span>阅读进度</span>
-                <span className="tabular-nums text-text">
+                <span className="text-text tabular-nums">
                   {val}
                   %
                 </span>

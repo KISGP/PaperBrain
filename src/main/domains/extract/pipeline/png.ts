@@ -1,4 +1,7 @@
-// 提取管线的 PNG 编码（worker 与主进程共享）：RGBA 原始位图 → PNG（filter None + zlib deflate，零额外依赖）。
+/**
+ * @description 提取管线的 PNG 编码（worker 与主进程共享）：RGBA 原始位图 → PNG（filter None + zlib deflate，零额外依赖）。
+ */
+
 import { deflateSync } from 'node:zlib'
 
 // CRC-32 查表（IEEE 802.3 反射多项式 0xEDB88320）

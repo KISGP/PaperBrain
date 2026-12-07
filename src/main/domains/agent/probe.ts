@@ -1,20 +1,23 @@
+/**
+ * @description 探测与引擎：面板可用性清单（快探/deep 实跑三态）、连接测试、手动引擎目录验证、版本探测。
+ * 探测结果落本机缓存 cache.json 跨重启复用；测试连接与常驻面板进程相互独立（零模型调用）。
+ */
+
+import type { AgentSpawn } from '@main/domains/agent/registry'
+import type { AgentConf, AgentInfo, AgentProbeEntry, AgentTestResult } from '@main/domains/agent/types'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import type { AgentSpawn } from './registry'
-import type { AgentConf, AgentInfo, AgentProbeEntry, AgentTestResult } from './types'
-// 探测与引擎：面板可用性清单（快探/deep 实跑三态）、连接测试、手动引擎目录验证、版本探测。
-// 探测结果落本机缓存 cache.json 跨重启复用；测试连接与常驻面板进程相互独立（零模型调用）。
 import { spawn } from 'node:child_process'
-import { app } from 'electron'
-import log from 'electron-log/main'
-import { readCacheSection, writeCacheSection } from '../../infra/cache'
-import { handshake } from './adapter'
+import { handshake } from '@main/domains/agent/adapter'
 import {
   agentMissingReason,
   AGENTS,
 
   dshVersion,
   resolveAgentSpawn,
-} from './registry'
+} from '@main/domains/agent/registry'
+import { readCacheSection, writeCacheSection } from '@main/infra/cache'
+import { app } from 'electron'
+import log from 'electron-log/main'
 
 const probeLog = log.scope('agent')
 

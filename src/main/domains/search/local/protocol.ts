@@ -1,6 +1,9 @@
-// 主进程 ⇄ 检索 worker（UtilityProcess）请求-响应协议：parentPort postMessage 逐条 JSON。
-// 服务类型（结果/进度）与渲染层共用 @shared/search/local/types；论文完整行由主进程回填，
-// worker 只回论文 id（PaperDetail 组装所需的多表查询留在主进程读写连接上）。
+/**
+ * @description 主进程 ⇄ 检索 worker（UtilityProcess）请求-响应协议：parentPort postMessage 逐条 JSON。
+ * 服务类型（结果/进度）与渲染层共用 @shared/search/local/types；论文完整行由主进程回填，
+ * worker 只回论文 id（PaperDetail 组装所需的多表查询留在主进程读写连接上）。
+ */
+
 import type { LibrarySearchMatch, LibrarySearchProgress } from '@shared/search/local/types'
 
 /**

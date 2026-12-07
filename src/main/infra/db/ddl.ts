@@ -1,8 +1,11 @@
+/**
+ * @description 运行时 DDL 生成：从 drizzle 表定义（drizzle.ts，唯一事实源）拼 CREATE TABLE / CREATE INDEX。
+ * 只支持本项目用到的列属性面：literal DEFAULT（string/number）、notNull、单列主键、
+ * 复合主键、单列外键 REFERENCES、显式命名索引/唯一索引；SQL 形态的 DEFAULT 不在支持面内，
+ * 函数式 default（$defaultFn/$onUpdate）仅运行时注入、不落 DDL。
+ */
+
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core'
-// 运行时 DDL 生成：从 drizzle 表定义（drizzle.ts，唯一事实源）拼 CREATE TABLE / CREATE INDEX。
-// 只支持本项目用到的列属性面：literal DEFAULT（string/number）、notNull、单列主键、
-// 复合主键、单列外键 REFERENCES、显式命名索引/唯一索引；SQL 形态的 DEFAULT 不在支持面内，
-// 函数式 default（$defaultFn/$onUpdate）仅运行时注入、不落 DDL。
 import {
   getTableConfig,
 

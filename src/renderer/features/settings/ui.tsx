@@ -1,8 +1,11 @@
-// 设置页排版原语：设置行、分节标题与详情字段行；通用原语（开关/分段/图标钮/分组容器/说明气泡/输入外观）在 components/ui。
+/**
+ * @description 设置页排版原语：设置行、分节标题与详情字段行；通用原语（开关/分段/图标钮/分组容器/说明气泡/输入外观）在 components/ui。
+ */
+
 import type { ReactNode } from 'react'
-import InfoTip from '@/components/ui/InfoTip'
-import { Input } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
+import InfoTip from '@renderer/components/ui/InfoTip'
+import { Input } from '@renderer/components/ui/Input'
+import { cn } from '@renderer/lib/cn'
 
 /**
  * @description 详情字段行：左标签右输入，标签宽固定跨行对齐（展开详情编辑区用）。
@@ -51,12 +54,12 @@ export function SettingRow({
             : null}
         </div>
         {note
-          ? <div className="mt-1 text-sm leading-[1.5] text-muted">{note}</div>
+          ? <div className="mt-1 text-sm leading-normal text-muted">{note}</div>
           : null}
       </div>
       {control
         ? (
-            <div className="flex w-[13.75rem] flex-none items-center justify-end gap-2">{control}</div>
+            <div className="flex w-55 flex-none items-center justify-end gap-2">{control}</div>
           )
         : null}
     </div>
@@ -74,7 +77,7 @@ export function GroupCaption({
   action?: ReactNode
 }) {
   return (
-    <div className="mb-1 mt-10 flex items-center gap-3 first:mt-0">
+    <div className="mt-10 mb-1 flex items-center gap-3 first:mt-0">
       <span className="flex-none text-lg font-semibold text-text">{children}</span>
       <span className="h-px flex-1 bg-hairline" aria-hidden />
       {action

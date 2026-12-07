@@ -1,8 +1,11 @@
+/**
+ * @description PDF 文档 Worker 共享层：嵌套解析 worker、文档级单例状态（docRef）、页面/文本/链接缓存、
+ * OffscreenCanvas 适配工厂与 getPage。
+ */
+
+import type { TextContentLike } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
+import type { LinkInfo, OutlineNode, PageInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
-import type { TextContentLike } from './pdfDocApi'
-import type { LinkInfo, OutlineNode, PageInfo } from './pdfDocTypes'
-// PDF 文档 Worker 共享层：嵌套解析 worker、文档级单例状态（docRef）、页面/文本/链接缓存、
-// OffscreenCanvas 适配工厂与 getPage。
 import * as pdfjsLib from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 

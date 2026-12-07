@@ -1,3 +1,10 @@
+/**
+ * @description 页内批注上屏编排 hook：单页批注的状态与交互中枢——选区创建、卡片列避让重排、命中钉住、
+ * 页内右键菜单、把手拖动与高亮几何；由 pdf/PageView 编排进页面表面，呈现交给本域组件。
+ */
+
+import type { AnnotationSpill } from '@renderer/features/annotations/lib/annotationLayout'
+import type { Rect, SelBar } from '@renderer/lib/pageGeometry'
 import type { AnnColor } from '@shared/lib/annColors'
 import type { Annotation, AnnotationCardOrder, AnnotationKind, AnnotationSegment } from '@shared/types'
 import type {
@@ -5,15 +12,11 @@ import type {
   ReactNode,
   RefObject,
 } from 'react'
-import type { AnnotationSpill } from '../lib/annotationLayout'
-import type { Rect, SelBar } from '@/lib/pageGeometry'
-// 页内批注上屏编排 hook：单页批注的状态与交互中枢——选区创建、卡片列避让重排、命中钉住、
-// 页内右键菜单、把手拖动与高亮几何；由 pdf/PageView 编排进页面表面，呈现交给本域组件。
+import useEdgeDrag from '@renderer/features/annotations/hooks/useEdgeDrag'
+import { ANNOTATION_CARD_GAP, firstPageOf, layoutAnnotationCards, quadsForOf } from '@renderer/features/annotations/lib/annotationLayout'
+import { buildSelectionQuads } from '@renderer/lib/pageGeometry'
+import { inkHitAt } from '@renderer/lib/penStroke'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { buildSelectionQuads } from '@/lib/pageGeometry'
-import { inkHitAt } from '@/lib/penStroke'
-import { ANNOTATION_CARD_GAP, firstPageOf, layoutAnnotationCards, quadsForOf } from '../lib/annotationLayout'
-import useEdgeDrag from './useEdgeDrag'
 
 /**
  * @description 选区文本规范化：PDF 跨行句子整理为连续可粘贴文本——行尾连字符先接回整词。

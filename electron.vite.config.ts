@@ -3,8 +3,6 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-// electron-vite 配置：官方三段式默认路径（src/main / src/preload / src/renderer）。
-// 渲染层 alias：@ → src/renderer（渲染层直接调 window.api / @/lib/ipc）。
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import { DEFAULT_THEME_SCHEME, schemeCssVars } from './src/shared/lib/themeSchemes'
 
@@ -59,6 +57,7 @@ export default defineConfig({
     ],
     resolve: {
       alias: {
+        '@main': r('./src/main'),
         '@shared': r('./src/shared'),
       },
     },
@@ -85,6 +84,7 @@ export default defineConfig({
     ],
     resolve: {
       alias: {
+        '@main': r('./src/main'),
         '@shared': r('./src/shared'),
       },
     },
@@ -107,7 +107,7 @@ export default defineConfig({
     ],
     resolve: {
       alias: {
-        '@': r('./src/renderer'),
+        '@renderer': r('./src/renderer'),
         '@shared': r('./src/shared'),
       },
     },

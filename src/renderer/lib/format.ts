@@ -1,4 +1,7 @@
-// 展示格式化助手（跨域共用单一实现；fmtBytes 实现单点在 shared）。
+/**
+ * @description 展示格式化助手（跨域共用单一实现；fmtBytes 实现单点在 shared）。
+ */
+
 export { fmtBytes } from '@shared/lib/fmtBytes'
 
 /**

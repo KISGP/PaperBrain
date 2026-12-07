@@ -1,9 +1,12 @@
-import type { DbHandle, Json } from '../../../infra/db/client'
-// 分组域：名义集合字典 + item_groups 成员联结（模式与标签字典同构）。
+/**
+ * @description 分组域：名义集合字典 + item_groups 成员联结（模式与标签字典同构）。
+ */
+
+import type { DbHandle, Json } from '@main/infra/db/client'
+import { newId, nowTs } from '@main/infra/db/client'
+import { groups, itemGroups } from '@main/infra/db/drizzle'
+import { bumpPapersVersion } from '@main/infra/papersVersion'
 import { and, eq, sql } from 'drizzle-orm'
-import { newId, nowTs } from '../../../infra/db/client'
-import { groups, itemGroups } from '../../../infra/db/drizzle'
-import { bumpPapersVersion } from '../../../infra/papersVersion'
 
 /**
  * @description 全部分组，按 sortOrder 升序、同序再按名称（成员计数由渲染层从 papers[].groupIds 派生）。

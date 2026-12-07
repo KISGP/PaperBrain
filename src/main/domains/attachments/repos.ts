@@ -1,8 +1,7 @@
-import type { DbHandle, Json } from '../../infra/db/client'
-// 附件表行：按条目/文件名/主附件查询，以及行级增删改。
+import type { DbHandle, Json } from '@main/infra/db/client'
+import { newId, nowTs } from '@main/infra/db/client'
+import { attachments, items } from '@main/infra/db/drizzle'
 import { and, eq, inArray } from 'drizzle-orm'
-import { newId, nowTs } from '../../infra/db/client'
-import { attachments, items } from '../../infra/db/drizzle'
 
 /**
  * @description 条目行是否存在（附件启动修复的归属校验）。

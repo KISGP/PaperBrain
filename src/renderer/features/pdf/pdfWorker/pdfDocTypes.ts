@@ -1,5 +1,8 @@
-// PDF 文档 Worker 与主线程共享的纯数据类型（structured clone 安全）。
-// 主线程不再持有 pdf.js 文档：页尺寸/文本/大纲/链接/引用/位图全部经此契约传输。
+/**
+ * @description PDF 文档 Worker 与主线程共享的纯数据类型（structured clone 安全）。
+ * 主线程不再持有 pdf.js 文档：页尺寸/文本/大纲/链接/引用/位图全部经此契约传输。
+ */
+
 import type { PdfOutlineNode } from '@shared/types'
 
 export interface PageInfo {

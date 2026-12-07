@@ -1,7 +1,7 @@
+import type { Cmd } from '@main/app/backend'
 import type { FeishuFileAction } from '@shared/cloudDocs/feishu'
-import type { Cmd } from '../../../app/backend'
-import { closeFeishuEditors, openFeishuEditor } from './editor'
-import { cancelConnect, connect, connectionStatus, createDocument, createFolder, disconnect, importMarkdown, listFiles, listWikiNodes, listWikiSpaces, manageFile, openRegistration, registrationStatus, searchDocuments } from './service'
+import { closeFeishuEditors, openFeishuEditor } from '@main/domains/cloudDocs/feishu/editor'
+import { cancelConnect, connect, connectionStatus, createDocument, createFolder, disconnect, importMarkdown, listFiles, listWikiNodes, listWikiSpaces, manageFile, openRegistration, registrationStatus, searchDocuments } from '@main/domains/cloudDocs/feishu/service'
 
 let disconnecting = false
 

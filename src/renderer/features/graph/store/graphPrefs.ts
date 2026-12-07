@@ -1,6 +1,9 @@
-// 图谱视图偏好：布局模式、标签节点显隐、孤儿论文隐藏、节点尺寸、连线样式与弯度、标签文字、密度、物理松紧、环形间距；localStorage 持久化（损坏整体回退默认）。
+/**
+ * @description 图谱视图偏好：布局模式、标签节点显隐、孤儿论文隐藏、节点尺寸、连线样式与弯度、标签文字、密度、物理松紧、环形间距；localStorage 持久化（损坏整体回退默认）。
+ */
+
+import { logger } from '@renderer/lib/logger'
 import { create } from 'zustand'
-import { logger } from '@/lib/logger'
 
 const STORAGE_KEY = 'pb:graphPrefs'
 

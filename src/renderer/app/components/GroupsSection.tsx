@@ -21,6 +21,13 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import RailEmptyCard from '@renderer/app/components/RailEmptyCard'
+import { useRailRowHeight } from '@renderer/app/hooks/useRailRowHeight'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import { cn } from '@renderer/lib/cn'
+import { isImeComposing } from '@renderer/lib/imeGuard'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
 import {
   ChevronDown,
   ChevronRight,
@@ -33,13 +40,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { List, useListRef } from 'react-window'
-import { useRailRowHeight } from '@/app/hooks/useRailRowHeight'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
-import { isImeComposing } from '@/lib/imeGuard'
-import { MENU_PANEL_CLS, menuItemCls } from '@/styles/menu'
-import RailEmptyCard from './RailEmptyCard'
 
 const ListAny = List as unknown as React.ComponentType<Record<string, unknown>>
 
@@ -107,7 +107,7 @@ function groupInitial(name: string): string {
 function labelCls(open: boolean) {
   return cn(
     'min-w-0 flex-1 truncate text-left transition-opacity duration-150',
-    open ? 'pl-1 pr-2 opacity-100' : 'pl-0 pr-0 opacity-0',
+    open ? 'pr-2 pl-1 opacity-100' : 'px-0 opacity-0',
   )
 }
 
@@ -176,7 +176,7 @@ function GroupRow({
       onClick={onOpen}
       onKeyDown={onRowKeyDown}
       className={cn(
-        'group relative flex h-[2.125rem] w-full items-center overflow-hidden whitespace-nowrap rounded-md border-0 bg-transparent p-0 text-base text-muted transition-colors hover:bg-hover hover:text-text',
+        'group relative flex h-8.5 w-full items-center overflow-hidden rounded-md border-0 bg-transparent p-0 text-base whitespace-nowrap text-muted transition-colors hover:bg-hover hover:text-text',
         active && 'bg-selected text-text',
         sideOpen && !editing && 'cursor-pointer',
         isDragging && 'z-10 opacity-70 shadow-sm',
@@ -184,7 +184,7 @@ function GroupRow({
     >
       {active
         ? (
-            <span className="pointer-events-none absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-accent" />
+            <span className="pointer-events-none absolute top-1/2 left-0 h-4 w-0.5 -translate-y-1/2 rounded-full bg-accent" />
           )
         : null}
 
@@ -193,7 +193,7 @@ function GroupRow({
         ref={sideOpen && !editing
           ? setActivatorNodeRef
           : undefined}
-        className="relative flex h-full w-8 flex-none items-center justify-center touch-none"
+        className="relative flex h-full w-8 flex-none touch-none items-center justify-center"
         {...(sideOpen && !editing
           ? {
               ...attributes,
@@ -219,7 +219,7 @@ function GroupRow({
           : (
               <span
                 className={cn(
-                  'flex h-6 w-6 flex-none items-center justify-center rounded-full border text-xs leading-none',
+                  'flex size-6 flex-none items-center justify-center rounded-full border text-xs leading-none',
                   active
                     ? 'border-transparent bg-selected text-text'
                     : 'border-chipborder bg-chipbg text-muted',
@@ -292,7 +292,7 @@ function GroupRow({
                   <>
                     <span
                       className={cn(
-                        'flex-none text-2xs leading-[1.4] tabular-nums text-faint transition-opacity duration-150 group-hover:hidden',
+                        'flex-none text-2xs leading-[1.4] text-faint tabular-nums transition-opacity duration-150 group-hover:hidden',
                         sideOpen ? 'opacity-100' : 'opacity-0',
                       )}
                     >
@@ -877,7 +877,7 @@ export default function GroupsSection({
     >
       <ContextMenu.Root>
         <ContextMenu.Trigger asChild>
-          <div className="flex h-[1.625rem] items-center justify-between">
+          <div className="flex h-6.5 items-center justify-between">
             <div className={cn('flex min-w-0 items-center gap-0.5', !sideOpen && 'hidden')}>
               <Button
                 type="button"
@@ -893,7 +893,7 @@ export default function GroupsSection({
                   ? <ChevronRight size={13} />
                   : <ChevronDown size={13} />}
               </Button>
-              <span className="truncate pl-0.5 text-xs font-medium uppercase tracking-wide text-faint">
+              <span className="truncate pl-0.5 text-xs font-medium tracking-wide text-faint uppercase">
                 分组
               </span>
             </div>
@@ -901,7 +901,7 @@ export default function GroupsSection({
               variant="ghost"
               type="button"
               size="icon-xs"
-              className={cn('flex-none [&_svg]:size-4', !sideOpen && 'mx-auto h-[2.125rem] w-8')}
+              className={cn('flex-none [&_svg]:size-4', !sideOpen && 'mx-auto h-8.5 w-8')}
               aria-label={!sideOpen
                 ? '分组'
                 : '新建分组'}
@@ -934,7 +934,7 @@ export default function GroupsSection({
 
       {!groupsCollapsed && creating
         ? (
-            <div className="flex h-[1.875rem] items-center px-1">
+            <div className="flex h-pane-label items-center px-1">
               <Input
                 size="inline"
                 placeholder="分组名…"
@@ -978,7 +978,7 @@ export default function GroupsSection({
             >
               <div
                 ref={setScrollElement}
-                className="h-full min-h-0 flex-1 overflow-y-auto no-scrollbar"
+                className="no-scrollbar h-full min-h-0 flex-1 overflow-y-auto"
                 aria-label="分组列表"
                 tabIndex={0}
                 onKeyDown={handleViewportKeyDown}
@@ -1008,7 +1008,7 @@ export default function GroupsSection({
               <DragOverlay dropAnimation={null}>
                 {activePointerGroup
                   ? (
-                      <div className="flex h-[2.125rem] items-center gap-2 rounded-md bg-panel px-2 text-sm text-text shadow-pb">
+                      <div className="flex h-8.5 items-center gap-2 rounded-md bg-panel px-2 text-sm text-text shadow-pb">
                         {sideOpen
                           ? <Folder size={15} />
                           : <span>{groupInitial(activePointerGroup.name)}</span>}

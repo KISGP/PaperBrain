@@ -1,8 +1,8 @@
-// PaperBrain 领域类型定义（前后端共享的唯一数据契约来源的 TS 侧镜像）
-
 /**
- * @description ACP 会话可用模式及 Agent 当前选中的模式。
+ * @description PaperBrain 领域类型定义（前后端共享的唯一数据契约来源的 TS 侧镜像）
+ * ACP 会话可用模式及 Agent 当前选中的模式。
  */
+
 export interface AgentModeState {
   /** 模式稳定标识。 */
   currentModeId: string

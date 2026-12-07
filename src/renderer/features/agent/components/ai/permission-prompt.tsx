@@ -1,10 +1,13 @@
+/**
+ * @description agent 权限批准条：独立单行卡，宿主渲染在输入卡正上方；无遮罩，仅按钮操作，rawInput 不展示。
+ */
+
 import type { AgentPermissionRequest } from '@shared/types'
+import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
+import { logger } from '@renderer/lib/logger'
 import { ShieldAlert, X } from 'lucide-react'
-// agent 权限批准条：独立单行卡，宿主渲染在输入卡正上方；无遮罩，仅按钮操作，rawInput 不展示。
 import { useCallback, useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
-import { logger } from '@/lib/logger'
 
 // ACP kind → 按钮短文案与 title 完整文案(单一映射);未知 kind 回退 option.name。
 const KIND_LABELS: Record<string, { short: string, label: string }> = {
@@ -54,7 +57,7 @@ export function PermissionPrompt({
   const operation = request.toolCall.title || request.toolCall.name || 'Agent 请求执行操作'
 
   return (
-    <div className="mb-2 flex items-center gap-2 rounded-xl border border-panel-border bg-panel px-2.5 py-1.5 shadow-float">
+    <div className="shadow-float mb-2 flex items-center gap-2 rounded-xl border border-panel-border bg-panel px-2.5 py-1.5">
       <span className="flex size-5 flex-none items-center justify-center rounded-md bg-blue-soft text-accent">
         <ShieldAlert size={12} />
       </span>

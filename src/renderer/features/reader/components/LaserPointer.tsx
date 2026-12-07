@@ -1,12 +1,15 @@
+/**
+ * @description 激光笔指读层，交互与视觉对齐 Excalidraw 官方激光笔：光标 = 手持激光笔 SVG data URL（浏览器级跟随，明/暗两版）；
+ * 按住拖动出轨迹、松手整段衰减——轨迹点存 [x, y, 采样时刻]，每帧裁掉头部衰减到零压力的点，再把「尾距/年龄双衰减」写进压力槽后
+ * 经 perfect-freehand getStroke（thinning=1，半径 = size × easing(压力)）生成变宽填充轮廓，
+ * 单个 SVG path 每帧重设 d，轨迹全部衰减即停 rAF（静止时零持续开销）。
+ * 只接管页面滚动容器：捕获阶段拦截按下/点击/右键（防选择、防链接跳转、防批注菜单），滚轮与滚动条零干预——滚页等原生滚动全部保留，工具栏/侧栏/面板始终可点。
+ */
+
 import type { RefObject } from 'react'
+import { getSvgPathFromStroke } from '@renderer/lib/penStroke'
 import { getStroke } from 'perfect-freehand'
-// 激光笔指读层，交互与视觉对齐 Excalidraw 官方激光笔：光标 = 手持激光笔 SVG data URL（浏览器级跟随，明/暗两版）；
-// 按住拖动出轨迹、松手整段衰减——轨迹点存 [x, y, 采样时刻]，每帧裁掉头部衰减到零压力的点，再把「尾距/年龄双衰减」写进压力槽后
-// 经 perfect-freehand getStroke（thinning=1，半径 = size × easing(压力)）生成变宽填充轮廓，
-// 单个 SVG path 每帧重设 d，轨迹全部衰减即停 rAF（静止时零持续开销）。
-// 只接管页面滚动容器：捕获阶段拦截按下/点击/右键（防选择、防链接跳转、防批注菜单），滚轮与滚动条零干预——滚页等原生滚动全部保留，工具栏/侧栏/面板始终可点。
 import { useEffect, useRef } from 'react'
-import { getSvgPathFromStroke } from '@/lib/penStroke'
 
 /**
  * @description 轨迹颜色：Excalidraw 默认激光红。
@@ -294,7 +297,7 @@ export default function LaserPointer({ containerRef }: { containerRef: RefObject
   }, [containerRef])
 
   return (
-    <svg className="pointer-events-none fixed inset-0 z-50 h-full w-full">
+    <svg className="pointer-events-none fixed inset-0 z-50 size-full">
       <path ref={pathRef} fill={LASER_COLOR} />
     </svg>
   )

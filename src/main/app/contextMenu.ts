@@ -1,6 +1,9 @@
-// 原生右键菜单（仅预览子视图）：预览加载外部网页（无 preload，自定义菜单装不上），
-// 保留 electron-context-menu 提供浏览器级行为（复制图片/链接等）。应用自有窗口走
-// renderer 全局自定义菜单（src/renderer/lib/appContextMenu.ts）。
+/**
+ * @description 原生右键菜单（仅预览子视图）：预览加载外部网页（无 preload，自定义菜单装不上），
+ * 保留 electron-context-menu 提供浏览器级行为（复制图片/链接等）。应用自有窗口走
+ * renderer 全局自定义菜单（src/renderer/lib/appContextMenu.ts）。
+ */
+
 import type { WebContentsView } from 'electron'
 import log from 'electron-log/main'
 

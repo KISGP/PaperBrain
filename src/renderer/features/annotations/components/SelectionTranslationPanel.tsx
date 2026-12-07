@@ -1,4 +1,7 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
+import { Button } from '@renderer/components/ui/Button'
+import { addWordbookEntry } from '@renderer/features/wordbook/lib/addEntry'
+import { cn } from '@renderer/lib/cn'
 import { BookmarkPlus, Languages, Pin, X } from 'lucide-react'
 import {
 
@@ -8,9 +11,6 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { Button } from '@/components/ui/Button'
-import { addWordbookEntry } from '@/features/wordbook/lib/addEntry'
-import { cn } from '@/lib/cn'
 
 const MIN_WIDTH = 220
 const MIN_HEIGHT = 140
@@ -227,7 +227,7 @@ export default function SelectionTranslationPanel({
       ref={panelRef}
       role="dialog"
       aria-label="划词翻译"
-      className="fixed z-[100] flex flex-col rounded-lg border border-panel-border bg-panel text-text shadow-pb-float"
+      className="fixed z-100 flex flex-col rounded-lg border border-panel-border bg-panel text-text shadow-pb-float"
       style={{
         left: position?.left ?? 8,
         top: position?.top ?? 8,
@@ -247,7 +247,7 @@ export default function SelectionTranslationPanel({
     >
       <div className="flex h-9 flex-none items-center gap-1 border-b border-hairline px-2">
         <span
-          className="flex min-w-0 flex-1 cursor-grab touch-none select-none items-center gap-1.5 text-sm text-muted active:cursor-grabbing"
+          className="flex min-w-0 flex-1 cursor-grab touch-none items-center gap-1.5 text-sm text-muted select-none active:cursor-grabbing"
           onPointerDown={startDrag}
           onPointerMove={moveDrag}
           onPointerUp={endDrag}
@@ -280,7 +280,7 @@ export default function SelectionTranslationPanel({
           <X />
         </Button>
       </div>
-      <div className="min-h-0 flex-1 select-text overflow-auto whitespace-pre-wrap px-3 py-2 text-base leading-relaxed">
+      <div className="min-h-0 flex-1 overflow-auto px-3 py-2 text-base leading-relaxed whitespace-pre-wrap select-text">
         {translation.status === 'loading'
           ? '翻译中…'
           : translation.result}

@@ -1,7 +1,7 @@
 import type { TranslateProgress, TranslateRun, TranslateStage } from '@shared/types'
+import { logger } from '@renderer/lib/logger'
 import toast from 'react-hot-toast'
 import { create } from 'zustand'
-import { logger } from '@/lib/logger'
 
 /**
  * @description Rail 展示的单次翻译状态。

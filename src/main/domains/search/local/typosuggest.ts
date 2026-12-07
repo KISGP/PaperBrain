@@ -1,10 +1,13 @@
+/**
+ * @description 本地拼写候选（纯 TypeScript，无平台扩展依赖）：词频词表 + 长度分档截断编辑距离。
+ * 词表从 FTS 全文按词频提取（全量扫描后重建，持久化在 local.sqlite，启动时加载进内存）；
+ * 查询按词长分档给 typo 预算（<5 字母不候选，5-8 字母至多 1 次编辑，9 字母以上至多 2 次），
+ * 候选按编辑距离、词频排序取至多三个，沿用原词序号参与检索并按纠错代价参与论文排序。
+ */
+
 import type Database from 'better-sqlite3'
-// 本地拼写候选（纯 TypeScript，无平台扩展依赖）：词频词表 + 长度分档截断编辑距离。
-// 词表从 FTS 全文按词频提取（全量扫描后重建，持久化在 local.sqlite，启动时加载进内存）；
-// 查询按词长分档给 typo 预算（<5 字母不候选，5-8 字母至多 1 次编辑，9 字母以上至多 2 次），
-// 候选按编辑距离、词频排序取至多三个，沿用原词序号参与检索并按纠错代价参与论文排序。
 import { setImmediate } from 'node:timers/promises'
-import { FTS_TABLE, VOCAB_TABLE } from './schema'
+import { FTS_TABLE, VOCAB_TABLE } from '@main/domains/search/local/schema'
 
 const WORD_LENGTH = /^[a-z]{4,32}$/
 const WORD_RE = /\b[a-z]{4,32}\b/g

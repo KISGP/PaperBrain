@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react'
-// 确认对话框：danger 确认钮 + 取消钮的窄面板模态；遮罩与 Esc 均不关闭，仅按钮关闭。
+import Checkbox from '@renderer/components/ui/Checkbox'
+import ModalShell from '@renderer/components/ui/ModalShell'
+import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { useId } from 'react'
-import Checkbox from '@/components/ui/Checkbox'
-import ModalShell from '@/components/ui/ModalShell'
-import { DialogFooter } from '@/components/widget/DialogFooter'
-import { OVERLAY_Z } from '@/styles/overlayZ'
 
 interface ConfirmDialogProps {
   /** 标题 */
@@ -50,7 +49,7 @@ export default function ConfirmDialog({
       {children}
       {dontAsk
         ? (
-            <label className="mt-4 flex cursor-pointer select-none items-center gap-2 text-sm text-text">
+            <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm text-text select-none">
               <Checkbox checked={dontAsk.value} onChange={dontAsk.onChange} />
               {dontAsk.label ?? '下次不再询问'}
             </label>

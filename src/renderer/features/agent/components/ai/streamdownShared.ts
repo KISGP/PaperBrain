@@ -1,8 +1,11 @@
-// Streamdown 消息渲染共享装配：插件表与 \(…\) / \[…\] 定界符预处理，供 Response 与思考流共用。
-// remark-math 只认 $ / $$，\( \[ 必须在文本进入 Streamdown 前完成转换。
+/**
+ * @description Streamdown 消息渲染共享装配：插件表与 \(…\) / \[…\] 定界符预处理，供 Response 与思考流共用。
+ * remark-math 只认 $ / $$，\( \[ 必须在文本进入 Streamdown 前完成转换。
+ */
+
+import { mermaidDiagramPlugin } from '@renderer/lib/mermaid'
 import { cjk } from '@streamdown/cjk'
 import { createMathPlugin } from '@streamdown/math'
-import { mermaidDiagramPlugin } from '@/lib/mermaid'
 
 /**
  * @description Streamdown 插件表：cjk 中文断行 + math + mermaid 图表；singleDollarTextMath 开启后单 $ 与预处理产物 $…$ 均可渲染。

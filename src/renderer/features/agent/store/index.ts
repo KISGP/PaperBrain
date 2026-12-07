@@ -1,14 +1,17 @@
+/**
+ * @description agent 面板会话级状态（阅读窗各标签 / 独立聊天窗各自一份实例）：会话改 chatId 键（chats.sqlite 行），
+ * 消息流在内存累积、turn 终态整批落库；重开面板自动恢复最近会话并按能力协商恢复原生上下文。
+ * 标签关闭 = 内存会话弃置（历史在库）；停靠 ↔ 独立窗的快照迁移链不变（承载键仍为 docKey）。
+ */
+
+import type { AgentPreset } from '@renderer/features/agent/lib/presets'
 import type { AgentModeState, AgentPermissionRequest, AgentToolOutput, ChatSession, PromptPart } from '@shared/types'
-import type { AgentPreset } from '../lib/presets'
+import { DEFAULT_AGENT_PRESETS, presetsOf } from '@renderer/features/agent/lib/presets'
+import { msgsToRows, nextMsgId, rowsToMsgs } from '@renderer/features/agent/store/chatRows'
+import { appendThoughtMsg, systemNoteMsg, toolNoteMsg } from '@renderer/features/agent/store/messageOps'
+import { logger } from '@renderer/lib/logger'
 import toast from 'react-hot-toast'
-// agent 面板会话级状态（阅读窗各标签 / 独立聊天窗各自一份实例）：会话改 chatId 键（chats.sqlite 行），
-// 消息流在内存累积、turn 终态整批落库；重开面板自动恢复最近会话并按能力协商恢复原生上下文。
-// 标签关闭 = 内存会话弃置（历史在库）；停靠 ↔ 独立窗的快照迁移链不变（承载键仍为 docKey）。
 import { create } from 'zustand'
-import { logger } from '@/lib/logger'
-import { DEFAULT_AGENT_PRESETS, presetsOf } from '../lib/presets'
-import { msgsToRows, nextMsgId, rowsToMsgs } from './chatRows'
-import { appendThoughtMsg, systemNoteMsg, toolNoteMsg } from './messageOps'
 
 export type AgentMsgRole = 'user' | 'assistant' | 'thought' | 'tool' | 'error' | 'system'
 

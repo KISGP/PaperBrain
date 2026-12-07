@@ -1,4 +1,4 @@
-import { Spinner } from '@/components/ui/Spinner'
+import { Spinner } from '@renderer/components/ui/Spinner'
 
 export default function ReaderLoading({ label = '正在加载文档…' }: { label?: string }) {
   return (

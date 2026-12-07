@@ -1,23 +1,26 @@
+/**
+ * @description 设置页「标注颜色」行：整张色板管理（增/改/排序/删 + 语义描述编辑，描述随会话注入 AI 选色）。
+ * 添加/编辑展开为行下 520px 编辑卡（右对齐）：左列自定义取色器，右列 HEX 与语义描述填充输入，
+ * 动作收在右列底部；取色器用 @uiw/react-color-sketch（disableAlpha，关内置预设色与输入行、透明底），
+ * 渐变面高度由 .ann-picker 的 CSS 覆盖（组件内联 150px 定高）。
+ * 变更即写 settings.annotationColors 并广播 ann-colors-changed，阅读窗监听后同步色板。
+ * 删除保护：色板至少保留一个颜色（AI 选色与手动批注的底线）。
+ */
+
 import type { AnnColor } from '@shared/lib/annColors'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import { SettingRow } from '@renderer/features/settings/ui'
+import { cn } from '@renderer/lib/cn'
+import { emit } from '@renderer/lib/ipc'
+import { saveSetting } from '@renderer/lib/settings'
 import { annColorsOf } from '@shared/lib/annColors'
 import { useQueryClient } from '@tanstack/react-query'
 import Sketch from '@uiw/react-color-sketch'
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react'
-// 设置页「标注颜色」行：整张色板管理（增/改/排序/删 + 语义描述编辑，描述随会话注入 AI 选色）。
-// 添加/编辑展开为行下 520px 编辑卡（右对齐）：左列自定义取色器，右列 HEX 与语义描述填充输入，
-// 动作收在右列底部；取色器用 @uiw/react-color-sketch（disableAlpha，关内置预设色与输入行、透明底），
-// 渐变面高度由 .ann-picker 的 CSS 覆盖（组件内联 150px 定高）。
-// 变更即写 settings.annotationColors 并广播 ann-colors-changed，阅读窗监听后同步色板。
-// 删除保护：色板至少保留一个颜色（AI 选色与手动批注的底线）。
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
-import { emit } from '@/lib/ipc'
-import { saveSetting } from '@/lib/settings'
-import { SettingRow } from '../ui'
 
 /**
  * @description 编辑态：现有色的下标，或新增。
@@ -197,7 +200,7 @@ export default function AnnColors() {
 
       {/* 编辑卡 */}
       {editing && (
-        <div className="ann-picker ml-auto mt-0.5 mb-3 flex w-[520px] gap-[18px] rounded-[14px] border border-white/[0.06] bg-panel p-4 shadow-[0_8px_28px_rgba(0,0,0,0.35)]">
+        <div className="ann-picker mt-0.5 mb-3 ml-auto flex w-130 gap-4.5 rounded-[14px] border border-white/6 bg-panel p-4 shadow-[0_8px_28px_rgba(0,0,0,0.35)]">
           <div className="flex-none">
             <Sketch
               color={editing.color}
@@ -212,8 +215,8 @@ export default function AnnColors() {
                   : cur))}
             />
           </div>
-          <div className="flex min-w-0 flex-1 pt-3 flex-col justify-between space-y-1.5">
-            <div className="mb-1 text-xs tracking-[0.05em] text-faint">
+          <div className="flex min-w-0 flex-1 flex-col justify-between space-y-1.5 pt-3">
+            <div className="mb-1 text-xs tracking-wider text-faint">
               语义描述
             </div>
             <Input
@@ -221,10 +224,10 @@ export default function AnnColors() {
               spellCheck={false}
               aria-label="颜色 HEX 值"
               onChange={e => setHex(e.target.value)}
-              className="h-[34px] w-[140px] rounded-lg border-transparent bg-chipbg focus:border-accent"
+              className="h-8.5 w-35 rounded-lg border-transparent bg-chipbg focus:border-accent"
             />
             <div>
-              <div className="mb-1 text-xs tracking-[0.05em] text-faint">
+              <div className="mb-1 text-xs tracking-wider text-faint">
                 语义描述
               </div>
               <Input
@@ -237,7 +240,7 @@ export default function AnnColors() {
                       ? { ...cur, desc: e.target.value }
                       : cur,
                   )}
-                className="h-[34px] rounded-lg border-transparent bg-chipbg focus:border-accent"
+                className="h-8.5 rounded-lg border-transparent bg-chipbg focus:border-accent"
               />
             </div>
             <div className="flex items-center">

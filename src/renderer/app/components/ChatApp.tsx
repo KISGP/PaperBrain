@@ -1,19 +1,22 @@
+/**
+ * @description agent 独立聊天窗：停靠面板的弹出承载（frameless 自绘窗控）。
+ * 会话快照由本窗挂载时经 IPC 拉取（agentChatSnapshotGet，写入本窗 store 的 chatId 键），流式事件全窗口广播；
+ * 收回走主进程请求链（agent-chat-dock-request → 本窗出快照 → agent-chat-return）。
+ */
+
+import type { ChatSnapshot } from '@renderer/features/agent/store'
 import type { CSSProperties } from 'react'
-import type { ChatSnapshot } from '../../features/agent/store/index'
+import WindowControls from '@renderer/app/components/WindowControls'
+import { Button } from '@renderer/components/ui/Button'
+import AgentPanel from '@renderer/features/agent/components/AgentPanel'
+import { useAgentUpdates } from '@renderer/features/agent/hooks/useAgentBridge'
+import { applyChatAttachOp } from '@renderer/features/agent/lib/attachOps'
+import { useAgentStore } from '@renderer/features/agent/store'
+import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
 import { docInfoOf, paperDocKey } from '@shared/docKey'
 import { PanelRightClose } from 'lucide-react'
-// agent 独立聊天窗：停靠面板的弹出承载（frameless 自绘窗控）。
-// 会话快照由本窗挂载时经 IPC 拉取（agentChatSnapshotGet，写入本窗 store 的 chatId 键），流式事件全窗口广播；
-// 收回走主进程请求链（agent-chat-dock-request → 本窗出快照 → agent-chat-return）。
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
-import AgentPanel from '../../features/agent/components/AgentPanel'
-import { useAgentUpdates } from '../../features/agent/hooks/useAgentBridge'
-import { applyChatAttachOp } from '../../features/agent/lib/attachOps'
-import { useAgentStore } from '../../features/agent/store/index'
-import WindowControls from './WindowControls'
 
 export default function ChatApp() {
   const docInfo = useMemo(() => docInfoOf(window.location.search), [])

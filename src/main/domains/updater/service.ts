@@ -1,7 +1,10 @@
-// updater 域服务：electron-updater 状态机封装——启动延迟检查一次、发现新版后台自动下载、
-// 用户点击后静默安装。托管源为 GitHub Releases（provider 由 electron-builder 打包时写入 app-update.yml）。
+/**
+ * @description updater 域服务：electron-updater 状态机封装——启动延迟检查一次、发现新版后台自动下载、
+ * 用户点击后静默安装。托管源为 GitHub Releases（provider 由 electron-builder 打包时写入 app-update.yml）。
+ */
+
+import type { Emitter } from '@main/infra/core'
 import type { UpdaterSnapshot } from '@shared/updater'
-import type { Emitter } from '../../infra/core'
 import { join } from 'node:path'
 import { app } from 'electron'
 import log from 'electron-log/main'

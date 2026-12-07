@@ -1,10 +1,13 @@
+/**
+ * @description 译文回填（pdf-lib + 即时子集等线）：逐视觉行字带遮盖 + 块内重排（BabelDOC typesetting
+ * 参数移植：行距/缩放步长/扩框冲突重试/标点悬挂/开括号行尾禁则/中英混排空隙/首行缩进/
+ * 词形字符不可断行）；溢出容忍 0——缩放到地板仍装不下整块保原文。
+ */
+
 import type { TranslateBlockData, TranslatePageData } from '@shared/types'
 import type { PDFFont, PDFPage } from 'pdf-lib'
 import { setImmediate } from 'node:timers/promises'
 import fontkit from '@pdf-lib/fontkit'
-// 译文回填（pdf-lib + 即时子集等线）：逐视觉行字带遮盖 + 块内重排（BabelDOC typesetting
-// 参数移植：行距/缩放步长/扩框冲突重试/标点悬挂/开括号行尾禁则/中英混排空隙/首行缩进/
-// 词形字符不可断行）；溢出容忍 0——缩放到地板仍装不下整块保原文。
 import { readFileSync } from 'fs-extra'
 import { PDFDocument, rgb } from 'pdf-lib'
 

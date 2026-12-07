@@ -1,9 +1,12 @@
+/**
+ * @description LaTeX 工作区变更编排：工作区创建/复制/移动/导入后的附件清单刷新与提取任务补行。
+ */
+
+import type { FigureDeps } from '@main/domains/extract'
+import type { Core, Emitter } from '@main/infra/core'
 import type { LatexImportEntry, LatexImportResolution, LatexImportResult } from '@shared/types'
-import type { FigureDeps } from '../../domains/extract'
-import type { Core, Emitter } from '../../infra/core'
-import { onAttachmentsChanged } from '../../domains/extract'
-// LaTeX 工作区变更编排：工作区创建/复制/移动/导入后的附件清单刷新与提取任务补行。
-import * as latex from '../../domains/latex/service'
+import { onAttachmentsChanged } from '@main/domains/extract'
+import { copyWorkspaceEntry, createProject, importWorkspaceEntries } from '@main/domains/latex'
 
 /**
  * @description LaTeX 工作区变更编排依赖。
@@ -25,7 +28,7 @@ export function createLatexProject(
   deps: LatexAttachmentsDeps,
   paperId: string,
 ): { directory: string, fileName: string } {
-  const result = latex.createProject(deps.core, paperId)
+  const result = createProject(deps.core, paperId)
   deps.emit('attachments-changed', { paperId })
   return result
 }
@@ -46,7 +49,7 @@ export async function copyLatexWorkspaceEntry(
   sourcePath: string,
   targetDirectory: string,
 ): Promise<{ path: string }> {
-  const result = await latex.copyWorkspaceEntry(
+  const result = await copyWorkspaceEntry(
     deps.core,
     paperId,
     workspaceRoot,
@@ -77,7 +80,7 @@ export async function importLatexWorkspaceEntries(
   entries: LatexImportEntry[],
   resolution?: LatexImportResolution,
 ): Promise<LatexImportResult> {
-  const result = await latex.importWorkspaceEntries(
+  const result = await importWorkspaceEntries(
     deps.core,
     paperId,
     workspaceRoot,

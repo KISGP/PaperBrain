@@ -1,8 +1,8 @@
+import { Input } from '@renderer/components/ui/Input'
+import ModalShell from '@renderer/components/ui/ModalShell'
+import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { useId, useState } from 'react'
-import { Input } from '@/components/ui/Input'
-import ModalShell from '@/components/ui/ModalShell'
-import { DialogFooter } from '@/components/widget/DialogFooter'
-import { OVERLAY_Z } from '@/styles/overlayZ'
 
 /**
  * @description PDF 翻译启动对话框，接收单页与闭区间组成的页码范围。
@@ -31,7 +31,7 @@ export default function TranslateRangeDialog({
       <div id={titleId} className="text-md font-semibold text-text">
         翻译 PDF
       </div>
-      <div className="mt-2 break-all text-sm text-muted">{fileName}</div>
+      <div className="mt-2 text-sm break-all text-muted">{fileName}</div>
       <form
         className="mt-4"
         onSubmit={(event) => {

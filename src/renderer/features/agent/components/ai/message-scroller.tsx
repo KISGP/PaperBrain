@@ -1,7 +1,12 @@
-// shadcn/ui Message Scroller（radix 变体，手动复制改造）：消息滚动器（自动贴底 + 回底按钮槽）。
-// 改造点：原语取 @shadcn/react/message-scroller；剔除 scroll-fade/scrollbar-* 自定义工具类与 rtl 变体；
-// 回底钮色改项目令牌；render prop 传 Button 档。
+/**
+ * @description shadcn/ui Message Scroller（radix 变体，手动复制改造）：消息滚动器（自动贴底 + 回底按钮槽）。
+ * 改造点：原语取 @shadcn/react/message-scroller；剔除 scroll-fade/scrollbar-* 自定义工具类与 rtl 变体；
+ * 回底钮色改项目令牌；render prop 传 Button 档。
+ */
+
 import type * as React from 'react'
+import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
 import {
   MessageScroller as MessageScrollerPrimitive,
   useMessageScroller,
@@ -9,8 +14,6 @@ import {
   useMessageScrollerVisibility,
 } from '@shadcn/react/message-scroller'
 import { ArrowDown } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
 
 function MessageScrollerProvider(
   props: React.ComponentProps<typeof MessageScrollerPrimitive.Provider>,
@@ -38,7 +41,7 @@ function MessageScrollerViewport({
   return (
     <MessageScrollerPrimitive.Viewport
       data-slot="message-scroller-viewport"
-      className={cn('size-full min-h-0 min-w-0 overflow-y-auto overscroll-contain contain-content [scrollbar-gutter:stable]', className)}
+      className={cn('size-full min-h-0 min-w-0 scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content', className)}
       {...props}
     />
   )

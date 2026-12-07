@@ -1,9 +1,9 @@
-// translate 域 LLM 并发闸：跨论文任务共享的动态信号量。容量可在运行中调整
-// （设置页并发数变更对后续获取生效），已获准许的持有者不受影响。
-
 /**
- * @description 排队等待条目：放行/拒绝与 abort 清理共用同一份监听引用。
+ * @description translate 域 LLM 并发闸：跨论文任务共享的动态信号量。容量可在运行中调整
+ * （设置页并发数变更对后续获取生效），已获准许的持有者不受影响。
+ * 排队等待条目：放行/拒绝与 abort 清理共用同一份监听引用。
  */
+
 interface Waiter {
   resolve: () => void
   reject: (err: unknown) => void

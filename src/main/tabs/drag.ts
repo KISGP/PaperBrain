@@ -1,16 +1,15 @@
+/**
+ * @description 拖出/拖入手势状态机：越出标签条进入预览态（浮层跟手、预热承载壳，松手才成窗）、
+ * 拖入 ghost 预览、跨 view 的 before-mouse-event 鼠标感知；
+ * 分屏组条目整体拖拽（isGroup）复用同一手势链路但永不构成拖出；
+ * 单页签窗的页签是壳层原生窗口拖动区，不进入本手势链路。
+ */
+
+import type { GhostMeta } from '@main/tabs/ghost'
+import type { ReaderTab } from '@main/tabs/registry'
 import type { MouseInputEvent, WebContents } from 'electron'
-import type { GhostMeta } from './ghost'
-import type { ReaderTab } from './registry'
 import { join } from 'node:path'
-// 拖出/拖入手势状态机：越出标签条进入预览态（浮层跟手、预热承载壳，松手才成窗）、
-// 拖入 ghost 预览、跨 view 的 before-mouse-event 鼠标感知；
-// 分屏组条目整体拖拽（isGroup）复用同一手势链路但永不构成拖出；
-// 单页签窗的页签是壳层原生窗口拖动区，不进入本手势链路。
-import { BrowserWindow } from 'electron'
-import { resolveIcon } from '../windows/appIcon'
-import { themeBackgroundColor } from '../windows/theme'
-import { hideGhost, moveGhost } from './ghost'
-import { closeShellTabs } from './index'
+import { hideGhost, moveGhost } from '@main/tabs/ghost'
 import {
   activeTab,
   orderAdd,
@@ -24,9 +23,13 @@ import {
   TABBAR_H,
   tabIconOf,
   tabs,
-} from './registry'
-import { attachView, focusTab, layoutShell, loadEntry, pushSplit, retireShell } from './shell'
-import { attachMergeWatch } from './windowMerge'
+} from '@main/tabs/registry'
+import { closeShellTabs } from '@main/tabs/service'
+import { attachView, focusTab, layoutShell, loadEntry, pushSplit, retireShell } from '@main/tabs/shell'
+import { attachMergeWatch } from '@main/tabs/windowMerge'
+import { resolveIcon } from '@main/windows/appIcon'
+import { themeBackgroundColor } from '@main/windows/theme'
+import { BrowserWindow } from 'electron'
 
 /* ---------- 拖出 / 拖入 ---------- */
 

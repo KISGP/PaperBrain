@@ -1,10 +1,10 @@
+import { Button } from '@renderer/components/ui/Button'
+import { Textarea } from '@renderer/components/ui/Textarea'
+import { logger } from '@renderer/lib/logger'
 import katex from 'katex'
 import { Copy } from 'lucide-react'
 import { useMemo } from 'react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import { Textarea } from '@/components/ui/Textarea'
-import { logger } from '@/lib/logger'
 
 export default function FormulaPanel({
   latex,
@@ -97,7 +97,7 @@ export default function FormulaPanel({
         <div className="min-h-0 flex-1 overflow-auto rounded border border-hairline bg-chipbg p-3 text-text">
           {preview.error
             ? (
-                <div className="whitespace-pre-wrap break-words text-xs text-danger-text">{preview.error}</div>
+                <div className="text-xs wrap-break-word whitespace-pre-wrap text-danger-text">{preview.error}</div>
               )
             : preview.html
               ? (

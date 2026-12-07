@@ -1,6 +1,7 @@
 /**
  * @description 检索条目字段基座：main 产出侧与渲染侧共用的单一字段表（新增字段只改此处；snake_case 沿用各源原始命名，聚合层不转写）。
  */
+
 export interface SearchItemFields {
   title?: string
   authors?: string[]

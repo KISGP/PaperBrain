@@ -1,8 +1,7 @@
 import type { VariantProps } from 'class-variance-authority'
-// 多行输入：外壳与 Input 同源（inputVariants 的 size 档），高度交给 min-h 与调用方 className。
 import type * as React from 'react'
-import { cn } from '@/lib/cn'
-import { inputVariants } from './Input'
+import { inputVariants } from '@renderer/components/ui/Input'
+import { cn } from '@renderer/lib/cn'
 
 function Textarea({
   className,
@@ -15,7 +14,7 @@ function Textarea({
       data-size={size}
       className={cn(
         inputVariants({ size }),
-        'block h-auto min-h-[4.5rem] resize-none py-2',
+        'block h-auto min-h-18 resize-none py-2',
         className,
       )}
       {...props}

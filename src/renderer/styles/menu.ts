@@ -1,7 +1,9 @@
-// 菜单视觉契约：radix DropdownMenu/ContextMenu 与手写 portal 浮层共用一套面板/条目/
-// 分隔线外观，替代四套并存的自写样式串。z 层级由消费方按 OVERLAY_Z 登记。
+/**
+ * @description 菜单视觉契约：radix DropdownMenu/ContextMenu 与手写 portal 浮层共用一套面板/条目/
+ * 分隔线外观，替代四套并存的自写样式串。z 层级由消费方按 OVERLAY_Z 登记。
+ * 菜单内容面板：任意浮层菜单的容器外观（radix Content.className / 手写浮层同源）。
+ */
 
-/** 菜单内容面板：任意浮层菜单的容器外观（radix Content.className / 手写浮层同源）。 */
 export const MENU_PANEL_CLS
   = 'z-50 min-w-[9.25rem] rounded-md border border-panel-border bg-panel p-1 text-sm text-text shadow-pb-float'
 

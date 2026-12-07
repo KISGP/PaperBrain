@@ -1,10 +1,13 @@
+/**
+ * @description 从 Google Fonts 按家族名添加字体的对话框：精确输入 + css2 验证（宿主实现校验落库），
+ * 行内反馈验证中/不存在/网络失败/重复。
+ */
+
+import { Input } from '@renderer/components/ui/Input'
+import ModalShell from '@renderer/components/ui/ModalShell'
+import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { useId, useState } from 'react'
-// 从 Google Fonts 按家族名添加字体的对话框：精确输入 + css2 验证（宿主实现校验落库），
-// 行内反馈验证中/不存在/网络失败/重复。
-import { Input } from '@/components/ui/Input'
-import ModalShell from '@/components/ui/ModalShell'
-import { DialogFooter } from '@/components/widget/DialogFooter'
-import { OVERLAY_Z } from '@/styles/overlayZ'
 
 export type GoogleFontAddResult = 'ok' | 'missing' | 'network' | 'duplicate'
 

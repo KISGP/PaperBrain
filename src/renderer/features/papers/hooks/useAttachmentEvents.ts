@@ -1,7 +1,7 @@
+import { invalidateAttachments } from '@renderer/features/papers/store/attachments'
+import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
 import { useEffect } from 'react'
-import { listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
-import { invalidateAttachments } from '../store/attachments'
 
 /**
  * @description 订阅附件目录变更事件，按论文重读附件清单。

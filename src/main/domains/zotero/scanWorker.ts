@@ -1,6 +1,9 @@
-// Zotero 本地库扫描 worker 入口（UtilityProcess 宿主）：四表读取与附件文件枚举不占主进程。
-import type { ZoteroItem } from './scanTypes'
-import { scanZoteroLibraryCore } from './scanCore'
+/**
+ * @description Zotero 本地库扫描 worker 入口（UtilityProcess 宿主）：四表读取与附件文件枚举不占主进程。
+ */
+
+import type { ZoteroItem } from '@main/domains/zotero/scanTypes'
+import { scanZoteroLibraryCore } from '@main/domains/zotero/scanCore'
 
 interface ScanRequest { type: 'scan', directory: string }
 

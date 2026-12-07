@@ -1,24 +1,27 @@
+/**
+ * @description 统一提取引擎：任务表（extract_tasks）即队列——业务侧插行 + notify() 即时派发，
+ * 引擎认领-结算，无任何轮询定时器。槽位 = UtilityProcess 工作进程（懒 fork、全部空闲
+ * 持续 10 分钟即 kill、取消 = kill）；槽满且有更高或同级等待任务时抢占最近开始的
+ * 运行中任务（victim 回 pending 重跑，不丢任务）。执行体见 extract/worker.ts
+ * （pdfium wasm + onnxruntime-node）；figures 落库/事件结算由注入的 runner 回调完成。
+ */
+
+import type { ExtractModelPaths } from '@main/domains/extract/modelAssets'
+import type { PoolSlot } from '@main/domains/extract/slotPool'
+import type { Core } from '@main/infra/core'
+import type { DbHandle } from '@main/infra/db/client'
+import type { ExtractTaskRow } from '@main/infra/db/drizzle'
 import type { ExtractStats } from '@shared/events'
 import type { OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
 import type { LayoutBox } from '@shared/lib/layoutModel'
 import type { FormulaItem, FormulaRegionRect, TranslateDetectResult } from '@shared/types'
 import type { UtilityProcess } from 'electron'
-import type { Core } from '../../infra/core'
-import type { DbHandle } from '../../infra/db/client'
-import type { ExtractTaskRow } from '../../infra/db/drizzle'
-import type { ExtractModelPaths } from './modelAssets'
-import type { PoolSlot } from './slotPool'
+import { installedModels } from '@main/domains/extract/modelAssets'
+import { activeFigures, activeForAttachment, activeFormulas, cancelByPaper, cancelTask, claimById, claimNext, deleteByAttachment, deleteByPaper, maxSeq, peekNextPending, requeueOrphans, requeueTask, setPriority, settleTask, sweepOrphans } from '@main/domains/extract/repos/extractTasks'
+import { deleteByAttachments } from '@main/domains/extract/repos/layoutCache'
+import { SLOT_IDLE_DESTROY_MS, SlotPoolBase } from '@main/domains/extract/slotPool'
 import { clampRange, EXTRACT_CONCURRENCY } from '@shared/lib/settingsMeta'
-// 统一提取引擎：任务表（extract_tasks）即队列——业务侧插行 + notify() 即时派发，
-// 引擎认领-结算，无任何轮询定时器。槽位 = UtilityProcess 工作进程（懒 fork、全部空闲
-// 持续 10 分钟即 kill、取消 = kill）；槽满且有更高或同级等待任务时抢占最近开始的
-// 运行中任务（victim 回 pending 重跑，不丢任务）。执行体见 extract/worker.ts
-// （pdfium wasm + onnxruntime-node）；figures 落库/事件结算由注入的 runner 回调完成。
 import log from 'electron-log/main'
-import { installedModels } from './modelAssets'
-import * as tasksRepo from './repos/extractTasks'
-import * as layoutCache from './repos/layoutCache'
-import { SLOT_IDLE_DESTROY_MS, SlotPoolBase } from './slotPool'
 
 const engLog = log.scope('extractor')
 
@@ -244,8 +247,8 @@ export class ExtractorService extends SlotPoolBase<Running> {
    * @remarks 仅在派发停用且没有运行中的工作进程时调用。
    */
   recoverQueue(): void {
-    tasksRepo.sweepOrphans(this.localHandle, this.handle)
-    tasksRepo.requeueOrphans(this.localHandle)
+    sweepOrphans(this.localHandle, this.handle)
+    requeueOrphans(this.localHandle)
   }
 
   /**
@@ -286,13 +289,13 @@ export class ExtractorService extends SlotPoolBase<Running> {
     const [paperId, attachmentId] = key.split('\u001F')
     const runningRows: Running[] = []
     // 先取消排队行再结算运行任务：settle 末尾会 dispatch，避免把尚未取消的排队行重新拉起
-    for (const row of tasksRepo.activeForAttachment(this.localHandle, paperId, attachmentId)) {
+    for (const row of activeForAttachment(this.localHandle, paperId, attachmentId)) {
       const p = this.runningByRow(row.id)
       if (p) {
         runningRows.push(p)
       }
       else {
-        tasksRepo.cancelTask(this.localHandle, row.id)
+        cancelTask(this.localHandle, row.id)
         this.onTaskCancelled?.(row.id)
       }
     }
@@ -307,7 +310,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
     if (running) {
       this.settle(running, { type: 'cancelled' })
     }
-    else if (tasksRepo.cancelTask(this.localHandle, rowId)) {
+    else if (cancelTask(this.localHandle, rowId)) {
       this.onTaskCancelled?.(rowId)
       this.dispatch()
     }
@@ -321,7 +324,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
       ...this.running.values(),
     ].filter(p => p.row.paperId === paperId)
     const runningIds = new Set(runningRows.map(p => p.rowId))
-    const cancelledIds = tasksRepo.cancelByPaper(this.localHandle, paperId)
+    const cancelledIds = cancelByPaper(this.localHandle, paperId)
     for (const id of cancelledIds) {
       if (!runningIds.has(id))
         this.onTaskCancelled?.(id)
@@ -335,8 +338,8 @@ export class ExtractorService extends SlotPoolBase<Running> {
    * @param attachmentIds 该论文全部附件 id（命令层已取）。
    */
   purgePaperData(paperId: string, attachmentIds: string[]): void {
-    tasksRepo.deleteByPaper(this.localHandle, paperId, attachmentIds)
-    layoutCache.deleteByAttachments(this.localHandle, attachmentIds)
+    deleteByPaper(this.localHandle, paperId, attachmentIds)
+    deleteByAttachments(this.localHandle, attachmentIds)
   }
 
   /**
@@ -344,22 +347,22 @@ export class ExtractorService extends SlotPoolBase<Running> {
    * @param attachmentId 附件 id。
    */
   purgeAttachmentData(attachmentId: string): void {
-    tasksRepo.deleteByAttachment(this.localHandle, attachmentId)
-    layoutCache.deleteByAttachments(this.localHandle, [attachmentId])
+    deleteByAttachment(this.localHandle, attachmentId)
+    deleteByAttachments(this.localHandle, [attachmentId])
   }
 
   /**
    * @description 手动提取（figures 优先级提升到 50）：排队行改行优先级；运行中行抢占后以 50 重排队。
    */
   prioritizeFigures(paperId: string): void {
-    for (const row of tasksRepo.activeFigures(this.localHandle, paperId)) {
+    for (const row of activeFigures(this.localHandle, paperId)) {
       const p = this.runningByRow(row.id)
       if (p) {
-        tasksRepo.setPriority(this.localHandle, row.id, 50)
+        setPriority(this.localHandle, row.id, 50)
         this.preemptRunning(p, { requeue: true, priority: 50 })
       }
       else {
-        tasksRepo.setPriority(this.localHandle, row.id, 50)
+        setPriority(this.localHandle, row.id, 50)
       }
     }
     this.dispatch()
@@ -369,14 +372,14 @@ export class ExtractorService extends SlotPoolBase<Running> {
    * @description 手动公式提取时提升该论文活跃任务优先级，并让运行中的低优先级任务让位。
    */
   prioritizeFormulas(paperId: string): void {
-    for (const row of tasksRepo.activeFormulas(this.localHandle, paperId)) {
+    for (const row of activeFormulas(this.localHandle, paperId)) {
       const p = this.runningByRow(row.id)
       if (p) {
-        tasksRepo.setPriority(this.localHandle, row.id, 50)
+        setPriority(this.localHandle, row.id, 50)
         this.preemptRunning(p, { requeue: true, priority: 50 })
       }
       else {
-        tasksRepo.setPriority(this.localHandle, row.id, 50)
+        setPriority(this.localHandle, row.id, 50)
       }
     }
     this.dispatch()
@@ -405,7 +408,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
         // 占用数为准（而非存在空闲槽）：缩容后超出上限的闲置槽不得再接新任务
         const busy = this.slots.filter(s => s.occupant).length
         if (busy < this.maxConcurrency) {
-          const claimed = tasksRepo.claimNext(this.localHandle, kinds)
+          const claimed = claimNext(this.localHandle, kinds)
           if (!claimed)
             break
           this.launch(claimed, models)
@@ -417,7 +420,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
         ].some(p => p.cancelling)) {
           break
         }
-        const waiter = tasksRepo.peekNextPending(this.localHandle, kinds)
+        const waiter = peekNextPending(this.localHandle, kinds)
         if (!waiter)
           break
         const victim = this.pickVictim(waiter)
@@ -494,7 +497,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
       return
     }
     if (opts.priority !== undefined)
-      tasksRepo.setPriority(this.localHandle, p.rowId, opts.priority)
+      setPriority(this.localHandle, p.rowId, opts.priority)
     p.cancelling = true
     p.pageAbort.abort()
     p.cancelThenClaim = opts.nextClaimId ?? null
@@ -546,7 +549,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
     const slot = this.acquireSlot()
     if (!slot) {
       // 认领后无槽（并发窗口）：回 pending 等下一轮
-      tasksRepo.requeueTask(this.localHandle, row.id)
+      requeueTask(this.localHandle, row.id)
       this.dispatch()
       return
     }
@@ -573,7 +576,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
       mem: {},
       entry: slot,
       startedAt: Date.now(),
-      startedSeq: tasksRepo.maxSeq(this.localHandle),
+      startedSeq: maxSeq(this.localHandle),
       cancelling: false,
       cancelThenClaim: null,
       requeueOnCancel: false,
@@ -777,7 +780,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
       return
     const cancelled = 'type' in result && result.type === 'cancelled'
     if (cancelled)
-      tasksRepo.cancelTask(this.localHandle, p.rowId)
+      cancelTask(this.localHandle, p.rowId)
     p.settled = true
     if (p.timer) {
       clearTimeout(p.timer)
@@ -810,9 +813,9 @@ export class ExtractorService extends SlotPoolBase<Running> {
     if ('type' in result && (result.type === 'done' || result.type === 'error')) {
       try {
         if (result.type === 'done')
-          tasksRepo.settleTask(this.localHandle, p.rowId, 'done', { resultCount: result.count })
+          settleTask(this.localHandle, p.rowId, 'done', { resultCount: result.count })
         else
-          tasksRepo.settleTask(this.localHandle, p.rowId, 'failed', { lastError: result.message })
+          settleTask(this.localHandle, p.rowId, 'failed', { lastError: result.message })
       }
       catch (error) {
         if (p.kind !== 'figures')
@@ -826,7 +829,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
         else {
           result = { type: 'error', message }
           try {
-            tasksRepo.settleTask(this.localHandle, p.rowId, 'failed', { lastError: message })
+            settleTask(this.localHandle, p.rowId, 'failed', { lastError: message })
           }
           catch (settleError) {
             engLog.error(`写入图表任务失败状态出错 ${p.label}: ${String(settleError)}`)
@@ -838,17 +841,17 @@ export class ExtractorService extends SlotPoolBase<Running> {
       // translateDetect 终态：带 error = 跑失败（记真因）；无 error 的 pages null 由编排层整篇报错
       const r = result
       if (r.error)
-        tasksRepo.settleTask(this.localHandle, p.rowId, 'failed', { lastError: r.error })
-      else tasksRepo.settleTask(this.localHandle, p.rowId, 'done', {})
+        settleTask(this.localHandle, p.rowId, 'failed', { lastError: r.error })
+      else settleTask(this.localHandle, p.rowId, 'done', {})
     }
     else if ('abstract' in result) {
       // pageLayout 终态：未检出摘要属正常结果（done+lastError 标记）；带 error = 跑失败（记真因）
       const r = result
       if (r.error) {
-        tasksRepo.settleTask(this.localHandle, p.rowId, 'failed', { lastError: r.error })
+        settleTask(this.localHandle, p.rowId, 'failed', { lastError: r.error })
       }
       else {
-        tasksRepo.settleTask(this.localHandle, p.rowId, 'done', {
+        settleTask(this.localHandle, p.rowId, 'done', {
           lastError: r.abstract ? undefined : '摘要未检出',
         })
       }
@@ -863,7 +866,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
         : String(e)}`)
       if (p.kind !== 'figures' && 'type' in result && result.type === 'done') {
         try {
-          tasksRepo.settleTask(this.localHandle, p.rowId, 'failed', {
+          settleTask(this.localHandle, p.rowId, 'failed', {
             lastError: `业务结算失败: ${e instanceof Error
               ? e.message
               : String(e)}`,
@@ -893,7 +896,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
     const requeue = p.requeueOnCancel
     this.detach(p)
     if (requeue)
-      tasksRepo.requeueTask(this.localHandle, p.rowId)
+      requeueTask(this.localHandle, p.rowId)
     this.resumeDispatch(next)
   }
 
@@ -915,7 +918,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
     }
     this.detach(p)
     if (requeue)
-      tasksRepo.requeueTask(this.localHandle, p.rowId)
+      requeueTask(this.localHandle, p.rowId)
     this.resumeDispatch(next)
   }
 
@@ -926,7 +929,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
     this.scheduleIdleSweep()
     if (nextClaimId) {
       const models = installedModels(this.core)
-      const c = tasksRepo.claimById(this.localHandle, nextClaimId, runnableKinds(models))
+      const c = claimById(this.localHandle, nextClaimId, runnableKinds(models))
       if (c) {
         this.launch(c, models)
         return
@@ -956,7 +959,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
     this.suspend()
     for (const p of running) {
       try {
-        tasksRepo.cancelTask(this.localHandle, p.rowId)
+        cancelTask(this.localHandle, p.rowId)
         this.runner.settled(p.row, { type: 'cancelled' })
       }
       catch (e) {

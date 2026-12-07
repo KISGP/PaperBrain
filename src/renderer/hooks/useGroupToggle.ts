@@ -1,8 +1,11 @@
+/**
+ * @description 行级「加入分组…」子菜单的进出组回调：勾选即提交，失败 toast（载荷刷新由 useApp 动作负责）。
+ */
+
 import type { Paper } from '@shared/types'
-// 行级「加入分组…」子菜单的进出组回调：勾选即提交，失败 toast（载荷刷新由 useApp 动作负责）。
+import { useApp } from '@renderer/app/hooks/useApp'
 import { useCallback } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
 
 /**
  * @description 返回 (paper, groupId, joined) 回调：joined=true 提交移出，否则加入。

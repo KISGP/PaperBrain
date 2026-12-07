@@ -1,18 +1,21 @@
+/**
+ * @description 条目信息编辑弹窗：修改元数据（标题/作者/出版日期/出处/DOI/链接/摘要），保存走 patchPaper。
+ * 注释不在表单内：Inspector 已有注释区内联编辑，同一字段不做第二入口。
+ */
+
 import type { PaperFormState } from '@shared/lib/paperForm'
 import type { Paper, PaperPatch, Venue } from '@shared/types'
-// 条目信息编辑弹窗：修改元数据（标题/作者/出版日期/出处/DOI/链接/摘要），保存走 patchPaper。
-// 注释不在表单内：Inspector 已有注释区内联编辑，同一字段不做第二入口。
 import type React from 'react'
+import { Input } from '@renderer/components/ui/Input'
+import ModalShell from '@renderer/components/ui/ModalShell'
+import PartialDateInput from '@renderer/components/ui/PartialDateInput'
+import { Textarea } from '@renderer/components/ui/Textarea'
+import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import VenueCombobox from '@renderer/features/papers/components/VenueCombobox'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { paperPatchOf } from '@shared/lib/paperForm'
 import { authorsText } from '@shared/lib/paperOrder'
 import { useState } from 'react'
-import { Input } from '@/components/ui/Input'
-import ModalShell from '@/components/ui/ModalShell'
-import PartialDateInput from '@/components/ui/PartialDateInput'
-import { Textarea } from '@/components/ui/Textarea'
-import { DialogFooter } from '@/components/widget/DialogFooter'
-import { OVERLAY_Z } from '@/styles/overlayZ'
-import VenueCombobox from '../../components/VenueCombobox'
 
 const LABEL_CLS = 'mb-1 block text-sm font-medium text-muted'
 
@@ -107,7 +110,7 @@ export default function EditPaperDialog({
       ariaLabelledBy="edit-paper-title"
       panelClassName="flex max-h-[85vh] w-[32.5rem] flex-col"
     >
-      <div className="flex-none px-5 pb-1 pt-4 text-md font-semibold text-text" id="edit-paper-title">
+      <div className="flex-none px-5 pt-4 pb-1 text-md font-semibold text-text" id="edit-paper-title">
         编辑信息
       </div>
       <form

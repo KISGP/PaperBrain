@@ -1,34 +1,34 @@
+import type { MergedSearchItem, ResultView } from '@renderer/features/search/net/lib/aggregate'
+import type { SearchHistoryEntry } from '@renderer/features/search/net/store'
 import type { SearchFilters } from '@shared/search/filters'
 import type { SearchSourceId } from '@shared/search/net/sources'
 import type React from 'react'
 import type { ReactNode } from 'react'
-import type { MergedSearchItem, ResultView } from '../lib/aggregate'
-import type { SearchHistoryEntry } from '../store/index'
-import { authorsSummary } from '@shared/lib/paperOrder'
-import { filtersKey, filtersSummary, hasActiveFilters } from '@shared/search/filters'
-import gsap from 'gsap'
-import { ChevronDown, Layers, Loader, RefreshCw, Search as SearchIcon, SlidersHorizontal } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import MathText from '@/components/ui/MathText'
-import { SearchField } from '@/components/ui/SearchField'
-import Select from '@/components/ui/Select'
-import SearchSkeleton from '@/components/widget/SearchSkeleton'
-import { cn } from '@/lib/cn'
-import { isUiMotionReduced } from '@/lib/motion'
-import { resultView } from '../lib/aggregate'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import MathText from '@renderer/components/ui/MathText'
+import { SearchField } from '@renderer/components/ui/SearchField'
+import Select from '@renderer/components/ui/Select'
+import SearchSkeleton from '@renderer/components/widget/SearchSkeleton'
+import AdvancedPanel from '@renderer/features/search/net/components/AdvancedPanel'
+import PreviewDrawer from '@renderer/features/search/net/components/PreviewDrawer'
+import SearchAbstract from '@renderer/features/search/net/components/SearchAbstract'
+import { resultView } from '@renderer/features/search/net/lib/aggregate'
 import {
   SEARCH_SOURCES,
   SOURCE_BADGE_CLS,
   SOURCE_LABEL,
   sourceAvailable,
   sourceEnabled,
-} from '../lib/sources'
-import { useSearchStore } from '../store/index'
-import AdvancedPanel from './AdvancedPanel'
-import PreviewDrawer from './PreviewDrawer'
-import SearchAbstract from './SearchAbstract'
+} from '@renderer/features/search/net/lib/sources'
+import { useSearchStore } from '@renderer/features/search/net/store'
+import { cn } from '@renderer/lib/cn'
+import { isUiMotionReduced } from '@renderer/lib/motion'
+import { authorsSummary } from '@shared/lib/paperOrder'
+import { filtersKey, filtersSummary, hasActiveFilters } from '@shared/search/filters'
+import gsap from 'gsap'
+import { ChevronDown, Layers, Loader, RefreshCw, Search as SearchIcon, SlidersHorizontal } from 'lucide-react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 interface SourceOpt {
   id: SearchSourceId | 'all'
@@ -44,7 +44,7 @@ interface SourceOpt {
 const ALL_OPT: SourceOpt = { id: 'all', label: '全部', icon: Layers }
 
 const SRC_IMG = 'block rounded object-contain'
-const SRC_ROW_MARK = 'flex h-[1.125rem] w-[1.125rem] items-center justify-center'
+const SRC_ROW_MARK = 'flex h-4.5 w-[1.125rem] items-center justify-center'
 
 function SourceMark({ opt, size = 18 }: { opt: SourceOpt, size?: number }) {
   if (opt.img) {
@@ -227,8 +227,8 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
           type="button"
           size="icon"
           className={cn(
-            'flex-none rounded-full active:bg-active [&_svg]:size-[18px]',
-            showLabel ? 'w-auto gap-2 px-2' : 'mr-0.5 w-[2.125rem]',
+            'flex-none rounded-full active:bg-active [&_svg]:size-4.5',
+            showLabel ? 'w-auto gap-2 px-2' : 'mr-0.5 w-8.5',
           )}
           title={effSel === 'all'
             ? '全部来源'
@@ -297,13 +297,13 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
   return (
     <div className="absolute inset-0 flex overflow-hidden bg-panel">
       <div className="relative min-h-0 min-w-0 flex-1 overflow-auto">
-        <div className={cn('relative mx-auto box-border min-h-full max-w-[51.25rem] px-6', layoutAtTop && 'pb-16 pt-4')}>
+        <div className={cn('relative mx-auto box-border min-h-full max-w-205 px-6', layoutAtTop && 'pt-4 pb-16')}>
           <div
             className={cn(
               'relative',
               layoutAtTop
                 ? 'mb-3'
-                : 'absolute left-6 right-6 top-1/2 -translate-y-1/2 max-[700px]:static max-[700px]:mt-[calc(50vh-1.6875rem)] max-[700px]:translate-y-0',
+                : 'absolute inset-x-6 top-1/2 -translate-y-1/2 max-[700px]:static max-[700px]:mt-[calc(50vh-1.6875rem)] max-[700px]:translate-y-0',
             )}
             ref={searchLayoutRef}
           >
@@ -318,7 +318,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                   <>
                     {!started
                       ? (
-                          <div className="absolute bottom-[calc(100%+0.75rem)] left-0 right-0 max-[700px]:bottom-[calc(100%+0.5rem)]">
+                          <div className="absolute inset-x-0 bottom-[calc(100%+0.75rem)] max-[700px]:bottom-[calc(100%+0.5rem)]">
                             {tabs}
                           </div>
                         )
@@ -332,7 +332,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
           <div className={cn(
             layoutAtTop
               ? 'relative'
-              : 'absolute left-0 right-0 top-[calc(50%+3.5rem)] px-6 max-[700px]:static max-[700px]:mt-6',
+              : 'absolute inset-x-0 top-[calc(50%+3.5rem)] px-6 max-[700px]:static max-[700px]:mt-6',
           )}
           >
             {/* 最近搜索：条目 = 词 + 筛选快照，点击完整还原筛选重搜（纯筛选无词条目显示筛选摘要） */}
@@ -359,7 +359,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
             {started
               ? (
                   <>
-                    <div className="mx-0.5 mb-1 mt-3 text-sm text-faint">
+                    <div className="mx-0.5 mt-3 mb-1 text-sm text-faint">
                       {sourceSkipped
                         ? '本轮检索未包含该来源'
                         : loading
@@ -370,7 +370,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                     </div>
                     {sortNote
                       ? (
-                          <div className="mx-0.5 mb-1 text-sm leading-[1.5] text-faint">
+                          <div className="mx-0.5 mb-1 text-sm leading-normal text-faint">
                             {sortNote}
                           </div>
                         )
@@ -406,7 +406,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                                           key={it.__key}
                                         >
                                           <div
-                                            className="flex w-full cursor-pointer flex-col gap-1 rounded-md border-0 bg-transparent p-[0.625rem] text-left font-pb hover:bg-transparent active:bg-transparent"
+                                            className="flex w-full cursor-pointer flex-col gap-1 rounded-md border-0 bg-transparent p-2.5 text-left font-pb hover:bg-transparent active:bg-transparent"
                                             role="button"
                                             tabIndex={0}
                                             onClick={() => setPreview(it)}
@@ -427,7 +427,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                                                     <span className="mt-px flex flex-none items-center gap-1">
                                                       <span
                                                         className={cn(
-                                                          'inline-flex h-[1.125rem] items-center rounded px-1.5 text-xs font-medium leading-none ',
+                                                          'inline-flex h-4.5 items-center rounded px-1.5 text-xs leading-none font-medium ',
                                                           SOURCE_BADGE_CLS[it.__source] || '',
                                                         )}
                                                       >
@@ -436,7 +436,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                                                       {it.__sources.length > 1
                                                         ? (
                                                             <span
-                                                              className="inline-flex h-[1.125rem] items-center rounded bg-[#f0eeea] px-[0.3rem] text-xs font-medium leading-none text-muted"
+                                                              className="inline-flex h-4.5 items-center rounded bg-[#f0eeea] px-[0.3rem] text-xs leading-none font-medium text-muted"
                                                               title={it.__sources
                                                                 .map(s => SOURCE_LABEL[s] ?? s)
                                                                 .join('、')}
@@ -500,7 +500,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
 
                             {anyMore
                               ? (
-                                  <div className="flex justify-center pb-0.5 pt-[0.625rem]">
+                                  <div className="flex justify-center pt-2.5 pb-0.5">
                                     <Button
                                       variant="ghost"
                                       type="button"

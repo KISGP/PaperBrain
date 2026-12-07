@@ -1,4 +1,6 @@
-// PubMed efetch 摘要 XML 解析：实体解码 + 栈式事件流状态机，随 efetch schema 演化（与检索源适配器分离）。
+/**
+ * @description PubMed efetch 摘要 XML 解析：实体解码 + 栈式事件流状态机，随 efetch schema 演化（与检索源适配器分离）。
+ */
 
 export interface RawArticle {
   title: string

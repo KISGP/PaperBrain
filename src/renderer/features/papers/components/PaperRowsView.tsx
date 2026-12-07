@@ -1,17 +1,20 @@
+/**
+ * @description 论文行视图装配（分组/标签等子集视图共用）：窗口行构造、卡片/表格双形态切换、空态与
+ * react-window 装配一份实现——子集视图不再各持一份拷贝。
+ */
+
+import type { RowItem } from '@renderer/features/papers/components/PaperListRow'
+import type { PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import type { Paper } from '@shared/types'
-// 论文行视图装配（分组/标签等子集视图共用）：窗口行构造、卡片/表格双形态切换、空态与
-// react-window 装配一份实现——子集视图不再各持一份拷贝。
 import type React from 'react'
-import type { RowItem } from './PaperListRow'
-import type { PaperWindow } from '@/features/papers/hooks/usePaperWindow'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import ListPane from '@renderer/features/papers/components/ListPane'
+import PaperCardList from '@renderer/features/papers/components/PaperCardList'
+import { Row, ROW_HEIGHT } from '@renderer/features/papers/components/PaperListRow'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { useMemo } from 'react'
 import { List } from 'react-window'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import ListPane from './ListPane'
-import PaperCardList from './PaperCardList'
-import { Row, ROW_HEIGHT } from './PaperListRow'
 
 // react-window 的 List 在 v2 中 props 泛型较重，这里按运行时用法使用
 const ListAny = List as unknown as React.ComponentType<Record<string, unknown>>

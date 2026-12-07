@@ -1,7 +1,7 @@
-import type { SyncFileBackend, WebDavConnection } from '../types'
-import type { SyncFilesClient } from './files'
+import type { SyncFilesClient } from '@main/domains/sync/backends/files'
+import type { SyncFileBackend, WebDavConnection } from '@main/domains/sync/types'
+import { isSafeSyncKey, toSyncFileBackend } from '@main/domains/sync/backends/files'
 import { WEBDAV_AUTH_OPTIONS } from '@shared/sync'
-import { isSafeSyncKey, toSyncFileBackend } from './files'
 
 /**
  * @description WebDAV 客户端用于检查连接的原始接口。

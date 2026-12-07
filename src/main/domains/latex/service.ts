@@ -1,3 +1,4 @@
+import type { Core, Emitter } from '@main/infra/core'
 import type {
   LatexCompileResult,
   LatexEngineStatus,
@@ -9,7 +10,6 @@ import type {
 } from '@shared/types'
 import type { Dirent } from 'fs-extra'
 import type { ChildProcess } from 'node:child_process'
-import type { Core, Emitter } from '../../infra/core'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
@@ -18,10 +18,15 @@ import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { stripVTControlCharacters, TextDecoder } from 'node:util'
 import { inflateRawSync } from 'node:zlib'
+import { deleteAttachmentRow, getAttachmentByItem, insertAttachment, listAttachmentRows } from '@main/domains/attachments'
+import { querySynctexSourceHit } from '@main/domains/latex/synctex'
+import { getPaper } from '@main/domains/papers'
+import { getSettings } from '@main/domains/settings'
+import { attachmentPath, resolveFolder } from '@main/infra/paths'
+import { appFetch } from '@main/infra/proxy'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
 import { LATEX_PREVIEW_RETENTION_DAYS, LATEX_PREVIEW_RETENTION_DEFAULT } from '@shared/lib/settingsMeta'
-// LaTeX 工作区文件、Tectonic 引擎与临时 PDF 编译产物。
 import { app, session, shell } from 'electron'
 import log from 'electron-log/main'
 import {
@@ -47,12 +52,6 @@ import {
   writeFile,
   writeFileSync,
 } from 'fs-extra'
-import { attachmentPath, resolveFolder } from '../../infra/paths'
-import { appFetch } from '../../infra/proxy'
-import * as attachments from '../attachments'
-import * as papers from '../papers'
-import * as settingsRepo from '../settings'
-import { querySynctexSourceHit } from './synctex'
 
 const latexLog = log.scope('latex')
 const SOURCE_EXTENSIONS = new Set([
@@ -248,7 +247,7 @@ function engineSettings(core: Core): {
   cacheDirectory: string
   continueOnError: boolean
 } {
-  const settings = settingsRepo.getSettings(core) as Record<string, unknown>
+  const settings = getSettings(core) as Record<string, unknown>
   return {
     directory: typeof settings.latexEngineDir === 'string'
       ? settings.latexEngineDir.trim()
@@ -582,7 +581,7 @@ function extractExecutable(archive: Buffer): Buffer {
  * @returns 新项目目录与主文件附件路径。
  */
 export function createProject(core: Core, paperId: string): { directory: string, fileName: string } {
-  if (!papers.getPaper(core.handle, paperId))
+  if (!getPaper(core.handle, paperId))
     throw new Error('论文不存在')
   const base = resolveFolder(core, paperId)
   mkdirSync(base, { recursive: true })
@@ -604,7 +603,7 @@ export function createProject(core: Core, paperId: string): { directory: string,
   const target = attachmentPath(core, paperId, fileName)
   try {
     writeFileSync(target, source, 'utf8')
-    attachments.insertAttachment(core.handle, paperId, 'tex', fileName)
+    insertAttachment(core.handle, paperId, 'tex', fileName)
   }
   catch (e) {
     rmSync(projectPath, { recursive: true, force: true })
@@ -628,7 +627,7 @@ export function resolveOpenedWorkspace(
   if (extname(fileName).toLowerCase() !== '.tex')
     throw new Error('只支持打开 .tex 附件')
   const parts = pathParts(fileName)
-  const attachment = attachments.getAttachmentByItem(core.handle, paperId, fileName)
+  const attachment = getAttachmentByItem(core.handle, paperId, fileName)
   if (!attachment || attachment.ext !== 'tex')
     throw new Error('LaTeX 附件不存在')
   const absoluteFile = attachmentPath(core, paperId, fileName)
@@ -921,7 +920,7 @@ export async function createWorkspaceEntry(
     ? `${targetDirectory}/${name}`
     : name
   const fileName = workspaceAttachmentName(workspaceRoot, entryPath)
-  if (entryExists(absolutePath) || attachments.getAttachmentByItem(core.handle, paperId, fileName)) {
+  if (entryExists(absolutePath) || getAttachmentByItem(core.handle, paperId, fileName)) {
     throw new Error('已存在同名文件或文件夹')
   }
   if (directory) {
@@ -930,7 +929,7 @@ export async function createWorkspaceEntry(
   else {
     await writeFile(absolutePath, '', { flag: 'wx' })
     try {
-      attachments.insertAttachment(core.handle, paperId, extname(name).slice(1).toLowerCase(), fileName, {
+      insertAttachment(core.handle, paperId, extname(name).slice(1).toLowerCase(), fileName, {
         isMain: false,
       })
     }
@@ -964,7 +963,7 @@ export async function renameUnregisteredWorkspaceFile(
   if (lstatSync(source).isDirectory())
     throw new Error('该操作只适用于文件')
   const oldAttachmentName = workspaceAttachmentName(workspaceRoot, entryPath)
-  if (attachments.getAttachmentByItem(core.handle, paperId, oldAttachmentName)) {
+  if (getAttachmentByItem(core.handle, paperId, oldAttachmentName)) {
     throw new Error('附件状态已变化，请刷新文件树后重试')
   }
   const parentPath = entryPath.includes('/')
@@ -975,12 +974,12 @@ export async function renameUnregisteredWorkspaceFile(
     : newName
   const destination = workspaceEntryPath(root, newPath, true)
   const newAttachmentName = workspaceAttachmentName(workspaceRoot, newPath)
-  if (entryExists(destination) || attachments.getAttachmentByItem(core.handle, paperId, newAttachmentName)) {
+  if (entryExists(destination) || getAttachmentByItem(core.handle, paperId, newAttachmentName)) {
     throw new Error('已存在同名文件')
   }
   await rename(source, destination)
   try {
-    attachments.insertAttachment(
+    insertAttachment(
       core.handle,
       paperId,
       extname(newName).slice(1).toLowerCase(),
@@ -1023,7 +1022,7 @@ export async function moveUnregisteredWorkspaceFile(
   if (!lstatSync(source).isFile())
     throw new Error('该操作只适用于普通文件')
   const oldAttachmentName = workspaceAttachmentName(workspaceRoot, entryPath)
-  if (attachments.getAttachmentByItem(core.handle, paperId, oldAttachmentName)) {
+  if (getAttachmentByItem(core.handle, paperId, oldAttachmentName)) {
     throw new Error('附件状态已变化，请刷新文件树后重试')
   }
   const name = basename(entryPath)
@@ -1034,12 +1033,12 @@ export async function moveUnregisteredWorkspaceFile(
     return { path: entryPath }
   const destination = workspaceEntryPath(root, newPath, true)
   const newAttachmentName = workspaceAttachmentName(workspaceRoot, newPath)
-  if (entryExists(destination) || attachments.getAttachmentByItem(core.handle, paperId, newAttachmentName)) {
+  if (entryExists(destination) || getAttachmentByItem(core.handle, paperId, newAttachmentName)) {
     throw new Error('目标位置已存在同名条目')
   }
   await rename(source, destination)
   try {
-    attachments.insertAttachment(
+    insertAttachment(
       core.handle,
       paperId,
       extname(name).slice(1).toLowerCase(),
@@ -1192,7 +1191,7 @@ export async function importWorkspaceEntries(
     acceptedEntries.push(entry)
   }
 
-  const registeredRows = attachments.listAttachmentRows(core.handle, paperId) as Array<{ fileName: string }>
+  const registeredRows = listAttachmentRows(core.handle, paperId) as Array<{ fileName: string }>
   const pathKey = (value: string) =>
     process.platform === 'win32'
       ? value.toLowerCase()
@@ -1396,7 +1395,7 @@ export async function importWorkspaceEntries(
         destinationReplaced = true
       }
       if (!registeredBefore) {
-        attachments.insertAttachment(
+        insertAttachment(
           core.handle,
           paperId,
           extname(fullName).slice(1).toLowerCase(),
@@ -1539,7 +1538,7 @@ export async function copyWorkspaceEntry(
   }
   const sourceName = sourcePath.slice(sourcePath.lastIndexOf('/') + 1)
   const sourceFiles = collectCopyFiles(source)
-  const rows = attachments.listAttachmentRows(core.handle, paperId) as Array<{ fileName: string }>
+  const rows = listAttachmentRows(core.handle, paperId) as Array<{ fileName: string }>
   const registered = new Set(rows.map(row => row.fileName))
   let copyPath = ''
   let destination = ''
@@ -1565,7 +1564,7 @@ export async function copyWorkspaceEntry(
       if (visiblePath.split('/').some(part => part.startsWith('.')))
         continue
       const fileName = workspaceAttachmentName(workspaceRoot, visiblePath)
-      const result = attachments.insertAttachment(
+      const result = insertAttachment(
         core.handle,
         paperId,
         extname(fileName).slice(1).toLowerCase(),
@@ -1577,7 +1576,7 @@ export async function copyWorkspaceEntry(
     }
   }
   catch (e) {
-    for (const id of createdIds) attachments.deleteAttachmentRow(core.handle, id)
+    for (const id of createdIds) deleteAttachmentRow(core.handle, id)
     await remove(destination)
     throw e
   }
@@ -1602,7 +1601,7 @@ export async function deleteUnregisteredWorkspaceFile(
   if (lstatSync(path).isDirectory())
     throw new Error('该操作只适用于文件')
   const fileName = workspaceAttachmentName(workspaceRoot, entryPath)
-  if (attachments.getAttachmentByItem(core.handle, paperId, fileName)) {
+  if (getAttachmentByItem(core.handle, paperId, fileName)) {
     throw new Error('附件状态已变化，请刷新文件树后重试')
   }
   await remove(path)
@@ -2159,7 +2158,7 @@ export async function synctexEdit(
   // 跳图暂存只改写入口文件：仅命中入口文件时回移行号；内存无记录时按全局开关回退
   let lineNumber = hit.line
   const staged = stagedSynctexCompiles.has(stagedKey)
-    || (settingsRepo.getSettings(core) as Record<string, unknown>).latexSkipImages === true
+    || (getSettings(core) as Record<string, unknown>).latexSkipImages === true
   // 比较前双侧经同一规整：synctex 输入与入口记录可能出现 ./ 前缀等形态差
   if (staged && normalizeSynctexPath(fileName) === normalizeSynctexPath(entryFile)) {
     const insertionLine = await stagedInsertionLine(root, entryFile)
@@ -2205,7 +2204,7 @@ export async function savePreviewToAttachment(
       ? `${workspaceRoot}/${leaf}`
       : leaf
     target = attachmentPath(core, paperId, fileName)
-    if (!existsSync(target) && !attachments.getAttachmentByItem(core.handle, paperId, fileName))
+    if (!existsSync(target) && !getAttachmentByItem(core.handle, paperId, fileName))
       break
     index++
   }
@@ -2214,7 +2213,7 @@ export async function savePreviewToAttachment(
   try {
     await writeFile(target, await readFile(source), { flag: 'wx' })
     created = true
-    attachments.insertAttachment(core.handle, paperId, 'pdf', fileName, { isMain: false })
+    insertAttachment(core.handle, paperId, 'pdf', fileName, { isMain: false })
   }
   catch (e) {
     // 只清本次创建的文件：写失败（如 EEXIST）时 target 可能属于并发保存/用户

@@ -1,3 +1,5 @@
+import type { LatexCompileLogLine, LatexCompileViewState, LatexCompileViewStore, LatexDocumentState, LatexDocumentStateStore, LatexWorkspaceTabItem } from '@renderer/features/latex/components/LatexDockviewPanels'
+import type { PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import type {
   LatexCompileResult,
   LatexImportEntry,
@@ -7,9 +9,34 @@ import type {
   LatexWorkspaceEntry,
 } from '@shared/types'
 import type { GridImperativeHandle } from 'react-resizable-panels'
-import type { LatexCompileLogLine, LatexCompileViewState, LatexCompileViewStore, LatexDocumentState, LatexDocumentStateStore, LatexWorkspaceTabItem } from './LatexDockviewPanels'
-import type { PdfPreviewSynctexPoint } from './PdfPreviewPage'
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import Switch from '@renderer/components/ui/Switch'
+import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
+import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import {
+  LatexAssetPreviewPanel,
+
+  LatexCompileViewContext,
+
+  LatexFilesPanel,
+  LatexOutputPanel,
+  LatexPreviewPanel,
+  LatexSourcePanel,
+  LatexWorkspaceContext,
+  LatexWorkspaceHeaderActions,
+  LatexWorkspaceTab,
+
+} from '@renderer/features/latex/components/LatexDockviewPanels'
+import { disposeLatexEditorModel } from '@renderer/features/latex/components/LatexEditor'
+import { cn } from '@renderer/lib/cn'
+import { emit } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
+import { saveSetting } from '@renderer/lib/settings'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { sanitizeId } from '@shared/lib/sanitize'
 import {
@@ -32,33 +59,6 @@ import {
 } from 'react-resizable-panels'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import ModalShell from '@/components/ui/ModalShell'
-import Switch from '@/components/ui/Switch'
-import ConfirmDialog from '@/components/widget/ConfirmDialog'
-import { DialogFooter } from '@/components/widget/DialogFooter'
-import { cn } from '@/lib/cn'
-import { emit } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
-import { saveSetting } from '@/lib/settings'
-import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
-import { OVERLAY_Z } from '@/styles/overlayZ'
-import {
-  LatexAssetPreviewPanel,
-
-  LatexCompileViewContext,
-
-  LatexFilesPanel,
-  LatexOutputPanel,
-  LatexPreviewPanel,
-  LatexSourcePanel,
-  LatexWorkspaceContext,
-  LatexWorkspaceHeaderActions,
-  LatexWorkspaceTab,
-
-} from './LatexDockviewPanels'
-import { disposeLatexEditorModel } from './LatexEditor'
 import './LatexWorkspace.css'
 
 const AUTOSAVE_MS = 800
@@ -2055,7 +2055,7 @@ export default function LatexWorkspace({
               type="column"
               column={1}
               row={0}
-              className="z-10 w-1 justify-self-center bg-transparent transition-colors data-[separator=hover]:bg-accent data-[separator=active]:bg-accent"
+              className="z-10 w-1 justify-self-center bg-transparent transition-colors data-[separator=active]:bg-accent data-[separator=hover]:bg-accent"
             />
             <Cell row={0} column={1} className="min-h-0 min-w-0 overflow-hidden">
               <Grid
@@ -2152,7 +2152,7 @@ export default function LatexWorkspace({
                                 <ContextMenu.Content className={MENU_PANEL_CLS}>
                                   <ContextMenu.Item
                                     disabled={tabIndex >= openTabs.length - 1}
-                                    className={cn(menuItemCls(false), 'data-[disabled]:pointer-events-none data-[disabled]:opacity-40')}
+                                    className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
                                     onSelect={() => {
                                       void closeFileTabs(openTabs.slice(tabIndex + 1).map(item => item.fileName))
                                     }}
@@ -2161,7 +2161,7 @@ export default function LatexWorkspace({
                                   </ContextMenu.Item>
                                   <ContextMenu.Item
                                     disabled={openTabs.length <= 1}
-                                    className={cn(menuItemCls(false), 'data-[disabled]:pointer-events-none data-[disabled]:opacity-40')}
+                                    className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
                                     onSelect={() => {
                                       void closeFileTabs(
                                         openTabs.filter(item => item.fileName !== tab.fileName).map(item => item.fileName),
@@ -2173,7 +2173,7 @@ export default function LatexWorkspace({
                                   </ContextMenu.Item>
                                   <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
                                   <ContextMenu.Item
-                                    className={cn(menuItemCls(false), 'data-[disabled]:pointer-events-none data-[disabled]:opacity-40')}
+                                    className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
                                     onSelect={() => {
                                       void closeFileTabs(openTabs.map(item => item.fileName))
                                     }}
@@ -2205,7 +2205,7 @@ export default function LatexWorkspace({
                   type="row"
                   row={1}
                   column={0}
-                  className="z-10 h-1 w-full justify-self-center bg-transparent transition-colors data-[separator=hover]:bg-accent data-[separator=active]:bg-accent"
+                  className="z-10 h-1 w-full justify-self-center bg-transparent transition-colors data-[separator=active]:bg-accent data-[separator=hover]:bg-accent"
                 />
                 <Cell row={1} column={0} className="min-h-0 min-w-0 overflow-hidden">
                   <LatexOutputPanel />
@@ -2216,7 +2216,7 @@ export default function LatexWorkspace({
               type="column"
               column={2}
               row={0}
-              className="z-10 w-1 justify-self-center bg-transparent transition-colors data-[separator=hover]:bg-accent data-[separator=active]:bg-accent"
+              className="z-10 w-1 justify-self-center bg-transparent transition-colors data-[separator=active]:bg-accent data-[separator=hover]:bg-accent"
             />
             <Cell row={0} column={2} className="min-h-0 min-w-0 overflow-hidden">
               <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-hairline bg-panel">
@@ -2254,228 +2254,236 @@ export default function LatexWorkspace({
                 </div>
               )
             : null}
-          {dirtyPromptOpen
-            ? (
-                <ModalShell
-                  z={OVERLAY_Z.flow}
-                  ariaLabelledBy={dirtyPromptTitleId}
-                  panelClassName="w-[min(28rem,calc(100vw-3rem))] p-5"
-                >
-                  <h2 id={dirtyPromptTitleId} className="text-md font-semibold text-text">
-                    保存更改？
-                  </h2>
-                  <p className="mt-3 break-all text-sm leading-6 text-muted">
-                    「
-                    {dirtyPromptFile}
-                    」有尚未保存的更改。保存后继续、丢弃更改，或取消当前操作。
-                  </p>
-                  <DialogFooter
-                    className="mt-5"
-                    cancel={{
-                      label: '取消',
-                      onClick: () => void answerDirtyDecision('cancel'),
-                      disabled: dirtyPromptBusy,
-                    }}
-                    confirm={{
-                      label: '保存',
-                      onClick: () => void answerDirtyDecision('save'),
-                      disabled: dirtyPromptBusy,
-                    }}
+          <ModalPresence>
+            {dirtyPromptOpen
+              ? (
+                  <ModalShell
+                    z={OVERLAY_Z.flow}
+                    ariaLabelledBy={dirtyPromptTitleId}
+                    panelClassName="w-[min(28rem,calc(100vw-3rem))] p-5"
                   >
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="mr-auto"
-                      disabled={dirtyPromptBusy}
-                      onClick={() => void answerDirtyDecision('discard')}
-                    >
-                      丢弃
-                    </Button>
-                  </DialogFooter>
-                </ModalShell>
-              )
-            : null}
-          {pendingImport
-            ? (
-                <ModalShell
-                  z={OVERLAY_Z.flow}
-                  onDismiss={cancelPendingImport}
-                  dismissOnBackdrop
-                  escClose
-                  ariaLabelledBy={importPromptTitleId}
-                  panelClassName="flex max-h-[min(42rem,calc(100vh-3rem))] w-[min(36rem,calc(100vw-3rem))] flex-col p-5"
-                >
-                  <h2 id={importPromptTitleId} className="text-md font-semibold text-text">
-                    拖入内容存在同名文件
-                  </h2>
-                  <p className="mt-2 text-sm leading-6 text-muted">
-                    检测到
-                    {' '}
-                    {pendingImport.conflicts.length}
-                    {' '}
-                    个同名文件。选择覆盖这些文件，或跳过它们并继续导入其他内容。相同名称的文件夹会合并。
-                  </p>
-                  <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-md border border-hairline bg-panel-soft px-3 py-2">
-                    <ul className="space-y-1 text-sm text-text">
-                      {pendingImport.conflicts.map(path => (
-                        <li key={path} className="break-all py-1 font-mono text-xs">
-                          {path}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <DialogFooter
-                    className="mt-5 flex-wrap"
-                    cancel={{
-                      label: '取消导入',
-                      onClick: cancelPendingImport,
-                      disabled: fileOperationBusy,
-                    }}
-                    confirm={{
-                      label: '覆盖冲突',
-                      onClick: () => void resolvePendingImport('overwrite'),
-                      disabled: fileOperationBusy,
-                      icon: fileOperationBusy
-                        ? <LoaderCircle className="animate-spin" />
-                        : undefined,
-                    }}
-                  >
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="mr-auto"
-                      disabled={fileOperationBusy}
-                      onClick={() => void resolvePendingImport('skip')}
-                    >
-                      跳过冲突
-                    </Button>
-                  </DialogFooter>
-                </ModalShell>
-              )
-            : null}
-          {deleteTarget
-            ? (
-                <ConfirmDialog
-                  title={`永久删除${deleteTarget.directory ? '文件夹' : '文件'}`}
-                  busy={fileOperationBusy}
-                  confirmText="永久删除"
-                  onCancel={() => setDeleteTarget(null)}
-                  onConfirm={() => void confirmDeleteEntry()}
-                >
-                  <div className="mt-3 break-all text-sm text-muted">
-                    将永久删除「
-                    {deleteTarget.path}
-                    」
-                    {deleteTarget.directory ? '及其全部内容' : ''}
-                    ，此操作无法撤销。
-                  </div>
-                </ConfirmDialog>
-              )
-            : null}
-          {settingsOpen
-            ? (
-                <ModalShell
-                  z={OVERLAY_Z.modal}
-                  onDismiss={() => setSettingsOpen(false)}
-                  dismissOnBackdrop
-                  escClose
-                  ariaLabelledBy={settingsTitleId}
-                  panelClassName="w-[30rem] p-5"
-                >
-                  <div className="flex items-center justify-between">
-                    <h2
-                      id={settingsTitleId}
-                      className="text-md font-semibold text-text"
-                    >
-                      LaTeX 设置
+                    <h2 id={dirtyPromptTitleId} className="text-md font-semibold text-text">
+                      保存更改？
                     </h2>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => setSettingsOpen(false)}
-                      aria-label="关闭 LaTeX 设置"
-                      title="关闭"
+                    <p className="mt-3 text-sm leading-6 break-all text-muted">
+                      「
+                      {dirtyPromptFile}
+                      」有尚未保存的更改。保存后继续、丢弃更改，或取消当前操作。
+                    </p>
+                    <DialogFooter
+                      className="mt-5"
+                      cancel={{
+                        label: '取消',
+                        onClick: () => void answerDirtyDecision('cancel'),
+                        disabled: dirtyPromptBusy,
+                      }}
+                      confirm={{
+                        label: '保存',
+                        onClick: () => void answerDirtyDecision('save'),
+                        disabled: dirtyPromptBusy,
+                      }}
                     >
-                      <X />
-                    </Button>
-                  </div>
-                  <div className="mt-4 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-text">自动编译</div>
-                      <p className="mt-1 text-xs leading-5 text-muted">
-                        切换或保存 `.tex` 文件时自动编译。
-                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="mr-auto"
+                        disabled={dirtyPromptBusy}
+                        onClick={() => void answerDirtyDecision('discard')}
+                      >
+                        丢弃
+                      </Button>
+                    </DialogFooter>
+                  </ModalShell>
+                )
+              : null}
+          </ModalPresence>
+          <ModalPresence>
+            {pendingImport
+              ? (
+                  <ModalShell
+                    z={OVERLAY_Z.flow}
+                    onDismiss={cancelPendingImport}
+                    dismissOnBackdrop
+                    escClose
+                    ariaLabelledBy={importPromptTitleId}
+                    panelClassName="flex max-h-[min(42rem,calc(100vh-3rem))] w-[min(36rem,calc(100vw-3rem))] flex-col p-5"
+                  >
+                    <h2 id={importPromptTitleId} className="text-md font-semibold text-text">
+                      拖入内容存在同名文件
+                    </h2>
+                    <p className="mt-2 text-sm leading-6 text-muted">
+                      检测到
+                      {' '}
+                      {pendingImport.conflicts.length}
+                      {' '}
+                      个同名文件。选择覆盖这些文件，或跳过它们并继续导入其他内容。相同名称的文件夹会合并。
+                    </p>
+                    <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-md border border-hairline bg-panel-soft px-3 py-2">
+                      <ul className="space-y-1 text-sm text-text">
+                        {pendingImport.conflicts.map(path => (
+                          <li key={path} className="py-1 font-mono text-xs break-all">
+                            {path}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <Switch
-                      checked={autoCompile}
-                      label="自动编译"
-                      disabled={!autoCompileReady || settingsSaving}
-                      onChange={() => void updateLatexSetting('latexAutoCompile')}
-                    />
-                  </div>
-                  <LatexMainEntryRow
-                    enabled={mainEntryEnabled}
-                    fileName={mainEntryFile}
-                    disabled={!autoCompileReady || settingsSaving}
-                    onToggle={() => void updateLatexSetting('latexMainEntryEnabled')}
-                    onFileNameCommit={raw => void commitMainEntryFile(raw)}
-                  />
-                  <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-text">自动保存</div>
-                      <p className="mt-1 text-xs leading-5 text-muted">
-                        编辑后自动保存；关闭后按 Ctrl+S 保存。
-                      </p>
+                    <DialogFooter
+                      className="mt-5 flex-wrap"
+                      cancel={{
+                        label: '取消导入',
+                        onClick: cancelPendingImport,
+                        disabled: fileOperationBusy,
+                      }}
+                      confirm={{
+                        label: '覆盖冲突',
+                        onClick: () => void resolvePendingImport('overwrite'),
+                        disabled: fileOperationBusy,
+                        icon: fileOperationBusy
+                          ? <LoaderCircle className="animate-spin" />
+                          : undefined,
+                      }}
+                    >
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="mr-auto"
+                        disabled={fileOperationBusy}
+                        onClick={() => void resolvePendingImport('skip')}
+                      >
+                        跳过冲突
+                      </Button>
+                    </DialogFooter>
+                  </ModalShell>
+                )
+              : null}
+          </ModalPresence>
+          <ModalPresence>
+            {deleteTarget
+              ? (
+                  <ConfirmDialog
+                    title={`永久删除${deleteTarget.directory ? '文件夹' : '文件'}`}
+                    busy={fileOperationBusy}
+                    confirmText="永久删除"
+                    onCancel={() => setDeleteTarget(null)}
+                    onConfirm={() => void confirmDeleteEntry()}
+                  >
+                    <div className="mt-3 text-sm break-all text-muted">
+                      将永久删除「
+                      {deleteTarget.path}
+                      」
+                      {deleteTarget.directory ? '及其全部内容' : ''}
+                      ，此操作无法撤销。
                     </div>
-                    <Switch
-                      checked={autoSave}
-                      label="自动保存"
-                      disabled={!autoCompileReady || settingsSaving}
-                      onChange={() => void updateLatexSetting('latexAutoSave')}
-                    />
-                  </div>
-                  <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-text">跳过图片编译</div>
-                      <p className="mt-1 text-xs leading-5 text-muted">
-                        普通图片显示占位框；PDF 整页和绘图照常编译。
-                      </p>
+                  </ConfirmDialog>
+                )
+              : null}
+          </ModalPresence>
+          <ModalPresence>
+            {settingsOpen
+              ? (
+                  <ModalShell
+                    z={OVERLAY_Z.modal}
+                    onDismiss={() => setSettingsOpen(false)}
+                    dismissOnBackdrop
+                    escClose
+                    ariaLabelledBy={settingsTitleId}
+                    panelClassName="w-[30rem] p-5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <h2
+                        id={settingsTitleId}
+                        className="text-md font-semibold text-text"
+                      >
+                        LaTeX 设置
+                      </h2>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => setSettingsOpen(false)}
+                        aria-label="关闭 LaTeX 设置"
+                        title="关闭"
+                      >
+                        <X />
+                      </Button>
                     </div>
-                    <Switch
-                      checked={skipImages}
-                      label="跳过图片编译"
-                      disabled={!autoCompileReady || settingsSaving}
-                      onChange={() => void updateLatexSetting('latexSkipImages')}
-                    />
-                  </div>
-                  <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-text">编译错误处理</div>
-                      <p className="mt-1 text-xs leading-5 text-muted">
-                        开启后遇到可恢复错误时继续编译，仍可预览生成的 PDF。关闭后遇到首个 TeX 错误即停止。
-                      </p>
+                    <div className="mt-4 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-text">自动编译</div>
+                        <p className="mt-1 text-xs leading-5 text-muted">
+                          切换或保存 `.tex` 文件时自动编译。
+                        </p>
+                      </div>
+                      <Switch
+                        checked={autoCompile}
+                        label="自动编译"
+                        disabled={!autoCompileReady || settingsSaving}
+                        onChange={() => void updateLatexSetting('latexAutoCompile')}
+                      />
                     </div>
-                    <Switch
-                      checked={continueOnError}
-                      label="忽略错误并继续"
+                    <LatexMainEntryRow
+                      enabled={mainEntryEnabled}
+                      fileName={mainEntryFile}
                       disabled={!autoCompileReady || settingsSaving}
-                      onChange={() => void updateLatexSetting('latexContinueOnError')}
+                      onToggle={() => void updateLatexSetting('latexMainEntryEnabled')}
+                      onFileNameCommit={raw => void commitMainEntryFile(raw)}
                     />
-                  </div>
-                  {!autoCompileReady
-                    ? (
-                        <div className="mt-2 text-xs text-muted">正在读取设置…</div>
-                      )
-                    : null}
-                  {settingsSaving
-                    ? (
-                        <div className="mt-2 text-xs text-muted">正在保存…</div>
-                      )
-                    : null}
-                </ModalShell>
-              )
-            : null}
+                    <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-text">自动保存</div>
+                        <p className="mt-1 text-xs leading-5 text-muted">
+                          编辑后自动保存；关闭后按 Ctrl+S 保存。
+                        </p>
+                      </div>
+                      <Switch
+                        checked={autoSave}
+                        label="自动保存"
+                        disabled={!autoCompileReady || settingsSaving}
+                        onChange={() => void updateLatexSetting('latexAutoSave')}
+                      />
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-text">跳过图片编译</div>
+                        <p className="mt-1 text-xs leading-5 text-muted">
+                          普通图片显示占位框；PDF 整页和绘图照常编译。
+                        </p>
+                      </div>
+                      <Switch
+                        checked={skipImages}
+                        label="跳过图片编译"
+                        disabled={!autoCompileReady || settingsSaving}
+                        onChange={() => void updateLatexSetting('latexSkipImages')}
+                      />
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-text">编译错误处理</div>
+                        <p className="mt-1 text-xs leading-5 text-muted">
+                          开启后遇到可恢复错误时继续编译，仍可预览生成的 PDF。关闭后遇到首个 TeX 错误即停止。
+                        </p>
+                      </div>
+                      <Switch
+                        checked={continueOnError}
+                        label="忽略错误并继续"
+                        disabled={!autoCompileReady || settingsSaving}
+                        onChange={() => void updateLatexSetting('latexContinueOnError')}
+                      />
+                    </div>
+                    {!autoCompileReady
+                      ? (
+                          <div className="mt-2 text-xs text-muted">正在读取设置…</div>
+                        )
+                      : null}
+                    {settingsSaving
+                      ? (
+                          <div className="mt-2 text-xs text-muted">正在保存…</div>
+                        )
+                      : null}
+                  </ModalShell>
+                )
+              : null}
+          </ModalPresence>
         </div>
       </LatexWorkspaceContext>
     </LatexCompileViewContext>

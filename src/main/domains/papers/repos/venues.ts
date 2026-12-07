@@ -1,9 +1,12 @@
-import type { DbHandle, Json } from '../../../infra/db/client'
-// 期刊/出处字典域：纯库内聚合（无预置种子），写入点按名字 upsert，行含引用计数供下拉排序。
+/**
+ * @description 期刊/出处字典域：纯库内聚合（无预置种子），写入点按名字 upsert，行含引用计数供下拉排序。
+ */
+
+import type { DbHandle, Json } from '@main/infra/db/client'
+import { newId, nowTs } from '@main/infra/db/client'
+import { papers, venues } from '@main/infra/db/drizzle'
+import { bumpPapersVersion } from '@main/infra/papersVersion'
 import { and, eq, ne, sql } from 'drizzle-orm'
-import { newId, nowTs } from '../../../infra/db/client'
-import { papers, venues } from '../../../infra/db/drizzle'
-import { bumpPapersVersion } from '../../../infra/papersVersion'
 
 /**
  * @description 全部 venue + 引用论文数（下拉按频次排序用）。

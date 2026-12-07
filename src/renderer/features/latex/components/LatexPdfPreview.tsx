@@ -1,11 +1,11 @@
+import type { PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import type { PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api'
-import type { PdfPreviewSynctexPoint } from './PdfPreviewPage'
+import PdfPreviewPage from '@renderer/features/latex/components/PdfPreviewPage'
+import { useSettledWidth } from '@renderer/lib/useSettledWidth'
 import { FileWarning } from 'lucide-react'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useSettledWidth } from '@/lib/useSettledWidth'
-import PdfPreviewPage from './PdfPreviewPage'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -201,7 +201,7 @@ export default function LatexPdfPreview({
                   ? '正在加载 PDF…'
                   : error
                     ? (
-                        <span className="flex max-w-[28rem] items-center gap-2 text-danger-text">
+                        <span className="flex max-w-md items-center gap-2 text-danger-text">
                           <FileWarning size={16} className="flex-none" />
                           <span>{error}</span>
                         </span>

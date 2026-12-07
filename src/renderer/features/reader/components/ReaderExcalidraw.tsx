@@ -1,18 +1,21 @@
+/**
+ * @description 阅读窗 excalidraw 画布标签：懒加载编辑器 chunk + 自动保存（防抖 800ms，与笔记同一套）。
+ * 不挂 PDF worker、批注与阅读进度采集；写失败 toast + 日志。
+ * agent 协作：canvas-changed（agent 写盘后以文件为准重载）与 canvas-render-request（渲染 PNG 回传）。
+ */
+
+import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
+import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
+import { useResolvedTheme } from '@renderer/lib/theme'
 import { FileWarning } from 'lucide-react'
-// 阅读窗 excalidraw 画布标签：懒加载编辑器 chunk + 自动保存（防抖 800ms，与笔记同一套）。
-// 不挂 PDF worker、批注与阅读进度采集；写失败 toast + 日志。
-// agent 协作：canvas-changed（agent 写盘后以文件为准重载）与 canvas-render-request（渲染 PNG 回传）。
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
-import { useResolvedTheme } from '@/lib/theme'
-import ReaderLoading from './ReaderLoading'
 
 /**
  * @description 编辑器重依赖 chunk（dynamic import 代码分割：只有打开画布标签才下载）。
  */
-const ExcalidrawEditor = lazy(() => import('./ExcalidrawEditor'))
+const ExcalidrawEditor = lazy(() => import('@renderer/features/reader/components/ExcalidrawEditor'))
 
 /**
  * @description 编辑停止到落盘的防抖间隔。
@@ -280,7 +283,7 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
       <div className="flex h-full flex-col items-center justify-center gap-2 bg-win">
         <FileWarning size={24} className="text-danger-text" />
         <div className="text-base text-text">无法打开此画布</div>
-        <div className="max-w-xl break-words px-10 text-center text-sm text-faint">{error}</div>
+        <div className="max-w-xl px-10 text-center text-sm wrap-break-word text-faint">{error}</div>
       </div>
     )
   }

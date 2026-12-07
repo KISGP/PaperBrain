@@ -1,8 +1,11 @@
-import type { ParsedFeed } from './feedParser'
+/**
+ * @description RSS 拉取：经应用统一出口取 feed 文本并解析；整包下载 + 空闲超时 + 大小上限，支持进度回调、ETag/Last-Modified 协商缓存与添加校验用的预读截断。
+ */
+
+import type { ParsedFeed } from '@main/domains/rss/feedParser'
+import { parseFeedText } from '@main/domains/rss/feedParser'
+import { appFetch } from '@main/infra/proxy'
 import { scopedUa } from '@shared/lib/userAgent'
-// RSS 拉取：经应用统一出口取 feed 文本并解析；整包下载 + 空闲超时 + 大小上限，支持进度回调、ETag/Last-Modified 协商缓存与添加校验用的预读截断。
-import { appFetch } from '../../infra/proxy'
-import { parseFeedText } from './feedParser'
 
 /**
  * @description 请求 UA。

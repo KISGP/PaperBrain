@@ -1,11 +1,11 @@
-// 版面检测模型契约单点：类别编号（= PP-DocLayoutV3 原始类别 id，恒等）、输入构造与输出解析。
-// 下游（extract 管线分组/摘要/公式、translate 管线块组装、Markdown 导出）直接消费 V3 原始类别 id，无转换层。
-// 几何契约：x1/y1/x2/y2 为 PDF 页面坐标（pt，y 向下）。
-
 /**
- * @description 类别编号（= PP-DocLayoutV3 原始类别 id，PaddleX label 字母序；与推理输出
- *  实测交叉验证：image=14/abstract=0/doc_title=6/paragraph_title=17/text=22）。
+ * @description 版面检测模型契约单点：类别编号（= PP-DocLayoutV3 原始类别 id，恒等）、输入构造与输出解析。
+ * 下游（extract 管线分组/摘要/公式、translate 管线块组装、Markdown 导出）直接消费 V3 原始类别 id，无转换层。
+ * 几何契约：x1/y1/x2/y2 为 PDF 页面坐标（pt，y 向下）。
+ * 类别编号（= PP-DocLayoutV3 原始类别 id，PaddleX label 字母序；与推理输出
+ * 实测交叉验证：image=14/abstract=0/doc_title=6/paragraph_title=17/text=22）。
  */
+
 export const LAYOUT_CLS = {
   abstract: 0,
   algorithm: 1,

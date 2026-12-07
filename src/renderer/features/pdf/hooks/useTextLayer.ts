@@ -1,12 +1,15 @@
+/**
+ * @description pdf.js 文本层按页构建并记构建档位，settled scale 跨大档位才重建；后台页在空闲时串行构建。
+ * 其余缩放由引擎按 settled / 构建档位写文本层 transform 桥接，选区 quads 取实时 Range 几何归一化。
+ */
+
+import type { PdfViewportEngine } from '@renderer/features/pdf/lib/viewportEngine'
+import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import type { PageInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import type { RefObject } from 'react'
-import type { PdfViewportEngine } from '../lib/viewportEngine'
-import type { PdfDocClient } from '../pdfWorker/pdfClient'
-import type { PageInfo } from '../pdfWorker/pdfDocTypes'
+import { logger } from '@renderer/lib/logger'
 import { TextLayer } from 'pdfjs-dist'
-// pdf.js 文本层按页构建并记构建档位，settled scale 跨大档位才重建；后台页在空闲时串行构建。
-// 其余缩放由引擎按 settled / 构建档位写文本层 transform 桥接，选区 quads 取实时 Range 几何归一化。
 import { useCallback, useEffect, useRef } from 'react'
-import { logger } from '@/lib/logger'
 
 /**
  * @description 重建档位阈值：settled scale 相对构建档位的偏差超过该值才重建（其余纯 transform 桥接）。

@@ -1,23 +1,23 @@
-import type { CloudDocsProvider, CloudDocsUploadResult } from '@shared/cloudDocs'
+import type { CloudDocsProvider, CloudDocsUploadResult } from '@shared/cloudDocs/provider'
 import type { ReactNode } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs'
+import { Button } from '@renderer/components/ui/Button'
+import { uploadedDocumentQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
+import { useCloudDocsConnections } from '@renderer/features/cloud-docs/useCloudDocsConnections'
+import { CLOUD_DOCS_UPLOAD_TOAST_CLS } from '@renderer/styles/cloudDocs'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
+import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs/provider'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CloudUpload } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import { uploadedDocumentQueryKeys } from '@/features/cloud-docs/queryKeys'
-import { useCloudDocsConnections } from '@/features/cloud-docs/useCloudDocsConnections'
-import { CLOUD_DOCS_UPLOAD_TOAST_CLS } from '@/styles/cloudDocs'
-import { MENU_PANEL_CLS, menuItemCls } from '@/styles/menu'
 
 const activeUploads = new Set<string>()
 function UploadNotice({ title, detail, action }: { title: string, detail: string, action?: ReactNode }) {
   return (
     <div className="flex w-full min-w-0 items-center gap-3">
       <div className="min-w-0 flex-1">
-        <p className="wrap-break-word font-medium">{title}</p>
-        <p className="mt-0.5 wrap-break-word whitespace-pre-line text-xs leading-relaxed text-muted">{detail}</p>
+        <p className="font-medium wrap-break-word">{title}</p>
+        <p className="mt-0.5 text-xs leading-relaxed wrap-break-word whitespace-pre-line text-muted">{detail}</p>
       </div>
       {action}
     </div>

@@ -1,7 +1,10 @@
-import type { FigureDeps } from '../../domains/extract'
-import type { Core } from '../../infra/core'
-// PDF 转 Markdown 编排：导出前等待该附件的图表与公式产物就绪。
-import * as markdown from '../../domains/papers/markdown'
+/**
+ * @description PDF 转 Markdown 编排：导出前等待该附件的图表与公式产物就绪。
+ */
+
+import type { FigureDeps } from '@main/domains/extract'
+import type { Core } from '@main/infra/core'
+import { exportPdfToMarkdown } from '@main/domains/papers'
 
 /**
  * @description 导出编排依赖：论文存储上下文与图表提取业务依赖。
@@ -24,5 +27,5 @@ export function exportMarkdown(
   paperId: string,
   attachmentId: string,
 ): Promise<{ fileName: string }> {
-  return markdown.exportPdfToMarkdown(deps.core, deps.figDeps, paperId, attachmentId)
+  return exportPdfToMarkdown(deps.core, deps.figDeps, paperId, attachmentId)
 }

@@ -1,5 +1,5 @@
 import type { PaperMeta } from '@shared/types'
-import { appFetch } from '../../../infra/proxy'
+import { appFetch } from '@main/infra/proxy'
 
 /**
  * @description OpenReview 论坛页或 PDF 页解析后的规范入口。

@@ -2,30 +2,30 @@ import type { FeishuFile, FeishuFileAction } from '@shared/cloudDocs/feishu'
 import type { DOMAttributes, DragEvent } from 'react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@radix-ui/react-collapsible'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
+import { SearchField } from '@renderer/components/ui/SearchField'
+import Tabs from '@renderer/components/ui/Tabs'
+import { CloudDocActionsMenu, CloudDocsToolbar } from '@renderer/components/widget/CloudDocsActions'
+import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
+import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import FeishuFolderPicker from '@renderer/features/cloud-docs/feishu/FeishuFolderPicker'
+import FeishuWiki from '@renderer/features/cloud-docs/feishu/FeishuWiki'
+import InfiniteListStates from '@renderer/features/cloud-docs/InfiniteListStates'
+import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
+import { useQueryErrorToast } from '@renderer/features/cloud-docs/useQueryErrorToast'
+import { cn } from '@renderer/lib/cn'
+import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@renderer/styles/cloudDocs'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { isFeishuMovableFileType } from '@shared/cloudDocs/feishu'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Folder, FolderInput, FolderOpen, FolderPlus, Pencil, Plus, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import ModalShell from '@/components/ui/ModalShell'
-import ScrollPane from '@/components/ui/ScrollPane'
-import { SearchField } from '@/components/ui/SearchField'
-import Tabs from '@/components/ui/Tabs'
-import { CloudDocActionsMenu, CloudDocsToolbar } from '@/components/widget/CloudDocsActions'
-import ConfirmDialog from '@/components/widget/ConfirmDialog'
-import { DialogFooter } from '@/components/widget/DialogFooter'
-import { cn } from '@/lib/cn'
-import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@/styles/cloudDocs'
-import { MENU_PANEL_CLS, menuItemCls } from '@/styles/menu'
-import { OVERLAY_Z } from '@/styles/overlayZ'
-import InfiniteListStates from '../InfiniteListStates'
-import { cloudDocsQueryKeys } from '../queryKeys'
-import { useQueryErrorToast } from '../useQueryErrorToast'
-import FeishuFolderPicker from './FeishuFolderPicker'
-import FeishuWiki from './FeishuWiki'
 
 /**
  * @description 文件操作菜单提供的动作。
@@ -180,7 +180,7 @@ function FeishuTreeItem({
               </DropdownMenu.Item>
             )
           : null}
-        <DropdownMenu.Item className={cn(menuItemCls(false), 'text-danger-text data-[highlighted]:text-danger-text')} onSelect={() => startAction('delete')}>
+        <DropdownMenu.Item className={cn(menuItemCls(false), 'text-danger-text data-highlighted:text-danger-text')} onSelect={() => startAction('delete')}>
           <Trash2 className="size-3.5" />
           删除
         </DropdownMenu.Item>
@@ -416,8 +416,8 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
 
   return (
     <section className="flex h-full flex-col bg-panel" aria-label="飞书云文档">
-      <header className="relative z-[40] flex h-11 shrink-0 items-center gap-6 border-b border-hairline pl-5 pr-titlebar-reserve" data-drag-region>
-        <h1 className="shrink-0 whitespace-nowrap font-semibold text-text">飞书云文档</h1>
+      <header className="relative z-40 flex h-11 shrink-0 items-center gap-6 border-b border-hairline pr-titlebar-reserve pl-5" data-drag-region>
+        <h1 className="shrink-0 font-semibold whitespace-nowrap text-text">飞书云文档</h1>
         {status.data
           ? (
               <Tabs
@@ -428,7 +428,7 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                 value={section}
                 onChange={setSection}
                 label="飞书内容"
-                className="self-stretch gap-4 border-0 bg-transparent p-0 [-webkit-app-region:no-drag]"
+                className="gap-4 self-stretch border-0 bg-transparent p-0 [-webkit-app-region:no-drag]"
                 cursorClassName="rounded-none border-b-2 border-accent bg-transparent shadow-none"
                 itemClassName="px-0.5 text-sm font-normal focus-visible:ring-2 focus-visible:ring-accent-line focus-visible:ring-inset focus-visible:outline-none aria-selected:font-semibold"
               />
@@ -717,94 +717,98 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                   )}
             </>
           )}
-      {fileAction?.action === 'delete'
-        ? (
-            <ConfirmDialog
-              title="删除云空间文件"
-              busy={manage.isPending}
-              onCancel={() => setFileAction(null)}
-              onConfirm={() => manage.mutate({
-                file: fileAction.file,
-                input: { action: 'delete' },
-              })}
-            >
-              <p className="mt-3 break-words text-sm text-muted">
-                确定删除“
-                {displayName(fileAction.file)}
-                ”吗？
-              </p>
-            </ConfirmDialog>
-          )
-        : fileAction
+      <ModalPresence>
+        {fileAction?.action === 'delete'
           ? (
-              <ModalShell z={OVERLAY_Z.confirm} onDismiss={() => setFileAction(null)} dismissOnBackdrop escClose panelClassName="w-[28rem] p-5">
-                <h2 className="mb-4 text-lg font-semibold text-text">
-                  {fileAction.action === 'rename'
-                    ? '重命名文件'
-                    : fileAction.action === 'copy'
-                      ? '复制文件'
-                      : '移动文件'}
-                </h2>
-                {fileAction.action !== 'move'
-                  ? <Input aria-label="文件名称" autoFocus maxLength={200} value={actionName} onChange={event => setActionName(event.target.value)} />
-                  : null}
-                {fileAction.action !== 'rename'
-                  ? (
-                      <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-hairline p-3 text-sm">
-                        <span className="truncate text-muted">
-                          {destinationChosen
-                            ? destinationFolder ? '已选择目标文件夹' : '我的空间'
-                            : '目标文件夹：我的空间'}
-                        </span>
-                        <Button size="sm" variant="ghost" disabled={manage.isPending} onClick={() => setPickingFolder(true)}>
-                          <FolderOpen />
-                          选择文件夹
-                        </Button>
-                      </div>
-                    )
-                  : null}
-                <DialogFooter
-                  className="mt-4"
-                  cancel={{
-                    label: '取消',
-                    onClick: () => setFileAction(null),
-                    disabled: manage.isPending,
-                  }}
-                  confirm={{
-                    label: manage.isPending ? '正在提交…' : '确认',
-                    disabled: manage.isPending || (fileAction.action !== 'move' && !actionName.trim()) || (fileAction.action !== 'rename' && !destinationChosen),
-                    onClick: () => {
-                      const input: FeishuFileAction = fileAction.action === 'rename'
-                        ? {
-                            action: 'rename',
-                            name: actionName.trim(),
-                          }
-                        : fileAction.action === 'copy'
+              <ConfirmDialog
+                title="删除云空间文件"
+                busy={manage.isPending}
+                onCancel={() => setFileAction(null)}
+                onConfirm={() => manage.mutate({
+                  file: fileAction.file,
+                  input: { action: 'delete' },
+                })}
+              >
+                <p className="mt-3 text-sm wrap-break-word text-muted">
+                  确定删除“
+                  {displayName(fileAction.file)}
+                  ”吗？
+                </p>
+              </ConfirmDialog>
+            )
+          : fileAction
+            ? (
+                <ModalShell z={OVERLAY_Z.confirm} onDismiss={() => setFileAction(null)} dismissOnBackdrop escClose panelClassName="w-[28rem] p-5">
+                  <h2 className="mb-4 text-lg font-semibold text-text">
+                    {fileAction.action === 'rename'
+                      ? '重命名文件'
+                      : fileAction.action === 'copy'
+                        ? '复制文件'
+                        : '移动文件'}
+                  </h2>
+                  {fileAction.action !== 'move'
+                    ? <Input aria-label="文件名称" autoFocus maxLength={200} value={actionName} onChange={event => setActionName(event.target.value)} />
+                    : null}
+                  {fileAction.action !== 'rename'
+                    ? (
+                        <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-hairline p-3 text-sm">
+                          <span className="truncate text-muted">
+                            {destinationChosen
+                              ? destinationFolder ? '已选择目标文件夹' : '我的空间'
+                              : '目标文件夹：我的空间'}
+                          </span>
+                          <Button size="sm" variant="ghost" disabled={manage.isPending} onClick={() => setPickingFolder(true)}>
+                            <FolderOpen />
+                            选择文件夹
+                          </Button>
+                        </div>
+                      )
+                    : null}
+                  <DialogFooter
+                    className="mt-4"
+                    cancel={{
+                      label: '取消',
+                      onClick: () => setFileAction(null),
+                      disabled: manage.isPending,
+                    }}
+                    confirm={{
+                      label: manage.isPending ? '正在提交…' : '确认',
+                      disabled: manage.isPending || (fileAction.action !== 'move' && !actionName.trim()) || (fileAction.action !== 'rename' && !destinationChosen),
+                      onClick: () => {
+                        const input: FeishuFileAction = fileAction.action === 'rename'
                           ? {
-                              action: 'copy',
+                              action: 'rename',
                               name: actionName.trim(),
-                              folder: destinationFolder,
                             }
-                          : { action: 'move', folder: destinationFolder }
-                      manage.mutate({ file: fileAction.file, input })
-                    },
-                  }}
-                />
-              </ModalShell>
+                          : fileAction.action === 'copy'
+                            ? {
+                                action: 'copy',
+                                name: actionName.trim(),
+                                folder: destinationFolder,
+                              }
+                            : { action: 'move', folder: destinationFolder }
+                        manage.mutate({ file: fileAction.file, input })
+                      },
+                    }}
+                  />
+                </ModalShell>
+              )
+            : null}
+      </ModalPresence>
+      <ModalPresence>
+        {pickingFolder
+          ? (
+              <FeishuFolderPicker
+                onClose={() => setPickingFolder(false)}
+                onSelect={(selected) => {
+                  setDestinationFolder(selected)
+                  setDestinationChosen(true)
+                  setPickingFolder(false)
+                }}
+              />
             )
           : null}
-      {pickingFolder
-        ? (
-            <FeishuFolderPicker
-              onClose={() => setPickingFolder(false)}
-              onSelect={(selected) => {
-                setDestinationFolder(selected)
-                setDestinationChosen(true)
-                setPickingFolder(false)
-              }}
-            />
-          )
-        : null}
+      </ModalPresence>
     </section>
   )
 }

@@ -1,6 +1,7 @@
 /**
  * @description ONNX 推理设备选项，供设置界面与运行时共用。
  */
+
 export const ONNX_INFERENCE_DEVICE_OPTIONS = [
   { label: 'CPU', value: 'cpu' },
   { label: 'GPU', value: 'gpu' },

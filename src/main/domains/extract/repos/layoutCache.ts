@@ -1,11 +1,14 @@
+/**
+ * @description 版面检测页面缓存（layout_page_cache）：附件 × 模型 × 页 → 全量检测行 JSON。
+ * 检测 worker 产出后由检测池写入，业务任务读缓存跳过重复推理。
+ */
+
+import type { DbHandle } from '@main/infra/db/client'
 import type { LayoutBox } from '@shared/lib/layoutModel'
-import type { DbHandle } from '../../../infra/db/client'
-// 版面检测页面缓存（layout_page_cache）：附件 × 模型 × 页 → 全量检测行 JSON。
-// 检测 worker 产出后由检测池写入，业务任务读缓存跳过重复推理。
+import { newId, nowTs } from '@main/infra/db/client'
+import { layoutPageCache } from '@main/infra/db/drizzle'
 import { and, eq, inArray } from 'drizzle-orm'
 import log from 'electron-log/main'
-import { newId, nowTs } from '../../../infra/db/client'
-import { layoutPageCache } from '../../../infra/db/drizzle'
 
 const cacheLog = log.scope('layout-cache')
 

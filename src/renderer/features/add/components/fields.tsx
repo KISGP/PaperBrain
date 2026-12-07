@@ -1,15 +1,18 @@
-// 论文表单字段组：同一组字段两种布局。grid = 单文件与网页就绪表单（标签在上、两列栅格，
-// 标题/作者/摘要/注释占整行）；row = 队列行展开态的紧凑属性行（提示并入标签行、不含标题——
-// 标题由队列行头行内编辑）。编辑统一经 onEdit 上报（视为手动修改，调用方清除对应「已自动提取」标记）；
-// 预填值直接来自 form，不经本组件。
+/**
+ * @description 论文表单字段组：同一组字段两种布局。grid = 单文件与网页就绪表单（标签在上、两列栅格，
+ * 标题/作者/摘要/注释占整行）；row = 队列行展开态的紧凑属性行（提示并入标签行、不含标题——
+ * 标题由队列行头行内编辑）。编辑统一经 onEdit 上报（视为手动修改，调用方清除对应「已自动提取」标记）；
+ * 预填值直接来自 form，不经本组件。
+ */
+
+import type { FormState } from '@renderer/features/add/lib/form'
 import type React from 'react'
-import type { FormState } from '../lib/form'
-import { useApp } from '@/app/hooks/useApp'
-import { Input, inputVariants } from '@/components/ui/Input'
-import PartialDateInput from '@/components/ui/PartialDateInput'
-import { Textarea } from '@/components/ui/Textarea'
-import VenueCombobox from '@/features/papers/components/VenueCombobox'
-import { cn } from '@/lib/cn'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Input, inputVariants } from '@renderer/components/ui/Input'
+import PartialDateInput from '@renderer/components/ui/PartialDateInput'
+import { Textarea } from '@renderer/components/ui/Textarea'
+import VenueCombobox from '@renderer/features/papers/components/VenueCombobox'
+import { cn } from '@renderer/lib/cn'
 
 // row 布局值列的紧凑附加类：属性卡形态上收小上下内边距与字号
 const PROP_COMPACT = 'py-1 text-sm'

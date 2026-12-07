@@ -1,8 +1,25 @@
-import type { CLOUD_DOCS_NAV, SidebarNavId } from '@/lib/sidebarNav'
-import type { SidebarSectionId } from '@/lib/sidebarSections'
-import type { View } from '@/store/store'
+import type { CLOUD_DOCS_NAV, SidebarNavId } from '@renderer/lib/sidebarNav'
+import type { SidebarSectionId } from '@renderer/lib/sidebarSections'
+import type { View } from '@renderer/store/store'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { isCloudDocsProvider } from '@shared/cloudDocs'
+import GroupsSection from '@renderer/app/components/GroupsSection'
+import { RailProgressBadge, RailProgressSection } from '@renderer/app/components/RailProgress'
+import TagsSection from '@renderer/app/components/TagsSection'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { useCloudDocsConnections } from '@renderer/features/cloud-docs/useCloudDocsConnections'
+import { cn } from '@renderer/lib/cn'
+import { saveSetting } from '@renderer/lib/settings'
+import {
+  readHiddenNav,
+  readSidebarNavOrder,
+  SIDEBAR_NAV,
+  sidebarNavIdForView,
+} from '@renderer/lib/sidebarNav'
+import { readSidebarOrder } from '@renderer/lib/sidebarSections'
+import { normalizeTheme, useEffectiveTheme } from '@renderer/lib/theme'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
+import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   BookMarked,
@@ -21,23 +38,6 @@ import {
 import { Popover } from 'radix-ui'
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { useCloudDocsConnections } from '@/features/cloud-docs/useCloudDocsConnections'
-import { cn } from '@/lib/cn'
-import { saveSetting } from '@/lib/settings'
-import {
-  readHiddenNav,
-  readSidebarNavOrder,
-  SIDEBAR_NAV,
-  sidebarNavIdForView,
-} from '@/lib/sidebarNav'
-import { readSidebarOrder } from '@/lib/sidebarSections'
-import { normalizeTheme, useEffectiveTheme } from '@/lib/theme'
-import { MENU_PANEL_CLS, menuItemCls } from '@/styles/menu'
-import GroupsSection from './GroupsSection'
-import { RailProgressBadge, RailProgressSection } from './RailProgress'
-import TagsSection from './TagsSection'
 
 const MemoizedGroupsSection = React.memo(GroupsSection)
 
@@ -333,7 +333,7 @@ export default function Rail() {
 
   return (
     <aside
-      className="relative z-2 flex h-full w-full flex-col items-stretch overflow-hidden bg-win pb-2.5"
+      className="relative z-2 flex size-full flex-col items-stretch overflow-hidden bg-win pb-2.5"
       aria-label="侧栏"
       onContextMenu={(event) => {
         if (event.defaultPrevented)
@@ -349,14 +349,14 @@ export default function Rail() {
           <Button
             variant="ghost"
             type="button"
-            className="flex h-pane-label w-pane-label flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0.5 text-muted transition-colors hover:bg-hover hover:text-text"
+            className="flex size-pane-label flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0.5 text-muted transition-colors hover:bg-hover hover:text-text"
             aria-label={sideOpen ? '收起侧栏' : '展开侧栏'}
             aria-pressed={sideOpen}
             title={sideOpen ? '收起侧栏' : '展开侧栏'}
             onClick={() => setSideOpen(v => !v)}
           >
             <img
-              className={cn('block h-7 w-7 flex-none rounded object-contain transition-transform duration-150 ease-out group-hover/button:scale-105 group-active/button:scale-95', logoInvert && 'invert')}
+              className={cn('block size-7 flex-none rounded object-contain transition-transform duration-150 ease-out group-hover/button:scale-105 group-active/button:scale-95', logoInvert && 'invert')}
               draggable={false}
               src="assets/logo.png"
               alt=""
@@ -365,7 +365,7 @@ export default function Rail() {
         </div>
         {sideOpen
           ? (
-              <div className="flex min-w-0 items-center whitespace-nowrap text-base font-semibold text-text">
+              <div className="flex min-w-0 items-center text-base font-semibold whitespace-nowrap text-text">
                 <span className="truncate">PaperBrain</span>
               </div>
             )
@@ -427,7 +427,7 @@ export default function Rail() {
                       : null}
                     {key === 'rss' && sideOpen && rssUnread > 0
                       ? (
-                          <span className="ml-auto mr-1 flex h-4 min-w-4 flex-none items-center justify-center rounded-full bg-accent px-1 text-2xs leading-none text-white">
+                          <span className="mr-1 ml-auto flex h-4 min-w-4 flex-none items-center justify-center rounded-full bg-accent px-1 text-2xs leading-none text-white">
                             {rssUnread > 99
                               ? '99+'
                               : rssUnread}

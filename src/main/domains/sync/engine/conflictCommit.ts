@@ -1,13 +1,13 @@
-import type { Core } from '../../../infra/core'
-import type { ConflictFileChange, ConflictResolutionPlan, TableShape } from './types'
+import type { ConflictFileChange, ConflictResolutionPlan, TableShape } from '@main/domains/sync/engine/types'
+import type { Core } from '@main/infra/core'
 import { createHash } from 'node:crypto'
 import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, renameSync, rmSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
+import { errorMessage } from '@main/domains/sync/engine/codec'
+import { getTableShapes } from '@main/domains/sync/engine/records'
+import { clearConflictResolutionPlan, hasConflictResolutionPlan, readConflictResolutionPlan, readIntentionallyMissingAttachments, writeBaseline, writeConflictResolutionPlan, writeConflicts, writeDurableConflictState, writeIntentionallyMissingAttachments } from '@main/domains/sync/engine/state'
+import { attachmentPath, attachmentsRoot } from '@main/infra/paths'
 import log from 'electron-log/main'
-import { attachmentPath, attachmentsRoot } from '../../../infra/paths'
-import { errorMessage } from './codec'
-import { getTableShapes } from './records'
-import { clearConflictResolutionPlan, hasConflictResolutionPlan, readConflictResolutionPlan, readIntentionallyMissingAttachments, writeBaseline, writeConflictResolutionPlan, writeConflicts, writeDurableConflictState, writeIntentionallyMissingAttachments } from './state'
 
 const syncLog = log.scope('sync')
 const blockedLibraries = new WeakSet<Core>()

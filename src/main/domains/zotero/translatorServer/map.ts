@@ -1,4 +1,7 @@
-// Zotero item → PaperMeta：按论文类白名单校验后映射表单槽位；PDF 直链仅透传供下载，不落库。
+/**
+ * @description Zotero item → PaperMeta：按论文类白名单校验后映射表单槽位；PDF 直链仅透传供下载，不落库。
+ */
+
 import type { CaptureAttachment, PaperMeta } from '@shared/types'
 import { normalizeDoi } from '@shared/arxiv/domain'
 import { parseZoteroDate } from '@shared/lib/zoteroDate'

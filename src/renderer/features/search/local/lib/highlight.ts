@@ -1,11 +1,11 @@
-// 命中摘录的高亮区间计算（渲染前纯函数）。
-
 /**
- * @description 计算摘录中全部命中词的字符区间（大小写不敏感，重叠区间合并）。
+ * @description 命中摘录的高亮区间计算（渲染前纯函数）。
+ * 计算摘录中全部命中词的字符区间（大小写不敏感，重叠区间合并）。
  * @param excerpt 摘录原文。
  * @param terms 命中词列表（空词忽略）。
  * @returns 升序不重叠的 [起, 止) 区间。
  */
+
 export function highlightRanges(excerpt: string, terms: string[]): Array<[number, number]> {
   const lower = excerpt.toLowerCase()
   const needles = [

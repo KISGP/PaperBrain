@@ -1,8 +1,24 @@
+/**
+ * @description 阅读窗工具栏：侧栏开关 / 翻页 / 缩放 / 批注 / PDF 页面主题等阅读工具。
+ */
+
+import type { PenSettings } from '@renderer/lib/penStroke'
 import type { AnnColor } from '@shared/lib/annColors'
 import type { AnnotationKind } from '@shared/types'
-// 阅读窗工具栏：侧栏开关 / 翻页 / 缩放 / 批注 / PDF 页面主题等阅读工具。
 import type React from 'react'
-import type { PenSettings } from '@/lib/penStroke'
+import { Button, buttonVariants } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import { cn } from '@renderer/lib/cn'
+import { PDF_THEMES, setPdfTheme, usePdfTheme } from '@renderer/lib/pdfTheme'
+import {
+  PEN_REF_PAGE_WIDTH,
+  penOptionsOf,
+
+  penWidthFromSlider,
+  penWidthToSlider,
+  strokeD,
+} from '@renderer/lib/penStroke'
+import { MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
 import { EXTRACT_MODEL_LABELS } from '@shared/extractModels'
 import {
   BookOpen,
@@ -36,19 +52,6 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, buttonVariants } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
-import { PDF_THEMES, setPdfTheme, usePdfTheme } from '@/lib/pdfTheme'
-import {
-  PEN_REF_PAGE_WIDTH,
-  penOptionsOf,
-
-  penWidthFromSlider,
-  penWidthToSlider,
-  strokeD,
-} from '@/lib/penStroke'
-import { MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
 
 const TB = buttonVariants({ variant: 'ghost', size: 'icon-sm' })
 
@@ -502,7 +505,7 @@ export default function ReaderToolbar({
     >
       <span
         className={cn(
-          'h-3.5 w-3.5 flex-none rounded-full border border-panel-border',
+          'size-3.5 flex-none rounded-full border border-panel-border',
           !theme.color && 'bg-white',
         )}
         style={theme.color
@@ -672,7 +675,7 @@ export default function ReaderToolbar({
             id="reader-toolbar-more-menu"
             role="group"
             aria-label="更多阅读工具"
-            className="absolute right-0 top-full z-50 mt-1 max-h-[calc(100vh-3rem)] w-60 overflow-y-auto rounded-md border border-panel-border bg-panel p-1 shadow-pb-float"
+            className="absolute top-full right-0 z-50 mt-1 max-h-[calc(100vh-3rem)] w-60 overflow-y-auto rounded-md border border-panel-border bg-panel p-1 shadow-pb-float"
           >
             {hideDual && (
               <Button
@@ -884,7 +887,7 @@ export default function ReaderToolbar({
             value={page}
             onChange={e => goPage(parseInt(e.target.value || '1', 10))}
           />
-          <span className="flex-none whitespace-nowrap text-sm text-faint">
+          <span className="flex-none text-sm whitespace-nowrap text-faint">
             /
             {' '}
             {pageCount || 0}
@@ -912,7 +915,7 @@ export default function ReaderToolbar({
           >
             <Minus />
           </Button>
-          <span className="w-10 flex-none text-center text-sm tabular-nums text-muted">
+          <span className="w-10 flex-none text-center text-sm text-muted tabular-nums">
             {Math.round(scale * 100)}
             %
           </span>
@@ -1118,7 +1121,7 @@ export default function ReaderToolbar({
                   <div
                     ref={themeMenuRef}
                     role="menu"
-                    className="fixed z-50 w-[8.5rem] rounded-md border border-panel-border bg-panel p-1 shadow-pb-float"
+                    className="fixed z-50 w-34 rounded-md border border-panel-border bg-panel p-1 shadow-pb-float"
                     style={{
                       left: themeMenuPosition?.left ?? 0,
                       top: themeMenuPosition?.top ?? 0,

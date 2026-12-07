@@ -1,13 +1,16 @@
+/**
+ * @description 适配器连接池：外部 coding agent 的 ACP 适配器进程生命周期与 JSON-RPC 请求层。
+ * 按 agent 单链（一 agent 一适配器进程），按需 spawn、死链懒重建、分层超时、权限自动应答；
+ * 下行消息中的会话流式更新经 hooks 回调上抛（编排层负责转播），进程失效经 hooks 通知清会话。
+ */
+
+import type { AdapterLink, Pending } from '@main/domains/agent/types'
 import type { AgentPermissionOption, AgentPermissionRequest } from '@shared/types'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import type { AdapterLink, Pending } from './types'
-// 适配器连接池：外部 coding agent 的 ACP 适配器进程生命周期与 JSON-RPC 请求层。
-// 按 agent 单链（一 agent 一适配器进程），按需 spawn、死链懒重建、分层超时、权限自动应答；
-// 下行消息中的会话流式更新经 hooks 回调上抛（编排层负责转播），进程失效经 hooks 通知清会话。
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { agentMissingReason, resolveAgentSpawn } from './registry'
-import { CONNECT_TIMEOUT_MS, GENERAL_TIMEOUT_MS, svcLog } from './types'
+import { agentMissingReason, resolveAgentSpawn } from '@main/domains/agent/registry'
+import { CONNECT_TIMEOUT_MS, GENERAL_TIMEOUT_MS, svcLog } from '@main/domains/agent/types'
 
 /**
  * @description 适配器池对外回调：进程/链路事件影响会话与空闲回收时的编排入口。

@@ -1,5 +1,4 @@
 import type { AgentModeState, AgentPermissionRequest, AgentToolOutput, PaperTextSource } from '@shared/types'
-// agent 域共享类型与常量：探测条目、会话、适配器连接、流式事件、IPC 载荷。
 import type { ChildProcess } from 'node:child_process'
 import log from 'electron-log/main'
 

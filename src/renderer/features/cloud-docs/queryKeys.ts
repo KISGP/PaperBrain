@@ -1,4 +1,4 @@
-import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs'
+import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs/provider'
 
 const feishu = [CLOUD_DOCS_PROVIDER.feishu] as const
 const feishuData = [...feishu, 'data'] as const

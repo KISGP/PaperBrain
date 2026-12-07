@@ -1,9 +1,12 @@
+/**
+ * @description PDF 链接 hover 气泡：内链 = 目标区域位图（原排版光栅 PNG + 红色指示线标记条目行）+「跳转」；外链 = 完整 URL +「打开」。
+ * 白底圆角细边框轻阴影（与批注卡同族）；可停留；淡入动画受界面动效设置控制；定位/翻转由 PageView 计算。
+ */
+
+import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
+import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@renderer/lib/pdfTheme'
 import { ArrowUpRight } from 'lucide-react'
-// PDF 链接 hover 气泡：内链 = 目标区域位图（原排版光栅 PNG + 红色指示线标记条目行）+「跳转」；外链 = 完整 URL +「打开」。
-// 白底圆角细边框轻阴影（与批注卡同族）；可停留；淡入动画受界面动效设置控制；定位/翻转由 PageView 计算。
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
-import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@/lib/pdfTheme'
 
 export default function LinkPreview({
   kind,
@@ -45,7 +48,7 @@ export default function LinkPreview({
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-hairline py-1 pl-2.5 pr-1">
+      <div className="flex items-center justify-between gap-2 border-b border-hairline py-1 pr-1 pl-2.5">
         <span className="min-w-0 flex-1 truncate text-xs text-faint">
           {kind === 'dest'
             ? page != null
@@ -112,7 +115,7 @@ export default function LinkPreview({
                 />
                 {markerRatio != null && (
                   <div
-                    className="pointer-events-none absolute left-0 right-0 h-[2px] bg-[#eb5757]"
+                    className="pointer-events-none absolute inset-x-0 h-0.5 bg-[#eb5757]"
                     style={{ top: `${(markerRatio * 100).toFixed(2)}%` }}
                   />
                 )}
@@ -120,7 +123,7 @@ export default function LinkPreview({
             </>
           )
         : (
-            <div className="select-text max-h-[7.75rem] overflow-y-auto px-2.5 py-1.5 text-sm leading-relaxed">
+            <div className="max-h-31 overflow-y-auto px-2.5 py-1.5 text-sm leading-relaxed select-text">
               {lines.length
                 ? (
                     lines.map((line) => {

@@ -1,7 +1,10 @@
-import type { Session } from './types'
-// 会话表：chat/文档 → 会话的映射与生命周期（建立单飞、复用查询、按聊天/文档/agent 弃置）。
-// 纯状态与查询，不发起请求——session/new 与 resume 的编排（适配器、桥补绑、注入组装）在编排层。
-import { svcLog } from './types'
+/**
+ * @description 会话表：chat/文档 → 会话的映射与生命周期（建立单飞、复用查询、按聊天/文档/agent 弃置）。
+ * 纯状态与查询，不发起请求——session/new 与 resume 的编排（适配器、桥补绑、注入组装）在编排层。
+ */
+
+import type { Session } from '@main/domains/agent/types'
+import { svcLog } from '@main/domains/agent/types'
 
 /**
  * @description 会话归属键：`agentId::docKey`（chatSessions/activeByDoc/opening 三映射共用的复合键；只作整键比较）。

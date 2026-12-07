@@ -1,9 +1,8 @@
 import { join } from 'node:path'
-// 主窗：无边框 BrowserWindow 与外链守卫；窗口实例由本模块持有。
+import { resolveIcon } from '@main/windows/appIcon'
+import { themeBackgroundColor } from '@main/windows/theme'
+import { bindMaximizedBroadcast } from '@main/windows/windowState'
 import { app, BrowserWindow, shell } from 'electron'
-import { resolveIcon } from './appIcon'
-import { themeBackgroundColor } from './theme'
-import { bindMaximizedBroadcast } from './windowState'
 
 let mainWin: BrowserWindow | null = null
 

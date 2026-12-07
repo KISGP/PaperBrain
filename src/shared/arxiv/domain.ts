@@ -1,7 +1,10 @@
-// arXiv 域知识单点：ID 规范、URL 与文件名约定、sortBy API 映射。
-// 通用检索筛选契约（条件行/排序键/选项清单）在 src/shared/search/filters.ts。
-import type { SearchSort } from '../search/filters'
-import { sanitizeId } from '../lib/sanitize'
+/**
+ * @description arXiv 域知识单点：ID 规范、URL 与文件名约定、sortBy API 映射。
+ * 通用检索筛选契约（条件行/排序键/选项清单）在 src/shared/search/filters.ts。
+ */
+
+import type { SearchSort } from '@shared/search/filters'
+import { sanitizeId } from '@shared/lib/sanitize'
 
 /**
  * @description 归一化 arXiv ID：剥 abs URL / arXiv: 前缀与版本号。

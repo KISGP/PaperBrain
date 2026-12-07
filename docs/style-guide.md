@@ -15,8 +15,8 @@ PDF 页面恒为白纸，不随主题反相；图谱等 canvas 绘制经 `graphP
 
 ## 配色方案
 
-设置项 `themeScheme` 选择四套内置 Radix 配对：Gray · Blue（默认）、Sand · Amber、
-Slate · Indigo、Sage · Grass；与 `theme` 三态正交（方案管色彩，三态管明暗）。
+设置项 `themeScheme` 选择四套内置 Radix 配对：Gray · Blue、Sand · Amber、
+Slate · Indigo（默认）、Sage · Grass；与 `theme` 三态正交（方案管色彩，三态管明暗）。
 
 四套方案都把 `@radix-ui/colors` 的 12 级色阶映射成应用令牌，覆盖中性色与强调色家族
 （窗口底、面板与软底、边框与发丝线、文字三档、悬停/按下/选中、滚动条、强调色与图谱色）。
@@ -37,7 +37,7 @@ red / amber / green 固定阶，跨方案不变；PDF 白纸与批注颜色不�
 
 ## 方案令牌映射
 
-默认方案 Gray · Blue 的浅/深取值由 `themeSchemes.ts` 映射生成；下表是令牌与 Radix 阶的
+默认方案 Slate · Indigo 的浅/深取值由 `themeSchemes.ts` 映射生成；下表是令牌与 Radix 阶的
 对应关系（数字为 Radix 档位）。
 
 | 令牌 | 阶 |

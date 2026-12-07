@@ -1,8 +1,10 @@
-// 阅读窗附件扩展名分类唯一事实源：笔记（Markdown）/画布（excalidraw）/PDF/LaTeX 源码可进阅读窗，
-// 其余扩展名走系统默认程序。消费方：main 文本附件校验、renderer 附件点击分流
-// （检查器/列表行/阅读窗按扩展名选编辑器）。
+/**
+ * @description 阅读窗附件扩展名分类唯一事实源：笔记（Markdown）/画布（excalidraw）/PDF/LaTeX 源码可进阅读窗，
+ * 其余扩展名走系统默认程序。消费方：main 文本附件校验、renderer 附件点击分流
+ * （检查器/列表行/阅读窗按扩展名选编辑器）。
+ * 笔记附件扩展名（小写、不带点）。
+ */
 
-/** 笔记附件扩展名（小写、不带点）。 */
 export const NOTE_EXTS = ['md', 'markdown'] as const
 
 /** 文本附件扩展名：笔记 + 画布（excalidraw 官方 JSON 格式）。 */

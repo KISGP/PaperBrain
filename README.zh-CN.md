@@ -15,6 +15,12 @@
   <a href="https://github.com/KISGP/PaperBrain/releases"><img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows x64"></a>
 </p>
 
+## 应用截图
+
+<p align="center"><strong>文库</strong><br><img src="docs/assets/readme/screenshot-library.png" width="960" alt="PaperBrain 文库界面"></p>
+
+<p align="center"><strong>PDF 阅读器</strong><br><img src="docs/assets/readme/screenshot-reader.png" width="960" alt="PaperBrain PDF 阅读界面"></p>
+
 ## 功能总览
 
 - **检索与入库** —— arXiv、OpenAlex、PubMed、Scopus（需 Elsevier Key）、Crossref 五源检索与跨源聚合；DOI/网页题录补全、本地 PDF 导入、Zotero 文库迁移。
@@ -30,7 +36,7 @@
 
 ## 下载与安装
 
-前往 [**Releases**](https://github.com/KISGP/PaperBrain/releases) 下载最新版 Windows x64 安装包，安装后内置应用内自动更新。
+前往 [**Releases**](https://github.com/KISGP/PaperBrain/releases) 下载最新版 Windows x64 安装包。
 
 首次启动创建或打开文库；数据默认位于 `%APPDATA%/PaperBrain/storage`（SQLite、附件、字体与缓存），可在设置页迁移存储位置。
 

@@ -1,15 +1,18 @@
+/**
+ * @description 设置页「代理」分区：整个应用的网络请求使用的代理（HTTP/HTTPS/SOCKS5）；留空跟随系统代理。
+ * 文本编辑态为本地 state，失焦保存落库；输入非空时右侧图标按钮用当前值临时探测连通性，结果走 toast。
+ */
+
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
+import { saveSetting } from '@renderer/lib/settings'
 import { useQueryClient } from '@tanstack/react-query'
 import { Activity, Loader } from 'lucide-react'
-// 文本编辑态为本地 state，失焦保存落库；输入非空时右侧图标按钮用当前值临时探测连通性，结果走 toast。
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import SectionCard from '@/components/ui/SectionCard'
-// 设置页「代理」分区：整个应用的网络请求使用的代理（HTTP/HTTPS/SOCKS5）；留空跟随系统代理。
-import { saveSetting } from '@/lib/settings'
-import { GroupCaption, SettingRow } from '../ui'
 
 /**
  * @description 设置页「代理」分区。

@@ -1,12 +1,15 @@
+/**
+ * @description 选中批注的边缘拖动微调：前后把手语义——拖把手 = 从锚点字符向光标重新选文本；拖后把手 = 终点向光标移动，
+ * 拖前把手 = 起点向光标移动（光标越过锚点即覆盖为空，不提交）。光标字符用 document.caretRangeFromPoint
+ * （浏览器处理双栏/阅读顺序），锚点字符用 charPosNear 定位；锚点↔光标 Range 经 buildSelectionQuads
+ * （选区同源几何）生成 quads——首尾行可停半行，跨栏自动分段。
+ */
+
+import type { Rect } from '@renderer/lib/pageGeometry'
 import type { Annotation, AnnotationSegment } from '@shared/types'
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
-import type { Rect } from '@/lib/pageGeometry'
-// 选中批注的边缘拖动微调：前后把手语义——拖把手 = 从锚点字符向光标重新选文本；拖后把手 = 终点向光标移动，
-// 拖前把手 = 起点向光标移动（光标越过锚点即覆盖为空，不提交）。光标字符用 document.caretRangeFromPoint
-// （浏览器处理双栏/阅读顺序），锚点字符用 charPosNear 定位；锚点↔光标 Range 经 buildSelectionQuads
-// （选区同源几何）生成 quads——首尾行可停半行，跨栏自动分段。
+import { buildSelectionQuads, charPosNear, segmentsOf } from '@renderer/lib/pageGeometry'
 import { useState } from 'react'
-import { buildSelectionQuads, charPosNear, segmentsOf } from '@/lib/pageGeometry'
 
 export default function useEdgeDrag(opts: {
   wrapRef: RefObject<HTMLDivElement | null>

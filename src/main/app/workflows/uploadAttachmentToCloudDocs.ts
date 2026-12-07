@@ -1,12 +1,12 @@
-import type { CloudDocsProvider, CloudDocsUploadResult } from '@shared/cloudDocs'
-import type { Core } from '../../infra/core'
+import type { Core } from '@main/infra/core'
+import type { CloudDocsProvider, CloudDocsUploadResult } from '@shared/cloudDocs/provider'
 import { basename } from 'node:path'
-import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs'
+import { getAttachmentByItem, readText } from '@main/domains/attachments'
+import { FeishuMarkdownImportError, importMarkdown as importFeishuMarkdown } from '@main/domains/cloudDocs/feishu'
+import { importMarkdown as importGoogleMarkdown } from '@main/domains/cloudDocs/googleDocs'
+import { appendDocument, createDocument } from '@main/domains/cloudDocs/tencentDocs'
+import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs/provider'
 import { isNoteAttachment } from '@shared/lib/attachmentKinds'
-import { getAttachmentByItem, readText } from '../../domains/attachments'
-import { FeishuMarkdownImportError, importMarkdown as importFeishuMarkdown } from '../../domains/cloudDocs/feishu/service'
-import { importMarkdown as importGoogleMarkdown } from '../../domains/cloudDocs/googleDocs/service'
-import { appendDocument, createDocument } from '../../domains/cloudDocs/tencentDocs/service'
 
 /**
  * @description 查找嵌套代码块在源文档中的末尾。

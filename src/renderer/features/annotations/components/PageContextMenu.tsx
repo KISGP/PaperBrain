@@ -1,11 +1,14 @@
-import type { PageAnnotationOverlay } from '../hooks/useAnnotationOverlay'
+/**
+ * @description 页内高亮右键菜单：色板 + 类型切换 + 删除；portal 到 body（wrap 的 contain-layout 会把
+ * fixed 收进页内被裁剪）；底色 chipbg 与 PDF 深色页拉开一档保证边界可辨。
+ */
+
+import type { PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
+import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
+import { MENU_SEPARATOR_CLS } from '@renderer/styles/menu'
 import { Check, Highlighter, Trash2, Underline } from 'lucide-react'
-// 页内高亮右键菜单：色板 + 类型切换 + 删除；portal 到 body（wrap 的 contain-layout 会把
-// fixed 收进页内被裁剪）；底色 chipbg 与 PDF 深色页拉开一档保证边界可辨。
 import { createPortal } from 'react-dom'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
-import { MENU_SEPARATOR_CLS } from '@/styles/menu'
 
 export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
   const { pageMenu, setPageMenu, palette: PALETTE, onUpdate, onDelete } = ov

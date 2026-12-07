@@ -1,26 +1,22 @@
-import type { SearchSourceDef, SearchSourceEnableMap } from '@/features/search/net'
+/**
+ * @description 设置页搜索源面板：源清单（启用开关 / 详情内嵌 API Key）。
+ * 启用态存 settings.searchSources（缺省视为启用，首次 = 全部启用）；
+ * 可用性由注册表 + settings 凭据推导；启用源只剩一个时锁住该源开关。
+ * 行统一规范：行上只放「图标 + 名称」，状态/原因/Key 全部收进展开详情；右侧固定「开关列 + 折叠列」对齐。
+ */
+
+import type { SearchSourceDef, SearchSourceEnableMap } from '@renderer/features/search/net/lib/sources'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import Switch from '@renderer/components/ui/Switch'
+import { activeSourceIds, SEARCH_SOURCES, sourceAvailable, sourceEnabled, sourceUnavailableReason } from '@renderer/features/search/net/lib/sources'
+import { cn } from '@renderer/lib/cn'
+import { saveSetting } from '@renderer/lib/settings'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, Globe } from 'lucide-react'
-// 设置页搜索源面板：源清单（启用开关 / 详情内嵌 API Key）。
-// 启用态存 settings.searchSources（缺省视为启用，首次 = 全部启用）；
-// 可用性由注册表 + settings 凭据推导；启用源只剩一个时锁住该源开关。
-// 行统一规范：行上只放「图标 + 名称」，状态/原因/Key 全部收进展开详情；右侧固定「开关列 + 折叠列」对齐。
 import { useCallback, useState } from 'react'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import SectionCard from '@/components/ui/SectionCard'
-import Switch from '@/components/ui/Switch'
-import {
-  activeSourceIds,
-  SEARCH_SOURCES,
-
-  sourceAvailable,
-  sourceEnabled,
-  sourceUnavailableReason,
-} from '@/features/search/net'
-import { cn } from '@/lib/cn'
-import { saveSetting } from '@/lib/settings'
 
 export default function SearchSourcesPanel() {
   const { settings } = useApp()
@@ -99,7 +95,7 @@ export default function SearchSourcesPanel() {
                       src={def.icon}
                       alt=""
                       aria-hidden
-                      className={cn('h-4 w-4 flex-none', !available && 'opacity-50')}
+                      className={cn('size-4 flex-none', !available && 'opacity-50')}
                     />
                   )
                 : (
@@ -142,7 +138,7 @@ export default function SearchSourcesPanel() {
 
             {open
               ? (
-                  <div className="mt-2 rounded-md bg-panel-soft px-3 pb-2.5 pt-2 text-sm leading-[1.7] text-muted">
+                  <div className="mt-2 rounded-md bg-panel-soft px-3 pt-2 pb-2.5 text-sm leading-[1.7] text-muted">
                     {statusText
                       ? <div className="text-faint">{statusText}</div>
                       : null}

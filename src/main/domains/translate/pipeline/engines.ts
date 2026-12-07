@@ -1,13 +1,18 @@
+/**
+ * @description 翻译引擎分发：OpenAI 兼容（LLM 精细管线，术语表/标题上下文生效）、Index-Translate
+ * （B 站免费公网翻译模型端点，免鉴权免配置，复用 LLM 批管线，术语表/上下文/占位符全生效）、
+ * 谷歌/必应（免费公开端点，无 Key）与 DeepL/Azure/Google Cloud/阿里云/腾讯云/火山/有道智云（商业 BYOK
+ * 端点，凭证存 settings.translateCommercial）——两者均跳过术语表与标题上下文，公式占位哨兵
+ * 由调用方还原。设置层场景值为内置引擎、商业引擎或模型档案 id，经 resolveTranslateChoice 归一。
+ * 划词另含词典（dictionaryapi）、相关词（datamuse）、有道词典（jsonapi）三个单词级引擎。
+ * 全部端点经应用统一出口 appFetch 发起（遵守应用级代理设置）。
+ */
+
+import type { TranslateLlmConfig, TranslateLlmItem } from '@main/domains/translate/pipeline/llm'
 import type { CommercialTranslateEngine, TranslateCommercialCfgs } from '@shared/lib/translateEngines'
-import type { TranslateLlmConfig, TranslateLlmItem } from './llm'
-// 翻译引擎分发：OpenAI 兼容（LLM 精细管线，术语表/标题上下文生效）、Index-Translate
-// （B 站免费公网翻译模型端点，免鉴权免配置，复用 LLM 批管线，术语表/上下文/占位符全生效）、
-// 谷歌/必应（免费公开端点，无 Key）与 DeepL/Azure/Google Cloud/阿里云/腾讯云/火山/有道智云（商业 BYOK
-// 端点，凭证存 settings.translateCommercial）——两者均跳过术语表与标题上下文，公式占位哨兵
-// 由调用方还原。设置层场景值为内置引擎、商业引擎或模型档案 id，经 resolveTranslateChoice 归一。
-// 划词另含词典（dictionaryapi）、相关词（datamuse）、有道词典（jsonapi）三个单词级引擎。
-// 全部端点经应用统一出口 appFetch 发起（遵守应用级代理设置）。
 import { createHash, createHmac, randomUUID } from 'node:crypto'
+import { translateBatch } from '@main/domains/translate/pipeline/llm'
+import { appFetch } from '@main/infra/proxy'
 import {
   commercialCfgsOf,
 
@@ -16,8 +21,6 @@ import {
   profilesOf,
 
 } from '@shared/lib/translateEngines'
-import { appFetch } from '../../../infra/proxy'
-import { translateBatch } from './llm'
 
 /**
  * @description 内部分发用翻译引擎值：openai-compat 即模型档案（LLM 批管线）；商业引擎值为 BYOK 端点。

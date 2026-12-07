@@ -1,9 +1,12 @@
-// LLM 客户端（OpenAI 兼容 chat/completions，非流式 JSON）：主进程内建 fetch，
-// 限流退避/取消（AbortSignal）自管；块级批翻译与占位符还原。
-// 失败分类：仅 429 指数退避自动重试；其余一切失败（形状不符/网络错/超时/审查）不重试，
-// 由调用方整页保原文交用户决定（缓存断点续翻）。
+/**
+ * @description LLM 客户端（OpenAI 兼容 chat/completions，非流式 JSON）：主进程内建 fetch，
+ * 限流退避/取消（AbortSignal）自管；块级批翻译与占位符还原。
+ * 失败分类：仅 429 指数退避自动重试；其余一切失败（形状不符/网络错/超时/审查）不重试，
+ * 由调用方整页保原文交用户决定（缓存断点续翻）。
+ */
+
 import type { TranslateSpan } from '@shared/types'
-import { appFetch } from '../../../infra/proxy'
+import { appFetch } from '@main/infra/proxy'
 
 export interface TranslateLlmConfig {
   baseUrl: string

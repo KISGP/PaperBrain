@@ -1,12 +1,15 @@
+/**
+ * @description 查找浮条：输入即搜 + 计数 + 上下命中 + 大小写开关；键位与浏览器一致
+ * （Enter/Shift+Enter 上下命中、Esc 关闭；Ctrl+F/F3 全局键位由宿主 ReaderPdf 处理）。
+ */
+
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import { Spinner } from '@renderer/components/ui/Spinner'
+import { cn } from '@renderer/lib/cn'
+import { isImeComposing } from '@renderer/lib/imeGuard'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
-// 查找浮条：输入即搜 + 计数 + 上下命中 + 大小写开关；键位与浏览器一致
-// （Enter/Shift+Enter 上下命中、Esc 关闭；Ctrl+F/F3 全局键位由宿主 ReaderPdf 处理）。
 import { useEffect, useRef } from 'react'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { Spinner } from '@/components/ui/Spinner'
-import { cn } from '@/lib/cn'
-import { isImeComposing } from '@/lib/imeGuard'
 
 /**
  * @description 查找浮条（页面区右上角固定浮层，滚动不随页面走）。
@@ -52,7 +55,7 @@ export default function FindBar({
   }, [focusEpoch])
   const stop = (e: React.MouseEvent): void => e.preventDefault()
   return (
-    <div className="absolute right-4 top-3 z-40 w-80 rounded-md border border-panel-border bg-panel p-2 shadow-pb-float">
+    <div className="absolute top-3 right-4 z-40 w-80 rounded-md border border-panel-border bg-panel p-2 shadow-pb-float">
       <div className="flex items-center gap-1">
         <Input
           ref={inputRef}
@@ -78,7 +81,7 @@ export default function FindBar({
             }
           }}
         />
-        <span className="flex-none tabular-nums text-sm text-faint">
+        <span className="flex-none text-sm text-faint tabular-nums">
           {total > 0
             ? `${current + 1}/${total}`
             : '0/0'}
@@ -102,7 +105,7 @@ export default function FindBar({
           onClick={onToggleCase}
           className={cn(caseSensitive && 'bg-hover text-accent')}
         >
-          <span className="text-xs font-medium leading-none">Aa</span>
+          <span className="text-xs leading-none font-medium">Aa</span>
         </Button>
         <Button variant="ghost" size="icon-sm" title="关闭（Esc）" aria-label="关闭查找" onMouseDown={stop} onClick={onClose}>
           <X />

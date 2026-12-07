@@ -1,8 +1,11 @@
-import type { Core } from '../../infra/core'
-// 自动阅读进度评分：trace 合并后的纯函数与标注证据融合。
-// 评分只依赖 annotations/reading_trace 数据，不依赖 reader 域编排；papers 更新手动进度时复用。
-import type { Json } from '../../infra/db/client'
-import * as annotationsRepo from './repos/annotations'
+/**
+ * @description 自动阅读进度评分：trace 合并后的纯函数与标注证据融合。
+ * 评分只依赖 annotations/reading_trace 数据，不依赖 reader 域编排；papers 更新手动进度时复用。
+ */
+
+import type { Core } from '@main/infra/core'
+import type { Json } from '@main/infra/db/client'
+import { annotatedPagesOf, getReadingTrace } from '@main/domains/papers/repos/annotations'
 
 /**
  * @description trace 结构（reading_trace.trace 的 JSON 形态；pageChars 缺省为空=文档文本量未上报）。
@@ -134,6 +137,6 @@ export function scoreAuto(trace: Trace, annotatedPages: number[]): number {
  * @returns 0..1 自动进度。
  */
 export function autoProgressOf(core: Core, paperId: string): number {
-  const trace = normalizeTrace(annotationsRepo.getReadingTrace(core.handle, paperId))
-  return scoreAuto(trace, annotationsRepo.annotatedPagesOf(core.handle, paperId))
+  const trace = normalizeTrace(getReadingTrace(core.handle, paperId))
+  return scoreAuto(trace, annotatedPagesOf(core.handle, paperId))
 }

@@ -1,8 +1,10 @@
-// 翻译引擎值域单一事实源：内置免费引擎选项表 + 商业引擎（BYOK 凭证）选项表 + 用户模型档案
-// （settings.translateProfiles）与商业凭证（settings.translateCommercial）的类型与读侧校验。
-// renderer 引擎下拉与主进程场景值解析共用本模块，禁止各侧手抄选项。
+/**
+ * @description 翻译引擎值域单一事实源：内置免费引擎选项表 + 商业引擎（BYOK 凭证）选项表 + 用户模型档案
+ * （settings.translateProfiles）与商业凭证（settings.translateCommercial）的类型与读侧校验。
+ * renderer 引擎下拉与主进程场景值解析共用本模块，禁止各侧手抄选项。
+ * 内置免费翻译引擎值（无需配置即可用；用户档案以外的全部合法场景值）。
+ */
 
-/** 内置免费翻译引擎值（无需配置即可用；用户档案以外的全部合法场景值）。 */
 export const BUILTIN_TRANSLATE_ENGINE_VALUES = ['index-translate', 'google', 'bing'] as const
 
 export type BuiltinTranslateEngine = (typeof BUILTIN_TRANSLATE_ENGINE_VALUES)[number]

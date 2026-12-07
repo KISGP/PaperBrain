@@ -1,6 +1,9 @@
-// 画布场景摘要：元素清单（id/类型/位置/大小/文字）、连接关系与分组，按空间位置排序。
-// 供 agent 编辑前了解画布现状。核心算法抽取自 yctimlin/mcp_excalidraw（MIT License）。
-import type { ServerElement } from '../types'
+/**
+ * @description 画布场景摘要：元素清单（id/类型/位置/大小/文字）、连接关系与分组，按空间位置排序。
+ * 供 agent 编辑前了解画布现状。核心算法抽取自 yctimlin/mcp_excalidraw（MIT License）。
+ */
+
+import type { ServerElement } from '@main/domains/canvas/types'
 
 /**
  * @description 生成画布的结构化文本描述。

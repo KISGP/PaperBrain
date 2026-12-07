@@ -1,10 +1,10 @@
+import type { RecordMergePlan, SyncRecord, SyncSnapshot } from '@main/domains/sync/engine/types'
+import type { MergeConflict, ServerChange } from '@main/infra/merge/types'
 import type { SyncConflict, SyncConflictValue, SyncMode } from '@shared/sync'
-import type { MergeConflict, ServerChange } from '../../../infra/merge/types'
-import type { RecordMergePlan, SyncRecord, SyncSnapshot } from './types'
-import { mergeServerChanges } from '../../../infra/merge/merge'
-import { isRecord } from '../../../infra/records'
-import { hashText, stableStringify } from './codec'
-import { recordContentsEqual } from './records'
+import { hashText, stableStringify } from '@main/domains/sync/engine/codec'
+import { recordContentsEqual } from '@main/domains/sync/engine/records'
+import { mergeServerChanges } from '@main/infra/merge/merge'
+import { isRecord } from '@main/infra/records'
 
 /**
  * @description 将本地与远端记录快照合并为待应用状态，并保留无法自动裁决的冲突。

@@ -1,4 +1,12 @@
+/**
+ * @description papers 域出口门面：跨域消费的条目取数面与入库服务在此收敛，
+ * 其他域不得深入本域内部模块（repos/service 直引）。
+ */
+
+export { AttachmentWatcher } from './attachmentWatcher'
+export { commands } from './commands'
 export { createDuplicateIndex, findDuplicate } from './duplicate'
+export { exportPdfToMarkdown } from './markdown'
 export { autoProgressOf, normalizeTrace, scoreAuto, type Trace } from './progress'
 export {
   annotatedPagesOf,
@@ -7,9 +15,8 @@ export {
   listAnnotations,
   saveReadingTrace,
 } from './repos/annotations'
+
 export { allGroups } from './repos/groups'
-// papers 域出口门面：跨域消费的条目取数面与入库服务在此收敛，
-// 其他域不得深入本域内部模块（repos/service 直引）。
 export {
   addTag,
   allPapers,

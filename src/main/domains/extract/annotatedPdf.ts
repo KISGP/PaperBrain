@@ -1,13 +1,13 @@
-import type { Core, Emitter } from '../../infra/core'
-import type { AttachmentFiles } from './attachmentFiles'
-import type { DetectPool } from './detectPool'
-import type { AnnotatedPdfRequest, AnnotatedPdfResult } from './pipeline/annotatedPdfMessages'
+import type { AttachmentFiles } from '@main/domains/extract/attachmentFiles'
+import type { DetectPool } from '@main/domains/extract/detectPool'
+import type { AnnotatedPdfRequest, AnnotatedPdfResult } from '@main/domains/extract/pipeline/annotatedPdfMessages'
+import type { Core, Emitter } from '@main/infra/core'
 import { existsSync, mkdtempSync, renameSync, rmdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { installedLayoutFile } from '@main/domains/extract/modelAssets'
+import { attachmentPath } from '@main/infra/paths'
 import { utilityProcess } from 'electron'
 import log from 'electron-log/main'
-import { attachmentPath } from '../../infra/paths'
-import { installedLayoutFile } from './modelAssets'
 
 const genLog = log.scope('annotated-pdf')
 const generating = new Set<string>()

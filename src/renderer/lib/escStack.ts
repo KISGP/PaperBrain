@@ -1,4 +1,6 @@
-// 浮层 Esc 仲裁单点:多个浮层并存时仅最后压入(视觉最上层)响应 Esc,一次按键不再多路消费。
+/**
+ * @description 浮层 Esc 仲裁单点:多个浮层并存时仅最后压入(视觉最上层)响应 Esc,一次按键不再多路消费。
+ */
 
 interface EscEntry {
   id: number

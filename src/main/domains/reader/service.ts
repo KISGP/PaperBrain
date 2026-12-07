@@ -1,10 +1,12 @@
-import type { Core, Emitter } from '../../infra/core'
-// 自动阅读进度：证据合并 + 三证据融合评分。
-// trace 是唯一持久化的原始证据（每页停留秒数 + 文本量），自动进度是它的纯函数——
-// 「恢复自动」不存快照，重算即可。标注证据不进 trace（annotations 表可现算）。
-import type { Json } from '../../infra/db/client'
-import * as papersRepo from '../papers'
-import { normalizeTrace, scoreAuto } from '../papers'
+/**
+ * @description 自动阅读进度：证据合并 + 三证据融合评分。
+ * trace 是唯一持久化的原始证据（每页停留秒数 + 文本量），自动进度是它的纯函数——
+ * 「恢复自动」不存快照，重算即可。标注证据不进 trace（annotations 表可现算）。
+ */
+
+import type { Core, Emitter } from '@main/infra/core'
+import type { Json } from '@main/infra/db/client'
+import { annotatedPagesOf, getPaper, getReadingTrace, normalizeTrace, saveReadingTrace, scoreAuto, updatePaper } from '@main/domains/papers'
 
 export interface ReadingDeps {
   core: Core
@@ -28,7 +30,7 @@ const MAX_DELTA_SECONDS = 60
 export function reportReading(d: ReadingDeps, paperId: string, delta: Json): Json {
   if (!paperId)
     throw new Error('paperId 必填')
-  const paper = papersRepo.getPaper(d.core.handle, paperId)
+  const paper = getPaper(d.core.handle, paperId)
   if (!paper)
     throw new Error(`paper not found: ${paperId}`)
   const source = paper.progressSource === 'manual'
@@ -40,7 +42,7 @@ export function reportReading(d: ReadingDeps, paperId: string, delta: Json): Jso
     return { accepted: false, progress: paper.progress, progressSource: source }
   }
 
-  const trace = normalizeTrace(papersRepo.getReadingTrace(d.core.handle, paperId))
+  const trace = normalizeTrace(getReadingTrace(d.core.handle, paperId))
   const doc = delta.doc as Json | undefined
   if (doc && typeof doc === 'object') {
     const totalPages = Number(doc.totalPages) || 0
@@ -67,9 +69,9 @@ export function reportReading(d: ReadingDeps, paperId: string, delta: Json): Jso
       trace.dwell[page] = Math.min(MAX_DELTA_SECONDS, v) + (trace.dwell[page] ?? 0)
     }
   }
-  papersRepo.saveReadingTrace(d.core.handle, paperId, trace as unknown as Json)
+  saveReadingTrace(d.core.handle, paperId, trace as unknown as Json)
 
-  const autoScore = scoreAuto(trace, papersRepo.annotatedPagesOf(d.core.handle, paperId))
+  const autoScore = scoreAuto(trace, annotatedPagesOf(d.core.handle, paperId))
   if (source === 'manual') {
     // 手动挡=数值下限：自动估算只抬升不回落（trace 照常累积，「恢复自动估算」时去下限取纯自动值）
     const floor = typeof paper.progress === 'number'
@@ -77,7 +79,7 @@ export function reportReading(d: ReadingDeps, paperId: string, delta: Json): Jso
       : 0
     const progress = Math.max(floor, autoScore)
     if (Math.abs(progress - floor) >= 0.01) {
-      papersRepo.updatePaper(d.core.handle, paperId, { progress })
+      updatePaper(d.core.handle, paperId, { progress })
       d.emit('reading-progress-changed', { paperId, progress, progressSource: source })
     }
     return { accepted: true, progress, progressSource: source }
@@ -86,7 +88,7 @@ export function reportReading(d: ReadingDeps, paperId: string, delta: Json): Jso
     ? paper.progress
     : 0
   if (Math.abs(autoScore - prev) >= 0.01) {
-    papersRepo.updatePaper(d.core.handle, paperId, { progress: autoScore })
+    updatePaper(d.core.handle, paperId, { progress: autoScore })
     d.emit('reading-progress-changed', { paperId, progress: autoScore, progressSource: source })
   }
   return { accepted: true, progress: autoScore, progressSource: source }
@@ -96,12 +98,12 @@ export function reportReading(d: ReadingDeps, paperId: string, delta: Json): Jso
  * @description 弃用手动值：从持久化 trace 重算自动进度并写回（progress_source='auto'）。
  */
 export function resetReadingProgress(d: Omit<ReadingDeps, 'isReadingActive'>, paperId: string): Json {
-  const paper = papersRepo.getPaper(d.core.handle, paperId)
+  const paper = getPaper(d.core.handle, paperId)
   if (!paper)
     throw new Error(`paper not found: ${paperId}`)
-  const trace = normalizeTrace(papersRepo.getReadingTrace(d.core.handle, paperId))
-  const progress = scoreAuto(trace, papersRepo.annotatedPagesOf(d.core.handle, paperId))
-  papersRepo.updatePaper(d.core.handle, paperId, { progress, progressSource: 'auto' })
+  const trace = normalizeTrace(getReadingTrace(d.core.handle, paperId))
+  const progress = scoreAuto(trace, annotatedPagesOf(d.core.handle, paperId))
+  updatePaper(d.core.handle, paperId, { progress, progressSource: 'auto' })
   d.emit('reading-progress-changed', { paperId, progress, progressSource: 'auto' })
-  return papersRepo.getPaper(d.core.handle, paperId)!
+  return getPaper(d.core.handle, paperId)!
 }

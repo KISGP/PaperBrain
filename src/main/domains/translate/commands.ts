@@ -1,16 +1,19 @@
-// translate 域命令：触发/取消翻译、连接测试（LLM 档案 + 商业引擎凭证）、划词翻译、缓存与术语表统计清理。
-import type { Cmd } from '../../app/backend'
-import type { TranslateLlmConfig } from './pipeline/llm'
+/**
+ * @description translate 域命令：触发/取消翻译、连接测试（LLM 档案 + 商业引擎凭证）、划词翻译、缓存与术语表统计清理。
+ */
+
+import type { Cmd } from '@main/app/backend'
+import type { TranslateLlmConfig } from '@main/domains/translate/pipeline/llm'
+import { getSettings } from '@main/domains/settings'
+import { commercialEngineTest } from '@main/domains/translate/pipeline/engines'
+import { llmCall } from '@main/domains/translate/pipeline/llm'
+import { cacheClear, cacheCount, glossaryClear, glossaryPaperCount } from '@main/domains/translate/repos'
+import { translate } from '@main/domains/translate/service'
 import {
   commercialCfgsOf,
   isCommercialTranslateEngine,
 } from '@shared/lib/translateEngines'
 import log from 'electron-log/main'
-import * as settingsRepo from '../settings'
-import { commercialEngineTest } from './pipeline/engines'
-import { llmCall } from './pipeline/llm'
-import * as repos from './repos'
-import { translate } from './service'
 
 const trLog = log.scope('translate')
 
@@ -107,25 +110,25 @@ export const commands: Record<string, Cmd> = {
     const raw = String(a.text ?? '').trim()
     if (!raw)
       return { ok: false, error: '选区为空' }
-    const s = settingsRepo.getSettings(d.core) as Record<string, unknown>
+    const s = getSettings(d.core) as Record<string, unknown>
     return translate(d.core.localHandle, raw, s, AbortSignal.timeout(30_000))
   },
 
   /* 清理区统计（缓存条数 / 有术语表的论文数） */
   translate_stats: d => ({
-    cacheCount: repos.cacheCount(d.core.localHandle),
-    glossaryPapers: repos.glossaryPaperCount(d.core.localHandle),
+    cacheCount: cacheCount(d.core.localHandle),
+    glossaryPapers: glossaryPaperCount(d.core.localHandle),
   }),
 
   /* 清空块级翻译缓存（术语表不动） */
   translate_clear_cache: (d) => {
-    repos.cacheClear(d.core.localHandle)
+    cacheClear(d.core.localHandle)
     return { ok: true }
   },
 
   /* 清空全部术语表（重翻会重新挖掘） */
   translate_clear_glossary: (d) => {
-    const count = repos.glossaryClear(d.core.localHandle)
+    const count = glossaryClear(d.core.localHandle)
     trLog.info(`全部术语表清空完成: scope=all count=${count}`)
     return { ok: true }
   },

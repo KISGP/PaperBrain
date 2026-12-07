@@ -1,10 +1,13 @@
-import type { DbHandle } from '../../../infra/db/client'
+/**
+ * @description chats.sqlite 独立库：会话历史（全局 + 论文绑定）单独一份文件——开发期主库删库重建不影响聊天记录。
+ * schema 就地 hand-written DDL（IF NOT EXISTS）；加列等变更按当前开发期规则删本文件重建。
+ */
+
+import type { DbHandle } from '@main/infra/db/client'
 import { join } from 'node:path'
+import { closeSqlite, openSqlite } from '@main/infra/db/client'
 import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-// chats.sqlite 独立库：会话历史（全局 + 论文绑定）单独一份文件——开发期主库删库重建不影响聊天记录。
-// schema 就地 hand-written DDL（IF NOT EXISTS）；加列等变更按当前开发期规则删本文件重建。
 import { mkdirSync } from 'fs-extra'
-import { closeSqlite, openSqlite } from '../../../infra/db/client'
 
 /**
  * @description 会话表（paper_id/file_name 为空的行 = 全局聊天页会话，带值为论文绑定会话）。

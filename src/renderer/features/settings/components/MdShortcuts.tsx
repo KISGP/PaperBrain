@@ -1,14 +1,16 @@
-import type { MdShortcutAction, MdShortcutDiff } from '@/lib/mdShortcuts'
-import { useQueryClient } from '@tanstack/react-query'
-import { RotateCcw } from 'lucide-react'
-// 录制经 window 捕获级 keydown 完成（Esc 取消、Backspace/Delete 清除绑定，其余键须含 Ctrl 或 Alt）；
-// 保存走 settings.mdShortcuts diff；冲突按「覆盖并提示」——被覆盖动作回退无键并黄字提示（会话内提示）。
-import { useCallback, useEffect, useState } from 'react'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { inputVariants } from '@/components/ui/Input'
-import SectionCard from '@/components/ui/SectionCard'
-import { cn } from '@/lib/cn'
+/**
+ * @description 设置页「Markdown 快捷键」卡片：md 编辑器键位录制 / 清除绑定 / 恢复默认。
+ * 录制经 window 捕获级 keydown 完成（Esc 取消、Backspace/Delete 清除绑定，其余键须含 Ctrl 或 Alt）；
+ * 保存走 settings.mdShortcuts diff；冲突按「覆盖并提示」——被覆盖动作回退无键并黄字提示（会话内提示）。
+ */
+
+import type { MdShortcutAction, MdShortcutDiff } from '@renderer/lib/mdShortcuts'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { inputVariants } from '@renderer/components/ui/Input'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
+import { cn } from '@renderer/lib/cn'
 import {
   effectiveMdBinding,
   isRecordableKey,
@@ -18,10 +20,11 @@ import {
   normalizeMdShortcutDiff,
   recordedKeyFromEvent,
   resolveAssignments,
-} from '@/lib/mdShortcuts'
-// 设置页「Markdown 快捷键」卡片：md 编辑器键位录制 / 清除绑定 / 恢复默认。
-import { saveSetting } from '@/lib/settings'
-import { GroupCaption, SettingRow } from '../ui'
+} from '@renderer/lib/mdShortcuts'
+import { saveSetting } from '@renderer/lib/settings'
+import { useQueryClient } from '@tanstack/react-query'
+import { RotateCcw } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 
 /**
  * @description 键位行：动作名 + 录制按钮（+ 非默认时的恢复默认按钮）；录制与覆盖提示占说明行。
@@ -104,7 +107,7 @@ function MdShortcutRow({
             onClick={onRecord}
             className={cn(
               inputVariants({ size: 'field' }),
-              'w-[8.25rem] flex-none tabular-nums',
+              'w-33 flex-none tabular-nums',
               recording
                 ? 'border-accent bg-hover text-accent hover:border-accent'
                 : value === null

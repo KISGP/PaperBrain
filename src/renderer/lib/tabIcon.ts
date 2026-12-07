@@ -1,6 +1,9 @@
-// 页签图标资源解析单点：标签条页签（TabIcon/FileIcon）与拖拽浮层 pill 共用。
-// 扩展名映射 public/assets 的彩色 SVG（vscode-icons 配色，fill 硬编码）；
-// 未命中映射返回 null，调用方回退描边文件图标。
+/**
+ * @description 页签图标资源解析单点：标签条页签（TabIcon/FileIcon）与拖拽浮层 pill 共用。
+ * 扩展名映射 public/assets 的彩色 SVG（vscode-icons 配色，fill 硬编码）；
+ * 未命中映射返回 null，调用方回退描边文件图标。
+ */
+
 import type { ExternalTabIcon, ReaderTabIcon } from '@shared/readerTabs'
 import { EXTERNAL_TAB_ICON } from '@shared/readerTabs'
 

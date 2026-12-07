@@ -1,8 +1,11 @@
+/**
+ * @description 阅读进度证据采集：1s 心跳给文档计一次阅读时长，并给可见页累计停留（本 view 可见且持焦点才计），
+ * 每 10s 批量上报主进程（report_reading）。门控与评分都在主进程——渲染层只产原始证据；
+ * 文本量（每页字符数）在文档就绪后经 worker 取一次，随首次上报带给主进程。
+ */
+
+import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import type { MutableRefObject } from 'react'
-import type { PdfDocClient } from '../pdfWorker/pdfClient'
-// 阅读进度证据采集：1s 心跳给文档计一次阅读时长，并给可见页累计停留（本 view 可见且持焦点才计），
-// 每 10s 批量上报主进程（report_reading）。门控与评分都在主进程——渲染层只产原始证据；
-// 文本量（每页字符数）在文档就绪后经 worker 取一次，随首次上报带给主进程。
 import { useEffect, useRef } from 'react'
 
 const TICK_MS = 1000

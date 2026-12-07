@@ -1,3 +1,6 @@
+import type { SyncProgressUpdate } from '@main/domains/sync/engine/types'
+import type { WebDavConnection } from '@main/domains/sync/types'
+import type { Core, Emitter } from '@main/infra/core'
 import type {
   R2ConnectionInput,
   R2TargetSummary,
@@ -15,30 +18,27 @@ import type {
   WebDavConnectionInput,
   WebDavTargetSummary,
 } from '@shared/sync'
-import type { Core, Emitter } from '../../infra/core'
-import type { SyncProgressUpdate } from './engine/types'
-import type { WebDavConnection } from './types'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+import { normalizeStorageEndpoint, normalizeSyncPrefix } from '@main/domains/sync/backends/files'
+import { checkR2Connection, createR2Backend } from '@main/domains/sync/backends/r2'
+import { checkS3Connection, createS3Backend } from '@main/domains/sync/backends/s3'
+import { checkWebDavConnection, createWebDavBackend } from '@main/domains/sync/backends/webdav'
+import { runSync } from '@main/domains/sync/engine'
+import { errorMessage } from '@main/domains/sync/engine/codec'
+import { isConflictResolutionBlocked, recoverConflictResolution } from '@main/domains/sync/engine/conflictCommit'
+import { resolveSyncConflicts } from '@main/domains/sync/engine/conflicts'
+import { appendSyncHistory, clearSyncJournal, getPendingConflicts, hasConflictResolutionPlan, readSyncHistory, readSyncJournal, writeSyncJournal } from '@main/domains/sync/engine/state'
+import { settings } from '@main/infra/db/drizzle'
+import { isRecord } from '@main/infra/records'
+import { decryptSecureText, encryptSecureText } from '@main/infra/secureSettings'
 import { SYNC_INTERVAL_MINUTES, SYNC_MODE_DEFAULT, SYNC_MODE_OPTIONS, WEBDAV_AUTH_OPTIONS } from '@shared/sync'
 import Database from 'better-sqlite3'
 import { eq } from 'drizzle-orm'
 import { safeStorage } from 'electron'
 import log from 'electron-log/main'
-import { settings } from '../../infra/db/drizzle'
-import { isRecord } from '../../infra/records'
-import { decryptSecureText, encryptSecureText } from '../../infra/secureSettings'
-import { normalizeStorageEndpoint, normalizeSyncPrefix } from './backends/files'
-import { checkR2Connection, createR2Backend } from './backends/r2'
-import { checkS3Connection, createS3Backend } from './backends/s3'
-import { checkWebDavConnection, createWebDavBackend } from './backends/webdav'
-import { runSync } from './engine'
-import { errorMessage } from './engine/codec'
-import { isConflictResolutionBlocked, recoverConflictResolution } from './engine/conflictCommit'
-import { resolveSyncConflicts } from './engine/conflicts'
-import { appendSyncHistory, clearSyncJournal, getPendingConflicts, hasConflictResolutionPlan, readSyncHistory, readSyncJournal, writeSyncJournal } from './engine/state'
 
-export { isConflictResolutionBlocked } from './engine/conflictCommit'
+export { isConflictResolutionBlocked } from '@main/domains/sync/engine/conflictCommit'
 
 const syncLog = log.scope('sync')
 const TARGET_KEY = 'sync-target'

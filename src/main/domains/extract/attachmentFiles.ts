@@ -1,7 +1,8 @@
-// extract 域的附件读取端口：实现由 app 装配层注入，本域不引用 papers/attachments 实现。
 /**
- * @description 附件行（id 键，含归属论文与文件名）。
+ * @description extract 域的附件读取端口：实现由 app 装配层注入，本域不引用 papers/attachments 实现。
+ * 附件行（id 键，含归属论文与文件名）。
  */
+
 export interface AttachmentFileRow {
   id: string
   item_id: string

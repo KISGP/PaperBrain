@@ -1,10 +1,12 @@
-import type { DbHandle, Json } from '../../../infra/db/client'
-import { normalizeDoi } from '@shared/arxiv/domain'
-import { isHexColor } from '@shared/lib/tagColor'
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
-// 条目域（items + papers 同事务双行）与标签字典域；论文详情行内联 attachments 域的附件行。
-import log from 'electron-log/main'
-import { newId, nowTs } from '../../../infra/db/client'
+/**
+ * @description 条目域（items + papers 同事务双行）与标签字典域；论文详情行内联 attachments 域的附件行。
+ */
+
+import type { DbHandle, Json } from '@main/infra/db/client'
+import { attachmentsOf } from '@main/domains/attachments'
+import { groupIdsOf } from '@main/domains/papers/repos/groups'
+import { ensureVenue, venueNameMap } from '@main/domains/papers/repos/venues'
+import { newId, nowTs } from '@main/infra/db/client'
 import {
   groups,
   itemGroups,
@@ -12,12 +14,13 @@ import {
   itemTags,
   papers,
   tags,
-} from '../../../infra/db/drizzle'
-import { parseLoose, rowToPaper } from '../../../infra/db/mappers'
-import { bumpPapersVersion } from '../../../infra/papersVersion'
-import { attachmentsOf } from '../../attachments'
-import { groupIdsOf } from './groups'
-import { ensureVenue, venueNameMap } from './venues'
+} from '@main/infra/db/drizzle'
+import { parseLoose, rowToPaper } from '@main/infra/db/mappers'
+import { bumpPapersVersion } from '@main/infra/papersVersion'
+import { normalizeDoi } from '@shared/arxiv/domain'
+import { isHexColor } from '@shared/lib/tagColor'
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import log from 'electron-log/main'
 
 /**
  * @description drizzle 事务对象类型（transaction 回调入参），供同事务内复用的清理语句使用。

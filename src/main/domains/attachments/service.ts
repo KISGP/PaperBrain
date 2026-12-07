@@ -1,14 +1,25 @@
+/**
+ * @description 附件文件与表行同步：入库复制、清单扫描、改名/移动/删除、笔记/画布读写、启动修复，
+ * 以及跨域副作用编排。
+ * 不变量：DB 事务是唯一提交点，磁盘动作围绕提交点先暂存、后生效——任何失败只落在
+ * 孤儿文件方向（文件多于行），残留由启动修复收敛；禁止产生「行在文件无」的死行。
+ */
+
+import type { AttachmentDeps } from '@main/domains/attachments/types'
+import type { Core, Emitter } from '@main/infra/core'
+import type { Json } from '@main/infra/db/client'
 import type { AttachmentRevealTarget, AttachmentSource } from '@shared/types'
 import type { Dirent } from 'fs-extra'
-import type { Core, Emitter } from '../../infra/core'
-import type { Json } from '../../infra/db/client'
-import type { AttachmentDeps } from './types'
 import { randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, relative, sep } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { allAttachments, deleteAttachmentFolderRows, deleteAttachmentRow, firstPdfAttachment, getAttachment, getAttachmentByItem, getMainAttachment, insertAttachment, listAttachmentRows, paperExists, renameAttachmentFolderRows, renameAttachmentRow, switchMainAttachment } from '@main/domains/attachments/repos'
+import { isUnsafePathPart } from '@main/infra/core'
+import { isStorageFrozen } from '@main/infra/freeze'
+import { attachmentPath, attachmentsRoot, resolveFolder } from '@main/infra/paths'
 import {
   isCanvasAttachment,
   isNoteAttachment,
@@ -16,10 +27,6 @@ import {
 import { hasReservedFileChar } from '@shared/lib/sanitize'
 import { shell } from 'electron'
 import log from 'electron-log/main'
-// 附件文件与表行同步：入库复制、清单扫描、改名/移动/删除、笔记/画布读写、启动修复，
-// 以及跨域副作用编排。
-// 不变量：DB 事务是唯一提交点，磁盘动作围绕提交点先暂存、后生效——任何失败只落在
-// 孤儿文件方向（文件多于行），残留由启动修复收敛；禁止产生「行在文件无」的死行。
 import {
 
   existsSync,
@@ -35,12 +42,8 @@ import {
   statSync,
   writeFileSync,
 } from 'fs-extra'
-import { isUnsafePathPart } from '../../infra/core'
-import { isStorageFrozen } from '../../infra/freeze'
-import { attachmentPath, attachmentsRoot, resolveFolder } from '../../infra/paths'
-import * as repo from './repos'
 
-export type { AttachmentDeps } from './types'
+export type { AttachmentDeps } from '@main/domains/attachments/types'
 
 const attLog = log.scope('attachments')
 
@@ -66,7 +69,7 @@ function entryWithSize(core: Core, id: string, e: Json): Json {
 export function listAttachments(core: Core, id: string): Json {
   const folder = resolveFolder(core, id)
   discoverUnregisteredAttachments(core, id, folder)
-  const files = (repo.listAttachmentRows(core.handle, id)).map(e => entryWithSize(core, id, e))
+  const files = (listAttachmentRows(core.handle, id)).map(e => entryWithSize(core, id, e))
   return {
     folder,
     files,
@@ -158,7 +161,7 @@ function scanAttachmentFiles(
  */
 function discoverUnregisteredAttachments(core: Core, id: string, folder: string): void {
   const known = new Set(
-    (repo.listAttachmentRows(core.handle, id) as Array<{ fileName: string }>).map(row => row.fileName),
+    (listAttachmentRows(core.handle, id) as Array<{ fileName: string }>).map(row => row.fileName),
   )
   const scannedFiles = scanAttachmentFiles(folder)
     .sort((a, b) => a.mtime - b.mtime || a.fileName.localeCompare(b.fileName))
@@ -174,7 +177,7 @@ function discoverUnregisteredAttachments(core: Core, id: string, folder: string)
     }
     const ext = extname(file.fileName).slice(1).toLowerCase()
     try {
-      repo.insertAttachment(core.handle, id, ext, file.fileName)
+      insertAttachment(core.handle, id, ext, file.fileName)
       known.add(file.fileName)
       attLog.info(`附件列表：采纳扫描文件为附件: item=${id} file=${file.fileName}`)
     }
@@ -295,7 +298,7 @@ export function attachFile(
   directories: string[],
   emit: Emitter,
 ): Json {
-  if (!repo.paperExists(core.handle, id))
+  if (!paperExists(core.handle, id))
     throw new Error('论文不存在')
   const folder = resolveFolder(core, id)
   mkdirSync(folder, { recursive: true })
@@ -441,7 +444,7 @@ export function attachFile(
         attachmentPath(core, id, fileName)
         renameSync(temporaryPath, target)
         publishedPath = target
-        repo.insertAttachment(core.handle, id, extname(name).slice(1).toLowerCase(), fileName)
+        insertAttachment(core.handle, id, extname(name).slice(1).toLowerCase(), fileName)
         publishedPath = ''
         emit('attach-copy-done', {
           itemId: id,
@@ -566,7 +569,7 @@ export function writeText(core: Core, id: string, name: string, content: string)
   if (!isTextAttachmentName(name))
     throw new Error('仅支持文本附件（笔记/画布）')
   const path = attachmentPath(core, id, name)
-  const row = repo.getAttachmentByItem(core.handle, id, name)
+  const row = getAttachmentByItem(core.handle, id, name)
   if (!row)
     throw new Error('附件不存在')
   writeFileSync(path, content, 'utf8')
@@ -580,14 +583,14 @@ export function writeText(core: Core, id: string, name: string, content: string)
  * @returns 实际文件名，渲染层据此直接进入阅读窗编辑。
  */
 export function createNote(core: Core, id: string): Json {
-  if (!repo.paperExists(core.handle, id))
+  if (!paperExists(core.handle, id))
     throw new Error('论文不存在')
   const folder = resolveFolder(core, id)
   mkdirSync(folder, { recursive: true })
   const target = uniqueTarget(folder, '笔记.md')
   const name = target.split(/[\\/]/).pop() ?? '笔记.md'
   writeFileSync(target, '', 'utf8')
-  repo.insertAttachment(core.handle, id, 'md', name)
+  insertAttachment(core.handle, id, 'md', name)
   return { ok: true, name }
 }
 
@@ -609,14 +612,14 @@ export const DEFAULT_CANVAS_NAME = '画布.excalidraw'
  * @returns 实际文件名，渲染层据此直接进入阅读窗编辑。
  */
 export function createCanvas(core: Core, id: string): Json {
-  if (!repo.paperExists(core.handle, id))
+  if (!paperExists(core.handle, id))
     throw new Error('论文不存在')
   const folder = resolveFolder(core, id)
   mkdirSync(folder, { recursive: true })
   const target = uniqueTarget(folder, DEFAULT_CANVAS_NAME)
   const name = target.split(/[\\/]/).pop() ?? DEFAULT_CANVAS_NAME
   writeFileSync(target, EMPTY_SCENE, 'utf8')
-  repo.insertAttachment(core.handle, id, 'excalidraw', name)
+  insertAttachment(core.handle, id, 'excalidraw', name)
   return { ok: true, name }
 }
 
@@ -642,7 +645,7 @@ export function renameAttachment(core: Core, id: string, oldName: string, newNam
   }
   if (oldName === nextName)
     return { ok: true, name: nextName }
-  const row = repo.getAttachmentByItem(core.handle, id, oldName)
+  const row = getAttachmentByItem(core.handle, id, oldName)
   if (!row)
     return { error: '附件不存在' }
   if (existsSync(dst))
@@ -656,7 +659,7 @@ export function renameAttachment(core: Core, id: string, oldName: string, newNam
     }
   }
   try {
-    repo.renameAttachmentRow(core.handle, row.id, nextName)
+    renameAttachmentRow(core.handle, row.id, nextName)
   }
   catch (e) {
     try {
@@ -746,7 +749,7 @@ function moveEntry(core: Core, id: string, oldName: string, folderName: string):
   catch {
     return { error: '附件路径非法' }
   }
-  const row = repo.getAttachmentByItem(core.handle, id, oldName)
+  const row = getAttachmentByItem(core.handle, id, oldName)
   if (!row)
     return { error: '附件不存在' }
   if (oldName === nextName)
@@ -776,7 +779,7 @@ function moveEntry(core: Core, id: string, oldName: string, folderName: string):
       }
     }
   }
-  if (repo.getAttachmentByItem(core.handle, id, nextName)) {
+  if (getAttachmentByItem(core.handle, id, nextName)) {
     return { error: '目标文件夹已存在同名附件记录' }
   }
   try {
@@ -788,7 +791,7 @@ function moveEntry(core: Core, id: string, oldName: string, folderName: string):
     }
   }
   try {
-    repo.renameAttachmentRow(core.handle, row.id, nextName)
+    renameAttachmentRow(core.handle, row.id, nextName)
   }
   catch (e) {
     try {
@@ -824,7 +827,7 @@ export function moveAttachmentFolder(
   ignoredLatexWorkspaceRoot?: string,
 ): Json {
   const oldPath = attachmentPath(deps.core, id, folderName)
-  const descendants = (repo.listAttachmentRows(deps.core.handle, id) as Array<{ fileName: string }>)
+  const descendants = (listAttachmentRows(deps.core.handle, id) as Array<{ fileName: string }>)
     .filter(row => row.fileName.startsWith(`${folderName}/`))
   if (descendants.some(row => deps.usage.isDocTabOpen(id, row.fileName, ignoredLatexWorkspaceRoot))) {
     return { error: '该文件夹内有附件正在阅读，请先关闭相关标签' }
@@ -907,7 +910,7 @@ function moveFolderEntry(
     return { ok: true, name: nextFolder }
   if (existsSync(destination))
     return { error: '目标文件夹已存在同名条目' }
-  const rows = repo.listAttachmentRows(core.handle, id) as Array<{ fileName: string }>
+  const rows = listAttachmentRows(core.handle, id) as Array<{ fileName: string }>
   const sourcePrefix = `${folderName}/`
   const targetPrefix = `${nextFolder}/`
   if (rows.some(row =>
@@ -926,7 +929,7 @@ function moveFolderEntry(
     }
   }
   try {
-    repo.renameAttachmentFolderRows(core.handle, id, folderName, nextFolder)
+    renameAttachmentFolderRows(core.handle, id, folderName, nextFolder)
   }
   catch (e) {
     try {
@@ -962,7 +965,7 @@ export function renameAttachmentFolder(
   ignoredLatexWorkspaceRoot?: string,
 ): Json {
   const oldPath = attachmentPath(deps.core, id, folderName)
-  const descendants = (repo.listAttachmentRows(deps.core.handle, id) as Array<{ fileName: string }>)
+  const descendants = (listAttachmentRows(deps.core.handle, id) as Array<{ fileName: string }>)
     .filter(row => row.fileName.startsWith(`${folderName}/`))
   if (descendants.some(row => deps.usage.isDocTabOpen(id, row.fileName, ignoredLatexWorkspaceRoot))) {
     return { error: '该文件夹内有附件正在阅读，请先关闭相关标签' }
@@ -1043,7 +1046,7 @@ function renameFolderEntry(core: Core, id: string, folderName: string, newName: 
     }
   }
   try {
-    repo.renameAttachmentFolderRows(core.handle, id, folderName, nextFolder)
+    renameAttachmentFolderRows(core.handle, id, folderName, nextFolder)
   }
   catch (e) {
     try {
@@ -1087,7 +1090,7 @@ export async function deleteAttachmentFolder(
   catch {
     return { error: '文件夹路径非法' }
   }
-  const descendants = (repo.listAttachmentRows(deps.core.handle, id) as Array<{
+  const descendants = (listAttachmentRows(deps.core.handle, id) as Array<{
     id: string
     fileName: string
     isMain: boolean
@@ -1113,7 +1116,7 @@ export async function deleteAttachmentFolder(
   deps.emit('figures-removed', { paperId: id })
   deps.emit('attachments-changed', { paperId: id })
   if (wasMain) {
-    const promoted = repo.getMainAttachment(deps.core.handle, id) as { ext?: string } | null
+    const promoted = getMainAttachment(deps.core.handle, id) as { ext?: string } | null
     if (promoted?.ext === 'pdf')
       deps.hooks.onAttachmentsChanged(id)
     deps.emit('server-changed', null)
@@ -1166,7 +1169,7 @@ async function deleteFolderEntry(
   }
 
   const prefix = `${folderName}/`
-  const descendants = (repo.listAttachmentRows(core.handle, id) as Array<{ fileName: string }>).filter(
+  const descendants = (listAttachmentRows(core.handle, id) as Array<{ fileName: string }>).filter(
     row => row.fileName.startsWith(prefix),
   )
   try {
@@ -1185,7 +1188,7 @@ async function deleteFolderEntry(
   }
 
   try {
-    repo.deleteAttachmentFolderRows(core.handle, id, folderName)
+    deleteAttachmentFolderRows(core.handle, id, folderName)
     attLog.info(`附件文件夹删除完成: item=${id} folder=${folderName} count=${descendants.length} permanent=${permanent}`)
     return { ok: true }
   }
@@ -1211,7 +1214,7 @@ export async function deleteAttachment(
   name: string,
   permanent: boolean,
 ): Promise<Json> {
-  const before = repo.getAttachmentByItem(deps.core.handle, id, name) as { isMain?: boolean } | null
+  const before = getAttachmentByItem(deps.core.handle, id, name) as { isMain?: boolean } | null
   const wasMain = before?.isMain === true
   const attachmentId = deps.hooks.cancelForFile(id, name)
   if (attachmentId)
@@ -1229,7 +1232,7 @@ export async function deleteAttachment(
   }
   // 删掉的是主文件：删除流程已把剩余最早 PDF 提升为主，这里为新主按设置重新提取
   if (ok && wasMain) {
-    const promoted = repo.getMainAttachment(deps.core.handle, id) as { ext?: string } | null
+    const promoted = getMainAttachment(deps.core.handle, id) as { ext?: string } | null
     if (promoted?.ext === 'pdf')
       deps.hooks.onAttachmentsChanged(id)
     deps.emit('server-changed', null)
@@ -1259,7 +1262,7 @@ async function deleteFileEntry(
   catch {
     return { error: '文件名非法' }
   }
-  const row = repo.getAttachmentByItem(core.handle, id, name)
+  const row = getAttachmentByItem(core.handle, id, name)
   if (!row)
     return { error: '附件不存在' }
   if (permanent) {
@@ -1269,21 +1272,21 @@ async function deleteFileEntry(
     catch (e) {
       return { error: `永久删除失败：${String((e as Error)?.message ?? e)}` }
     }
-    repo.deleteAttachmentRow(core.handle, row.id)
+    deleteAttachmentRow(core.handle, row.id)
     if (row.isMain) {
-      const candidate = repo.firstPdfAttachment(core.handle, id)
+      const candidate = firstPdfAttachment(core.handle, id)
       if (candidate)
-        repo.switchMainAttachment(core.handle, id, String(candidate.id))
+        switchMainAttachment(core.handle, id, String(candidate.id))
     }
     attLog.info(`附件永久删除完成: item=${id} attachment=${row.id} count=1`)
     return { ok: true }
   }
-  repo.deleteAttachmentRow(core.handle, row.id)
+  deleteAttachmentRow(core.handle, row.id)
   // 删除的是主附件时，把剩余最早 PDF 提升为主（无剩余 PDF 则进入无主态）
   if (row.isMain) {
-    const candidate = repo.firstPdfAttachment(core.handle, id)
+    const candidate = firstPdfAttachment(core.handle, id)
     if (candidate)
-      repo.switchMainAttachment(core.handle, id, String(candidate.id))
+      switchMainAttachment(core.handle, id, String(candidate.id))
   }
   let purged = true
   return import('trash')
@@ -1376,12 +1379,12 @@ export async function revealAttachment(
  * @remarks 文件已由下载侧落到正式路径；替换失败时旧行原样保留。
  */
 export function replacePdf(core: Core, itemId: string, fileName: string): void {
-  const prev = repo.getAttachmentByItem(core.handle, itemId, fileName)
+  const prev = getAttachmentByItem(core.handle, itemId, fileName)
   const prevWasMain = prev?.isMain === true
   core.handle.raw.transaction(() => {
     if (prev)
-      repo.deleteAttachmentRow(core.handle, prev.id)
-    repo.insertAttachment(core.handle, itemId, 'pdf', fileName, prevWasMain
+      deleteAttachmentRow(core.handle, prev.id)
+    insertAttachment(core.handle, itemId, 'pdf', fileName, prevWasMain
       ? { isMain: true }
       : undefined)
   })()
@@ -1401,7 +1404,7 @@ export function replacePdf(core: Core, itemId: string, fileName: string): void {
  */
 export function repairAttachments(core: Core, intentionallyMissing: Set<string>): Set<string> {
   const root = attachmentsRoot(core.dataDir)
-  const rows = repo.allAttachments(core.handle)
+  const rows = allAttachments(core.handle)
   const known = new Set(rows.map(r => `${r.item_id}\n${r.file_name}`))
   const stillMissing = new Set<string>()
   for (const r of rows) {
@@ -1420,7 +1423,7 @@ export function repairAttachments(core: Core, intentionallyMissing: Set<string>)
     }
     // 读取侧按不可信输入处理：单行清理失败记日志跳过，不让修复中断启动
     try {
-      repo.deleteAttachmentRow(core.handle, r.id)
+      deleteAttachmentRow(core.handle, r.id)
       attLog.warn(`启动修复：附件行无对应文件，已删行: item=${r.item_id} file=${r.file_name}`)
     }
     catch (e) {
@@ -1438,7 +1441,7 @@ export function repairAttachments(core: Core, intentionallyMissing: Set<string>)
     if (entry.startsWith('.'))
       continue
     const dir = join(root, entry)
-    if (!repo.paperExists(core.handle, entry)) {
+    if (!paperExists(core.handle, entry)) {
       attLog.warn(`启动修复：附件夹无对应论文行（不自动清理）: ${dir}`)
       continue
     }
@@ -1450,7 +1453,7 @@ export function repairAttachments(core: Core, intentionallyMissing: Set<string>)
       const ext = extname(fileName).slice(1).toLowerCase()
       try {
         attachmentPath(core, entry, fileName)
-        repo.insertAttachment(core.handle, entry, ext, fileName)
+        insertAttachment(core.handle, entry, ext, fileName)
         known.add(`${entry}\n${fileName}`)
         attLog.info(`启动修复：采纳无行文件为附件: item=${entry} file=${fileName}`)
       }
@@ -1471,8 +1474,8 @@ export function repairAttachments(core: Core, intentionallyMissing: Set<string>)
  * @remarks 其它 PDF 的既有提取产物保留。
  */
 export function setMainAttachment(deps: AttachmentDeps, id: string, attachmentId: string): Json {
-  repo.switchMainAttachment(deps.core.handle, id, attachmentId)
-  const next = repo.getAttachment(deps.core.handle, attachmentId)
+  switchMainAttachment(deps.core.handle, id, attachmentId)
+  const next = getAttachment(deps.core.handle, attachmentId)
   if (next?.ext === 'pdf')
     deps.hooks.onAttachmentsChanged(id)
   deps.emit('server-changed', null) // 附件主标记刷新

@@ -1,5 +1,8 @@
-// 全局 UI 状态（Zustand）——只承载「视图/交互」这类轻量状态；
-// 论文数据等服务器状态由 TanStack Query 管理（见 app/useApp.ts）。
+/**
+ * @description 全局 UI 状态（Zustand）——只承载「视图/交互」这类轻量状态；
+ * 论文数据等服务器状态由 TanStack Query 管理（见 app/useApp.ts）。
+ */
+
 import { create } from 'zustand'
 
 export type View

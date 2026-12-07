@@ -1,6 +1,6 @@
+import type { PdfMeta } from '@renderer/features/add/lib/pdfMeta'
 import type { PaperFormState } from '@shared/lib/paperForm'
 import type { PaperMeta } from '@shared/types'
-import type { PdfMeta } from './pdfMeta'
 import { absUrl } from '@shared/arxiv/domain'
 // 添加论文表单的数据模型：单文件表单 / 链接预览 / 批量队列行三处共用；字段集与表单→载荷转换见 shared paperForm。
 

@@ -1,10 +1,15 @@
+/**
+ * @description 设置页分类面板：通用、外观、提取、检索、高级。
+ * 每个面板返回一张组卡；写入统一走 lib/settings 的 saveSetting（patch 合并语义）+ config 查询失效。
+ */
+
 import type { DragEndEvent } from '@dnd-kit/core'
+import type { GoogleFontAddResult } from '@renderer/features/settings/components/GoogleFontDialog'
+import type { SidebarNavId } from '@renderer/lib/sidebarNav'
+import type { SidebarSectionId } from '@renderer/lib/sidebarSections'
 import type { OnnxGpuDevice, OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
 import type { CustomThemeScheme, RadixAccentId, RadixNeutralId, ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import type { ThemeSetting, UiMotionSetting } from '@shared/types'
-import type { GoogleFontAddResult } from './GoogleFontDialog'
-import type { SidebarNavId } from '@/lib/sidebarNav'
-import type { SidebarSectionId } from '@/lib/sidebarSections'
 import {
   closestCenter,
   DndContext,
@@ -22,6 +27,56 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { useApp } from '@renderer/app/hooks/useApp'
+import Welcome from '@renderer/app/Welcome'
+import { Button } from '@renderer/components/ui/Button'
+import EmptyHint from '@renderer/components/ui/EmptyHint'
+import { ModalPresence } from '@renderer/components/ui/ModalShell'
+import { NumberInput } from '@renderer/components/ui/NumberInput'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import Segmented from '@renderer/components/ui/Segmented'
+import Select from '@renderer/components/ui/Select'
+import Switch from '@renderer/components/ui/Switch'
+import CustomSchemeDialog from '@renderer/features/settings/components/CustomSchemeDialog'
+import ExtractModelsSettings from '@renderer/features/settings/components/ExtractModelsSettings'
+import FontPicker from '@renderer/features/settings/components/FontPicker'
+import GoogleFontDialog from '@renderer/features/settings/components/GoogleFontDialog'
+import SearchSourcesPanel from '@renderer/features/settings/components/SearchSources'
+import StorageLocationCard from '@renderer/features/settings/components/StorageLocation'
+import ThemeSchemeSelect from '@renderer/features/settings/components/ThemeSchemeSelect'
+import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
+import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
+import { cn } from '@renderer/lib/cn'
+import {
+  broadcastUiFont,
+  broadcastUiFontSize,
+  ensureOnlineFontCss,
+  normalizeUiFontSize,
+  PRESET_FONTS,
+  removeOnlineFontCss,
+  UI_FONT_SIZES,
+} from '@renderer/lib/fonts'
+import { logger } from '@renderer/lib/logger'
+import { broadcastUiMotion, normalizeUiMotion } from '@renderer/lib/motion'
+import { saveSetting } from '@renderer/lib/settings'
+import {
+  readHiddenNav,
+  readSidebarNavOrder,
+  SIDEBAR_NAV,
+
+} from '@renderer/lib/sidebarNav'
+import {
+  readSidebarOrder,
+  SIDEBAR_SECTIONS,
+
+} from '@renderer/lib/sidebarSections'
+import {
+  broadcastUiTheme,
+  broadcastUiThemeScheme,
+  normalizeTheme,
+  THEME_OPTIONS,
+} from '@renderer/lib/theme'
+import { useUiStore } from '@renderer/store/store'
 import {
   normalizeOnnxGpuDeviceId,
   normalizeOnnxInferenceDevice,
@@ -49,59 +104,8 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Compass, FolderOpen, GripVertical, Trash2 } from 'lucide-react'
 import { nanoid } from 'nanoid'
-// 设置页分类面板：通用、外观、提取、检索、高级。
-// 每个面板返回一张组卡；写入统一走 lib/settings 的 saveSetting（patch 合并语义）+ config 查询失效。
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import Welcome from '@/app/Welcome'
-import { Button } from '@/components/ui/Button'
-import EmptyHint from '@/components/ui/EmptyHint'
-import { NumberInput } from '@/components/ui/NumberInput'
-import SectionCard from '@/components/ui/SectionCard'
-import Segmented from '@/components/ui/Segmented'
-import Select from '@/components/ui/Select'
-import Switch from '@/components/ui/Switch'
-import { useIpcEvents } from '@/hooks/useIpcEvents'
-import { cn } from '@/lib/cn'
-import {
-  broadcastUiFont,
-  broadcastUiFontSize,
-  ensureOnlineFontCss,
-  normalizeUiFontSize,
-  PRESET_FONTS,
-  removeOnlineFontCss,
-  UI_FONT_SIZES,
-} from '@/lib/fonts'
-import { logger } from '@/lib/logger'
-import { broadcastUiMotion, normalizeUiMotion } from '@/lib/motion'
-import { saveSetting } from '@/lib/settings'
-import {
-  readHiddenNav,
-  readSidebarNavOrder,
-  SIDEBAR_NAV,
-
-} from '@/lib/sidebarNav'
-import {
-  readSidebarOrder,
-  SIDEBAR_SECTIONS,
-
-} from '@/lib/sidebarSections'
-import {
-  broadcastUiTheme,
-  broadcastUiThemeScheme,
-  normalizeTheme,
-  THEME_OPTIONS,
-} from '@/lib/theme'
-import { useUiStore } from '@/store/store'
-import { GroupCaption, SettingRow } from '../ui'
-import CustomSchemeDialog from './CustomSchemeDialog'
-import ExtractModelsSettings from './ExtractModelsSettings'
-import FontPicker from './FontPicker'
-import GoogleFontDialog from './GoogleFontDialog'
-import SearchSourcesPanel from './SearchSources'
-import StorageLocationCard from './StorageLocation'
-import ThemeSchemeSelect from './ThemeSchemeSelect'
 
 /**
  * @description 界面动效档位。
@@ -268,11 +272,13 @@ export function GeneralPanel() {
           )}
         />
       </SectionCard>
-      {welcomeOpen
-        ? (
-            <Welcome entry="settings" onStarted={() => setWelcomeOpen(false)} />
-          )
-        : null}
+      <ModalPresence>
+        {welcomeOpen
+          ? (
+              <Welcome entry="settings" onStarted={() => setWelcomeOpen(false)} />
+            )
+          : null}
+      </ModalPresence>
     </>
   )
 }
@@ -827,7 +833,7 @@ export function AppearancePanel() {
             </SortableContext>
           </DndContext>
 
-          <div className="px-1 pb-1.5 pt-4 text-sm font-medium text-muted">
+          <div className="px-1 pt-4 pb-1.5 text-sm font-medium text-muted">
             内容区块
           </div>
           <DndContext
@@ -865,25 +871,30 @@ export function AppearancePanel() {
           </DndContext>
         </div>
       </SectionCard>
-      {schemeEditor
-        ? (
-            <CustomSchemeDialog
-              initial={schemeEditor.scheme}
-              defaultName={nextCustomSchemeName(customSchemes)}
-              onCancel={() => setSchemeEditor(null)}
-              onSave={saveCustomScheme}
-              onDelete={deleteCustomScheme}
-            />
-          )
-        : null}
-      {onlineDialog
-        ? (
-            <GoogleFontDialog
-              onAdd={addOnlineFont}
-              onClose={() => setOnlineDialog(false)}
-            />
-          )
-        : null}
+      <ModalPresence>
+        {schemeEditor
+          ? (
+              <CustomSchemeDialog
+                key={schemeEditor.scheme?.id ?? 'new'}
+                initial={schemeEditor.scheme}
+                defaultName={nextCustomSchemeName(customSchemes)}
+                onCancel={() => setSchemeEditor(null)}
+                onSave={saveCustomScheme}
+                onDelete={deleteCustomScheme}
+              />
+            )
+          : null}
+      </ModalPresence>
+      <ModalPresence>
+        {onlineDialog
+          ? (
+              <GoogleFontDialog
+                onAdd={addOnlineFont}
+                onClose={() => setOnlineDialog(false)}
+              />
+            )
+          : null}
+      </ModalPresence>
     </>
   )
 }
@@ -910,23 +921,23 @@ function ExtractRecordsTable({
     return <EmptyHint text="暂无任务记录" />
   }
   return (
-    <div className="max-h-[20rem] overflow-auto rounded-md border border-panel-border bg-panel">
+    <div className="max-h-80 overflow-auto rounded-md border border-panel-border bg-panel">
       <table className="w-full table-fixed border-collapse">
         <thead>
           <tr className="text-xs text-faint">
-            <th className="sticky top-0 z-[1] w-[4.5rem] border-b border-hairline bg-panel px-3 py-1.5 text-left font-normal">
+            <th className="sticky top-0 z-1 w-18 border-b border-hairline bg-panel px-3 py-1.5 text-left font-normal">
               状态
             </th>
-            <th className="sticky top-0 z-[1] w-[3.25rem] border-b border-hairline bg-panel px-3 py-1.5 text-left font-normal">
+            <th className="sticky top-0 z-1 w-13 border-b border-hairline bg-panel px-3 py-1.5 text-left font-normal">
               类型
             </th>
-            <th className="sticky top-0 z-[1] border-b border-hairline bg-panel px-3 py-1.5 text-left font-normal">
+            <th className="sticky top-0 z-1 border-b border-hairline bg-panel px-3 py-1.5 text-left font-normal">
               论文
             </th>
-            <th className="sticky top-0 z-[1] w-[6rem] border-b border-hairline bg-panel px-3 py-1.5 text-right font-normal">
+            <th className="sticky top-0 z-1 w-24 border-b border-hairline bg-panel px-3 py-1.5 text-right font-normal">
               结果
             </th>
-            <th className="sticky top-0 z-[1] w-[6rem] border-b border-hairline bg-panel px-3 py-1.5 text-right font-normal">
+            <th className="sticky top-0 z-1 w-24 border-b border-hairline bg-panel px-3 py-1.5 text-right font-normal">
               时间
             </th>
           </tr>
@@ -957,7 +968,7 @@ function ExtractRecordsTable({
               <td className="px-3 py-1.5 text-right text-muted">
                 {taskResultText(t)}
               </td>
-              <td className="px-3 py-1.5 text-right tabular-nums text-faint">
+              <td className="px-3 py-1.5 text-right text-faint tabular-nums">
                 {fmtTaskTime(t.finishedAt ?? t.createdAt)}
               </td>
             </tr>
@@ -1271,7 +1282,6 @@ export function SearchPanel() {
           description="同一检索在该时长（分钟）内命中缓存直接复用上次结果（搜索页、翻页与 agent 检索共用），应用启动时自动清理过期条目；0 表示不缓存。"
           control={(
             <NumberInput
-              className="w-[7.5rem]"
               fieldClassName="text-right"
               min={0}
               placeholder="5"

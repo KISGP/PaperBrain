@@ -1,13 +1,8 @@
+import type { Cmd, Deps } from '@main/app/backend'
 import type { ExtractModelId } from '@shared/extractModels'
-import type { Cmd, Deps } from '../../app/backend'
-import { EXTRACT_MODEL_LABELS } from '@shared/extractModels'
-import { LAYOUT_MODEL } from '@shared/lib/layoutModel'
-import log from 'electron-log/main'
-// extract 域命令：统一提取引擎（摘要检测 / 抢占统计 / 任务记录）及图表与公式提取。
-import { existsSync } from 'fs-extra'
-import * as annotatedPdf from './annotatedPdf'
-import * as figures from './figures'
-import * as formulas from './formulas'
+import { generateAnnotatedPdf } from '@main/domains/extract/annotatedPdf'
+import { repair as figuresRepair, startExtraction } from '@main/domains/extract/figures'
+import { extractAt, startExtraction as formulasStartExtraction } from '@main/domains/extract/formulas'
 import {
   assertModelDirectoryUnlocked,
   cancelModelDownload,
@@ -15,15 +10,19 @@ import {
   installedModel,
   setModelDirectory,
   startModelDownload,
-} from './modelAssets'
-import * as outline from './outline'
-import * as regionCrop from './regionCrop'
-import { mergeAttachRegions } from './regions'
-import * as tasksRepo from './repos/extractTasks'
-import * as figuresRepo from './repos/figures'
-import * as formulasRepo from './repos/formulas'
-import * as layoutCache from './repos/layoutCache'
-import * as referencesRepo from './repos/references'
+} from '@main/domains/extract/modelAssets'
+import { extractForAttachment, getForAttachment } from '@main/domains/extract/outline'
+import { cropChatImage } from '@main/domains/extract/regionCrop'
+import { mergeAttachRegions } from '@main/domains/extract/regions'
+import { insertTask, listRecent } from '@main/domains/extract/repos/extractTasks'
+import { listFigures } from '@main/domains/extract/repos/figures'
+import { listFormulas } from '@main/domains/extract/repos/formulas'
+import { get } from '@main/domains/extract/repos/layoutCache'
+import { findReference } from '@main/domains/extract/repos/references'
+import { EXTRACT_MODEL_LABELS } from '@shared/extractModels'
+import { LAYOUT_MODEL } from '@shared/lib/layoutModel'
+import log from 'electron-log/main'
+import { existsSync } from 'fs-extra'
 
 /**
  * @description 校验跨进程传入的模型标识。
@@ -42,7 +41,7 @@ function refreshModelTasks(d: Deps, repair: boolean): void {
   try {
     d.extractor.notify()
     if (repair)
-      figures.repair(d.figDeps)
+      figuresRepair(d.figDeps)
   }
   catch (error) {
     log.scope('extract').error('模型就绪后恢复提取任务失败', error)
@@ -58,7 +57,7 @@ export const commands: Record<string, Cmd> = {
       throw new Error('PDF 文件不存在')
     if (!installedModel(d.core, 'layout'))
       return { abstract: null }
-    const rowId = tasksRepo.insertTask(d.core.localHandle, {
+    const rowId = insertTask(d.core.localHandle, {
       kind: 'pageLayout',
       paperId: null,
       attachmentId: null,
@@ -79,7 +78,7 @@ export const commands: Record<string, Cmd> = {
 
   /* 提取记录（设置页：最近任务行，新 → 旧） */
   extract_tasks: d => ({
-    tasks: tasksRepo.listRecent(d.core.localHandle, d.core.handle, 50),
+    tasks: listRecent(d.core.localHandle, d.core.handle, 50),
   }),
 
   extract_models_status: d => getModelStatus(d.core),
@@ -105,7 +104,7 @@ export const commands: Record<string, Cmd> = {
 
   /* 图表 */
   list_figures: (d, a) => ({
-    figures: figuresRepo.listFigures(d.core.handle, String(a.paperId)),
+    figures: listFigures(d.core.handle, String(a.paperId)),
   }),
 
   /* 「添加到聊天」区域截图：按附件文件名 + 页码 + pt 矩形现场裁剪 */
@@ -117,7 +116,7 @@ export const commands: Record<string, Cmd> = {
         throw new TypeError('区域坐标无效')
       return n
     }
-    return regionCrop.cropChatImage(d.core, d.files, {
+    return cropChatImage(d.core, d.files, {
       paperId: String(a.paperId ?? ''),
       fileName: String(a.fileName ?? ''),
       page: num(a.page),
@@ -140,17 +139,17 @@ export const commands: Record<string, Cmd> = {
     const att = d.files.getAttachmentByItem(paperId, fileName)
     if (!att)
       return { regions: [] }
-    const boxes = layoutCache.get(d.core.localHandle, String(att.id), LAYOUT_MODEL.id, page)
+    const boxes = get(d.core.localHandle, String(att.id), LAYOUT_MODEL.id, page)
     return {
       regions: mergeAttachRegions(boxes ?? [], page),
     }
   },
   extract_figures: (d, a) => {
-    const n = figures.startExtraction(d.figDeps, String(a.paperId))
+    const n = startExtraction(d.figDeps, String(a.paperId))
     return { ok: true, queued: n }
   },
   list_formulas: (d, a) => ({
-    formulas: formulasRepo.listFormulas(d.core.handle, String(a.paperId), d.core.localHandle),
+    formulas: listFormulas(d.core.handle, String(a.paperId), d.core.localHandle),
   }),
   extract_formula_at: (d, a) => {
     const number = (value: unknown, label: string): number => {
@@ -158,7 +157,7 @@ export const commands: Record<string, Cmd> = {
         throw new TypeError(`${label} 无效`)
       return value
     }
-    return formulas.extractAt(
+    return extractAt(
       {
         core: d.core,
         extractor: d.extractor,
@@ -182,7 +181,7 @@ export const commands: Record<string, Cmd> = {
     )
   },
   extract_formulas: (d, a) => {
-    const n = formulas.startExtraction(
+    const n = formulasStartExtraction(
       {
         core: d.core,
         extractor: d.extractor,
@@ -195,14 +194,14 @@ export const commands: Record<string, Cmd> = {
     return { ok: true, queued: n }
   },
   attachment_outline_get: (d, a) =>
-    outline.getForAttachment(
+    getForAttachment(
       d.core,
       d.files,
       String(a.paperId ?? ''),
       String(a.fileName ?? ''),
     ),
   extract_outline: (d, a) =>
-    outline.extractForAttachment(
+    extractForAttachment(
       {
         core: d.core,
         extractor: d.extractor,
@@ -223,7 +222,7 @@ export const commands: Record<string, Cmd> = {
       return null
     const att = d.files.getAttachmentByItem(paperId, fileName)
     return att
-      ? referencesRepo.findReference(d.core.handle, att.id, num)
+      ? findReference(d.core.handle, att.id, num)
       : null
   },
 
@@ -231,7 +230,7 @@ export const commands: Record<string, Cmd> = {
    * 标签 → 写 <原名>.layout.pdf 并复用/插入非主附件行；完成/失败经 layout-pdf-* 事件。
    * 本调用只做前置校验与后台触发，生成中重复触发同步抛错 */
   generate_layout_pdf: (d, a) => {
-    annotatedPdf.generateAnnotatedPdf(
+    generateAnnotatedPdf(
       {
         core: d.core,
         detectPool: d.detectPool,

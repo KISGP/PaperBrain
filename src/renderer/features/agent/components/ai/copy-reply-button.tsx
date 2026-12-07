@@ -1,8 +1,7 @@
-// 回复末尾常驻复制钮：icon-only 不推移文档流，点击全文写剪贴板。
+import { Button } from '@renderer/components/ui/Button'
+import { logger } from '@renderer/lib/logger'
 import { Copy } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import { logger } from '@/lib/logger'
 
 /**
  * @description 单条 agent 回复的复制按钮，宿主渲染在回复正文之后。

@@ -1,3 +1,10 @@
+import type { ChatSnapshot } from '@renderer/features/agent/store'
+import type { AnnotationSpill } from '@renderer/features/annotations/lib/annotationLayout'
+import type { ViewMode } from '@renderer/features/pdf/lib/viewportEngine'
+import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import type { OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import type { SidebarTab } from '@renderer/features/reader/components/Sidebar'
+import type { PenSettings } from '@renderer/lib/penStroke'
 import type { AnnColor } from '@shared/lib/annColors'
 import type {
   Annotation,
@@ -7,11 +14,45 @@ import type {
   FormulaItem,
 } from '@shared/types'
 import type React from 'react'
-import type { SidebarTab } from './Sidebar'
-import type { ChatSnapshot } from '@/features/agent'
-import type { AnnotationSpill } from '@/features/annotations'
-import type { OutlineNode, PdfDocClient, ViewMode } from '@/features/pdf'
-import type { PenSettings } from '@/lib/penStroke'
+import Tabs from '@renderer/components/ui/Tabs'
+import AgentPanel from '@renderer/features/agent/components/AgentPanel'
+import { useAgentBridge } from '@renderer/features/agent/hooks/useAgentBridge'
+import { emitChatAttach } from '@renderer/features/agent/lib/attachOps'
+import { collectAnchoredPages } from '@renderer/features/agent/lib/pdfText'
+import { defaultAgentIdOf, useAgentStore } from '@renderer/features/agent/store'
+import SelectionTranslationPanel from '@renderer/features/annotations/components/SelectionTranslationPanel'
+import useAnnotationCardLayouts from '@renderer/features/annotations/hooks/useAnnotationCardLayouts'
+import useAnnotations from '@renderer/features/annotations/hooks/useAnnotations'
+import { sortAnnotationsByReadingOrder } from '@renderer/features/annotations/lib/readingOrder'
+import FindBar from '@renderer/features/pdf/components/FindBar'
+import FindHighlightLayer from '@renderer/features/pdf/components/FindHighlightLayer'
+import PageView from '@renderer/features/pdf/components/PageView'
+import { useFindSession } from '@renderer/features/pdf/hooks/useFindSession'
+import usePdfDoc from '@renderer/features/pdf/hooks/usePdfDoc'
+import { useViewport } from '@renderer/features/pdf/hooks/useViewport'
+import { useReadingEvidence } from '@renderer/features/pdf/lib/readingEvidence'
+import { ANN_GUTTER_WIDTH, PdfViewportEngine } from '@renderer/features/pdf/lib/viewportEngine'
+import FormulaPanel from '@renderer/features/reader/components/FormulaPanel'
+import LaserPointer from '@renderer/features/reader/components/LaserPointer'
+import PenLayer from '@renderer/features/reader/components/PenLayer'
+import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
+import ReaderToolbar from '@renderer/features/reader/components/ReaderToolbar'
+import Sidebar from '@renderer/features/reader/components/Sidebar'
+import { usePdfOpening } from '@renderer/features/reader/hooks/usePdfOpening'
+import { readChatAttachPref, readFormulaPickPref, readImagePreviewPref, writeChatAttachPref, writeFormulaPickPref, writeImagePreviewPref } from '@renderer/features/reader/lib/hitToolPrefs'
+import { startPanelResize, usePanelCollapse } from '@renderer/features/reader/lib/panelFx'
+import { readPdfReadingState, writePdfReadingState } from '@renderer/features/reader/lib/pdfReadingState'
+import { registerContextMenuItems } from '@renderer/lib/appContextMenu'
+import { cn } from '@renderer/lib/cn'
+import { pushEscHandler } from '@renderer/lib/escStack'
+import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
+import { pdfGapColor, usePdfTheme } from '@renderer/lib/pdfTheme'
+import {
+  loadPenSettings,
+
+  savePenSettings,
+} from '@renderer/lib/penStroke'
 import { paperDocKey } from '@shared/docKey'
 import {
   annColorsOf,
@@ -28,57 +69,6 @@ import {
 } from 'react'
 import toast from 'react-hot-toast'
 import Zmage from 'react-zmage'
-import Tabs from '@/components/ui/Tabs'
-import {
-  AgentPanel,
-
-  collectAnchoredPages,
-  defaultAgentIdOf,
-  useAgentBridge,
-  useAgentStore,
-} from '@/features/agent'
-import { emitChatAttach } from '@/features/agent/lib/attachOps'
-import {
-  SelectionTranslationPanel,
-  sortAnnotationsByReadingOrder,
-  useAnnotationCardLayouts,
-  useAnnotations,
-} from '@/features/annotations'
-import {
-  ANN_GUTTER_WIDTH,
-  FindBar,
-  FindHighlightLayer,
-
-  PageView,
-
-  PdfViewportEngine,
-  useFindSession,
-  usePdfDoc,
-  useReadingEvidence,
-  useViewport,
-
-} from '@/features/pdf'
-import { registerContextMenuItems } from '@/lib/appContextMenu'
-import { cn } from '@/lib/cn'
-import { pushEscHandler } from '@/lib/escStack'
-import { listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
-import { pdfGapColor, usePdfTheme } from '@/lib/pdfTheme'
-import {
-  loadPenSettings,
-
-  savePenSettings,
-} from '@/lib/penStroke'
-import { usePdfOpening } from '../hooks/usePdfOpening'
-import { readChatAttachPref, readFormulaPickPref, readImagePreviewPref, writeChatAttachPref, writeFormulaPickPref, writeImagePreviewPref } from '../lib/hitToolPrefs'
-import { startPanelResize, usePanelCollapse } from '../lib/panelFx'
-import { readPdfReadingState, writePdfReadingState } from '../lib/pdfReadingState'
-import FormulaPanel from './FormulaPanel'
-import LaserPointer from './LaserPointer'
-import PenLayer from './PenLayer'
-import ReaderLoading from './ReaderLoading'
-import ReaderToolbar from './ReaderToolbar'
-import Sidebar from './Sidebar'
 
 interface ActiveDoc {
   key: string
@@ -1522,7 +1512,7 @@ export default function ReaderPdf() {
         <div className="flex h-full flex-col items-center justify-center gap-2 px-10 text-center">
           <FileWarning size={24} className="text-danger-text" />
           <div className="text-base text-text">无法打开此 PDF</div>
-          <div className="max-w-xl break-words text-sm text-faint">
+          <div className="max-w-xl text-sm wrap-break-word text-faint">
             {active.error}
           </div>
         </div>
@@ -1534,7 +1524,7 @@ export default function ReaderPdf() {
       // 横向滚动：单行从左到右（fit-height 整页可见；滚轮即横滚）
       // safe 垂直居中：页高超出容器时回退顶对齐，纵向溢出保持滚达（普通居中会让顶部落在滚动原点外）
       return (
-        <div className="flex h-full items-center-safe gap-3 px-6 py-6">
+        <div className="flex h-full items-center-safe gap-3 p-6">
           {pageSizes.map((_, i) => {
             const n = i + 1
             // 横向同屏两页：当前页与左右邻页都走快通道，可见页不排队
@@ -1661,7 +1651,7 @@ export default function ReaderPdf() {
         >
           {/* 拖拽调宽把手：贴侧栏右缘 5px，仅展开时可用（收起时被 overflow 裁掉） */}
           <div
-            className="absolute right-0 top-0 z-40 h-full w-1.25 cursor-col-resize"
+            className="absolute top-0 right-0 z-40 h-full w-1.25 cursor-col-resize"
             onPointerDown={startSidebarResize}
           />
           {client
@@ -1705,7 +1695,7 @@ export default function ReaderPdf() {
           <div
             ref={attachPages}
             aria-busy={!opened && !active.error}
-            className={cn('relative h-full w-full overflow-auto', !opened && !active.error && 'invisible')}
+            className={cn('relative size-full overflow-auto', !opened && !active.error && 'invisible')}
             style={{
               background: pdfGapColor(pdfTheme),
             }}
@@ -1758,7 +1748,7 @@ export default function ReaderPdf() {
         >
           {/* 拖拽调宽把手：贴面板左缘 5px，仅展开时可用（收起时被 overflow 裁掉） */}
           <div
-            className="absolute left-0 top-0 z-40 h-full w-1.25 cursor-col-resize"
+            className="absolute top-0 left-0 z-40 h-full w-1.25 cursor-col-resize"
             onPointerDown={startAgentResize}
           />
           <div className="flex h-full flex-col" style={{ width: agentW }}>

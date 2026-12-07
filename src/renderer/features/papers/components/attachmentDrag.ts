@@ -1,6 +1,7 @@
 /**
  * @description 附件行拖放使用的 DataTransfer 标记。
  */
+
 export const ATTACHMENT_DRAG_TYPE = 'application/x-paperbrain-attachment'
 
 /**

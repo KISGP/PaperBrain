@@ -1,19 +1,22 @@
+/**
+ * @description 存储位置设置卡：展示当前路径并提供打开、更改与恢复默认入口。
+ * 更改流程 = 选上级文件夹 → 预览弹窗（最终路径可编辑、实时校验）→ 全窗进度遮罩 → 主进程自动重启；
+ * 迁移期间主进程拒绝一切写命令，遮罩不可交互。
+ */
+
 import type { StorageMigrationProgress } from '@shared/events'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
+import { logger } from '@renderer/lib/logger'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, FolderOpen, RotateCcw } from 'lucide-react'
-// 存储位置设置卡：展示当前路径并提供打开、更改与恢复默认入口。
-// 更改流程 = 选上级文件夹 → 预览弹窗（最终路径可编辑、实时校验）→ 全窗进度遮罩 → 主进程自动重启；
-// 迁移期间主进程拒绝一切写命令，遮罩不可交互。
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import ModalShell from '@/components/ui/ModalShell'
-import SectionCard from '@/components/ui/SectionCard'
-import { DialogFooter } from '@/components/widget/DialogFooter'
-import { useIpcEvents } from '@/hooks/useIpcEvents'
-import { logger } from '@/lib/logger'
-import { OVERLAY_Z } from '@/styles/overlayZ'
 
 /**
  * @description 迁移前探测结果（预览弹窗的数据源）。
@@ -59,6 +62,7 @@ export default function StorageLocationCard() {
     queryFn: () => window.api.storageGet(),
   })
   const [phase, setPhase] = useState<Phase>('idle')
+  const confirming = phase === 'confirm'
   const [parent, setParent] = useState('')
   const [pathInput, setPathInput] = useState('')
   const [probe, setProbe] = useState<Probe | null>(null)
@@ -224,7 +228,7 @@ export default function StorageLocationCard() {
         <div className="flex items-start gap-6 py-3">
           <div className="min-w-0 flex-1">
             <div className="text-md text-text">存储位置</div>
-            <div className="mt-1 break-all text-sm leading-[1.5] text-muted">
+            <div className="mt-1 text-sm leading-normal break-all text-muted">
               {data?.dataDir ?? '读取中…'}
             </div>
             {data && !data.isDefault
@@ -243,7 +247,7 @@ export default function StorageLocationCard() {
               : null}
             {error
               ? (
-                  <div className="mt-1 break-all text-sm leading-[1.5] text-danger-text">
+                  <div className="mt-1 text-sm leading-normal break-all text-danger-text">
                     {error}
                   </div>
                 )
@@ -281,164 +285,165 @@ export default function StorageLocationCard() {
         </div>
       </SectionCard>
 
-      {phase === 'confirm'
-        ? (
-            <ModalShell
-              z={OVERLAY_Z.flow}
-              ariaLabelledBy="storage-migrate-title"
-              panelClassName="w-[32rem] p-5"
-            >
-              <div
-                id="storage-migrate-title"
-                className="text-lg font-semibold text-text"
+      <ModalPresence>
+        {phase !== 'idle'
+          ? (
+              <ModalShell
+                z={confirming ? OVERLAY_Z.flow : OVERLAY_Z.flowStacked}
+                ariaLabelledBy="storage-migrate-title"
+                backdropClassName={confirming ? undefined : 'bg-black/40'}
+                panelClassName={confirming ? 'w-[32rem] p-5' : 'w-[26.25rem] p-5'}
               >
-                {restoring ? '恢复默认存储位置' : '更改存储位置'}
-              </div>
-              <p className="mt-1.5 text-sm leading-[1.6] text-muted">
-                {restoring
-                  ? '将数据迁移回默认存储位置，路径可修改。'
-                  : '选择存放文件夹后会在其下自动创建 PaperBrain 文件夹，最终路径可修改。'}
-              </p>
-              {parent
-                ? (
-                    <div className="mt-2 flex items-start gap-1.5 text-sm text-faint">
-                      <FolderOpen
-                        size={13}
-                        strokeWidth={2}
-                        className="mt-[2px] flex-none"
-                      />
-                      <span className="min-w-0 break-all text-muted">{parent}</span>
-                    </div>
-                  )
-                : null}
-              <label
-                htmlFor="storage-target-path"
-                className="mt-4 block text-sm font-semibold text-muted"
-              >
-                数据文件夹
-              </label>
-              <div className="mt-1.5 flex items-center gap-2">
-                <Input
-                  id="storage-target-path"
-                  value={pathInput}
-                  onChange={e => updatePathInput(e.target.value)}
-                  spellCheck={false}
-                  placeholder="完整路径"
-                  className="min-w-0 flex-1"
-                />
-                <Button
-                  variant="ghost"
-                  type="button"
-                  className="flex-none"
-                  onClick={() => void chooseFolder()}
-                >
-                  <FolderOpen strokeWidth={1.75} />
-                  {parent || restoring
-                    ? '重新选择'
-                    : '选择文件夹'}
-                </Button>
-              </div>
-              <div className="mt-2 min-h-[1.125rem] text-sm leading-[1.5]">
-                {probing
+                {confirming
                   ? (
-                      <span className="text-faint">正在校验目标位置…</span>
-                    )
-                  : probeError
-                    ? (
-                        <span className="flex items-start gap-1 text-danger-text">
-                          <CircleAlert size={12} className="mt-[2px] flex-none" />
-                          <span className="min-w-0 break-all">{probeError}</span>
-                        </span>
-                      )
-                    : probe
-                      ? (
-                          <span className="break-all text-muted">
-                            待复制
-                            {' '}
-                            {probe.files}
-                            {' '}
-                            个文件 ·
-                            {' '}
-                            {formatBytes(probe.bytes)}
-                            {' '}
-                            ·
-                            目标磁盘剩余
-                            {' '}
-                            {formatBytes(probe.freeBytes)}
-                          </span>
-                        )
-                      : !pathInput.trim()
+                      <>
+                        <div
+                          id="storage-migrate-title"
+                          className="text-lg font-semibold text-text"
+                        >
+                          {restoring ? '恢复默认存储位置' : '更改存储位置'}
+                        </div>
+                        <p className="mt-1.5 text-sm leading-[1.6] text-muted">
+                          {restoring
+                            ? '将数据迁移回默认存储位置，路径可修改。'
+                            : '选择存放文件夹后会在其下自动创建 PaperBrain 文件夹，最终路径可修改。'}
+                        </p>
+                        {parent
                           ? (
-                              <span className="text-faint">
-                                请选择存放文件夹，或直接输入完整路径。
-                              </span>
+                              <div className="mt-2 flex items-start gap-1.5 text-sm text-faint">
+                                <FolderOpen
+                                  size={13}
+                                  strokeWidth={2}
+                                  className="mt-0.5 flex-none"
+                                />
+                                <span className="min-w-0 break-all text-muted">{parent}</span>
+                              </div>
                             )
                           : null}
-              </div>
-              <DialogFooter
-                className="mt-5"
-                cancel={{ onClick: closeConfirm }}
-                confirm={{
-                  label: starting ? '正在校验…' : '开始迁移',
-                  onClick: () => void startMigrate(),
-                  disabled: starting || !pathInput.trim(),
-                }}
-              />
-            </ModalShell>
-          )
-        : null}
-
-      {phase === 'migrating' || phase === 'done'
-        ? (
-            <ModalShell
-              z={OVERLAY_Z.flowStacked}
-              backdropClassName="bg-black/40"
-              panelClassName="w-[26.25rem] p-5"
-            >
-              <div className="text-md font-semibold text-text">
-                {phase === 'done'
-                  ? '迁移完成'
-                  : '正在迁移存储'}
-              </div>
-              <div className="mt-1 break-all text-sm text-muted">
-                {probe?.target}
-              </div>
-              <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-chipbg">
-                <div
-                  className="h-full rounded-full bg-primary transition-[width] duration-150"
-                  style={{ width: `${phase === 'done'
-                    ? 100
-                    : percent}%` }}
-                />
-              </div>
-              <div className="mt-2 text-sm text-muted">
-                {phase === 'done'
-                  ? '正在重启应用…'
-                  : progress?.phase === 'verify'
-                    ? '正在核对复制结果…'
-                    : progress
-                      ? `${Math.floor((progress.bytes / Math.max(1, progress.totalBytes)) * 100)}% · ${progress.files} / ${progress.totalFiles} 文件 · ${formatBytes(progress.bytes)} / ${formatBytes(progress.totalBytes)}`
-                      : '正在准备…'}
-              </div>
-              <div className="mt-5 flex items-center justify-end gap-3">
-                {phase === 'migrating'
-                  ? (
-                      <Button
-                        variant="ghost"
-                        type="button"
-                        size="sm"
-                        className="px-3"
-                        disabled={canceling}
-                        onClick={cancelMigrate}
-                      >
-                        {canceling ? '正在取消…' : '取消迁移'}
-                      </Button>
+                        <label
+                          htmlFor="storage-target-path"
+                          className="mt-4 block text-sm font-semibold text-muted"
+                        >
+                          数据文件夹
+                        </label>
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <Input
+                            id="storage-target-path"
+                            value={pathInput}
+                            onChange={e => updatePathInput(e.target.value)}
+                            spellCheck={false}
+                            placeholder="完整路径"
+                            className="min-w-0 flex-1"
+                          />
+                          <Button
+                            variant="ghost"
+                            type="button"
+                            className="flex-none"
+                            onClick={() => void chooseFolder()}
+                          >
+                            <FolderOpen strokeWidth={1.75} />
+                            {parent || restoring
+                              ? '重新选择'
+                              : '选择文件夹'}
+                          </Button>
+                        </div>
+                        <div className="mt-2 min-h-4.5 text-sm leading-normal">
+                          {probing
+                            ? (
+                                <span className="text-faint">正在校验目标位置…</span>
+                              )
+                            : probeError
+                              ? (
+                                  <span className="flex items-start gap-1 text-danger-text">
+                                    <CircleAlert size={12} className="mt-0.5 flex-none" />
+                                    <span className="min-w-0 break-all">{probeError}</span>
+                                  </span>
+                                )
+                              : probe
+                                ? (
+                                    <span className="break-all text-muted">
+                                      待复制
+                                      {' '}
+                                      {probe.files}
+                                      {' '}
+                                      个文件 ·
+                                      {' '}
+                                      {formatBytes(probe.bytes)}
+                                      {' '}
+                                      ·
+                                      目标磁盘剩余
+                                      {' '}
+                                      {formatBytes(probe.freeBytes)}
+                                    </span>
+                                  )
+                                : !pathInput.trim()
+                                    ? (
+                                        <span className="text-faint">
+                                          请选择存放文件夹，或直接输入完整路径。
+                                        </span>
+                                      )
+                                    : null}
+                        </div>
+                        <DialogFooter
+                          className="mt-5"
+                          cancel={{ onClick: closeConfirm }}
+                          confirm={{
+                            label: starting ? '正在校验…' : '开始迁移',
+                            onClick: () => void startMigrate(),
+                            disabled: starting || !pathInput.trim(),
+                          }}
+                        />
+                      </>
                     )
-                  : null}
-              </div>
-            </ModalShell>
-          )
-        : null}
+                  : (
+                      <>
+                        <div id="storage-migrate-title" className="text-md font-semibold text-text">
+                          {phase === 'done'
+                            ? '迁移完成'
+                            : '正在迁移存储'}
+                        </div>
+                        <div className="mt-1 text-sm break-all text-muted">
+                          {probe?.target}
+                        </div>
+                        <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-chipbg">
+                          <div
+                            className="h-full rounded-full bg-primary transition-[width] duration-150"
+                            style={{ width: `${phase === 'done'
+                              ? 100
+                              : percent}%` }}
+                          />
+                        </div>
+                        <div className="mt-2 text-sm text-muted">
+                          {phase === 'done'
+                            ? '正在重启应用…'
+                            : progress?.phase === 'verify'
+                              ? '正在核对复制结果…'
+                              : progress
+                                ? `${Math.floor((progress.bytes / Math.max(1, progress.totalBytes)) * 100)}% · ${progress.files} / ${progress.totalFiles} 文件 · ${formatBytes(progress.bytes)} / ${formatBytes(progress.totalBytes)}`
+                                : '正在准备…'}
+                        </div>
+                        <div className="mt-5 flex items-center justify-end gap-3">
+                          {phase === 'migrating'
+                            ? (
+                                <Button
+                                  variant="ghost"
+                                  type="button"
+                                  size="sm"
+                                  className="px-3"
+                                  disabled={canceling}
+                                  onClick={cancelMigrate}
+                                >
+                                  {canceling ? '正在取消…' : '取消迁移'}
+                                </Button>
+                              )
+                            : null}
+                        </div>
+                      </>
+                    )}
+              </ModalShell>
+            )
+          : null}
+      </ModalPresence>
     </>
   )
 }

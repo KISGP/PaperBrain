@@ -1,7 +1,7 @@
+import { useLocalSearchStore } from '@renderer/features/search/local/store'
+import { listen } from '@renderer/lib/ipc'
+import { useUiStore } from '@renderer/store/store'
 import { useEffect } from 'react'
-import { listen } from '@/lib/ipc'
-import { useUiStore } from '@/store/store'
-import { useLocalSearchStore } from '../store'
 
 /**
  * @description 常驻接收本地索引进度，并在本地检索页刷新正在查看的查询。

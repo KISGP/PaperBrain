@@ -1,9 +1,19 @@
+/**
+ * @description 阅读窗 Markdown 笔记标签：排版与源码编辑共用同一份 Markdown 文本。
+ * 自动保存：输入防抖 800ms 写盘，失焦/切走（view 隐藏）即时 flush；写失败 toast + 日志。
+ * 目录侧边栏（左缘，挤压式动效与 PDF 侧栏同一套）；不挂 PDF worker、批注与阅读进度采集。
+ */
+
 import type { TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
+import { Button } from '@renderer/components/ui/Button'
+import MarkdownInput from '@renderer/components/ui/MarkdownInput'
+import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
+import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
+import { cn } from '@renderer/lib/cn'
+import { logger } from '@renderer/lib/logger'
+import { isUiMotionReduced } from '@renderer/lib/motion'
 import gsap from 'gsap'
 import { Code, Eye, FileWarning } from 'lucide-react'
-// 阅读窗 Markdown 笔记标签：排版与源码编辑共用同一份 Markdown 文本。
-// 自动保存：输入防抖 800ms 写盘，失焦/切走（view 隐藏）即时 flush；写失败 toast + 日志。
-// 目录侧边栏（左缘，挤压式动效与 PDF 侧栏同一套）；不挂 PDF worker、批注与阅读进度采集。
 import {
   lazy,
   Suspense,
@@ -14,18 +24,11 @@ import {
   useState,
 } from 'react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import MarkdownInput from '@/components/ui/MarkdownInput'
-import ErrorBoundary from '@/components/widget/ErrorBoundary'
-import { cn } from '@/lib/cn'
-import { logger } from '@/lib/logger'
-import { isUiMotionReduced } from '@/lib/motion'
-import ReaderLoading from './ReaderLoading'
 
 /**
  * @description Markdown 源码编辑器，仅在源码模式下加载。
  */
-const MarkdownSourceEditor = lazy(() => import('./MarkdownSourceEditor'))
+const MarkdownSourceEditor = lazy(() => import('@renderer/features/reader/components/MarkdownSourceEditor'))
 
 /**
  * @description 输入停止到落盘的防抖间隔。
@@ -219,7 +222,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
       <div className="flex h-full flex-col items-center justify-center gap-2 px-10 text-center">
         <FileWarning size={24} className="text-danger-text" />
         <div className="text-base text-text">无法打开此笔记</div>
-        <div className="max-w-xl break-words text-sm text-faint">{error}</div>
+        <div className="max-w-xl text-sm wrap-break-word text-faint">{error}</div>
       </div>
     )
   }
@@ -252,7 +255,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
                       type="button"
                       onClick={() => jumpToc(i)}
                       className={cn(
-                        'block w-full cursor-pointer truncate border-0 bg-transparent pr-2 py-1 text-left text-base text-text outline-none transition-colors hover:bg-hover ',
+                        'block w-full cursor-pointer truncate border-0 bg-transparent py-1 pr-2 text-left text-base text-text transition-colors outline-none hover:bg-hover ',
                         a.originalLevel === 1
                           ? 'font-medium'
                           : '',

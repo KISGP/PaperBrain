@@ -1,11 +1,14 @@
+/**
+ * @description 顶部操作行「引用」按钮：点击弹层查看论文 BibTeX，弹层内一键复制；无 DOI 或 arXiv 论文链接时置灰。
+ */
+
 import type { Paper } from '@shared/types'
+import { Button } from '@renderer/components/ui/Button'
+import { IconBtn } from '@renderer/features/papers/inspector/components/primitives'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
 import { Copy, Quote, RefreshCw } from 'lucide-react'
-// 顶部操作行「引用」按钮：点击弹层查看论文 BibTeX，弹层内一键复制；无 DOI 或 arXiv 论文链接时置灰。
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import { IconBtn } from './primitives'
 
 /**
  * @description 弹层内容状态：获取中 / 已取到文本 / 获取失败（无标识符由按钮禁用态前置拦截）。
@@ -167,8 +170,8 @@ export default function BibtexButton({ paper }: { paper: Paper }) {
                   )
                 : state.kind === 'error'
                   ? (
-                      <div className="flex items-start justify-between gap-2 px-1 py-1">
-                        <span className="min-w-0 break-all py-0.5 text-sm text-danger-text">
+                      <div className="flex items-start justify-between gap-2 p-1">
+                        <span className="min-w-0 py-0.5 text-sm break-all text-danger-text">
                           获取失败
                           {state.error
                             ? `：${state.error}`
@@ -189,7 +192,7 @@ export default function BibtexButton({ paper }: { paper: Paper }) {
                     )
                   : (
                       <>
-                        <pre className="max-h-64 select-text overflow-auto whitespace-pre-wrap break-words rounded-md bg-win px-2 py-1.5 font-mono text-xs leading-relaxed text-text">
+                        <pre className="max-h-64 overflow-auto rounded-md bg-win px-2 py-1.5 font-mono text-xs leading-relaxed wrap-break-word whitespace-pre-wrap text-text select-text">
                           {state.bibtex}
                         </pre>
                         <div className="mt-1 flex justify-end">

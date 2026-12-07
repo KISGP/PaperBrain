@@ -1,11 +1,14 @@
+/**
+ * @description 通用受控下拉选择器：Radix dropdown-menu 自绘浮层。
+ * 触发器与输入框同款（h-8 边框、整宽），浮层宽度跟随触发器，选中项右侧打勾；
+ * 选项可带前导标记，触发器可整体换成消费方自己的钮（aria 与开合由 Radix 组合接管）。
+ */
+
 import type * as React from 'react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-// 通用受控下拉选择器：Radix dropdown-menu 自绘浮层。
-// 触发器与输入框同款（h-8 边框、整宽），浮层宽度跟随触发器，选中项右侧打勾；
-// 选项可带前导标记，触发器可整体换成消费方自己的钮（aria 与开合由 Radix 组合接管）。
+import { inputVariants } from '@renderer/components/ui/Input'
+import { cn } from '@renderer/lib/cn'
 import { Check, ChevronDown } from 'lucide-react'
-import { inputVariants } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
 
 const ITEM
   = 'relative flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-sm text-text outline-none data-[highlighted]:bg-hover'
@@ -71,7 +74,7 @@ export default function Select({
         <DropdownMenu.Content
           align="start"
           sideOffset={4}
-          className={cn('z-50 max-h-[20rem] w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto rounded-md border border-panel-border bg-panel p-1 text-sm text-text shadow-pb-float', contentClassName)}
+          className={cn('z-50 max-h-80 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto rounded-md border border-panel-border bg-panel p-1 text-sm text-text shadow-pb-float', contentClassName)}
         >
           {options.map(o => (
             <DropdownMenu.Item

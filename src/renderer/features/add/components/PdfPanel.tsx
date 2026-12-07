@@ -1,23 +1,26 @@
-// PDF 入库面板：本地 PDF 文件入库，单文件走表单确认，多文件进批量队列审阅。页面为双栏工作台：
-// 左侧文件入口与表单/队列，右侧常驻预览卡承载摘要与唯一提交入口（单文件=入库 / 队列=全部入库）。
-// 状态与提取泵常驻 features/add/store.ts（切视图不丢、提取不中断）；本组件只留文件入口 UI、
-// 选中行与入库编排（add_paper / 挂附件 / 自动下载）。
+/**
+ * @description PDF 入库面板：本地 PDF 文件入库，单文件走表单确认，多文件进批量队列审阅。页面为双栏工作台：
+ * 左侧文件入口与表单/队列，右侧常驻预览卡承载摘要与唯一提交入口（单文件=入库 / 队列=全部入库）。
+ * 状态与提取泵常驻 features/add/store.ts（切视图不丢、提取不中断）；本组件只留文件入口 UI、
+ * 选中行与入库编排（add_paper / 挂附件 / 自动下载）。
+ */
+
+import type { FormState } from '@renderer/features/add/lib/form'
 import type React from 'react'
-import type { FormState } from '../lib/form'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { PaperFields } from '@renderer/features/add/components/fields'
+import QueuePanel from '@renderer/features/add/components/QueuePanel'
+import { useAddStore } from '@renderer/features/add/store'
+import { cn } from '@renderer/lib/cn'
+import { attachmentSourcesFromPaths } from '@renderer/lib/ipc'
+import { startPdfDownload } from '@renderer/store/pdfDownload'
+import { arxivIdFromUrl } from '@shared/arxiv/domain'
 import { paperPatchOf } from '@shared/lib/paperForm'
 import { useQueryClient } from '@tanstack/react-query'
 import { FileText, FileUp, Plus, X } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
-import { attachmentSourcesFromPaths } from '@/lib/ipc'
-import { startPdfDownload } from '@/store/pdfDownload'
-import { arxivIdFromUrl } from '../../../../shared/arxiv/domain'
-import { useAddStore } from '../store/index'
-import { PaperFields } from './fields'
-import QueuePanel from './QueuePanel'
 
 /**
  * @description 选中行状态码（显示文案与色档由 STATUS_LABEL/STATUS_TONE 单点派生）。
@@ -386,7 +389,7 @@ export default function PdfPanel() {
           ? (
               <>
                 <div className="flex flex-col gap-1">
-                  <div className="text-base font-semibold leading-snug text-text">
+                  <div className="text-base leading-snug font-semibold text-text">
                     {selectedRow?.form.title.trim() || '标题为空'}
                   </div>
                   <div className="text-sm leading-6 text-muted">
@@ -419,7 +422,7 @@ export default function PdfPanel() {
                 <div className="flex flex-col gap-1">
                   <div
                     className={cn(
-                      'text-lg font-semibold leading-snug',
+                      'text-lg leading-snug font-semibold',
                       titleReady ? 'text-text' : 'text-faint',
                     )}
                   >

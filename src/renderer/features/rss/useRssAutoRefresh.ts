@@ -1,8 +1,11 @@
+/**
+ * @description 订阅源自动刷新调度器：单定时器按最近到期时刻睡眠，挂载于主窗 App。到期源串行刷新，刷新后失效重取以顺延周期。
+ */
+
 import type { Feed } from '@shared/types'
+import { intervalHoursOf, useRssRefreshPref } from '@renderer/features/rss/refreshPref'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-// 订阅源自动刷新调度器：单定时器按最近到期时刻睡眠，挂载于主窗 App。到期源串行刷新，刷新后失效重取以顺延周期。
 import { useEffect, useRef, useState } from 'react'
-import { intervalHoursOf, useRssRefreshPref } from './refreshPref'
 
 const HOUR_MS = 3_600_000
 

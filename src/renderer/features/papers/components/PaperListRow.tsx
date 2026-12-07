@@ -1,7 +1,39 @@
+/**
+ * @description 论文列表行：行模型类型 + 虚拟列表行组件（paper/state/download/folder/file + 右键菜单）。
+ */
+
+import type { ColumnDef } from '@renderer/features/papers/store/listColumns'
+import type { DownloadTask } from '@renderer/store/downloads'
 import type { AttachmentRevealTarget, Paper, Tag } from '@shared/types'
-import type { ColumnDef } from '@/features/papers/store/listColumns'
-import type { DownloadTask } from '@/store/downloads'
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import { Button } from '@renderer/components/ui/Button'
+import Checkbox from '@renderer/components/ui/Checkbox'
+import FileIcon from '@renderer/components/ui/FileIcon'
+import { Input } from '@renderer/components/ui/Input'
+import MathText from '@renderer/components/ui/MathText'
+import AttachmentCloudDocsMenu from '@renderer/features/papers/components/AttachmentCloudDocsMenu'
+import {
+  ATTACHMENT_DRAG_TYPE,
+  getAttachmentDrag,
+  setAttachmentDrag,
+} from '@renderer/features/papers/components/attachmentDrag'
+import { useTrackSpace } from '@renderer/features/papers/components/ListPane'
+import {
+  COLUMN_SHIFT_TRANSITION,
+
+  columnShift,
+  FALLBACK_MIN_WIDTH,
+  fitWidths,
+  gridTemplate,
+  useListColumnsStore,
+  visibleColumns,
+} from '@renderer/features/papers/store/listColumns'
+import { cn } from '@renderer/lib/cn'
+import { fmtBytes } from '@renderer/lib/format'
+import { addedDateTextOf, dateTextOf, shortAuthors } from '@renderer/lib/paper'
+import { usedRootFontSize } from '@renderer/lib/rootFontSize'
+import { DOWNLOAD_KIND_NOUNS } from '@renderer/store/downloads'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
 import { isNoteAttachment } from '@shared/lib/attachmentKinds'
 import { tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
@@ -26,36 +58,8 @@ import {
   Star,
   Trash2,
   X,
-} from 'lucide-react'// 论文列表行：行模型类型 + 虚拟列表行组件（paper/state/download/folder/file + 右键菜单）。
+} from 'lucide-react'
 import React, { useMemo, useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import Checkbox from '@/components/ui/Checkbox'
-import FileIcon from '@/components/ui/FileIcon'
-import { Input } from '@/components/ui/Input'
-import MathText from '@/components/ui/MathText'
-import {
-  COLUMN_SHIFT_TRANSITION,
-
-  columnShift,
-  FALLBACK_MIN_WIDTH,
-  fitWidths,
-  gridTemplate,
-  useListColumnsStore,
-  visibleColumns,
-} from '@/features/papers/store/listColumns'
-import { cn } from '@/lib/cn'
-import { fmtBytes } from '@/lib/format'
-import { addedDateTextOf, dateTextOf, shortAuthors } from '@/lib/paper'
-import { usedRootFontSize } from '@/lib/rootFontSize'
-import { DOWNLOAD_KIND_NOUNS } from '@/store/downloads'
-import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
-import AttachmentCloudDocsMenu from './AttachmentCloudDocsMenu'
-import {
-  ATTACHMENT_DRAG_TYPE,
-  getAttachmentDrag,
-  setAttachmentDrag,
-} from './attachmentDrag'
-import { useTrackSpace } from './ListPane'
 
 export const ROW_HEIGHT = 40
 
@@ -276,7 +280,7 @@ function Cell({
       return (
         <div
           className={cn(
-            'flex items-center gap-1 pr-3 tabular-nums text-faint',
+            'flex items-center gap-1 pr-3 text-faint tabular-nums',
             sepCls,
           )}
           style={cellStyle}
@@ -288,7 +292,7 @@ function Cell({
       return (
         <div
           className={cn(
-            'flex min-w-0 items-center pr-3 tabular-nums text-faint',
+            'flex min-w-0 items-center pr-3 text-faint tabular-nums',
             sepCls,
           )}
           style={cellStyle}
@@ -485,7 +489,7 @@ export function PaperMenuItems({
                     ? (
                         <Item
                           disabled
-                          className="flex select-none items-center gap-2 rounded px-2 py-1.5 outline-none"
+                          className="flex items-center gap-2 rounded px-2 py-1.5 outline-none select-none"
                         >
                           暂无分组
                         </Item>
@@ -640,7 +644,7 @@ function StateRow({ row, style }: {
     >
       <div
         style={{ height: ROW_HEIGHT }}
-        className="flex items-center overflow-hidden text-ellipsis whitespace-nowrap pl-pane-attach pr-3 text-sm text-muted"
+        className="flex items-center truncate pr-3 pl-pane-attach text-sm text-muted"
       >
         {row.text}
       </div>
@@ -754,7 +758,7 @@ function FolderRow({
                   variant="ghost"
                   size="sm"
                   aria-expanded={!row.collapsed}
-                  className="w-full justify-start gap-2 rounded-none pl-0 pr-3 text-left text-sm"
+                  className="w-full justify-start gap-2 rounded-none pr-3 pl-0 text-left text-sm"
                   style={{ height: ROW_HEIGHT, paddingLeft: `calc(var(--spacing-pane-attach) + ${row.depth * 16}px)` }}
                   onClick={(e) => {
                     e.stopPropagation()
@@ -888,13 +892,13 @@ function DownloadRow({
             )}
       <div
         style={{ height: ROW_HEIGHT }}
-        className="relative flex items-center gap-2.25 pl-pane-attach pr-3 text-base text-text"
+        className="relative flex items-center gap-2.25 pr-3 pl-pane-attach text-base text-text"
       >
         <span className="flex flex-none text-muted">
           {React.createElement(FileText, { size: 14 })}
         </span>
         <span className="min-w-0 flex-1 truncate">{t.name}</span>
-        <span className="flex-none tabular-nums text-sm text-faint">
+        <span className="flex-none text-sm text-faint tabular-nums">
           {isErr
             ? `${statusName}失败`
             : t.total > 0
@@ -1048,7 +1052,7 @@ function FileRow({
               : (
                   <span className="min-w-0 flex-1 truncate">{f.fileName.split(/[\\/]/).pop() ?? f.fileName}</span>
                 )}
-            <span className="flex-none tabular-nums text-sm text-faint">
+            <span className="flex-none text-sm text-faint tabular-nums">
               {fmtSize(f.size)}
             </span>
           </div>
@@ -1213,7 +1217,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
   if (row.type === 'skeleton') {
     return (
       <div style={style} aria-hidden className="px-2 py-1.5">
-        <div className="h-[1.75rem] animate-pulse rounded bg-chipbg/60" />
+        <div className="h-7 animate-pulse rounded bg-chipbg/60" />
       </div>
     )
   }
@@ -1244,7 +1248,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
             ? ' bg-selected'
             : '',
           p.id === dropTargetId || dragOverRoot
-            ? ' ring-1 ring-inset ring-accent'
+            ? ' ring-1 ring-accent ring-inset'
             : '',
         )}
         data-paper-id={p.id}
@@ -1281,7 +1285,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 w-[3px]"
+          className="pointer-events-none absolute inset-y-0 left-0 w-0.75"
           style={{
             backgroundColor: progressColor(p.progress),
           }}
@@ -1293,7 +1297,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
                 onChange={() => onToggleSelect(p.id)}
                 onClick={e => e.stopPropagation()}
                 aria-label="选择论文"
-                className="absolute left-[0.375rem] top-1/2 z-10 -translate-y-1/2"
+                className="absolute top-1/2 left-1.5 z-10 -translate-y-1/2"
               />
             )
           : null}

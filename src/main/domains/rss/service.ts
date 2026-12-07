@@ -1,12 +1,15 @@
+/**
+ * @description RSS 订阅域编排：源增删改、拉取刷新、条目入库（复用 papers.addPaper 判重）。
+ */
+
+import type { FetchedFeed } from '@main/domains/rss/fetcher'
+import type { Core, Emitter } from '@main/infra/core'
+import type { DbHandle, Json } from '@main/infra/db/client'
 import type { Feed } from '@shared/types'
-import type { Core, Emitter } from '../../infra/core'
-// RSS 订阅域编排：源增删改、拉取刷新、条目入库（复用 papers.addPaper 判重）。
-import type { DbHandle, Json } from '../../infra/db/client'
-import type { FetchedFeed } from './fetcher'
+import { addPaper } from '@main/domains/papers'
+import { fetchFeed } from '@main/domains/rss/fetcher'
+import { findFeedByUrl, getFeed, getFetchMeta, getItem, insertFeed, insertItems, listFeeds, markFetched, markImported, replaceFeedTarget, updateFeed as repoUpdateFeed } from '@main/domains/rss/repos'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
-import * as papers from '../papers'
-import { fetchFeed } from './fetcher'
-import * as repo from './repos'
 
 /**
  * @description 添加校验预读条目数：读到首条即返回（只要 feed 有内容即可），随后后台补全整批条目。
@@ -41,7 +44,7 @@ export async function addFeed(
   const url = rawUrl.trim()
   if (!/^https?:\/\//i.test(url))
     return { error: '请输入 http(s) 开头的 feed 地址' }
-  const existing = repo.findFeedByUrl(handle, url)
+  const existing = findFeedByUrl(handle, url)
   if (existing)
     return { feed: existing, existed: true }
   let parsed: FetchedFeed
@@ -53,10 +56,10 @@ export async function addFeed(
   }
   if (parsed.notModified)
     return { error: '无法读取该 feed：服务器返回 304' }
-  const feed = repo.insertFeed(handle, { title: title?.trim() || parsed.feed.title || url, url, enabled: true })
-  repo.insertItems(handle, feed.id, parsed.feed.items)
+  const feed = insertFeed(handle, { title: title?.trim() || parsed.feed.title || url, url, enabled: true })
+  insertItems(handle, feed.id, parsed.feed.items)
   // 校验拉取是截断预读，其校验器不代表已落库的整批内容，不落校验器以放行后台整包拉取
-  repo.markFetched(handle, feed.id, null)
+  markFetched(handle, feed.id, null)
   // 校验只取了首条，后台补全整批条目（不阻塞添加返回）
   if (feed.enabled)
     void refreshFeed(handle, feed.id, emit)
@@ -83,7 +86,7 @@ export async function updateFeed(
   if (typeof patch.title === 'string' && patch.title.trim())
     p.title = patch.title.trim()
 
-  const current = repo.getFeed(handle, id)
+  const current = getFeed(handle, id)
   if (!current)
     return { error: '订阅源不存在' }
 
@@ -93,7 +96,7 @@ export async function updateFeed(
   if (rawUrl && rawUrl !== current.url) {
     if (!/^https?:\/\//i.test(rawUrl))
       return { error: '请输入 http(s) 开头的 feed 地址' }
-    const dup = repo.findFeedByUrl(handle, rawUrl)
+    const dup = findFeedByUrl(handle, rawUrl)
     if (dup && dup.id !== id)
       return { error: '该地址已被其他订阅源使用' }
     if (importing.has(id))
@@ -110,7 +113,7 @@ export async function updateFeed(
       if (fetched.notModified)
         return { error: '无法读取该 feed：服务器返回 304' }
       try {
-        const feed = repo.replaceFeedTarget(handle, id, rawUrl, fetched.feed.items, {
+        const feed = replaceFeedTarget(handle, id, rawUrl, fetched.feed.items, {
           etag: fetched.etag,
           lastModified: fetched.lastModified,
         })
@@ -118,7 +121,7 @@ export async function updateFeed(
           return { error: '订阅源不存在' }
         // 同一 patch 携带的非改址字段（enabled/title）在改址分支也要落上，不得静默丢弃
         const merged = p.enabled !== undefined || p.title !== undefined
-          ? repo.updateFeed(handle, id, p)
+          ? repoUpdateFeed(handle, id, p)
           : null
         return { feed: merged ?? feed }
       }
@@ -131,7 +134,7 @@ export async function updateFeed(
     }
   }
 
-  const feed = repo.updateFeed(handle, id, p)
+  const feed = repoUpdateFeed(handle, id, p)
   return feed
     ? { feed }
     : { error: '订阅源不存在' }
@@ -150,7 +153,7 @@ export async function refreshFeed(
   id: string,
   emit?: Emitter,
 ): Promise<{ added: number, error?: string }> {
-  const feed = repo.getFeed(handle, id)
+  const feed = getFeed(handle, id)
   if (!feed)
     return { added: 0, error: '订阅源不存在' }
   if (importing.has(id))
@@ -170,17 +173,17 @@ export async function refreshFeed(
     })
   }
   try {
-    const meta = repo.getFetchMeta(handle, id)
+    const meta = getFetchMeta(handle, id)
     const fetched = await fetchFeed(feed.url, {
       onProgress: progress,
       etag: meta.etag,
       lastModified: meta.lastModified,
     })
     // 拉取期间源可能已被删除：后续写库与广播一律跳过
-    if (!repo.getFeed(handle, id))
+    if (!getFeed(handle, id))
       return { added: 0 }
     if (fetched.notModified) {
-      repo.markFetched(handle, id, null)
+      markFetched(handle, id, null)
       if (emit) {
         emit('rss-import-progress', {
           feedId: id,
@@ -192,8 +195,8 @@ export async function refreshFeed(
       }
       return { added: 0 }
     }
-    const added = repo.insertItems(handle, id, fetched.feed.items)
-    repo.markFetched(handle, id, null, { etag: fetched.etag, lastModified: fetched.lastModified })
+    const added = insertItems(handle, id, fetched.feed.items)
+    markFetched(handle, id, null, { etag: fetched.etag, lastModified: fetched.lastModified })
     if (emit) {
       emit('rss-import-progress', {
         feedId: id,
@@ -206,10 +209,10 @@ export async function refreshFeed(
     return { added }
   }
   catch (e) {
-    if (!repo.getFeed(handle, id))
+    if (!getFeed(handle, id))
       return { added: 0 }
     const msg = String((e as Error)?.message ?? e)
-    repo.markFetched(handle, id, msg)
+    markFetched(handle, id, msg)
     emit?.('rss-import-progress', {
       feedId: id,
       loaded: 0,
@@ -234,7 +237,7 @@ export async function refreshAll(
   handle: DbHandle,
   emit?: Emitter,
 ): Promise<{ added: number, errors: number, feeds: number }> {
-  const list = repo.listFeeds(handle).filter(f => f.enabled)
+  const list = listFeeds(handle).filter(f => f.enabled)
   let added = 0
   let errors = 0
   for (const f of list) {
@@ -255,12 +258,12 @@ export async function refreshAll(
  * @returns 与 addPaper 同形：成功 { paper }，重复 { duplicate: true, paperId }，其余 { error }。
  */
 export function importItem(core: Core, itemId: string): Json {
-  const item = repo.getItem(core.handle, itemId)
+  const item = getItem(core.handle, itemId)
   if (!item)
     return { error: '条目不存在' }
   if (item.status === 'imported' && item.paperId)
     return { duplicate: true, paperId: item.paperId }
-  const feed = repo.getFeed(core.handle, item.feedId)
+  const feed = getFeed(core.handle, item.feedId)
   const arxivId = arxivIdFromUrl(item.url)
   // 发布时间回填出版日期，避免入库论文缺年份
   const publishedMs = item.publishedAt
@@ -286,16 +289,16 @@ export function importItem(core: Core, itemId: string): Json {
       ? published.getDate()
       : null,
   }
-  const r = papers.addPaper(core, payload)
+  const r = addPaper(core, payload)
   if ((r as { duplicate?: boolean }).duplicate) {
     const pid = (r as { paperId?: string }).paperId ?? null
-    repo.markImported(core.handle, itemId, pid)
+    markImported(core.handle, itemId, pid)
     return r
   }
   if ((r as { error?: string }).error)
     return r
   const paper = (r as { paper?: { id?: string } }).paper
   if (paper?.id)
-    repo.markImported(core.handle, itemId, paper.id)
+    markImported(core.handle, itemId, paper.id)
   return r
 }

@@ -1,18 +1,21 @@
+/**
+ * @description 添加论文页会话常驻状态：分段模式 / 网页入库面板 / PDF 单文件与批量队列的全部状态，
+ * 以及 PDF 元数据与摘要提取的双泵编排（模块级队列 + 顺序守卫泵，切视图卸载不中断）。
+ * 纯内存态：重启即清，不落盘（PDF File 引用本质无法跨重启）；入库成功后由组件调 reset 清空连续录入。
+ */
+
+import type { FormState } from '@renderer/features/add/lib/form'
 import type { CaptureAttachment } from '@shared/types'
-import type { FormState } from '../lib/form'
-import toast from 'react-hot-toast'
-// 添加论文页会话常驻状态：分段模式 / 网页入库面板 / PDF 单文件与批量队列的全部状态，
-// 以及 PDF 元数据与摘要提取的双泵编排（模块级队列 + 顺序守卫泵，切视图卸载不中断）。
-// 纯内存态：重启即清，不落盘（PDF File 引用本质无法跨重启）；入库成功后由组件调 reset 清空连续录入。
-import { create } from 'zustand'
 import {
   EMPTY_FORM,
 
   mergeEmpty,
   patchFromMeta,
   patchFromPdfMeta,
-} from '../lib/form'
-import { extractPdfMeta } from '../lib/pdfMeta'
+} from '@renderer/features/add/lib/form'
+import { extractPdfMeta } from '@renderer/features/add/lib/pdfMeta'
+import toast from 'react-hot-toast'
+import { create } from 'zustand'
 
 export type AddMode = 'pdf' | 'web'
 

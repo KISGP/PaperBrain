@@ -1,8 +1,10 @@
+/**
+ * @description 单页签壳窗的原生拖动合并：窗口拖动期间按光标几何位置在目标壳标签条上显示并入预览，
+ * 松手把该窗唯一页签并入目标窗（原生窗口拖动不经壳手势链路，will-move/move/moved 是唯一观测面）。
+ */
+
+import type { ReaderTab } from '@main/tabs/registry'
 import type { BrowserWindow } from 'electron'
-import type { ReaderTab } from './registry'
-// 单页签壳窗的原生拖动合并：窗口拖动期间按光标几何位置在目标壳标签条上显示并入预览，
-// 松手把该窗唯一页签并入目标窗（原生窗口拖动不经壳手势链路，will-move/move/moved 是唯一观测面）。
-import { screen } from 'electron'
 import {
   orderAdd,
   orderRemove,
@@ -12,7 +14,8 @@ import {
   shells,
   TABBAR_H,
   tabs,
-} from './registry'
+} from '@main/tabs/registry'
+import { screen } from 'electron'
 
 /**
  * @description 合并动作所需的壳层能力（由窗壳创建点注入，避免与 shell 模块循环依赖）。

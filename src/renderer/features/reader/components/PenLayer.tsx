@@ -1,14 +1,17 @@
+/**
+ * @description 画笔涂写层：annMode=ink 激活时的页面区指针接管与笔迹采集。
+ * 交互对齐激光笔的接管方式：捕获阶段拦截按下/点击（防选择、防链接跳转），右键放行（笔迹右键菜单可用），
+ * 滚轮与滚动条零干预。轨迹经归一化采样存入笔画点集，实时渲染走 rAF 直写 path d（页面矩形逐帧回投，滚动不掉位）。
+ * 聚合提交：落笔间隔 <1s 的连续多笔归同一条批注（segments 单段多笔画，按页/色/宽/笔型签名分组）；
+ * 提交时把当时笔型参数快照进 segment（渲染确定性重放，改设置不重画旧笔迹）。
+ * 提交后笔迹留在实时层，待批注落库渲染（HighlightLayer）后移除，避免闪烁。
+ */
+
+import type { PenSettings } from '@renderer/lib/penStroke'
 import type { Annotation, AnnotationSegment, PenStrokeOptions } from '@shared/types'
 import type { RefObject } from 'react'
-import type { PenSettings } from '@/lib/penStroke'
-// 画笔涂写层：annMode=ink 激活时的页面区指针接管与笔迹采集。
-// 交互对齐激光笔的接管方式：捕获阶段拦截按下/点击（防选择、防链接跳转），右键放行（笔迹右键菜单可用），
-// 滚轮与滚动条零干预。轨迹经归一化采样存入笔画点集，实时渲染走 rAF 直写 path d（页面矩形逐帧回投，滚动不掉位）。
-// 聚合提交：落笔间隔 <1s 的连续多笔归同一条批注（segments 单段多笔画，按页/色/宽/笔型签名分组）；
-// 提交时把当时笔型参数快照进 segment（渲染确定性重放，改设置不重画旧笔迹）。
-// 提交后笔迹留在实时层，待批注落库渲染（HighlightLayer）后移除，避免闪烁。
+import { penOptionsOf, strokeD } from '@renderer/lib/penStroke'
 import { useCallback, useEffect, useReducer, useRef } from 'react'
-import { penOptionsOf, strokeD } from '@/lib/penStroke'
 
 /**
  * @description 聚合断开阈值：落笔间隔超过该毫秒数即提交当前组、下次落笔开新组。
@@ -353,7 +356,7 @@ export default function PenLayer({
 
   // 实时层压住页面内容与批注卡、让位于查找栏(z-40):绘制中不遮查找栏
   return (
-    <svg className="pointer-events-none fixed inset-0 z-[35] h-full w-full">
+    <svg className="pointer-events-none fixed inset-0 z-35 size-full">
       {entriesRef.current.map(e => (
         <path
           key={e.key}

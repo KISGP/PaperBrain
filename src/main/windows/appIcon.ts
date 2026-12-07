@@ -1,6 +1,5 @@
 import { join } from 'node:path'
 import { app } from 'electron'
-// 应用图标路径解析：dev 读项目根 resources/icons，打包后读 resourcesPath。
 import { existsSync } from 'fs-extra'
 
 /**

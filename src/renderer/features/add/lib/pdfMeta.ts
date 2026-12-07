@@ -1,9 +1,12 @@
-// 手动录入的本地 PDF 元数据提取：pdf.js 在主窗渲染层按需加载（动态 import，懒加载不增首包）。
-// 提取优先级：Info 字典（Title/Author）→ 首页文本启发式（最大字号行=标题、下一行=作者）；
-// DOI / arXiv ID 用正则扫首页文本（arXiv ID 要求 arXiv: 上下文，避免误报报告号）。
-// 各字段均可缺失，调用方以「只填空字段」方式预填表单。
+/**
+ * @description 手动录入的本地 PDF 元数据提取：pdf.js 在主窗渲染层按需加载（动态 import，懒加载不增首包）。
+ * 提取优先级：Info 字典（Title/Author）→ 首页文本启发式（最大字号行=标题、下一行=作者）；
+ * DOI / arXiv ID 用正则扫首页文本（arXiv ID 要求 arXiv: 上下文，避免误报报告号）。
+ * 各字段均可缺失，调用方以「只填空字段」方式预填表单。
+ */
+
+import { matchArxivIdInText } from '@shared/arxiv/domain'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { matchArxivIdInText } from '../../../../shared/arxiv/domain'
 
 /**
  * @description 提取结果（authors 为原始行文本，未拆分人名；表单 authors 输入直接可用）。

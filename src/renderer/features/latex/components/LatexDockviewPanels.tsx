@@ -1,7 +1,14 @@
+import type { PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import type { LatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import type { LatexImportEntry, LatexWorkspaceEntry } from '@shared/types'
 import type { StoreApi } from 'zustand/vanilla'
-import type { PdfPreviewSynctexPoint } from './PdfPreviewPage'
+import { Button } from '@renderer/components/ui/Button'
+import FileIcon from '@renderer/components/ui/FileIcon'
+import LatexEditor from '@renderer/features/latex/components/LatexEditor'
+import LatexFileTree from '@renderer/features/latex/components/LatexFileTree'
+import LatexPdfPreview from '@renderer/features/latex/components/LatexPdfPreview'
+import LatexWorkspaceAssetPreview from '@renderer/features/latex/components/LatexWorkspaceAssetPreview'
+import { cn } from '@renderer/lib/cn'
 import {
   AlertCircle,
   ArrowUpRight,
@@ -13,13 +20,6 @@ import {
 } from 'lucide-react'
 import { createContext, use, useCallback } from 'react'
 import { useStore } from 'zustand'
-import { Button } from '@/components/ui/Button'
-import FileIcon from '@/components/ui/FileIcon'
-import { cn } from '@/lib/cn'
-import LatexEditor from './LatexEditor'
-import LatexFileTree from './LatexFileTree'
-import LatexPdfPreview from './LatexPdfPreview'
-import LatexWorkspaceAssetPreview from './LatexWorkspaceAssetPreview'
 
 /**
  * @description 单个工作区文本文件的编辑状态。
@@ -339,7 +339,7 @@ export function LatexOutputPanel() {
           </Button>
         </div>
       </div>
-      <pre className="min-h-0 flex-1 select-text overflow-auto whitespace-pre-wrap wrap-break-word px-3 py-2 font-mono text-[11px] leading-4 text-muted">
+      <pre className="min-h-0 flex-1 overflow-auto px-3 py-2 font-mono text-[11px] leading-4 wrap-break-word whitespace-pre-wrap text-muted select-text">
         {needsSetup
           ? '尚未安装 Tectonic 引擎或尚未配置引擎/宏包目录。请前往 设置 → LaTeX 完成配置后重新编译。'
           : !compileLog
@@ -363,7 +363,7 @@ export function LatexOutputPanel() {
                               variant="ghost"
                               onClick={() => context.onNavigate(entry)}
                               title={`跳转到 ${entry.fileName}:${entry.lineNumber}`}
-                              className="block h-auto w-full justify-start gap-0 whitespace-pre-wrap wrap-break-word rounded-none p-0 text-left text-inherit [font-size:inherit] underline decoration-dotted underline-offset-2 hover:bg-transparent hover:text-inherit hover:decoration-solid"
+                              className="block h-auto w-full justify-start gap-0 rounded-none p-0 text-left [font-size:inherit] wrap-break-word whitespace-pre-wrap text-inherit underline decoration-dotted underline-offset-2 hover:bg-transparent hover:text-inherit hover:decoration-solid"
                             >
                               {entry.text || '\u00A0'}
                             </Button>

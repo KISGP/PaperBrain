@@ -1,8 +1,11 @@
-// translatorServer 域命令：网页入库元数据抓取。
-import type { Cmd } from '../../../app/backend'
+/**
+ * @description translatorServer 域命令：网页入库元数据抓取。
+ */
+
+import type { Cmd } from '@main/app/backend'
+import { mapZoteroItem } from '@main/domains/zotero/translatorServer/map'
+import { fetchOpenReviewMetadata, parseOpenReviewUrl } from '@main/domains/zotero/translatorServer/openreview'
 import { normalizeDoi } from '@shared/arxiv/domain'
-import { mapZoteroItem } from './map'
-import { fetchOpenReviewMetadata, parseOpenReviewUrl } from './openreview'
 
 /**
  * @description 抓取整程超时：本地解析 + 页面出站抓取的总预算。

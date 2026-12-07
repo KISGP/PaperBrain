@@ -1,6 +1,19 @@
+/**
+ * @description 订阅视图：顶部源标签（全部 + 各源未读数）+ 条目列表（全宽单列、虚拟滚动，无侧边详情栏）。
+ * 摘要默认 2 行截断，展开/收起用图标放在操作行最左（入库左侧），展开即标为已读；作者前 3 位 + 等并单行羽化，日期右侧固定。
+ * 操作按钮（展开/收起、入库、查看原文、翻译）固定在摘要下方一行、纯图标常显。入库复用主进程 addPaper 判重；
+ * 翻译覆盖摘要显示，再点一次切回原文。
+ */
+
 import type { FeedItem } from '@shared/types'
 import type { ComponentType, CSSProperties } from 'react'
 import type { ListImperativeAPI } from 'react-window'
+import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { useRssImportStore } from '@renderer/features/rss/store'
+import { cn } from '@renderer/lib/cn'
+import { startPdfDownload } from '@renderer/store/pdfDownload'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -16,19 +29,9 @@ import {
   Plus,
   RefreshCw,
 } from 'lucide-react'
-// 订阅视图：顶部源标签（全部 + 各源未读数）+ 条目列表（全宽单列、虚拟滚动，无侧边详情栏）。
-// 摘要默认 2 行截断，展开/收起用图标放在操作行最左（入库左侧），展开即标为已读；作者前 3 位 + 等并单行羽化，日期右侧固定。
-// 操作按钮（展开/收起、入库、查看原文、翻译）固定在摘要下方一行、纯图标常显。入库复用主进程 addPaper 判重；
-// 翻译覆盖摘要显示，再点一次切回原文。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { List, useDynamicRowHeight } from 'react-window'
-import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
-import { startPdfDownload } from '@/store/pdfDownload'
-import { useRssImportStore } from '../store'
 
 /**
  * @description react-window v2 的 List 泛型较重，按运行时用法透传（与本项目其余列表一致）。
@@ -108,7 +111,7 @@ function AbsBlock({
             ? `${maxH}px`
             : undefined,
         }}
-        className="overflow-hidden whitespace-pre-wrap text-base leading-[1.6] text-muted transition-[max-height] duration-300 ease-out"
+        className="overflow-hidden text-base leading-[1.6] whitespace-pre-wrap text-muted transition-[max-height] duration-300 ease-out"
       >
         {text}
       </div>
@@ -170,22 +173,22 @@ function RssRow({
   const importing = importingIds.has(it.id)
   return (
     <div style={style} className="group border-b border-hairline ">
-      <div className="flex items-start gap-2.5 px-[2.5rem] py-3">
+      <div className="flex items-start gap-2.5 px-10 py-3">
         <span
           className={cn(
-            'mt-[0.4375rem] h-1.5 w-1.5 flex-none rounded-full',
+            'mt-1.75 size-1.5 flex-none rounded-full',
             it.unread ? 'bg-accent' : 'bg-transparent',
           )}
         />
         <div className="min-w-0 flex-1 select-text">
           {/* 标题 + 已入库徽标 */}
           <div className="flex items-start gap-2">
-            <span className="min-w-0 flex-1 text-lg font-semibold leading-[1.45] text-text">
+            <span className="min-w-0 flex-1 text-lg leading-[1.45] font-semibold text-text">
               {it.title}
             </span>
             {it.status === 'imported'
               ? (
-                  <span className="mt-px inline-flex h-[1.125rem] flex-none items-center rounded bg-blue-soft px-1.5 text-xs font-medium leading-none text-accent">
+                  <span className="mt-px inline-flex h-4.5 flex-none items-center rounded bg-blue-soft px-1.5 text-xs leading-none font-medium text-accent">
                     已入库
                   </span>
                 )
@@ -598,10 +601,9 @@ export default function RssView() {
 
   return (
     <div className="absolute inset-0 flex flex-col overflow-hidden bg-panel">
-      {/* 顶栏：源标签 + 操作 */}
       <div
         className={cn(
-          'relative z-[40] flex flex-none items-center gap-2 border-b border-hairline pl-[2.5rem] py-2 pr-titlebar-reserve',
+          'relative z-40 flex flex-none items-center gap-2 border-b border-hairline py-2 pr-titlebar-reserve pl-10',
         )}
         data-drag-region
       >
@@ -627,9 +629,9 @@ export default function RssView() {
                     : 'text-muted hover:bg-hover hover:text-text',
                 )}
               >
-                <span className="max-w-[12rem] truncate">{t.title}</span>
+                <span className="max-w-48 truncate">{t.title}</span>
                 {t.error
-                  ? <span className="h-1.5 w-1.5 flex-none rounded-full bg-danger" />
+                  ? <span className="size-1.5 flex-none rounded-full bg-danger" />
                   : null}
                 {t.unread > 0
                   ? (

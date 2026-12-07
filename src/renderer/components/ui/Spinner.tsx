@@ -1,7 +1,5 @@
-// shadcn/ui Spinner（radix 变体，手动复制改造）：加载指示。
-// 改造点：IconPlaceholder → lucide Loader 直引。
+import { cn } from '@renderer/lib/cn'
 import { Loader } from 'lucide-react'
-import { cn } from '@/lib/cn'
 
 function Spinner({ className, ...props }: React.ComponentProps<'svg'>) {
   return (

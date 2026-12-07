@@ -1,9 +1,12 @@
-// 服务侧元素格式展开为真实 Excalidraw 元素：剥离服务簿记字段、补 Excalidraw 默认值、
-// 为形状/箭头的 label/text 生成绑定文本元素、把箭头 start/end 引用合成为原生绑定、
-// 补分数索引 key。落盘 .excalidraw 文件即此输出（excalidraw.com 等第三方可直接打开）。
-// 核心算法抽取自 yctimlin/mcp_excalidraw（MIT License）。
-import type { ServerElement } from '../types'
-import { normalizeFontFamily } from '../types'
+/**
+ * @description 服务侧元素格式展开为真实 Excalidraw 元素：剥离服务簿记字段、补 Excalidraw 默认值、
+ * 为形状/箭头的 label/text 生成绑定文本元素、把箭头 start/end 引用合成为原生绑定、
+ * 补分数索引 key。落盘 .excalidraw 文件即此输出（excalidraw.com 等第三方可直接打开）。
+ * 核心算法抽取自 yctimlin/mcp_excalidraw（MIT License）。
+ */
+
+import type { ServerElement } from '@main/domains/canvas/types'
+import { normalizeFontFamily } from '@main/domains/canvas/types'
 
 export interface ExpandOptions {
   /** 由元素 id/updatedAt 派生 seed/versionNonce/updated（而非随机值），同一场景重复展开字节稳定，避免手绘笔迹每次保存抖动 */

@@ -1,5 +1,5 @@
-import type { Cmd } from '../../../app/backend'
-import { closeTencentDocsEditors, openTencentDocsEditor } from './editor'
+import type { Cmd } from '@main/app/backend'
+import { closeTencentDocsEditors, openTencentDocsEditor } from '@main/domains/cloudDocs/tencentDocs/editor'
 import {
   appendDocument,
   connectionStatus,
@@ -11,7 +11,7 @@ import {
   listDocuments,
   openDocument,
   startAuthorization,
-} from './service'
+} from '@main/domains/cloudDocs/tencentDocs/service'
 
 /**
  * @description 校验腾讯文档跨进程标识。

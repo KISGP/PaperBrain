@@ -1,5 +1,8 @@
-// 配色方案唯一事实源：预设与自定义方案都由 @radix-ui/colors 的 12 级色阶映射成应用令牌；
-// 语义色在 CSS 表内全局固定。
+/**
+ * @description 配色方案唯一事实源：预设与自定义方案都由 @radix-ui/colors 的 12 级色阶映射成应用令牌；
+ * 语义色在 CSS 表内全局固定。
+ */
+
 import {
   amber,
   amberDark,
@@ -83,7 +86,7 @@ export type ThemeSchemeId = (typeof THEME_SCHEME_IDS)[number]
 /**
  * @description 缺省配色方案。
  */
-export const DEFAULT_THEME_SCHEME: ThemeSchemeId = 'gray-blue'
+export const DEFAULT_THEME_SCHEME: ThemeSchemeId = 'slate-indigo'
 
 /**
  * @description 已解析的明暗模式。
@@ -344,7 +347,7 @@ const DARK_TEXT_ACCENTS: ReadonlySet<RadixAccentId> = new Set([
 ])
 
 /**
- * @description 预设方案清单：四套 Radix 配对，缺省为 Gray · Blue。
+ * @description 预设方案清单：四套 Radix 配对，缺省为 Slate · Indigo。
  */
 export const THEME_SCHEMES: readonly ThemeScheme[] = [
   {

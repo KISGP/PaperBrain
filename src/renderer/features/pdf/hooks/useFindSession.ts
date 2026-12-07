@@ -1,11 +1,14 @@
-import type { PdfDocClient } from '../pdfWorker/pdfClient'
-import type { FindMatch } from '../pdfWorker/pdfDocApi'
-import type { Rect } from '@/lib/pageGeometry'
-// 查找会话（阅读窗 PDF Ctrl+F）：输入防抖 → worker 分块渐进搜索（当前页向后锚定，浏览器同款）
-// → 活跃命中滚动定位；已渲染页用文本层 DOM 精确化命中框，占位页沿用 worker 近似框。
+/**
+ * @description 查找会话（阅读窗 PDF Ctrl+F）：输入防抖 → worker 分块渐进搜索（当前页向后锚定，浏览器同款）
+ * → 活跃命中滚动定位；已渲染页用文本层 DOM 精确化命中框，占位页沿用 worker 近似框。
+ */
+
+import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import type { FindMatch } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
+import type { Rect } from '@renderer/lib/pageGeometry'
+import { findQuadsInDom } from '@renderer/features/pdf/lib/pdfDomLocate'
+import { logger } from '@renderer/lib/logger'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { logger } from '@/lib/logger'
-import { findQuadsInDom } from '../lib/pdfDomLocate'
 
 /** 输入防抖：停顿后才发起/重置搜索 */
 const DEBOUNCE_MS = 200

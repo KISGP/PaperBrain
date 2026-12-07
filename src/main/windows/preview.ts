@@ -1,9 +1,8 @@
 import type { BrowserWindow } from 'electron'
-// 预览子视图：主窗内悬浮 WebContentsView，承载 http(s) 链接的原地预览。
+import { attachPreviewContextMenu } from '@main/app/contextMenu'
+import { getMainWindow } from '@main/windows/mainWindow'
 import { app, shell, WebContentsView } from 'electron'
 import log from 'electron-log/main'
-import { attachPreviewContextMenu } from '../app/contextMenu'
-import { getMainWindow } from './mainWindow'
 
 let previewView: WebContentsView | null = null
 let previewLoadRequest = 0

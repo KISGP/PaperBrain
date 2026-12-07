@@ -1,6 +1,9 @@
-// 布尔串型检索源的条件组装公共件：arXiv / PubMed / Scopus 共享同一控制流
-// （主框词与条件行按行间算符连接、条件组加括号、空词行与不支持字段跳过），
-// 差异仅在字段词项串形与算符字面量，由参数注入。
+/**
+ * @description 布尔串型检索源的条件组装公共件：arXiv / PubMed / Scopus 共享同一控制流
+ * （主框词与条件行按行间算符连接、条件组加括号、空词行与不支持字段跳过），
+ * 差异仅在字段词项串形与算符字面量，由参数注入。
+ */
+
 import type { SearchField, SearchFilters } from '@shared/search/filters'
 import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
 import { sourceSupportsField } from '@shared/search/net/capabilities'

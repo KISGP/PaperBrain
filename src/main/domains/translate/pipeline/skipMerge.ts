@@ -1,5 +1,8 @@
+/**
+ * @description 检测后编排规则：跳过规则（水印/作者信息）与碎块并段。纯函数，编排层在翻译前调用。
+ */
+
 import type { TranslateBlockData } from '@shared/types'
-// 检测后编排规则：跳过规则（水印/作者信息）与碎块并段。纯函数，编排层在翻译前调用。
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
 
 const WATERMARK_RE = /open access version|computer vision foundation/i

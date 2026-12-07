@@ -15,6 +15,12 @@
   <a href="https://github.com/KISGP/PaperBrain/releases"><img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows x64"></a>
 </p>
 
+## Screenshots
+
+<p align="center"><strong>Library</strong><br><img src="docs/assets/readme/screenshot-library.png" width="960" alt="PaperBrain library view"></p>
+
+<p align="center"><strong>PDF reader</strong><br><img src="docs/assets/readme/screenshot-reader.png" width="960" alt="PaperBrain PDF reader"></p>
+
 ## Features
 
 - **Search & ingest** — Aggregate search across arXiv, OpenAlex, PubMed, Scopus (requires an Elsevier key), and Crossref; DOI/web metadata lookup, local PDF import, and Zotero library migration.
@@ -30,7 +36,7 @@
 
 ## Download & Install
 
-Grab the latest Windows x64 installer from [**Releases**](https://github.com/KISGP/PaperBrain/releases); updates ship in-app after install.
+Grab the latest Windows x64 installer from [**Releases**](https://github.com/KISGP/PaperBrain/releases).
 
 The first launch creates or opens your library; data lives by default in `%APPDATA%/PaperBrain/storage` (SQLite, attachments, fonts, and caches) and can be relocated from the settings page.
 

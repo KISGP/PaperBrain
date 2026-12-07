@@ -1,20 +1,22 @@
+/**
+ * @description papers 域命令：条目 CRUD、引用获取、Markdown 导出、标注、标签/分组字典。
+ * 跨域编排（入库补提取任务、删除论文的多域清理、Markdown 导出）在 app/workflows。
+ */
+
+import type { Cmd } from '@main/app/backend'
+import type { Json } from '@main/infra/db/client'
 import type { BulkPaperSpec } from '@shared/types'
-// papers 域命令：条目 CRUD、引用获取、Markdown 导出、标注、标签/分组字典。
-// 跨域编排（入库补提取任务、删除论文的多域清理、Markdown 导出）在 app/workflows。
-import type { Cmd } from '../../app/backend'
-import type { Json } from '../../infra/db/client'
-import { addPaper } from '../../app/workflows/addPaper'
-import { deletePaper } from '../../app/workflows/deletePaper'
-import { exportMarkdown } from '../../app/workflows/exportMarkdown'
-import { getAttachment, getAttachmentByItem } from '../attachments'
-import { isSyncRunning } from '../sync'
-import { locatePaper, normalizePaperLocate, normalizePaperQuery, queryPaperPage, resolveBulkIds } from './query'
-import * as annotationsRepo from './repos/annotations'
-import * as groupsRepo from './repos/groups'
-import * as papersRepo from './repos/papers'
-import * as venuesRepo from './repos/venues'
-import { paperFileAnnotations } from './service'
-import * as papers from './service'
+import { addPaper } from '@main/app/workflows/addPaper'
+import { deletePaper } from '@main/app/workflows/deletePaper'
+import { exportMarkdown } from '@main/app/workflows/exportMarkdown'
+import { getAttachment, getAttachmentByItem } from '@main/domains/attachments'
+import { locatePaper, normalizePaperLocate, normalizePaperQuery, queryPaperPage, resolveBulkIds } from '@main/domains/papers/query'
+import { deleteAnnotation, getAnnotation, insertAnnotation, listAnnotationCardLayouts, parseAnnotationCardOrder, saveAnnotationCardLayout, updateAnnotation } from '@main/domains/papers/repos/annotations'
+import { addToGroup, allGroups, deleteGroup, insertGroup, removeFromGroup, renameGroup, reorderGroups } from '@main/domains/papers/repos/groups'
+import { addTag, allTags, attachTagToItems, deleteTags, getPaper, graphPapers, membershipCounts, renameTag, reorderTags, setTagColor } from '@main/domains/papers/repos/papers'
+import { allVenues, deleteVenue, ensureVenue, renameVenue } from '@main/domains/papers/repos/venues'
+import { fetchBibtex, paperFileAnnotations, updatePaper } from '@main/domains/papers/service'
+import { isSyncRunning } from '@main/domains/sync'
 
 /**
  * @description 将分组名唯一索引冲突（SQLITE_CONSTRAINT_UNIQUE / groups.name）转成中文提示，其它错误原样抛出。
@@ -35,13 +37,13 @@ function rethrowGroupNameConflict(e: unknown, name: string): never {
 export const commands: Record<string, Cmd> = {
   /* 条目与图谱 */
   dict_load: d => ({
-    tags: papersRepo.allTags(d.core.handle),
-    groups: groupsRepo.allGroups(d.core.handle),
-    venues: venuesRepo.allVenues(d.core.handle),
-    ...papersRepo.membershipCounts(d.core.handle),
+    tags: allTags(d.core.handle),
+    groups: allGroups(d.core.handle),
+    venues: allVenues(d.core.handle),
+    ...membershipCounts(d.core.handle),
   }),
   graph_load: d => ({
-    papers: papersRepo.graphPapers(d.core.handle),
+    papers: graphPapers(d.core.handle),
   }),
   papers_query: (d, a) => queryPaperPage(d.core.handle, normalizePaperQuery(a)),
   papers_locate: (d, a) => locatePaper(d.core.handle, normalizePaperLocate(a)),
@@ -58,18 +60,18 @@ export const commands: Record<string, Cmd> = {
   bulk_add_group: (d, a) => {
     const ids = resolveBulkIds(d.core.handle, (a.spec ?? {}))
     if (ids.length)
-      groupsRepo.addToGroup(d.core.handle, String(a.groupId), ids)
+      addToGroup(d.core.handle, String(a.groupId), ids)
     return { added: ids.length }
   },
   bulk_add_tag: (d, a) => {
     const ids = resolveBulkIds(d.core.handle, (a.spec ?? {}))
     return {
-      added: papersRepo.attachTagToItems(d.core.handle, String(a.tagId), ids),
+      added: attachTagToItems(d.core.handle, String(a.tagId), ids),
     }
   },
   add_venue: (d, a) => {
     const name = String(a.name ?? '').trim()
-    const id = venuesRepo.ensureVenue(d.core.handle, name)
+    const id = ensureVenue(d.core.handle, name)
     if (!id)
       throw new Error('出处名不能为空')
     // 字典变更随 server-changed 广播（与标签写命令同语义）
@@ -77,7 +79,7 @@ export const commands: Record<string, Cmd> = {
     return { id, name }
   },
   rename_venue: (d, a) => {
-    const r = venuesRepo.renameVenue(d.core.handle, String(a.id), String(a.name ?? ''))
+    const r = renameVenue(d.core.handle, String(a.id), String(a.name ?? ''))
     // 出处名影响引用论文的展示与全文索引内容：置脏受影响论文；字典变更随 server-changed 广播
     if (r.referrerIds.length)
       d.markLibraryDirty(r.referrerIds)
@@ -85,20 +87,20 @@ export const commands: Record<string, Cmd> = {
     return { merged: r.merged, moved: r.referrerIds.length }
   },
   delete_venue: (d, a) => {
-    const ok = venuesRepo.deleteVenue(d.core.handle, String(a.id))
+    const ok = deleteVenue(d.core.handle, String(a.id))
     // 字典变更随 server-changed 广播（与标签写命令同语义）
     d.emit('server-changed', null)
     return { ok }
   },
   /* 单篇完整行（摘要+附件）：详情面板按需取，整包载荷不含这两个重字段 */
   paper_get: (d, a) => {
-    const r = papersRepo.getPaper(d.core.handle, String(a.id))
+    const r = getPaper(d.core.handle, String(a.id))
     if (!r)
       throw new Error('论文不存在')
     return r
   },
   update_paper: (d, a) => {
-    const r = papers.updatePaper(d.core, String(a.id), (a.patch ?? {}) as Json)
+    const r = updatePaper(d.core, String(a.id), (a.patch ?? {}) as Json)
     // tags 挂载写路径触发零引用清理、venue 写路径可能 upsert 字典行/改频次，字典随事件刷新
     if (a.patch && typeof a.patch === 'object' && ('tags' in a.patch || 'venue' in a.patch))
       d.emit('server-changed', null)
@@ -114,7 +116,7 @@ export const commands: Record<string, Cmd> = {
     throw new Error('图谱重算功能延后提供（内核重写中），列表视图不受影响')
   },
   add_paper: (d, a) => addPaper(d, (a.payload ?? {}) as Json),
-  fetch_paper_bibtex: (d, a) => papers.fetchBibtex(d.core, String(a.id), d.translatorServer),
+  fetch_paper_bibtex: (d, a) => fetchBibtex(d.core, String(a.id), d.translatorServer),
 
   /* Markdown 导出 */
   export_pdf_markdown: (d, a) =>
@@ -136,7 +138,7 @@ export const commands: Record<string, Cmd> = {
         : null
     if (!att)
       throw new Error('附件不存在，标注无法锚定文件')
-    const r = annotationsRepo.insertAnnotation(d.core.handle, {
+    const r = insertAnnotation(d.core.handle, {
       ...payload,
       attachmentId: att.id,
     })
@@ -144,7 +146,7 @@ export const commands: Record<string, Cmd> = {
     return r
   },
   update_annotation: (d, a) => {
-    const r = annotationsRepo.updateAnnotation(
+    const r = updateAnnotation(
       d.core.handle,
       String(a.id),
       (a.patch ?? {}) as Json,
@@ -158,8 +160,8 @@ export const commands: Record<string, Cmd> = {
     return r
   },
   delete_annotation: (d, a) => {
-    const ann = annotationsRepo.getAnnotation(d.core.handle, String(a.id))
-    const r = annotationsRepo.deleteAnnotation(d.core.handle, String(a.id))
+    const ann = getAnnotation(d.core.handle, String(a.id))
+    const r = deleteAnnotation(d.core.handle, String(a.id))
     if (r && ann) {
       const att = getAttachment(d.core.handle, String(ann.attachmentId ?? ''))
       if (att)
@@ -170,7 +172,7 @@ export const commands: Record<string, Cmd> = {
   list_annotation_card_layouts: (d, a) => {
     const att = getAttachmentByItem(d.core.handle, String(a.paperId ?? ''), String(a.fileName ?? ''))
     return att?.ext === 'pdf'
-      ? annotationsRepo.listAnnotationCardLayouts(d.core.handle, att.id)
+      ? listAnnotationCardLayouts(d.core.handle, att.id)
       : {}
   },
   save_annotation_card_layout: (d, a) => {
@@ -184,15 +186,15 @@ export const commands: Record<string, Cmd> = {
     const att = getAttachmentByItem(d.core.handle, paperId, fileName)
     if (att?.ext !== 'pdf')
       throw new Error('PDF 附件不存在')
-    const expected = annotationsRepo.parseAnnotationCardOrder(a.expected)
-    const order = annotationsRepo.parseAnnotationCardOrder(a.order)
-    annotationsRepo.saveAnnotationCardLayout(d.core.handle, att.id, page, expected, order)
+    const expected = parseAnnotationCardOrder(a.expected)
+    const order = parseAnnotationCardOrder(a.order)
+    saveAnnotationCardLayout(d.core.handle, att.id, page, expected, order)
     d.emit('annotation-card-layout-changed', { paperId, fileName })
   },
 
   /* 标签字典 */
   add_tag: (d, a) => {
-    const tag = papersRepo.addTag(
+    const tag = addTag(
       d.core.handle,
       String(a.name ?? '').trim(),
       a.parentId == null
@@ -203,7 +205,7 @@ export const commands: Record<string, Cmd> = {
     return tag
   },
   reorder_tags: (d, a) => {
-    papersRepo.reorderTags(
+    reorderTags(
       d.core.handle,
       a.parentId == null
         ? null
@@ -213,7 +215,7 @@ export const commands: Record<string, Cmd> = {
     return { ok: true }
   },
   rename_tag: (d, a) => {
-    const r = papersRepo.renameTag(d.core.handle, String(a.id), String(a.name ?? ''))
+    const r = renameTag(d.core.handle, String(a.id), String(a.name ?? ''))
     // 标签名影响挂载论文的展示与全文索引内容：置脏受影响论文；字典变更随 server-changed 广播
     if (r.itemIds.length)
       d.markLibraryDirty(r.itemIds)
@@ -221,7 +223,7 @@ export const commands: Record<string, Cmd> = {
     return { merged: r.merged, moved: r.itemIds.length }
   },
   delete_tags: (d, a) => {
-    const r = papersRepo.deleteTags(d.core.handle, (a.ids ?? []) as string[])
+    const r = deleteTags(d.core.handle, (a.ids ?? []) as string[])
     // 摘除式删除改变论文标签：置脏受影响论文；字典变更广播
     if (r.itemIds.length)
       d.markLibraryDirty(r.itemIds)
@@ -230,7 +232,7 @@ export const commands: Record<string, Cmd> = {
   },
   set_tag_color: (d, a) => {
     // 颜色只影响展示：不改论文内容，不置脏检索；字典变更随 server-changed 广播
-    papersRepo.setTagColor(d.core.handle, String(a.id), String(a.color ?? ''))
+    setTagColor(d.core.handle, String(a.id), String(a.color ?? ''))
     d.emit('server-changed', null)
     return { ok: true }
   },
@@ -241,7 +243,7 @@ export const commands: Record<string, Cmd> = {
     if (!name)
       throw new Error('分组名不能为空')
     try {
-      return groupsRepo.insertGroup(d.core.handle, name)
+      return insertGroup(d.core.handle, name)
     }
     catch (e) {
       rethrowGroupNameConflict(e, name)
@@ -252,7 +254,7 @@ export const commands: Record<string, Cmd> = {
     if (!name)
       throw new Error('分组名不能为空')
     try {
-      const r = groupsRepo.renameGroup(d.core.handle, String(a.id), name)
+      const r = renameGroup(d.core.handle, String(a.id), name)
       if (!r)
         throw new Error('分组不存在')
       return r
@@ -261,17 +263,17 @@ export const commands: Record<string, Cmd> = {
       rethrowGroupNameConflict(e, name)
     }
   },
-  delete_group: (d, a) => groupsRepo.deleteGroup(d.core.handle, String(a.id)),
+  delete_group: (d, a) => deleteGroup(d.core.handle, String(a.id)),
   add_to_group: (d, a) => {
-    groupsRepo.addToGroup(d.core.handle, String(a.groupId), (a.itemIds ?? []) as string[])
+    addToGroup(d.core.handle, String(a.groupId), (a.itemIds ?? []) as string[])
     return { ok: true }
   },
   remove_from_group: (d, a) => {
-    groupsRepo.removeFromGroup(d.core.handle, String(a.groupId), String(a.itemId))
+    removeFromGroup(d.core.handle, String(a.groupId), String(a.itemId))
     return { ok: true }
   },
   reorder_groups: (d, a) => {
-    groupsRepo.reorderGroups(d.core.handle, (a.ids ?? []) as string[])
+    reorderGroups(d.core.handle, (a.ids ?? []) as string[])
     return { ok: true }
   },
 }

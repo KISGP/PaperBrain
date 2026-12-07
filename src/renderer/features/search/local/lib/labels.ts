@@ -1,8 +1,8 @@
-// 本地检索命中来源的展示名（main 侧 source_kind → 中文标签）。
-
 /**
- * @description 命中来源类型 → 展示名；表外类型由调用方兜底。
+ * @description 本地检索命中来源的展示名（main 侧 source_kind → 中文标签）。
+ * 命中来源类型 → 展示名；表外类型由调用方兜底。
  */
+
 export const LOCAL_SOURCE_LABELS: Record<string, string> = {
   title: '题名',
   authors: '作者',

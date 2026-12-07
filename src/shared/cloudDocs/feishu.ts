@@ -1,6 +1,7 @@
 /**
  * @description 飞书自建应用需登记的本机授权回调。
  */
+
 export const FEISHU_REDIRECT_URI = 'http://127.0.0.1:45001/feishu/oauth/callback'
 
 /**

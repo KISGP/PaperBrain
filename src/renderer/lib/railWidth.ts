@@ -1,4 +1,4 @@
-import { usedRootFontSize } from '@/lib/rootFontSize'
+import { usedRootFontSize } from '@renderer/lib/rootFontSize'
 
 /**
  * @description Rail 展开宽度的最小值（rem），拖拽时不得窄于该值。

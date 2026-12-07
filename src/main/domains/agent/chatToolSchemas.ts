@@ -1,5 +1,8 @@
-// 全局聊天 MCP 工具的 schema 清单：mcpServer 子进程的 tools/list 与主进程桥共用；实现面在
-// chatTools.ts。description 面向模型只写使用面与行为指令。
+/**
+ * @description 全局聊天 MCP 工具的 schema 清单：mcpServer 子进程的 tools/list 与主进程桥共用；实现面在
+ * chatTools.ts。description 面向模型只写使用面与行为指令。
+ */
+
 import { SEARCH_SOURCE_IDS } from '@shared/search/net/sources'
 
 /**

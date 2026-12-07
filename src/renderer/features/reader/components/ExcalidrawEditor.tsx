@@ -1,6 +1,9 @@
+/**
+ * @description Excalidraw 画布编辑器（懒加载 chunk）：官方组件包装——中文界面、主题跟随、scene 序列化回调。
+ * 重依赖（含字体/多语言）只在本文件 import，配合 ReaderExcalidraw 的 lazy() 实现按标签加载。
+ */
+
 import type { ExcalidrawInitialDataState } from '@excalidraw/excalidraw/types'
-// Excalidraw 画布编辑器（懒加载 chunk）：官方组件包装——中文界面、主题跟随、scene 序列化回调。
-// 重依赖（含字体/多语言）只在本文件 import，配合 ReaderExcalidraw 的 lazy() 实现按标签加载。
 import { Excalidraw } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 

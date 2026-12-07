@@ -1,3 +1,11 @@
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import Segmented from '@renderer/components/ui/Segmented'
+import { useLatexEngineDownload } from '@renderer/features/latex/store/engineDownload'
+import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
+import { logger } from '@renderer/lib/logger'
+import { saveSetting } from '@renderer/lib/settings'
 import {
   LATEX_PREVIEW_RETENTION_DAYS,
   LATEX_PREVIEW_RETENTION_DEFAULT,
@@ -6,14 +14,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, FolderOpen, LoaderCircle, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import SectionCard from '@/components/ui/SectionCard'
-import Segmented from '@/components/ui/Segmented'
-import { useLatexEngineDownload } from '@/features/latex/store/engineDownload'
-import { logger } from '@/lib/logger'
-import { saveSetting } from '@/lib/settings'
-import { GroupCaption, SettingRow } from '../ui'
 
 /**
  * @description Tectonic 引擎、宏包缓存和临时预览设置。

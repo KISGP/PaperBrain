@@ -1,30 +1,33 @@
+/**
+ * @description 论文卡片列表：无边框三行条目（标题 / 作者 / 日期·来源），多选由工具栏「多选」按钮进入，
+ * 下载状态显示在行右端。表格与卡片共用同一份排序/筛选结果，本组件只负责卡片态渲染与视图内交互；
+ * 行按需挂载（react-window 动态行高 + 覆盖式滚动容器），长列表不再为每篇论文常驻卡片与菜单根。
+ */
+
+import type { DownloadTask } from '@renderer/store/downloads'
 import type { Paper } from '@shared/types'
 import type { ComponentType, CSSProperties } from 'react'
-// 论文卡片列表：无边框三行条目（标题 / 作者 / 日期·来源），多选由工具栏「多选」按钮进入，
-// 下载状态显示在行右端。表格与卡片共用同一份排序/筛选结果，本组件只负责卡片态渲染与视图内交互；
-// 行按需挂载（react-window 动态行高 + 覆盖式滚动容器），长列表不再为每篇论文常驻卡片与菜单根。
 import type React from 'react'
-import type { DownloadTask } from '@/store/downloads'
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import { Button } from '@renderer/components/ui/Button'
+import Checkbox from '@renderer/components/ui/Checkbox'
+import MathText from '@renderer/components/ui/MathText'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
+import { PaperMenuItems } from '@renderer/features/papers/components/PaperListRow'
+import { cn } from '@renderer/lib/cn'
+import { dateTextOf } from '@renderer/lib/paper'
+import { usedRootFontSize } from '@renderer/lib/rootFontSize'
+import {
+  DOWNLOAD_KIND_NOUNS,
+  tasksByPaper,
+  useDownloads,
+} from '@renderer/store/downloads'
+import { MENU_PANEL_CLS } from '@renderer/styles/menu'
 import { authorsSummary, normalizeAuthors } from '@shared/lib/paperOrder'
 import { Pin, X } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { List, useDynamicRowHeight } from 'react-window'
-import { Button } from '@/components/ui/Button'
-import Checkbox from '@/components/ui/Checkbox'
-import MathText from '@/components/ui/MathText'
-import ScrollPane from '@/components/ui/ScrollPane'
-import { cn } from '@/lib/cn'
-import { dateTextOf } from '@/lib/paper'
-import { usedRootFontSize } from '@/lib/rootFontSize'
-import {
-  DOWNLOAD_KIND_NOUNS,
-  tasksByPaper,
-  useDownloads,
-} from '@/store/downloads'
-import { MENU_PANEL_CLS } from '@/styles/menu'
-import { PaperMenuItems } from './PaperListRow'
 
 /**
  * @description react-window v2 的 List 泛型较重，按运行时用法透传（与项目其余列表一致）。
@@ -110,7 +113,7 @@ function DownloadStatus({
         return (
           <div key={task.id} className="flex items-center gap-1">
             <div className="flex w-20 flex-col items-end gap-1">
-              <span className="text-xs tabular-nums text-accent">
+              <span className="text-xs text-accent tabular-nums">
                 {task.status === 'queued'
                   ? '等待复制'
                   : task.status === 'cancelling'
@@ -120,7 +123,7 @@ function DownloadStatus({
               {task.status === 'queued'
                 ? null
                 : (
-                    <span className="h-[0.1875rem] w-full overflow-hidden rounded-full bg-chipbg">
+                    <span className="h-0.75 w-full overflow-hidden rounded-full bg-chipbg">
                       <span
                         className="block h-full bg-accent/70"
                         style={{ width: `${pct}%` }}
@@ -223,7 +226,7 @@ function CardRow({
   if (!p) {
     return (
       <div style={style} aria-hidden className="px-2.5 py-2">
-        <div className="h-[4.5rem] animate-pulse rounded-lg bg-chipbg/60" />
+        <div className="h-18 animate-pulse rounded-lg bg-chipbg/60" />
       </div>
     )
   }
@@ -257,7 +260,7 @@ function CardRow({
           )
         : null}
       <div className="min-w-0 flex-1">
-        <div className="flex min-h-4.5 min-w-0 items-center gap-1.5 text-lg font-medium leading-snug text-text">
+        <div className="flex min-h-4.5 min-w-0 items-center gap-1.5 text-lg leading-snug font-medium text-text">
           <span className="min-w-0 flex-1 truncate">
             <MathText text={p.title} />
           </span>
@@ -414,7 +417,7 @@ export default function PaperCardList({
     <div className="absolute inset-0 flex flex-col">
       <ScrollPane className="min-h-0 flex-1" viewportRef={setViewport}>
         {/* 内缩在 List 根节点之外：绝对定位行以 List 根的 padding 边为基准，padding 必须落在祖先上 */}
-        <div className="px-2 py-2">
+        <div className="p-2">
           {viewport
             ? (
                 <ListAny

@@ -1,4 +1,7 @@
-// 订阅源自动刷新间隔偏好：localStorage 持久化，按 feedId 存小时数（0=关闭），无记录回落到默认 24 小时。
+/**
+ * @description 订阅源自动刷新间隔偏好：localStorage 持久化，按 feedId 存小时数（0=关闭），无记录回落到默认 24 小时。
+ */
+
 import { create } from 'zustand'
 
 const STORAGE_KEY = 'pb:rssRefreshInterval'

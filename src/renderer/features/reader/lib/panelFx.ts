@@ -1,8 +1,11 @@
+/**
+ * @description 面板通用动效与拖宽：侧栏 / agent 面板两处同构（gsap 挤压开合 + pointer-capture 拖宽）。
+ */
+
 import type { RefObject } from 'react'
+import { isUiMotionReduced } from '@renderer/lib/motion'
 import gsap from 'gsap'
-// 面板通用动效与拖宽：侧栏 / agent 面板两处同构（gsap 挤压开合 + pointer-capture 拖宽）。
 import { useEffect, useLayoutEffect } from 'react'
-import { isUiMotionReduced } from '@/lib/motion'
 
 /**
  * @description 面板挤压式开合（gsap 宽度+透明度，内容定宽不被压扁）：挂载即置零，开合随 open 过渡。

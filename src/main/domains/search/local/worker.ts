@@ -1,10 +1,13 @@
-import type { WorkerRequest, WorkerResponse } from './protocol'
-// 检索 worker 入口（UtilityProcess 宿主）：local.sqlite 读写 + server.sqlite 只读，
-// 承载本地文库全文索引的扫描、查询与拼写词表。主进程经 postMessage 请求-响应驱动，
-// spawn 参数为 <dataDir>。
+/**
+ * @description 检索 worker 入口（UtilityProcess 宿主）：local.sqlite 读写 + server.sqlite 只读，
+ * 承载本地文库全文索引的扫描、查询与拼写词表。主进程经 postMessage 请求-响应驱动，
+ * spawn 参数为 <dataDir>。
+ */
+
+import type { WorkerRequest, WorkerResponse } from '@main/domains/search/local/protocol'
 import { join } from 'node:path'
+import { LibrarySearch } from '@main/domains/search/local/library'
 import Database from 'better-sqlite3'
-import { LibrarySearch } from './library'
 
 // utility 进程的宿主消息端口（Electron 未在 NodeJS.Process 主类型上声明，显式收窄）
 const parentPort = (process as unknown as {

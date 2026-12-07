@@ -1,6 +1,5 @@
-// shadcn/ui Slider（radix 变体）：单值滑杆，轨道/已选段/拇指按项目令牌着色。
+import { cn } from '@renderer/lib/cn'
 import { Slider as SliderPrimitive } from 'radix-ui'
-import { cn } from '@/lib/cn'
 
 interface SliderProps {
   /** 当前值（受控） */
@@ -23,7 +22,7 @@ interface SliderProps {
 export default function Slider({ value, min, max, step = 1, onChange, label }: SliderProps) {
   return (
     <SliderPrimitive.Root
-      className="relative flex h-5 w-full touch-none select-none items-center"
+      className="relative flex h-5 w-full touch-none items-center select-none"
       value={[value]}
       min={min}
       max={max}
@@ -40,7 +39,7 @@ export default function Slider({ value, min, max, step = 1, onChange, label }: S
       <SliderPrimitive.Thumb
         className={cn(
           'block size-4 cursor-pointer rounded-full border border-chipborder bg-panel shadow-pb',
-          'outline-none transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-primary/40',
+          'transition-colors outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-primary/40',
         )}
       />
     </SliderPrimitive.Root>

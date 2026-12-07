@@ -1,7 +1,10 @@
-// 本地命中打开路由：附件命中按扩展名分流阅读窗与系统打开，论文命中跳列表选中。
+/**
+ * @description 本地命中打开路由：附件命中按扩展名分流阅读窗与系统打开，论文命中跳列表选中。
+ */
+
 import type { LibrarySearchItem, LibrarySearchMatch } from '@shared/search/local/types'
+import { useUiStore } from '@renderer/store/store'
 import toast from 'react-hot-toast'
-import { useUiStore } from '@/store/store'
 
 /** 可在阅读窗打开的附件扩展名（其余走系统关联应用）。 */
 const READER_EXTS = new Set([

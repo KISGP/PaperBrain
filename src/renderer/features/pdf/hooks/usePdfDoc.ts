@@ -1,9 +1,12 @@
-import type { PageInfo, PdfDocInit } from '../pdfWorker/pdfDocTypes'
-// PDF 文档加载：doc URL 参数解析 + PdfDocClient 生命周期 + 每页 scale=1 尺寸。
+/**
+ * @description PDF 文档加载：doc URL 参数解析 + PdfDocClient 生命周期 + 每页 scale=1 尺寸。
+ */
+
+import type { PageInfo, PdfDocInit } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { logger } from '@renderer/lib/logger'
 import { docInfoOf } from '@shared/docKey'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { logger } from '@/lib/logger'
-import { PdfDocClient } from '../pdfWorker/pdfClient'
 
 /**
  * @description 首屏已请求测量的页码；后台测量结束后使用 null。

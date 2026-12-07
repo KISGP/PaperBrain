@@ -1,15 +1,18 @@
+/**
+ * @description 设置页「关于」卡：当前版本、检查更新与静默安装。
+ * 状态以 updater-state 事件推送为准（主进程状态机），快照查询仅做挂载初值。
+ */
+
 import type { UpdaterSnapshot } from '@shared/updater'
 import type { ReactNode } from 'react'
-// 设置页「关于」卡：当前版本、检查更新与静默安装。
-// 状态以 updater-state 事件推送为准（主进程状态机），快照查询仅做挂载初值。
+import { Button } from '@renderer/components/ui/Button'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
+import { fmtBytes } from '@renderer/lib/format'
+import { listen } from '@renderer/lib/ipc'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Power, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import SectionCard from '@/components/ui/SectionCard'
-import { fmtBytes } from '@/lib/format'
-import { listen } from '@/lib/ipc'
-import { GroupCaption, SettingRow } from '../ui'
 
 const queryKey = ['updater-status']
 

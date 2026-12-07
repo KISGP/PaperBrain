@@ -1,7 +1,10 @@
+/**
+ * @description 搜索源注册表：id / 显示名 / 图标 / 徽标配色 / 凭据要求的单一事实源。
+ * 设置页源开关清单与搜索页源下拉、结果徽标、错误提示共同消费；
+ * main 域 findSource 以 shared 源 id 契约为键的 Record 注册表，id 契约编译期对齐。
+ */
+
 import type { SearchSourceId } from '@shared/search/net/sources'
-// 搜索源注册表：id / 显示名 / 图标 / 徽标配色 / 凭据要求的单一事实源。
-// 设置页源开关清单与搜索页源下拉、结果徽标、错误提示共同消费；
-// main 域 findSource 以 shared 源 id 契约为键的 Record 注册表，id 契约编译期对齐。
 import type { Settings } from '@shared/types'
 import { SEARCH_API_KEY_SETTINGS } from '@shared/search/net/keys'
 
@@ -56,7 +59,7 @@ const SOURCE_DEFS: { [K in SearchSourceId]: SearchSourceDef & { id: K } } = {
       key: SEARCH_API_KEY_SETTINGS.openalex,
       required: false,
       placeholder: 'OpenAlex API Key',
-      desc: '2026-02 起官方要求 API Key：不填仅能取首页结果且每日额度受限；在 openalex.org 免费注册后填入可恢复完整翻页。',
+      desc: '不填 API Key 仅能取首页结果且每日额度受限。',
       hintWhenMissing: '未配 Key：仅首页结果',
     },
   },
@@ -69,7 +72,7 @@ const SOURCE_DEFS: { [K in SearchSourceId]: SearchSourceDef & { id: K } } = {
       key: SEARCH_API_KEY_SETTINGS.pubmed,
       required: false,
       placeholder: 'NCBI API Key（可选）',
-      desc: '不填 Key 也可用（3 次/秒）。在 ncbi.nlm.nih.gov/account 免费申请 API Key 填入可提升至 10 次/秒。',
+      desc: '不填写 API Key 也可使用（每秒 3 次请求）。在 ncbi.nlm.nih.gov/account 免费申请并填写 API Key 后，上限可提高到每秒 10 次。',
     },
   },
   scopus: {
@@ -81,7 +84,7 @@ const SOURCE_DEFS: { [K in SearchSourceId]: SearchSourceDef & { id: K } } = {
       key: SEARCH_API_KEY_SETTINGS.elsevier,
       required: true,
       placeholder: 'Elsevier API Key',
-      desc: '在 dev.elsevier.com 免费申请 API Key 后填入即可启用：元数据 + 被引数 + 卷期页，摘要与全文属机构订阅。',
+      desc: '在 dev.elsevier.com 免费申请并填写 API Key 后即可启用。可获取元数据、被引数和卷期页；摘要与全文需机构订阅。',
     },
   },
   crossref: {

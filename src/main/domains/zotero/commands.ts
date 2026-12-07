@@ -1,12 +1,12 @@
+import type { Cmd } from '@main/app/backend'
 import type { ZoteroSelection } from '@shared/zotero'
-import type { Cmd } from '../../app/backend'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { importZoteroEntries } from '@main/app/workflows/zoteroImport'
+import { saveSettings } from '@main/domains/settings'
+import { scanZoteroDirectory } from '@main/domains/zotero/migration'
+import { commands as translatorCommands } from '@main/domains/zotero/translatorServer/commands'
 import { existsSync, lstatSync } from 'fs-extra'
-import { importZoteroEntries } from '../../app/workflows/zoteroImport'
-import * as settingsRepo from '../settings'
-import { scanZoteroDirectory } from './migration'
-import { commands as translatorCommands } from './translatorServer/commands'
 
 /**
  * @description Zotero 导入、Connector 与网页题录命令。
@@ -37,7 +37,7 @@ export const commands: Record<string, Cmd> = {
     ),
   connector_set_enabled: async (d, a) => {
     const enabled = a.enabled === true
-    settingsRepo.saveSettings(d.core, { zoteroConnectorEnabled: enabled })
+    saveSettings(d.core, { zoteroConnectorEnabled: enabled })
     const status = await d.connector.setEnabled(enabled)
     return { enabled, ...status }
   },

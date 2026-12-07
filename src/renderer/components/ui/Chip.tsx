@@ -1,6 +1,6 @@
 import type * as React from 'react'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
+import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
 
 const CHIP_SIZE
   = {

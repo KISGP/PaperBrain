@@ -1,6 +1,9 @@
-// RSS 内容过滤：从设置解析生效的正则清单（移除空白与非法正则）。
-import type { Core } from '../../infra/core'
-import { getSettings } from '../settings'
+/**
+ * @description RSS 内容过滤：从设置解析生效的正则清单（移除空白与非法正则）。
+ */
+
+import type { Core } from '@main/infra/core'
+import { getSettings } from '@main/domains/settings'
 
 /**
  * @description 疑似灾难性回溯的形态：量词组再叠量词（如 `(a+)+`、`(?:\w*)*`、`(ab+c){2,}`）；保守启发，宁可漏放不放炸弹。

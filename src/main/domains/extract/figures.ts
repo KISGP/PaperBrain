@@ -1,31 +1,34 @@
-import type { TranslateDetectResult } from '@shared/types'
-import type { Core, Emitter } from '../../infra/core'
-import type { ExtractTaskRow } from '../../infra/db/drizzle'
-import type { AttachmentFiles } from './attachmentFiles'
-import type { DetectPool } from './detectPool'
+/**
+ * @description 图表提取业务层：任务行化——入库/手动提取插 extract_tasks 行（auto=0、手动/摘要=50），
+ * 引擎认领执行；本层负责构造裁剪目录、提交结果与广播 figures-* 事件、
+ * 启动修复（存量附件补行，已有结果补 done 免重提取）。调度（队列/抢占/进程池）在本域 service.ts。
+ */
+
+import type { AttachmentFiles } from '@main/domains/extract/attachmentFiles'
+import type { DetectPool } from '@main/domains/extract/detectPool'
 import type {
   ExtractEvent,
   ExtractorService,
   ExtractResult,
   PageLayoutResult,
   RowRunner,
-} from './service'
+} from '@main/domains/extract/service'
+import type { Core, Emitter } from '@main/infra/core'
+import type { ExtractTaskRow } from '@main/infra/db/drizzle'
+import type { TranslateDetectResult } from '@shared/types'
 import { basename, join } from 'node:path'
+import { formulaAtTargetFromOutputs, reusesStoredFormulas } from '@main/domains/extract/formulas'
+import { formulaModelFiles, installedModel, layoutModelFile, requireModels } from '@main/domains/extract/modelAssets'
+import { activeFigures, activeFormulaAtForAttachment, activeFormulas, countActiveDoc, figureTasksByOutputFor, findActiveFigures, getTask, hasActiveDocTask, hasActiveForPaper, insertTask, parseTaskOutputs, parseTranslatePageRanges, setOutputs, setPriority, taskRowsByAttachment } from '@main/domains/extract/repos/extractTasks'
+import { clearFiguresFor, insertFigure, listFiguresForAttachment } from '@main/domains/extract/repos/figures'
+import { clearFormulasFor, clearFormulasWithoutRegion, getFormulaById, insertFormula, listStoredFormulaRegions } from '@main/domains/extract/repos/formulas'
+import { clearReferencesFor, insertReference } from '@main/domains/extract/repos/references'
+import { getSettings } from '@main/domains/settings'
+import { isUnsafePathPart } from '@main/infra/core'
+import { isStorageFrozen } from '@main/infra/freeze'
+import { attachmentPath, figureAssetRelPath, figureKindDirName, figureThumbName, resolveFolder } from '@main/infra/paths'
 import log from 'electron-log/main'
-// 图表提取业务层：任务行化——入库/手动提取插 extract_tasks 行（auto=0、手动/摘要=50），
-// 引擎认领执行；本层负责构造裁剪目录、提交结果与广播 figures-* 事件、
-// 启动修复（存量附件补行，已有结果补 done 免重提取）。调度（队列/抢占/进程池）在本域 service.ts。
 import { existsSync, lstatSync, readdirSync, renameSync, rmSync, statSync } from 'fs-extra'
-import { isUnsafePathPart } from '../../infra/core'
-import { isStorageFrozen } from '../../infra/freeze'
-import { attachmentPath, figureAssetRelPath, figureKindDirName, figureThumbName, resolveFolder } from '../../infra/paths'
-import * as settingsRepo from '../settings'
-import { formulaAtTargetFromOutputs, reusesStoredFormulas } from './formulas'
-import { formulaModelFiles, installedModel, layoutModelFile, requireModels } from './modelAssets'
-import * as tasksRepo from './repos/extractTasks'
-import * as figuresRepo from './repos/figures'
-import * as formulasRepo from './repos/formulas'
-import * as referencesRepo from './repos/references'
 
 const figLog = log.scope('figures')
 /**
@@ -64,7 +67,7 @@ function figureJob(core: Core, row: ExtractTaskRow): Record<string, unknown> {
     pdfPath: row.pdfPath,
     figureDir: figureTmpDir(itemDir, 'figure', row),
     tableDir: figureTmpDir(itemDir, 'table', row),
-    outputs: tasksRepo.parseTaskOutputs(row.outputs, row.kind),
+    outputs: parseTaskOutputs(row.outputs, row.kind),
   }
 }
 
@@ -77,7 +80,7 @@ function formulaJob(core: Core, row: ExtractTaskRow, directory: string): Record<
     : null
   const cachedFormulas
     = row.kind === 'formulas' && row.attachmentId && reusesStoredFormulas(row.outputs)
-      ? formulasRepo.listStoredFormulaRegions(core.handle, row.attachmentId)
+      ? listStoredFormulaRegions(core.handle, row.attachmentId)
       : undefined
   return {
     pdfPath: row.pdfPath,
@@ -118,7 +121,7 @@ function figureRetiredDir(finalDir: string, taskId: string, attempt: number): st
 function findUnavailableFigure(
   itemDir: string,
   attachmentId: string,
-  rows: ReturnType<typeof figuresRepo.listFiguresForAttachment>,
+  rows: ReturnType<typeof listFiguresForAttachment>,
 ) {
   return rows.find(({ kind, file }) => (kind !== 'figure' && kind !== 'table')
     || isUnsafePathPart(file)
@@ -129,10 +132,10 @@ function findUnavailableFigure(
  * @description 检查最近提交的图表记录、正式文件以及可能中断的目录替换。
  */
 function inspectFigureOutput(core: Core, paperId: string, attachmentId: string) {
-  const { completed, unfinishedFigures } = tasksRepo.figureTasksByOutputFor(core.localHandle, attachmentId)
+  const { completed, unfinishedFigures } = figureTasksByOutputFor(core.localHandle, attachmentId)
   const figureTask = completed.get('figures')
   const itemDir = resolveFolder(core, paperId)
-  const rows = figuresRepo.listFiguresForAttachment(core.handle, paperId, attachmentId)
+  const rows = listFiguresForAttachment(core.handle, paperId, attachmentId)
   const missing = findUnavailableFigure(itemDir, attachmentId, rows)
   let error: string | undefined
   if (missing) {
@@ -193,7 +196,7 @@ function commitFigureResults(core: Core, row: ExtractTaskRow, run: FigureRun): v
   const { paperId, attachmentId } = row
   if (!paperId || !attachmentId)
     throw new Error('图表任务缺少来源附件')
-  const outputs = tasksRepo.parseTaskOutputs(row.outputs, row.kind)
+  const outputs = parseTaskOutputs(row.outputs, row.kind)
   const itemDir = resolveFolder(core, paperId)
   const dirs = outputs.includes('figures')
     ? FIGURE_KINDS.map((kind) => {
@@ -226,14 +229,14 @@ function commitFigureResults(core: Core, row: ExtractTaskRow, run: FigureRun): v
   try {
     core.handle.raw.transaction(() => {
       if (dirs.length) {
-        figuresRepo.clearFiguresFor(core.handle, paperId, attachmentId)
+        clearFiguresFor(core.handle, paperId, attachmentId)
         for (const { page, kind, num, caption, file } of run.figures)
-          figuresRepo.insertFigure(core.handle, paperId, attachmentId, page, kind, num, caption, file)
+          insertFigure(core.handle, paperId, attachmentId, page, kind, num, caption, file)
       }
       if (outputs.includes('reference')) {
-        referencesRepo.clearReferencesFor(core.handle, attachmentId)
+        clearReferencesFor(core.handle, attachmentId)
         for (const { page, num, raw } of run.references)
-          referencesRepo.insertReference(core.handle, paperId, attachmentId, page, num, raw)
+          insertReference(core.handle, paperId, attachmentId, page, num, raw)
       }
       for (const dir of dirs) {
         if (lstatSync(dir.finalDir, { throwIfNoEntry: false })) {
@@ -313,7 +316,7 @@ export function createRunner(
         pdfPath: row.pdfPath,
         ...(row.kind === 'translateDetect'
           ? {
-              pageRanges: tasksRepo.parseTranslatePageRanges(row.outputs),
+              pageRanges: parseTranslatePageRanges(row.outputs),
             }
           : {}),
       }
@@ -335,10 +338,10 @@ export function createRunner(
         discardFigureDirs(resolveFolder(core, row.paperId ?? ''), row)
       if (row.kind === 'formulas' && row.paperId && row.attachmentId) {
         if (reusesStoredFormulas(row.outputs)) {
-          formulasRepo.clearFormulasWithoutRegion(core.handle, row.paperId, row.attachmentId)
+          clearFormulasWithoutRegion(core.handle, row.paperId, row.attachmentId)
         }
         else {
-          formulasRepo.clearFormulasFor(core.handle, row.paperId, row.attachmentId)
+          clearFormulasFor(core.handle, row.paperId, row.attachmentId)
         }
         markLibraryDirty([row.paperId])
       }
@@ -359,7 +362,7 @@ export function createRunner(
         const paperId = row.paperId ?? ''
         const pdfName = basename(row.pdfPath)
         if (ev.type === 'formula') {
-          formulasRepo.insertFormula(
+          insertFormula(
             core.handle,
             paperId,
             row.attachmentId ?? '',
@@ -379,7 +382,7 @@ export function createRunner(
           return
         const paperId = row.paperId ?? ''
         const attachmentId = row.attachmentId ?? ''
-        const id = formulasRepo.insertFormula(
+        const id = insertFormula(
           core.handle,
           paperId,
           attachmentId,
@@ -444,7 +447,7 @@ export function createRunner(
         }
         else {
           if (row.paperId && row.attachmentId && !reusesStoredFormulas(row.outputs)) {
-            formulasRepo.clearFormulasFor(core.handle, row.paperId, row.attachmentId)
+            clearFormulasFor(core.handle, row.paperId, row.attachmentId)
           }
           if (r.type === 'error') {
             figLog.error(`formula extraction FAILED ${paperId} :: ${pdfName} err=${r.message}`)
@@ -465,7 +468,7 @@ export function createRunner(
         const formulaId = formulaAtRows.get(row.id)
         formulaAtRows.delete(row.id)
         const formula = formulaId && row.paperId && row.attachmentId
-          ? formulasRepo.getFormulaById(core.handle, row.paperId, row.attachmentId, formulaId)
+          ? getFormulaById(core.handle, row.paperId, row.attachmentId, formulaId)
           : null
         if (r.type === 'done') {
           if (formula)
@@ -482,8 +485,8 @@ export function createRunner(
         }
         if (
           row.attachmentId
-          && !tasksRepo.activeFormulas(core.localHandle, paperId).some(task => task.attachmentId === row.attachmentId)
-          && !tasksRepo.activeFormulaAtForAttachment(core.localHandle, paperId, row.attachmentId).length
+          && !activeFormulas(core.localHandle, paperId).some(task => task.attachmentId === row.attachmentId)
+          && !activeFormulaAtForAttachment(core.localHandle, paperId, row.attachmentId).length
         ) {
           emit('formulas-idle', { paperId })
         }
@@ -516,7 +519,7 @@ export function createRunner(
             emit('figures-failed', { paperId, pdfName })
           }
         }
-        if (!tasksRepo.hasActiveForPaper(core.localHandle, paperId))
+        if (!hasActiveForPaper(core.localHandle, paperId))
           emit('figures-idle', { paperId })
       }
       finally {
@@ -570,11 +573,11 @@ function enqueuePaperAttachments(
     if (att.ext !== 'pdf')
       continue
     const attachmentId = String(att.id)
-    if (tasksRepo.hasActiveDocTask(local, attachmentId))
+    if (hasActiveDocTask(local, attachmentId))
       continue
     const covered = force
       ? null
-      : tasksRepo.figureTasksByOutputFor(local, attachmentId).completed
+      : figureTasksByOutputFor(local, attachmentId).completed
     const missing = desiredOutputs.filter(o => !covered?.has(o))
     if (!missing.length)
       continue
@@ -582,7 +585,7 @@ function enqueuePaperAttachments(
     if (!existsSync(pdfPath))
       continue
     if (
-      tasksRepo.insertTask(local, {
+      insertTask(local, {
         kind: 'figures',
         paperId,
         attachmentId,
@@ -603,7 +606,7 @@ function enqueuePaperAttachments(
 export function onAttachmentsChanged(deps: FigureDeps, paperId: string): void {
   if (!installedModel(deps.core, 'layout'))
     return
-  const s = settingsRepo.getSettings(deps.core)
+  const s = getSettings(deps.core)
   const desired: string[] = []
   if (s.autoExtractFigures !== false)
     desired.push('figures')
@@ -636,7 +639,7 @@ export function repair(deps: FigureDeps): number {
   if (!installedModel(deps.core, 'layout'))
     return 0
   const handle = deps.core.handle
-  const s = settingsRepo.getSettings(deps.core)
+  const s = getSettings(deps.core)
   const desired: string[] = []
   if (s.autoExtractFigures !== false)
     desired.push('figures')
@@ -645,7 +648,7 @@ export function repair(deps: FigureDeps): number {
   if (!desired.length)
     return 0
   const atts = deps.files.allAttachments().filter(a => a.ext === 'pdf')
-  const taskMap = tasksRepo.taskRowsByAttachment(deps.core.localHandle)
+  const taskMap = taskRowsByAttachment(deps.core.localHandle)
   const agg = new Map<
     string,
     { paperId: string, fileName: string, covered: Set<string>, active: boolean, hasTaskRow: boolean }
@@ -662,7 +665,7 @@ export function repair(deps: FigureDeps): number {
     for (const t of taskMap.get(attachmentId) ?? []) {
       e.hasTaskRow = true
       if (t.state === 'done') {
-        for (const o of tasksRepo.parseTaskOutputs(t.outputs, t.kind)) e.covered.add(o)
+        for (const o of parseTaskOutputs(t.outputs, t.kind)) e.covered.add(o)
       }
       else if (t.state === 'pending' || t.state === 'running') {
         e.active = true
@@ -685,7 +688,7 @@ export function repair(deps: FigureDeps): number {
       let reusable = false
       try {
         pdfPath = attachmentPath(deps.core, e.paperId, e.fileName)
-        const rows = figuresRepo.listFiguresForAttachment(handle, e.paperId, attachmentId)
+        const rows = listFiguresForAttachment(handle, e.paperId, attachmentId)
         reusable = rows.length > 0
           && !findUnavailableFigure(resolveFolder(deps.core, e.paperId), attachmentId, rows)
       }
@@ -697,7 +700,7 @@ export function repair(deps: FigureDeps): number {
       }
       if (reusable && existsSync(pdfPath)) {
         if (
-          tasksRepo.insertTask(deps.core.localHandle, {
+          insertTask(deps.core.localHandle, {
             kind: 'figures',
             paperId: e.paperId,
             attachmentId,
@@ -737,7 +740,7 @@ export function repair(deps: FigureDeps): number {
     }
     let guard = 0
     while (queue.length && guard++ < 2) {
-      if (tasksRepo.countActiveDoc(deps.core.localHandle) >= MAX_ACTIVE)
+      if (countActiveDoc(deps.core.localHandle) >= MAX_ACTIVE)
         break // 达并发窗口上限，等下一拍
       const it = queue[0]
       let pdfPath: string
@@ -755,7 +758,7 @@ export function repair(deps: FigureDeps): number {
         queue.shift()
         continue
       }
-      const ok = tasksRepo.insertTask(deps.core.localHandle, {
+      const ok = insertTask(deps.core.localHandle, {
         kind: 'figures',
         paperId: it.paperId,
         attachmentId: it.attachmentId,
@@ -790,8 +793,8 @@ export function startExtraction(deps: FigureDeps, paperId: string): number {
     throw new Error('该论文没有 PDF 附件')
   requireModels(core, 'layout')
   // 手动「重新提取」无视自动开关：全套产物重跑（活跃行也升级为全套）
-  for (const row of tasksRepo.activeFigures(core.localHandle, paperId)) {
-    tasksRepo.setOutputs(core.localHandle, row.id, ['figures', 'reference'])
+  for (const row of activeFigures(core.localHandle, paperId)) {
+    setOutputs(core.localHandle, row.id, ['figures', 'reference'])
   }
   enqueuePaperAttachments(core, deps.files, paperId, 50, ['figures', 'reference'], true)
   extractor.prioritizeFigures(paperId)
@@ -843,13 +846,13 @@ export async function ensureAttachmentResults(
       completed.delete('figures')
     }
     const missing = desired.filter(output => !completed.has(output))
-    let task = tasksRepo.findActiveFigures(deps.core.localHandle, paperId, attachmentId)
+    let task = findActiveFigures(deps.core.localHandle, paperId, attachmentId)
     if (!missing.length && !task)
       return
     requireModels(deps.core, 'layout')
 
     if (!task) {
-      const taskId = tasksRepo.insertTask(deps.core.localHandle, {
+      const taskId = insertTask(deps.core.localHandle, {
         kind: 'figures',
         paperId,
         attachmentId,
@@ -858,15 +861,15 @@ export async function ensureAttachmentResults(
         outputs: missing,
       })
       task = taskId
-        ? tasksRepo.getTask(deps.core.localHandle, taskId)
+        ? getTask(deps.core.localHandle, taskId)
         : null
       if (!task)
-        task = tasksRepo.findActiveFigures(deps.core.localHandle, paperId, attachmentId)
+        task = findActiveFigures(deps.core.localHandle, paperId, attachmentId)
     }
     if (!task)
       throw new Error('无法创建图表提取任务')
 
-    tasksRepo.setPriority(deps.core.localHandle, task.id, 50)
+    setPriority(deps.core.localHandle, task.id, 50)
     const wait = waitForTask(deps, task.id)
     deps.extractor.notify()
     const result = await wait

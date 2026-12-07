@@ -1,8 +1,11 @@
+/**
+ * @description 存储位置配置：独立小文件落在 userData 根（storage 之外），切换存储根后仍能读回。
+ * dataDir = 生效根；previousDir = 待移入回收站的旧副本；pendingCopy = 复制中的目标（崩溃残留清理）。
+ */
+
 import { isAbsolute, join, resolve } from 'node:path'
 import { app } from 'electron'
 import log from 'electron-log/main'
-// 存储位置配置：独立小文件落在 userData 根（storage 之外），切换存储根后仍能读回。
-// dataDir = 生效根；previousDir = 待移入回收站的旧副本；pendingCopy = 复制中的目标（崩溃残留清理）。
 import { readFileSync, renameSync, writeFileSync } from 'fs-extra'
 
 const cfgLog = log.scope('storage')

@@ -1,7 +1,10 @@
-// 侧边栏导航项（顶部功能区）的顺序与显隐设置解析：默认按内置顺序全部显示。
-import type { View } from '@/store/store'
-import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs'
-import { filterKnownIds, readIdOrder } from '@/lib/sidebarOrder'
+/**
+ * @description 侧边栏导航项（顶部功能区）的顺序与显隐设置解析：默认按内置顺序全部显示。
+ */
+
+import type { View } from '@renderer/store/store'
+import { filterKnownIds, readIdOrder } from '@renderer/lib/sidebarOrder'
+import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs/provider'
 
 /**
  * @description 侧边栏顶部可配置的导航项。

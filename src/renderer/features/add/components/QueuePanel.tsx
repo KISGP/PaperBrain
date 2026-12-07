@@ -1,14 +1,17 @@
-import type { FormState } from '../lib/form'
-import type { QueueRow } from '../store/index'
+/**
+ * @description 批量队列审阅（展示组件）：整个队列一张卡，行间 hairline 分隔；收起态显示标题行内编辑 +
+ * 文件名 / 作者 / 状态小字，展开态进入紧凑属性行（无标题字段，标题由行头编辑）。
+ * 提交入口在 PdfPanel 的吸底动作条（唯一提交点）；行状态与提取编排由 features/add/store.ts 持有。
+ */
+
+import type { FormState } from '@renderer/features/add/lib/form'
+import type { QueueRow } from '@renderer/features/add/store'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import { PaperFields } from '@renderer/features/add/components/fields'
+import { cn } from '@renderer/lib/cn'
 import { ChevronDown, ChevronRight, FileText, RefreshCw, X } from 'lucide-react'
-// 批量队列审阅（展示组件）：整个队列一张卡，行间 hairline 分隔；收起态显示标题行内编辑 +
-// 文件名 / 作者 / 状态小字，展开态进入紧凑属性行（无标题字段，标题由行头编辑）。
-// 提交入口在 PdfPanel 的吸底动作条（唯一提交点）；行状态与提取编排由 features/add/store.ts 持有。
 import { useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
-import { PaperFields } from './fields'
 
 /**
  * @description 行状态小字：按显著度取最高优先级的一项（已在库 / 入库失败 / 提取失败 > 提取中 > 排队中 > 摘要识别中）。
@@ -66,7 +69,7 @@ function QueueRowItem({
     <div>
       <div
         className={cn(
-          'flex cursor-pointer items-start gap-1.5 py-1.5 pl-1.5 pr-2 transition-colors',
+          'flex cursor-pointer items-start gap-1.5 py-1.5 pr-2 pl-1.5 transition-colors',
           selected ? 'bg-blue-soft' : 'hover:bg-hover',
         )}
         onClick={onSelect}

@@ -1,18 +1,21 @@
+/**
+ * @description 版面检测池：页级请求的内存调度器——同页 in-flight 合并 + 优先级队列（业务任务优先级
+ * 传导，交互任务不排在批量自动检测后面）+ 失败重试 1 次 + 独立 UtilityProcess 槽位池
+ * （懒 fork、全部空闲 10 分钟 kill）。检测结果按附件写入页面缓存（无附件关联的请求只
+ * 回框不写缓存），业务任务经 request() 等待单页检测框。
+ */
+
+import type { PoolSlot } from '@main/domains/extract/slotPool'
+import type { DbHandle } from '@main/infra/db/client'
 import type { OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
 import type { LayoutBox } from '@shared/lib/layoutModel'
 import type { UtilityProcess } from 'electron'
-import type { DbHandle } from '../../infra/db/client'
-import type { PoolSlot } from './slotPool'
+import { missingModelsError } from '@main/domains/extract/modelAssets'
+import { get, put } from '@main/domains/extract/repos/layoutCache'
+import { SLOT_IDLE_DESTROY_MS, SlotPoolBase } from '@main/domains/extract/slotPool'
 import { LAYOUT_MODEL } from '@shared/lib/layoutModel'
 import { clampRange, DETECT_CONCURRENCY } from '@shared/lib/settingsMeta'
-// 版面检测池：页级请求的内存调度器——同页 in-flight 合并 + 优先级队列（业务任务优先级
-// 传导，交互任务不排在批量自动检测后面）+ 失败重试 1 次 + 独立 UtilityProcess 槽位池
-// （懒 fork、全部空闲 10 分钟 kill）。检测结果按附件写入页面缓存（无附件关联的请求只
-// 回框不写缓存），业务任务经 request() 等待单页检测框。
 import log from 'electron-log/main'
-import { missingModelsError } from './modelAssets'
-import * as layoutCache from './repos/layoutCache'
-import { SLOT_IDLE_DESTROY_MS, SlotPoolBase } from './slotPool'
 
 const poolLog = log.scope('detect-pool')
 
@@ -101,7 +104,7 @@ export class DetectPool extends SlotPoolBase<PageRequest> {
     if (signal?.aborted)
       return Promise.reject(new Error('页面检测已取消'))
     if (args.attachmentId) {
-      const cached = layoutCache.get(this.localHandle, args.attachmentId, LAYOUT_MODEL.id, args.page)
+      const cached = get(this.localHandle, args.attachmentId, LAYOUT_MODEL.id, args.page)
       if (cached)
         return Promise.resolve(cached)
     }
@@ -318,7 +321,7 @@ export class DetectPool extends SlotPoolBase<PageRequest> {
       }
       for (const attachmentId of attachmentIds) {
         try {
-          layoutCache.put(this.localHandle, attachmentId, LAYOUT_MODEL.id, req.page, boxes)
+          put(this.localHandle, attachmentId, LAYOUT_MODEL.id, req.page, boxes)
         }
         catch (e) {
           poolLog.warn(`缓存写入失败 ${attachmentId} ${req.pdfPath}#${req.page}: ${e instanceof Error

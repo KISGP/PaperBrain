@@ -1,8 +1,11 @@
-import type { AttachEntry } from '../components/PaperListRow'
-// 附件集合缓存单点（列表行与 Inspector 附件区共读同一份）：读侧直接订阅本 store，
-// 所有增删改入口统一走 invalidateAttachments 重读 listAttachments——双缓存靠约定式
-// 手工双写同步的形态就此消灭。重读不清空已缓存条目：列表展开行正在显示这份数据，
-// 先清后拉会让可见的文件行闪成「正在读取附件…」再复原。
+/**
+ * @description 附件集合缓存单点（列表行与 Inspector 附件区共读同一份）：读侧直接订阅本 store，
+ * 所有增删改入口统一走 invalidateAttachments 重读 listAttachments——双缓存靠约定式
+ * 手工双写同步的形态就此消灭。重读不清空已缓存条目：列表展开行正在显示这份数据，
+ * 先清后拉会让可见的文件行闪成「正在读取附件…」再复原。
+ */
+
+import type { AttachEntry } from '@renderer/features/papers/components/PaperListRow'
 import { create } from 'zustand'
 
 // 同一论文的并发读取合并；读取期间发生的变更合并为一次后续重读。

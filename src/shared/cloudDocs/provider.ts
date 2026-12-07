@@ -1,6 +1,7 @@
 /**
  * @description 云文档服务标识，与侧边栏视图对应。
  */
+
 export const CLOUD_DOCS_PROVIDER = {
   feishu: 'feishu-docs',
   tencent: 'tencent-docs',

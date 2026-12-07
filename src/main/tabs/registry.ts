@@ -1,4 +1,7 @@
-// 标签注册表：壳/标签/顺序/活动标签四张表 + 分屏状态 + 序号 + 退出门控 + 壳事件发送与页签列表推送。
+/**
+ * @description 标签注册表：壳/标签/顺序/活动标签四张表 + 分屏状态 + 序号 + 退出门控 + 壳事件发送与页签列表推送。
+ */
+
 import type { ExternalTabIcon, ReaderTabEventPayload, ReaderTabIcon, ReaderTabItem, ShellSplit } from '@shared/readerTabs'
 import type { BrowserWindow, WebContentsView } from 'electron'
 import { TABS_CHANGED_EVENT } from '@shared/readerTabs'

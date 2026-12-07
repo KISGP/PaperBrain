@@ -1,7 +1,7 @@
+import { useModelDownloads } from '@renderer/features/extract/store/modelDownloads'
+import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
 import { useEffect } from 'react'
-import { listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
-import { useModelDownloads } from '../store/modelDownloads'
 
 /**
  * @description 订阅模型下载事件并更新设置页与 Rail 共用的下载状态。

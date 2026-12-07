@@ -1,3 +1,4 @@
+import type { Cmd } from '@main/app/backend'
 import type {
   R2ConnectionInput,
   S3ConnectionInput,
@@ -5,32 +6,31 @@ import type {
   SyncMode,
   WebDavConnectionInput,
 } from '@shared/sync'
-import type { Cmd } from '../../app/backend'
-import * as syncService from './service'
+import { configureR2, configureS3, configureWebDav, getConfiguration, getHistory, resolveConflicts, setSyncEnabled, setSyncInterval, setSyncMode, sync } from '@main/domains/sync/service'
 
 export const commands: Record<string, Cmd> = {
-  sync_get_configuration: d => syncService.getConfiguration(d.core),
-  sync_get_history: d => syncService.getHistory(d.core),
+  sync_get_configuration: d => getConfiguration(d.core),
+  sync_get_history: d => getHistory(d.core),
   sync_configure_webdav: (d, a) =>
-    syncService.configureWebDav(d.core, a.connection as WebDavConnectionInput),
+    configureWebDav(d.core, a.connection as WebDavConnectionInput),
   sync_configure_s3: (d, a) =>
-    syncService.configureS3(d.core, a.connection as S3ConnectionInput),
+    configureS3(d.core, a.connection as S3ConnectionInput),
   sync_configure_r2: (d, a) =>
-    syncService.configureR2(d.core, a.connection as R2ConnectionInput),
+    configureR2(d.core, a.connection as R2ConnectionInput),
   sync_run: async (d) => {
-    const r = await syncService.sync(d.core, d.emit)
+    const r = await sync(d.core, d.emit)
     // 下载落库的记录/附件进本地全文索引：全库置脏（同步无论文粒度）
     if (r.downloadedRecords > 0 || r.downloadedFiles > 0)
       d.markLibraryDirty()
     return r
   },
   sync_set_enabled: (d, a) =>
-    syncService.setSyncEnabled(d.core, a.enabled as boolean),
-  sync_set_mode: (d, a) => syncService.setSyncMode(d.core, a.mode as SyncMode),
+    setSyncEnabled(d.core, a.enabled as boolean),
+  sync_set_mode: (d, a) => setSyncMode(d.core, a.mode as SyncMode),
   sync_set_interval: (d, a) =>
-    syncService.setSyncInterval(d.core, Number(a.intervalMinutes)),
+    setSyncInterval(d.core, Number(a.intervalMinutes)),
   sync_resolve_conflicts: async (d, a) => {
-    const r = await syncService.resolveConflicts(
+    const r = await resolveConflicts(
       d.core,
       a.resolutions as SyncConflictResolution[],
       d.emit,

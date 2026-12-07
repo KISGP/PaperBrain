@@ -1,4 +1,4 @@
-import type { AgentConfigOption } from '../store/index'
+import type { AgentConfigOption } from '@renderer/features/agent/store'
 
 /**
  * @description 摊平后的一个可选项：group 为所属供应商名（扁平结构时为 null）。

@@ -1,11 +1,11 @@
-// 标注色板唯一来源：整张色板存 settings.annotationColors（条目 {c, desc?}，desc 为语义描述，
-// AI 批注按描述选色、设置页可增删改排序）。无「内置/用户」双轨：种子四色即初始默认，
-// 首次改动后整表落库；读侧按不可信输入校验（非法条目剔除）、空表兜底种子、同色去重保序。
-// 消费方：PageView 选字浮条 / 批注卡右键改色、AnnotationList 右键改色、Settings 色板管理、agent MCP 工具描述。
-
 /**
- * @description 色板条目（c=HEX 色，desc=可选语义描述，AI 批注按描述选色）。
+ * @description 标注色板唯一来源：整张色板存 settings.annotationColors（条目 {c, desc?}，desc 为语义描述，
+ * AI 批注按描述选色、设置页可增删改排序）。无「内置/用户」双轨：种子四色即初始默认，
+ * 首次改动后整表落库；读侧按不可信输入校验（非法条目剔除）、空表兜底种子、同色去重保序。
+ * 消费方：PageView 选字浮条 / 批注卡右键改色、AnnotationList 右键改色、Settings 色板管理、agent MCP 工具描述。
+ * 色板条目（c=HEX 色，desc=可选语义描述，AI 批注按描述选色）。
  */
+
 export interface AnnColor { c: string, desc?: string }
 
 /**

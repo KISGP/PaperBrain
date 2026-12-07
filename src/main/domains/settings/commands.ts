@@ -1,13 +1,16 @@
-// settings 域命令：应用配置读写；两池并行数/代理保存后即时生效。
-import type { Cmd, Deps } from '../../app/backend'
-import type { Json } from '../../infra/db/client'
+/**
+ * @description settings 域命令：应用配置读写；两池并行数/代理保存后即时生效。
+ */
+
+import type { Cmd, Deps } from '@main/app/backend'
+import type { Json } from '@main/infra/db/client'
+import { listOnnxGpuDevices } from '@main/domains/settings/gpuDevices'
+import { getSettings, saveSettings } from '@main/domains/settings/service'
+import { probeProxy, setAppProxy } from '@main/infra/proxy'
 import {
   normalizeOnnxGpuDeviceId,
   normalizeOnnxInferenceDevice,
 } from '@shared/lib/inferenceDevice'
-import { probeProxy, setAppProxy } from '../../infra/proxy'
-import { listOnnxGpuDevices } from './gpuDevices'
-import * as settingsRepo from './service'
 
 /**
  * @description 读取设置与本机 DirectML 硬件显卡清单；无可用 GPU 时将推理模式切回 CPU。
@@ -15,12 +18,12 @@ import * as settingsRepo from './service'
  * @returns 设置值与按 DirectML 编号排列的显卡选项。
  */
 async function getConfig(d: Deps): Promise<Json> {
-  const settings = settingsRepo.getSettings(d.core) as Record<string, unknown>
+  const settings = getSettings(d.core) as Record<string, unknown>
   const onnxGpuDevices = await listOnnxGpuDevices()
   const gpuDeviceId = normalizeOnnxGpuDeviceId(settings.onnxGpuDeviceId)
   if (!onnxGpuDevices.length) {
     if (normalizeOnnxInferenceDevice(settings.onnxInferenceDevice) === 'gpu') {
-      settingsRepo.saveSettings(d.core, { onnxInferenceDevice: 'cpu' })
+      saveSettings(d.core, { onnxInferenceDevice: 'cpu' })
       settings.onnxInferenceDevice = 'cpu'
     }
     d.extractor.setInferenceDevice('cpu', gpuDeviceId)
@@ -47,9 +50,9 @@ export const commands: Record<string, Cmd> = {
     if (Object.hasOwn(settings, 'onnxGpuDeviceId')) {
       settings.onnxGpuDeviceId = normalizeOnnxGpuDeviceId(settings.onnxGpuDeviceId)
     }
-    const r = settingsRepo.saveSettings(d.core, settings)
+    const r = saveSettings(d.core, settings)
     if (Object.hasOwn(settings, 'onnxInferenceDevice') || Object.hasOwn(settings, 'onnxGpuDeviceId')) {
-      const current = settingsRepo.getSettings(d.core) as Record<string, unknown>
+      const current = getSettings(d.core) as Record<string, unknown>
       const device = normalizeOnnxInferenceDevice(current.onnxInferenceDevice)
       let gpuDeviceId = normalizeOnnxGpuDeviceId(current.onnxGpuDeviceId)
       const gpuDevices = await listOnnxGpuDevices()

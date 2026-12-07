@@ -1,6 +1,7 @@
 /**
  * @description Zotero 自由文本日期的解析结果（缺项为 null）。
  */
+
 export interface ZoteroDateParts {
   year: number | null
   month: number | null

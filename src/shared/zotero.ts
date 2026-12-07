@@ -1,4 +1,4 @@
-import type { CaptureAttachment, PaperMeta } from './types'
+import type { CaptureAttachment, PaperMeta } from '@shared/types'
 
 /**
  * @description Zotero 扫描条目的清洗元数据（扫描 worker 产出、导入合并与渲染层字段取舍共用）。

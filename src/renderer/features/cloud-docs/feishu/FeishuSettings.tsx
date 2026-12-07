@@ -1,5 +1,11 @@
+import type { CloudDocsAccountState } from '@renderer/features/cloud-docs/CloudDocsAccountCard'
 import type { ReactNode } from 'react'
-import type { CloudDocsAccountState } from '../CloudDocsAccountCard'
+import { Button } from '@renderer/components/ui/Button'
+import { ModalPresence } from '@renderer/components/ui/ModalShell'
+import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
+import CloudDocsAccountCard from '@renderer/features/cloud-docs/CloudDocsAccountCard'
+import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
+import { cn } from '@renderer/lib/cn'
 import { isCancelledError, unwrapAuthorization } from '@shared/cancelledError'
 import { FEISHU_REDIRECT_URI } from '@shared/cloudDocs/feishu'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -7,12 +13,6 @@ import { Check, Copy, Eraser, ExternalLink, LoaderCircle, LogOut, PlugZap, Refre
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { renderSVG } from 'uqr'
-import { Button } from '@/components/ui/Button'
-import ConfirmDialog from '@/components/widget/ConfirmDialog'
-import { cn } from '@/lib/cn'
-
-import CloudDocsAccountCard from '../CloudDocsAccountCard'
-import { cloudDocsQueryKeys } from '../queryKeys'
 
 function showErrorToast(error: unknown, fallback: string) {
   toast.error(error instanceof Error && error.message
@@ -314,7 +314,7 @@ export default function FeishuSettings({ icon }: { icon: string }) {
                           <div className="flex items-center gap-1.5 text-xs text-muted">
                             确认码
                             {' '}
-                            <code className="select-all rounded bg-chipbg px-1.5 py-0.5 text-text">{progress.userCode}</code>
+                            <code className="rounded bg-chipbg px-1.5 py-0.5 text-text select-all">{progress.userCode}</code>
                             <Button
                               variant="ghost"
                               size="icon-xs"
@@ -327,7 +327,7 @@ export default function FeishuSettings({ icon }: { icon: string }) {
                         )
                       : null}
                   </div>
-                  <div className="grid aspect-square w-[10.875rem] max-w-full place-items-center justify-self-center">
+                  <div className="grid aspect-square w-43.5 max-w-full place-items-center justify-self-center">
                     {qrImage
                       ? (
                           <div className="size-full rounded-md bg-white p-1.75 shadow-pb">
@@ -348,7 +348,7 @@ export default function FeishuSettings({ icon }: { icon: string }) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-auto whitespace-normal px-0 py-1 text-left"
+                    className="h-auto px-0 py-1 text-left whitespace-normal"
                     disabled={!registrationUrl || openRegistration.isPending}
                     onClick={() => openRegistration.mutate()}
                   >
@@ -393,34 +393,36 @@ export default function FeishuSettings({ icon }: { icon: string }) {
           : null}
       </CloudDocsAccountCard>
 
-      {resetIntent
-        ? (
-            <ConfirmDialog
-              title={
-                resetIntent === 'application'
-                  ? '清除应用绑定'
-                  : '重置飞书连接'
-              }
-              confirmText={
-                resetIntent === 'application'
-                  ? '清除绑定'
-                  : '重置连接'
-              }
-              busy={disconnect.isPending}
-              onCancel={() => {
-                if (!disconnect.isPending)
-                  setResetIntent(null)
-              }}
-              onConfirm={() => disconnect.mutate(true)}
-            >
-              <p className="mt-3 text-sm text-muted">
-                {resetIntent === 'application'
-                  ? '这会清除本机保存的飞书应用绑定。下次连接时需要重新绑定应用。'
-                  : '这会清除本机保存的飞书账号授权和应用绑定。下次连接时需要重新绑定应用并重新授权账号。'}
-              </p>
-            </ConfirmDialog>
-          )
-        : null}
+      <ModalPresence>
+        {resetIntent
+          ? (
+              <ConfirmDialog
+                title={
+                  resetIntent === 'application'
+                    ? '清除应用绑定'
+                    : '重置飞书连接'
+                }
+                confirmText={
+                  resetIntent === 'application'
+                    ? '清除绑定'
+                    : '重置连接'
+                }
+                busy={disconnect.isPending}
+                onCancel={() => {
+                  if (!disconnect.isPending)
+                    setResetIntent(null)
+                }}
+                onConfirm={() => disconnect.mutate(true)}
+              >
+                <p className="mt-3 text-sm text-muted">
+                  {resetIntent === 'application'
+                    ? '这会清除本机保存的飞书应用绑定。下次连接时需要重新绑定应用。'
+                    : '这会清除本机保存的飞书账号授权和应用绑定。下次连接时需要重新绑定应用并重新授权账号。'}
+                </p>
+              </ConfirmDialog>
+            )
+          : null}
+      </ModalPresence>
     </>
   )
 }

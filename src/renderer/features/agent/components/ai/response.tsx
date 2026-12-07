@@ -1,11 +1,14 @@
+/**
+ * @description shadcn AI Elements Response（本地薄封装）：助手回复正文，Streamdown 流式渲染（GFM + 中文断行 + 数学公式）。
+ * 上游建议的「围栏代码块路由 Code Block」依赖 Streamdown 组件替换面，当前版本不支持，代码块维持 Streamdown 自渲染。
+ */
+
 import type { ComponentProps } from 'react'
-// shadcn AI Elements Response（本地薄封装）：助手回复正文，Streamdown 流式渲染（GFM + 中文断行 + 数学公式）。
-// 上游建议的「围栏代码块路由 Code Block」依赖 Streamdown 组件替换面，当前版本不支持，代码块维持 Streamdown 自渲染。
+import { normalizeMathDelimiters, streamdownPlugins } from '@renderer/features/agent/components/ai/streamdownShared'
+import { cn } from '@renderer/lib/cn'
+import { useResolvedTheme } from '@renderer/lib/theme'
 import { memo } from 'react'
 import { Streamdown } from 'streamdown'
-import { cn } from '@/lib/cn'
-import { useResolvedTheme } from '@/lib/theme'
-import { normalizeMathDelimiters, streamdownPlugins } from './streamdownShared'
 
 export type ResponseProps = ComponentProps<typeof Streamdown>
 

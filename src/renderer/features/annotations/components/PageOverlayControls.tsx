@@ -1,5 +1,12 @@
+/**
+ * @description 批注页内控件层：选中批注的前后把手（文本流语义重选）与创建浮条（唯一色板入口/划词翻译/添加到聊天入口）。
+ */
+
+import type { PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
 import type { RefObject } from 'react'
-import type { PageAnnotationOverlay } from '../hooks/useAnnotationOverlay'
+import { Button } from '@renderer/components/ui/Button'
+import { addWordbookEntry } from '@renderer/features/wordbook/lib/addEntry'
+import { cn } from '@renderer/lib/cn'
 import {
   BookmarkPlus,
   Copy,
@@ -8,10 +15,6 @@ import {
   MessagesSquare,
   Underline,
 } from 'lucide-react'
-// 批注页内控件层：选中批注的前后把手（文本流语义重选）与创建浮条（唯一色板入口/划词翻译/添加到聊天入口）。
-import { Button } from '@/components/ui/Button'
-import { addWordbookEntry } from '@/features/wordbook/lib/addEntry'
-import { cn } from '@/lib/cn'
 
 /**
  * @description size：页面当前渲染尺寸（把手与浮条定位、浮条 clamp 用）。
@@ -117,7 +120,7 @@ export default function PageOverlayControls({
                 onPointerDown={startHandleDrag(a, 'front')}
                 onClick={e => e.stopPropagation()}
               >
-                <div className="ml-[6.5px] h-full w-[3px] rounded bg-accent opacity-50" />
+                <div className="ml-[6.5px] h-full w-0.75 rounded bg-accent opacity-50" />
               </div>
               {/* 后把手 */}
               <div
@@ -125,7 +128,7 @@ export default function PageOverlayControls({
                 onPointerDown={startHandleDrag(a, 'back')}
                 onClick={e => e.stopPropagation()}
               >
-                <div className="ml-[6.5px] h-full w-[3px] rounded bg-accent opacity-50" />
+                <div className="ml-[6.5px] h-full w-0.75 rounded bg-accent opacity-50" />
               </div>
             </>
           )

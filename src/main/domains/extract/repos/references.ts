@@ -1,8 +1,7 @@
-import type { DbHandle } from '../../../infra/db/client'
-// 引用条目域（paper_refs，附件关联 attachment_id）：正文引用点气泡回查条目原文。
+import type { DbHandle } from '@main/infra/db/client'
+import { newId, nowTs } from '@main/infra/db/client'
+import { paperRefs } from '@main/infra/db/drizzle'
 import { and, asc, eq, like } from 'drizzle-orm'
-import { newId, nowTs } from '../../../infra/db/client'
-import { paperRefs } from '../../../infra/db/drizzle'
 
 /**
  * @description 清除指定附件的引用条目，供提交事务替换结果。

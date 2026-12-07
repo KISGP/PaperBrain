@@ -1,9 +1,9 @@
-// agent 会话的 PaperBrain MCP 工具分组启停（单一事实源）：mcpServer 过滤 tools/list、
-// 主进程桥拦截调用、设置页渲染清单三方共用。缺省全启用（settings.agentToolGroups 缺项 = 启用）。
-
 /**
- * @description 工具分组 id。
+ * @description agent 会话的 PaperBrain MCP 工具分组启停（单一事实源）：mcpServer 过滤 tools/list、
+ * 主进程桥拦截调用、设置页渲染清单三方共用。缺省全启用（settings.agentToolGroups 缺项 = 启用）。
+ * 工具分组 id。
  */
+
 export type AgentToolGroupId
   = | 'annotate'
     | 'figures'

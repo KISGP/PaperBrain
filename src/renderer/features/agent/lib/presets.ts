@@ -1,5 +1,8 @@
-// agent 预置消息：空会话时聊天面板输入区上方显示的快捷指令（点击即整条发送）。
-// 存 settings.agentPresets（自由键值段）；未设置时用内置默认，设置页可增删改。AgentPanel 与设置页共用本模块。
+/**
+ * @description agent 预置消息：空会话时聊天面板输入区上方显示的快捷指令（点击即整条发送）。
+ * 存 settings.agentPresets（自由键值段）；未设置时用内置默认，设置页可增删改。AgentPanel 与设置页共用本模块。
+ */
+
 export interface AgentPreset { title: string, text: string }
 
 /**

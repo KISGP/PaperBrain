@@ -1,6 +1,7 @@
 /**
  * @description 可单独下载的提取模型及其界面名称。
  */
+
 export const EXTRACT_MODEL_LABELS = {
   layout: '版面检测模型',
   formula: '公式识别模型',

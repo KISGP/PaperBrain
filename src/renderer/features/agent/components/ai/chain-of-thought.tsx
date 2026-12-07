@@ -1,14 +1,13 @@
-import type { AgentMsg } from '@/features/agent/store'
-import { Brain, CheckCircle2, Loader, Wrench, XCircle } from 'lucide-react'
-// shadcn AI Elements Chain of Thought 模式（本地适配）：一轮问答的「思考 + 工具调用」过程块。
-// 结构 = Trace 组合：摘要行（TraceCollapsible）展开为步骤（TraceLine），running 态摘要 shimmer；
-// 折叠状态 undefined = 跟随 running（上游 Trace 契约）；含搜索卡片的宿主以 keepOpen 保持展开。
-// 边界：radix 变体无上游 Base-UI 的 keepMounted（摘要收起即卸载步骤，步骤内展开态随重挂复位）。
-import { useState } from 'react'
-import { Streamdown } from 'streamdown'
-import { CodeBlock, CodeBlockContent } from '@/components/widget/CodeBlock'
-import { cn } from '@/lib/cn'
-import { normalizeMathDelimiters, streamdownPlugins } from './streamdownShared'
+/**
+ * @description shadcn AI Elements Chain of Thought 模式（本地适配）：一轮问答的「思考 + 工具调用」过程块。
+ * 结构 = Trace 组合：摘要行（TraceCollapsible）展开为步骤（TraceLine），running 态摘要 shimmer；
+ * 折叠状态 undefined = 跟随 running（上游 Trace 契约）；含搜索卡片的宿主以 keepOpen 保持展开。
+ * 边界：radix 变体无上游 Base-UI 的 keepMounted（摘要收起即卸载步骤，步骤内展开态随重挂复位）。
+ */
+
+import type { AgentMsg } from '@renderer/features/agent/store'
+import { CodeBlock, CodeBlockContent } from '@renderer/components/widget/CodeBlock'
+import { normalizeMathDelimiters, streamdownPlugins } from '@renderer/features/agent/components/ai/streamdownShared'
 import {
   Trace,
   TraceCollapsible,
@@ -17,7 +16,11 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
-} from './trace'
+} from '@renderer/features/agent/components/ai/trace'
+import { cn } from '@renderer/lib/cn'
+import { Brain, CheckCircle2, Loader, Wrench, XCircle } from 'lucide-react'
+import { useState } from 'react'
+import { Streamdown } from 'streamdown'
 
 /**
  * @description 工具行状态档（store 标签 `${title} 完成|失败|进行中` 的逆向解析）。
@@ -79,7 +82,7 @@ function ThoughtStep({ msg, running }: { msg: AgentMsg, running: boolean }) {
   return (
     <TraceCollapsible open={open ?? running} onOpenChange={setOpen}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-      <TraceCollapsibleContent className="ml-[6px] border-l border-chipborder py-1 pl-3">
+      <TraceCollapsibleContent className="ml-1.5 border-l border-chipborder py-1 pl-3">
         <div className="max-h-72 overflow-y-auto text-sm leading-relaxed">
           <Streamdown plugins={streamdownPlugins}>
             {normalizeMathDelimiters(msg.text)}
@@ -160,7 +163,7 @@ function ToolStep({
   return (
     <TraceCollapsible open={open ?? status === 'running'} onOpenChange={setOpen}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-      <TraceCollapsibleContent className="ml-[6px] border-l border-chipborder py-1 pl-3">
+      <TraceCollapsibleContent className="ml-1.5 border-l border-chipborder py-1 pl-3">
         {body}
         {output}
       </TraceCollapsibleContent>
@@ -234,7 +237,7 @@ export function ChainOfThought({ items, active, renderToolBody, keepOpen = false
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent>
-          <Trace className="ml-[6px] flex flex-col gap-1 border-l border-chipborder pb-1 pl-3.5 pt-1.5">
+          <Trace className="ml-1.5 flex flex-col gap-1 border-l border-chipborder pt-1.5 pb-1 pl-3.5">
             {items.map((m, i) =>
               m.role === 'thought'
                 ? (

@@ -1,12 +1,21 @@
+/**
+ * @description Zotero 本地文库扫描导入编排：扫描数据由 UtilityProcess 产出，导入按扫描令牌选择复制。
+ */
+
+import type { ZoteroItem } from '@main/domains/zotero/scanTypes'
+import type { Core } from '@main/infra/core'
 import type { ZoteroImportResult, ZoteroScanResult, ZoteroSelection } from '@shared/zotero'
-import type { Core } from '../../infra/core'
-import type { ZoteroItem } from './scanTypes'
 import { randomUUID } from 'node:crypto'
 import { extname, join, resolve } from 'node:path'
+import { insertAttachment } from '@main/domains/attachments'
+import { addPaper, addTag, createDuplicateIndex, getPaper, updatePaperFields } from '@main/domains/papers'
+import { scanZoteroInWorker } from '@main/domains/zotero/scanClient'
+import { cleanText } from '@main/domains/zotero/scanCore'
+import { mergeServerChanges } from '@main/infra/merge/merge'
+import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { normalizeDoi } from '@shared/arxiv/domain'
 import { sanitizeFileBase } from '@shared/lib/sanitize'
 import { ZOTERO_MERGE_FIELDS } from '@shared/zotero'
-// Zotero 本地文库扫描导入编排：扫描数据由 UtilityProcess 产出，导入按扫描令牌选择复制。
 import {
   copyFile,
   existsSync,
@@ -14,12 +23,6 @@ import {
   mkdirSync,
   rmSync,
 } from 'fs-extra'
-import { mergeServerChanges } from '../../infra/merge/merge'
-import { attachmentPath, resolveFolder } from '../../infra/paths'
-import * as attachments from '../attachments'
-import * as papers from '../papers'
-import { scanZoteroInWorker } from './scanClient'
-import { cleanText } from './scanCore'
 
 interface Scan { root: string, items: ZoteroItem[], createdAt: number }
 
@@ -53,7 +56,7 @@ export async function scanZoteroDirectory(
   const sourcePath = join(root, 'zotero.sqlite')
   if (!existsSync(sourcePath) || !lstatSync(sourcePath).isFile())
     throw new Error('所选目录中没有 zotero.sqlite')
-  const duplicateIndex = papers.createDuplicateIndex(core)
+  const duplicateIndex = createDuplicateIndex(core)
   const items = await scanZoteroInWorker(root)
   const scanId = randomUUID()
   // 同目录旧扫描被新扫描取代即释放(全量条目在内存,滞留无意义);其余目录的孤儿按 60 分钟上限兜底
@@ -73,7 +76,7 @@ export async function scanZoteroDirectory(
       const doi = normalizeDoi(cleanText(item.metadata.doi)) || null
       const matched = duplicateIndex.match(doi, item.metadata.title)
       const duplicate = matched
-        ? (papers.getPaper(core.handle, matched.id))
+        ? (getPaper(core.handle, matched.id))
         : null
       return {
         id: item.id,
@@ -117,7 +120,7 @@ export async function importZoteroSelection(
   if (!scan)
     throw new Error('扫描结果已过期，请重新扫描 Zotero 目录')
   const byId = new Map(scan.items.map(item => [item.id, item]))
-  const duplicateIndex = papers.createDuplicateIndex(core)
+  const duplicateIndex = createDuplicateIndex(core)
   const result = {
     imported: 0,
     merged: 0,
@@ -146,7 +149,7 @@ export async function importZoteroSelection(
     let created = false
     try {
       if (!paperId) {
-        const added = papers.addPaper(core, {
+        const added = addPaper(core, {
           ...item.metadata,
           arxiv_id: item.metadata.arxivId,
         }, selection.asNew)
@@ -162,7 +165,7 @@ export async function importZoteroSelection(
       }
       if (!paperId)
         throw new Error('创建论文失败')
-      const paper = papers.getPaper(core.handle, paperId)
+      const paper = getPaper(core.handle, paperId)
       if (!paper)
         throw new Error('目标论文不存在')
       const existingTagIds = Array.isArray(paper?.tagIds)
@@ -170,7 +173,7 @@ export async function importZoteroSelection(
         : []
       const mergedTagIds = [...existingTagIds]
       for (const tagName of item.tags) {
-        const tag = papers.addTag(core.handle, tagName) as { id?: string }
+        const tag = addTag(core.handle, tagName) as { id?: string }
         if (tag.id && !mergedTagIds.includes(tag.id))
           mergedTagIds.push(tag.id)
       }
@@ -202,10 +205,10 @@ export async function importZoteroSelection(
           throw new Error('Zotero 导入字段与文库合并失败')
         const patch = merged.changes[0]?.toLocal
         if (patch && Object.keys(patch).length)
-          papers.updatePaperFields(core, paperId, patch)
+          updatePaperFields(core, paperId, patch)
       }
       else if (mergedTagIds.length !== existingTagIds.length) {
-        papers.updatePaperFields(core, paperId, { tags: mergedTagIds })
+        updatePaperFields(core, paperId, { tags: mergedTagIds })
       }
       const folder = resolveFolder(core, paperId)
       const zoteroFolder = join(folder, 'Zotero')
@@ -254,7 +257,7 @@ export async function importZoteroSelection(
             throw error
           }
           try {
-            attachments.insertAttachment(
+            insertAttachment(
               core.handle,
               paperId,
               extname(target).slice(1).toLowerCase(),
@@ -280,7 +283,7 @@ export async function importZoteroSelection(
       else {
         result.imported++
       }
-      const indexed = papers.getPaper(core.handle, paperId) as
+      const indexed = getPaper(core.handle, paperId) as
         | { id: string, title?: string, doi?: string | null }
         | null
       if (indexed) {

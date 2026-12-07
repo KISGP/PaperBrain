@@ -1,22 +1,22 @@
+import { useTitlebarControls } from '@renderer/app/components/TitlebarControls'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
+import { logger } from '@renderer/lib/logger'
+import { isUiMotionReduced } from '@renderer/lib/motion'
+import { saveSetting } from '@renderer/lib/settings'
+import {
+  broadcastUiTheme,
+  normalizeTheme,
+  useEffectiveTheme,
+} from '@renderer/lib/theme'
+import { isPaperView } from '@renderer/store/store'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
 import { Copy, Minus, PanelRight, RefreshCw, Settings, Square, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
-import { useTitlebarControls } from '@/app/components/TitlebarControls'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
-import { logger } from '@/lib/logger'
-import { isUiMotionReduced } from '@/lib/motion'
-import { saveSetting } from '@/lib/settings'
-import {
-  broadcastUiTheme,
-  normalizeTheme,
-  useEffectiveTheme,
-} from '@/lib/theme'
-import { isPaperView } from '@/store/store'
 
 /* 太阳字形：圆心 + 8 条光线（独立 path，缩场时各自向自身 bbox 中心收缩） */
 const SUN_PATHS = [
@@ -218,7 +218,7 @@ export default function TopBar() {
 
   const controls = (
     <div
-      className="relative z-50 flex h-11 flex-none items-center gap-2 [-webkit-app-region:no-drag] pr-1.5"
+      className="relative z-50 flex h-11 flex-none items-center gap-2 pr-1.5 [-webkit-app-region:no-drag]"
       style={{
         transform: !shareHeader
           ? 'translateY(var(--shell-content-inset-y)) translateX(calc(var(--shell-content-inset-x) * -1))'

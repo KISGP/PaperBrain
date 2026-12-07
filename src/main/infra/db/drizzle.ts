@@ -1,7 +1,11 @@
+/**
+ * @description Schema 唯一事实源：全部表的 drizzle 定义（列映射 camelCase ↔ snake_case、外键、索引）。
+ * 建库 DDL 由 ddl.ts 从本文件运行时生成，按 server/local 两个表集合分别建库；新增列/索引只改这里。
+ * 集合内数组顺序 = 建库顺序（父表在前）。
+ */
+
 import type { AnySQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core'
-// Schema 唯一事实源：全部表的 drizzle 定义（列映射 camelCase ↔ snake_case、外键、索引）。
-// 建库 DDL 由 ddl.ts 从本文件运行时生成，按 server/local 两个表集合分别建库；新增列/索引只改这里。
-// 集合内数组顺序 = 建库顺序（父表在前）。
+import { nowTs } from '@main/infra/db/client'
 import {
 
   index,
@@ -13,7 +17,6 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
-import { nowTs } from './client'
 
 export const items = sqliteTable('items', {
   id: text('id').primaryKey(),

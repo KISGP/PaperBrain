@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
+import { GroupCaption } from '@renderer/features/settings/ui'
+import { cn } from '@renderer/lib/cn'
 import { LoaderCircle } from 'lucide-react'
-import { GroupCaption } from '@/features/settings/ui'
-import { cn } from '@/lib/cn'
 
 const ACCOUNT_STATUS = {
   loading: { label: '读取中', tone: 'text-muted' },

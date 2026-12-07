@@ -1,23 +1,26 @@
-import type { FormState } from '../lib/form'
+/**
+ * @description 网页入库面板：粘贴文章页链接或 DOI，经本地转换器服务（translator-server）抓取元数据
+ * （卷期页预填），确认后入库。页面为双栏工作台：左侧链接输入与元数据表单，右侧常驻预览卡
+ * 承载附件清单、本次下载开关与唯一提交入口。抓取不属于本地 PDF 提取，字段永远没有「已自动提取」
+ * 标记。状态常驻 features/add/store.ts（切视图不丢）；idle 有词时按钮=抓取（等效回车），
+ * ready 按 title 门控入库。
+ */
+
+import type { FormState } from '@renderer/features/add/lib/form'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { SearchField } from '@renderer/components/ui/SearchField'
+import Switch from '@renderer/components/ui/Switch'
+import { PaperFields } from '@renderer/features/add/components/fields'
+import { useAddStore } from '@renderer/features/add/store'
+import { cn } from '@renderer/lib/cn'
+import { isImeComposing } from '@renderer/lib/imeGuard'
+import { startPdfDownload } from '@renderer/store/pdfDownload'
 import { paperPatchOf } from '@shared/lib/paperForm'
 import { useQueryClient } from '@tanstack/react-query'
 import { Globe, Paperclip, Plus } from 'lucide-react'
-// 网页入库面板：粘贴文章页链接或 DOI，经本地转换器服务（translator-server）抓取元数据
-// （卷期页预填），确认后入库。页面为双栏工作台：左侧链接输入与元数据表单，右侧常驻预览卡
-// 承载附件清单、本次下载开关与唯一提交入口。抓取不属于本地 PDF 提取，字段永远没有「已自动提取」
-// 标记。状态常驻 features/add/store.ts（切视图不丢）；idle 有词时按钮=抓取（等效回车），
-// ready 按 title 门控入库。
 import { useCallback } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { SearchField } from '@/components/ui/SearchField'
-import Switch from '@/components/ui/Switch'
-import { cn } from '@/lib/cn'
-import { isImeComposing } from '@/lib/imeGuard'
-import { startPdfDownload } from '@/store/pdfDownload'
-import { useAddStore } from '../store/index'
-import { PaperFields } from './fields'
 
 /**
  * @description 网页抓取不属于本地 PDF 提取，预览字段永远没有「已自动提取」标记。
@@ -107,7 +110,7 @@ export default function WebPanel() {
         <SearchField
           size="lg"
           icon={<Globe size={15} aria-hidden="true" className="flex-none text-faint" />}
-          className={cn(error && 'border-danger hover:border-danger focus-within:border-danger')}
+          className={cn(error && 'border-danger focus-within:border-danger hover:border-danger')}
           value={input}
           placeholder="粘贴文章页链接或 DOI，如 https://…"
           onChange={e => useAddStore.getState().setWebInput(e.target.value)}
@@ -140,7 +143,7 @@ export default function WebPanel() {
               )
             : (
                 <div className="text-sm text-faint">
-                  支持 OpenReview 论坛 / PDF 页、期刊 / 会议 / arXiv 等预印本网页及 DOI；粘贴后自动抓取，回车等效
+                  粘贴链接后自动抓取
                 </div>
               )}
 
@@ -172,7 +175,7 @@ export default function WebPanel() {
           ? (
               <>
                 <div className="flex flex-col gap-1">
-                  <div className="text-base font-semibold leading-snug text-text">
+                  <div className="text-base leading-snug font-semibold text-text">
                     {titleReady ? form.title : '（标题为空）'}
                   </div>
                   <div className="text-sm leading-6 text-muted">

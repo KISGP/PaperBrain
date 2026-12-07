@@ -1,41 +1,40 @@
-// 设置页壳：左侧目录（含设置搜索）+ 右侧单列卡片内容区。
-// 目录选中态是会话内组件状态；切换分类时内容区滚回顶部。
-import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import ScrollPane from '@/components/ui/ScrollPane'
-import { SearchField } from '@/components/ui/SearchField'
-import SectionCard from '@/components/ui/SectionCard'
-import FeishuSettings from '@/features/cloud-docs/feishu/FeishuSettings'
-import GoogleDocsSettings from '@/features/cloud-docs/google-docs/GoogleDocsSettings'
-import { cloudDocsQueryKeys } from '@/features/cloud-docs/queryKeys'
-import TencentDocsSettings from '@/features/cloud-docs/tencent-docs/TencentDocsSettings'
-import {
-  connectorDescription,
-  connectorLabel,
-  ConnectorSwitch,
-} from '@/features/zotero'
-import { cn } from '@/lib/cn'
-import { CLOUD_DOCS_LABEL, CLOUD_DOCS_NAV } from '@/lib/sidebarNav'
-import { GroupCaption, SettingRow } from '../ui'
-import AboutCard from './About'
-import AgentSettingsPanel from './AgentSettings'
-import AnnColors from './AnnColors'
-import LatexSettings from './LatexSettings'
-import MdShortcutsCard from './MdShortcuts'
-import MdToolbarCard from './MdToolbar'
-import ModelSettings from './ModelSettings'
+/**
+ * @description 设置页壳：左侧目录（含设置搜索）+ 右侧单列卡片内容区。
+ * 目录选中态是会话内组件状态；切换分类时内容区滚回顶部。
+ */
+
+import { Button } from '@renderer/components/ui/Button'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
+import { SearchField } from '@renderer/components/ui/SearchField'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import FeishuSettings from '@renderer/features/cloud-docs/feishu/FeishuSettings'
+import GoogleDocsSettings from '@renderer/features/cloud-docs/google-docs/GoogleDocsSettings'
+import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
+import TencentDocsSettings from '@renderer/features/cloud-docs/tencent-docs/TencentDocsSettings'
+import AboutCard from '@renderer/features/settings/components/About'
+import AgentSettingsPanel from '@renderer/features/settings/components/AgentSettings'
+import AnnColors from '@renderer/features/settings/components/AnnColors'
+import LatexSettings from '@renderer/features/settings/components/LatexSettings'
+import MdShortcutsCard from '@renderer/features/settings/components/MdShortcuts'
+import MdToolbarCard from '@renderer/features/settings/components/MdToolbar'
+import ModelSettings from '@renderer/features/settings/components/ModelSettings'
 import {
   AdvancedPanel,
   AppearancePanel,
   ExtractPanel,
   GeneralPanel,
   SearchPanel,
-} from './panels'
-import ProxySettings from './ProxySettings'
-import RssSources from './RssSources'
-import SyncSettings from './SyncSettings'
-import TranslateSettings from './TranslateSettings'
+} from '@renderer/features/settings/components/panels'
+import ProxySettings from '@renderer/features/settings/components/ProxySettings'
+import RssSources from '@renderer/features/settings/components/RssSources'
+import SyncSettings from '@renderer/features/settings/components/SyncSettings'
+import TranslateSettings from '@renderer/features/settings/components/TranslateSettings'
+import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
+import ConnectorSwitch, { connectorDescription, connectorLabel } from '@renderer/features/zotero/components/ConnectorSwitch'
+import { cn } from '@renderer/lib/cn'
+import { CLOUD_DOCS_LABEL, CLOUD_DOCS_NAV } from '@renderer/lib/sidebarNav'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 
 /**
  * @description 设置分类，数组顺序决定目录展示顺序。
@@ -390,7 +389,7 @@ export default function Settings({
 
   return (
     <div className="absolute inset-0 bg-panel">
-      <div className="flex h-full w-full">
+      <div className="flex size-full">
         <nav
           className="flex w-59 flex-none flex-col border-r border-hairline pt-3"
           aria-label="设置分类"
@@ -414,7 +413,7 @@ export default function Settings({
                 : (
                     visibleGroups.map(group => (
                       <div key={group.title} className="flex flex-col space-y-0.5">
-                        <div className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-faint">
+                        <div className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-faint uppercase">
                           {group.title}
                         </div>
                         {group.items.map(id => <SectionButton key={id} id={id} active={section === id} onSelect={selectSection} />)}

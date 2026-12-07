@@ -1,4 +1,20 @@
+/**
+ * @description 设置页「订阅源」面板：自定义 feed 添加、源清单（启停 / 展开编辑名称与地址 / 删除）。
+ */
+
 import type { Feed } from '@shared/types'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import Select from '@renderer/components/ui/Select'
+import Switch from '@renderer/components/ui/Switch'
+import { Textarea } from '@renderer/components/ui/Textarea'
+import { intervalHoursOf, REFRESH_TIERS, useRssRefreshPref } from '@renderer/features/rss/refreshPref'
+import { GroupCaption } from '@renderer/features/settings/ui'
+import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
+import { cn } from '@renderer/lib/cn'
+import { saveSetting } from '@renderer/lib/settings'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ChevronDown,
@@ -8,25 +24,8 @@ import {
   Save,
   Trash2,
 } from 'lucide-react'
-// 设置页「订阅源」面板：自定义 feed 添加、源清单（启停 / 展开编辑名称与地址 / 删除）。
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import SectionCard from '@/components/ui/SectionCard'
-import Select from '@/components/ui/Select'
-import Switch from '@/components/ui/Switch'
-import { Textarea } from '@/components/ui/Textarea'
-import {
-  intervalHoursOf,
-  REFRESH_TIERS,
-  useRssRefreshPref,
-} from '@/features/rss'
-import { useIpcEvents } from '@/hooks/useIpcEvents'
-import { cn } from '@/lib/cn'
-import { saveSetting } from '@/lib/settings'
-import { GroupCaption } from '../ui'
 
 export default function RssSources() {
   const qc = useQueryClient()
@@ -274,7 +273,7 @@ export default function RssSources() {
             aria-label="feed 地址"
           />
           <Input
-            className="w-[9rem]"
+            className="w-36"
             placeholder="名称（必填）"
             value={title}
             onChange={e => setTitle(e.target.value)}
@@ -333,7 +332,7 @@ export default function RssSources() {
                               ? `${Math.min(100, Math.round((pg.loaded / pg.total) * 100))}%`
                               : `${Math.round(pg.loaded / 1024)}KB`
                           return (
-                            <span className="flex-none text-xs tabular-nums text-faint">
+                            <span className="flex-none text-xs text-faint tabular-nums">
                               导入中
                               {' '}
                               {pct}
@@ -384,7 +383,7 @@ export default function RssSources() {
 
                       {open
                         ? (
-                            <div className="mt-2 rounded-md bg-panel-soft px-3 pb-2.5 pt-2.5">
+                            <div className="mt-2 rounded-md bg-panel-soft px-3 py-2.5">
                               <Input
                                 placeholder="名称"
                                 value={d.title}
@@ -490,7 +489,7 @@ export default function RssSources() {
             填写有效正则后自动生效，命中标题或摘要的条目会从列表中隐藏。
           </p>
           <Textarea
-            className="mt-2 min-h-[5.5rem] resize-y font-mono text-sm leading-[1.6]"
+            className="mt-2 min-h-22 resize-y font-mono text-sm leading-[1.6]"
             placeholder={'每行一条正则，例如：\\bsponsored\\b'}
             value={regexText ?? filterRegexes.join('\n')}
             onChange={e => setRegexText(e.target.value)}

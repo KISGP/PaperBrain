@@ -1,8 +1,7 @@
+import type { Core, Emitter } from '@main/infra/core'
 import type { ZoteroConnectorBindFailure } from '@shared/zotero'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
-import type { Core, Emitter } from '../../infra/core'
 import { randomUUID } from 'node:crypto'
-// Zotero Connector loopback HTTP 服务。
 import {
   createServer,
 
@@ -10,6 +9,10 @@ import {
 import { basename, extname, join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+// eslint-disable-next-line paperbrain/imports-boundary -- 模块整体作为依赖注入值传递，文件内同名局部声明遮蔽无法具名化
+import * as attachments from '@main/domains/attachments'
+import { addPaper, addTag, getPaper, updatePaperFields } from '@main/domains/papers'
+import { attachmentsRoot, resolveFolder } from '@main/infra/paths'
 import {
   matchArxivIdInText,
   normalizeArxivId,
@@ -29,9 +32,6 @@ import {
   rmSync,
   writeFileSync,
 } from 'fs-extra'
-import { attachmentsRoot, resolveFolder } from '../../infra/paths'
-import * as attachments from '../attachments'
-import * as papers from '../papers'
 
 const HOST = '127.0.0.1'
 const PORT = 23119
@@ -695,9 +695,9 @@ export class ConnectorService {
           pages: String(item.pages ?? '').slice(0, 100),
         }
         let paperId = ''
-        let added: ReturnType<typeof papers.addPaper>
+        let added: ReturnType<typeof addPaper>
         try {
-          added = papers.addPaper(this.core, metadata)
+          added = addPaper(this.core, metadata)
         }
         catch (error) {
           logger.error(
@@ -838,7 +838,7 @@ export class ConnectorService {
    * @param rawTags Connector 标签数组。
    */
   private mergeTags(paperId: string, rawTags: unknown[]): void {
-    const paper = papers.getPaper(this.core.handle, paperId)
+    const paper = getPaper(this.core.handle, paperId)
     const existing = Array.isArray(paper?.tagIds)
       ? (paper.tagIds as string[])
       : []
@@ -850,14 +850,14 @@ export class ConnectorService {
           : String((raw as Record<string, unknown>)?.tag ?? '')
       if (!label.trim())
         continue
-      const tag = papers.addTag(this.core.handle, label.trim()) as {
+      const tag = addTag(this.core.handle, label.trim()) as {
         id?: string
       }
       if (tag.id && !ids.includes(tag.id))
         ids.push(tag.id)
     }
     if (ids.length !== existing.length)
-      papers.updatePaperFields(this.core, paperId, { tags: ids })
+      updatePaperFields(this.core, paperId, { tags: ids })
   }
 
   /**
@@ -1080,7 +1080,7 @@ export class ConnectorService {
       uncommittedFile = temp
       await pipeline(request, limit, createWriteStream(temp, { fd }))
       paperId = this.core.handle.db.transaction(() => {
-        const added = papers.addPaper(this.core, { title, url: paperUrl })
+        const added = addPaper(this.core, { title, url: paperUrl })
         const id = 'paper' in added
           ? String((added.paper as { id?: string } | undefined)?.id ?? '')
           : String(added.paperId ?? '')
@@ -1295,7 +1295,7 @@ export class ConnectorService {
    */
   private createWebPageItem(title: string, url: string): SavedItem {
     const normalizedTitle = title.trim().slice(0, 500) || url || '网页快照'
-    const added = papers.addPaper(this.core, {
+    const added = addPaper(this.core, {
       title: normalizedTitle,
       url: url.slice(0, 2048),
     })

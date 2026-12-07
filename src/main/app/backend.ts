@@ -1,48 +1,42 @@
+/**
+ * @description 后端装配：打开 SQLite、构建各域服务实例并组装 Deps——IPC 命令层的统一依赖面。
+ */
+
+import type { CanvasSource, ChatDataSources, FigureImageSource, FormulaSource } from '@main/domains/agent'
+import type { AttachmentDeps } from '@main/domains/attachments'
+import type { CanvasService } from '@main/domains/canvas'
+import type { DownloadWorkflowDeps } from '@main/domains/download'
+import type { AttachmentFiles, ExtractResult, FigureDeps, PageLayoutResult } from '@main/domains/extract'
+import type { Core, Emitter } from '@main/infra/core'
+import type { DbHandle } from '@main/infra/db/client'
+import type { EditorTabs } from '@main/infra/editorTabs'
 import type { PaperDetail, TranslateDetectResult } from '@shared/types'
-import type { CanvasSource, ChatDataSources, FigureImageSource, FormulaSource } from '../domains/agent/types'
-import type { AttachmentDeps } from '../domains/attachments'
-import type { CanvasService } from '../domains/canvas/service'
-import type { DownloadWorkflowDeps } from '../domains/download'
-import type { AttachmentFiles } from '../domains/extract/attachmentFiles'
-import type { ExtractResult, PageLayoutResult } from '../domains/extract/service'
-import type { Core, Emitter } from '../infra/core'
-import type { DbHandle } from '../infra/db/client'
-import type { EditorTabs } from '../infra/editorTabs'
 import { performance } from 'node:perf_hooks'
+import { setLibraryDirtyHook } from '@main/app/events'
+import { AgentService, openChatsConn } from '@main/domains/agent'
+import { allAttachments, defaultPdfAttachment, getAttachment, getAttachmentByItem, insertAttachment, listAttachmentRows, repairAttachments, replacePdf } from '@main/domains/attachments'
+import { createCanvasService } from '@main/domains/canvas'
+import { activeFigures, cancelForFile, createPaperTextSource, createRunner, DetectPool, ExtractorService, hasFiguresTaskForPaper, listFigures, listFormulas, onAttachmentsChanged, removeSourceDir, repair, resolveFigureFilePath, rewritePdfPath, rewritePdfPathPrefix, startExtraction, stopRepair } from '@main/domains/extract'
+import { getPaper } from '@main/domains/papers'
+import { LibrarySearchClient } from '@main/domains/search/local'
+import { runSearch } from '@main/domains/search/net'
+import { getSettings } from '@main/domains/settings'
+import { readIntentionallyMissingAttachments, recoverConflictResolutionOnStartup, writeIntentionallyMissingAttachments } from '@main/domains/sync'
+import { TranslateService } from '@main/domains/translate'
+import { ConnectorService, TranslatorServerService } from '@main/domains/zotero'
+import { initCache } from '@main/infra/cache'
+import { closeSqlite, openLocalConn, openServerConn } from '@main/infra/db/client'
+import { extraIndexSql, localTables, serverSchemaTables } from '@main/infra/db/drizzle'
+import { createSchema } from '@main/infra/db/schema'
+import { resolveFolder } from '@main/infra/paths'
+import { setAppProxy } from '@main/infra/proxy'
+import { closeExternalTabGroup, isDocTabOpen, openExternalTab, openTab } from '@main/tabs'
 import {
   normalizeOnnxGpuDeviceId,
   normalizeOnnxInferenceDevice,
 } from '@shared/lib/inferenceDevice'
 import { clampRange, DETECT_CONCURRENCY, EXTRACT_CONCURRENCY } from '@shared/lib/settingsMeta'
-// 后端装配：打开 SQLite、构建各域服务实例并组装 Deps——IPC 命令层的统一依赖面。
 import log from 'electron-log/main'
-import { AgentService } from '../domains/agent'
-import { openChatsConn } from '../domains/agent/repos/chatsDb'
-import * as attachments from '../domains/attachments'
-import { createCanvasService } from '../domains/canvas/service'
-import { DetectPool } from '../domains/extract/detectPool'
-import * as figures from '../domains/extract/figures'
-import { createPaperTextSource } from '../domains/extract/paperText'
-import * as tasksRepo from '../domains/extract/repos/extractTasks'
-import * as figuresRepo from '../domains/extract/repos/figures'
-import * as formulasRepo from '../domains/extract/repos/formulas'
-import { ExtractorService } from '../domains/extract/service'
-import * as papersRepo from '../domains/papers/repos/papers'
-import { LibrarySearchClient } from '../domains/search/local/client'
-import { runSearch } from '../domains/search/net'
-import * as settingsRepo from '../domains/settings/service'
-import { readIntentionallyMissingAttachments, writeIntentionallyMissingAttachments } from '../domains/sync/engine/state'
-import { recoverConflictResolutionOnStartup } from '../domains/sync/service'
-import { TranslateService } from '../domains/translate'
-import { ConnectorService, TranslatorServerService } from '../domains/zotero'
-import { initCache } from '../infra/cache'
-import { closeSqlite, openLocalConn, openServerConn } from '../infra/db/client'
-import { extraIndexSql, localTables, serverSchemaTables } from '../infra/db/drizzle'
-import { createSchema } from '../infra/db/schema'
-import { resolveFolder } from '../infra/paths'
-import { setAppProxy } from '../infra/proxy'
-import * as readerTabs from '../tabs'
-import { setLibraryDirtyHook } from './events'
 
 export type Json = Record<string, unknown>
 
@@ -92,7 +86,7 @@ export interface Deps {
   /** Zotero Connector loopback 服务。 */
   connector: ConnectorService
   /** 图表任务编排依赖（extract 域命令与启动修复用） */
-  figDeps: figures.FigureDeps
+  figDeps: FigureDeps
   /** 附件行读取端口（extract 域命令与图表任务共用）。 */
   files: AttachmentFiles
   /** PDF 下载编排依赖。 */
@@ -150,7 +144,7 @@ export function initBackend(
       ...prepared,
       close: () => {
         setLibraryDirtyHook(null)
-        figures.stopRepair(figDeps)
+        stopRepair(figDeps)
         for (const stop of [
           () => extractor.destroy(),
           () => detectPool.dispose(),
@@ -209,7 +203,7 @@ function prepareBackend(
   const backendAssemblyStartedAt = performance.now()
   // 迁移后首次启动：队列里的绝对 PDF 路径指向前一位置，统一改写到新根（重启修复）
   if (previousDir && previousDir !== dataDir) {
-    const rewritten = tasksRepo.rewritePdfPathPrefix(localHandle, previousDir, dataDir)
+    const rewritten = rewritePdfPathPrefix(localHandle, previousDir, dataDir)
     if (rewritten) {
       log.scope('storage').info(`提取任务路径改写: ${rewritten} 行 ${previousDir} → ${dataDir}`)
     }
@@ -217,19 +211,19 @@ function prepareBackend(
   const core: Core = { dataDir, handle, localHandle }
   // extract 域的附件行读取端口由本层实现，域内不引用 papers/attachments 实现
   const attachmentFiles: AttachmentFiles = {
-    getAttachment: attachmentId => attachments.getAttachment(handle, attachmentId),
+    getAttachment: attachmentId => getAttachment(handle, attachmentId),
     getAttachmentByItem: (paperId, fileName) =>
-      attachments.getAttachmentByItem(handle, paperId, fileName),
+      getAttachmentByItem(handle, paperId, fileName),
     listAttachments: paperId =>
-      (attachments.listAttachmentRows(handle, paperId) as Array<Record<string, unknown>>).map(row => ({
+      (listAttachmentRows(handle, paperId) as Array<Record<string, unknown>>).map(row => ({
         id: String(row.id),
         ext: String(row.ext),
         fileName: String(row.fileName),
         isMain: row.isMain === true,
       })),
-    allAttachments: () => attachments.allAttachments(handle),
+    allAttachments: () => allAttachments(handle),
     defaultPdfAttachment: (paperId) => {
-      const row = attachments.defaultPdfAttachment(handle, paperId)
+      const row = defaultPdfAttachment(handle, paperId)
       return row
         ? {
             id: String(row.id),
@@ -240,7 +234,7 @@ function prepareBackend(
         : null
     },
     insertAttachment: (paperId, ext, fileName, opts) => {
-      attachments.insertAttachment(handle, paperId, ext, fileName, opts)
+      insertAttachment(handle, paperId, ext, fileName, opts)
     },
   }
   // 摘要检测的 Promise 桥：路由插行后登记，worker 结算时兑现
@@ -253,17 +247,17 @@ function prepareBackend(
   const trans = new TranslateService({
     core,
     emit,
-    getSettings: () => settingsRepo.getSettings(core),
+    getSettings: () => getSettings(core),
   })
   // 本地文库检索（检索 worker 门面）：置脏端口与事件置脏钩子共走同一实例
   const librarySearch = new LibrarySearchClient(
     dataDir,
     emit,
-    id => papersRepo.getPaper(handle, id) as PaperDetail | null,
+    id => getPaper(handle, id) as PaperDetail | null,
   )
   const markLibraryDirty = (paperIds?: string[]): void => librarySearch.markDirty(paperIds)
 
-  const runner = figures.createRunner(
+  const runner = createRunner(
     {
       core,
       detectPool,
@@ -313,14 +307,14 @@ function prepareBackend(
     resolveCancelledWaiters,
   )
   // 并行进程数按设置初值装配
-  const settings = settingsRepo.getSettings(core)
+  const settings = getSettings(core)
   const inferenceDevice = normalizeOnnxInferenceDevice(settings.onnxInferenceDevice)
   const gpuDeviceId = normalizeOnnxGpuDeviceId(settings.onnxGpuDeviceId)
   extractor.setInferenceDevice(inferenceDevice, gpuDeviceId)
   detectPool.setInferenceDevice(inferenceDevice, gpuDeviceId)
   extractor.setConcurrency(clampRange(settings.extractConcurrency, EXTRACT_CONCURRENCY))
   detectPool.setConcurrency(clampRange(settings.detectConcurrency, DETECT_CONCURRENCY))
-  const figDeps: figures.FigureDeps = {
+  const figDeps: FigureDeps = {
     core,
     extractor,
     detectPool,
@@ -335,16 +329,16 @@ function prepareBackend(
     emit,
     usage: {
       isDocTabOpen: (paperId, fileName, ignoredLatexWorkspaceRoot) =>
-        readerTabs.isDocTabOpen(paperId, fileName, ignoredLatexWorkspaceRoot),
+        isDocTabOpen(paperId, fileName, ignoredLatexWorkspaceRoot),
     },
     hooks: {
-      cancelForFile: (paperId, fileName) => figures.cancelForFile(figDeps, paperId, fileName),
-      onAttachmentsChanged: paperId => figures.onAttachmentsChanged(figDeps, paperId),
+      cancelForFile: (paperId, fileName) => cancelForFile(figDeps, paperId, fileName),
+      onAttachmentsChanged: paperId => onAttachmentsChanged(figDeps, paperId),
       removeSourceDir: (coreArg, paperId, attachmentId) =>
-        figures.removeSourceDir(coreArg, paperId, attachmentId),
-      rewritePdfPath: (localHandleArg, from, to) => tasksRepo.rewritePdfPath(localHandleArg, from, to),
+        removeSourceDir(coreArg, paperId, attachmentId),
+      rewritePdfPath: (localHandleArg, from, to) => rewritePdfPath(localHandleArg, from, to),
       rewritePdfPathPrefix: (localHandleArg, from, to) =>
-        tasksRepo.rewritePdfPathPrefix(localHandleArg, from, to),
+        rewritePdfPathPrefix(localHandleArg, from, to),
     },
     extractor,
     trans,
@@ -354,7 +348,7 @@ function prepareBackend(
     emit,
     papers: {
       getPaper: (id) => {
-        const row = papersRepo.getPaper(handle, id)
+        const row = getPaper(handle, id)
         return row
           ? {
               title: typeof row.title === 'string'
@@ -369,10 +363,10 @@ function prepareBackend(
     },
     attachments: {
       folderFor: itemId => resolveFolder(core, itemId),
-      replacePdf: (itemId, fileName) => attachments.replacePdf(core, itemId, fileName),
+      replacePdf: (itemId, fileName) => replacePdf(core, itemId, fileName),
     },
     extract: {
-      onAttachmentsChanged: paperId => figures.onAttachmentsChanged(figDeps, paperId),
+      onAttachmentsChanged: paperId => onAttachmentsChanged(figDeps, paperId),
     },
   }
   // 回填 extractor 引用（编排期才使用，构造顺序无碍）
@@ -380,7 +374,7 @@ function prepareBackend(
   // agent 读图工具的图片源能力（extract 域实现；agent 域不 import extract 域）
   const imageSource: FigureImageSource = {
     listFigures: paperId =>
-      figuresRepo.listFigures(handle, paperId).map(r => ({
+      listFigures(handle, paperId).map(r => ({
         attachmentId: String(r.attachmentId),
         kind: String(r.kind),
         num: Number(r.num),
@@ -391,14 +385,14 @@ function prepareBackend(
         file: String(r.file),
         pdfName: String(r.pdfName),
       })),
-    resolvePath: (paperId, attachmentId, kind, file) => figures.resolveFigureFilePath(core, attachmentFiles, paperId, attachmentId, kind, file, false),
-    extractionActive: paperId => tasksRepo.activeFigures(localHandle, paperId).length > 0,
-    extractionEverRun: paperId => tasksRepo.hasFiguresTaskForPaper(localHandle, paperId),
-    triggerExtraction: paperId => figures.startExtraction(figDeps, paperId),
+    resolvePath: (paperId, attachmentId, kind, file) => resolveFigureFilePath(core, attachmentFiles, paperId, attachmentId, kind, file, false),
+    extractionActive: paperId => activeFigures(localHandle, paperId).length > 0,
+    extractionEverRun: paperId => hasFiguresTaskForPaper(localHandle, paperId),
+    triggerExtraction: paperId => startExtraction(figDeps, paperId),
   }
   const formulaSource: FormulaSource = {
     listFormulas: paperId =>
-      formulasRepo.listFormulas(handle, paperId, localHandle).map(row => ({
+      listFormulas(handle, paperId, localHandle).map(row => ({
         page: Number(row.page),
         num: Number(row.num),
         latex: String(row.latex),
@@ -409,8 +403,8 @@ function prepareBackend(
   const canvasService = createCanvasService({
     core,
     emit,
-    openTab: readerTabs.openTab,
-    isTabOpen: readerTabs.isDocTabOpen,
+    openTab,
+    isTabOpen: isDocTabOpen,
   })
   // 注入面适配:agent 侧 ops 为宽松 JSON 形状(边界校验在 canvas 实现内),装配层窄化对齐注入签名
   const canvasSource: CanvasSource = {
@@ -450,7 +444,7 @@ function prepareBackend(
       core,
       chatsHandle,
       dataDir,
-      () => settingsRepo.getSettings(core),
+      () => getSettings(core),
       imageSource,
       formulaSource,
       canvasSource,
@@ -462,11 +456,11 @@ function prepareBackend(
     ),
     canvas: canvasService,
     editorTabs: {
-      open: readerTabs.openExternalTab,
-      closeGroup: readerTabs.closeExternalTabGroup,
+      open: openExternalTab,
+      closeGroup: closeExternalTabGroup,
     },
     translatorServer: new TranslatorServerService(),
-    connector: new ConnectorService(core, emit, paperId => figures.onAttachmentsChanged(figDeps, paperId)),
+    connector: new ConnectorService(core, emit, paperId => onAttachmentsChanged(figDeps, paperId)),
     figDeps,
     files: attachmentFiles,
     download,
@@ -481,7 +475,7 @@ function prepareBackend(
   measureStartupPhase('attachmentRepair', () => {
     try {
       const missing = readIntentionallyMissingAttachments(core)
-      const stillMissing = attachments.repairAttachments(core, missing)
+      const stillMissing = repairAttachments(core, missing)
       if (stillMissing.size !== missing.size)
         writeIntentionallyMissingAttachments(core, stillMissing)
     }
@@ -504,7 +498,7 @@ function prepareBackend(
       })
       const startedAt = performance.now()
       try {
-        figures.repair(figDeps)
+        repair(figDeps)
       }
       catch (error) {
         log.scope('extract').error('提取启动修复失败', error)

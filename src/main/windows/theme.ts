@@ -1,8 +1,10 @@
-// 主题（浅色/深色/跟随系统）与配色方案主进程侧：窗口原生底色随两者同步。
-// 设置读取经注入的回调（deps 在 initBackend 装配后才可用），system 档按系统偏好解析。
+/**
+ * @description 主题（浅色/深色/跟随系统）与配色方案主进程侧：窗口原生底色随两者同步。
+ * 设置读取经注入的回调（deps 在 initBackend 装配后才可用），system 档按系统偏好解析。
+ */
 
+import type { Json } from '@main/infra/db/client'
 import type { CustomThemeScheme, RadixSchemePair, ThemeSchemeRef } from '@shared/lib/themeSchemes'
-import type { Json } from '../infra/db/client'
 import {
 
   DEFAULT_THEME_SCHEME,

@@ -1,6 +1,7 @@
 /**
  * @description 云文档上传提示的宽度限制。
  */
+
 export const CLOUD_DOCS_UPLOAD_TOAST_CLS = 'w-sm max-w-[calc(100vw-2rem)]'
 
 /**

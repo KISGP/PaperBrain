@@ -1,5 +1,5 @@
-import type { FitMode } from '../../pdf/lib/viewportEngine'
-import { logger } from '@/lib/logger'
+import type { FitMode } from '@renderer/features/pdf/lib/viewportEngine'
+import { logger } from '@renderer/lib/logger'
 
 /**
  * @description 单份 PDF 的本机阅读状态。

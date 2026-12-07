@@ -1,12 +1,15 @@
+/**
+ * @description 主进程 PDF 正文提取（全局聊天 read_paper_text 工具后端）：按文件缓存整册页文本，
+ * 提取经 infra/pdfiumText 单点（空格合成 + 码点清洗），wasm 实例与渲染类调用共享。
+ * 光栅与模型推理仍走 extract worker。
+ */
+
+import type { AttachmentFiles } from '@main/domains/extract/attachmentFiles'
+import type { Core } from '@main/infra/core'
 import type { PaperTextSource } from '@shared/types'
-import type { Core } from '../../infra/core'
-import type { AttachmentFiles } from './attachmentFiles'
-// 主进程 PDF 正文提取（全局聊天 read_paper_text 工具后端）：按文件缓存整册页文本，
-// 提取经 infra/pdfiumText 单点（空格合成 + 码点清洗），wasm 实例与渲染类调用共享。
-// 光栅与模型推理仍走 extract worker。
+import { attachmentPath } from '@main/infra/paths'
+import { extractPdfPages } from '@main/infra/pdfiumText'
 import { readFile, stat } from 'fs-extra'
-import { attachmentPath } from '../../infra/paths'
-import { extractPdfPages } from '../../infra/pdfiumText'
 
 /**
  * @description 单页文本字符上限：超长页截断并附标记，防止工具输出撑爆会话上下文。

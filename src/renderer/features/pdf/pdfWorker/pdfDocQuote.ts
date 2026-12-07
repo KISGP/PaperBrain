@@ -1,12 +1,15 @@
+/**
+ * @description 批注定位域：agent 给出的「页码 + 引用原文」在 worker 内文本流上匹配，输出归一化 quads segments。
+ * 拼接与规范化规则必须与全文注入侧（features/agent/pdfText.ts）一致，quote 才能与定位基准同源。
+ */
+
+import type { FindMatch } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
+import type { TextItemLike } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
 import type { AnnotationSegment } from '@shared/types'
-import type { FindMatch } from './pdfDocApi'
-import type { TextItemLike } from './pdfDocCtx'
-// 批注定位域：agent 给出的「页码 + 引用原文」在 worker 内文本流上匹配，输出归一化 quads segments。
-// 拼接与规范化规则必须与全文注入侧（features/agent/pdfText.ts）一致，quote 才能与定位基准同源。
+import { splitSentences } from '@renderer/features/pdf/lib/pdfSentenceSplit'
+import { alignKeywordSpan, findOccurrences, isDehyphenJoin, separatorBetween } from '@renderer/features/pdf/pdfWorker/pdfAnchorMatch'
+import { docRef, getPage } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
 import * as pdfjsLib from 'pdfjs-dist'
-import { splitSentences } from '../lib/pdfSentenceSplit'
-import { alignKeywordSpan, findOccurrences, isDehyphenJoin, separatorBetween } from './pdfAnchorMatch'
-import { docRef, getPage } from './pdfDocCtx'
 
 /**
  * @description 单个文本项的显示 bbox（viewport scale=1；yTop/yBottom 以基线 ± 字形高近似）。

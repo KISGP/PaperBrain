@@ -1,5 +1,8 @@
-// 本机缓存：dataDir/cache.json，顶层按命名空间分段，只存与用户数据无关的本机信息（如 agent 探测结果）。
-// 读写经 lowdb（原子写）；文件损坏或结构异常时降级为空缓存并记日志，下次写入覆盖。
+/**
+ * @description 本机缓存：dataDir/cache.json，顶层按命名空间分段，只存与用户数据无关的本机信息（如 agent 探测结果）。
+ * 读写经 lowdb（原子写）；文件损坏或结构异常时降级为空缓存并记日志，下次写入覆盖。
+ */
+
 import { join } from 'node:path'
 import log from 'electron-log/main'
 import { Low } from 'lowdb'

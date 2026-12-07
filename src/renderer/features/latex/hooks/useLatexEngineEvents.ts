@@ -1,7 +1,7 @@
+import { useLatexEngineDownload } from '@renderer/features/latex/store/engineDownload'
+import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
 import { useEffect } from 'react'
-import { listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
-import { useLatexEngineDownload } from '../store/engineDownload'
 
 /**
  * @description 订阅 Tectonic 引擎安装进度事件，驱动引擎下载任务状态。

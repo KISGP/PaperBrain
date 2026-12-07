@@ -1,13 +1,8 @@
+import type { FigureDeps } from '@main/domains/extract'
+import type { Core } from '@main/infra/core'
 import type { LayoutBox } from '@shared/lib/layoutModel'
-import type { Core } from '../../infra/core'
-import type { FigureDeps } from '../extract'
 import { basename, extname, join } from 'node:path'
-import { LAYOUT_CLS } from '@shared/lib/layoutModel'
-import { sanitizeFileBase } from '@shared/lib/sanitize'
-import log from 'electron-log/main'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs-extra'
-import { attachmentPath, resolveFolder } from '../../infra/paths'
-import * as attachmentsRepo from '../attachments'
+import { getAttachment, insertAttachment, listAttachmentRows } from '@main/domains/attachments'
 import {
   ensureAttachmentFormulas,
   ensureAttachmentResults,
@@ -16,8 +11,13 @@ import {
   listFormulasForAttachment,
   listReferencesForAttachment,
   readFiguresForMarkdown,
-} from '../extract'
-import * as papersRepo from './repos/papers'
+} from '@main/domains/extract'
+import { getPaper } from '@main/domains/papers/repos/papers'
+import { attachmentPath, resolveFolder } from '@main/infra/paths'
+import { LAYOUT_CLS } from '@shared/lib/layoutModel'
+import { sanitizeFileBase } from '@shared/lib/sanitize'
+import log from 'electron-log/main'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs-extra'
 
 const exportLog = log.scope('markdown-export')
 const TEXT_REGION_CLASSES = new Set<number>([
@@ -82,7 +82,7 @@ export async function exportPdfToMarkdown(
   paperId: string,
   attachmentId: string,
 ): Promise<{ fileName: string }> {
-  const attachment = attachmentsRepo.getAttachment(core.handle, attachmentId) as
+  const attachment = getAttachment(core.handle, attachmentId) as
     | { id: string, item_id: string, ext: string, file_name: string }
     | undefined
   if (!attachment || attachment.item_id !== paperId || attachment.ext !== 'pdf') {
@@ -108,7 +108,7 @@ export async function exportPdfToMarkdown(
   ])
 
   const formulaRows = listFormulasForAttachment(core.handle, attachmentId, core.localHandle)
-  const paper = papersRepo.getPaper(core.handle, paperId) as PaperInfo | null
+  const paper = getPaper(core.handle, paperId) as PaperInfo | null
   const modelPath = installedLayoutFile(core)
   const pages = await extractPdfPages(pdfPath, formulaRows, page =>
     figDeps.detectPool.request({
@@ -1007,7 +1007,7 @@ function writeMarkdownAttachment(
   const rawStem = basename(pdfName, extname(pdfName))
   const stem = sanitizeFileBase(rawStem).replace(/\.\./g, '_') || 'paper'
   const registered = new Set(
-    (attachmentsRepo.listAttachmentRows(core.handle, paperId) as Array<{ fileName: string }>).map(row => row.fileName.toLowerCase()),
+    (listAttachmentRows(core.handle, paperId) as Array<{ fileName: string }>).map(row => row.fileName.toLowerCase()),
   )
   for (let index = 0; ; index++) {
     const fileName = `${stem}${index
@@ -1025,7 +1025,7 @@ function writeMarkdownAttachment(
       throw error
     }
     try {
-      attachmentsRepo.insertAttachment(core.handle, paperId, 'md', fileName)
+      insertAttachment(core.handle, paperId, 'md', fileName)
       return fileName
     }
     catch (error) {

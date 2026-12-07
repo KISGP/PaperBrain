@@ -1,10 +1,10 @@
+import type { SyncProgressUpdate, SyncSnapshot } from '@main/domains/sync/engine/types'
+import type { SyncFileBackend } from '@main/domains/sync/types'
+import type { Core } from '@main/infra/core'
 import type { SyncMode } from '@shared/sync'
-import type { Core } from '../../../infra/core'
-import type { SyncFileBackend } from '../types'
-import type { SyncProgressUpdate, SyncSnapshot } from './types'
-import { getTableShapes, readLocalRecords } from './records'
-import { readRemoteManifest, readRemoteRecords } from './remote'
-import { readBaseline } from './state'
+import { getTableShapes, readLocalRecords } from '@main/domains/sync/engine/records'
+import { readRemoteManifest, readRemoteRecords } from '@main/domains/sync/engine/remote'
+import { readBaseline } from '@main/domains/sync/engine/state'
 
 /**
  * @description 读取本地记录、共同基准和远端清单，组成一轮同步输入。

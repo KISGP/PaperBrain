@@ -1,4 +1,7 @@
-// RSS/Atom 解析：包 rss-parser，归一化为内部条目结构。
+/**
+ * @description RSS/Atom 解析：包 rss-parser，归一化为内部条目结构。
+ */
+
 import Parser from 'rss-parser'
 
 /**

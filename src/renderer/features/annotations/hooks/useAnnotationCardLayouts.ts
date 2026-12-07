@@ -1,8 +1,8 @@
 import type { AnnotationCardOrder } from '@shared/types'
+import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
 
 /**
  * @description 读取当前 PDF 各页的手动排布，提交拖动或恢复操作并处理同步刷新。

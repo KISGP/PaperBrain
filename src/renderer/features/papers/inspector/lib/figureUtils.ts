@@ -1,4 +1,7 @@
-// 图表标题与 pbimg:// 地址构造（缩略格/图集预览共用）。
+/**
+ * @description 图表标题与 pbimg:// 地址构造（缩略格/图集预览共用）。
+ */
+
 import type { FigureItem } from '@shared/types'
 
 /* 图表标题：标签 + 题注首行（缩略图/预览共用） */

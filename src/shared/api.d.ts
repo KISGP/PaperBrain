@@ -1,16 +1,21 @@
-import type { AuthorizationReply } from './cancelledError'
-import type { CloudDocsProvider, CloudDocsUploadResult } from './cloudDocs'
-import type { FeishuConnection, FeishuFile, FeishuFileAction, FeishuFileActionResult, FeishuFilePage, FeishuRegistrationStatus, FeishuSearchPage, FeishuWikiNodePage, FeishuWikiSpacePage } from './cloudDocs/feishu'
-import type { GoogleDocsConnection, GoogleDocsDisconnectResult, GoogleDocsFilePage, GoogleDocsStatus } from './cloudDocs/googleDocs'
-import type { TencentDocsEntry, TencentDocsPage, TencentDocsStatus } from './cloudDocs/tencentDocs'
-import type { ExtractModelId, ExtractModelsStatus } from './extractModels'
-import type { ReaderTabEventPayload } from './readerTabs'
-import type { SearchFilters } from './search/filters'
+/**
+ * @description window.api 全局类型：preload（contextBridge）暴露面的唯一契约。
+ * main / preload / renderer 三方共同引用；实现表在 src/preload/index.ts，
+ * 命令路由在 src/main/app/ipc.ts（handler 实现在各域 commands.ts）——四处新增/改名须同步。
+ */
+
+import type { AuthorizationReply } from '@shared/cancelledError'
+import type { FeishuConnection, FeishuFile, FeishuFileAction, FeishuFileActionResult, FeishuFilePage, FeishuRegistrationStatus, FeishuSearchPage, FeishuWikiNodePage, FeishuWikiSpacePage } from '@shared/cloudDocs/feishu'
+import type { GoogleDocsConnection, GoogleDocsDisconnectResult, GoogleDocsFilePage, GoogleDocsStatus } from '@shared/cloudDocs/googleDocs'
+import type { TencentDocsEntry, TencentDocsPage, TencentDocsStatus } from '@shared/cloudDocs/tencentDocs'
+import type { ExtractModelId, ExtractModelsStatus } from '@shared/extractModels'
+import type { ReaderTabEventPayload } from '@shared/readerTabs'
+import type { SearchFilters } from '@shared/search/filters'
 import type {
   LibrarySearchProgress,
   LibrarySearchResult,
-} from './search/local/types'
-import type { SearchResult } from './search/net/types'
+} from '@shared/search/local/types'
+import type { SearchResult } from '@shared/search/net/types'
 import type {
   R2ConnectionInput,
   R2TargetSummary,
@@ -23,10 +28,7 @@ import type {
   SyncRunResult,
   WebDavConnectionInput,
   WebDavTargetSummary,
-} from './sync'
-// window.api 全局类型：preload（contextBridge）暴露面的唯一契约。
-// main / preload / renderer 三方共同引用；实现表在 src/preload/index.ts，
-// 命令路由在 src/main/app/ipc.ts（handler 实现在各域 commands.ts）——四处新增/改名须同步。
+} from '@shared/sync'
 import type {
   AgentModeState,
   AgentPermissionRequest,
@@ -67,10 +69,10 @@ import type {
   Tag,
   WelcomeStatus,
   WordbookEntry,
-} from './types'
-
-import type { UpdaterSnapshot } from './updater'
-import type { ZoteroApi } from './zotero'
+} from '@shared/types'
+import type { UpdaterSnapshot } from '@shared/updater'
+import type { ZoteroApi } from '@shared/zotero'
+import type { CloudDocsProvider, CloudDocsUploadResult } from './cloudDocs/provider'
 
 export interface Api extends ZoteroApi {
   /**
@@ -561,7 +563,7 @@ export interface Api extends ZoteroApi {
 
   /* 翻译管线：检测进提取引擎、翻译编排+回填在 translate 域；进度经 translate-progress 事件 */
   /**
-   * @description 触发该 PDF 附件的英译中回填；可用页码范围限制翻译页面，译文 PDF 自动挂同一论文，同名覆盖。
+   * @description 启动该 PDF 附件的英文翻译任务；可用页码范围限制翻译页面。生成的译文 PDF 会自动添加到同一论文，同名时覆盖。
    * @param attachmentId PDF 附件 id。
    * @param pageRange 英文逗号分隔的单页或闭区间，如 1-3,5；空白表示整册。
    * @returns 用于关联事件和取消请求的本次任务 id。
@@ -577,7 +579,7 @@ export interface Api extends ZoteroApi {
    */
   cancelTranslation: (attachmentId: string, runId: string) => Promise<{ ok: boolean }>
   /**
-   * @description 连接测试：一次最小 chat 请求（真实 token 消耗个位数）；cfg 传待测端点的当前编辑值（模型管理页逐档调用）。
+   * @description 连接测试：发送一条最短 chat 请求，实际消耗个位数 token；cfg 使用模型管理页当前编辑的端点配置逐项测试。
    */
   translateTest: (cfg?: {
     baseUrl?: string

@@ -1,6 +1,6 @@
 # 开发指南
 
-本文件是开发文档索引与通用指南：技术栈全表、完整目录树、渲染层约定。专题架构文档按域拆分为五个分册（见下），通用开发规则、代码风格与技术栈精简摘要见 `AGENTS.md`。
+本文件汇总技术栈、主要目录和渲染层约定，并索引专题文档。通用开发规则、代码风格与技术栈精简摘要见 `AGENTS.md`。
 
 ## 分册索引
 
@@ -21,6 +21,7 @@
 | 样式 | Tailwind CSS v4（`@theme` 令牌） |
 | UI 状态 | Zustand；服务端数据 TanStack Query |
 | 图标 | lucide-react（具名按需导入） |
+| 文库图谱 | graphology 管理论文与标签的关系，Sigma 通过 WebGL 渲染，d3-force 驱动力导向布局。也可切换为环形布局 |
 | 系统右键菜单 | electron-context-menu（ESM-only，主进程动态 import；中文 labels；BrowserWindow 全局挂 + WebContentsView 逐个挂，destroyed 自清理） |
 | 输入遮罩 | react-imask（imask 模式 `0000{/}00{/}00`，出版日期单框遮罩 + react-day-picker 弹层） |
 | 画布 | @excalidraw/excalidraw（.excalidraw 官方 JSON 作为附件类型；阅读窗 ReaderExcalidraw 分支，编辑器 dynamic import 懒加载 chunk；中文界面/主题跟随；自动保存防抖 800ms 同笔记） |
@@ -33,7 +34,7 @@
 
 首次启动且没有存储配置或完成标记时，独立启动页提供“创建新库”和“打开已有库”入口；有效配置直接启动主窗。已有有效配置证明设置已完成，并补写缺失的完成标记。此后配置缺失进入独立恢复页，可定位原库、选择其他库，或明确在空目录新建。输入路径停顿 500ms 后检查；选库检查只读、不保存配置、不创建数据库或启动后端，检查通过后需明确确认使用已有库或新建数据库并启动。配置缺失、读取错误、格式无效、目录缺失、读写失败和数据库损坏分别提供恢复操作。目录选择使用系统文件夹选择器，位置定位使用系统文件管理器；启动页在存储确认前关闭时不初始化后端，没有窗口后应用退出。用户确认启动后，数据库结构补齐和启动修复按当前应用逻辑执行。
 
-约束：无 git；无浏览器运行模式（只跑 `npm run dev`）；不写单元测试；新增依赖需有明确理由；禁用事项见 `AGENTS.md`「开发规则」。
+开发运行环境为 Electron，使用 `npm run dev` 启动。不写单元测试，新增依赖需有明确理由。开发规则与 Git 提交规范见 [AGENTS.md](../AGENTS.md)。
 
 ## 目录结构
 
@@ -49,7 +50,8 @@ src/
 │   │   ├── storageConfig.ts     # 存储位置配置（userData/storage-location.json 读写与解析）
 │   │   ├── cache.ts             # 本机缓存（dataDir/cache.json，lowdb 原子写）
 │   │   ├── proxy.ts             # 应用级代理（统一出口 session + appFetch）
-│   │   └── db/                  # better-sqlite3 + drizzle：drizzle.ts=表定义唯一事实源（FK 与 ON DELETE 动作在此声明），ddl.ts=运行时 DDL 生成，client（openServerConn/openLocalConn/openSqlite 统一装配）/schema/mappers
+│   │   ├── db/                  # better-sqlite3 + drizzle：drizzle.ts=表定义唯一事实源（FK 与 ON DELETE 动作在此声明），ddl.ts=运行时 DDL 生成，client（openServerConn/openLocalConn/openSqlite 统一装配）/schema/mappers
+│   │   └── merge/               # 文库记录三方合并（同步与 Zotero 迁入共用）
 │   └── domains/                 # 业务域（每域 service+repo+commands.ts；跨域消费走域门面 index.ts）
 │       ├── papers/              # 条目 CRUD/外部元数据入库/引用/标注/标签/分组（service.ts + repos/{papers,annotations,groups,venues} + markdown 导出 + commands.ts + index.ts 门面）
 │       ├── attachments/         # 附件全生命周期：入库复制、清单与文件操作（改名/移动/删除/启动修复）、PDF 读取、笔记/画布、提取/翻译副作用编排（service.ts + repos.ts + commands.ts + index.ts 门面）
@@ -69,8 +71,9 @@ src/
 │       ├── settings/            # 应用配置（service.ts=设置表读写（patch 合并语义）+ commands.ts）
 │       ├── wordbook/            # 词句收藏（repos.ts + commands.ts）
 │       ├── latex/               # LaTeX 工作区（Tectonic 安装/编译、文件树、临时 PDF 预览）
+│       ├── cloudDocs/           # 云文档服务（feishu / googleDocs / tencentDocs）
 │       ├── sync/                # 自备存储同步（service/engine + backends/{webdav,s3,r2} + commands）
-│       └── merge/               # 文库记录三方合并（同步与 Zotero 迁入共用）
+│       └── updater/             # 应用更新（检查、下载与安装）
 ├── preload/
 │   └── index.ts                 # contextBridge 暴露完整 window.api（方法表）
 ├── shared/
@@ -78,18 +81,20 @@ src/
 │   ├── types.ts                 # 领域类型唯一事实源（renderer 的 @shared/types）
 │   ├── zotero.ts                # Zotero 专属跨进程接口与类型
 │   ├── sync.ts                  # 自备存储同步类型与设置选项
+│   ├── cloudDocs/               # 云文档服务类型与提供方标识
 │   ├── arxiv/                   # arXiv 域知识（domain.ts 契约 + taxonomy.ts 分类）
-│   ├── lib/                     # 跨进程纯逻辑（annColors 色板 / layoutModel 版面契约 / latexWorkspacePreview / pdfiumChars / sanitize / fmtBytes / userAgent / settingsMeta / themeColors）
+│   ├── lib/                     # 跨进程纯逻辑（annColors 色板 / layoutModel 版面契约 / latexWorkspacePreview / pdfiumChars / sanitize / fmtBytes / userAgent / settingsMeta / themeSchemes）
 │   └── search/                  # 检索契约（filters.ts 筛选契约单点；net/ 网络检索结果、来源能力、API Key 键名和来源 id；local/ 本地检索结果与索引进度）
 └── renderer/                    # 渲染层（完整 Vite 项目，代码直接在 renderer/ 下；根级 lib/store/styles/hooks 默认跨域共享）
     ├── index.html / tabs.html / reader.html / agent.html # 主窗 / 阅读窗壳 / 文档视图 / 聊天窗
+    ├── feishu-editor.html / ghost.html # 飞书编辑器 / 标签拖拽预览
     ├── shims.d.ts               # 环境类型声明（?url / ?worker）
     ├── public/                  # fonts/（预置字体目录即真相）vendor/ assets/
     ├── app/                     # 壳层域：窗口入口 main.tsx / tabs.tsx / reader.tsx / agent.tsx 留根
     │   ├── components/          # App / TabsApp / ChatApp / SearchPage / Rail / RailProgress / RailEmptyCard / TopBar / WindowControls / TagsSection / TitlebarControls
     │   └── hooks/               # useApp（组合上下文）
     ├── components/              # 全局公共层：ui/（单控件 26 个：Badge / Button / Checkbox / Chip / Divider / EmptyHint / FileIcon / InfoTip / Input / MarkdownInput / MathText / ModalShell / NumberInput / PartialDateInput / Radio / ScrollPane / SearchField / SectionCard / Segmented / Select / Slider / Spinner / Switch / Tabs / Textarea / Tooltip）+ widget/（组合件：CloudDocsActions / CodeBlock / ConfirmDialog / DialogFooter / ErrorBoundary / SearchSkeleton / file-tree）
-    ├── features/                # add / agent / annotations / graph / groups / latex / papers / pdf / reader / rss / search / settings / tags / translate / wordbook / zotero
+    ├── features/                # add / agent / annotations / cloud-docs / extract / graph / groups / latex / papers / pdf / reader / rss / search / settings / tags / translate / wordbook / zotero
     │   │                        #   域内四层 components/ hooks/ store/ lib/；域内不嵌域（papers/inspector 为特例；search 按 net/local 功能分组）；annotations=批注域、pdf=PDF 文档引擎与页面渲染域
     │   │                        #   专有目录保持：agent/ai-elements/（消息流展示组件）、pdf/pdfWorker/（pdfDocWorker 入口 + pdfDocCtx/pdfDocCitation/pdfDocRender/pdfDocQuote/pdfAnchorMatch/pdfDocTypes/pdfDocApi + pdfClient RPC 客户端）
     │   │                        #   papers/store/{listColumns,figureJobs,attachments,windowRev}；settings/ui.tsx=设置域专属原语（SettingRow/GroupCaption）；reader/components/：ReaderMarkdown（md 笔记）/ ReaderExcalidraw+ExcalidrawEditor（画布，懒加载 chunk）
@@ -97,30 +102,36 @@ src/
     ├── lib/                     # 跨域共享逻辑与工具（ipc / logger / theme / toast / paper / paperPayload / pdfTheme / fonts / settings / mdShortcuts / mdToolbarPref / agentIcons / tagTree / cn / useSettledWidth / pageGeometry / useDismiss / mermaid）
     ├── store/                   # 跨域共享状态（store / downloads / pdfDownload / projectProgress）
     └── styles/                  # 样式单一事实源：index.css（@theme 令牌）+ menu.ts（MENU_PANEL_CLS / menuItemCls / MENU_SEPARATOR_CLS）+ overlayZ.ts（浮层 z 阶梯）+ cloudDocs.ts（云文档焦点环）
-resources/                       # 运行时资产（asar 外随包分发）
-├── icons/                       #   应用图标
-└── models/                      #   图谱模型资源
+resources/                       # 应用资源
+├── icons/                       # 应用图标（asar 外随包分发）
+├── translator-server/           # Zotero 题录转换服务（asar 外随包分发）
+└── models/                      # 本地模型文件（版面检测 PP-DocLayoutV3、公式识别 FormulaNet）
 .tmp/                            # 临时脚本（用完即删）
 out/                             # electron-vite 产物（可随时删）
 ```
 
+版面检测与公式识别模型从设置页下载到设备上的模型目录，默认位置为 `userData/models`。安装包仅将 `icons/` 和 `translator-server/` 配置为 `extraResources`。
+
 ## 主进程域依赖
 
 - 方向：`app/（backend/workflows）→ domains → infra/shared`；域之间不互相 import 实现，跨域读走域门面，跨域副作用走注入端口或 `app/workflows`。
+- 别名：`@main/` = `src/main/`、`@shared/` = `src/shared/`、`@renderer/` = `src/renderer/`；跨目录导入一律走别名，禁 `..` 相对路径（ESLint `paperbrain/imports-boundary` 强制）。
+- 域 index 门面：每个域（含 cloudDocs 的 feishu/googleDocs/tencentDocs 子域、search 的 net/local 子域）一个 `index.ts` 只做转出，跨域消费只经 `@main/domains/<域>`；域外深引门面内部模块由 ESLint 报错。域内自身用 `@main/domains/<域>/<模块>` 直引。例外：`zotero/connector.ts` 的附件域整体作为依赖注入值传递，保留命名空间导入（行级豁免注释）。
+- `import *` 只允许第三方（radix/pdfjs 等命名空间惯用法），项目内一律具名导入。
 - 端口：`extract` 用 `AttachmentFiles` 读附件行；`attachments` 用 `AttachmentUsage`/`AttachmentHooks` 做标签占用与提取/翻译副作用；`download` 用 `PaperLocator`/`AttachmentSink` 取论文与登记附件。端口类型住各自域 `types.ts`，实现统一在 `app/backend.ts` 组装。
 - 单向依赖：`papers → attachments`；`attachments` 不 import `papers`/`extract`/`tabs` 实现。
 - 命令层只做参数收敛与转发；跨域顺序（下载后补提取、删附件、删论文、入库后补提取、LaTeX/Zotero 导入后补提取）集中在 `app/workflows/`。
 
 ## 渲染层约定
 
-- 单向依赖：`features/ → components/ + lib/store/styles/hooks`；`app/` 挂载 features 并提供组合上下文（hooks/useApp）；`@/` = `src/renderer/`，`@shared/` = `src/shared/`
+- 单向依赖：`features/ → components/ + lib/store/styles/hooks`；`app/` 挂载 features 并提供组合上下文（hooks/useApp）；`@renderer/` = `src/renderer/`，`@shared/` = `src/shared/`
 - 目录形态：代码直接在 `src/renderer/` 下（无嵌套 src），html 入口与 `public/` 留 renderer 根；根级 `lib/ store/ styles/ hooks/` 默认跨域共享
-- feature 四层：域内一律 `components/ hooks/ store/ lib/`（状态一律叫 store；lib=纯逻辑非 React 模块），没有的层不建空目录；窗口入口与域门面 `index.ts` 留域根
+- feature 四层：域内一律 `components/ hooks/ store/ lib/`（状态一律叫 store；lib=纯逻辑非 React 模块），没有的层不建空目录；单文件 store 以 `store/index.ts` 为模块本体留域内
 - 域内不嵌域：子目录不构成子域（特例明示：papers/inspector、pdf/pdfWorker 专有目录）
 - 公共层双域上收：`components/` 只放被两个及以上域使用的组件，单域专用留域内 `components/`；`components/ui/` 放单控件（对外是一个输入/选择/开关/容器件），`components/widget/` 放多组件组合件（对话框等界面区块）；非组件 ts 常量归 `styles/`（menu.ts / overlayZ.ts / cloudDocs.ts）
 - 组件优先与按钮/图标/条件类名/菜单/输入/模态/z 层级的具体硬约定见 [style-guide.md](./style-guide.md)「组件优先」（Button 三档变体、操作钮带图标、禁裸 `<button>` 与裸输入、条件类名一律 cn()、菜单三件套、ui/Input 五档、Chip/SearchField/DialogFooter、ModalShell/ConfirmDialog、OVERLAY_Z 阶梯）
 - AI 对话类 UI 优先取用 [shadcn AI Elements](https://ui.shadcn.com/docs/ai-elements) 组件：手动复制源码改造（radix 变体，不 npx），shadcn 令牌类改写为项目令牌；原子件入 `components/ui/`、组合件入 `components/widget/`（多域共用时），AI 消息域专用件留 `features/agent/components/ai/`；组件源码在 GitHub 仓库 `apps/v4/registry/bases/radix/ui`（文档页不含源码）
-- 域间引用：业务引用必须经域门面 `index.ts`；组装层（app/）可直接深路径
+- 域间引用：渲染层不设域门面，跨 feature 直连具体文件（`@renderer/features/<域>/<文件>`），feature 内同层用 `./`
 - 数据统一 `useApp()`；组件样式一律 Tailwind 工具类
 - 无边框拖拽区：`data-drag-region` 属性（样式表全局规则转 `-webkit-app-region`），按钮区 `no-drag` 工具类
 - 原生文件拖入：`@/lib/ipc` 的 `onDragDropEvent`（HTML5 合成 + `window.api.pathForFile`）

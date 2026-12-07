@@ -1,5 +1,8 @@
-// 渲染层 IPC 薄封装：事件订阅/广播 + 原生文件拖入合成。
-// window.api 由 preload contextBridge 暴露（契约：src/shared/api.d.ts）。
+/**
+ * @description 渲染层 IPC 薄封装：事件订阅/广播 + 原生文件拖入合成。
+ * window.api 由 preload contextBridge 暴露（契约：src/shared/api.d.ts）。
+ */
+
 import type { ReaderTabEventPayload } from '@shared/readerTabs'
 import type { AttachmentDropSources, AttachmentSource } from '@shared/types'
 

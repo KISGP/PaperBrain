@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
+import { CLOUD_DOCS_FOCUS_CLS } from '@renderer/styles/cloudDocs'
+import { MENU_PANEL_CLS } from '@renderer/styles/menu'
 import { MoreHorizontal, RefreshCw } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
-import { CLOUD_DOCS_FOCUS_CLS } from '@/styles/cloudDocs'
-import { MENU_PANEL_CLS } from '@/styles/menu'
 
 export function CloudDocsToolbar({ leading, refreshing, onRefresh, children }: {
   leading: ReactNode
@@ -49,7 +49,7 @@ export function CloudDocActionsMenu({ name, disabled, children }: {
           aria-label={`${name}的更多操作`}
           title="更多操作"
           disabled={disabled}
-          className={cn('opacity-0 data-[state=open]:opacity-100 group-hover/entry:opacity-100 group-focus-within/entry:opacity-100 [@media(pointer:coarse)]:opacity-100', CLOUD_DOCS_FOCUS_CLS)}
+          className={cn('opacity-0 group-focus-within/entry:opacity-100 group-hover/entry:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100', CLOUD_DOCS_FOCUS_CLS)}
         >
           <MoreHorizontal aria-hidden="true" />
         </Button>

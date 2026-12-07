@@ -1,16 +1,16 @@
+import type { FileAsset, FileCheckpoint, FileChoice, FileSyncPlan, LocalFileState, RemoteFileRef, SyncProgressUpdate, SyncRecord } from '@main/domains/sync/engine/types'
+import type { Core } from '@main/infra/core'
 import type { SyncConflict, SyncConflictValue, SyncMode } from '@shared/sync'
-import type { Core } from '../../../infra/core'
-import type { FileAsset, FileCheckpoint, FileChoice, FileSyncPlan, LocalFileState, RemoteFileRef, SyncProgressUpdate, SyncRecord } from './types'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, realpathSync, renameSync, statSync } from 'node:fs'
 import { open as openFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { hashBytes, hashText, stableStringify } from '@main/domains/sync/engine/codec'
+import { recordId } from '@main/domains/sync/engine/records'
+import { classifyThreeWay } from '@main/infra/merge/merge'
+import { attachmentPath, figureAssetRelPath, figureThumbName } from '@main/infra/paths'
+import { isRecord } from '@main/infra/records'
 import { createReadStream, mkdir, rename, rm, stat } from 'fs-extra'
-import { classifyThreeWay } from '../../../infra/merge/merge'
-import { attachmentPath, figureAssetRelPath, figureThumbName } from '../../../infra/paths'
-import { isRecord } from '../../../infra/records'
-import { hashBytes, hashText, stableStringify } from './codec'
-import { recordId } from './records'
 
 /**
  * @description 合并文件资产内容版本，保留本地选择并输出内容冲突。

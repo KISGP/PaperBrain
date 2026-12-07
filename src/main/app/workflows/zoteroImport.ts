@@ -1,9 +1,12 @@
+/**
+ * @description Zotero 导入编排：导入完成后为受影响论文补附件提取任务，实际写入时广播字典变更。
+ */
+
+import type { FigureDeps } from '@main/domains/extract'
+import type { Core, Emitter } from '@main/infra/core'
 import type { ZoteroImportResult, ZoteroSelection } from '@shared/zotero'
-import type { FigureDeps } from '../../domains/extract'
-import type { Core, Emitter } from '../../infra/core'
-import { onAttachmentsChanged } from '../../domains/extract'
-// Zotero 导入编排：导入完成后为受影响论文补附件提取任务，实际写入时广播字典变更。
-import { importZoteroSelection } from '../../domains/zotero/migration'
+import { onAttachmentsChanged } from '@main/domains/extract'
+import { importZoteroSelection } from '@main/domains/zotero'
 
 /**
  * @description Zotero 导入编排依赖。

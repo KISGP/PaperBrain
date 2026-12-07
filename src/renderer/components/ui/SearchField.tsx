@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react'
+import { Input, inputVariants } from '@renderer/components/ui/Input'
+import { cn } from '@renderer/lib/cn'
 import { Search } from 'lucide-react'
-import { Input, inputVariants } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
 
 interface SearchFieldProps extends Omit<ComponentProps<typeof Input>, 'size' | 'className' | 'children'> {
   // field=面板与浮层内检索；lg=录入页；hero=检索页主搜索条（大药丸）
@@ -33,7 +33,7 @@ function SearchField({
         }),
         'flex items-center',
         hero
-          ? 'h-13.5 gap-2 rounded-full pl-3 pr-2 shadow-sm transition hover:border-panel-border focus-within:border-accent-line'
+          ? 'h-13.5 gap-2 rounded-full pr-2 pl-3 shadow-sm transition focus-within:border-accent-line hover:border-panel-border'
           : 'gap-2 focus-within:border-accent',
         className,
       )}
@@ -49,7 +49,7 @@ function SearchField({
         {...props}
         size="bare"
         className={cn(
-          'h-full min-w-0 flex-1 px-0 py-0',
+          'h-full min-w-0 flex-1 p-0',
           hero && 'font-pb text-lg',
         )}
       />

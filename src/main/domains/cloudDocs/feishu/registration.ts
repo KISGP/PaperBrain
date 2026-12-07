@@ -1,6 +1,6 @@
+import { appFetch } from '@main/infra/proxy'
 import { CancelledError } from '@shared/cancelledError'
 import { FEISHU_SCOPES } from '@shared/cloudDocs/feishu'
-import { appFetch } from '../../../infra/proxy'
 
 /**
  * @description 使用官方 SDK 绑定已有应用或创建应用，并在主进程接收凭证。

@@ -1,15 +1,20 @@
+/**
+ * @description 阅读器左侧统一侧边栏：大纲｜缩略图｜标注 三 tab，在栏内切换（无各自的唤出按钮）。
+ * 工具栏单按钮只负责整个侧栏的开关；tab 选择会话内记忆（由 ReaderApp 持有）。
+ * tab 内容切换带方向感知的横向滑动过渡（0.22s；减少动效档下直接切换）。
+ */
+
+import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import type { OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import type { AnnColor } from '@shared/lib/annColors'
 import type { Annotation } from '@shared/types'
-import type { OutlineNode, PdfDocClient } from '@/features/pdf'
+import Tabs from '@renderer/components/ui/Tabs'
+import AnnotationList from '@renderer/features/annotations/components/AnnotationList'
+import Outline from '@renderer/features/pdf/components/Outline'
+import Thumbnails from '@renderer/features/pdf/components/Thumbnails'
+import { isUiMotionReduced } from '@renderer/lib/motion'
 import gsap from 'gsap'
-// 阅读器左侧统一侧边栏：大纲｜缩略图｜标注 三 tab，在栏内切换（无各自的唤出按钮）。
-// 工具栏单按钮只负责整个侧栏的开关；tab 选择会话内记忆（由 ReaderApp 持有）。
-// tab 内容切换带方向感知的横向滑动过渡（0.22s；减少动效档下直接切换）。
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import Tabs from '@/components/ui/Tabs'
-import { AnnotationList } from '@/features/annotations'
-import { Outline, Thumbnails } from '@/features/pdf'
-import { isUiMotionReduced } from '@/lib/motion'
 
 export type SidebarTab = 'outline' | 'thumbs' | 'anns'
 
@@ -170,7 +175,7 @@ function Sidebar({
           )
 
   return (
-    <div className="flex h-full w-full flex-none flex-col border-r border-hairline bg-panel">
+    <div className="flex size-full flex-none flex-col border-r border-hairline bg-panel">
       {/* tab 头 */}
       <div className="flex flex-none border-b border-hairline p-2">
         <Tabs

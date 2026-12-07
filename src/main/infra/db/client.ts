@@ -1,10 +1,13 @@
+/**
+ * @description 连接层：打开 SQLite 句柄（better-sqlite3）+ drizzle 同步包装。
+ * raw 供 schema 自愈/建库（DDL 域）使用，db 供领域 repo 做类型化查询。
+ */
+
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import log from 'electron-log/main'
-// 连接层：打开 SQLite 句柄（better-sqlite3）+ drizzle 同步包装。
-// raw 供 schema 自愈/建库（DDL 域）使用，db 供领域 repo 做类型化查询。
 import { mkdirSync } from 'fs-extra'
 import { customAlphabet } from 'nanoid'
 

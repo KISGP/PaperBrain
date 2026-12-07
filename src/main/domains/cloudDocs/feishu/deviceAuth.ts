@@ -1,9 +1,9 @@
 import { setTimeout } from 'node:timers/promises'
+import { request } from '@main/domains/cloudDocs/feishu/api'
+import { appFetch } from '@main/infra/proxy'
 import { CancelledError } from '@shared/cancelledError'
 import { FEISHU_SCOPES } from '@shared/cloudDocs/feishu'
 import log from 'electron-log/main'
-import { appFetch } from '../../../infra/proxy'
-import { request } from './api'
 
 /**
  * @description 两种用户授权方式共用的令牌响应字段。

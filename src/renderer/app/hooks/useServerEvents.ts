@@ -1,8 +1,8 @@
+import { bumpPaperWindow } from '@renderer/features/papers/store/windowRev'
+import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { bumpPaperWindow } from '@/features/papers/store/windowRev'
-import { listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
 
 /**
  * @description 库级变更事件桥：`server-changed` 的唯一订阅点，失效库载荷、论文详情与订阅查询。

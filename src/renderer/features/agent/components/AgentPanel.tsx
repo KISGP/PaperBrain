@@ -1,22 +1,18 @@
+/**
+ * @description agent 批注面板：右侧聊天流 + 聊天输入卡 +「自动批注本篇」快捷（仅空会话时出现）。
+ * 消息区基于 shadcn AI Elements 改造件（ai/：Message/Bubble/Response/MessageScroller/ChainOfThought）；
+ * 会话管理：chats.sqlite 内本论文的会话清单（下拉切换/新建/改名/删除），打开自动恢复由承载方（ReaderPdf）驱动。
+ */
+
+import type { AgentMsg } from '@renderer/features/agent/store'
 import type { ChatSession } from '@shared/types'
-import type { AgentMsg } from '../store/index'
-import { paperDocKey } from '@shared/docKey'
-import { Check, ChevronDown, Copy, History, Pencil, PictureInPicture2, Plus, Sparkles, Trash2 } from 'lucide-react'
-// agent 批注面板：右侧聊天流 + 聊天输入卡 +「自动批注本篇」快捷（仅空会话时出现）。
-// 消息区基于 shadcn AI Elements 改造件（ai/：Message/Bubble/Response/MessageScroller/ChainOfThought）；
-// 会话管理：chats.sqlite 内本论文的会话清单（下拉切换/新建/改名/删除），打开自动恢复由承载方（ReaderPdf）驱动。
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
-import { isImeComposing } from '@/lib/imeGuard'
-import { logger } from '@/lib/logger'
-import { Bubble, BubbleContent } from '../components/ai/bubble'
-import { ChainOfThought, GeneratingLine } from '../components/ai/chain-of-thought'
-import { ChatInputCard } from '../components/ai/chat-input-card'
-import { CopyReplyButton } from '../components/ai/copy-reply-button'
-import { Message, MessageContent } from '../components/ai/message'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import { Bubble, BubbleContent } from '@renderer/features/agent/components/ai/bubble'
+import { ChainOfThought, GeneratingLine } from '@renderer/features/agent/components/ai/chain-of-thought'
+import { ChatInputCard } from '@renderer/features/agent/components/ai/chat-input-card'
+import { CopyReplyButton } from '@renderer/features/agent/components/ai/copy-reply-button'
+import { Message, MessageContent } from '@renderer/features/agent/components/ai/message'
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -24,14 +20,21 @@ import {
   MessageScrollerItem,
   MessageScrollerProvider,
   MessageScrollerViewport,
-} from '../components/ai/message-scroller'
-import { PermissionPrompt } from '../components/ai/permission-prompt'
-import { Response } from '../components/ai/response'
+} from '@renderer/features/agent/components/ai/message-scroller'
+import { PermissionPrompt } from '@renderer/features/agent/components/ai/permission-prompt'
+import { Response } from '@renderer/features/agent/components/ai/response'
 import {
 
   defaultAgentIdOf,
   useAgentStore,
-} from '../store/index'
+} from '@renderer/features/agent/store'
+import { cn } from '@renderer/lib/cn'
+import { isImeComposing } from '@renderer/lib/imeGuard'
+import { logger } from '@renderer/lib/logger'
+import { paperDocKey } from '@shared/docKey'
+import { Check, ChevronDown, Copy, History, Pencil, PictureInPicture2, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import toast from 'react-hot-toast'
 
 const ICON_BTN
   = 'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-text disabled:cursor-default disabled:opacity-40'
@@ -319,7 +322,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
             <ChevronDown size={11} />
           </Button>
           {sessionMenu && (
-            <div className="absolute left-0 top-full z-30 mt-1 max-h-64 w-60 overflow-y-auto rounded-lg border border-panel-border bg-panel py-1 shadow-lg">
+            <div className="absolute top-full left-0 z-30 mt-1 max-h-64 w-60 overflow-y-auto rounded-lg border border-panel-border bg-panel py-1 shadow-lg">
               {sessions.length === 0
                 ? (
                     <div className="px-2.5 py-1.5 text-sm text-faint">本论文还没有会话</div>
@@ -369,7 +372,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                       setEditingId(s.id)
                                       setEditName(s.title)
                                     }}
-                                    className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-faint hover:bg-hover hover:text-text"
+                                    className="flex size-5 cursor-pointer items-center justify-center rounded text-faint hover:bg-hover hover:text-text"
                                     title="重命名"
                                   >
                                     <Pencil size={11} />
@@ -379,7 +382,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                     type="button"
                                     onClick={() => void deleteSession(s.id)}
                                     className={cn(
-                                      'flex h-5 w-5 cursor-pointer items-center justify-center rounded hover:bg-hover',
+                                      'flex size-5 cursor-pointer items-center justify-center rounded hover:bg-hover',
                                       pendingDelete === s.id
                                         ? 'text-danger-text'
                                         : 'text-faint hover:text-danger-text',
@@ -441,7 +444,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
       <MessageScrollerProvider>
         <MessageScroller className="min-h-0 flex-1">
           <MessageScrollerViewport>
-            <MessageScrollerContent className="gap-3 px-3 py-3">
+            <MessageScrollerContent className="gap-3 p-3">
               {msgs.length === 0
                 ? (
                     !conv?.connecting && (
@@ -481,7 +484,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                       <MessageContent className="group relative">
                                         <Response className={PROSE_CLS}>{it.msg.text}</Response>
                                         {busy && isLastEntry && (
-                                          <span className="ml-0.5 inline-block h-3.5 w-[2px] animate-pulse bg-accent align-text-bottom" />
+                                          <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-accent align-text-bottom" />
                                         )}
                                         <CopyReplyButton text={it.msg.text} />
                                       </MessageContent>
@@ -489,7 +492,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                   )
                                 : it.msg.role === 'error'
                                   ? (
-                                      <div className="select-text self-stretch whitespace-pre-wrap rounded-lg border border-danger/40 px-3 py-2 text-sm leading-relaxed text-danger-text">
+                                      <div className="self-stretch rounded-lg border border-danger/40 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap text-danger-text select-text">
                                         {it.msg.text}
                                       </div>
                                     )

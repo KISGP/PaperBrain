@@ -1,8 +1,7 @@
-import type { DbHandle } from '../../infra/db/client'
-// wordbook 域存储：词句收藏（单词/短语 + 释义，跨论文全局一本）。
+import type { DbHandle } from '@main/infra/db/client'
+import { newId, nowTs } from '@main/infra/db/client'
+import { wordbook } from '@main/infra/db/drizzle'
 import { desc, eq, sql } from 'drizzle-orm'
-import { newId, nowTs } from '../../infra/db/client'
-import { wordbook } from '../../infra/db/drizzle'
 
 /**
  * @description 词句收藏条目（含毫秒时间戳字符串）。

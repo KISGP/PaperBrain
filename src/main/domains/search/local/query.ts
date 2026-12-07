@@ -1,7 +1,10 @@
+/**
+ * @description 查询执行：FTS 命中行读取（排序/分页/权重）与证据去重。
+ * source_kind 词表与权重在此单点（indexing 写入的 kind 集合与之对应）。
+ */
+
 import type Database from 'better-sqlite3'
-// 查询执行：FTS 命中行读取（排序/分页/权重）与证据去重。
-// source_kind 词表与权重在此单点（indexing 写入的 kind 集合与之对应）。
-import { ANNOTATION_SEP, FTS_TABLE } from './schema'
+import { ANNOTATION_SEP, FTS_TABLE } from '@main/domains/search/local/schema'
 
 /** 单次查询的最大论文页长。 */
 export const PAGE_SIZE_MAX = 50

@@ -1,5 +1,5 @@
+import { onUsedRootFontSizeChange, usedRootFontSize } from '@renderer/lib/rootFontSize'
 import { useEffect, useState } from 'react'
-import { onUsedRootFontSizeChange, usedRootFontSize } from '@/lib/rootFontSize'
 
 /**
  * @description 读取侧栏行的实际像素高度，并跟随根字号变化。

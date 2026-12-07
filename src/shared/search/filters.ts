@@ -1,9 +1,9 @@
-// 结构化检索筛选契约：条件行 / 分类 / 日期 / 排序的类型、规整与序列化，
-// 以及设置页下拉共用的选项清单。main 查询组装、能力表与 renderer 面板三方引用。
-
 /**
- * @description 关键词字段限定：all=任意字段，其余为源通用字段（ti/au/abs/co/jr）。
+ * @description 结构化检索筛选契约：条件行 / 分类 / 日期 / 排序的类型、规整与序列化，
+ * 以及设置页下拉共用的选项清单。main 查询组装、能力表与 renderer 面板三方引用。
+ * 关键词字段限定：all=任意字段，其余为源通用字段（ti/au/abs/co/jr）。
  */
+
 export type SearchField = 'all' | 'ti' | 'au' | 'abs' | 'co' | 'jr'
 
 /**

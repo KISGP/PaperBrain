@@ -1,8 +1,12 @@
+/**
+ * @description md 编辑器快捷键单一事实源：动作清单、键串归一与显示互转、录制事件转键串、
+ * 按 diff 生成接管 StarterKit 内置键位的扩展。存储形态 = settings.mdShortcuts 的 diff。
+ * 键串格式与 prosemirror-keymap 对齐：Mod = 平台主修饰键，单字符键区分大小写（大写隐含 Shift），"Space" 等价 " "。
+ */
+
 import type { AnyExtension, Editor } from '@tiptap/core'
 import type { Level } from '@tiptap/extension-heading'
-// md 编辑器快捷键单一事实源：动作清单、键串归一与显示互转、录制事件转键串、
-// 按 diff 生成接管 StarterKit 内置键位的扩展。存储形态 = settings.mdShortcuts 的 diff。
-// 键串格式与 prosemirror-keymap 对齐：Mod = 平台主修饰键，单字符键区分大小写（大写隐含 Shift），"Space" 等价 " "。
+import { logger } from '@renderer/lib/logger'
 import { Extension } from '@tiptap/core'
 import { Blockquote } from '@tiptap/extension-blockquote'
 import { Bold } from '@tiptap/extension-bold'
@@ -18,7 +22,6 @@ import { Subscript } from '@tiptap/extension-subscript'
 import { Superscript } from '@tiptap/extension-superscript'
 import { Underline } from '@tiptap/extension-underline'
 import { UndoRedo } from '@tiptap/extensions'
-import { logger } from '@/lib/logger'
 
 /**
  * @description 单个可配置动作（键串与 tiptap addKeyboardShortcuts 同格式）。

@@ -1,6 +1,7 @@
 /**
  * @description 远端历史清单的对象键前缀。
  */
+
 export const MANIFEST_PREFIX = 'manifests/'
 
 /**

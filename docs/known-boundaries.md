@@ -3,7 +3,7 @@
 > 返回 [development-guide.md](./development-guide.md)（技术栈 / 目录树 / 渲染层约定）。
 
 - 数据层：item 为条目抽象（items/papers 双表共享 nanoid 主键），pdf 只是附件之一（attachments 1:N，类型即扩展名）；标签是字典（tags + item_tags 联接）；FK ON 守门 + 显式级联删除；两域三库布局与软引用规则见 [storage-model.md](./storage-model.md)（drizzle.ts 是唯一事实源）
-- 图谱无限期延后：侧栏保留「图谱」入口，视图显示内核重写占位（不加载布局与渲染实现）；图谱重算命令返回明确提示错误。
+- 文库图谱已支持论文与标签的二维网络，以标签挂接关系连边。力导向和环形布局在渲染层计算，视图支持节点拖拽、缩放和标签聚焦。独立的 `recompute_graph` 命令仍返回功能暂未提供的错误。
 - 文库取数走窗口分页：字典（标签/分组/来源/分组计数/标签子树计数）随 `dict_load` 下发，论文行由 `papers_query` 按区段取（筛选与全库排序在主进程完成，排序 id 序按「查询键 + 数据版本」缓存）；渲染层滚动条按全库总数撑开，未加载区段渲染等高空骨架，可视区变化时补页。检索页提供本地文库全文检索，覆盖论文元数据、标签、分组、批注、提取结果及支持的附件文字；列表保留列排序与分组/标签视图，加成员弹层的候选搜索走同一窗口查询的题名/作者子串。
 - 图表提取：pdfium wasm（`@hyzyla/pdfium` raw module）光栅 + FPDFText 行框 + PP-DocLayoutV3（onnxruntime-node，设置页下载）+ 阅读序分组（`extract/grouping.ts`），检测到的图/表全部提取（caption 尽力附加），裁剪 8× 两段式；失败即终态不自动重试（attempts/last_error 只记录）；SegMoTE 类“题注检测框分数弱”的表格题注挂接不保证
 - 公式提取：阅读窗点选先按需检测当前页，命中展示公式后只识别该区域并保存 LaTeX 与位置；Markdown 导出复用已保存位置结果，并经同一队列与 UtilityProcess 补齐整份附件缺项。已保存的公式位置可从版面缓存还原；MCP `list_formulas` 返回主 PDF 的展示公式。

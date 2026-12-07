@@ -1,8 +1,11 @@
+/**
+ * @description 渲染域：串行渲染队列（共用工作 canvas）、按请求 id 取消、整页缓存 LRU 裁剪。
+ */
+
+import type { RenderJob } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
+import type { PdfRenderResult } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import type { RenderTask } from 'pdfjs-dist'
-import type { RenderJob } from './pdfDocApi'
-import type { PdfRenderResult } from './pdfDocTypes'
-// 渲染域：串行渲染队列（共用工作 canvas）、按请求 id 取消、整页缓存 LRU 裁剪。
-import { docRef, getPage } from './pdfDocCtx'
+import { docRef, getPage } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
 
 /** 渲染工作 canvas（串行复用）；位图被 transferToImageBitmap 取走后 canvas 可继续复用 */
 let workCanvas: OffscreenCanvas | null = null

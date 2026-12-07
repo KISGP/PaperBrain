@@ -1,10 +1,12 @@
-// shadcn/ui Trace（radix 变体，手动复制改造）：过程/步骤线的折叠展示原语。
-// 改造点：shadcn 令牌类→项目令牌、剔除 cn-* 主题钩子与 in-* 祖先变体（悬停态由 Trigger 承担）、
-// 图标经 lucide 直引、折叠动画走 styles/index.css 注入的 accordion keyframes。
+/** @description 折叠内容在收起过渡完成后卸载。 */
+
 import type * as React from 'react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@radix-ui/react-collapsible'
+import { cn } from '@renderer/lib/cn'
 import { ChevronRight } from 'lucide-react'
-import { cn } from '@/lib/cn'
+import { createContext, use, useLayoutEffect, useRef, useState } from 'react'
+
+const TraceOpenContext = createContext(false)
 
 function Trace({ className, ...props }: React.ComponentProps<'div'>) {
   return <div data-slot="trace" className={cn('flex w-full min-w-0 flex-col', className)} {...props} />
@@ -63,6 +65,9 @@ function TraceDescription({ className, ...props }: React.ComponentProps<'span'>)
 
 function TraceCollapsible({
   className,
+  defaultOpen = false,
+  onOpenChange,
+  open: controlledOpen,
   ...props
 }: Omit<React.ComponentProps<typeof Collapsible>, 'asChild' | 'open'>
   & (
@@ -72,12 +77,23 @@ function TraceCollapsible({
       onOpenChange: NonNullable<React.ComponentProps<typeof Collapsible>['onOpenChange']>
     }
   )) {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
+  const open = controlledOpen ?? uncontrolledOpen
+
   return (
-    <Collapsible
-      data-slot="trace-collapsible"
-      className={cn('flex w-full min-w-0 flex-col', className)}
-      {...props}
-    />
+    <TraceOpenContext value={open}>
+      <Collapsible
+        data-slot="trace-collapsible"
+        className={cn('flex w-full min-w-0 flex-col', className)}
+        {...props}
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (controlledOpen === undefined)
+            setUncontrolledOpen(nextOpen)
+          onOpenChange?.(nextOpen)
+        }}
+      />
+    </TraceOpenContext>
   )
 }
 
@@ -90,7 +106,7 @@ function TraceCollapsibleTrigger({
     <CollapsibleTrigger
       data-slot="trace-collapsible-trigger"
       className={cn(
-        'group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1.5 text-left text-muted transition-colors outline-none hover:text-text has-[[data-status=error]]:text-danger-text',
+        'group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1.5 text-left text-muted transition-colors outline-none hover:text-text has-data-[status=error]:text-danger-text',
         className,
       )}
       {...props}
@@ -106,19 +122,48 @@ function TraceCollapsibleTrigger({
 function TraceCollapsibleContent({
   className,
   children,
+  forceMount,
   ...props
 }: Omit<React.ComponentProps<typeof CollapsibleContent>, 'asChild'>) {
+  const open = use(TraceOpenContext)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const [keepContent, setKeepContent] = useState(open)
+  if (open && !keepContent)
+    setKeepContent(true)
+
+  useLayoutEffect(() => {
+    if (open || !keepContent)
+      return
+
+    const transition = viewportRef.current?.getAnimations()[0]
+    let closing = true
+    const finishClosing = () => {
+      if (closing)
+        setKeepContent(false)
+    }
+    void Promise.resolve(transition?.finished).then(finishClosing, finishClosing)
+    return () => {
+      closing = false
+    }
+  }, [open, keepContent])
+
+  // Radix 测量尺寸时会暂停宿主的过渡，高度过渡放在内层。
   return (
     <CollapsibleContent
       data-slot="trace-collapsible-content"
-      className="min-w-0 overflow-hidden [--radix-accordion-content-height:var(--radix-collapsible-content-height)] data-closed:animate-accordion-up data-open:animate-accordion-down"
+      className="min-w-0"
       {...props}
+      forceMount
     >
-      <div
-        data-slot="trace-collapsible-content-inner"
-        className={cn('min-w-0 wrap-break-word text-muted', className)}
-      >
-        {children}
+      <div ref={viewportRef} className="trace-collapsible-viewport" inert={!open}>
+        {(open || keepContent || forceMount) && (
+          <div
+            data-slot="trace-collapsible-content-inner"
+            className={cn('min-w-0 wrap-break-word text-muted', className)}
+          >
+            {children}
+          </div>
+        )}
       </div>
     </CollapsibleContent>
   )

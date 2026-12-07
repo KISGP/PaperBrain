@@ -1,13 +1,16 @@
-// 附件域命令：入库复制、清单、PDF 读取、文本附件读写、笔记/画布新建、打开/显示、
-// 改名/移动/删除（含子文件夹）与主附件切换；入库后的提取编排在 app/workflows。
+/**
+ * @description 附件域命令：入库复制、清单、PDF 读取、文本附件读写、笔记/画布新建、打开/显示、
+ * 改名/移动/删除（含子文件夹）与主附件切换；入库后的提取编排在 app/workflows。
+ */
+
+import type { Cmd } from '@main/app/backend'
 import type { AttachmentSource } from '@shared/types'
-import type { Cmd } from '../../app/backend'
 import { randomUUID } from 'node:crypto'
-import { isCloudDocsProvider } from '@shared/cloudDocs'
+import { attachFiles } from '@main/app/workflows/attachFiles'
+import { uploadAttachmentToCloudDocs } from '@main/app/workflows/uploadAttachmentToCloudDocs'
+import { cancelAttachmentCopy, createCanvas, createNote, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, revealAttachment, setMainAttachment, writeText } from '@main/domains/attachments/service'
+import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
 import log from 'electron-log/main'
-import { attachFiles } from '../../app/workflows/attachFiles'
-import { uploadAttachmentToCloudDocs } from '../../app/workflows/uploadAttachmentToCloudDocs'
-import * as attachments from './service'
 
 const uploadLog = log.scope('cloud-docs-upload')
 
@@ -57,16 +60,16 @@ function optionalString(v: unknown): string | undefined {
  * @description 附件域 IPC 命令表。
  */
 export const commands: Record<string, Cmd> = {
-  list_attachments: (d, a) => attachments.listAttachments(d.core, String(a.id)),
+  list_attachments: (d, a) => listAttachments(d.core, String(a.id)),
   attach_file: (d, a) => attachFiles(
     d,
     String(a.id),
     parseAttachmentSources(a.sources),
     parseAttachmentDirectories(a.directories),
   ),
-  cancel_attachment_copy: (_d, a) => attachments.cancelAttachmentCopy(String(a.batchId)),
-  read_pdf: (d, a) => attachments.readPdf(d.core, String(a.id), String(a.name)),
-  read_text: (d, a) => attachments.readText(d.core, String(a.id), String(a.name)),
+  cancel_attachment_copy: (_d, a) => cancelAttachmentCopy(String(a.batchId)),
+  read_pdf: (d, a) => readPdf(d.core, String(a.id), String(a.name)),
+  read_text: (d, a) => readText(d.core, String(a.id), String(a.name)),
   upload_attachment_to_cloud_docs: async (d, a) => {
     if (typeof a.id !== 'string' || typeof a.name !== 'string' || !isCloudDocsProvider(a.provider)) {
       uploadLog.warn('Markdown 附件上传失败：参数无效')
@@ -106,14 +109,14 @@ export const commands: Record<string, Cmd> = {
     }
   },
   write_text: (d, a) =>
-    attachments.writeText(d.core, String(a.id), String(a.name), String(a.content ?? '')),
-  create_note: (d, a) => attachments.createNote(d.core, String(a.id)),
-  create_canvas: (d, a) => attachments.createCanvas(d.core, String(a.id)),
-  open_attachment: (d, a) => attachments.openAttachment(d.core, String(a.id), String(a.name)),
+    writeText(d.core, String(a.id), String(a.name), String(a.content ?? '')),
+  create_note: (d, a) => createNote(d.core, String(a.id)),
+  create_canvas: (d, a) => createCanvas(d.core, String(a.id)),
+  open_attachment: (d, a) => openAttachment(d.core, String(a.id), String(a.name)),
   rename_attachment: (d, a) =>
-    attachments.renameAttachment(d.core, String(a.id), String(a.oldName), String(a.newName)),
+    renameAttachment(d.core, String(a.id), String(a.oldName), String(a.newName)),
   move_attachment: (d, a) =>
-    attachments.moveAttachment(
+    moveAttachment(
       d.attachmentDeps,
       String(a.id),
       String(a.oldName),
@@ -121,7 +124,7 @@ export const commands: Record<string, Cmd> = {
       optionalString(a.ignoreLatexWorkspaceRoot),
     ),
   rename_attachment_folder: (d, a) =>
-    attachments.renameAttachmentFolder(
+    renameAttachmentFolder(
       d.attachmentDeps,
       String(a.id),
       String(a.folderName),
@@ -129,7 +132,7 @@ export const commands: Record<string, Cmd> = {
       optionalString(a.ignoreLatexWorkspaceRoot),
     ),
   delete_attachment_folder: (d, a) =>
-    attachments.deleteAttachmentFolder(
+    deleteAttachmentFolder(
       d.attachmentDeps,
       String(a.id),
       String(a.folderName),
@@ -137,9 +140,9 @@ export const commands: Record<string, Cmd> = {
       optionalString(a.ignoreLatexWorkspaceRoot),
     ),
   delete_attachment: (d, a) =>
-    attachments.deleteAttachment(d.attachmentDeps, String(a.id), String(a.name), a.permanent === true),
+    deleteAttachment(d.attachmentDeps, String(a.id), String(a.name), a.permanent === true),
   reveal_attachment: (d, a) =>
-    attachments.revealAttachment(
+    revealAttachment(
       d.core,
       String(a.id),
       String(a.name ?? ''),
@@ -148,5 +151,5 @@ export const commands: Record<string, Cmd> = {
         : 'file',
     ),
   set_main_attachment: (d, a) =>
-    attachments.setMainAttachment(d.attachmentDeps, String(a.id), String(a.attachmentId)),
+    setMainAttachment(d.attachmentDeps, String(a.id), String(a.attachmentId)),
 }

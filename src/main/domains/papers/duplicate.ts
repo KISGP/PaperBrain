@@ -1,9 +1,9 @@
-import type { Core } from '../../infra/core'
-import type { DbHandle } from '../../infra/db/client'
+import type { Core } from '@main/infra/core'
+import type { DbHandle } from '@main/infra/db/client'
+import { allPapers } from '@main/domains/papers/repos/papers'
+import { papers } from '@main/infra/db/drizzle'
 import { normalizeDoi } from '@shared/arxiv/domain'
 import { sql } from 'drizzle-orm'
-import { papers } from '../../infra/db/drizzle'
-import { allPapers } from './repos/papers'
 
 /**
  * @description 标题判重键：小写化并折叠连续空白。

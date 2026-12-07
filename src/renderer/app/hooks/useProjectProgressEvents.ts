@@ -1,7 +1,7 @@
+import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
+import { useProjectProgress } from '@renderer/store/projectProgress'
 import { useEffect } from 'react'
-import { listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
-import { useProjectProgress } from '@/store/projectProgress'
 
 /**
  * @description 常驻接收同步进度，并用当前配置补齐挂载时的活动任务快照。

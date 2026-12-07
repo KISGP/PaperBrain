@@ -1,13 +1,12 @@
+import type { Core, Emitter } from '@main/infra/core'
 import type { FSWatcher } from 'chokidar'
-import type { Core, Emitter } from '../../infra/core'
 import { relative, sep } from 'node:path'
+import { allPapers } from '@main/domains/papers/repos/papers'
+import { attachmentsRoot } from '@main/infra/paths'
 import { sanitizeId } from '@shared/lib/sanitize'
 import { watch } from 'chokidar'
 import log from 'electron-log/main'
-// 附件目录监听：文件系统变化合并为论文级附件清单刷新事件。
 import { mkdirSync } from 'fs-extra'
-import { attachmentsRoot } from '../../infra/paths'
-import * as papersRepo from './repos/papers'
 
 const watcherLog = log.scope('attachments-watcher')
 
@@ -95,7 +94,7 @@ export class AttachmentWatcher {
   private refreshPaperFolders(core: Core): void {
     try {
       const folders = new Map<string, string | null>()
-      for (const paper of papersRepo.allPapers(core.handle)) {
+      for (const paper of allPapers(core.handle)) {
         const id = typeof paper.id === 'string'
           ? paper.id
           : ''

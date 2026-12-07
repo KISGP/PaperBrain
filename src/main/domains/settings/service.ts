@@ -1,5 +1,11 @@
-import type { Core } from '../../infra/core'
-import type { DbHandle, Json } from '../../infra/db/client'
+/**
+ * @description 设置域：账号偏好行（server key=account）与设备偏好行（local key=app）双行 JSON。
+ * 键按 ACCOUNT_SETTING_KEYS 归属：账号偏好随 server.sqlite 同步，设备偏好（API Key/代理/引擎路径/并发等）永不离开本机。
+ */
+
+import type { Core } from '@main/infra/core'
+import type { DbHandle, Json } from '@main/infra/db/client'
+import { settings } from '@main/infra/db/drizzle'
 import {
   normalizeOnnxGpuDeviceId,
   normalizeOnnxInferenceDevice,
@@ -13,10 +19,7 @@ import {
   TRANSLATE_CONCURRENCY,
 } from '@shared/lib/settingsMeta'
 import { SEARCH_API_KEY_SETTINGS } from '@shared/search/net/keys'
-// 设置域：账号偏好行（server key=account）与设备偏好行（local key=app）双行 JSON。
-// 键按 ACCOUNT_SETTING_KEYS 归属：账号偏好随 server.sqlite 同步，设备偏好（API Key/代理/引擎路径/并发等）永不离开本机。
 import { eq } from 'drizzle-orm'
-import { settings } from '../../infra/db/drizzle'
 
 /**
  * @description 账号偏好键清单（settings 拆行的唯一事实源）：随 server.sqlite 同步；清单外的键一律设备侧。

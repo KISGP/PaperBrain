@@ -1,7 +1,7 @@
-import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs'
+import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
+import { CLOUD_DOCS_NAV } from '@renderer/lib/sidebarNav'
+import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs/provider'
 import { useQuery } from '@tanstack/react-query'
-import { CLOUD_DOCS_NAV } from '@/lib/sidebarNav'
-import { cloudDocsQueryKeys } from './queryKeys'
 
 /**
  * @description 读取云文档连接状态和已连接的服务入口。

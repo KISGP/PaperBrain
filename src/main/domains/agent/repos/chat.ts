@@ -1,11 +1,14 @@
+/**
+ * @description 聊天持久化仓库：chat_sessions 会话 CRUD + chat_messages 整批替换式读写（独立 chats.sqlite）。
+ * 消息落库只在 turn 终态发生（渲染层整包提交），无流式增量写路径。
+ */
+
+import type { DbHandle } from '@main/infra/db/client'
 import type { ChatMessage, ChatSession } from '@shared/types'
-import type { DbHandle } from '../../../infra/db/client'
-// 聊天持久化仓库：chat_sessions 会话 CRUD + chat_messages 整批替换式读写（独立 chats.sqlite）。
-// 消息落库只在 turn 终态发生（渲染层整包提交），无流式增量写路径。
+import { chatMessages, chatSessions } from '@main/domains/agent/repos/chatsDb'
+import { newId, nowTs } from '@main/infra/db/client'
+import { parseLoose } from '@main/infra/db/mappers'
 import { and, desc, eq } from 'drizzle-orm'
-import { newId, nowTs } from '../../../infra/db/client'
-import { parseLoose } from '../../../infra/db/mappers'
-import { chatMessages, chatSessions } from './chatsDb'
 
 /**
  * @description 新建会话行（title 固定「新会话」，改名走 renameChatSession）；paperId/fileName 带值为论文绑定会话。

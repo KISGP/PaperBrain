@@ -1,5 +1,7 @@
-// 吐司主题化样式：颜色读令牌变量（内联样式取 var() 即随 data-theme 切换），
-// 主窗/阅读窗共用一份避免漂移；图标配色画在彩色圆底上，双主题不变。
+/**
+ * @description 吐司主题化样式：颜色读令牌变量（内联样式取 var() 即随 data-theme 切换），
+ * 主窗/阅读窗共用一份避免漂移；图标配色画在彩色圆底上，双主题不变。
+ */
 
 import type { DefaultToastOptions } from 'react-hot-toast'
 

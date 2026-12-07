@@ -15,8 +15,8 @@
     "build": "electron-vite build",
     "package:win64": "npm run build && electron-builder --win nsis --x64 --publish never",
     "start": "electron .",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
-    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
+    "lint": "eslint . --cache",
     "lint:fix": "eslint . --fix"
   },
   "build": {
@@ -181,6 +181,7 @@
     "electron-vite": "^4.0.0",
     "eslint": "^10.16.0",
     "eslint-plugin-react-refresh": "^0.5.8",
+    "eslint-plugin-tailwindcss": "^4.4.0",
     "graphology": "^0.26.0",
     "graphology-layout-forceatlas2": "^0.10.1",
     "graphology-types": "^0.24.8",

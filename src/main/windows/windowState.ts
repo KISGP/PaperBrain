@@ -1,4 +1,7 @@
-// 窗口状态转播：frameless 自绘窗控的最大化/还原图标状态单点接线。
+/**
+ * @description 窗口状态转播：frameless 自绘窗控的最大化/还原图标状态单点接线。
+ */
+
 import type { BrowserWindow } from 'electron'
 
 /**

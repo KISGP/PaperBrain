@@ -1,8 +1,11 @@
-// 自定义右键菜单（纯工具项）：
-// document 捕获 contextmenu（bubble 段——React 领域菜单如批注色板先 preventDefault，此处跳过）→
-// 汇总各工具 provider 的追加项；仅当存在工具项时 preventDefault 并弹菜单，其余右键不拦（Electron
-// 默认无菜单，即无反应）。外部网页（预览子视图无 preload，加载任意 http）不经此模块。
-import { MENU_SEPARATOR_CLS } from '@/styles/menu'
+/**
+ * @description 自定义右键菜单（纯工具项）：
+ * document 捕获 contextmenu（bubble 段——React 领域菜单如批注色板先 preventDefault，此处跳过）→
+ * 汇总各工具 provider 的追加项；仅当存在工具项时 preventDefault 并弹菜单，其余右键不拦（Electron
+ * 默认无菜单，即无反应）。外部网页（预览子视图无 preload，加载任意 http）不经此模块。
+ */
+
+import { MENU_SEPARATOR_CLS } from '@renderer/styles/menu'
 
 /**
  * @description 菜单项：可点项或分隔线。

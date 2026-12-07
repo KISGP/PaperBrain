@@ -1,8 +1,8 @@
-// agent 图标资源映射（renderer public 相对路径单一事实源）：设置页清单与阅读窗选择器共用。
-
 /**
- * @description agent id → 图标路径；无图标的 agent 不渲染图标。
+ * @description agent 图标资源映射（renderer public 相对路径单一事实源）：设置页清单与阅读窗选择器共用。
+ * agent id → 图标路径；无图标的 agent 不渲染图标。
  */
+
 const AGENT_ICONS: Record<string, string> = {
   codex: 'assets/chatgpt.svg',
   dsh: 'assets/deepseek.png',

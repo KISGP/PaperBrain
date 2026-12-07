@@ -1,9 +1,8 @@
+import type { DbHandle } from '@main/infra/db/client'
 import type { PdfOutlineNode } from '@shared/types'
-import type { DbHandle } from '../../../infra/db/client'
-// 附件生成大纲仓储：每个 PDF 附件一份扁平节点 JSON。
+import { attachmentOutlines } from '@main/infra/db/drizzle'
 import { eq } from 'drizzle-orm'
 import log from 'electron-log/main'
-import { attachmentOutlines } from '../../../infra/db/drizzle'
 
 const outlineLog = log.scope('attachment-outline')
 

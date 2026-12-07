@@ -1,5 +1,5 @@
+import { authorizeViaLoopback } from '@main/infra/oauthLoopback'
 import { FEISHU_REDIRECT_URI, FEISHU_SCOPES } from '@shared/cloudDocs/feishu'
-import { authorizeViaLoopback } from '../../../infra/oauthLoopback'
 
 /**
  * @description 通过已登记的回调地址取得飞书授权码。

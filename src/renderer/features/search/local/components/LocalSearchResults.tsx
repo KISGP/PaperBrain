@@ -1,11 +1,11 @@
 import type { LibrarySearchItem, LibrarySearchMatch, LibrarySearchProgress } from '@shared/search/local/types'
 import type { ReactNode } from 'react'
+import { Button } from '@renderer/components/ui/Button'
+import SearchSkeleton from '@renderer/components/widget/SearchSkeleton'
+import { highlightRanges } from '@renderer/features/search/local/lib/highlight'
+import { LOCAL_SOURCE_LABELS } from '@renderer/features/search/local/lib/labels'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { ChevronDown, Loader, RefreshCw, Search as SearchIcon } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
-import SearchSkeleton from '@/components/widget/SearchSkeleton'
-import { highlightRanges } from '../lib/highlight'
-import { LOCAL_SOURCE_LABELS } from '../lib/labels'
 
 /**
  * @description 把摘录中所有命中词的出现位置加上高亮底色。
@@ -61,7 +61,7 @@ export default function LocalSearchResults({
     <>
       {progress.error && !progress.indexing
         ? (
-            <div className="mx-0.5 mb-1 mt-3 flex items-center gap-2 text-sm text-danger-text" role="status">
+            <div className="mx-0.5 mt-3 mb-1 flex items-center gap-2 text-sm text-danger-text" role="status">
               <span>
                 本地索引更新失败：
                 {progress.error}
@@ -88,8 +88,8 @@ export default function LocalSearchResults({
           )
         : progress.indexing
           ? (
-              <div className="flex flex-col items-center pb-16 pt-20 text-center" role="status">
-                <span className="size-[18px] animate-spin rounded-full border-2 border-hairline border-t-accent" aria-hidden="true" />
+              <div className="flex flex-col items-center pt-20 pb-16 text-center" role="status">
+                <span className="size-4.5 animate-spin rounded-full border-2 border-hairline border-t-accent" aria-hidden="true" />
                 <div className="mt-3 text-sm text-muted">正在建立本地索引…</div>
                 <div className="mt-1 text-xs text-faint">进度见左下角 Rail</div>
               </div>
@@ -101,7 +101,7 @@ export default function LocalSearchResults({
             : items.length
               ? (
                   <>
-                    <div className="mx-0.5 mb-1 mt-3 text-sm text-faint">
+                    <div className="mx-0.5 mt-3 mb-1 text-sm text-faint">
                       共
                       {' '}
                       {items.length}
@@ -131,7 +131,7 @@ export default function LocalSearchResults({
                             <Button
                               variant="ghost"
                               type="button"
-                              className="flex h-auto w-full flex-col items-start gap-1 whitespace-normal p-[0.625rem] text-left font-pb"
+                              className="flex h-auto w-full flex-col items-start gap-1 p-2.5 text-left font-pb whitespace-normal"
                               onClick={() => onOpenPaper(item.paper.id)}
                             >
                               <span className="flex w-full items-start gap-2">
@@ -195,7 +195,7 @@ export default function LocalSearchResults({
                     </ul>
                     {hasMore
                       ? (
-                          <div className="flex justify-center pb-0.5 pt-[0.625rem]">
+                          <div className="flex justify-center pt-2.5 pb-0.5">
                             <Button
                               variant="ghost"
                               type="button"
@@ -214,7 +214,7 @@ export default function LocalSearchResults({
                 )
               : query
                 ? (
-                    <div className="flex flex-col items-center pb-16 pt-20 text-center">
+                    <div className="flex flex-col items-center pt-20 pb-16 text-center">
                       <SearchIcon size={30} strokeWidth={1.6} className="text-faint" aria-hidden="true" />
                       <div className="mt-3 text-md text-muted">
                         没有找到与「

@@ -1,11 +1,14 @@
+/**
+ * @description 摘要：只读；整区可折叠（默认展开），无 abstract 整区不显示。
+ * 译文为会话内存态（随挂载实例存续），覆盖切换显示；翻译走通用单段翻译命令（按语言单位路由 + 缓存优先）。
+ */
+
+import { Button } from '@renderer/components/ui/Button'
+import { Section } from '@renderer/features/papers/inspector/components/primitives'
+import { cn } from '@renderer/lib/cn'
 import { Languages, RefreshCw } from 'lucide-react'
-// 摘要：只读；整区可折叠（默认展开），无 abstract 整区不显示。
-// 译文为会话内存态（随挂载实例存续），覆盖切换显示；翻译走通用单段翻译命令（按语言单位路由 + 缓存优先）。
 import { useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
-import { Section } from './primitives'
 
 export default function AbstractSection({
   text,
@@ -66,7 +69,7 @@ export default function AbstractSection({
       disabled={translating}
       onClick={onTranslate}
       size="icon-sm"
-      className={cn('absolute right-2 top-2', showTranslated && 'text-accent')}
+      className={cn('absolute top-2 right-2', showTranslated && 'text-accent')}
     >
       {translating
         ? <RefreshCw className="animate-spin" />
@@ -82,7 +85,7 @@ export default function AbstractSection({
       collapsed={collapsed}
       onToggle={onToggle}
     >
-      <div className="select-text whitespace-pre-wrap text-sm leading-[1.6] text-text opacity-90">
+      <div className="text-sm leading-[1.6] whitespace-pre-wrap text-text opacity-90 select-text">
         {showTranslated && translated
           ? translated
           : t}

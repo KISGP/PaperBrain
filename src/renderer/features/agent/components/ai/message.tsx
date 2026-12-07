@@ -1,7 +1,10 @@
-// shadcn/ui Message（radix 变体，手动复制改造）：消息行容器族（对齐方向/头像/内容/头尾槽）。
-// 改造点：shadcn 令牌类→项目令牌、剔除 cn-* 主题钩子与 rtl 变体。
+/**
+ * @description shadcn/ui Message（radix 变体，手动复制改造）：消息行容器族（对齐方向/头像/内容/头尾槽）。
+ * 改造点：shadcn 令牌类→项目令牌、剔除 cn-* 主题钩子与 rtl 变体。
+ */
+
 import type * as React from 'react'
-import { cn } from '@/lib/cn'
+import { cn } from '@renderer/lib/cn'
 
 function MessageGroup({ className, ...props }: React.ComponentProps<'div'>) {
   return <div data-slot="message-group" className={cn('flex min-w-0 flex-col', className)} {...props} />

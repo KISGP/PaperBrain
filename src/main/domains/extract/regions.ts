@@ -1,9 +1,12 @@
+/**
+ * @description 检测框 → 「添加到聊天」候选区域：同族框合并成完整区域（复合图/多行公式被 V3 逐块检出，
+ * 单框只是局部）。合并启发式与提取管线共用同一份间距常量：图/表族垂直间隙、公式族间隙，且 x 有重叠才并；表题注会切断表族合并。
+ */
+
 import type { LayoutBox } from '@shared/lib/layoutModel'
 import type { AttachRegion, FormulaRegionRect } from '@shared/types'
-// 检测框 → 「添加到聊天」候选区域：同族框合并成完整区域（复合图/多行公式被 V3 逐块检出，
-// 单框只是局部）。合并启发式与提取管线共用同一份间距常量：图/表族垂直间隙、公式族间隙，且 x 有重叠才并；表题注会切断表族合并。
+import { CAPTION_MARGIN, FORMULA_LINE_GAP, ROW_MERGE_GAP } from '@main/domains/extract/pipeline/grouping'
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
-import { CAPTION_MARGIN, FORMULA_LINE_GAP, ROW_MERGE_GAP } from './pipeline/grouping'
 
 /**
  * @description 候选框族：figure=image/chart、table=table、formula=displayFormula（行内公式太碎不做）。

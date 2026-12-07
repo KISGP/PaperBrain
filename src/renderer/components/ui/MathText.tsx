@@ -1,6 +1,6 @@
+import { cn } from '@renderer/lib/cn'
 import katex from 'katex'
 import React from 'react'
-import { cn } from '@/lib/cn'
 
 /* 把含 $...$ / $$...$$ / \(...\) / \[...\] 的文本按段渲染：公式交给 KaTeX，其余原样 */
 const SPLIT = /(\$\$[\s\S]+?\$\$|\$[^$]+\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\))/

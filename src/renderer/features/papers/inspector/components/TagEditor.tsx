@@ -1,18 +1,21 @@
+/**
+ * @description 标签编辑：chips（全路径显示，移除）+ 墙尾「+ 新建标签」chip 点击原地展开胶囊输入（聚焦树形浏览
+ * 字典 / 输入过滤扁平候选 / 斜杠路径建链），失焦或 Esc 收起回 chip。
+ * patch 全量提交 tagIds（服务端按 id 数组整体替换）；字典刷新统一走 server-changed 事件。
+ */
+
+import type { TagRow } from '@renderer/features/papers/lib/tagPicker'
 import type { Paper, PaperPatch, Tag } from '@shared/types'
-import type { TagRow } from '../../lib/tagPicker'
+import { Button } from '@renderer/components/ui/Button'
+import { Chip } from '@renderer/components/ui/Chip'
+import { Input } from '@renderer/components/ui/Input'
+import { buildTagRows, ensureTagChain, resolveTagPath } from '@renderer/features/papers/lib/tagPicker'
+import { cn } from '@renderer/lib/cn'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
 import { Plus, X } from 'lucide-react'
-// 标签编辑：chips（全路径显示，移除）+ 墙尾「+ 新建标签」chip 点击原地展开胶囊输入（聚焦树形浏览
-// 字典 / 输入过滤扁平候选 / 斜杠路径建链），失焦或 Esc 收起回 chip。
-// patch 全量提交 tagIds（服务端按 id 数组整体替换）；字典刷新统一走 server-changed 事件。
 import React, { useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import { Chip } from '@/components/ui/Chip'
-import { Input } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
-import { buildTagRows, ensureTagChain, resolveTagPath } from '../../lib/tagPicker'
 
 export default function TagEditor({
   paper,
@@ -115,7 +118,7 @@ export default function TagEditor({
               : ''
             return (
               <span
-                className="inline-flex items-center gap-1.25 whitespace-nowrap rounded-full py-1.25 pl-2.5 pr-1.25 text-xs"
+                className="inline-flex items-center gap-1.25 rounded-full py-1.25 pr-1.25 pl-2.5 text-xs whitespace-nowrap"
                 style={tagChipFace(effectiveTagColor(t, tagIndex))}
                 key={t.id}
               >
@@ -147,7 +150,7 @@ export default function TagEditor({
                 ref={inputRef}
                 size="inline"
                 autoFocus
-                className="h-[30px] w-40 rounded-full border-accent-line px-3 py-0 text-sm"
+                className="h-pane-label w-40 rounded-full border-accent-line px-3 py-0 text-sm"
                 placeholder="搜索或新建标签…"
                 value={query}
                 onChange={(e) => {

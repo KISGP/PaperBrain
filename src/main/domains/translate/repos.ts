@@ -1,10 +1,13 @@
+/**
+ * @description translate 域存储：块级翻译缓存（断点续翻）与每论文术语表。
+ * 键结构对齐 pdf2zh cache.py：UNIQUE(引擎, 参数快照, 原文) ON CONFLICT REPLACE。
+ */
+
+import type { DbHandle } from '@main/infra/db/client'
 import type { SQL } from 'drizzle-orm'
-import type { DbHandle } from '../../infra/db/client'
-// translate 域存储：块级翻译缓存（断点续翻）与每论文术语表。
-// 键结构对齐 pdf2zh cache.py：UNIQUE(引擎, 参数快照, 原文) ON CONFLICT REPLACE。
+import { newId, nowTs } from '@main/infra/db/client'
+import { paperGlossary, translationCache } from '@main/infra/db/drizzle'
 import { and, count, eq, gte, lt } from 'drizzle-orm'
-import { newId, nowTs } from '../../infra/db/client'
-import { paperGlossary, translationCache } from '../../infra/db/drizzle'
 
 export interface CacheKey { engine: string, params: string }
 

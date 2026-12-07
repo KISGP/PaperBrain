@@ -1,6 +1,9 @@
-// 检索源出站 HTTP 公共件：统一 UA 与联系邮箱，请求走应用级代理出口。
+/**
+ * @description 检索源出站 HTTP 公共件：统一 UA 与联系邮箱，请求走应用级代理出口。
+ */
+
+import { appFetch } from '@main/infra/proxy'
 import { scopedUa } from '@shared/lib/userAgent'
-import { appFetch } from '../../../infra/proxy'
 
 // 出站请求统一 User-Agent（各搜索源共享）
 const UA = scopedUa('paper search')

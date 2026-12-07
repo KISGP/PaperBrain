@@ -1,8 +1,11 @@
-import type { Cmd } from '../../app/backend'
-// storage 域命令：存储位置查询、目录选择、迁移前探测、迁移与取消（成功后主进程自行重启）。
+/**
+ * @description storage 域命令：存储位置查询、目录选择、迁移前探测、迁移与取消（成功后主进程自行重启）。
+ */
+
+import type { Cmd } from '@main/app/backend'
+import { migrateStorage, probeTarget, requestMigrationCancel, suggestedTarget } from '@main/domains/storage/service'
+import { defaultDataDir } from '@main/infra/storageConfig'
 import { dialog, shell } from 'electron'
-import { defaultDataDir } from '../../infra/storageConfig'
-import * as service from './service'
 
 export const commands: Record<string, Cmd> = {
   // 当前生效位置与默认位置（设置页展示与「恢复默认位置」入口）
@@ -32,17 +35,17 @@ export const commands: Record<string, Cmd> = {
       canceled: res.canceled,
       path: parent,
       suggested: parent
-        ? service.suggestedTarget(parent)
+        ? suggestedTarget(parent)
         : '',
     }
   },
   // 迁移前探测：校验目标 + 统计源体积/文件数/剩余空间（确认弹窗展示）
   storage_probe: (d, a) =>
-    service.probeTarget(d.core.dataDir, String(a.target ?? '')),
+    probeTarget(d.core.dataDir, String(a.target ?? '')),
   // 执行迁移（成功即写配置，主进程延时自动 relaunch，不经渲染层命令）
-  storage_migrate: (d, a) => service.migrateStorage(d, String(a.target ?? '')),
+  storage_migrate: (d, a) => migrateStorage(d, String(a.target ?? '')),
   storage_migrate_cancel: () => {
-    service.requestMigrationCancel()
+    requestMigrationCancel()
     return null
   },
 }

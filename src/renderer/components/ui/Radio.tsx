@@ -1,5 +1,5 @@
 import type React from 'react'
-import { cn } from '@/lib/cn'
+import { cn } from '@renderer/lib/cn'
 
 export interface RadioProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'checked' | 'onChange'> {
@@ -21,18 +21,18 @@ export default function Radio({
   ...rest
 }: RadioProps): React.JSX.Element {
   return (
-    <span className={cn('inline-grid h-3.5 w-3.5 place-items-center', className)}>
+    <span className={cn('inline-grid size-3.5 place-items-center', className)}>
       <input
         {...rest}
         type="radio"
         checked={checked}
         disabled={disabled}
         onChange={e => onChange(e.target.checked)}
-        className="peer col-start-1 row-start-1 h-full w-full cursor-pointer appearance-none rounded-full border border-panel-border bg-panel transition-colors checked:border-accent checked:bg-accent focus-visible:ring-2 focus-visible:ring-accent-line disabled:cursor-default disabled:opacity-50"
+        className="peer col-start-1 row-start-1 size-full cursor-pointer appearance-none rounded-full border border-panel-border bg-panel transition-colors checked:border-accent checked:bg-accent focus-visible:ring-2 focus-visible:ring-accent-line disabled:cursor-default disabled:opacity-50"
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none col-start-1 row-start-1 h-1.5 w-1.5 rounded-full bg-white opacity-0 peer-checked:opacity-100"
+        className="pointer-events-none col-start-1 row-start-1 size-1.5 rounded-full bg-white opacity-0 peer-checked:opacity-100"
       />
     </span>
   )

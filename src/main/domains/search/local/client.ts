@@ -1,11 +1,14 @@
+/**
+ * @description 检索 worker 的主进程侧 RPC 客户端：懒 spawn、请求-响应配对、进度转播与进程生命周期。
+ * worker 未启动时置脏直接忽略——首扫覆盖一切，无需为未存在的会话记账。
+ */
+
+import type { RefreshRequestPayload, SearchRequestPayload, WorkerRequest, WorkerResponse, WorkerSearchItem } from '@main/domains/search/local/protocol'
+import type { Emitter } from '@main/infra/core'
 import type { LibrarySearchProgress, LibrarySearchResult } from '@shared/search/local/types'
 import type { PaperDetail } from '@shared/types'
 import type { UtilityProcess } from 'electron'
-import type { Emitter } from '../../../infra/core'
-import type { RefreshRequestPayload, SearchRequestPayload, WorkerRequest, WorkerResponse, WorkerSearchItem } from './protocol'
 import { join } from 'node:path'
-// 检索 worker 的主进程侧 RPC 客户端：懒 spawn、请求-响应配对、进度转播与进程生命周期。
-// worker 未启动时置脏直接忽略——首扫覆盖一切，无需为未存在的会话记账。
 import { utilityProcess } from 'electron'
 
 /**

@@ -1,8 +1,11 @@
-import type { PdfDocClient } from '../pdfWorker/pdfClient'
-import type { PdfRenderResult } from '../pdfWorker/pdfDocTypes'
-// 视口引擎：阅读器 PDF 两相位视口架构的承载者（每标签一个实例）。settled 相位持有布局表、scale、虚拟化窗口与位图缓存，一次提交、React 切片订阅；
-// interactive 相位在容器宽连续变化期间冻结 settled，wrap 以 CSS transform 连续缩放对齐宽度——零 React 提交、零重栅格零解码；宽度静默 SETTLE_QUIET_MS 后一次结算
-// （gsap overwrite 终止补间时 onComplete 不触发，静默判定天然覆盖该边界）。位图与 scale 解耦（transform-first）：显示唯一化为 k 桥接，重栅格只剩新页首渲染与空闲对齐两类时机，interactive 期栅格只入暂存、settle 批量提交。
+/**
+ * @description 视口引擎：阅读器 PDF 两相位视口架构的承载者（每标签一个实例）。settled 相位持有布局表、scale、虚拟化窗口与位图缓存，一次提交、React 切片订阅；
+ * interactive 相位在容器宽连续变化期间冻结 settled，wrap 以 CSS transform 连续缩放对齐宽度——零 React 提交、零重栅格零解码；宽度静默 SETTLE_QUIET_MS 后一次结算
+ * （gsap overwrite 终止补间时 onComplete 不触发，静默判定天然覆盖该边界）。位图与 scale 解耦（transform-first）：显示唯一化为 k 桥接，重栅格只剩新页首渲染与空闲对齐两类时机，interactive 期栅格只入暂存、settle 批量提交。
+ */
+
+import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import type { PdfRenderResult } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { createStore } from 'zustand/vanilla'
 
 /**

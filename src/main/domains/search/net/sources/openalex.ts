@@ -1,16 +1,19 @@
+/**
+ * @description OpenAlex（官方 API；2026-02 起需免费 API Key：无 Key 每日额度受限且 cursor 翻页仅首页可用）。
+ * 筛选映射：条件行 → .search 过滤器（AND 连接），日期 → from/to_publication_date，
+ * 排序 → relevance_score / publication_date；行间 OR/ANDNOT 与分类在 OpenAlex 无对应语法，降级合并。
+ */
+
+import type { SearchFilters, SearchItem, SearchPage, SearchSource } from '@main/domains/search/net/types'
 import type { SearchField, SearchSort } from '@shared/search/filters'
 import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
-// OpenAlex（官方 API；2026-02 起需免费 API Key：无 Key 每日额度受限且 cursor 翻页仅首页可用）。
-// 筛选映射：条件行 → .search 过滤器（AND 连接），日期 → from/to_publication_date，
-// 排序 → relevance_score / publication_date；行间 OR/ANDNOT 与分类在 OpenAlex 无对应语法，降级合并。
-import type { SearchFilters, SearchItem, SearchPage, SearchSource } from '../types'
+import { CONTACT_EMAIL, getJson } from '@main/domains/search/net/http'
 import {
   SEARCH_CAPABILITIES,
 
   sourceSupportsField,
   sourceSupportsSort,
 } from '@shared/search/net/capabilities'
-import { CONTACT_EMAIL, getJson } from '../http'
 
 /**
  * @description SearchField → OpenAlex works 过滤器键；OpenAlex 无评论字段，co 退化全题录检索。

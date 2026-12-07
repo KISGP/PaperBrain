@@ -1,10 +1,14 @@
-// 界面主题（浅色/深色/跟随系统）与配色方案：html[data-theme] 属性驱动双令牌表，方案以
-// html 内联变量覆盖同名令牌。
-// 解析链路单一：设置三态值 → system 档经 prefers-color-scheme 解析出 light/dark →
-// 写 data-theme（媒体查询只作系统档监听源）。跨窗同步：设置保存 → emit → main 转播全部窗口与阅读标签。
+/**
+ * @description 界面主题（浅色/深色/跟随系统）与配色方案：html[data-theme] 属性驱动双令牌表，方案以
+ * html 内联变量覆盖同名令牌。
+ * 解析链路单一：设置三态值 → system 档经 prefers-color-scheme 解析出 light/dark →
+ * 写 data-theme（媒体查询只作系统档监听源）。跨窗同步：设置保存 → emit → main 转播全部窗口与阅读标签。
+ */
 
 import type { RadixSchemePair, ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import type { ThemeSetting } from '@shared/types'
+import { emit, listen } from '@renderer/lib/ipc'
+import { isUiMotionReduced } from '@renderer/lib/motion'
 import {
   DEFAULT_THEME_SCHEME,
   isCustomSchemeRef,
@@ -18,8 +22,6 @@ import {
 
 } from '@shared/lib/themeSchemes'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { emit, listen } from '@/lib/ipc'
-import { isUiMotionReduced } from '@/lib/motion'
 
 /**
  * @description 主题设置默认值。

@@ -1,15 +1,18 @@
-// 出版日期输入：单框遮罩（YYYY/MM/DD 自动补斜杠，imask 模式 0000{/}00{/}00）+ 日历弹层
-// （react-day-picker 只提供日网格）。年必填语义不变，月日可空；输入只到年/年月即有效
-// 部分值，失焦补零不强制补全。弹层头部自绘三级导航：日视图标题 [年][月] 按钮 → 年网格 /
-// 月网格；钻取即写回——点年写 YYYY、点月写 YYYY/MM（均不关弹层），点日写完整并关闭，
-// 关闭保留已写值。
+/**
+ * @description 出版日期输入：单框遮罩（YYYY/MM/DD 自动补斜杠，imask 模式 0000{/}00{/}00）+ 日历弹层
+ * （react-day-picker 只提供日网格）。年必填语义不变，月日可空；输入只到年/年月即有效
+ * 部分值，失焦补零不强制补全。弹层头部自绘三级导航：日视图标题 [年][月] 按钮 → 年网格 /
+ * 月网格；钻取即写回——点年写 YYYY、点月写 YYYY/MM（均不关弹层），点日写完整并关闭，
+ * 关闭保留已写值。
+ */
+
+import { inputVariants } from '@renderer/components/ui/Input'
+import { cn } from '@renderer/lib/cn'
+import { useDismiss } from '@renderer/lib/useDismiss'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { DayPicker } from 'react-day-picker'
 import { IMaskInput } from 'react-imask'
-import { inputVariants } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
-import { useDismiss } from '@/lib/useDismiss'
 
 export interface PartialDateValue {
   year: string
@@ -17,7 +20,7 @@ export interface PartialDateValue {
   day: string
 }
 
-const INPUT_CLS = cn(inputVariants({ size: 'lg' }), 'pl-2.5 pr-9 tabular-nums')
+const INPUT_CLS = cn(inputVariants({ size: 'lg' }), 'pr-9 pl-2.5 tabular-nums')
 
 const YEAR_MIN = 1900
 const YEAR_MAX = 2100
@@ -242,7 +245,7 @@ export default function PartialDateInput({
       <button
         type="button"
         className={
-          `absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent ${
+          `absolute top-1/2 right-1.5 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent ${
             open ? 'bg-hover text-text' : 'text-muted hover:bg-hover hover:text-text'}`
         }
         aria-label={open ? '收起日历' : '选择日期'}
@@ -253,7 +256,7 @@ export default function PartialDateInput({
       </button>
       {open
         ? (
-            <div className="absolute right-0 top-full z-50 mt-1 rounded-lg border border-panel-border bg-panel p-2 shadow-pb-float">
+            <div className="absolute top-full right-0 z-50 mt-1 rounded-lg border border-panel-border bg-panel p-2 shadow-pb-float">
               <div className="mb-1 flex items-center justify-between">
                 <button
                   type="button"
@@ -271,7 +274,7 @@ export default function PartialDateInput({
                 <div className="flex items-center gap-0.5">
                   {view === 'years'
                     ? (
-                        <span className="px-1.5 text-sm tabular-nums text-muted">
+                        <span className="px-1.5 text-sm text-muted tabular-nums">
                           {pageStart}
                           {' '}
                           –
@@ -379,7 +382,7 @@ export default function PartialDateInput({
                               key={yy}
                               type="button"
                               className={
-                                `h-8 cursor-pointer rounded-md border-0 tabular-nums text-sm ${
+                                `h-8 cursor-pointer rounded-md border-0 text-sm tabular-nums ${
                                   active
                                     ? 'bg-primary font-medium text-primary-text'
                                     : 'bg-transparent text-text hover:bg-hover'}`

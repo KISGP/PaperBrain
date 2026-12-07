@@ -1,7 +1,10 @@
+/**
+ * @description 检测段块组装纯函数：视觉行聚类、字符-行分配、块文本组装（公式占位）、同类去重。
+ * 无 IO 无 electron 依赖——worker（translateDetect 任务）消费；几何契约见 @shared/types。
+ */
+
 import type { LayoutBox } from '@shared/lib/layoutModel'
 import type { TranslateBlockData, TranslateCharData, TranslateLineData, TranslateRunRect, TranslateSpan } from '@shared/types'
-// 检测段块组装纯函数：视觉行聚类、字符-行分配、块文本组装（公式占位）、同类去重。
-// 无 IO 无 electron 依赖——worker（translateDetect 任务）消费；几何契约见 @shared/types。
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
 
 // 目标类（= V3 原始类别 id，键用 LAYOUT_CLS 常量）

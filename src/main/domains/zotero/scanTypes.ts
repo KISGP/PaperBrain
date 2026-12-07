@@ -1,4 +1,7 @@
-// Zotero 扫描条目类型：主进程、扫描核心与扫描 worker 共用。
+/**
+ * @description Zotero 扫描条目类型：主进程、扫描核心与扫描 worker 共用。
+ */
+
 import type { ZoteroScanMeta } from '@shared/zotero'
 
 /**

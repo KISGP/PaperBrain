@@ -1,17 +1,21 @@
+/**
+ * @description 检索执行核心：源启用校验 + Key 装配 + 单源检索 + 整页超时 + TTL 结果缓存。
+ * IPC 命令（commands.ts）与 MCP 全局搜索工具共用此路径。
+ */
+
+import type { SearchCacheKey } from '@main/domains/search/net/repos'
+import type { SearchPage } from '@main/domains/search/net/types'
+import type { Core } from '@main/infra/core'
 import type { SearchFilters } from '@shared/search/filters'
-import type { Core } from '../../../infra/core'
-import type { SearchPage } from './types'
-// 检索执行核心：源启用校验 + Key 装配 + 单源检索 + 整页超时 + TTL 结果缓存。
-// IPC 命令（commands.ts）与 MCP 全局搜索工具共用此路径。
+import { findSource } from '@main/domains/search/net/registry'
+import { cacheGet, cachePurgeExpired, cacheSet } from '@main/domains/search/net/repos'
+import { getSettings } from '@main/domains/settings'
 import { filtersKey, hasActiveFilters } from '@shared/search/filters'
 import { sourceConsumesFilters } from '@shared/search/net/capabilities'
 import { SEARCH_API_KEY_SETTINGS } from '@shared/search/net/keys'
-import * as settingsRepo from '../../settings'
-import { findSource } from './registry'
-import * as searchRepos from './repos'
 
 /**
- * @description 单页检索/元数据拉取的整页超时：对端不响应时按人话超时收场，不悬挂调用方。
+ * @description 单页检索和元数据拉取的超时时限；对端未响应时返回可读的超时错误，并结束调用。
  */
 const SEARCH_TIMEOUT_MS = 20_000
 
@@ -44,7 +48,7 @@ export async function runSearch(
   const cursor = a.cursor == null || a.cursor === ''
     ? null
     : a.cursor
-  const settings = settingsRepo.getSettings(core)
+  const settings = getSettings(core)
   const enableMap = settings.searchSources as Record<string, { enabled?: boolean }> | undefined
   if (enableMap?.[srcId]?.enabled === false)
     throw new Error(`搜索源已停用: ${srcId}`)
@@ -70,10 +74,10 @@ export async function runSearch(
     ? ttlMin * 60_000
     : 0
   const cutoff = Date.now() - ttlMs
-  let key: searchRepos.SearchCacheKey | null = null
+  let key: SearchCacheKey | null = null
   if (ttlMs > 0) {
     if (!cachePurged) {
-      searchRepos.cachePurgeExpired(core.localHandle, cutoff)
+      cachePurgeExpired(core.localHandle, cutoff)
       cachePurged = true
     }
     key = {
@@ -83,14 +87,14 @@ export async function runSearch(
       cursor: cursor ?? '',
       perPage: a.limit,
     }
-    const hit = searchRepos.cacheGet(core.localHandle, key, cutoff)
+    const hit = cacheGet(core.localHandle, key, cutoff)
     if (hit)
       return hit
   }
   try {
     const page = await source.search(query, cursor, a.limit, filters ?? undefined, AbortSignal.timeout(SEARCH_TIMEOUT_MS))
     if (key)
-      searchRepos.cacheSet(core.localHandle, key, page)
+      cacheSet(core.localHandle, key, page)
     return page
   }
   catch (e) {

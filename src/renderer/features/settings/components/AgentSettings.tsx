@@ -1,5 +1,22 @@
+/**
+ * @description 设置页 Agent 面板：agent 清单（探测状态 / 启用开关 / 测试连接），诊断细节收进展开详情。
+ * 启用态存 settings.agentConfig（settings 自由键值段，缺省视为启用）；
+ * 默认 agent = 第一个启用的（阅读窗批注面板按此消费）。
+ */
+
+import type { AgentPreset } from '@renderer/features/agent/lib/presets'
 import type { ReactNode } from 'react'
-import type { AgentPreset } from '../../agent/lib/presets'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import Switch from '@renderer/components/ui/Switch'
+import { Textarea } from '@renderer/components/ui/Textarea'
+import { presetsOf } from '@renderer/features/agent/lib/presets'
+import { GroupCaption } from '@renderer/features/settings/ui'
+import { agentIconOf } from '@renderer/lib/agentIcons'
+import { cn } from '@renderer/lib/cn'
+import { saveSetting } from '@renderer/lib/settings'
 import { AGENT_TOOL_GROUPS } from '@shared/agent/toolGroups'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -13,22 +30,8 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react'
-// 启用态存 settings.agentConfig（settings 自由键值段，缺省视为启用）；
-// 默认 agent = 第一个启用的（阅读窗批注面板按此消费）。
 import { useCallback, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import SectionCard from '@/components/ui/SectionCard'
-import Switch from '@/components/ui/Switch'
-import { Textarea } from '@/components/ui/Textarea'
-import { agentIconOf } from '@/lib/agentIcons'
-import { cn } from '@/lib/cn'
-// 设置页 Agent 面板：agent 清单（探测状态 / 启用开关 / 测试连接），诊断细节收进展开详情。
-import { saveSetting } from '@/lib/settings'
-import { presetsOf } from '../../agent/lib/presets'
-import { GroupCaption } from '../ui'
 
 type SettingsRecord = Record<string, unknown>
 interface TestResult {
@@ -385,7 +388,7 @@ export default function AgentSettingsPanel() {
                             alt=""
                             aria-hidden
                             className={cn(
-                              'h-4 w-4 flex-none',
+                              'size-4 flex-none',
                               !a.available && 'opacity-50',
                             )}
                           />
@@ -438,7 +441,7 @@ export default function AgentSettingsPanel() {
               </div>
 
               {open && (
-                <div className="mt-2 rounded-md bg-panel-soft px-3 pb-2 pt-2.5 text-sm leading-[1.7] text-muted">
+                <div className="mt-2 rounded-md bg-panel-soft px-3 pt-2.5 pb-2 text-sm leading-[1.7] text-muted">
                   <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
                     {a.engineVersion
                       ? (
@@ -495,7 +498,7 @@ export default function AgentSettingsPanel() {
                       ? (
                           <>
                             <span className="text-faint">目录提示</span>
-                            <span className="min-w-0 break-words text-muted">
+                            <span className="min-w-0 wrap-break-word text-muted">
                               {a.engineDirHint}
                             </span>
                           </>
@@ -508,7 +511,7 @@ export default function AgentSettingsPanel() {
                             <span className="flex items-start gap-1 text-danger-text">
                               <CircleAlert
                                 size={12}
-                                className="mt-[3px] flex-none"
+                                className="mt-0.75 flex-none"
                               />
                               {verifyError}
                             </span>
@@ -519,7 +522,7 @@ export default function AgentSettingsPanel() {
                       ? (
                           <>
                             <span className="text-faint">原因</span>
-                            <span className="min-w-0 break-words text-danger-text">
+                            <span className="min-w-0 wrap-break-word text-danger-text">
                               {a.reason ?? '未检测到'}
                             </span>
                           </>
@@ -531,7 +534,7 @@ export default function AgentSettingsPanel() {
                               <span className="flex items-start gap-1 text-danger-text">
                                 <CircleAlert
                                   size={12}
-                                  className="mt-[3px] flex-none"
+                                  className="mt-0.75 flex-none"
                                 />
                                 引擎文件存在，但 --version 无输出
                               </span>
@@ -574,7 +577,7 @@ export default function AgentSettingsPanel() {
                                 <div className="mt-1.5 flex items-start gap-1 text-danger-text">
                                   <CircleAlert
                                     size={12}
-                                    className="mt-[3px] flex-none"
+                                    className="mt-0.75 flex-none"
                                   />
                                   连接失败：
                                   {testResult.error ?? '未知原因'}

@@ -1,10 +1,13 @@
-// 列表布局切换：并排展示「表格 / 卡片」两个按钮，点击即切到对应布局（当前布局高亮）。
+/**
+ * @description 列表布局切换：并排展示「表格 / 卡片」两个按钮，点击即切到对应布局（当前布局高亮）。
+ */
+
 import type React from 'react'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { saveSetting } from '@renderer/lib/settings'
 import { useQueryClient } from '@tanstack/react-query'
 import { GalleryVertical, List } from 'lucide-react'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { saveSetting } from '@/lib/settings'
 
 export default function ListLayoutSwitch() {
   const { settings } = useApp()

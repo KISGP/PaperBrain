@@ -1,7 +1,13 @@
-import type { Api } from '@shared/api'
+/**
+ * @description preload：contextBridge 暴露完整 window.api（渲染层唯一后端入口）。
+ * 方法与 src/main/app/ipc.ts 的命令总表一一对应（invoke 命令名 = 域 commands 键）；
+ * 类型契约见 src/shared/api.d.ts ——四处新增/改名须同步。
+ */
+
+import type { Api } from '@shared/api.d'
 import type { AuthorizationReply } from '@shared/cancelledError'
-import type { CloudDocsProvider } from '@shared/cloudDocs'
 import type { FeishuFileAction } from '@shared/cloudDocs/feishu'
+import type { CloudDocsProvider } from '@shared/cloudDocs/provider'
 import type { ExtractModelId } from '@shared/extractModels'
 import type {
   R2ConnectionInput,
@@ -24,9 +30,6 @@ import {
   normalizeThemeSchemeRef,
   schemeCssVars,
 } from '@shared/lib/themeSchemes'
-// preload：contextBridge 暴露完整 window.api（渲染层唯一后端入口）。
-// 方法与 src/main/app/ipc.ts 的命令总表一一对应（invoke 命令名 = 域 commands 键）；
-// 类型契约见 src/shared/api.d.ts ——四处新增/改名须同步。
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 // 主题与配色方案开机同步：渲染层脚本执行前写入 html data-theme 与方案 CSS 变量，首帧即目标配色

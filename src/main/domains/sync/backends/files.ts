@@ -1,5 +1,5 @@
+import type { SyncFileBackend } from '@main/domains/sync/types'
 import type { Adapter } from 'files-sdk'
-import type { SyncFileBackend } from '../types'
 
 /**
  * @description Files SDK 客户端中同步域使用的文件操作及用量方法。

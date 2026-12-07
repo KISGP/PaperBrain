@@ -5,7 +5,7 @@ import type {
   MergeValue,
   ServerChange,
   ServerMergeResult,
-} from './types'
+} from '@main/infra/merge/types'
 
 /**
  * @description 三方值比较结果。

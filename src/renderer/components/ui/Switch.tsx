@@ -1,5 +1,8 @@
-// 开关：圆角轨道 + 白色滑块，选中轨道用主色。
-import { cn } from '@/lib/cn'
+/**
+ * @description 开关：圆角轨道 + 白色滑块，选中轨道用主色。
+ */
+
+import { cn } from '@renderer/lib/cn'
 
 interface SwitchProps {
   /** 开关状态 */
@@ -26,14 +29,14 @@ export default function Switch({ checked, onChange, label, disabled }: SwitchPro
       disabled={disabled}
       onClick={onChange}
       className={cn(
-        'relative h-[1.375rem] w-[2.375rem] flex-none rounded-full border-0 p-0 transition-colors',
+        'relative h-5.5 w-9.5 flex-none rounded-full border-0 p-0 transition-colors',
         disabled ? 'cursor-default opacity-60' : 'cursor-pointer',
         checked ? 'bg-primary' : 'bg-chipbg',
       )}
     >
       <span
         className={cn(
-          'absolute left-[0.125rem] top-[0.125rem] h-[1.125rem] w-[1.125rem] rounded-full bg-white shadow transition-[transform] duration-200 ease-out',
+          'absolute top-0.5 left-0.5 size-4.5 rounded-full bg-white shadow transition-[transform] duration-200 ease-out',
           checked ? 'translate-x-4' : 'translate-x-0',
         )}
       />

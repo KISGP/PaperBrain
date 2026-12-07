@@ -1,15 +1,18 @@
+/**
+ * @description 组内「添加到此分组」弹层：全库候选（排除现有成员）搜索 + 勾选，确认批量进组；空分组靠它填充。
+ */
+
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import Checkbox from '@renderer/components/ui/Checkbox'
+import ModalShell from '@renderer/components/ui/ModalShell'
+import { SearchField } from '@renderer/components/ui/SearchField'
+import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import { usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { X } from 'lucide-react'
-// 组内「添加到此分组」弹层：全库候选（排除现有成员）搜索 + 勾选，确认批量进组；空分组靠它填充。
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import Checkbox from '@/components/ui/Checkbox'
-import ModalShell from '@/components/ui/ModalShell'
-import { SearchField } from '@/components/ui/SearchField'
-import { DialogFooter } from '@/components/widget/DialogFooter'
-import { usePaperWindow } from '@/features/papers/hooks/usePaperWindow'
-import { OVERLAY_Z } from '@/styles/overlayZ'
 
 /**
  * @description 候选行估算高度（px）：滚动时按它换算需补请求的区段。
@@ -138,13 +141,13 @@ export default function AddMembersPicker({
                   ? (
                       <label
                         key={key}
-                        className="flex cursor-pointer select-none items-center gap-2 rounded px-1 py-1.5 text-base text-text hover:bg-hover"
+                        className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 text-base text-text select-none hover:bg-hover"
                       >
                         <Checkbox checked={picked.has(paper.id)} onChange={() => togglePick(paper.id)} />
                         <span className="min-w-0 flex-1 truncate" title={paper.title}>
                           {paper.title}
                         </span>
-                        <span className="flex-none tabular-nums text-xs text-faint">
+                        <span className="flex-none text-xs text-faint tabular-nums">
                           {paper.year || ''}
                         </span>
                       </label>

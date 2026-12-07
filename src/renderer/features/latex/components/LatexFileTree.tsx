@@ -1,7 +1,13 @@
+import type { FileTreeDirectoryNode, FileTreeNode } from '@renderer/components/widget/file-tree/types'
 import type { LatexImportEntry, LatexWorkspaceEntry } from '@shared/types'
 import type { ChangeEvent, KeyboardEvent, MouseEvent, DragEvent as ReactDragEvent } from 'react'
-import type { FileTreeDirectoryNode, FileTreeNode } from '@/components/widget/file-tree/types'
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import { Button } from '@renderer/components/ui/Button'
+import FileIcon from '@renderer/components/ui/FileIcon'
+import { Input } from '@renderer/components/ui/Input'
+import FileTree from '@renderer/components/widget/file-tree/FileTree'
+import { cn } from '@renderer/lib/cn'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import {
   ChevronDown,
@@ -16,21 +22,15 @@ import {
   Trash2,
 } from 'lucide-react'
 import {
-
   useMemo,
   useRef,
   useState,
 } from 'react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import FileIcon from '@/components/ui/FileIcon'
-import { Input } from '@/components/ui/Input'
-import FileTree from '@/components/widget/file-tree/FileTree'
-import { cn } from '@/lib/cn'
-import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
 
 type MenuTarget = { path: string, directory: boolean } | null
 const INTERNAL_DND_TYPE = 'application/x-paperbrain-latex-entry'
+const TREE_ICON_CLASS = 'size-3.5 flex-none'
 
 type InlineEdit
   = | { kind: 'rename', path: string, value: string }
@@ -326,13 +326,13 @@ export default function LatexFileTree({
         className="flex h-7 w-full items-center gap-1.5 truncate pr-2 text-sm"
         style={{ paddingLeft: 8 + depth * 14 }}
       >
-        <span className="w-[13px] flex-none" />
+        <span className={TREE_ICON_CLASS} />
         {editing.fileKind === 'directory'
           ? (
-              <Folder size={14} className="flex-none" />
+              <Folder className={TREE_ICON_CLASS} />
             )
           : (
-              <FileIcon fileName={editing.value} size={14} className="flex-none" />
+              <FileIcon fileName={editing.value} className={TREE_ICON_CLASS} />
             )}
         <Input size="inline" className="min-w-0 flex-1 text-sm" {...renameInputProps} />
       </div>
@@ -454,8 +454,8 @@ export default function LatexFileTree({
       <ContextMenu.Trigger asChild>
         <div
           className={cn(
-            'h-full min-h-0 w-full overflow-auto py-2',
-            dropTarget === '' && 'outline outline-1 -outline-offset-1 outline-accent',
+            'size-full min-h-0 overflow-auto py-2',
+            dropTarget === '' && 'outline-1 -outline-offset-1 outline-accent',
           )}
           onContextMenuCapture={onContextMenuCapture}
           onDragEnterCapture={onDragEnterCapture}
@@ -488,9 +488,9 @@ export default function LatexFileTree({
                                 style={{ paddingLeft: 8 + depth * 14 }}
                               >
                                 {collapsed
-                                  ? <ChevronRight size={13} />
-                                  : <ChevronDown size={13} />}
-                                <FolderIcon size={14} className="flex-none" />
+                                  ? <ChevronRight className={TREE_ICON_CLASS} />
+                                  : <ChevronDown className={TREE_ICON_CLASS} />}
+                                <FolderIcon className={TREE_ICON_CLASS} />
                                 <Input size="inline" className="min-w-0 flex-1 text-sm" {...renameInputProps} />
                               </div>
                             )
@@ -506,14 +506,14 @@ export default function LatexFileTree({
                                 onDragStart={event => onDragStart(event, node.path, true)}
                                 className={cn(
                                   'w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
-                                  dropTarget === node.path && 'bg-accent/15 outline outline-1 -outline-offset-1 outline-accent',
+                                  dropTarget === node.path && 'bg-accent/15 outline-1 -outline-offset-1 outline-accent',
                                 )}
                                 style={{ paddingLeft: 8 + depth * 14 }}
                               >
                                 {collapsed
-                                  ? <ChevronRight />
-                                  : <ChevronDown />}
-                                <FolderIcon size={14} className="flex-none" />
+                                  ? <ChevronRight className={TREE_ICON_CLASS} />
+                                  : <ChevronDown className={TREE_ICON_CLASS} />}
+                                <FolderIcon className={TREE_ICON_CLASS} />
                                 <span className="truncate">{node.name}</span>
                               </Button>
                             )}
@@ -547,8 +547,8 @@ export default function LatexFileTree({
                                 )}
                                 style={{ paddingLeft: 8 + depth * 14 }}
                               >
-                                <span className="w-[13px] flex-none" />
-                                <FileIcon fileName={entry.name} size={14} className="flex-none" />
+                                <span className={TREE_ICON_CLASS} />
+                                <FileIcon fileName={entry.name} className={TREE_ICON_CLASS} />
                                 <Input size="inline" className="min-w-0 flex-1 text-sm" {...renameInputProps} />
                               </div>
                             )
@@ -575,8 +575,8 @@ export default function LatexFileTree({
                                 )}
                                 style={{ paddingLeft: 8 + depth * 14 }}
                               >
-                                <span className="w-[13px] flex-none" />
-                                <FileIcon fileName={entry.name} size={14} className="flex-none" />
+                                <span className={TREE_ICON_CLASS} />
+                                <FileIcon fileName={entry.name} className={TREE_ICON_CLASS} />
                                 <span className="truncate">{entry.name}</span>
                               </Button>
                             )}
@@ -633,7 +633,7 @@ export default function LatexFileTree({
                 <>
                   <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
                   <ContextMenu.Item
-                    className={cn(menuItemCls(false), 'text-danger-text data-[highlighted]:text-danger-text')}
+                    className={cn(menuItemCls(false), 'text-danger-text data-highlighted:text-danger-text')}
                     onSelect={() => onDelete(menuTarget.path, menuTarget.directory)}
                   >
                     <Trash2 size={14} />

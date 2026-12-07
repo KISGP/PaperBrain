@@ -1,13 +1,10 @@
-import type { ReaderTab, SplitSlot } from './registry'
+/**
+ * @description 窗壳生命周期与 view 几何：创建/复用/销毁空壳、view 挂载卸下、单视图铺满与分屏双槽布局。
+ */
+
+import type { ReaderTab, SplitSlot } from '@main/tabs/registry'
 import { join } from 'node:path'
-// 窗壳生命周期与 view 几何：创建/复用/销毁空壳、view 挂载卸下、单视图铺满与分屏双槽布局。
-import { app, BrowserWindow, screen } from 'electron'
-import log from 'electron-log/main'
-import { resolveIcon } from '../windows/appIcon'
-import { themeBackgroundColor } from '../windows/theme'
-import { bindMaximizedBroadcast } from '../windows/windowState'
-import { isDragCarrier } from './drag'
-import { closeShellTabs } from './index'
+import { isDragCarrier } from '@main/tabs/drag'
 import {
   activeTab,
   DEFAULT_SPLIT_RATIO,
@@ -22,9 +19,15 @@ import {
   splitState,
   TABBAR_H,
   tabs,
-} from './registry'
-import { readShellWindowState, saveShellWindowState } from './shellWindowState'
-import { attachMergeWatch } from './windowMerge'
+} from '@main/tabs/registry'
+import { closeShellTabs } from '@main/tabs/service'
+import { readShellWindowState, saveShellWindowState } from '@main/tabs/shellWindowState'
+import { attachMergeWatch } from '@main/tabs/windowMerge'
+import { resolveIcon } from '@main/windows/appIcon'
+import { themeBackgroundColor } from '@main/windows/theme'
+import { bindMaximizedBroadcast } from '@main/windows/windowState'
+import { app, BrowserWindow, screen } from 'electron'
+import log from 'electron-log/main'
 
 const isDev = !app.isPackaged
 

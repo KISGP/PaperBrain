@@ -1,10 +1,13 @@
+import type { Core, Emitter } from '@main/infra/core'
 import type { ExtractModelDownload, ExtractModelDownloadEvent, ExtractModelId, ExtractModelsStatus } from '@shared/extractModels'
-import type { Core, Emitter } from '../../infra/core'
 import { constants, createWriteStream, lstatSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import { access, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { getSettings, saveSettings } from '@main/domains/settings'
+import { isStorageFrozen } from '@main/infra/freeze'
+import { appFetch } from '@main/infra/proxy'
 import {
   EXTRACT_MODEL_LABELS,
 
@@ -12,9 +15,6 @@ import {
 import { LAYOUT_MODEL } from '@shared/lib/layoutModel'
 import { app } from 'electron'
 import log from 'electron-log/main'
-import { isStorageFrozen } from '../../infra/freeze'
-import { appFetch } from '../../infra/proxy'
-import { getSettings, saveSettings } from '../settings'
 
 const modelLog = log.scope('extract-models')
 

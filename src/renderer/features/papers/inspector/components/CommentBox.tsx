@@ -1,7 +1,10 @@
+/**
+ * @description 注释：Typora 式 Markdown 所见即所得（MarkdownInput）；本地即时输入，350ms 防抖后回写。
+ */
+
 import type { Paper, PaperPatch } from '@shared/types'
-// 注释：Typora 式 Markdown 所见即所得（MarkdownInput）；本地即时输入，350ms 防抖后回写。
+import MarkdownInput from '@renderer/components/ui/MarkdownInput'
 import { useRef, useState } from 'react'
-import MarkdownInput from '@/components/ui/MarkdownInput'
 
 export default function CommentBox({
   paper,

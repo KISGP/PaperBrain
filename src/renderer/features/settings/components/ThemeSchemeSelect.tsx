@@ -1,5 +1,13 @@
+/**
+ * @description 配色方案下拉：预设与自定义方案同列表展示，底部提供新建入口，自定义项可进入编辑弹窗。
+ */
+
 import type { CustomThemeScheme, ThemeSchemeCore, ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import { Button } from '@renderer/components/ui/Button'
+import { inputVariants } from '@renderer/components/ui/Input'
+import { cn } from '@renderer/lib/cn'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
 import {
   customSchemeRef,
 
@@ -10,12 +18,7 @@ import {
 
 } from '@shared/lib/themeSchemes'
 import { Check, ChevronDown, MoreHorizontal, Plus } from 'lucide-react'
-// 配色方案下拉：预设与自定义方案同列表展示，底部提供新建入口，自定义项可进入编辑弹窗。
 import { useRef, useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { inputVariants } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
-import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@/styles/menu'
 
 /** 方案四色在触发器与菜单条目中的展示顺序 */
 const SWATCH_KEYS = ['bg', 'accent', 'text', 'panel'] as const
@@ -82,7 +85,7 @@ export default function ThemeSchemeSelect({
           sideOffset={4}
           className={cn(
             MENU_PANEL_CLS,
-            'max-h-[22rem] w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto',
+            'max-h-88 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto',
           )}
         >
           {THEME_SCHEMES.map((scheme) => {

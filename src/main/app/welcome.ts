@@ -1,15 +1,10 @@
+import type { DbHandle } from '@main/infra/db/client'
+import type { StorageConfig } from '@main/infra/storageConfig'
 import type { WelcomeStatus } from '@shared/types'
-import type { DbHandle } from '../infra/db/client'
-import type { StorageConfig } from '../infra/storageConfig'
 import { isAbsolute, join, resolve } from 'node:path'
-import Database from 'better-sqlite3'
-import { app, shell } from 'electron'
-import log from 'electron-log/main'
-// 启动存储检查与用户确认后的配置保存。
-import { existsSync, readdirSync, rmSync, statSync } from 'fs-extra'
-import { openLocalConn, openServerConn } from '../infra/db/client'
-import { extraIndexSql, localTables, serverSchemaTables } from '../infra/db/drizzle'
-import { createSchema } from '../infra/db/schema'
+import { openLocalConn, openServerConn } from '@main/infra/db/client'
+import { extraIndexSql, localTables, serverSchemaTables } from '@main/infra/db/drizzle'
+import { createSchema } from '@main/infra/db/schema'
 import {
   readStorageConfig,
   readStorageSetupMarker,
@@ -17,7 +12,11 @@ import {
   storageConfigPath,
   writeStorageConfig,
   writeStorageSetupMarker,
-} from '../infra/storageConfig'
+} from '@main/infra/storageConfig'
+import Database from 'better-sqlite3'
+import { app, shell } from 'electron'
+import log from 'electron-log/main'
+import { existsSync, readdirSync, rmSync, statSync } from 'fs-extra'
 
 const stLog = log.scope('storage')
 

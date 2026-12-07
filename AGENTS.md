@@ -82,7 +82,9 @@ npm run lint        # ESLint，antfu 预设 + 类型感知档（提交前必过�
 
 ### 代码风格
 
+- 导入一律走别名：`@main/` = `src/main/`、`@shared/` = `src/shared/`、`@renderer/` = `src/renderer/`，禁 `..` 相对路径；跨域消费只经主进程域 index 门面（`@main/domains/<域>`，域外深引内部模块由 ESLint `paperbrain/imports-boundary` 警告提示，手动修）；`import *` 仅限第三方命名空间惯用法，项目内一律具名导入。细节见 `docs/development-guide.md`「主进程域依赖」。
 - 新增代码默认 TypeScript，类型清晰可追踪；命名、模块拆分、目录组织优先对齐现有代码。
+- 文件级注释只有文件头一个位置与一种格式：首行 `/** @description … */` 块，且仅在承载不直观的跨域契约、约束或坑时才写（纯职责复述不写）；import 块内禁止任何注释（eslint-disable 指令豁免）。ESLint `paperbrain/file-comment` 强制；import 之间不留空行（`paperbrain/no-import-blank-lines` warn 提示，手动修）。
 - 注释只解释不直观的约束、边界或原因，不重复代码表面含义；只描述现行行为与不变量，不用「既有」「原」「旧的」等历史参照措辞。
 - 函数 JSDoc 一律为标签式多行块，无附加标签时保持三行块；标签顺序固定：`@description` → `@param` → `@returns` → `@remarks`。覆盖分层：`src/main` / `src/preload` / `src/shared` 所有函数必写；`src/renderer` 仅 `export` 声明的函数（含 hooks、域门面）必写，模块内私有按需。React 组件豁免；接口或工厂函数层已有文档的对象字面量方法与函数体内局部闭包不重复写。
 - `@description` 必填且准确；参数语义、约束、副作用不直观时补 `@param`，返回语义不直观时补 `@returns`，有边界条件、异常行为、跨进程约束或使用前提时补 `@remarks`，标签内容与签名一致。修改导出函数签名或行为时同步更新 JSDoc，禁止注释与实现漂移。

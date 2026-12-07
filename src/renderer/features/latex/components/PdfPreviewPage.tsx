@@ -1,7 +1,7 @@
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist/types/src/display/api'
+import { logger } from '@renderer/lib/logger'
 import { TextLayer } from 'pdfjs-dist'
 import { useEffect, useRef, useState } from 'react'
-import { logger } from '@/lib/logger'
 
 /**
  * @description 预览页上的反查请求坐标。

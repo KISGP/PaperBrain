@@ -1,7 +1,10 @@
-// 元素入参规范化：agent 友好写法（形状带 text、箭头带 start/endElementId）转服务侧元素格式。
-// 核心算法抽取自 yctimlin/mcp_excalidraw（MIT License）；路径净化相关逻辑不适用本项目附件寻址，已去除。
-import type { ServerElement } from '../types'
-import { generateId, normalizeFontFamily } from '../types'
+/**
+ * @description 元素入参规范化：agent 友好写法（形状带 text、箭头带 start/endElementId）转服务侧元素格式。
+ * 核心算法抽取自 yctimlin/mcp_excalidraw（MIT License）；路径净化相关逻辑不适用本项目附件寻址，已去除。
+ */
+
+import type { ServerElement } from '@main/domains/canvas/types'
+import { generateId, normalizeFontFamily } from '@main/domains/canvas/types'
 
 /**
  * @description 归一点集为 Excalidraw 期望的 [x, y] 数组格式。

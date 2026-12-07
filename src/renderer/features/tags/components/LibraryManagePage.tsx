@@ -1,20 +1,20 @@
 import type { Tag, Venue } from '@shared/types'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { Chip } from '@renderer/components/ui/Chip'
+import { Input } from '@renderer/components/ui/Input'
+import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
+import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import { buildTagRows, ensureTagChain, resolveTagPath } from '@renderer/features/papers/lib/tagPicker'
+import { cn } from '@renderer/lib/cn'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor, isHexColor, TAG_COLOR_SWATCHES, tagChipFace } from '@shared/lib/tagColor'
 import Sketch from '@uiw/react-color-sketch'
 import { Check, Contrast, ExternalLink, FolderInput, ListChecks, MousePointerClick, Pipette, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { Chip } from '@/components/ui/Chip'
-import { Input } from '@/components/ui/Input'
-import ModalShell from '@/components/ui/ModalShell'
-import ConfirmDialog from '@/components/widget/ConfirmDialog'
-import { DialogFooter } from '@/components/widget/DialogFooter'
-import { buildTagRows, ensureTagChain, resolveTagPath } from '@/features/papers/lib/tagPicker'
-import { cn } from '@/lib/cn'
-import { OVERLAY_Z } from '@/styles/overlayZ'
 
 /**
  * @description 标签改名目标解析结果：与主进程 renameTag 的路径语义一一对应，供对话框实时提示与按钮门控。
@@ -479,7 +479,7 @@ export default function LibraryManagePage() {
     <div className="absolute inset-0 flex flex-col overflow-hidden bg-panel">
       {/* 顶栏：标题条带（视图切换全走 rail）；与 TagView 同款 */}
       <div
-        className="relative z-[40] flex h-11 flex-none items-center gap-3 border-b border-chipborder bg-panel pl-pane-label pr-titlebar-reserve"
+        className="relative z-40 flex h-11 flex-none items-center gap-3 border-b border-chipborder bg-panel pr-titlebar-reserve pl-pane-label"
       >
         <span className="text-md font-semibold text-text">库管理</span>
       </div>
@@ -563,7 +563,7 @@ export default function LibraryManagePage() {
                       aria-pressed={venueBatch
                         ? picked
                         : undefined}
-                      className={cn('max-w-[22rem]', flashId === v.id && 'ring-2 ring-accent-line')}
+                      className={cn('max-w-88', flashId === v.id && 'ring-2 ring-accent-line')}
                       onClick={() => (venueBatch
                         ? toggleVenueChip(v.id)
                         : setEditingVenue(v))}
@@ -603,7 +603,7 @@ export default function LibraryManagePage() {
                     aria-label="新建出处"
                     spellCheck={false}
                     placeholder="新出处名"
-                    className="h-[30px] w-44 rounded-full border-accent-line px-3 py-0 text-sm"
+                    className="h-pane-label w-44 rounded-full border-accent-line px-3 py-0 text-sm"
                   />
                 )
               : (
@@ -713,7 +713,7 @@ export default function LibraryManagePage() {
                         : undefined}
                       style={face}
                       className={cn(
-                        'max-w-[22rem]',
+                        'max-w-88',
                         !picked && 'border-transparent',
                         flashId === r.tag.id && 'ring-2 ring-accent-line',
                       )}
@@ -756,7 +756,7 @@ export default function LibraryManagePage() {
                     aria-label="新建标签"
                     spellCheck={false}
                     placeholder="新标签名，支持 a/b"
-                    className="h-[30px] w-44 rounded-full border-accent-line px-3 py-0 text-sm"
+                    className="h-pane-label w-44 rounded-full border-accent-line px-3 py-0 text-sm"
                   />
                 )
               : (
@@ -769,108 +769,124 @@ export default function LibraryManagePage() {
         </section>
       </div>
 
-      {editingVenue
-        ? (
-            <VenueManageDialog venue={editingVenue} onClose={() => setEditingVenue(null)} />
-          )
-        : null}
-      {editingTag
-        ? (
-            <TagManageDialog
-              tag={editingTag}
-              pathById={pathById}
-              onClose={() => setEditingTag(null)}
-              onSaved={(id) => {
-                if (tags.some(t => t.id === id))
-                  setFlashId(id)
-              }}
-            />
-          )
-        : null}
-      {deleting
-        ? (
-            <ConfirmDialog
-              title={deleting.count === deleting.ids.length
-                ? `删除 ${deleting.count} 个标签？`
-                : `删除 ${deleting.ids.length} 个标签（含子标签共 ${deleting.count} 个）？`}
-              busy={deletingBusy}
-              onConfirm={() => void confirmDeleteSelected()}
-              onCancel={() => setDeleting(null)}
-            >
-              <div className="mt-2 text-sm leading-relaxed text-muted">
-                引用这些标签的论文将移除它们，论文本身不受影响；操作不可恢复。
-              </div>
-            </ConfirmDialog>
-          )
-        : null}
-      {venueMergeOpen
-        ? (
-            <BatchInputDialog
-              kind="venue-merge"
-              count={chosenVenues.length}
-              busy={venueActBusy}
-              progressText={batchProgress}
-              suggestions={venues.map(v => v.name)}
-              liveHint={value => batchLiveHint('venue-merge', value)}
-              onClose={() => setVenueMergeOpen(false)}
-              onSubmit={value => void venueBatchMerge(value)}
-            />
-          )
-        : null}
-      {venueDelConfirm
-        ? (
-            <ConfirmDialog
-              title={`删除所选 ${chosenVenues.length} 个出处？`}
-              busy={venueActBusy}
-              onConfirm={() => void venueBatchDelete()}
-              onCancel={() => setVenueDelConfirm(false)}
-            >
-              <div className="mt-2 text-sm leading-relaxed text-muted">
-                只删除没有被论文引用的出处，仍被引用的将跳过；删除后不可恢复。
-              </div>
-            </ConfirmDialog>
-          )
-        : null}
-      {tagBatchAction
-        ? (
-            <BatchInputDialog
-              kind={tagBatchAction}
-              count={chosenTags.length}
-              busy={tagActBusy}
-              progressText={batchProgress}
-              suggestions={tagPathSuggestions}
-              liveHint={value => batchLiveHint(tagBatchAction, value)}
-              onClose={() => setTagBatchAction(null)}
-              onSubmit={value => void tagBatchApply(value)}
-            />
-          )
-        : null}
-      {batchExitAsk
-        ? (
-            <ConfirmDialog
-              title={batchExitAsk === 'tag'
-                ? `放弃已勾选的 ${chosenTags.length} 个标签？`
-                : `放弃已勾选的 ${chosenVenues.length} 个出处？`}
-              confirmText="放弃"
-              onConfirm={() => {
-                if (batchExitAsk === 'tag') {
-                  setBatch(false)
-                  setTagSel(new Set())
-                }
-                else {
-                  setVenueBatch(false)
-                  setVenueSel(new Set())
-                }
-                setBatchExitAsk(null)
-              }}
-              onCancel={() => setBatchExitAsk(null)}
-            >
-              <div className="mt-2 text-sm leading-relaxed text-muted">
-                退出批量选择会清空当前勾选。
-              </div>
-            </ConfirmDialog>
-          )
-        : null}
+      <ModalPresence>
+        {editingVenue
+          ? (
+              <VenueManageDialog key={editingVenue.id} venue={editingVenue} onClose={() => setEditingVenue(null)} />
+            )
+          : null}
+      </ModalPresence>
+      <ModalPresence>
+        {editingTag
+          ? (
+              <TagManageDialog
+                key={editingTag.id}
+                tag={editingTag}
+                pathById={pathById}
+                onClose={() => setEditingTag(null)}
+                onSaved={(id) => {
+                  if (tags.some(t => t.id === id))
+                    setFlashId(id)
+                }}
+              />
+            )
+          : null}
+      </ModalPresence>
+      <ModalPresence>
+        {deleting
+          ? (
+              <ConfirmDialog
+                title={deleting.count === deleting.ids.length
+                  ? `删除 ${deleting.count} 个标签？`
+                  : `删除 ${deleting.ids.length} 个标签（含子标签共 ${deleting.count} 个）？`}
+                busy={deletingBusy}
+                onConfirm={() => void confirmDeleteSelected()}
+                onCancel={() => setDeleting(null)}
+              >
+                <div className="mt-2 text-sm leading-relaxed text-muted">
+                  引用这些标签的论文将移除它们，论文本身不受影响；操作不可恢复。
+                </div>
+              </ConfirmDialog>
+            )
+          : null}
+      </ModalPresence>
+      <ModalPresence>
+        {venueMergeOpen
+          ? (
+              <BatchInputDialog
+                kind="venue-merge"
+                count={chosenVenues.length}
+                busy={venueActBusy}
+                progressText={batchProgress}
+                suggestions={venues.map(v => v.name)}
+                liveHint={value => batchLiveHint('venue-merge', value)}
+                onClose={() => setVenueMergeOpen(false)}
+                onSubmit={value => void venueBatchMerge(value)}
+              />
+            )
+          : null}
+      </ModalPresence>
+      <ModalPresence>
+        {venueDelConfirm
+          ? (
+              <ConfirmDialog
+                title={`删除所选 ${chosenVenues.length} 个出处？`}
+                busy={venueActBusy}
+                onConfirm={() => void venueBatchDelete()}
+                onCancel={() => setVenueDelConfirm(false)}
+              >
+                <div className="mt-2 text-sm leading-relaxed text-muted">
+                  只删除没有被论文引用的出处，仍被引用的将跳过；删除后不可恢复。
+                </div>
+              </ConfirmDialog>
+            )
+          : null}
+      </ModalPresence>
+      <ModalPresence>
+        {tagBatchAction
+          ? (
+              <BatchInputDialog
+                key={tagBatchAction}
+                kind={tagBatchAction}
+                count={chosenTags.length}
+                busy={tagActBusy}
+                progressText={batchProgress}
+                suggestions={tagPathSuggestions}
+                liveHint={value => batchLiveHint(tagBatchAction, value)}
+                onClose={() => setTagBatchAction(null)}
+                onSubmit={value => void tagBatchApply(value)}
+              />
+            )
+          : null}
+      </ModalPresence>
+      <ModalPresence>
+        {batchExitAsk
+          ? (
+              <ConfirmDialog
+                title={batchExitAsk === 'tag'
+                  ? `放弃已勾选的 ${chosenTags.length} 个标签？`
+                  : `放弃已勾选的 ${chosenVenues.length} 个出处？`}
+                confirmText="放弃"
+                onConfirm={() => {
+                  if (batchExitAsk === 'tag') {
+                    setBatch(false)
+                    setTagSel(new Set())
+                  }
+                  else {
+                    setVenueBatch(false)
+                    setVenueSel(new Set())
+                  }
+                  setBatchExitAsk(null)
+                }}
+                onCancel={() => setBatchExitAsk(null)}
+              >
+                <div className="mt-2 text-sm leading-relaxed text-muted">
+                  退出批量选择会清空当前勾选。
+                </div>
+              </ConfirmDialog>
+            )
+          : null}
+      </ModalPresence>
     </div>
   )
 }
@@ -989,7 +1005,7 @@ function BatchInputDialog({ kind, count, busy, progressText, suggestions, liveHi
         className="mt-2 py-1.5 text-base"
       />
       <SuggestRow matches={matches} onPick={setValue} />
-      <div className="mt-2 min-h-[1.25rem] text-sm leading-[1.5]">
+      <div className="mt-2 min-h-5 text-sm leading-normal">
         {busy && progressText
           ? (
               <span className="text-faint">{progressText}</span>
@@ -1243,7 +1259,7 @@ function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
         <SuggestRow matches={venueNameMatches} onPick={setName} />
         {matched
           ? (
-              <div className="mt-2 min-h-[1.25rem] text-sm leading-[1.5] text-muted">
+              <div className="mt-2 min-h-5 text-sm leading-normal text-muted">
                 「
                 {matched.name}
                 」已存在（
@@ -1281,37 +1297,41 @@ function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
           </Button>
         </DialogFooter>
       </ModalShell>
-      {confirmingDelete
-        ? (
-            <ConfirmDialog
-              title={`删除出处「${venue.name}」？`}
-              busy={deleting}
-              onConfirm={() => void doDelete()}
-              onCancel={() => setConfirmingDelete(false)}
-            >
-              <div className="mt-2 text-sm leading-relaxed text-muted">
-                该出处没有被任何论文引用，删除后不可恢复。
-              </div>
-            </ConfirmDialog>
-          )
-        : null}
-      {confirmDiscard
-        ? (
-            <ConfirmDialog
-              title="放弃未保存的修改？"
-              confirmText="放弃"
-              onConfirm={() => {
-                setConfirmDiscard(false)
-                onClose()
-              }}
-              onCancel={() => setConfirmDiscard(false)}
-            >
-              <div className="mt-2 text-sm leading-relaxed text-muted">
-                关闭将丢失尚未保存的改名内容。
-              </div>
-            </ConfirmDialog>
-          )
-        : null}
+      <ModalPresence>
+        {confirmingDelete
+          ? (
+              <ConfirmDialog
+                title={`删除出处「${venue.name}」？`}
+                busy={deleting}
+                onConfirm={() => void doDelete()}
+                onCancel={() => setConfirmingDelete(false)}
+              >
+                <div className="mt-2 text-sm leading-relaxed text-muted">
+                  该出处没有被任何论文引用，删除后不可恢复。
+                </div>
+              </ConfirmDialog>
+            )
+          : null}
+      </ModalPresence>
+      <ModalPresence>
+        {confirmDiscard
+          ? (
+              <ConfirmDialog
+                title="放弃未保存的修改？"
+                confirmText="放弃"
+                onConfirm={() => {
+                  setConfirmDiscard(false)
+                  onClose()
+                }}
+                onCancel={() => setConfirmDiscard(false)}
+              >
+                <div className="mt-2 text-sm leading-relaxed text-muted">
+                  关闭将丢失尚未保存的改名内容。
+                </div>
+              </ConfirmDialog>
+            )
+          : null}
+      </ModalPresence>
     </>
   )
 }
@@ -1488,12 +1508,12 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
         <SuggestRow matches={tagMatches} onPick={setName} />
         {res.kind === 'invalid'
           ? (
-              <div className="mt-2 min-h-[1.25rem] text-sm leading-[1.5] text-danger-text">{res.msg}</div>
+              <div className="mt-2 min-h-5 text-sm leading-normal text-danger-text">{res.msg}</div>
             )
           : null}
         {res.kind === 'merge'
           ? (
-              <div className="mt-2 min-h-[1.25rem] text-sm leading-[1.5] text-muted">
+              <div className="mt-2 min-h-5 text-sm leading-normal text-muted">
                 「
                 {pathById.get(res.twin.id) ?? res.twin.name}
                 」已存在（
@@ -1509,7 +1529,7 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
           : null}
         {res.kind === 'move-rename'
           ? (
-              <div className="mt-2 min-h-[1.25rem] text-sm leading-[1.5] text-muted">
+              <div className="mt-2 min-h-5 text-sm leading-normal text-muted">
                 将归类到「
                 {res.parentPath}
                 」下并改名为「
@@ -1603,7 +1623,7 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
                         if (e.key === 'Enter')
                           commitPicker()
                       }}
-                      className="h-[30px] text-sm"
+                      className="h-pane-label text-sm"
                     />
                     <div className="flex justify-end gap-1.5">
                       <Button
@@ -1660,39 +1680,43 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
           </Button>
         </DialogFooter>
       </ModalShell>
-      {confirmingDelete
-        ? (
-            <ConfirmDialog
-              title={subtreeCount === 1
-                ? `删除标签「${tag.name}」？`
-                : `删除标签「${tag.name}」（含子标签共 ${subtreeCount} 个）？`}
-              busy={deleting}
-              onConfirm={() => void doDelete()}
-              onCancel={() => setConfirmingDelete(false)}
-            >
-              <div className="mt-2 text-sm leading-relaxed text-muted">
-                引用这些标签的论文将移除它们，论文本身不受影响；操作不可恢复。
-              </div>
-            </ConfirmDialog>
-          )
-        : null}
-      {confirmDiscard
-        ? (
-            <ConfirmDialog
-              title="放弃未保存的修改？"
-              confirmText="放弃"
-              onConfirm={() => {
-                setConfirmDiscard(false)
-                onClose()
-              }}
-              onCancel={() => setConfirmDiscard(false)}
-            >
-              <div className="mt-2 text-sm leading-relaxed text-muted">
-                关闭将丢失尚未保存的改名内容。
-              </div>
-            </ConfirmDialog>
-          )
-        : null}
+      <ModalPresence>
+        {confirmingDelete
+          ? (
+              <ConfirmDialog
+                title={subtreeCount === 1
+                  ? `删除标签「${tag.name}」？`
+                  : `删除标签「${tag.name}」（含子标签共 ${subtreeCount} 个）？`}
+                busy={deleting}
+                onConfirm={() => void doDelete()}
+                onCancel={() => setConfirmingDelete(false)}
+              >
+                <div className="mt-2 text-sm leading-relaxed text-muted">
+                  引用这些标签的论文将移除它们，论文本身不受影响；操作不可恢复。
+                </div>
+              </ConfirmDialog>
+            )
+          : null}
+      </ModalPresence>
+      <ModalPresence>
+        {confirmDiscard
+          ? (
+              <ConfirmDialog
+                title="放弃未保存的修改？"
+                confirmText="放弃"
+                onConfirm={() => {
+                  setConfirmDiscard(false)
+                  onClose()
+                }}
+                onCancel={() => setConfirmDiscard(false)}
+              >
+                <div className="mt-2 text-sm leading-relaxed text-muted">
+                  关闭将丢失尚未保存的改名内容。
+                </div>
+              </ConfirmDialog>
+            )
+          : null}
+      </ModalPresence>
     </>
   )
 }

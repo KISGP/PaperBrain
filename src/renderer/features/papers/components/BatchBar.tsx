@@ -1,34 +1,40 @@
+/**
+ * @description 多选批量操作条：打标签 / 加入分组 / 删除（二次确认）。选中 ≥1 篇时浮在列表顶部。
+ */
+
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import { buildTagRows, ensureTagChain } from '@renderer/features/papers/lib/tagPicker'
+import { cn } from '@renderer/lib/cn'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { effectiveTagColor } from '@shared/lib/tagColor'
 import { FolderPlus, GripVertical, Plus, Tag as TagIcon, Trash2, X } from 'lucide-react'
-// 多选批量操作条：打标签 / 加入分组 / 删除（二次确认）。选中 ≥1 篇时浮在列表顶部。
 import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
-import { buildTagRows, ensureTagChain } from '../lib/tagPicker'
-import { PaperDeleteDialog } from './PaperDeleteDialog'
 
 export default function BatchBar({
   spec,
   count,
+  deleting,
+  onDelete,
   onClear,
 }: {
   /** 批量操作范围：全选为「查询 + 排除」，逐行为显式 id */
   spec: Record<string, unknown>
   /** 已选条数（全选按全库总数减排除） */
   count: number
+  deleting: boolean
+  onDelete: () => void
   onClear: () => void
 }) {
-  const { tags, groups, bulkAddTag, bulkAddGroup, bulkDelete } = useApp()
+  const { tags, groups, bulkAddTag, bulkAddGroup } = useApp()
   const [menu, setMenu] = useState<'tag' | 'group' | null>(null)
   /** 标签索引（菜单行色点取有效色用） */
   const tagIndex = useMemo(() => buildTagIndex(tags), [tags])
-  const [confirmDel, setConfirmDel] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [applying, setApplying] = useState(false)
+  const busy = applying || deleting
   const [newTag, setNewTag] = useState('')
   /** 拖动把手累计位移（相对默认底部居中位置） */
   const [offset, setOffset] = useState({ x: 0, y: 0 })
@@ -36,7 +42,7 @@ export default function BatchBar({
 
   /** 给范围内所有论文套用同一标签（已带的跳过），完成后清空选择 */
   const applyTag = async (tagId: string): Promise<void> => {
-    setBusy(true)
+    setApplying(true)
     try {
       await bulkAddTag(tagId, spec)
       setMenu(null)
@@ -46,7 +52,7 @@ export default function BatchBar({
       toast.error(String((e as Error)?.message || e))
     }
     finally {
-      setBusy(false)
+      setApplying(false)
     }
   }
 
@@ -68,7 +74,7 @@ export default function BatchBar({
 
   /** 把范围内全部论文加入某分组（服务端按范围展开），完成后清空选择 */
   const applyGroup = async (groupId: string): Promise<void> => {
-    setBusy(true)
+    setApplying(true)
     try {
       await bulkAddGroup(groupId, spec)
       setMenu(null)
@@ -78,24 +84,7 @@ export default function BatchBar({
       toast.error(String((e as Error)?.message || e))
     }
     finally {
-      setBusy(false)
-    }
-  }
-
-  /** 按范围批量删除后清空选择 */
-  const doDelete = async (): Promise<void> => {
-    setBusy(true)
-    try {
-      const deleted = await bulkDelete(spec)
-      toast.success(`已删除 ${deleted} 篇论文`)
-      setConfirmDel(false)
-      onClear()
-    }
-    catch (e) {
-      toast.error(String((e as Error)?.message || e))
-    }
-    finally {
-      setBusy(false)
+      setApplying(false)
     }
   }
 
@@ -114,7 +103,7 @@ export default function BatchBar({
             role="button"
             aria-label="拖动"
             title="拖动"
-            className="mr-0.5 flex h-5 w-6 cursor-grab touch-none select-none items-center justify-center text-faint hover:text-muted active:cursor-grabbing"
+            className="mr-0.5 flex h-5 w-6 cursor-grab touch-none items-center justify-center text-faint select-none hover:text-muted active:cursor-grabbing"
             onPointerDown={(e) => {
               e.preventDefault()
               e.currentTarget.setPointerCapture(e.pointerId)
@@ -141,7 +130,7 @@ export default function BatchBar({
           <span className="px-1 text-sm text-muted">
             已选
             {' '}
-            <span className="tabular-nums text-text">{count}</span>
+            <span className="text-text tabular-nums">{count}</span>
             {' '}
             篇
           </span>
@@ -191,7 +180,7 @@ export default function BatchBar({
                           </div>
                         )
                       : (
-                          <div className="px-1 py-1 text-sm text-faint">暂无标签，可在下方新建。</div>
+                          <div className="p-1 text-sm text-faint">暂无标签，可在下方新建。</div>
                         )}
                     <div className="flex items-center gap-1 border-t border-hairline pt-1">
                       <Input
@@ -240,7 +229,7 @@ export default function BatchBar({
                   <div className={panel}>
                     {groups.length === 0
                       ? (
-                          <div className="px-1 py-1 text-sm text-faint">还没有分组。</div>
+                          <div className="p-1 text-sm text-faint">还没有分组。</div>
                         )
                       : (
                           groups.map(g => (
@@ -267,7 +256,7 @@ export default function BatchBar({
             type="button"
             className={cn(btn, 'text-danger-text')}
             disabled={busy}
-            onClick={() => setConfirmDel(true)}
+            onClick={onDelete}
           >
             <Trash2 />
             删除
@@ -286,17 +275,6 @@ export default function BatchBar({
         </div>,
         document.body,
       )}
-
-      {confirmDel
-        ? (
-            <PaperDeleteDialog
-              count={count}
-              busy={busy}
-              onConfirm={() => void doDelete()}
-              onCancel={() => setConfirmDel(false)}
-            />
-          )
-        : null}
     </>
   )
 }

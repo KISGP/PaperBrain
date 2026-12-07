@@ -1,6 +1,9 @@
+/**
+ * @description 应用级网络代理：统一出口。所有 Node 侧 HTTP 请求经 appFetch 发起，
+ * 由专用非持久 session 承载代理设置；留空跟随系统代理。
+ */
+
 import type { ProxyConfig, Session } from 'electron'
-// 应用级网络代理：统一出口。所有 Node 侧 HTTP 请求经 appFetch 发起，
-// 由专用非持久 session 承载代理设置；留空跟随系统代理。
 import { session } from 'electron'
 
 /** 承载代理设置的专用非持久 session */

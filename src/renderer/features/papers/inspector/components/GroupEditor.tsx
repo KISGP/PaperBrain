@@ -1,15 +1,18 @@
+/**
+ * @description 分组编辑：chips（移除）+ 墙尾「+ 新建分组」chip 点击原地展开胶囊输入（聚焦 checklist 浮层点选
+ * 进出组 / 输入过滤 / 无匹配就地新建并加入），失焦或 Esc 收起回 chip；浮层点击不关闭，支持连续多选。
+ * patch 全量提交 groupIds（服务端按 id 数组整体替换）。
+ */
+
 import type { Paper, PaperPatch } from '@shared/types'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { Chip } from '@renderer/components/ui/Chip'
+import { Input } from '@renderer/components/ui/Input'
+import { cn } from '@renderer/lib/cn'
 import { Plus, X } from 'lucide-react'
-// 分组编辑：chips（移除）+ 墙尾「+ 新建分组」chip 点击原地展开胶囊输入（聚焦 checklist 浮层点选
-// 进出组 / 输入过滤 / 无匹配就地新建并加入），失焦或 Esc 收起回 chip；浮层点击不关闭，支持连续多选。
-// patch 全量提交 groupIds（服务端按 id 数组整体替换）。
 import { useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { Chip } from '@/components/ui/Chip'
-import { Input } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
 
 export default function GroupEditor({
   paper,
@@ -98,7 +101,7 @@ export default function GroupEditor({
           .filter(g => attachedSet.has(g.id))
           .map(g => (
             <span
-              className="inline-flex items-center gap-1.25 rounded border border-chipborder bg-chipbg py-0.5 pl-2 pr-1 text-xs text-text"
+              className="inline-flex items-center gap-1.25 rounded border border-chipborder bg-chipbg py-0.5 pr-1 pl-2 text-xs text-text"
               key={g.id}
             >
               {g.name}
@@ -120,7 +123,7 @@ export default function GroupEditor({
                 ref={inputRef}
                 size="inline"
                 autoFocus
-                className="h-[30px] w-40 rounded-full border-accent-line px-3 py-0 text-sm"
+                className="h-pane-label w-40 rounded-full border-accent-line px-3 py-0 text-sm"
                 placeholder="搜索分组，或输入新名称…"
                 value={query}
                 onChange={(e) => {
@@ -161,7 +164,7 @@ export default function GroupEditor({
         ? (
       // mousedown 阻止默认以保住输入框焦点，点击行不闪关浮层
             <div
-              className="absolute inset-x-0 top-full z-10 mt-1 max-h-[16rem] overflow-y-auto rounded-md border border-panel-border bg-panel p-1 shadow-pb-float"
+              className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-md border border-panel-border bg-panel p-1 shadow-pb-float"
               onMouseDown={e => e.preventDefault()}
             >
               {showNew
@@ -212,7 +215,7 @@ export default function GroupEditor({
                   >
                     <span
                       className={cn(
-                        'flex h-[0.875rem] w-[0.875rem] shrink-0 items-center justify-center rounded-full border text-2xs leading-none',
+                        'flex size-3.5 shrink-0 items-center justify-center rounded-full border text-2xs leading-none',
                         on ? 'border-accent bg-accent text-white' : 'border-chipborder text-transparent',
                       )}
                     >

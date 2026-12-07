@@ -1,32 +1,35 @@
-import type { AttachmentFile, AttachmentRevealTarget, AttachmentSource } from '@shared/types'
-// 详情面板「附件」分区：列出论文附件登记行（详情载荷注入），支持打开/定位/重命名/删除，右上「添加」与拖入添加。
-import type React from 'react'
+/**
+ * @description 详情面板「附件」分区：列出论文附件登记行（详情载荷注入），支持打开/定位/重命名/删除，右上「添加」与拖入添加。
+ */
 
-import type { FileTreeDirectoryNode, FileTreeNode } from '@/components/widget/file-tree/types'
+import type { FileTreeDirectoryNode, FileTreeNode } from '@renderer/components/widget/file-tree/types'
+import type { AttachmentFile, AttachmentRevealTarget, AttachmentSource } from '@shared/types'
+import type React from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import FileIcon from '@renderer/components/ui/FileIcon'
+import { Input } from '@renderer/components/ui/Input'
+import { ModalPresence } from '@renderer/components/ui/ModalShell'
+import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
+import FileTree from '@renderer/components/widget/file-tree/FileTree'
+import { useCloudDocsConnections } from '@renderer/features/cloud-docs/useCloudDocsConnections'
+import AttachmentCloudDocsMenu from '@renderer/features/papers/components/AttachmentCloudDocsMenu'
+import {
+  ATTACHMENT_DRAG_TYPE,
+  getAttachmentDrag,
+  setAttachmentDrag,
+} from '@renderer/features/papers/components/attachmentDrag'
+import { IconBtn, Section } from '@renderer/features/papers/inspector/components/primitives'
+import { invalidateAttachments, useAttachmentsStore } from '@renderer/features/papers/store/attachments'
+import { cn } from '@renderer/lib/cn'
+import { attachmentSourcesFromDataTransfer } from '@renderer/lib/ipc'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
 import { isNoteAttachment, opensInReader } from '@shared/lib/attachmentKinds'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import FileIcon from '@/components/ui/FileIcon'
-import { Input } from '@/components/ui/Input'
-import ConfirmDialog from '@/components/widget/ConfirmDialog'
-import FileTree from '@/components/widget/file-tree/FileTree'
-import { useCloudDocsConnections } from '@/features/cloud-docs/useCloudDocsConnections'
-import { invalidateAttachments, useAttachmentsStore } from '@/features/papers/store/attachments'
-import { cn } from '@/lib/cn'
-import { attachmentSourcesFromDataTransfer } from '@/lib/ipc'
-import { MENU_PANEL_CLS, menuItemCls } from '@/styles/menu'
-import AttachmentCloudDocsMenu from '../../components/AttachmentCloudDocsMenu'
-import {
-  ATTACHMENT_DRAG_TYPE,
-  getAttachmentDrag,
-  setAttachmentDrag,
-} from '../../components/attachmentDrag'
-import { IconBtn, Section } from './primitives'
 
 const EMPTY_DIRECTORIES: string[] = []
 
@@ -506,7 +509,7 @@ export default function AttachmentsSection({
                                   variant="ghost"
                                   size="sm"
                                   aria-expanded={!isCollapsed}
-                                  className="h-auto w-full justify-start gap-1.5 rounded-none py-1 pl-0 pr-1.5 text-left text-sm"
+                                  className="h-auto w-full justify-start gap-1.5 rounded-none py-1 pr-1.5 pl-0 text-left text-sm"
                                   style={{ paddingLeft: 6 + depth * 14 }}
                                   onClick={toggle}
                                 >
@@ -627,36 +630,38 @@ export default function AttachmentsSection({
                 />
               )}
         </div>
-        {delPrompt
-          ? (
-              <ConfirmDialog
-                title="删除附件？"
-                onConfirm={() => {
-                  const n = delPrompt.name
-                  setDelPrompt(null)
-                  void doDelete(n)
-                }}
-                onCancel={() => setDelPrompt(null)}
-              >
-                <div className="mt-2 break-all text-base text-text">{delPrompt.name}</div>
-                <div className="mt-2 text-sm leading-relaxed text-muted">
-                  {delPrompt.annotations == null || delPrompt.figures == null
-                    ? '关联标注/图表统计失败，删除将连带删除它们'
-                    : [
-                        delPrompt.annotations > 0
-                          ? `${delPrompt.annotations} 处标注`
-                          : '',
-                        delPrompt.figures > 0
-                          ? `${delPrompt.figures} 张图表`
-                          : '',
-                      ]
-                        .filter(Boolean)
-                        .join('、')}
-                  ，删除后一并移除（文件进系统回收站，可恢复）。
-                </div>
-              </ConfirmDialog>
-            )
-          : null}
+        <ModalPresence>
+          {delPrompt
+            ? (
+                <ConfirmDialog
+                  title="删除附件？"
+                  onConfirm={() => {
+                    const n = delPrompt.name
+                    setDelPrompt(null)
+                    void doDelete(n)
+                  }}
+                  onCancel={() => setDelPrompt(null)}
+                >
+                  <div className="mt-2 text-base break-all text-text">{delPrompt.name}</div>
+                  <div className="mt-2 text-sm leading-relaxed text-muted">
+                    {delPrompt.annotations == null || delPrompt.figures == null
+                      ? '关联标注/图表统计失败，删除将连带删除它们'
+                      : [
+                          delPrompt.annotations > 0
+                            ? `${delPrompt.annotations} 处标注`
+                            : '',
+                          delPrompt.figures > 0
+                            ? `${delPrompt.figures} 张图表`
+                            : '',
+                        ]
+                          .filter(Boolean)
+                          .join('、')}
+                    ，删除后一并移除（文件进系统回收站，可恢复）。
+                  </div>
+                </ConfirmDialog>
+              )
+            : null}
+        </ModalPresence>
       </Section>
     </div>
   )

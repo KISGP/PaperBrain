@@ -1,6 +1,6 @@
+import type { EditorTabs } from '@main/infra/editorTabs'
 import type { Session, WebContents, WebPreferences } from 'electron'
-import type { EditorTabs } from '../../../infra/editorTabs'
-import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs'
+import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs/provider'
 import { EXTERNAL_TAB_ICON } from '@shared/readerTabs'
 import { session, WebContentsView } from 'electron'
 

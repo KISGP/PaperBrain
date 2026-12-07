@@ -1,10 +1,13 @@
-// 拖拽浮层的置顶透明叠加层：页签 pill 绘制在独立窗口内，可浮出阅读器窗口之外而不被裁剪；
-// 单击穿透、不抢焦点、不进任务栏，仅拖拽期间显示（懒创建单例复用）。
+/**
+ * @description 拖拽浮层的置顶透明叠加层：页签 pill 绘制在独立窗口内，可浮出阅读器窗口之外而不被裁剪；
+ * 单击穿透、不抢焦点、不进任务栏，仅拖拽期间显示（懒创建单例复用）。
+ */
+
 import type { ReaderTabIcon } from '@shared/readerTabs'
 import { join } from 'node:path'
+import { loadEntry } from '@main/tabs/shell'
+import { markTransparentWindow } from '@main/windows/theme'
 import { BrowserWindow, screen } from 'electron'
-import { markTransparentWindow } from '../windows/theme'
-import { loadEntry } from './shell'
 
 /**
  * @description 浮层元数据：标题（分屏组两条）、与标题逐条对齐的页签图标、pill 宽度、光标相对 pill 左上角的抓取偏移（DIP）。

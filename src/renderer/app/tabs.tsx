@@ -1,13 +1,13 @@
+import AppToaster from '@renderer/app/components/AppToaster'
+import TabsApp from '@renderer/app/components/TabsApp'
+import { installAppContextMenu } from '@renderer/lib/appContextMenu'
+import { initUiTypography } from '@renderer/lib/fonts'
+import { initLogger } from '@renderer/lib/logger'
+import { initUiMotion } from '@renderer/lib/motion'
+import { initUiTheme } from '@renderer/lib/theme'
+import { themedToastOptions } from '@renderer/lib/toast'
 import { createRoot } from 'react-dom/client'
-import { installAppContextMenu } from '@/lib/appContextMenu'
-import { initUiTypography } from '@/lib/fonts'
-import { initLogger } from '@/lib/logger'
-import { initUiMotion } from '@/lib/motion'
-import { initUiTheme } from '@/lib/theme'
-import { themedToastOptions } from '@/lib/toast'
-import AppToaster from './components/AppToaster'
-import TabsApp from './components/TabsApp'
-import '@/styles/index.css'
+import '@renderer/styles/index.css'
 
 void initUiTypography()
 void initUiTheme()

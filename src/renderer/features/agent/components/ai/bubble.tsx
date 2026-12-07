@@ -1,10 +1,13 @@
+/**
+ * @description shadcn/ui Bubble（radix 变体，手动复制改造）：消息气泡（变体对齐方向 + 反应槽）。
+ * 改造点：cva 变体由 cn-* 钩子改写为项目令牌具体类；Slot 取 radix-ui 统一包。
+ */
+
 import type { VariantProps } from 'class-variance-authority'
-// shadcn/ui Bubble（radix 变体，手动复制改造）：消息气泡（变体对齐方向 + 反应槽）。
-// 改造点：cva 变体由 cn-* 钩子改写为项目令牌具体类；Slot 取 radix-ui 统一包。
 import type * as React from 'react'
+import { cn } from '@renderer/lib/cn'
 import { cva } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
-import { cn } from '@/lib/cn'
 
 const bubbleVariants = cva(
   'group/bubble relative flex w-fit min-w-0 flex-col rounded-xl px-3.5 py-2 text-base leading-relaxed',

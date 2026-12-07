@@ -1,8 +1,11 @@
-// 抽屉骨架件：分区容器与顶部图标按钮。
+/**
+ * @description 抽屉骨架件：分区容器与顶部图标按钮。
+ */
+
 import type React from 'react'
+import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
 import { ChevronRight } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
 
 /* 分区骨架：微标签 + 细分隔线（Notion 式极简，块间靠 border-t 与留白分隔） */
 export function Section({
@@ -21,7 +24,7 @@ export function Section({
   onToggle?: () => void
 }) {
   return (
-    <section className="border-t border-hairline px-4 py-3 relative">
+    <section className="relative border-t border-hairline px-4 py-3">
       <div className={cn('flex items-center justify-between gap-2', !collapsed && 'mb-2')}>
         <div className="flex items-start gap-1">
           {collapsible

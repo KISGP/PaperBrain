@@ -1,13 +1,16 @@
+/**
+ * @description 主进程区域裁剪单点：pdfium（infra/pdfiumText 共享 wasm 实例）按 pt 矩形局部渲染为 PNG base64。
+ * 「添加到聊天」的区域截图走此处；提取管线的批量裁剪在 worker 内独立实现。
+ */
+
+import type { AttachmentFiles } from '@main/domains/extract/attachmentFiles'
+import type { Core } from '@main/infra/core'
+import type { PdfiumRawModule } from '@main/infra/pdfiumText'
 import type { FormulaRegionRect } from '@shared/types'
-import type { Core } from '../../infra/core'
-import type { PdfiumRawModule } from '../../infra/pdfiumText'
-import type { AttachmentFiles } from './attachmentFiles'
-// 主进程区域裁剪单点：pdfium（infra/pdfiumText 共享 wasm 实例）按 pt 矩形局部渲染为 PNG base64。
-// 「添加到聊天」的区域截图走此处；提取管线的批量裁剪在 worker 内独立实现。
+import { bgrxToRgba, encodePng } from '@main/domains/extract/pipeline/png'
+import { attachmentPath } from '@main/infra/paths'
+import { getLib } from '@main/infra/pdfiumText'
 import { readFileSync } from 'fs-extra'
-import { attachmentPath } from '../../infra/paths'
-import { getLib } from '../../infra/pdfiumText'
-import { bgrxToRgba, encodePng } from './pipeline/png'
 
 /**
  * @description 截图渲染倍率（相对页面 pt）：公式/图表给 VLM 读图，4× 已超过常见视觉编码分辨率。

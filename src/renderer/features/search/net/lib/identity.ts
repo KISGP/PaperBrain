@@ -1,5 +1,8 @@
-// 聚合身份键：把各源标识归一为强键（DOI / arXiv / PMID）与弱键（标题）。
-// 强键优先匹配；标题仅在作者或年份可确认时参与合并。
+/**
+ * @description 聚合身份键：把各源标识归一为强键（DOI / arXiv / PMID）与弱键（标题）。
+ * 强键优先匹配；标题仅在作者或年份可确认时参与合并。
+ */
+
 import type { SearchItem } from '@shared/search/net/types'
 
 /**

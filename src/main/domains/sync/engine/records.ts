@@ -1,9 +1,9 @@
-import type { Core } from '../../../infra/core'
-import type { SqliteValue, SyncRecord, TableShape } from './types'
+import type { SqliteValue, SyncRecord, TableShape } from '@main/domains/sync/engine/types'
+import type { Core } from '@main/infra/core'
+import { hashText, stableStringify } from '@main/domains/sync/engine/codec'
+import { serverTables } from '@main/infra/db/drizzle'
+import { bumpPapersVersion } from '@main/infra/papersVersion'
 import { getTableConfig } from 'drizzle-orm/sqlite-core'
-import { serverTables } from '../../../infra/db/drizzle'
-import { bumpPapersVersion } from '../../../infra/papersVersion'
-import { hashText, stableStringify } from './codec'
 
 /**
  * @description 从 SQLite 表定义读取表名、列名和主键列。

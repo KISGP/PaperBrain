@@ -1,14 +1,14 @@
 import type { FeishuFile } from '@shared/cloudDocs/feishu'
+import { Button } from '@renderer/components/ui/Button'
+import ModalShell from '@renderer/components/ui/ModalShell'
+import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import InfiniteListStates from '@renderer/features/cloud-docs/InfiniteListStates'
+import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
+import { useQueryErrorToast } from '@renderer/features/cloud-docs/useQueryErrorToast'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { ChevronRight, Folder, FolderCheck, Home } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import ModalShell from '@/components/ui/ModalShell'
-import { DialogFooter } from '@/components/widget/DialogFooter'
-import { OVERLAY_Z } from '@/styles/overlayZ'
-import InfiniteListStates from '../InfiniteListStates'
-import { cloudDocsQueryKeys } from '../queryKeys'
-import { useQueryErrorToast } from '../useQueryErrorToast'
 
 /**
  * @description 选择飞书云空间中的目标文件夹。

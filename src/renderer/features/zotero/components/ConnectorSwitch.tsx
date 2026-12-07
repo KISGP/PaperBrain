@@ -1,9 +1,8 @@
+import { useApp } from '@renderer/app/hooks/useApp'
+import Switch from '@renderer/components/ui/Switch'
 import { useQueryClient } from '@tanstack/react-query'
-// 集成设置：Zotero Connector 服务开关。
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import Switch from '@/components/ui/Switch'
 
 export const connectorLabel = 'Zotero Connector'
 export const connectorDescription = '允许官方 Zotero Connector 将文献保存到 PaperBrain。'

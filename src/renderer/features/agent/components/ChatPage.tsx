@@ -1,5 +1,28 @@
-import type { ChatAttachDraft } from '../store'
-import type { ChatCardItem } from '../store/chat'
+/**
+ * @description 全局 Agent 聊天页：左侧常驻会话栏（折叠态存 pb:chatSidebarOpen）+ 右侧消息区与输入区。
+ * 会话绑定 Agent（固定不可切换）；同一时刻全局仅一个会话生成（单飞，其余会话输入禁用并可跳转/停止）。
+ */
+
+import type { ChatAttachDraft } from '@renderer/features/agent/store'
+import type { ChatCardItem } from '@renderer/features/agent/store/chat'
+import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import { ChatInputCard } from '@renderer/features/agent/components/ai/chat-input-card'
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from '@renderer/features/agent/components/ai/message-scroller'
+import { PermissionPrompt } from '@renderer/features/agent/components/ai/permission-prompt'
+import { ChatMessages } from '@renderer/features/agent/components/ChatMessages'
+import { useChatStore } from '@renderer/features/agent/store/chat'
+import { agentIconOf } from '@renderer/lib/agentIcons'
+import { cn } from '@renderer/lib/cn'
+import { isImeComposing } from '@renderer/lib/imeGuard'
 import {
   Bot,
   Eye,
@@ -12,28 +35,8 @@ import {
   Square,
   Trash2,
 } from 'lucide-react'
-// 全局 Agent 聊天页：左侧常驻会话栏（折叠态存 pb:chatSidebarOpen）+ 右侧消息区与输入区。
-// 会话绑定 Agent（固定不可切换）；同一时刻全局仅一个会话生成（单飞，其余会话输入禁用并可跳转/停止）。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { agentIconOf } from '@/lib/agentIcons'
-import { cn } from '@/lib/cn'
-import { isImeComposing } from '@/lib/imeGuard'
-import { useChatStore } from '../store/chat'
-import { ChatInputCard } from './ai/chat-input-card'
-import {
-  MessageScroller,
-  MessageScrollerButton,
-  MessageScrollerContent,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-} from './ai/message-scroller'
-import { PermissionPrompt } from './ai/permission-prompt'
-import { ChatMessages } from './ChatMessages'
 
 const ICON_BTN
   = 'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-text disabled:cursor-default disabled:opacity-40 [-webkit-app-region:no-drag]'
@@ -112,7 +115,7 @@ function SessionRow({
                     e.stopPropagation()
                     onStartRename()
                   }}
-                  className={cn(ICON_BTN, ' h-6 w-6')}
+                  className={cn(ICON_BTN, ' size-6')}
                   title="重命名"
                 >
                   <Pencil size={12} />
@@ -124,7 +127,7 @@ function SessionRow({
                     e.stopPropagation()
                     onRequestDelete()
                   }}
-                  className={cn(ICON_BTN, 'h-6 w-6', confirming ? 'text-danger-text' : 'hover:text-danger-text')}
+                  className={cn(ICON_BTN, 'size-6', confirming ? 'text-danger-text' : 'hover:text-danger-text')}
                   title={confirming ? '确认删除' : '删除会话'}
                 >
                   <Trash2 size={12} />
@@ -200,7 +203,7 @@ function NewSessionMenu({
                 className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left text-sm text-muted transition-colors hover:bg-hover hover:text-text"
               >
                 {ic
-                  ? <img src={ic} alt="" aria-hidden className="h-4 w-4 flex-none" />
+                  ? <img src={ic} alt="" aria-hidden className="size-4 flex-none" />
                   : <Bot size={14} className="flex-none text-muted" />}
                 <span className="min-w-0 flex-1 truncate">{a.name}</span>
                 {i === 0 && <span className="flex-none text-2xs text-faint">默认</span>}
@@ -222,7 +225,7 @@ function ConversationHost({ children }: { children: React.ReactNode }) {
       <MessageScroller className="min-h-0 flex-1">
         <MessageScrollerViewport>
           <MessageScrollerContent className="px-4 py-3">
-            <div className="mx-auto flex w-full max-w-[720px] flex-col gap-3">{children}</div>
+            <div className="mx-auto flex w-full max-w-180 flex-col gap-3">{children}</div>
           </MessageScrollerContent>
         </MessageScrollerViewport>
         <MessageScrollerButton />
@@ -541,7 +544,7 @@ export default function ChatPage() {
   // 单飞提示条（其他会话生成中）
   const generatingBanner = generatingElsewhere && generatingSession
     ? (
-        <div className="mx-auto mb-1 flex w-full max-w-[720px] flex-none items-center gap-2 rounded-lg border border-panel-border bg-chipbg px-3 py-1.5 text-xs text-muted">
+        <div className="mx-auto mb-1 flex w-full max-w-180 flex-none items-center gap-2 rounded-lg border border-panel-border bg-chipbg px-3 py-1.5 text-xs text-muted">
           <Loader size={12} className="flex-none animate-spin" />
           <span className="min-w-0 truncate">
             「
@@ -584,13 +587,13 @@ export default function ChatPage() {
       >
         {/* 头部两态为固定宽度内容层：宽度动画期间零重排，按钮随容器擦入擦出 */}
         <div
-          className={cn('relative z-[40] flex-none', sidebarOpen ? 'h-11' : 'h-[4.5rem]')}
+          className={cn('relative z-40 flex-none', sidebarOpen ? 'h-11' : 'h-18')}
           data-drag-region
         >
           {/* 展开层：带标签新建钮，固定宽 224px 左锚 */}
           <div
             className={cn(
-              'absolute left-0 top-0 flex h-11 w-56 items-center justify-end px-2 transition-opacity duration-150',
+              'absolute top-0 left-0 flex h-11 w-56 items-center justify-end px-2 transition-opacity duration-150',
               sidebarOpen ? 'opacity-100' : 'pointer-events-none opacity-0',
             )}
           >
@@ -603,7 +606,7 @@ export default function ChatPage() {
           {/* 收起层：纯图标新建钮，固定宽 44px 左锚（避开展开层折叠钮槽位） */}
           <div
             className={cn(
-              'absolute left-0 top-0 flex w-11 flex-col items-start px-1.5 pt-[2.5rem] transition-opacity duration-150',
+              'absolute top-0 left-0 flex w-11 flex-col items-start px-1.5 pt-10 transition-opacity duration-150',
               sidebarOpen ? 'pointer-events-none opacity-0' : 'opacity-100',
             )}
           >
@@ -618,7 +621,7 @@ export default function ChatPage() {
             variant="ghost"
             type="button"
             onClick={() => useChatStore.getState().setSidebarOpen(!sidebarOpen)}
-            className={cn(ICON_BTN, 'absolute left-2 top-2')}
+            className={cn(ICON_BTN, 'absolute top-2 left-2')}
             title={sidebarOpen ? '收起会话栏' : '展开会话栏'}
           >
             {sidebarOpen
@@ -668,7 +671,7 @@ export default function ChatPage() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           className={cn(
-            'relative z-[40] flex min-h-11 flex-none items-center gap-1.5 px-3 py-2 pr-titlebar-reserve',
+            'relative z-40 flex min-h-11 flex-none items-center gap-1.5 px-3 py-2 pr-titlebar-reserve',
             activeId && conv && session && 'border-b border-hairline',
           )}
           data-drag-region
@@ -705,7 +708,7 @@ export default function ChatPage() {
                 /* 空态：选择器+输入框组合居中，无问候语 */
                       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-6">
                         {generatingBanner}
-                        <div className="w-full max-w-[720px]">{inputEl}</div>
+                        <div className="w-full max-w-180">{inputEl}</div>
                       </div>
                     )
                   : (
@@ -719,8 +722,8 @@ export default function ChatPage() {
                         {generatingBanner}
 
                         {/* 输入区贴底 */}
-                        <div className="flex-none px-4 pb-4 pt-1">
-                          <div className="mx-auto w-full max-w-[720px]">{inputEl}</div>
+                        <div className="flex-none px-4 pt-1 pb-4">
+                          <div className="mx-auto w-full max-w-180">{inputEl}</div>
                         </div>
                       </>
                     )}

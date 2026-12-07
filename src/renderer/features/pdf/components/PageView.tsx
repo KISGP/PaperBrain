@@ -1,26 +1,24 @@
+import type { AnnotationSpill } from '@renderer/features/annotations/lib/annotationLayout'
+import type { PageHitRegion } from '@renderer/features/pdf/lib/pageHitRegions'
+import type { PdfViewportEngine } from '@renderer/features/pdf/lib/viewportEngine'
+import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import type { PageInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import type { Rect } from '@renderer/lib/pageGeometry'
 import type { AnnColor } from '@shared/lib/annColors'
 import type { Annotation, AnnotationCardOrder, AnnotationKind, AnnotationSegment, AttachRegion, ChatAttachTarget, FormulaItem } from '@shared/types'
-import type { PageHitRegion } from '../lib/pageHitRegions'
-import type { PdfViewportEngine } from '../lib/viewportEngine'
-import type { PdfDocClient } from '../pdfWorker/pdfClient'
-import type { PageInfo } from '../pdfWorker/pdfDocTypes'
-import type { AnnotationSpill } from '@/features/annotations'
-import type { Rect } from '@/lib/pageGeometry'
+import AnnotationGutter from '@renderer/features/annotations/components/AnnotationGutter'
+import HighlightLayer from '@renderer/features/annotations/components/HighlightLayer'
+import PageContextMenu from '@renderer/features/annotations/components/PageContextMenu'
+import PageOverlayControls from '@renderer/features/annotations/components/PageOverlayControls'
+import useAnnotationOverlay from '@renderer/features/annotations/hooks/useAnnotationOverlay'
+import FindHighlightLayer from '@renderer/features/pdf/components/FindHighlightLayer'
+import LinkPreview from '@renderer/features/pdf/components/LinkPreview'
+import usePageLinks from '@renderer/features/pdf/hooks/usePageLinks'
+import useTextLayer from '@renderer/features/pdf/hooks/useTextLayer'
+import { usePageBitmapState } from '@renderer/features/pdf/hooks/useViewport'
+import { buildPageHitRegions, hitRegionAt, kindRequested, registerHitTool } from '@renderer/features/pdf/lib/pageHitRegions'
+import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@renderer/lib/pdfTheme'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import {
-  AnnotationGutter,
-  HighlightLayer,
-  PageContextMenu,
-  PageOverlayControls,
-  useAnnotationOverlay,
-} from '@/features/annotations'
-import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@/lib/pdfTheme'
-import usePageLinks from '../hooks/usePageLinks'
-import useTextLayer from '../hooks/useTextLayer'
-import { usePageBitmapState } from '../hooks/useViewport'
-import { buildPageHitRegions, hitRegionAt, kindRequested, registerHitTool } from '../lib/pageHitRegions'
-import FindHighlightLayer from './FindHighlightLayer'
-import LinkPreview from './LinkPreview'
 
 /* ---- 命中工具注册（提取范围由工具自定，登记在本工具消费策略的宿主文件） ---- */
 // 公式点击识别：公式区域（消费策略=点击开面板/按需识别+手型，见 handleWrapClick 与光标 effect）
@@ -496,7 +494,7 @@ function PageView({
           ? (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute z-[30] border-2 border-primary"
+                className="pointer-events-none absolute z-30 border-2 border-primary"
                 style={hoverBorderStyle}
               />
             )
@@ -517,7 +515,7 @@ function PageView({
               ref={(el) => {
                 hotspotRefs.current[i] = el
               }}
-              className="pointer-events-none absolute z-[2] cursor-pointer rounded-[2px] transition-colors"
+              className="pointer-events-none absolute z-2 cursor-pointer rounded-[2px] transition-colors"
               style={{
                 left: lk.rect.x * sw,
                 top: lk.rect.y * sh,

@@ -1,16 +1,18 @@
-// 全局聊天 MCP 工具实现面：chat::<chatId> 键空间的只读工具结算（论文库/批注/PDF 正文/RSS/词句/设置/搜索）。
-// 论文库经 papers 域 repo 取数（投影与字典映射不在此重写）；PDF 正文与检索经注入能力面（ChatDataSources）。
-import type { Core } from '../../infra/core'
-import type { DbHandle, Json } from '../../infra/db/client'
-import type { ChatDataSources } from './types'
+/**
+ * @description 全局聊天 MCP 工具实现面：chat::<chatId> 键空间的只读工具结算（论文库/批注/PDF 正文/RSS/词句/设置/搜索）。
+ * 论文库经 papers 域 repo 取数（投影与字典映射不在此重写）；PDF 正文与检索经注入能力面（ChatDataSources）。
+ */
+
+import type { ChatDataSources } from '@main/domains/agent/types'
+import type { Core } from '@main/infra/core'
+import type { DbHandle, Json } from '@main/infra/db/client'
+import { listPaperAnnotations } from '@main/domains/agent/annotationList'
+import { CHAT_SETTINGS_WHITELIST } from '@main/domains/agent/chatToolSchemas'
+import { allGroups, allTags, getPaper, listPapersBrief } from '@main/domains/papers'
+import { listFeeds, listItems, resolveRssFilter } from '@main/domains/rss'
+import { getSettings } from '@main/domains/settings'
+import { list } from '@main/domains/wordbook'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
-import * as papersRepo from '../papers'
-import { resolveRssFilter } from '../rss'
-import * as rssRepos from '../rss'
-import * as settingsService from '../settings'
-import * as wordbookRepos from '../wordbook'
-import { listPaperAnnotations } from './annotationList'
-import { CHAT_SETTINGS_WHITELIST } from './chatToolSchemas'
 
 /**
  * @description 工具执行依赖：SQLite 句柄（主库）+ 存储上下文（设置双行读取）+ 注入的数据能力面。
@@ -66,21 +68,21 @@ export function trunc(s: string, max: number): string {
  * @description 分页清单页的一页取数：papers 域精简清单（主行 + 标签/分组展示名一次成型）。
  */
 function paperPage(handle: DbHandle, offset: number, limit: number): { rows: Json[], hasMore: boolean } {
-  return papersRepo.listPapersBrief(handle, offset, limit)
+  return listPapersBrief(handle, offset, limit)
 }
 
 /**
  * @description get_paper 的输出组装（详情行 + 标签/分组名 + 附件清单；行投影走 papers 域）。
  */
 function paperDetail(handle: DbHandle, paperId: string): Json {
-  const p = papersRepo.getPaper(handle, paperId)
+  const p = getPaper(handle, paperId)
   if (!p)
     throw new Error('论文不存在')
-  const nameOf = new Map(papersRepo.allTags(handle).map(t => [
+  const nameOf = new Map(allTags(handle).map(t => [
     String(t.id),
     String(t.name),
   ]))
-  const groupNameOf = new Map(papersRepo.allGroups(handle).map(g => [
+  const groupNameOf = new Map(allGroups(handle).map(g => [
     String(g.id),
     String(g.name),
   ]))
@@ -213,7 +215,7 @@ export async function handleChatToolCall(
       }
       case 'list_rss_feeds': {
         const regexes = rssFilterRegexes(core)
-        const feeds = rssRepos.listFeeds(handle, regexes)
+        const feeds = listFeeds(handle, regexes)
         return {
           ok: true,
           text: JSON.stringify({
@@ -234,7 +236,7 @@ export async function handleChatToolCall(
           : null
         const offset = cursorOf(args)
         const limit = clampInt(args.limit, 1, 50, 30)
-        const { items, total } = rssRepos.listItems(handle, feedId, {
+        const { items, total } = listItems(handle, feedId, {
           offset,
           limit,
           filterRegexes: rssFilterRegexes(core),
@@ -262,7 +264,7 @@ export async function handleChatToolCall(
       case 'list_wordbook': {
         const offset = cursorOf(args)
         const limit = clampInt(args.limit, 1, 100, 50)
-        const all = wordbookRepos.list(handle)
+        const all = list(handle)
         const page = all.slice(offset, offset + limit)
         return {
           ok: true,
@@ -279,7 +281,7 @@ export async function handleChatToolCall(
         const requested = Array.isArray(args.keys)
           ? args.keys.map(k => String(k))
           : null
-        const settings = settingsService.getSettings(core)
+        const settings = getSettings(core)
         const keys = CHAT_SETTINGS_WHITELIST.filter(k => !requested || requested.includes(k))
         const unknownKeys = requested?.filter(k => !(CHAT_SETTINGS_WHITELIST as readonly string[]).includes(k)) ?? []
         return {

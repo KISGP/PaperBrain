@@ -1,8 +1,7 @@
-import type { DbHandle, Json } from '../../../infra/db/client'
-// 图表域（figures，附件关联 attachment_id）。
+import type { DbHandle, Json } from '@main/infra/db/client'
+import { newId, nowTs } from '@main/infra/db/client'
+import { attachments, figures } from '@main/infra/db/drizzle'
 import { and, eq } from 'drizzle-orm'
-import { newId, nowTs } from '../../../infra/db/client'
-import { attachments, figures } from '../../../infra/db/drizzle'
 
 /**
  * @description 清除指定附件的图表记录，供提交事务替换结果。

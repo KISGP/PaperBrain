@@ -1,10 +1,13 @@
+/**
+ * @description 附件入库编排：外部文件复制按其结果触发该论文的提取任务补行。
+ */
+
+import type { FigureDeps } from '@main/domains/extract'
+import type { Core, Emitter } from '@main/infra/core'
+import type { Json } from '@main/infra/db/client'
 import type { AttachmentSource } from '@shared/types'
-import type { FigureDeps } from '../../domains/extract'
-import type { Core, Emitter } from '../../infra/core'
-import type { Json } from '../../infra/db/client'
-// 附件入库编排：外部文件复制按其结果触发该论文的提取任务补行。
-import * as attachments from '../../domains/attachments'
-import { onAttachmentsChanged } from '../../domains/extract'
+import { attachFile } from '@main/domains/attachments'
+import { onAttachmentsChanged } from '@main/domains/extract'
 
 /**
  * @description 附件入库编排依赖。
@@ -30,7 +33,7 @@ export function attachFiles(
   sources: AttachmentSource[],
   directories: string[],
 ): Json {
-  const result = attachments.attachFile(deps.core, paperId, sources, directories, deps.emit)
+  const result = attachFile(deps.core, paperId, sources, directories, deps.emit)
   if (result && !('error' in result))
     onAttachmentsChanged(deps.figDeps, paperId)
   return result

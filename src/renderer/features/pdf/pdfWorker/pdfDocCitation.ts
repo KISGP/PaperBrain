@@ -1,8 +1,11 @@
-import type { PdfDoc, PdfPage, TextItemLike } from './pdfDocCtx'
-import type { CitationResult } from './pdfDocTypes'
-// 引用定位域：文本项/行缓存、热点编号提取、文末向前匹配、dest 解析。
+/**
+ * @description 引用定位域：文本项/行缓存、热点编号提取、文末向前匹配、dest 解析。
+ */
+
+import type { PdfDoc, PdfPage, TextItemLike } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
+import type { CitationResult } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import { docRef, getPage } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
 import * as pdfjsLib from 'pdfjs-dist'
-import { docRef, getPage } from './pdfDocCtx'
 
 /**
  * @description 引用定位缓存（页对象 → 文本项/行；文档级编号 → 目标）。

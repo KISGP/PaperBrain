@@ -1,14 +1,17 @@
+/**
+ * @description 基础按钮：变体只表达语义——default 主操作实底 / ghost 次级与图标钮 / destructive 危险确认。
+ * 形状差异（圆形、胶囊、整行、全宽）由调用方 className 覆盖，不新增变体；Slot 取 radix-ui 统一包。
+ * 图标尺寸随 size 档（lucide 默认 24px 需显式约束），子元素自设的 size 会被档位类覆盖。
+ */
+
 import type { VariantProps } from 'class-variance-authority'
-// 基础按钮：变体只表达语义——default 主操作实底 / ghost 次级与图标钮 / destructive 危险确认。
-// 形状差异（圆形、胶囊、整行、全宽）由调用方 className 覆盖，不新增变体；Slot 取 radix-ui 统一包。
-// 图标尺寸随 size 档（lucide 默认 24px 需显式约束），子元素自设的 size 会被档位类覆盖。
 import type * as React from 'react'
+import { cn } from '@renderer/lib/cn'
 import { cva } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
-import { cn } from '@/lib/cn'
 
 const buttonVariants = cva(
-  'group/button inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md transition-all outline-none select-none focus-visible:ring-2 focus-visible:ring-accent-line focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  'group/button inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md whitespace-nowrap transition-all outline-none select-none focus-visible:ring-2 focus-visible:ring-accent-line focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
       variant: {
@@ -21,10 +24,10 @@ const buttonVariants = cva(
         'sm': 'h-7 rounded-md px-2.5 text-sm [&_svg]:size-3.5',
         'xs': 'h-6 gap-1 rounded px-2 text-xs [&_svg]:size-3',
         'lg': 'h-9 rounded-md px-4 text-md [&_svg]:size-4',
-        'icon': 'size-8 rounded [&_svg]:size-4 justify-center',
-        'icon-sm': 'size-7 rounded [&_svg]:size-3.5 justify-center',
-        'icon-xs': 'size-6 rounded [&_svg]:size-3 justify-center',
-        'icon-2xs': 'size-4 rounded [&_svg]:size-3 justify-center',
+        'icon': 'size-8 justify-center rounded [&_svg]:size-4',
+        'icon-sm': 'size-7 justify-center rounded [&_svg]:size-3.5',
+        'icon-xs': 'size-6 justify-center rounded [&_svg]:size-3',
+        'icon-2xs': 'size-4 justify-center rounded [&_svg]:size-3',
       },
     },
     defaultVariants: {

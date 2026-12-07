@@ -1,25 +1,28 @@
+/**
+ * @description MCP 工具桥（主进程侧）：命名管道服务端，接 mcpServer 子进程（见 mcpServer.ts 协议面）转来的
+ * 工具调用。get_page_text/list_annotations 直答（pages 注入与标注表直查）；list_images/read_image
+ * 经图片源能力直答（缺图自动触发后台提取）；canvas_* 经画布能力直答（读写 .excalidraw 附件与
+ * 截图往返）；add_annotation / update_annotation 经事件交阅读窗渲染层落库与缓存刷新（与上屏
+ * 同源），等应答后结算。
+ */
+
+import type { AnnotateResolve, CanvasSource, ChatDataSources, FigureImageSource, FormulaSource, Session } from '@main/domains/agent/types'
+import type { Core } from '@main/infra/core'
+import type { DbHandle } from '@main/infra/db/client'
 import type { Server, Socket } from 'node:net'
-import type { Core } from '../../infra/core'
-import type { DbHandle } from '../../infra/db/client'
-import type { AnnotateResolve, CanvasSource, ChatDataSources, FigureImageSource, FormulaSource, Session } from './types'
 import { createServer } from 'node:net'
 import { createInterface } from 'node:readline'
-import { isChatDocKey } from '@shared/docKey'
-// MCP 工具桥（主进程侧）：命名管道服务端，接 mcpServer 子进程（见 mcpServer.ts 协议面）转来的
-// 工具调用。get_page_text/list_annotations 直答（pages 注入与标注表直查）；list_images/read_image
-// 经图片源能力直答（缺图自动触发后台提取）；canvas_* 经画布能力直答（读写 .excalidraw 附件与
-// 截图往返）；add_annotation / update_annotation 经事件交阅读窗渲染层落库与缓存刷新（与上屏
-// 同源），等应答后结算。
-import { readFile } from 'fs-extra'
-import * as attachmentsRepo from '../attachments'
-import * as annotationsRepo from '../papers'
-import { listPaperAnnotations } from './annotationList'
-import { handleChatToolCall, trunc } from './chatTools'
+import { listPaperAnnotations } from '@main/domains/agent/annotationList'
+import { handleChatToolCall, trunc } from '@main/domains/agent/chatTools'
 import {
   ANNOTATE_TIMEOUT_MS,
 
   svcLog,
-} from './types'
+} from '@main/domains/agent/types'
+import { DEFAULT_CANVAS_NAME, getAttachmentByItem } from '@main/domains/attachments'
+import { getAnnotation } from '@main/domains/papers'
+import { isChatDocKey } from '@shared/docKey'
+import { readFile } from 'fs-extra'
 
 /**
  * @description 桥的编排依赖：会话解析（查会话表）、事件广播、图表图片源与画布能力（各域实现，装配层注入）。
@@ -295,7 +298,7 @@ export class McpBridge {
           throw new Error('会话未关联')
         const r = await this.deps.canvas.screenshot(session.paperId, optName(args))
         result = r.ok
-          ? { ok: true, text: `画布「${optName(args) ?? attachmentsRepo.DEFAULT_CANVAS_NAME}」渲染结果`, image: r.image }
+          ? { ok: true, text: `画布「${optName(args) ?? DEFAULT_CANVAS_NAME}」渲染结果`, image: r.image }
           : { ok: false, reason: r.reason }
       }
       else if (tool === 'add_annotation') {
@@ -445,8 +448,8 @@ export class McpBridge {
     const comment = String(args.comment ?? '')
     if (!comment.trim())
       throw new Error('comment 必填')
-    const att = attachmentsRepo.getAttachmentByItem(this.handle, session.paperId, session.fileName)
-    const ann = annotationsRepo.getAnnotation(this.handle, id)
+    const att = getAttachmentByItem(this.handle, session.paperId, session.fileName)
+    const ann = getAnnotation(this.handle, id)
     if (!ann)
       throw new Error('标注不存在')
     if (!att || String(ann.attachmentId) !== att.id)

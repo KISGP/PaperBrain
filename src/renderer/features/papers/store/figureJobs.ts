@@ -1,5 +1,8 @@
-// 图表提取任务态（前端内存，事件驱动）：进度显示用。
-// figures-progress → setProgress；figures-failed → markFailed；figures-idle → setIdle。
+/**
+ * @description 图表提取任务态（前端内存，事件驱动）：进度显示用。
+ * figures-progress → setProgress；figures-failed → markFailed；figures-idle → setIdle。
+ */
+
 import { create } from 'zustand'
 
 export interface FigureJob {

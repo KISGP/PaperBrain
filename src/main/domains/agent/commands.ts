@@ -1,8 +1,11 @@
+/**
+ * @description agent 域命令：ACP 面板（阅读窗/独立聊天窗/全局聊天页共用）。
+ * 流式 agent-update / agent-annotate-request 事件流见 AgentService。
+ */
+
+import type { Cmd } from '@main/app/backend'
+import type { AnnotateResolve } from '@main/domains/agent/types'
 import type { ChatMessage, PromptPart } from '@shared/types'
-// agent 域命令：ACP 面板（阅读窗/独立聊天窗/全局聊天页共用）。
-// 流式 agent-update / agent-annotate-request 事件流见 AgentService。
-import type { Cmd } from '../../app/backend'
-import type { AnnotateResolve } from './index'
 
 export const commands: Record<string, Cmd> = {
   agent_list: (d, a) => d.agent.listAgents(a?.deep === true, a?.refresh === true),

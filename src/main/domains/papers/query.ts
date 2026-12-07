@@ -1,3 +1,8 @@
+/**
+ * @description 论文窗口查询：筛选与排序在主进程完成，排序后的 id 序按（查询键, 数据版本）缓存，窗口请求只切片取行。
+ */
+
+import type { DbHandle, Json } from '@main/infra/db/client'
 import type {
   BulkPaperSpec,
   Paper,
@@ -7,12 +12,10 @@ import type {
   PaperQuery,
   Tag,
 } from '@shared/types'
-// 论文窗口查询：筛选与排序在主进程完成，排序后的 id 序按（查询键, 数据版本）缓存，窗口请求只切片取行。
-import type { DbHandle, Json } from '../../infra/db/client'
+import { allPapers, allTags, groupMemberIds, paperIds, papersByIds, pinnedPaperIds, tagMemberIds } from '@main/domains/papers/repos/papers'
+import { papersVersion } from '@main/infra/papersVersion'
 import { buildTagIndex, sortPapers } from '@shared/lib/paperOrder'
 import { tagSubtreeIds } from '@shared/lib/tagTree'
-import { papersVersion } from '../../infra/papersVersion'
-import * as papersRepo from './repos/papers'
 
 /**
  * @description 排序 id 序缓存条数上限（条目只存 id 序，行数据按窗口现取）。
@@ -53,19 +56,19 @@ function filterPredicate(
 ): (id: string) => boolean {
   const clauses: Array<(id: string) => boolean> = []
   if (filter.groupId) {
-    const members = new Set(papersRepo.groupMemberIds(handle, filter.groupId))
+    const members = new Set(groupMemberIds(handle, filter.groupId))
     clauses.push(id => members.has(id))
   }
   if (filter.tagId) {
-    const tags = papersRepo.allTags(handle) as unknown as Tag[]
+    const tags = allTags(handle) as unknown as Tag[]
     const subtree = [
       ...tagSubtreeIds(tags, filter.tagId),
     ]
-    const members = new Set(papersRepo.tagMemberIds(handle, subtree))
+    const members = new Set(tagMemberIds(handle, subtree))
     clauses.push(id => members.has(id))
   }
   if (filter.excludeGroupId) {
-    const excluded = new Set(papersRepo.groupMemberIds(handle, filter.excludeGroupId))
+    const excluded = new Set(groupMemberIds(handle, filter.excludeGroupId))
     clauses.push(id => !excluded.has(id))
   }
   if (!clauses.length)
@@ -89,16 +92,16 @@ export function resolveIds(handle: DbHandle, query: PaperQuery): string[] {
     return hit.ids
 
   const keep = filterPredicate(handle, filter)
-  let ids = papersRepo.paperIds(handle, filter.text).filter(keep)
+  let ids = paperIds(handle, filter.text).filter(keep)
   if (query.sort) {
     const idSet = new Set(ids)
-    const index = buildTagIndex(papersRepo.allTags(handle) as unknown as Tag[])
-    const rows = (papersRepo.allPapers(handle) as unknown as Paper[]).filter(r =>
+    const index = buildTagIndex(allTags(handle) as unknown as Tag[])
+    const rows = (allPapers(handle) as unknown as Paper[]).filter(r =>
       idSet.has(r.id),
     )
     ids = sortPapers(rows, query.sort, query.dir, index).map(r => r.id)
   }
-  const pinnedIds = new Set(papersRepo.pinnedPaperIds(handle))
+  const pinnedIds = new Set(pinnedPaperIds(handle))
   if (pinnedIds.size) {
     const pinned: string[] = []
     const unpinned: string[] = []
@@ -134,7 +137,7 @@ export function queryPaperPage(handle: DbHandle, query: PaperQuery): PaperPage {
   const limit = Math.max(1, Math.min(1000, Math.trunc(Number(query.limit)) || 200))
   const slice = ids.slice(offset, offset + limit)
   return {
-    rows: papersRepo.papersByIds(handle, slice) as unknown as Paper[],
+    rows: papersByIds(handle, slice) as unknown as Paper[],
     total: ids.length,
   }
 }

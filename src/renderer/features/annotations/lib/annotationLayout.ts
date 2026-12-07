@@ -1,5 +1,5 @@
+import type { Rect } from '@renderer/lib/pageGeometry'
 import type { Annotation, AnnotationCardOrder } from '@shared/types'
-import type { Rect } from '@/lib/pageGeometry'
 
 /**
  * @description 卡片之间的最小纵向距离，单位为 CSS 像素。

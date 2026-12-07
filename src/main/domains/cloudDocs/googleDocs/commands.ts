@@ -1,5 +1,5 @@
-import type { Cmd } from '../../../app/backend'
-import { cancelConnect, connect, connectionStatus, disconnect, listDocuments, openDocument, setClientId } from './service'
+import type { Cmd } from '@main/app/backend'
+import { cancelConnect, connect, connectionStatus, disconnect, listDocuments, openDocument, setClientId } from '@main/domains/cloudDocs/googleDocs/service'
 
 /**
  * @description 校验可选的 Google Drive 分页标记。

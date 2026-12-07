@@ -1,8 +1,8 @@
+import type { AttachEntry, RowItem } from '@renderer/features/papers/components/PaperListRow'
+import type { PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
+import type { DownloadTask } from '@renderer/store/downloads'
 import type { Paper } from '@shared/types'
-import type { PaperWindow } from '../hooks/usePaperWindow'
-import type { AttachEntry, RowItem } from './PaperListRow'
-import type { DownloadTask } from '@/store/downloads'
-import { ROW_HEIGHT } from './PaperListRow'
+import { ROW_HEIGHT } from '@renderer/features/papers/components/PaperListRow'
 
 /**
  * @description 按位置存储高度差并查询前缀高度。

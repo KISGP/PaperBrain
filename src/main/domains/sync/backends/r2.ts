@@ -1,13 +1,13 @@
+import type { SyncFilesClient } from '@main/domains/sync/backends/files'
+import type { SyncFileBackend } from '@main/domains/sync/types'
 import type { R2ConnectionInput } from '@shared/sync'
-import type { SyncFileBackend } from '../types'
-import type { SyncFilesClient } from './files'
 import {
   checkStorageListAccess,
   createCloudFiles,
   normalizeStorageEndpoint,
   normalizeSyncPrefix,
   toSyncFileBackend,
-} from './files'
+} from '@main/domains/sync/backends/files'
 
 /**
  * @description 创建使用 Files SDK R2 fetch 适配器的同步文件后端。

@@ -1,10 +1,13 @@
+/**
+ * @description 「添加到聊天」op 语义与投递：生产端（浮条/自定义菜单）归一发 op，主进程按 docKey 判定
+ * 会话权威窗——undocked 则转发独立窗（本地不再应用），否则生产端就地应用。
+ * 两宿主（阅读窗本地路径 / 独立窗投影路径）共用 applyChatAttachOp，禁止各自手写 store 写入。
+ */
+
 import type { ChatAttachOp } from '@shared/types'
-// 「添加到聊天」op 语义与投递：生产端（浮条/自定义菜单）归一发 op，主进程按 docKey 判定
-// 会话权威窗——undocked 则转发独立窗（本地不再应用），否则生产端就地应用。
-// 两宿主（阅读窗本地路径 / 独立窗投影路径）共用 applyChatAttachOp，禁止各自手写 store 写入。
+import { useAgentStore } from '@renderer/features/agent/store'
+import { logger } from '@renderer/lib/logger'
 import toast from 'react-hot-toast'
-import { logger } from '@/lib/logger'
-import { useAgentStore } from '../store'
 
 export type { ChatAttachOp }
 

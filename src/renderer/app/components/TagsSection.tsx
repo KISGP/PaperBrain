@@ -1,3 +1,7 @@
+/**
+ * @description rail 标签区块：树形缩进展示、同级拖拽排序、含子孙聚合计数；只读导航（不新建/改名/删除）。
+ */
+
 import type { CollisionDetection, DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core'
 import type { Tag } from '@shared/types'
 import {
@@ -16,20 +20,19 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import RailEmptyCard from '@renderer/app/components/RailEmptyCard'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { useRailRowHeight } from '@renderer/app/hooks/useRailRowHeight'
+import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { derivedTagColor, effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
 import { tagChildrenIndex } from '@shared/lib/tagTree'
 import { ChevronDown, ChevronRight, GripVertical, Tag as TagIcon, Tags } from 'lucide-react'
-// rail 标签区块：树形缩进展示、同级拖拽排序、含子孙聚合计数；只读导航（不新建/改名/删除）。
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { List, useListRef } from 'react-window'
-import { useApp } from '@/app/hooks/useApp'
-import { useRailRowHeight } from '@/app/hooks/useRailRowHeight'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
-import { MENU_PANEL_CLS, menuItemCls } from '@/styles/menu'
-import RailEmptyCard from './RailEmptyCard'
 
 // react-window v2 的 List 泛型较重，按项目现有虚拟列表用法透传。
 const ListAny = List as unknown as React.ComponentType<Record<string, unknown>>
@@ -152,7 +155,7 @@ function TagTreeRow({
       title={row.tag.name}
       onClick={onOpen}
       className={cn(
-        'group relative flex h-[2.125rem] w-full cursor-pointer items-center overflow-hidden whitespace-nowrap rounded-md border-0 bg-transparent p-0 text-base text-muted transition-colors hover:bg-hover hover:text-text',
+        'group relative flex h-8.5 w-full cursor-pointer items-center overflow-hidden rounded-md border-0 bg-transparent p-0 text-base whitespace-nowrap text-muted transition-colors hover:bg-hover hover:text-text',
         active && 'bg-selected text-text',
         isOver && 'bg-hover',
         isDragging && 'opacity-30',
@@ -160,7 +163,7 @@ function TagTreeRow({
     >
       {active
         ? (
-            <span className="pointer-events-none absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-accent" />
+            <span className="pointer-events-none absolute top-1/2 left-0 h-4 w-0.5 -translate-y-1/2 rounded-full bg-accent" />
           )
         : null}
       <span className="flex h-full w-5 flex-none items-center justify-center">
@@ -169,7 +172,7 @@ function TagTreeRow({
               <Button
                 variant="ghost"
                 type="button"
-                className="flex h-5 w-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 text-faint hover:bg-hover hover:text-text"
+                className="flex size-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 text-faint hover:bg-hover hover:text-text"
                 aria-label={row.expanded
                   ? `收起 ${row.tag.name}`
                   : `展开 ${row.tag.name}`}
@@ -189,7 +192,7 @@ function TagTreeRow({
       <span
         id={`tag-tree-handle-${row.tag.id}`}
         ref={setHandleRef}
-        className="relative flex h-full w-6 flex-none items-center justify-center touch-none"
+        className="relative flex h-full w-6 flex-none touch-none items-center justify-center"
         onFocus={onFocus}
         onKeyDown={onKeyDown}
         {...attributes}
@@ -206,8 +209,8 @@ function TagTreeRow({
           className="absolute cursor-grab text-faint opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
         />
       </span>
-      <span className="min-w-0 flex-1 truncate pl-1 pr-2 text-left">{row.tag.name}</span>
-      <span className="mx-1 flex-none text-2xs leading-[1.4] tabular-nums text-faint">
+      <span className="min-w-0 flex-1 truncate pr-2 pl-1 text-left">{row.tag.name}</span>
+      <span className="mx-1 flex-none text-2xs leading-[1.4] text-faint tabular-nums">
         {row.count}
       </span>
     </div>
@@ -631,7 +634,7 @@ function VirtualTagTree({
     >
       <div
         ref={setScrollElement}
-        className="h-full min-h-0 w-full overflow-y-auto no-scrollbar"
+        className="no-scrollbar size-full min-h-0 overflow-y-auto"
         aria-label="标签树"
         tabIndex={0}
         onKeyDown={handleViewportKeyDown}
@@ -659,7 +662,7 @@ function VirtualTagTree({
       <DragOverlay dropAnimation={null}>
         {pointerTag
           ? (
-              <div className="flex h-[2.125rem] items-center gap-2 rounded-md bg-panel px-2 text-sm text-text shadow-pb">
+              <div className="flex h-8.5 items-center gap-2 rounded-md bg-panel px-2 text-sm text-text shadow-pb">
                 <TagIcon
                   size={14}
                   style={{
@@ -719,7 +722,7 @@ function CompactRootRow({
         variant="ghost"
         type="button"
         id={`compact-tag-root-${tag.id}`}
-        className="flex h-[2.125rem] w-8 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 transition-colors hover:bg-hover"
+        className="flex h-8.5 w-8 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 transition-colors hover:bg-hover"
         aria-label={`标签 ${tag.name}`}
         aria-pressed={active}
         title={tag.name}
@@ -732,7 +735,7 @@ function CompactRootRow({
       >
         <span
           className={cn(
-            'flex h-6 w-6 flex-none items-center justify-center rounded-full border text-xs leading-none',
+            'flex size-6 flex-none items-center justify-center rounded-full border text-xs leading-none',
             active
               ? 'border-transparent bg-selected text-text'
               : 'border-transparent',
@@ -956,7 +959,7 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
                 <Button
                   variant="ghost"
                   type="button"
-                  className="mx-auto flex h-[2.125rem] w-8 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted transition-colors hover:bg-hover hover:text-text"
+                  className="mx-auto flex h-8.5 w-8 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted transition-colors hover:bg-hover hover:text-text"
                   aria-label="标签"
                   title="标签"
                   onClick={() => {
@@ -969,7 +972,7 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
                 </Button>
               )
             : (
-                <div className="flex h-[1.625rem] items-center">
+                <div className="flex h-6.5 items-center">
                   <Button
                     type="button"
                     variant="ghost"
@@ -984,7 +987,7 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
                       ? <ChevronRight size={13} />
                       : <ChevronDown size={13} />}
                   </Button>
-                  <span className="truncate pl-0.5 text-xs font-medium uppercase tracking-wide text-faint">
+                  <span className="truncate pl-0.5 text-xs font-medium tracking-wide text-faint uppercase">
                     标签
                   </span>
                 </div>

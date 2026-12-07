@@ -1,15 +1,18 @@
+/**
+ * @description 阅读器侧栏「标注」tab：批注列表。
+ * 交互原则：实体按钮优先——多选用条目前置复选框、合并/删除用按钮条，不做 Ctrl/⌘+点等键鼠组合；点击条目本体 = 跳页定位高亮。
+ * 改色：右键条目弹 radix 颜色菜单（内置四色+用户色），另有「改为高亮/下划线」与下划线样式（直线/波浪）子菜单；下划线条目摘录带同色下划线装饰。
+ */
+
 import type { AnnColor } from '@shared/lib/annColors'
 import type { Annotation, AnnotationKind } from '@shared/types'
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import { Button } from '@renderer/components/ui/Button'
+import { Textarea } from '@renderer/components/ui/Textarea'
+import { cn } from '@renderer/lib/cn'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import { CheckSquare, Merge, Pencil, Square, Trash2 } from 'lucide-react'
-// 阅读器侧栏「标注」tab：批注列表。
-// 交互原则：实体按钮优先——多选用条目前置复选框、合并/删除用按钮条，不做 Ctrl/⌘+点等键鼠组合；点击条目本体 = 跳页定位高亮。
-// 改色：右键条目弹 radix 颜色菜单（内置四色+用户色），另有「改为高亮/下划线」与下划线样式（直线/波浪）子菜单；下划线条目摘录带同色下划线装饰。
 import React, { useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { Textarea } from '@/components/ui/Textarea'
-import { cn } from '@/lib/cn'
 
 function firstPageOf(a: Annotation): number {
   return a.segments && a.segments.length
@@ -88,7 +91,7 @@ function AnnotationList({
   }
 
   return (
-    <div className="flex h-full w-full flex-none flex-col bg-panel">
+    <div className="flex size-full flex-none flex-col bg-panel">
       {/* 实体按钮操作条：全选 / 清除 / 合并所选 / 删除所选（两步确认） */}
       <div className="flex flex-none items-center gap-1 border-b border-hairline px-2 py-1.5">
         <Button
@@ -179,7 +182,7 @@ function AnnotationList({
             )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
+      <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
         {annotations.length === 0
           ? (
               <div className="p-4 text-center text-sm text-faint">
@@ -210,7 +213,7 @@ function AnnotationList({
                           aria-checked={checked}
                           aria-label={`选中第 ${firstPageOf(a)} 页的批注`}
                           className={cn(
-                            'mt-0.5 h-3.5 w-3.5 flex-none rounded border p-0 transition-colors',
+                            'mt-0.5 size-3.5 flex-none rounded border p-0 transition-colors',
                             checked
                               ? 'border-accent bg-accent text-white'
                               : 'border-panel-border bg-panel hover:border-accent',
@@ -220,7 +223,7 @@ function AnnotationList({
                           {checked && (
                             <svg
                               viewBox="0 0 10 10"
-                              className="h-2.5 w-2.5"
+                              className="size-2.5"
                               fill="none"
                               stroke="currentColor"
                               strokeWidth={1.8}
@@ -319,9 +322,9 @@ function AnnotationList({
                                   <div
                                     className={cn(
                                       a.comment
-                                        ? 'whitespace-pre-wrap wrap-break-word text-text'
+                                        ? 'wrap-break-word whitespace-pre-wrap text-text'
                                         : 'text-faint',
-                                      'cursor-text mt-0.5 text-xs leading-snug',
+                                      'mt-0.5 cursor-text text-xs leading-snug',
                                     )}
                                     onClick={(ev) => {
                                       ev.stopPropagation()
@@ -332,7 +335,7 @@ function AnnotationList({
                                   </div>
                                 )}
                           </div>
-                          <span className="flex-none pt-0.5 text-2xs tabular-nums text-faint">
+                          <span className="flex-none pt-0.5 text-2xs text-faint tabular-nums">
                             {firstPageOf(a)}
                           </span>
                         </div>
@@ -341,7 +344,7 @@ function AnnotationList({
                     <ContextMenu.Portal>
                       <ContextMenu.Content className="z-50 min-w-30 rounded-md border border-panel-border bg-panel p-1 text-sm text-text shadow-pb-float">
                         <ContextMenu.Sub>
-                          <ContextMenu.SubTrigger className="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 outline-none data-highlighted:bg-hover data-[state=open]:bg-hover">
+                          <ContextMenu.SubTrigger className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 outline-none select-none data-highlighted:bg-hover data-[state=open]:bg-hover">
                             <Pencil size={12} className="text-muted" />
                             修改批注颜色
                           </ContextMenu.SubTrigger>
@@ -351,7 +354,7 @@ function AnnotationList({
                                 {PALETTE.map(c => (
                                   <ContextMenu.Item
                                     key={c.c}
-                                    className="flex h-7 w-7 cursor-pointer select-none items-center justify-center rounded outline-none data-highlighted:bg-hover"
+                                    className="flex size-7 cursor-pointer items-center justify-center rounded outline-none select-none data-highlighted:bg-hover"
                                     onSelect={() => {
                                       if (a.color !== c.c)
                                         onUpdateColor(a.id, c.c)
@@ -359,7 +362,7 @@ function AnnotationList({
                                   >
                                     <span
                                       className={cn(
-                                        'h-4 w-4 rounded-full',
+                                        'size-4 rounded-full',
                                         a.color === c.c
                                           ? 'ring-[1.5px] ring-text'
                                           : 'ring-1 ring-black/10',
@@ -373,7 +376,7 @@ function AnnotationList({
                           </ContextMenu.Portal>
                         </ContextMenu.Sub>
                         <ContextMenu.Item
-                          className="flex cursor-pointer select-none items-center rounded px-2 py-1.5 outline-none data-highlighted:bg-hover"
+                          className="flex cursor-pointer items-center rounded px-2 py-1.5 outline-none select-none data-highlighted:bg-hover"
                           onSelect={() => {
                             const next: AnnotationKind
                               = a.kind === 'underline'
@@ -389,7 +392,7 @@ function AnnotationList({
                         </ContextMenu.Item>
                         {underline && (
                           <ContextMenu.Sub>
-                            <ContextMenu.SubTrigger className="flex cursor-pointer select-none items-center rounded px-2 py-1.5 outline-none data-highlighted:bg-hover data-[state=open]:bg-hover">
+                            <ContextMenu.SubTrigger className="flex cursor-pointer items-center rounded px-2 py-1.5 outline-none select-none data-highlighted:bg-hover data-[state=open]:bg-hover">
                               下划线样式
                             </ContextMenu.SubTrigger>
                             <ContextMenu.Portal>
@@ -403,7 +406,7 @@ function AnnotationList({
                                   <ContextMenu.Item
                                     key={s.key}
                                     className={cn(
-                                      'flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 outline-none data-highlighted:bg-hover ',
+                                      'flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 outline-none select-none data-highlighted:bg-hover ',
                                       (a.style || 'straight') === s.key
                                         ? 'text-accent'
                                         : '',

@@ -1,6 +1,8 @@
-// 出站请求 User-Agent 唯一事实源：版本段单点维护，各域按场景派生。
+/**
+ * @description 出站请求 User-Agent 唯一事实源：版本段单点维护，各域按场景派生。
+ * 应用 UA 基串（产品名 + 版本段）。
+ */
 
-/** 应用 UA 基串（产品名 + 版本段）。 */
 export const APP_UA = 'PaperBrain/0.3'
 
 /**

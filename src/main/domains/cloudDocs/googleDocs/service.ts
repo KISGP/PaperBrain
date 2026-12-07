@@ -1,15 +1,15 @@
 import type { drive_v3 } from '@googleapis/drive'
+import type { Core } from '@main/infra/core'
 import type { GoogleDocsConnection, GoogleDocsDisconnectResult, GoogleDocsFile, GoogleDocsFilePage, GoogleDocsStatus } from '@shared/cloudDocs/googleDocs'
-import type { Core } from '../../../infra/core'
+import { authorize, DRIVE_FILE_SCOPE } from '@main/domains/cloudDocs/googleDocs/oauth'
+import { appFetch } from '@main/infra/proxy'
+import { isRecord } from '@main/infra/records'
+import { defineSecureSetting, readLocalSetting, writeLocalSetting } from '@main/infra/secureSettings'
+import { createTokenStore } from '@main/infra/tokenStore'
 import { CancelledError } from '@shared/cancelledError'
 import { isGoogleOAuthClientId } from '@shared/cloudDocs/googleDocs'
 import { safeStorage, shell } from 'electron'
 import log from 'electron-log/main'
-import { appFetch } from '../../../infra/proxy'
-import { isRecord } from '../../../infra/records'
-import { defineSecureSetting, readLocalSetting, writeLocalSetting } from '../../../infra/secureSettings'
-import { createTokenStore } from '../../../infra/tokenStore'
-import { authorize, DRIVE_FILE_SCOPE } from './oauth'
 
 /**
  * @description 加密保存的 Google OAuth 令牌及其过期时间。

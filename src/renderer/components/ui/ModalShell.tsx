@@ -1,12 +1,45 @@
-import type { ReactNode } from 'react'
-// 模态壳：全屏遮罩 + 居中面板容器；关闭语义与面板布局由调用方参数化，对内容零假设。
-import { useEffect } from 'react'
-import { cn } from '@/lib/cn'
-import { pushEscHandler } from '@/lib/escStack'
+import type { ReactElement, ReactNode } from 'react'
+import { cn } from '@renderer/lib/cn'
+import { pushEscHandler } from '@renderer/lib/escStack'
+import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+
+/**
+ * @description 条件渲染弹窗的可见性与退场完成回调。
+ */
+interface ModalPresenceState {
+  open: boolean
+  onExited?: () => void
+}
+
+const ModalPresenceContext = createContext<ModalPresenceState | null>(null)
+
+/**
+ * @description 让条件渲染的弹窗保留最后一份内容，直到模态壳播完退场。
+ */
+export function ModalPresence({ children }: { children: ReactElement | false | '' | null | undefined }) {
+  const parent = use(ModalPresenceContext)
+  const child = children || null
+  const [retained, setRetained] = useState(child)
+  if (child && child !== retained)
+    setRetained(child)
+
+  const release = useCallback(() => setRetained(null), [])
+  const open = child !== null && parent?.open !== false
+  const onExited = child ? undefined : release
+  const presence = useMemo(() => ({ open, onExited }), [open, onExited])
+
+  return (
+    <ModalPresenceContext value={presence}>
+      {child ?? retained}
+    </ModalPresenceContext>
+  )
+}
 
 interface ModalShellProps {
   /** 遮罩层级（OVERLAY_Z 值） */
   z: number
+  /** 传入时由开合状态驱动过渡，调用方在关闭时保留模态壳和内容。 */
+  open?: boolean
   /** 关闭回调：供遮罩点击与 Esc 消费；不传则两者均不启用 */
   onDismiss?: () => void
   /** 允许点击遮罩空白处触发 onDismiss */
@@ -27,10 +60,11 @@ interface ModalShellProps {
 
 /**
  * @description 模态壳：遮罩 + 居中面板，只管层级、关闭语义与面板外观。
- * @remarks 遮罩关闭统一 onMouseDown + target 判定：按下位置在遮罩空白处才关闭，从面板按下拖到遮罩松开不关闭。
+ * @remarks 关闭过渡结束后卸载内容。遮罩仅在空白处按下时触发关闭。
  */
 export default function ModalShell({
   z,
+  open = true,
   onDismiss,
   dismissOnBackdrop,
   escClose,
@@ -40,23 +74,57 @@ export default function ModalShell({
   ariaLabelledBy,
   children,
 }: ModalShellProps) {
+  const presence = use(ModalPresenceContext)
+  const visible = open && presence?.open !== false
+  const onExited = presence?.onExited
+  const shellRef = useRef<HTMLDivElement>(null)
+  const [present, setPresent] = useState(visible)
+  if (visible && !present)
+    setPresent(true)
+
   useEffect(() => {
-    if (!escClose || !onDismiss)
+    if (!visible || !escClose || !onDismiss)
       return
     // 经仲裁栈挂 Esc:多浮层并存时仅栈顶关闭,不与其他浮层抢同一按键
     return pushEscHandler(onDismiss)
-  }, [escClose, onDismiss])
+  }, [visible, escClose, onDismiss])
+
+  useLayoutEffect(() => {
+    if (visible || !present)
+      return
+
+    const transition = shellRef.current?.getAnimations().find(
+      animation => animation instanceof CSSTransition && animation.transitionProperty === 'opacity',
+    )
+    let closing = true
+    const finishClosing = () => {
+      if (!closing)
+        return
+      setPresent(false)
+      onExited?.()
+    }
+    void Promise.resolve(transition?.finished).then(finishClosing, finishClosing)
+    return () => {
+      closing = false
+    }
+  }, [visible, present, onExited])
+
+  if (!present)
+    return null
 
   return (
     <div
-      className={cn('fixed inset-0 flex items-center justify-center p-6', backdropClassName)}
+      ref={shellRef}
+      className={cn('modal-shell fixed inset-0 flex items-center justify-center p-6', backdropClassName)}
       style={{ zIndex: z }}
+      data-state={visible ? 'open' : 'closed'}
+      inert={!visible}
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
       onMouseDown={
-        dismissOnBackdrop && onDismiss
+        visible && dismissOnBackdrop && onDismiss
           ? (e) => {
               if (e.target === e.currentTarget)
                 onDismiss()
@@ -66,7 +134,7 @@ export default function ModalShell({
     >
       <div
         className={cn(
-          'max-w-full rounded-lg border border-panel-border bg-panel shadow-pb-float',
+          'modal-shell-panel max-w-full rounded-lg border border-panel-border bg-panel shadow-pb-float',
           panelClassName,
         )}
       >

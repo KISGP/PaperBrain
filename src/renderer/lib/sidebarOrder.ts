@@ -1,8 +1,8 @@
-// 侧栏顺序/显隐设置值的通用解析（sidebarSections / sidebarNav 共用一份规则）。
-
 /**
- * @description 解析顺序设置值：过滤未知 id、去重，并按 defaults 顺序补齐缺失项（保证全集可配置）。
+ * @description 侧栏顺序/显隐设置值的通用解析（sidebarSections / sidebarNav 共用一份规则）。
+ * 解析顺序设置值：过滤未知 id、去重，并按 defaults 顺序补齐缺失项（保证全集可配置）。
  */
+
 export function readIdOrder<T extends string>(
   value: unknown,
   defaults: ReadonlyArray<T>,

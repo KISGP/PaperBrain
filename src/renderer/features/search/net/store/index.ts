@@ -1,10 +1,14 @@
-// 网络检索面板卸载后保留本次会话的输入、来源、筛选和查询结果。
-// 结果缓存统一在主进程（runSearch 的 TTL 结果缓存，同词同筛选同游标命中秒回），本层每次动作都发
-// search_papers，不做二次判定。纯内存态：重启即清，不落库；历史 LRU 上限 20，条目 = 词 + 提交时筛选快照。
+/**
+ * @description 网络检索面板卸载后保留本次会话的输入、来源、筛选和查询结果。
+ * 结果缓存统一在主进程（runSearch 的 TTL 结果缓存，同词同筛选同游标命中秒回），本层每次动作都发
+ * search_papers，不做二次判定。纯内存态：重启即清，不落库；历史 LRU 上限 20，条目 = 词 + 提交时筛选快照。
+ */
 
 import type { SearchFilters, SearchSort } from '@shared/search/filters'
 import type { SearchSourceId } from '@shared/search/net/sources'
 import type { SearchItem as SharedSearchItem } from '@shared/search/net/types'
+import { routeDispatch } from '@renderer/features/search/net/lib/routing'
+import { SOURCE_LABEL } from '@renderer/features/search/net/lib/sources'
 import {
   filtersKey,
   hasActiveFilters,
@@ -12,8 +16,6 @@ import {
 } from '@shared/search/filters'
 import toast from 'react-hot-toast'
 import { create } from 'zustand'
-import { routeDispatch } from '../lib/routing'
-import { SOURCE_LABEL } from '../lib/sources'
 
 export type SearchItem = SharedSearchItem
 

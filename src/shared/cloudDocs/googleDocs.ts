@@ -1,6 +1,7 @@
 /**
  * @description 本机 Google Docs 授权账号。
  */
+
 export interface GoogleDocsConnection {
   /** Google Drive 账号显示名。 */
   name: string

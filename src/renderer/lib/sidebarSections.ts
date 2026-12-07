@@ -1,5 +1,8 @@
-// 侧边栏区块（分组 / 标签）的顺序与显隐设置解析：默认分组在上、标签在下，两者均显示。
-import { readIdOrder } from '@/lib/sidebarOrder'
+/**
+ * @description 侧边栏区块（分组 / 标签）的顺序与显隐设置解析：默认分组在上、标签在下，两者均显示。
+ */
+
+import { readIdOrder } from '@renderer/lib/sidebarOrder'
 
 export type SidebarSectionId = 'groups' | 'tags'
 

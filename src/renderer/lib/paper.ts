@@ -1,5 +1,8 @@
+/**
+ * @description 论文展示工具：列表行投影、作者短名、链接、日期文本与默认附件判定（排序取值在 @shared/lib/paperOrder）。
+ */
+
 import type { AttachmentMeta, Paper, PaperDetail } from '@shared/types'
-// 论文展示工具：列表行投影、作者短名、链接、日期文本与默认附件判定（排序取值在 @shared/lib/paperOrder）。
 import { normalizeAuthors, parseTimestampMs } from '@shared/lib/paperOrder'
 
 /**

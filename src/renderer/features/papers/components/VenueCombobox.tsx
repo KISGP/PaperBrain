@@ -1,11 +1,14 @@
+/**
+ * @description 期刊/出处选择器：输入过滤已有出处 + 下拉点选 + 无匹配时「新建」行。
+ * 选项来自库内聚合字典，按引用论文数降序（同频按名称）；新名字直接写回表单，
+ * 落库时由后端 upsert 字典行。
+ */
+
 import type { Venue } from '@shared/types'
-// 期刊/出处选择器：输入过滤已有出处 + 下拉点选 + 无匹配时「新建」行。
-// 选项来自库内聚合字典，按引用论文数降序（同频按名称）；新名字直接写回表单，
-// 落库时由后端 upsert 字典行。
 import type React from 'react'
+import { Input, inputVariants } from '@renderer/components/ui/Input'
+import { cn } from '@renderer/lib/cn'
 import { useMemo, useState } from 'react'
-import { Input, inputVariants } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
 
 export default function VenueCombobox({
   id,
@@ -119,7 +122,7 @@ export default function VenueCombobox({
                 ? `${id}-list`
                 : undefined}
               role="listbox"
-              className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[14rem] overflow-y-auto rounded-md border border-panel-border bg-panel p-1 text-base shadow-pb-float"
+              className="absolute inset-x-0 top-full z-50 mt-1 max-h-[14rem] overflow-y-auto rounded-md border border-panel-border bg-panel p-1 text-base shadow-pb-float"
               onMouseDown={e => e.preventDefault()}
             >
               {filtered.map((v, i) => (
@@ -139,7 +142,7 @@ export default function VenueCombobox({
                   <span className="min-w-0 truncate">{v.name}</span>
                   {v.count
                     ? (
-                        <span className="flex-none text-xs tabular-nums text-faint">
+                        <span className="flex-none text-xs text-faint tabular-nums">
                           {v.count}
                         </span>
                       )

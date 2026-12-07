@@ -1,16 +1,19 @@
+/**
+ * @description 词句收藏页：个人收藏的单词/短语（原文 + 释义），支持搜索、编辑释义、删除、手动新建。
+ */
+
 import type { WordbookEntry } from '@shared/types'
+import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import { SearchField } from '@renderer/components/ui/SearchField'
+import { addWordbookEntry } from '@renderer/features/wordbook/lib/addEntry'
+import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
+import { cn } from '@renderer/lib/cn'
+import { useDismiss } from '@renderer/lib/useDismiss'
 import { Plus, Trash2 } from 'lucide-react'
-// 词句收藏页：个人收藏的单词/短语（原文 + 释义），支持搜索、编辑释义、删除、手动新建。
 import { useCallback, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { SearchField } from '@/components/ui/SearchField'
-import { addWordbookEntry } from '@/features/wordbook/lib/addEntry'
-import { useIpcEvents } from '@/hooks/useIpcEvents'
-import { cn } from '@/lib/cn'
-import { useDismiss } from '@/lib/useDismiss'
 
 /**
  * 词句收藏视图。
@@ -106,11 +109,11 @@ export default function Wordbook() {
     <div className="flex h-full flex-col overflow-hidden">
       {/* 工具条：搜索 + 新建浮层入口 */}
       <div
-        className="relative z-40 flex min-h-11 flex-none items-center gap-2 border-b border-hairline pl-3.5 py-2 pr-titlebar-reserve"
+        className="relative z-40 flex min-h-11 flex-none items-center gap-2 border-b border-hairline py-2 pr-titlebar-reserve pl-3.5"
         data-drag-region
       >
         <SearchField
-          className="min-w-0 max-w-48 flex-1 [-webkit-app-region:no-drag]"
+          className="max-w-48 min-w-0 flex-1 [-webkit-app-region:no-drag]"
           value={q}
           onChange={e => setQ(e.target.value)}
           placeholder="搜索词或释义…"
@@ -134,7 +137,7 @@ export default function Wordbook() {
             <Plus />
           </Button>
           {creating && (
-            <div className="absolute left-0 top-8.5 z-30 flex w-74 flex-col gap-2 rounded-lg border border-chipborder bg-panel p-3 shadow-pb-float">
+            <div className="absolute top-8.5 left-0 z-30 flex w-74 flex-col gap-2 rounded-lg border border-chipborder bg-panel p-3 shadow-pb-float">
               <label className="flex flex-col gap-1">
                 <span className="text-xs text-faint">单词或短语</span>
                 <Input
@@ -206,7 +209,7 @@ export default function Wordbook() {
                     className="group my-0.75 grid grid-cols-[minmax(0,1fr)_1.5rem] items-start gap-2 rounded-md border border-hairline bg-panel-soft px-2.5 py-1.75 transition-colors hover:border-chipborder hover:bg-hover"
                   >
                     <div className="min-w-0">
-                      <div className="select-text wrap-break-word text-base font-semibold text-text">
+                      <div className="text-base font-semibold wrap-break-word text-text select-text">
                         {it.text}
                       </div>
                       {editId === it.id
@@ -253,7 +256,7 @@ export default function Wordbook() {
                                 setEditId(it.id)
                                 setEditMeaning(it.meaning)
                               }}
-                              className="mt-0.5 block w-full cursor-text whitespace-normal wrap-break-word p-0 text-left text-sm leading-[1.55]"
+                              className="mt-0.5 block w-full cursor-text p-0 text-left text-sm leading-[1.55] wrap-break-word whitespace-normal"
                             >
                               {it.meaning
                                 ? (

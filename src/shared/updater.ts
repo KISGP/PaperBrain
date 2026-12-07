@@ -1,6 +1,7 @@
 /**
  * @description 更新流程状态机阶段：idle 为未发现新版本或后台下载失败后的回落态。
  */
+
 export type UpdaterPhase
   = | 'idle'
     | 'checking'

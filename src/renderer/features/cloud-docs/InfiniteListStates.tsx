@@ -1,7 +1,7 @@
 import type { UseInfiniteQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { Button } from '@renderer/components/ui/Button'
 import { ChevronDown, Loader, RefreshCw } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
 
 export default function InfiniteListStates({
   query,
@@ -33,11 +33,11 @@ export default function InfiniteListStates({
   return (
     <>
       {isPending
-        ? <Row className="px-2 py-2 text-sm text-muted"><span role="status">{loadingText}</span></Row>
+        ? <Row className="p-2 text-sm text-muted"><span role="status">{loadingText}</span></Row>
         : null}
       {isError && !isFetchNextPageError
         ? (
-            <Row className="flex flex-wrap items-center gap-2 px-1 py-1 text-sm">
+            <Row className="flex flex-wrap items-center gap-2 p-1 text-sm">
               {message
                 ? <span role="alert" className="text-danger-text">{message}</span>
                 : null}
@@ -50,11 +50,11 @@ export default function InfiniteListStates({
         : null}
       {children}
       {!isPending && !isError && !hasItems && !hasNextPage
-        ? <Row className="px-2 py-2 text-sm text-muted">{emptyText}</Row>
+        ? <Row className="p-2 text-sm text-muted">{emptyText}</Row>
         : null}
       {hasNextPage || isFetchNextPageError
         ? (
-            <Row className="flex flex-wrap items-center gap-2 px-1 py-1 text-sm">
+            <Row className="flex flex-wrap items-center gap-2 p-1 text-sm">
               {isFetchNextPageError && message
                 ? <span role="alert" className="text-danger-text">{message}</span>
                 : null}

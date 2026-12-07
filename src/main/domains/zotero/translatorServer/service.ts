@@ -1,9 +1,12 @@
+/**
+ * @description translator-server 本地服务：懒启动转换器服务子进程（utilityProcess），把网页链接经 /web 端点解析为 Zotero item。
+ */
+
 import type { UtilityProcess } from 'electron'
 import { join } from 'node:path'
-// translator-server 本地服务：懒启动转换器服务子进程（utilityProcess），把网页链接经 /web 端点解析为 Zotero item。
+import { appFetch } from '@main/infra/proxy'
 import { app, utilityProcess } from 'electron'
 import log from 'electron-log/main'
-import { appFetch } from '../../../infra/proxy'
 
 /**
  * @description 子进程冷启动等待上限（bundle 解压 + 全量转换器加载的余量）。

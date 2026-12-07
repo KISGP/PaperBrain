@@ -1,7 +1,10 @@
+/**
+ * @description PDF 后台下载唯一发起入口：接管任务表生命周期（登记 → 下载 → 清除/标记失败），三态结局统一
+ * 调用方的成功/取消/失败尾巴；进度经全局 pdf-download-* 事件进 downloads store。
+ */
+
+import { pdfTaskId, useDownloads } from '@renderer/store/downloads'
 import { pdfNameForArxiv } from '@shared/arxiv/domain'
-// PDF 后台下载唯一发起入口：接管任务表生命周期（登记 → 下载 → 清除/标记失败），三态结局统一
-// 调用方的成功/取消/失败尾巴；进度经全局 pdf-download-* 事件进 downloads store。
-import { pdfTaskId, useDownloads } from '@/store/downloads'
 
 /**
  * @description PDF 后台下载目标：arXiv 条目由主进程推导直链，其余按 URL 直链下载。

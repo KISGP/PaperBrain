@@ -1,5 +1,5 @@
-import type { DbHandle } from '../../infra/db/client'
-import * as papers from '../papers'
+import type { DbHandle } from '@main/infra/db/client'
+import { paperFileAnnotations } from '@main/domains/papers'
 
 /**
  * @description list_annotations 的清单条目：id/类型/页码/笔记/摘录文本；quads 几何坐标不外发（模型无用，控制输出体积）。
@@ -48,7 +48,7 @@ export function listPaperAnnotations(
   fileName: string,
   onlyEmpty: boolean,
 ): { total: number, annotations: AnnListItem[], attached: boolean } {
-  const { attached, rows } = papers.paperFileAnnotations(handle, paperId, fileName, {
+  const { attached, rows } = paperFileAnnotations(handle, paperId, fileName, {
     fallbackDefaultPdf: true,
   })
   if (!attached)

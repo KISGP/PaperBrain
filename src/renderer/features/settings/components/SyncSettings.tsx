@@ -1,4 +1,17 @@
 import type { R2ConnectionInput, S3ConnectionInput, SyncConflictResolution, SyncHistoryEntry, SyncHistoryItem, SyncMode, SyncProgress, SyncTargetKind, WebDavConnectionInput } from '@shared/sync'
+import { Button } from '@renderer/components/ui/Button'
+import Checkbox from '@renderer/components/ui/Checkbox'
+import EmptyHint from '@renderer/components/ui/EmptyHint'
+import { Input } from '@renderer/components/ui/Input'
+import { NumberInput } from '@renderer/components/ui/NumberInput'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import Select from '@renderer/components/ui/Select'
+import Switch from '@renderer/components/ui/Switch'
+import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
+import { cn } from '@renderer/lib/cn'
+import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
+import { saveSetting } from '@renderer/lib/settings'
 import {
 
   SYNC_INTERVAL_MINUTES,
@@ -22,19 +35,6 @@ import {
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import Checkbox from '@/components/ui/Checkbox'
-import EmptyHint from '@/components/ui/EmptyHint'
-import { Input } from '@/components/ui/Input'
-import { NumberInput } from '@/components/ui/NumberInput'
-import SectionCard from '@/components/ui/SectionCard'
-import Select from '@/components/ui/Select'
-import Switch from '@/components/ui/Switch'
-import { cn } from '@/lib/cn'
-import { listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
-import { saveSetting } from '@/lib/settings'
-import { GroupCaption, SettingRow } from '../ui'
 
 const EMPTY_DRAFT: WebDavConnectionInput = {
   baseUrl: '',
@@ -579,7 +579,7 @@ export default function SyncSettings() {
               </div>
               {isExpanded
                 ? (
-                    <div className="mt-2 space-y-4 rounded-md bg-panel-soft px-3 pb-2 pt-2.5 text-sm leading-[1.7] text-muted">
+                    <div className="mt-2 space-y-4 rounded-md bg-panel-soft px-3 pt-2.5 pb-2 text-sm leading-[1.7] text-muted">
                       {option.value === 'webdav'
                         ? (
                             <>
@@ -835,9 +835,8 @@ export default function SyncSettings() {
           label="自动同步间隔"
           description="到期后比较本机与远端；无变化时不会传输数据。应用关闭期间错过的计划会在下次启动时补跑。"
           control={(
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex w-full items-center justify-end gap-2">
               <NumberInput
-                className="w-20"
                 aria-label="自动同步间隔（分钟）"
                 min={SYNC_INTERVAL_MINUTES.min}
                 max={SYNC_INTERVAL_MINUTES.max}
@@ -869,7 +868,7 @@ export default function SyncSettings() {
                     void saveInterval(intervalMinutes)
                 }}
               />
-              <span className="text-sm text-muted">分钟</span>
+              <span className="shrink-0 text-sm text-muted">分钟</span>
             </div>
           )}
         />
@@ -1012,7 +1011,7 @@ export default function SyncSettings() {
                           <span className="text-xs text-muted">
                             {syncModeLabel(entry.mode)}
                           </span>
-                          <span className="whitespace-nowrap text-xs text-muted">
+                          <span className="text-xs whitespace-nowrap text-muted">
                             {entry.uploadedRecords
                               + entry.downloadedRecords
                               + entry.deletedRecords}
@@ -1025,7 +1024,7 @@ export default function SyncSettings() {
                             {' '}
                             个文件
                           </span>
-                          <span className="whitespace-nowrap text-xs text-muted">
+                          <span className="text-xs whitespace-nowrap text-muted">
                             ↑
                             {' '}
                             {formatBytes(entry.bytesUp)}
@@ -1036,10 +1035,10 @@ export default function SyncSettings() {
                           </span>
                           <ChevronDown
                             aria-hidden="true"
-                            className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180"
+                            className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180"
                           />
                         </summary>
-                        <div className="mt-2 space-y-2 rounded-md bg-panel-soft px-3 pb-2 pt-2.5 text-sm leading-[1.7] text-muted">
+                        <div className="mt-2 space-y-2 rounded-md bg-panel-soft px-3 pt-2.5 pb-2 text-sm leading-[1.7] text-muted">
                           <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted">
                             <span>
                               记录：上传
@@ -1145,16 +1144,16 @@ export default function SyncSettings() {
                             ? '整条记录'
                             : conflict.field}`}
                     </div>
-                    <div className="grid grid-cols-2 gap-2 rounded-md bg-panel-soft px-3 pb-2 pt-2.5 text-sm leading-[1.7] text-muted">
+                    <div className="grid grid-cols-2 gap-2 rounded-md bg-panel-soft px-3 pt-2.5 pb-2 text-sm leading-[1.7] text-muted">
                       <div className="min-w-0 border-r border-hairline pr-3">
                         <div className="mb-1 text-muted">本机</div>
-                        <pre className="max-h-28 select-text overflow-auto whitespace-pre-wrap break-all text-text">
+                        <pre className="max-h-28 overflow-auto break-all whitespace-pre-wrap text-text select-text">
                           {formatConflictValue(conflict.local)}
                         </pre>
                       </div>
                       <div className="min-w-0 pl-1">
                         <div className="mb-1 text-muted">远端</div>
-                        <pre className="max-h-28 select-text overflow-auto whitespace-pre-wrap break-all text-text">
+                        <pre className="max-h-28 overflow-auto break-all whitespace-pre-wrap text-text select-text">
                           {formatConflictValue(conflict.remote)}
                         </pre>
                       </div>
@@ -1227,7 +1226,7 @@ function SecretField({
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="absolute right-1 top-1/2 -translate-y-1/2"
+          className="absolute top-1/2 right-1 -translate-y-1/2"
           aria-label={show ? '隐藏凭据' : '显示凭据'}
           aria-pressed={show}
           onClick={onToggle}

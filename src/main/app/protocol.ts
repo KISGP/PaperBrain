@@ -1,10 +1,13 @@
-import type { Deps } from './backend'
+/**
+ * @description pbimg:// 协议：渲染层 <img src="pbimg://..."> 直读图表文件，避免整图经 IPC 拷贝。
+ */
+
+import type { Deps } from '@main/app/backend'
 import { pathToFileURL } from 'node:url'
-// pbimg:// 协议：渲染层 <img src="pbimg://..."> 直读图表文件，避免整图经 IPC 拷贝。
+import { resolveFigureFilePath } from '@main/domains/extract'
+import { isConflictResolutionBlocked } from '@main/domains/sync'
 import { net, protocol } from 'electron'
 import log from 'electron-log/main'
-import { resolveFigureFilePath } from '../domains/extract/figures'
-import { isConflictResolutionBlocked } from '../domains/sync/service'
 
 const rootLog = log.scope('pbimg')
 

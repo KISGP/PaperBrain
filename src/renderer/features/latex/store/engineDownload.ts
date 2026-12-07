@@ -1,5 +1,5 @@
+import { logger } from '@renderer/lib/logger'
 import { create } from 'zustand'
-import { logger } from '@/lib/logger'
 
 /**
  * @description Tectonic 引擎下载任务的当前进度。

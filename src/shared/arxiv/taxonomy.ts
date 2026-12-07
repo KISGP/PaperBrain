@@ -1,9 +1,9 @@
-// arXiv 官方分类 taxonomy 全量清单（arxiv.org/category_taxonomy，155 项）。
-// 双向别名代码并存（cs.NA/math.NA 等价，检得同一批论文），与官方页面一一对应。
-
 /**
- * @description arXiv 分类条目（官方 taxonomy 单项）。
+ * @description arXiv 官方分类 taxonomy 全量清单（arxiv.org/category_taxonomy，155 项）。
+ * 双向别名代码并存（cs.NA/math.NA 等价，检得同一批论文），与官方页面一一对应。
+ * arXiv 分类条目（官方 taxonomy 单项）。
  */
+
 export interface ArxivCategory {
   /** 分类代码（cat: 查询用） */
   code: string

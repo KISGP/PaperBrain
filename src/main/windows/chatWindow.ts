@@ -1,14 +1,16 @@
+/**
+ * @description agent 独立聊天窗：停靠面板的弹出承载（frameless 自绘窗控，关闭语义 = 收回停靠面板）。
+ * 会话在主进程按 agentId::docKey 绑定、agent-update 全窗口广播，窗口切换不影响会话；
+ * 消息流快照在弹出/收回时于两个渲染层间迁移，活跃承载方出快照。
+ */
+
 import { join } from 'node:path'
+import { activeTab, loadEntry, tabs as tabRegistry } from '@main/tabs'
+import { resolveIcon } from '@main/windows/appIcon'
+import { themeBackgroundColor } from '@main/windows/theme'
+import { bindMaximizedBroadcast } from '@main/windows/windowState'
 import { paperDocKey } from '@shared/docKey'
-// agent 独立聊天窗：停靠面板的弹出承载（frameless 自绘窗控，关闭语义 = 收回停靠面板）。
-// 会话在主进程按 agentId::docKey 绑定、agent-update 全窗口广播，窗口切换不影响会话；
-// 消息流快照在弹出/收回时于两个渲染层间迁移，活跃承载方出快照。
 import { BrowserWindow } from 'electron'
-import { activeTab, tabs as tabRegistry } from '../tabs/registry'
-import { loadEntry } from '../tabs/shell'
-import { resolveIcon } from './appIcon'
-import { themeBackgroundColor } from './theme'
-import { bindMaximizedBroadcast } from './windowState'
 
 /**
  * @description docKey → 聊天窗（同一文档同时至多一个独立聊天窗）。

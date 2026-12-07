@@ -1,6 +1,9 @@
-// 面板内空态/提示块：设置页、任务列表、批注清单等卡片式提示的单点实现
-// （原 panels.tsx 模块私有 EmptyHint 升级导出；25+ 处手写同构块的收敛落点）。
-import { cn } from '@/lib/cn'
+/**
+ * @description 面板内空态/提示块：设置页、任务列表、批注清单等卡片式提示的单点实现
+ * （原 panels.tsx 模块私有 EmptyHint 升级导出；25+ 处手写同构块的收敛落点）。
+ */
+
+import { cn } from '@renderer/lib/cn'
 
 /**
  * @description 卡片式空态/提示块。

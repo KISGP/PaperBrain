@@ -1,11 +1,10 @@
+import type { ParsedFeedItem } from '@main/domains/rss/feedParser'
+import type { DbHandle } from '@main/infra/db/client'
 import type { Feed, FeedItem } from '@shared/types'
 import type { SQL } from 'drizzle-orm'
-import type { DbHandle } from '../../infra/db/client'
-import type { ParsedFeedItem } from './feedParser'
-// RSS 订阅存储：feeds / feed_items 两表的读写（drizzle 类型化查询）。
+import { newId, nowTs } from '@main/infra/db/client'
+import { feedItems, feeds, papers } from '@main/infra/db/drizzle'
 import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
-import { newId, nowTs } from '../../infra/db/client'
-import { feedItems, feeds, papers } from '../../infra/db/drizzle'
 
 type FeedRow = typeof feeds.$inferSelect
 type FeedItemRow = typeof feedItems.$inferSelect

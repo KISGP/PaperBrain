@@ -1,18 +1,21 @@
-import type { Core } from '../../infra/core'
-import type { DbHandle, Json } from '../../infra/db/client'
+/**
+ * @description 论文条目 CRUD 与外部元数据入库。
+ * 不变量：DB 事务是唯一提交点，磁盘动作围绕提交点先暂存、后生效——任何失败只落在
+ * 孤儿文件方向（文件多于行），残留由附件启动修复收敛；禁止产生「行在文件无」的死行。
+ */
+
+import type { Core } from '@main/infra/core'
+import type { DbHandle, Json } from '@main/infra/db/client'
+import { defaultPdfAttachment, getAttachmentByItem } from '@main/domains/attachments'
+import { findDuplicate } from '@main/domains/papers/duplicate'
+import { autoProgressOf } from '@main/domains/papers/progress'
+import { listAnnotations } from '@main/domains/papers/repos/annotations'
+import { getPaper, getPaperBibtex, insertPaper, deletePaper as papersRepoDeletePaper, updatePaper as papersRepoUpdatePaper, setPaperBibtex } from '@main/domains/papers/repos/papers'
+import { newId } from '@main/infra/db/client'
+import { resolveFolder } from '@main/infra/paths'
 import { absUrl, arxivIdFromUrl, normalizeArxivId, normalizeDoi } from '@shared/arxiv/domain'
 import log from 'electron-log/main'
-// 论文条目 CRUD 与外部元数据入库。
-// 不变量：DB 事务是唯一提交点，磁盘动作围绕提交点先暂存、后生效——任何失败只落在
-// 孤儿文件方向（文件多于行），残留由附件启动修复收敛；禁止产生「行在文件无」的死行。
 import { existsSync, rmSync } from 'fs-extra'
-import { newId } from '../../infra/db/client'
-import { resolveFolder } from '../../infra/paths'
-import { defaultPdfAttachment, getAttachmentByItem } from '../attachments'
-import { findDuplicate } from './duplicate'
-import { autoProgressOf } from './progress'
-import * as annotationsRepo from './repos/annotations'
-import * as papersRepo from './repos/papers'
 
 /**
  * @description BibTeX 获取能力（zotero 转换器实现注入，避免 papers 反向依赖 zotero 类型）。
@@ -51,7 +54,7 @@ export function paperFileAnnotations(
     return { attached: false, rows: [] }
   return {
     attached: true,
-    rows: annotationsRepo.listAnnotations(handle, String(att.id)),
+    rows: listAnnotations(handle, String(att.id)),
   }
 }
 
@@ -72,7 +75,7 @@ export function updatePaper(core: Core, id: string, patch: Json): Json {
       }
     }
   }
-  const updated = papersRepo.updatePaper(core.handle, id, patch)
+  const updated = papersRepoUpdatePaper(core.handle, id, patch)
   if (!updated)
     throw new Error(`paper not found: ${id}`)
   return updated
@@ -85,7 +88,7 @@ export function updatePaper(core: Core, id: string, patch: Json): Json {
  */
 export function deletePaper(core: Core, id: string): boolean {
   const folder = resolveFolder(core, id)
-  const ok = papersRepo.deletePaper(core.handle, id)
+  const ok = papersRepoDeletePaper(core.handle, id)
   if (ok && existsSync(folder)) {
     try {
       rmSync(folder, { recursive: true, force: true })
@@ -153,7 +156,7 @@ export function addPaper(core: Core, payload: Json, allowDuplicate = false): Jso
         .slice(0, 50)
     : []
 
-  const saved = papersRepo.insertPaper(core.handle, {
+  const saved = insertPaper(core.handle, {
     id: newId(),
     title,
     authors,
@@ -194,10 +197,10 @@ export async function fetchBibtex(
   id: string,
   translator: BibtexTranslator,
 ): Promise<{ bibtex: string | null, reason?: 'no-id' | 'error', error?: string }> {
-  const cached = papersRepo.getPaperBibtex(core.handle, id)
+  const cached = getPaperBibtex(core.handle, id)
   if (cached)
     return { bibtex: cached }
-  const paper = papersRepo.getPaper(core.handle, id)
+  const paper = getPaper(core.handle, id)
   if (!paper)
     throw new Error('论文不存在')
   const doi = typeof paper.doi === 'string' && paper.doi
@@ -213,7 +216,7 @@ export async function fetchBibtex(
       { doi, arxivId },
       AbortSignal.timeout(BIBTEX_TIMEOUT_MS),
     )
-    papersRepo.setPaperBibtex(core.handle, id, bibtex)
+    setPaperBibtex(core.handle, id, bibtex)
     return { bibtex }
   }
   catch (e) {

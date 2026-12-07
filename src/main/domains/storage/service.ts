@@ -1,6 +1,13 @@
+/**
+ * @description 存储位置迁移：目标校验、冻结写入、复制、核对、配置落盘。
+ * 时序 = 先复制后重启：取消全部在途后台写链（翻译/下载/复制链/修复泵）→ IPC 写命令被拒 →
+ * SQLite 已 checkpoint → 复制期间源目录静止（total_changes 核对守卫）；配置只在复制与核对
+ * 成功后改写，失败或取消一律留在原位置。
+ */
+
+import type { Deps } from '@main/app/backend'
+import type { DbHandle } from '@main/infra/db/client'
 import type { StorageMigrationProgress } from '@shared/events'
-import type { Deps } from '../../app/backend'
-import type { DbHandle } from '../../infra/db/client'
 import {
   dirname,
   isAbsolute,
@@ -10,12 +17,16 @@ import {
   resolve,
   sep,
 } from 'node:path'
+import { cancelAllDownloads } from '@main/domains/download'
+import { setStorageFrozen } from '@main/infra/freeze'
+import {
+  readStorageConfig,
+  writeStorageConfig,
+} from '@main/infra/storageConfig'
+import { closeAllTabs } from '@main/tabs'
+import { closeAll } from '@main/windows/chatWindow'
 import { app } from 'electron'
 import log from 'electron-log/main'
-// 存储位置迁移：目标校验、冻结写入、复制、核对、配置落盘。
-// 时序 = 先复制后重启：取消全部在途后台写链（翻译/下载/复制链/修复泵）→ IPC 写命令被拒 →
-// SQLite 已 checkpoint → 复制期间源目录静止（total_changes 核对守卫）；配置只在复制与核对
-// 成功后改写，失败或取消一律留在原位置。
 import {
   copyFile,
   existsSync,
@@ -27,14 +38,6 @@ import {
   statSync,
   writeFileSync,
 } from 'fs-extra'
-import { setStorageFrozen } from '../../infra/freeze'
-import {
-  readStorageConfig,
-  writeStorageConfig,
-} from '../../infra/storageConfig'
-import { closeAllTabs } from '../../tabs'
-import * as chatWindow from '../../windows/chatWindow'
-import { cancelAllDownloads } from '../download'
 
 const migLog = log.scope('storage')
 
@@ -267,7 +270,7 @@ function checkpoint(handle: DbHandle): void {
 }
 
 /**
- * @description @description 等待若干毫秒（让关闭标签触发的自动保存 IPC 落盘）。
+ * @description 等待若干毫秒（让关闭标签触发的自动保存 IPC 落盘）。
  */
 function delay(ms: number): Promise<void> {
   return new Promise(r => setTimeout(r, ms))
@@ -313,7 +316,7 @@ export async function migrateStorage(
     if (!closedDocs)
       throw new Error('已取消存储位置迁移')
     for (const docKey of closedDocs) deps.agent.handleDocClosed(docKey)
-    chatWindow.closeAll()
+    closeAll()
     deps.agent.endProcesses()
     deps.extractor.suspend()
     // 检索 worker 持有本机库读写连接：复制前停止（此后按需懒重启）

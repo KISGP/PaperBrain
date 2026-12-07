@@ -1,12 +1,15 @@
+/**
+ * @description 批注数据域：anns 按 docKey 缓存 + IPC CRUD + 合并（阅读序重排）+ 批量删除。
+ */
+
 import type { Annotation, AnnotationKind, AnnotationSegment } from '@shared/types'
+import { sortSegmentsByReadingOrder } from '@renderer/features/annotations/lib/readingOrder'
+import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
 import { paperDocKey } from '@shared/docKey'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
-// 批注数据域：anns 按 docKey 缓存 + IPC CRUD + 合并（阅读序重排）+ 批量删除。
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
-import { sortSegmentsByReadingOrder } from '../lib/readingOrder'
 
 /**
  * @description 缓存阅读器批注并同步标注的本地操作与文库拉取结果。

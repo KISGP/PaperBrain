@@ -1,22 +1,22 @@
 import type { TencentDocsEntry } from '@shared/cloudDocs/tencentDocs'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
+import { Textarea } from '@renderer/components/ui/Textarea'
+import { CloudDocActionsMenu, CloudDocsToolbar } from '@renderer/components/widget/CloudDocsActions'
+import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import InfiniteListStates from '@renderer/features/cloud-docs/InfiniteListStates'
+import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
+import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@renderer/styles/cloudDocs'
+import { menuItemCls } from '@renderer/styles/menu'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, FilePlus2, FileText, Folder, Home, Plus, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import ModalShell from '@/components/ui/ModalShell'
-import ScrollPane from '@/components/ui/ScrollPane'
-import { Textarea } from '@/components/ui/Textarea'
-import { CloudDocActionsMenu, CloudDocsToolbar } from '@/components/widget/CloudDocsActions'
-import { DialogFooter } from '@/components/widget/DialogFooter'
-import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@/styles/cloudDocs'
-import { menuItemCls } from '@/styles/menu'
-import { OVERLAY_Z } from '@/styles/overlayZ'
-import InfiniteListStates from '../InfiniteListStates'
-import { cloudDocsQueryKeys } from '../queryKeys'
 
 function DocumentActions({ file, editorFallback, openingBrowser, onOpenInBrowser, onClose }: {
   file: TencentDocsEntry
@@ -51,7 +51,7 @@ function DocumentActions({ file, editorFallback, openingBrowser, onOpenInBrowser
             append.mutate()
         }}
       >
-        <h2 className="wrap-break-word text-md font-semibold text-text">{file.title || '无标题文档'}</h2>
+        <h2 className="text-md font-semibold wrap-break-word text-text">{file.title || '无标题文档'}</h2>
         {editorFallback
           ? url
             ? (
@@ -282,18 +282,20 @@ function DocumentList() {
           </InfiniteListStates>
         </div>
       </ScrollPane>
-      {selected
-        ? (
-            <DocumentActions
-              key={selected.file.id}
-              file={selected.file}
-              editorFallback={selected.editorFallback}
-              openingBrowser={openInBrowser.isPending}
-              onOpenInBrowser={openInBrowser.mutate}
-              onClose={() => setSelected(undefined)}
-            />
-          )
-        : null}
+      <ModalPresence>
+        {selected
+          ? (
+              <DocumentActions
+                key={selected.file.id}
+                file={selected.file}
+                editorFallback={selected.editorFallback}
+                openingBrowser={openInBrowser.isPending}
+                onOpenInBrowser={openInBrowser.mutate}
+                onClose={() => setSelected(undefined)}
+              />
+            )
+          : null}
+      </ModalPresence>
     </div>
   )
 }
@@ -306,8 +308,8 @@ export default function TencentDocsPage({ openSettings }: { openSettings: () => 
   })
   return (
     <section className="flex h-full flex-col bg-panel" aria-label="腾讯文档">
-      <header className="relative z-[40] flex h-11 shrink-0 items-center gap-6 border-b border-hairline pl-5 pr-titlebar-reserve" data-drag-region>
-        <h1 className="shrink-0 whitespace-nowrap font-semibold text-text">腾讯文档</h1>
+      <header className="relative z-40 flex h-11 shrink-0 items-center gap-6 border-b border-hairline pr-titlebar-reserve pl-5" data-drag-region>
+        <h1 className="shrink-0 font-semibold whitespace-nowrap text-text">腾讯文档</h1>
         <TitlebarControlsSlot />
       </header>
       {status.isPending

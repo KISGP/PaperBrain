@@ -1,7 +1,7 @@
-import type { Core } from './core'
+import type { Core } from '@main/infra/core'
+import { isRecord } from '@main/infra/records'
 import { safeStorage } from 'electron'
 import log from 'electron-log/main'
-import { isRecord } from './records'
 
 /**
  * @description 从设备库读取设置字符串。

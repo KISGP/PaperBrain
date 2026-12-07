@@ -1,5 +1,8 @@
-// 分隔线：菜单/工具条/面板内的 hairline 分组界（横 10 竖 17 处手写串的单点收敛）。
-import { cn } from '@/lib/cn'
+/**
+ * @description 分隔线：菜单/工具条/面板内的 hairline 分组界（横 10 竖 17 处手写串的单点收敛）。
+ */
+
+import { cn } from '@renderer/lib/cn'
 
 /**
  * @description hairline 分隔线。

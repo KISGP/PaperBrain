@@ -1,3 +1,25 @@
+/**
+ * @description Typora 式 Markdown 所见即所得输入（TipTap v3 + @tiptap/markdown）。
+ * 输入规则（打字即时转换，语法符就地消失）：`# `→标题、`**xx**`→粗体、`*xx*`/`_xx_`→斜体、
+ * `- `/`1. `→列表、`> `→引用、`` ` ``→行内代码、```→代码块。
+ * 内容以 markdown 字符串出入（setContent 配 contentType=markdown 进、editor.getMarkdown() 出），
+ * 存库契约不变；链接点击拦截转 openExternal，防 webview 原地导航。
+ * 渲染排版复用 .md-preview 类。
+ * 所有模式支持行内与块级公式；doc=true（整页笔记编辑）追加文字颜色/背景色/高亮/上下标/表格/折叠块；
+ * 统一工具栏（格式钮+图钉+目录+查找）两种宿主：未常驻=选中文字浮现浮条，常驻=吸顶随滚动固定条
+ * （偏好 localStorage pb:mdToolbarPinned，图钉钮与设置页开关双写，改动对新打开的编辑器生效）；
+ * 表格右键浮层做行列增删，公式节点点击后在原位编辑 LaTeX 源码，折叠块带开合按钮（persist 存 open 态），
+ * 查找面板自编辑区右上浮条弹出（Mod-f/工具栏钮，零高 sticky 包裹贴顶、钉住时贴工具栏下方；目录开关
+ * Mod-Alt-o/工具栏钮，目录本体是调用方渲染的侧边栏，锚点经 onTocChange 上行）。
+ * 颜色/sub/sup/details 经 HTML 持久化（md 文件存 <span style>/<sub>/<sup>/<details>，官方序列化器
+ * 对无 renderMarkdown 规则的节点丢输出，由 Doc 变体补规则）；公式与表格/高亮落盘为原生 md 语法
+ * （$…$/$$…$$/GFM 表格/==…==）；裸 URL 不自动识别为链接（marked 无 linkify），编辑中的 URL 仍由
+ * Link autolink 转换；mermaid 围栏渲染为交互图（默认按容器宽度适应，滚轮缩放/拖拽平移/最大化
+ * 查看看全图概览），源码经图右上悬浮钮或空块点击进入，编辑态经输入光标移出本块、editor blur
+ * 或 Esc 退出。
+ */
+
+import type { MdShortcutDiff } from '@renderer/lib/mdShortcuts'
 import type {
   AnyExtension,
   JSONContent,
@@ -7,8 +29,27 @@ import type { Level } from '@tiptap/extension-heading'
 import type { TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
 import type { Editor, ReactNodeViewProps } from '@tiptap/react'
 import type { ElementType, Ref } from 'react'
-import type { MdShortcutDiff } from '@/lib/mdShortcuts'
 import { mathPlugin } from '@benrbray/prosemirror-math'
+import { Button } from '@renderer/components/ui/Button'
+import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import { cn } from '@renderer/lib/cn'
+import { pushEscHandler } from '@renderer/lib/escStack'
+import { isImeComposing } from '@renderer/lib/imeGuard'
+import { logger } from '@renderer/lib/logger'
+import {
+  buildMdShortcutExtensions,
+  EMPTY_MD_SHORTCUT_DIFF,
+
+  normalizeMdShortcutDiff,
+} from '@renderer/lib/mdShortcuts'
+import {
+  readMdToolbarPinned,
+  writeMdToolbarPinned,
+} from '@renderer/lib/mdToolbarPref'
+import { renderMermaidSvg } from '@renderer/lib/mermaid'
+import { useResolvedTheme } from '@renderer/lib/theme'
+import { MENU_SEPARATOR_CLS } from '@renderer/styles/menu'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { Extension, InputRule, mergeAttributes, Node } from '@tiptap/core'
 import { CodeBlock } from '@tiptap/extension-code-block'
 import {
@@ -90,24 +131,6 @@ import {
   Workflow,
   X,
 } from 'lucide-react'
-// Typora 式 Markdown 所见即所得输入（TipTap v3 + @tiptap/markdown）。
-// 输入规则（打字即时转换，语法符就地消失）：`# `→标题、`**xx**`→粗体、`*xx*`/`_xx_`→斜体、
-// `- `/`1. `→列表、`> `→引用、`` ` ``→行内代码、```→代码块。
-// 内容以 markdown 字符串出入（setContent 配 contentType=markdown 进、editor.getMarkdown() 出），
-// 存库契约不变；链接点击拦截转 openExternal，防 webview 原地导航。
-// 渲染排版复用 .md-preview 类。
-// 所有模式支持行内与块级公式；doc=true（整页笔记编辑）追加文字颜色/背景色/高亮/上下标/表格/折叠块；
-// 统一工具栏（格式钮+图钉+目录+查找）两种宿主：未常驻=选中文字浮现浮条，常驻=吸顶随滚动固定条
-// （偏好 localStorage pb:mdToolbarPinned，图钉钮与设置页开关双写，改动对新打开的编辑器生效）；
-// 表格右键浮层做行列增删，公式节点点击后在原位编辑 LaTeX 源码，折叠块带开合按钮（persist 存 open 态），
-// 查找面板自编辑区右上浮条弹出（Mod-f/工具栏钮，零高 sticky 包裹贴顶、钉住时贴工具栏下方；目录开关
-// Mod-Alt-o/工具栏钮，目录本体是调用方渲染的侧边栏，锚点经 onTocChange 上行）。
-// 颜色/sub/sup/details 经 HTML 持久化（md 文件存 <span style>/<sub>/<sup>/<details>，官方序列化器
-// 对无 renderMarkdown 规则的节点丢输出，由 Doc 变体补规则）；公式与表格/高亮落盘为原生 md 语法
-// （$…$/$$…$$/GFM 表格/==…==）；裸 URL 不自动识别为链接（marked 无 linkify），编辑中的 URL 仍由
-// Link autolink 转换；mermaid 围栏渲染为交互图（默认按容器宽度适应，滚轮缩放/拖拽平移/最大化
-// 查看看全图概览），源码经图右上悬浮钮或空块点击进入，编辑态经输入光标移出本块、editor blur
-// 或 Esc 退出。
 import {
   useCallback,
   useEffect,
@@ -118,26 +141,6 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { Button } from '@/components/ui/Button'
-import ModalShell from '@/components/ui/ModalShell'
-import { cn } from '@/lib/cn'
-import { pushEscHandler } from '@/lib/escStack'
-import { isImeComposing } from '@/lib/imeGuard'
-import { logger } from '@/lib/logger'
-import {
-  buildMdShortcutExtensions,
-  EMPTY_MD_SHORTCUT_DIFF,
-
-  normalizeMdShortcutDiff,
-} from '@/lib/mdShortcuts'
-import {
-  readMdToolbarPinned,
-  writeMdToolbarPinned,
-} from '@/lib/mdToolbarPref'
-import { renderMermaidSvg } from '@/lib/mermaid'
-import { useResolvedTheme } from '@/lib/theme'
-import { MENU_SEPARATOR_CLS } from '@/styles/menu'
-import { OVERLAY_Z } from '@/styles/overlayZ'
 import '@benrbray/prosemirror-math/dist/prosemirror-math.css'
 import 'katex/dist/katex.min.css'
 
@@ -304,7 +307,7 @@ function BubbleButton({
         onRun()
       }}
       className={
-        `flex h-6 w-6 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 transition-colors ${
+        `flex size-6 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 transition-colors ${
           active ? 'bg-hover text-accent' : 'text-muted hover:bg-hover'}`
       }
     >
@@ -337,7 +340,7 @@ function ColorSwatch({
         onPick()
       }}
       className={
-        `h-5 w-5 cursor-pointer rounded-full border border-hairline p-0 transition-shadow ${
+        `size-5 cursor-pointer rounded-full border border-hairline p-0 transition-shadow ${
           active ? 'ring-1 ring-accent ring-offset-1' : ''}`
       }
       style={{ backgroundColor: color }}
@@ -624,7 +627,7 @@ function MermaidStage({ svg, fitMode, className, ref }: MermaidStageProps) {
     <div
       ref={boxRef}
       className={cn(
-        'relative select-none overflow-hidden',
+        'relative overflow-hidden select-none',
         dragging ? 'cursor-grabbing' : 'cursor-grab',
         className,
       )}
@@ -659,7 +662,7 @@ function MermaidStage({ svg, fitMode, className, ref }: MermaidStageProps) {
       }}
     >
       <div
-        className="absolute left-0 top-0 origin-top-left [&_svg]:block"
+        className="absolute top-0 left-0 origin-top-left [&_svg]:block"
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
         // mermaid 输出经内置 DOMPurify 清洗（securityLevel strict），仅来自本文档源码。
         // eslint-disable-next-line react/dom-no-dangerously-set-innerhtml
@@ -771,7 +774,7 @@ function MermaidCodeBlockView({
   return (
     <NodeViewWrapper as="div">
       {error && (
-        <div className="my-[3px] rounded border border-danger/40 bg-danger/10 px-2 py-1 font-mono text-xs whitespace-pre-wrap text-danger">
+        <div className="my-0.75 rounded border border-danger/40 bg-danger/10 px-2 py-1 font-mono text-xs whitespace-pre-wrap text-danger">
           {error}
         </div>
       )}
@@ -779,7 +782,7 @@ function MermaidCodeBlockView({
         source.trim() === ''
           ? (
               <div
-                className="my-[3px] cursor-pointer rounded border border-dashed border-hairline bg-chipbg px-2 py-3 text-center text-xs text-faint"
+                className="my-0.75 cursor-pointer rounded border border-dashed border-hairline bg-chipbg px-2 py-3 text-center text-xs text-faint"
                 title="点击编辑 Mermaid 源码"
                 onClick={() => setEditing(true)}
               >
@@ -787,7 +790,7 @@ function MermaidCodeBlockView({
               </div>
             )
           : (
-              <div className="group/mermaid relative my-[3px]">
+              <div className="group/mermaid relative my-0.75">
                 {svg
                   ? (
                       <MermaidStage
@@ -801,7 +804,7 @@ function MermaidCodeBlockView({
                       <div className="rounded border border-hairline bg-chipbg py-3 text-center text-xs text-faint">渲染中…</div>
                     )}
                 {svg && (
-                  <div className="absolute end-1 top-1 z-10 flex gap-0.5 rounded border border-hairline bg-panel/90 p-0.5 opacity-0 shadow-pb-float transition-opacity group-focus-within/mermaid:opacity-100 group-hover/mermaid:opacity-100">
+                  <div className="absolute inset-e-1 top-1 z-10 flex gap-0.5 rounded border border-hairline bg-panel/90 p-0.5 opacity-0 shadow-pb-float transition-opacity group-focus-within/mermaid:opacity-100 group-hover/mermaid:opacity-100">
                     <MermaidStageButton icon={Pencil} title="编辑源码" onRun={() => setEditing(true)} />
                     <MermaidStageButton icon={RotateCcw} title="重置视图" onRun={() => stageRef.current?.reset()} />
                     <MermaidStageButton icon={MoveHorizontal} title="适应宽度" onRun={() => stageRef.current?.fit()} />
@@ -822,33 +825,35 @@ function MermaidCodeBlockView({
             : undefined}
         />
       </pre>
-      {maximized
-        && svg
-        && createPortal(
-          <ModalShell
-            z={OVERLAY_Z.modal}
-            onDismiss={() => setMaximized(false)}
-            dismissOnBackdrop
-            escClose
-            ariaLabel="Mermaid 图最大化查看"
-            panelClassName="flex h-[85vh] w-[60rem] max-w-[92vw] flex-col overflow-hidden"
-          >
-            <div className="flex items-center gap-1 border-b border-hairline px-2 py-1">
-              <span className="min-w-0 flex-1 truncate text-xs text-faint">Mermaid 图</span>
-              <Button variant="ghost" size="icon-xs" title="重置视图" aria-label="重置视图" onClick={() => modalStageRef.current?.reset()}>
-                <RotateCcw />
-              </Button>
-              <Button variant="ghost" size="icon-xs" title="适应视图" aria-label="适应视图" onClick={() => modalStageRef.current?.fit()}>
-                <Scan />
-              </Button>
-              <Button variant="ghost" size="icon-xs" title="关闭" aria-label="关闭" onClick={() => setMaximized(false)}>
-                <X />
-              </Button>
-            </div>
-            <MermaidStage ref={modalStageRef} svg={svg} fitMode="contain" className="min-h-0 flex-1" />
-          </ModalShell>,
-          document.body,
-        )}
+      <ModalPresence>
+        {maximized
+          && svg
+          && createPortal(
+            <ModalShell
+              z={OVERLAY_Z.modal}
+              onDismiss={() => setMaximized(false)}
+              dismissOnBackdrop
+              escClose
+              ariaLabel="Mermaid 图最大化查看"
+              panelClassName="flex h-[85vh] w-[60rem] max-w-[92vw] flex-col overflow-hidden"
+            >
+              <div className="flex items-center gap-1 border-b border-hairline px-2 py-1">
+                <span className="min-w-0 flex-1 truncate text-xs text-faint">Mermaid 图</span>
+                <Button variant="ghost" size="icon-xs" title="重置视图" aria-label="重置视图" onClick={() => modalStageRef.current?.reset()}>
+                  <RotateCcw />
+                </Button>
+                <Button variant="ghost" size="icon-xs" title="适应视图" aria-label="适应视图" onClick={() => modalStageRef.current?.fit()}>
+                  <Scan />
+                </Button>
+                <Button variant="ghost" size="icon-xs" title="关闭" aria-label="关闭" onClick={() => setMaximized(false)}>
+                  <X />
+                </Button>
+              </div>
+              <MermaidStage ref={modalStageRef} svg={svg} fitMode="contain" className="min-h-0 flex-1" />
+            </ModalShell>,
+            document.body,
+          )}
+      </ModalPresence>
     </NodeViewWrapper>
   )
 }
@@ -1238,7 +1243,7 @@ function FindPanel({
             }
           }}
         />
-        <span className="flex-none tabular-nums text-sm text-faint">
+        <span className="flex-none text-sm text-faint tabular-nums">
           {fr.current === null
             ? 0
             : fr.current + 1}
@@ -2199,7 +2204,7 @@ function MarkdownInputCore({
       {doc && editor && pinned
         ? (
             <div className="sticky top-0 z-20 h-10 border-b border-hairline bg-panel">
-              <div className="mx-auto flex h-full w-full max-w-215 items-center justify-center px-14">
+              <div className="mx-auto flex size-full max-w-215 items-center justify-center px-14">
                 <ToolbarRow
                   editor={editor}
                   variant="dock"

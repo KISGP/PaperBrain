@@ -1,19 +1,22 @@
+/**
+ * @description 聊天输入卡（L3 定稿）：卡内顶行「对话对象」（agent 身份，细分隔线压底）、中行 textarea、
+ * 底行显示 Agent 模式、模型与发送操作。选择器全部 ghost 钮；菜单向上弹。
+ * Enter 提交 / Shift+Enter 换行在组件内处理；busy 时发送钮切换为停止钮。
+ */
+
+import type { ModelChoice } from '@renderer/features/agent/lib/modelOptions'
+import type { AgentAvailability, AgentConfigOption, ChatAttachDraft } from '@renderer/features/agent/store'
 import type { AgentModeState } from '@shared/types'
-import type { ModelChoice } from '../../lib/modelOptions'
-import type { AgentAvailability, AgentConfigOption, ChatAttachDraft } from '../../store'
+import { Button } from '@renderer/components/ui/Button'
+import { Textarea } from '@renderer/components/ui/Textarea'
+import { flattenModelOptions } from '@renderer/features/agent/lib/modelOptions'
+import { agentIconOf } from '@renderer/lib/agentIcons'
+import { cn } from '@renderer/lib/cn'
+import { isImeComposing } from '@renderer/lib/imeGuard'
+import { logger } from '@renderer/lib/logger'
 import { ArrowUp, Bot, Check, ChevronDown, ImageOff, Loader, Paperclip, RefreshCw, ShieldAlert, Square, X } from 'lucide-react'
-// 聊天输入卡（L3 定稿）：卡内顶行「对话对象」（agent 身份，细分隔线压底）、中行 textarea、
-// 底行显示 Agent 模式、模型与发送操作。选择器全部 ghost 钮；菜单向上弹。
-// Enter 提交 / Shift+Enter 换行在组件内处理；busy 时发送钮切换为停止钮。
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Zmage from 'react-zmage'
-import { Button } from '@/components/ui/Button'
-import { Textarea } from '@/components/ui/Textarea'
-import { agentIconOf } from '@/lib/agentIcons'
-import { cn } from '@/lib/cn'
-import { isImeComposing } from '@/lib/imeGuard'
-import { logger } from '@/lib/logger'
-import { flattenModelOptions } from '../../lib/modelOptions'
 
 const MENU_CLS
   = 'absolute bottom-full left-0 z-30 mb-1.5 min-w-[190px] max-h-72 overflow-y-auto rounded-lg border border-panel-border bg-panel py-1 shadow-float'
@@ -167,7 +170,7 @@ export function ChatInputCard({
     <div
       data-chat-input
       className={cn(
-        'rounded-2xl border border-panel-border bg-panel-soft px-3 pt-2 pb-2.5 shadow-float transition-colors',
+        'shadow-float rounded-2xl border border-panel-border bg-panel-soft px-3 pt-2 pb-2.5 transition-colors',
         'focus-within:border-accent',
         className,
       )}
@@ -205,7 +208,7 @@ export function ChatInputCard({
             <span
               key={c.id}
               className={cn(
-                'group flex max-w-[200px] items-center gap-1.5 rounded-lg border py-1 pl-1.5 pr-1',
+                'group flex max-w-50 items-center gap-1.5 rounded-lg border py-1 pr-1 pl-1.5',
                 c.status === 'failed'
                   ? 'border-danger/50 bg-danger/10'
                   : 'border-panel-border bg-chipbg',
@@ -217,7 +220,7 @@ export function ChatInputCard({
                     <img
                       src={`data:${c.image.mimeType};base64,${c.image.data}`}
                       alt={c.label}
-                      className="h-8 w-8 flex-none cursor-zoom-in rounded object-cover"
+                      className="size-8 flex-none cursor-zoom-in rounded object-cover"
                       title="点击预览大图"
                       onClick={(e) => {
                         e.stopPropagation()
@@ -286,7 +289,7 @@ export function ChatInputCard({
           >
             {curIcon
               ? (
-                  <img src={curIcon} alt="" aria-hidden className="size-[18px] flex-none" />
+                  <img src={curIcon} alt="" aria-hidden className="size-4.5 flex-none" />
                 )
               : (
                   <Bot size={15} className="flex-none text-muted" />
@@ -316,7 +319,7 @@ export function ChatInputCard({
                   >
                     <span className="flex min-w-0 items-center gap-2 truncate">
                       {ic
-                        ? <img src={ic} alt="" aria-hidden className="h-4 w-4 flex-none" />
+                        ? <img src={ic} alt="" aria-hidden className="size-4 flex-none" />
                         : <Bot size={15} className="flex-none text-muted" />}
                       <span className="truncate">{a.name}</span>
                     </span>
@@ -333,7 +336,7 @@ export function ChatInputCard({
       <Textarea
         ref={textareaRef}
         size="bare"
-        className="min-h-[46px] max-h-60 field-sizing-content overflow-y-auto px-0.5 py-1 text-base leading-relaxed"
+        className="field-sizing-content max-h-60 min-h-11.5 overflow-y-auto px-0.5 py-1 text-base leading-relaxed"
         rows={1}
         value={value}
         onChange={e => onValueChange(e.target.value)}
@@ -371,7 +374,7 @@ export function ChatInputCard({
                 type="button"
                 onClick={() => imageInputRef.current?.click()}
                 disabled={disabled}
-                className="flex size-[30px] flex-none cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex size-pane-label flex-none cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
                 title="添加图片"
                 aria-label="添加图片"
               >
@@ -382,7 +385,7 @@ export function ChatInputCard({
         <div className="flex items-center justify-end gap-1">
           {connectionStatus?.kind === 'connecting'
             ? (
-                <span className="flex h-[26px] items-center gap-1 text-[12px] text-muted">
+                <span className="flex h-6.5 items-center gap-1 text-[12px] text-muted">
                   <Loader size={12} className="animate-spin" />
                   连接中…
                 </span>
@@ -413,7 +416,7 @@ export function ChatInputCard({
                             ? null
                             : 'mode'))}
                           className={cn(
-                            'flex h-[26px] max-w-[150px] cursor-pointer items-center gap-1 rounded-md px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-text',
+                            'flex h-6.5 max-w-37.5 cursor-pointer items-center gap-1 rounded-md px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-text',
                             !hasModeMenu && 'cursor-default hover:bg-transparent hover:text-muted',
                           )}
                           title={activeModeOption?.name ?? modeLabel}
@@ -476,7 +479,7 @@ export function ChatInputCard({
                             ? null
                             : 'model'))}
                           className={cn(
-                            'flex h-[26px] cursor-pointer items-center gap-1 rounded-md px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-text',
+                            'flex h-6.5 cursor-pointer items-center gap-1 rounded-md px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-text',
                             !hasModelMenu && 'cursor-default hover:bg-transparent hover:text-muted',
                           )}
                           title={modelLabel}
@@ -497,7 +500,7 @@ export function ChatInputCard({
                               const current = modelOption.currentValue
                               return Array.from(groups.entries()).map(([group, items]) => (
                                 <div key={group ?? '_'}>
-                                  {group && <div className="px-2.5 pb-0.5 pt-1.5 text-xs text-faint">{group}</div>}
+                                  {group && <div className="px-2.5 pt-1.5 pb-0.5 text-xs text-faint">{group}</div>}
                                   {items.map(c => (
                                     <Button
                                       variant="ghost"
@@ -534,7 +537,7 @@ export function ChatInputCard({
                   variant="ghost"
                   size="icon"
                   onClick={onCancel}
-                  className="size-[30px] rounded-full bg-hover text-text hover:bg-active"
+                  className="size-pane-label rounded-full bg-hover text-text hover:bg-active"
                   title="停止"
                 >
                   <Square />
@@ -546,7 +549,7 @@ export function ChatInputCard({
                   size="icon"
                   onClick={onSubmit}
                   disabled={disabled || !canSubmit || hasLoadingAttachment}
-                  className="size-[30px] rounded-full"
+                  className="size-pane-label rounded-full"
                   title="发送"
                 >
                   <ArrowUp />

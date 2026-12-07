@@ -1,12 +1,12 @@
+import type { ConflictFileChange, ConflictResolutionPlan, FileCheckpoint, SyncBaseline, SyncRecord, TableShape } from '@main/domains/sync/engine/types'
+import type { Core } from '@main/infra/core'
+import type { DbHandle } from '@main/infra/db/client'
 import type { SyncConflict, SyncConflictValue, SyncHistoryEntry, SyncHistoryItem, SyncProgress } from '@shared/sync'
-import type { Core } from '../../../infra/core'
-import type { DbHandle } from '../../../infra/db/client'
-import type { ConflictFileChange, ConflictResolutionPlan, FileCheckpoint, SyncBaseline, SyncRecord, TableShape } from './types'
+import { errorMessage, stableStringify } from '@main/domains/sync/engine/codec'
+import { isSqliteValue, recordId } from '@main/domains/sync/engine/records'
+import { isRecord } from '@main/infra/records'
 import { SYNC_MODE_OPTIONS, SYNC_TARGET_OPTIONS } from '@shared/sync'
 import log from 'electron-log/main'
-import { isRecord } from '../../../infra/records'
-import { errorMessage, stableStringify } from './codec'
-import { isSqliteValue, recordId } from './records'
 
 const syncLog = log.scope('sync')
 const SYNC_HISTORY_KEY = 'sync-history'

@@ -1,14 +1,17 @@
-import type { ChatCardItem, ChatCardState } from '../store/chat'
-import type { AgentMsg } from '../store/index'
-// 全局聊天页消息流：shadcn AI Elements 改造件渲染（Message/Bubble/Response/ChainOfThought）；
-// search_papers 工具消息经 renderToolBody 渲染为题录卡片（含卡片的过程块以 keepOpen 锁定展开）。
+/**
+ * @description 全局聊天页消息流：shadcn AI Elements 改造件渲染（Message/Bubble/Response/ChainOfThought）；
+ * search_papers 工具消息经 renderToolBody 渲染为题录卡片（含卡片的过程块以 keepOpen 锁定展开）。
+ */
+
+import type { AgentMsg } from '@renderer/features/agent/store'
+import type { ChatCardItem, ChatCardState } from '@renderer/features/agent/store/chat'
+import { Bubble, BubbleContent } from '@renderer/features/agent/components/ai/bubble'
+import { ChainOfThought, GeneratingLine, toolInfo } from '@renderer/features/agent/components/ai/chain-of-thought'
+import { CopyReplyButton } from '@renderer/features/agent/components/ai/copy-reply-button'
+import { Message, MessageContent } from '@renderer/features/agent/components/ai/message'
+import { Response } from '@renderer/features/agent/components/ai/response'
+import { parseSearchCards, SearchCards } from '@renderer/features/agent/components/SearchCards'
 import { memo } from 'react'
-import { Bubble, BubbleContent } from '../components/ai/bubble'
-import { ChainOfThought, GeneratingLine, toolInfo } from '../components/ai/chain-of-thought'
-import { CopyReplyButton } from '../components/ai/copy-reply-button'
-import { Message, MessageContent } from '../components/ai/message'
-import { Response } from '../components/ai/response'
-import { parseSearchCards, SearchCards } from './SearchCards'
 
 const PROSE_CLS
   = 'select-text text-base leading-relaxed text-text '
@@ -130,7 +133,7 @@ function ChatMessagesInner({
               <MessageContent className="group relative">
                 <Response className={PROSE_CLS}>{m.text}</Response>
                 {busy && isLast && (
-                  <span className="ml-0.5 inline-block h-3.5 w-[2px] animate-pulse bg-accent align-text-bottom" />
+                  <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-accent align-text-bottom" />
                 )}
                 <CopyReplyButton text={m.text} />
               </MessageContent>
@@ -141,7 +144,7 @@ function ChatMessagesInner({
           return (
             <div
               key={m.id}
-              className="select-text self-stretch whitespace-pre-wrap rounded-lg border border-danger/40 px-3 py-2 text-sm leading-relaxed text-danger-text"
+              className="self-stretch rounded-lg border border-danger/40 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap text-danger-text select-text"
             >
               {m.text}
             </div>

@@ -1,12 +1,12 @@
+import ChatApp from '@renderer/app/components/ChatApp'
+import { installAppContextMenu } from '@renderer/lib/appContextMenu'
+import { initUiTypography } from '@renderer/lib/fonts'
+import { initLogger } from '@renderer/lib/logger'
+import { initUiMotion } from '@renderer/lib/motion'
+import { initPdfTheme } from '@renderer/lib/pdfTheme'
+import { initUiTheme } from '@renderer/lib/theme'
 import { createRoot } from 'react-dom/client'
-import { installAppContextMenu } from '@/lib/appContextMenu'
-import { initUiTypography } from '@/lib/fonts'
-import { initLogger } from '@/lib/logger'
-import { initUiMotion } from '@/lib/motion'
-import { initPdfTheme } from '@/lib/pdfTheme'
-import { initUiTheme } from '@/lib/theme'
-import ChatApp from './components/ChatApp'
-import '@/styles/index.css'
+import '@renderer/styles/index.css'
 
 void initUiTypography()
 void initUiTheme()

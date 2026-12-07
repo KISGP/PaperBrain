@@ -1,6 +1,9 @@
+/**
+ * @description Google 学术（占位，需 SerpApi Key）
+ */
+
+import type { SearchPage, SearchSource } from '@main/domains/search/net/types'
 import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
-// Google 学术（占位，需 SerpApi Key）
-import type { SearchPage, SearchSource } from '../types'
 import { SEARCH_CAPABILITIES } from '@shared/search/net/capabilities'
 
 export class GoogleScholarSource implements SearchSource {

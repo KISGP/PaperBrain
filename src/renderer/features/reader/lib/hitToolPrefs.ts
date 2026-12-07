@@ -1,5 +1,8 @@
-// 阅读窗命中工具开关偏好（localStorage 持久化）：公式点击识别、「添加到聊天」区域入口
-// 与图表点击预览的跨会话开关，ReaderToolbar/PageView 消费；默认开启（显式关闭才落记录）。
+/**
+ * @description 阅读窗命中工具开关偏好（localStorage 持久化）：公式点击识别、「添加到聊天」区域入口
+ * 与图表点击预览的跨会话开关，ReaderToolbar/PageView 消费；默认开启（显式关闭才落记录）。
+ */
+
 const FORMULA_PICK_KEY = 'pb:formulaPick'
 const CHAT_ATTACH_KEY = 'pb:chatAttachHit'
 const IMAGE_PREVIEW_KEY = 'pb:imagePreview'

@@ -1,4 +1,17 @@
+/**
+ * @description Zotero 只读扫描、逐篇选择与导入面板。双栏结构：左侧数据目录与文献列表（勾选、重复徽标），
+ * 右侧常驻卡片承载选中文献的重复处理方式与字段取舍、附件选择、已选统计与唯一导入入口。
+ */
+
 import type { ReactNode } from 'react'
+import { Button } from '@renderer/components/ui/Button'
+import Checkbox from '@renderer/components/ui/Checkbox'
+import FileIcon from '@renderer/components/ui/FileIcon'
+import Radio from '@renderer/components/ui/Radio'
+import Segmented from '@renderer/components/ui/Segmented'
+import Select from '@renderer/components/ui/Select'
+import { cn } from '@renderer/lib/cn'
+import { useProjectProgress } from '@renderer/store/projectProgress'
 import { fmtBytes } from '@shared/lib/fmtBytes'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { ZOTERO_MERGE_FIELDS } from '@shared/zotero'
@@ -12,18 +25,8 @@ import {
   RefreshCw,
   RotateCcw,
 } from 'lucide-react'
-// Zotero 只读扫描、逐篇选择与导入面板。双栏结构：左侧数据目录与文献列表（勾选、重复徽标），
-// 右侧常驻卡片承载选中文献的重复处理方式与字段取舍、附件选择、已选统计与唯一导入入口。
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import Checkbox from '@/components/ui/Checkbox'
-import FileIcon from '@/components/ui/FileIcon'
-import Radio from '@/components/ui/Radio'
-import Segmented from '@/components/ui/Segmented'
-import Select from '@/components/ui/Select'
-import { cn } from '@/lib/cn'
-import { useProjectProgress } from '@/store/projectProgress'
 
 type ZoteroScan = Awaited<ReturnType<typeof window.api.zoteroScan>>
 type ZoteroPaper = ZoteroScan['papers'][number]
@@ -422,7 +425,7 @@ export default function ZoteroMigrate() {
             >
               {node.name}
             </span>
-            <span className="flex-none text-xs tabular-nums text-faint">
+            <span className="flex-none text-xs text-faint tabular-nums">
               {fmtBytes(node.file.size)}
             </span>
           </div>
@@ -498,7 +501,7 @@ export default function ZoteroMigrate() {
 
   return (
     <div className="flex items-start gap-6 @max-[45rem]:flex-col @max-[45rem]:items-stretch">
-      <section className="flex min-h-[32rem] min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-panel-border bg-panel">
+      <section className="flex min-h-128 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-panel-border bg-panel">
         <div className="flex items-center gap-3 border-b border-hairline px-3.5 py-2.5">
           <div
             className="min-w-0 flex-1 truncate text-sm text-text"
@@ -647,7 +650,7 @@ export default function ZoteroMigrate() {
           ? (
               <>
                 <div className="flex flex-col gap-1">
-                  <div className="text-base font-semibold leading-snug text-text">
+                  <div className="text-base leading-snug font-semibold text-text">
                     {focused.metadata.title}
                   </div>
                   <div className="flex flex-col gap-0.5 text-sm leading-6 text-muted">
@@ -856,8 +859,8 @@ export default function ZoteroMigrate() {
           : (
               <p className="m-0 text-sm leading-6 text-faint">
                 {scan
-                  ? '点击左侧文献查看重复处理、字段取舍与附件。'
-                  : '扫描后在这里查看重复处理、字段取舍与附件，并执行导入。'}
+                  ? '选择左侧文献后，可在这里处理重复记录、选择字段和附件。'
+                  : '扫描完成后，可在这里处理重复记录、选择字段和附件，再执行导入。'}
               </p>
             )}
         <div className="h-px bg-hairline" />

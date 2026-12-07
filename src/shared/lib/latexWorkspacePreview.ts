@@ -1,6 +1,7 @@
 /**
  * @description LaTeX 工作区预览支持的媒体类型。
  */
+
 export const LATEX_WORKSPACE_PREVIEW_TYPES = {
   pdf: { kind: 'pdf', mimeType: 'application/pdf' },
   png: { kind: 'image', mimeType: 'image/png' },

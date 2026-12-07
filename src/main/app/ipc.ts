@@ -1,42 +1,42 @@
-import type { Cmd, Deps, Json } from './backend'
+/**
+ * @description IPC 命令入口：窗口/系统命令就地处理，业务命令合并各域 commands 直调。
+ */
+
+import type { Cmd, Deps, Json } from '@main/app/backend'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
-// IPC 命令入口：窗口/系统命令就地处理，业务命令合并各域 commands 直调。
-import { app, dialog, shell } from 'electron'
-import log from 'electron-log/main'
-import { existsSync, mkdirSync } from 'fs-extra'
-import { commands as agentCommands } from '../domains/agent/commands'
-import { commands as attachmentsCommands } from '../domains/attachments/commands'
-import { commands as canvasCommands } from '../domains/canvas/commands'
-import { commands as feishuCommands } from '../domains/cloudDocs/feishu/commands'
-import { commands as googleDocsCommands } from '../domains/cloudDocs/googleDocs/commands'
-import { commands as tencentDocsCommands } from '../domains/cloudDocs/tencentDocs/commands'
-import { commands as downloadCommands } from '../domains/download/commands'
-import { commands as extractCommands } from '../domains/extract/commands'
-import { commands as fontsCommands } from '../domains/fonts/commands'
-import { commands as latexCommands } from '../domains/latex/commands'
-import * as latexService from '../domains/latex/service'
-import { commands as papersCommands } from '../domains/papers/commands'
-import * as papersRepo from '../domains/papers/repos/papers'
-import { commands as readerCommands } from '../domains/reader/commands'
-import { commands as rssCommands } from '../domains/rss/commands'
-import { commands as searchLocalCommands } from '../domains/search/local/commands'
-import { commands as searchNetCommands } from '../domains/search/net/commands'
-import { commands as settingsCommands } from '../domains/settings/commands'
-import { commands as storageCommands } from '../domains/storage/commands'
-import { migrationLocked } from '../domains/storage/service'
-import { commands as syncCommands } from '../domains/sync/commands'
-import { commands as translateCommands } from '../domains/translate/commands'
-import { commands as updaterCommands } from '../domains/updater/commands'
-import { commands as wordbookCommands } from '../domains/wordbook/commands'
-import { commands as zoteroCommands } from '../domains/zotero/commands'
-import * as readerTabs from '../tabs'
-import * as chatWindow from '../windows/chatWindow'
-import { closePreview, openPreview, resizePreview } from '../windows/preview'
 import {
   inspectWelcomeDirectory,
   inspectWelcomeStorage,
   resolveWelcomeDirectory,
-} from './welcome'
+} from '@main/app/welcome'
+import { commands as agentCommands } from '@main/domains/agent'
+import { commands as attachmentsCommands } from '@main/domains/attachments'
+import { commands as canvasCommands } from '@main/domains/canvas'
+import { commands as feishuCommands } from '@main/domains/cloudDocs/feishu'
+import { commands as googleDocsCommands } from '@main/domains/cloudDocs/googleDocs'
+import { commands as tencentDocsCommands } from '@main/domains/cloudDocs/tencentDocs'
+import { commands as downloadCommands } from '@main/domains/download'
+import { commands as extractCommands } from '@main/domains/extract'
+import { commands as fontsCommands } from '@main/domains/fonts'
+import { commands as latexCommands, resolveOpenedWorkspace } from '@main/domains/latex'
+import { getPaper, commands as papersCommands } from '@main/domains/papers'
+import { commands as readerCommands } from '@main/domains/reader'
+import { commands as rssCommands } from '@main/domains/rss'
+import { commands as searchLocalCommands } from '@main/domains/search/local'
+import { commands as searchNetCommands } from '@main/domains/search/net'
+import { commands as settingsCommands } from '@main/domains/settings'
+import { migrationLocked, commands as storageCommands } from '@main/domains/storage'
+import { commands as syncCommands } from '@main/domains/sync'
+import { commands as translateCommands } from '@main/domains/translate'
+import { commands as updaterCommands } from '@main/domains/updater'
+import { commands as wordbookCommands } from '@main/domains/wordbook'
+import { commands as zoteroCommands } from '@main/domains/zotero'
+import { openLatexTab, openTab } from '@main/tabs'
+import { completeDock, deliverAttach, isUndocked, peekSnapshot, requestDock, undock } from '@main/windows/chatWindow'
+import { closePreview, openPreview, resizePreview } from '@main/windows/preview'
+import { app, dialog, shell } from 'electron'
+import log from 'electron-log/main'
+import { existsSync, mkdirSync } from 'fs-extra'
 
 /**
  * @description 业务命令总表：cmd → 域 handler。
@@ -153,22 +153,22 @@ export async function invokeRoute(
         const deps = getDeps()
         if (!deps)
           throw new Error('后端未初始化')
-        const workspace = latexService.resolveOpenedWorkspace(deps.core, pid, fname)
-        readerTabs.openLatexTab(pid, workspace.workspaceRoot, workspace.entryFile)
+        const workspace = resolveOpenedWorkspace(deps.core, pid, fname)
+        openLatexTab(pid, workspace.workspaceRoot, workspace.entryFile)
         return null
       }
       // 笔记/画布标签标题用文件名去扩展名（同论文多附件互异）；PDF 仍优先论文标题
       if (/\.(?:md|markdown|excalidraw)$/i.test(fname)) {
-        readerTabs.openTab(pid, fname, fname.replace(/\.(?:md|markdown|excalidraw)$/i, ''))
+        openTab(pid, fname, fname.replace(/\.(?:md|markdown|excalidraw)$/i, ''))
         return null
       }
       const deps = getDeps()
       const paper = deps
-        ? (papersRepo.getPaper(deps.core.handle, pid))
+        ? (getPaper(deps.core.handle, pid))
         : null
       const title
         = (typeof paper?.title === 'string' && paper.title) || fname.replace(/\.pdf$/i, '')
-      readerTabs.openTab(pid, fname, title, page)
+      openTab(pid, fname, title, page)
       return null
     }
     case 'open_preview':
@@ -190,36 +190,36 @@ export async function invokeRoute(
       const docKey = String(a.docKey ?? '')
       if (!docKey)
         throw new Error('docKey 必填')
-      chatWindow.undock(docKey, String(a.title ?? ''), a.snapshot ?? null)
+      undock(docKey, String(a.title ?? ''), a.snapshot ?? null)
       return null
     }
     case 'agent_chat_dock': {
       const docKey = String(a.docKey ?? '')
       if (!docKey)
         throw new Error('docKey 必填')
-      chatWindow.requestDock(docKey)
+      requestDock(docKey)
       return null
     }
     case 'agent_chat_return': {
       const docKey = String(a.docKey ?? '')
       if (!docKey)
         throw new Error('docKey 必填')
-      chatWindow.completeDock(docKey, a.snapshot ?? null)
+      completeDock(docKey, a.snapshot ?? null)
       return null
     }
     case 'agent_chat_state':
       return {
-        undocked: chatWindow.isUndocked(String(a.docKey ?? '')),
+        undocked: isUndocked(String(a.docKey ?? '')),
       }
     case 'chat_attach_route':
       return {
-        routed: chatWindow.deliverAttach(String(a.docKey ?? ''), a.op ?? null),
+        routed: deliverAttach(String(a.docKey ?? ''), a.op ?? null),
       }
     case 'agent_chat_snapshot_get': {
       const docKey = String(a.docKey ?? '')
       if (!docKey)
         throw new Error('docKey 必填')
-      return chatWindow.peekSnapshot(docKey)
+      return peekSnapshot(docKey)
     }
     default: {
       const h = domainHandlers[cmd]

@@ -1,8 +1,8 @@
-import type { Core } from '../../../infra/core'
+import type { Core } from '@main/infra/core'
+import { appFetch } from '@main/infra/proxy'
+import { isRecord } from '@main/infra/records'
 import { app } from 'electron'
 import log from 'electron-log/main'
-import { appFetch } from '../../../infra/proxy'
-import { isRecord } from '../../../infra/records'
 
 const ENDPOINT = 'https://docs.qq.com/openapi/mcp'
 const PROTOCOL_VERSION = '2025-06-18'

@@ -1,9 +1,41 @@
+/**
+ * @description 图谱视图：论文+标签混合力导向网络，sigma 渲染（WebGL）。
+ * 悬停高亮邻居并淡化其余、拖拽节点实时物理、滚轮缩放与拖背景平移均为 Obsidian 式交互；
+ * 点击论文节点选中并打开详情抽屉，点击标签节点切到标签过滤视图；
+ * 布局=d3-force 弹簧模型（Obsidian 同款，连线有静止长度→节点均匀分布），sigma 只做渲染：
+ * sim 坐标每帧回写 graphology；钉住快照逐帧还原（仅论文：开关/字典变化论文不洗牌；标签自由受力，
+ * 任何物理期（开关/聚焦/增删论文的复热、拖拽回弹）都会重新收敛到力学平衡=各自贴回论文附近），拖拽邻域临时解冻。
+ */
+
+import type { GraphColors } from '@renderer/features/graph/lib/buildGraph'
+import type { GraphLayout } from '@renderer/features/graph/store/graphPrefs'
 import type { Simulation, SimulationLinkDatum } from 'd3-force'
 import type Graph from 'graphology'
 import type { ReactNode } from 'react'
 import type { EdgeDisplayData, NodeDisplayData } from 'sigma/types'
-import type { GraphColors } from '../lib/buildGraph'
-import type { GraphLayout } from '../store/graphPrefs'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import EmptyHint from '@renderer/components/ui/EmptyHint'
+import ModalShell from '@renderer/components/ui/ModalShell'
+import Segmented from '@renderer/components/ui/Segmented'
+import Slider from '@renderer/components/ui/Slider'
+import { Spinner } from '@renderer/components/ui/Spinner'
+import Switch from '@renderer/components/ui/Switch'
+import {
+  computeDesiredGraph,
+  computeRingLayout,
+
+  nodeAdjacency,
+  readGraphColors,
+  ringInnerRadius,
+  ringRadius,
+  syncGraph,
+} from '@renderer/features/graph/lib/buildGraph'
+import { useGraphPrefsStore } from '@renderer/features/graph/store/graphPrefs'
+import { logger } from '@renderer/lib/logger'
+import { isUiMotionReduced } from '@renderer/lib/motion'
+import { useResolvedTheme } from '@renderer/lib/theme'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { useQuery } from '@tanstack/react-query'
 import {
   forceCollide,
@@ -15,40 +47,11 @@ import {
 
 } from 'd3-force'
 import GraphConstructor from 'graphology'
-// 图谱视图：论文+标签混合力导向网络，sigma 渲染（WebGL）。
-// 悬停高亮邻居并淡化其余、拖拽节点实时物理、滚轮缩放与拖背景平移均为 Obsidian 式交互；
-// 点击论文节点选中并打开详情抽屉，点击标签节点切到标签过滤视图；
-// 布局=d3-force 弹簧模型（Obsidian 同款，连线有静止长度→节点均匀分布），sigma 只做渲染：
-// sim 坐标每帧回写 graphology；钉住快照逐帧还原（仅论文：开关/字典变化论文不洗牌；标签自由受力，
-// 任何物理期（开关/聚焦/增删论文的复热、拖拽回弹）都会重新收敛到力学平衡=各自贴回论文附近），拖拽邻域临时解冻。
 import { RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Sigma from 'sigma'
 import { pathCurved, pathLine } from 'sigma/rendering'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import EmptyHint from '@/components/ui/EmptyHint'
-import ModalShell from '@/components/ui/ModalShell'
-import Segmented from '@/components/ui/Segmented'
-import Slider from '@/components/ui/Slider'
-import { Spinner } from '@/components/ui/Spinner'
-import Switch from '@/components/ui/Switch'
-import { logger } from '@/lib/logger'
-import { isUiMotionReduced } from '@/lib/motion'
-import { useResolvedTheme } from '@/lib/theme'
-import { OVERLAY_Z } from '@/styles/overlayZ'
-import {
-  computeDesiredGraph,
-  computeRingLayout,
-
-  nodeAdjacency,
-  readGraphColors,
-  ringInnerRadius,
-  ringRadius,
-  syncGraph,
-} from '../lib/buildGraph'
-import { useGraphPrefsStore } from '../store/graphPrefs'
 
 /** 物理松紧预设：全局斥力与连线静止长度（边强度/碰撞/定心固定）。 */
 const PHYS_PRESETS = {
@@ -107,7 +110,7 @@ interface SimLink extends SimulationLinkDatum<SimNode> {
 /** 设置弹窗分组区块：组名 + 内容行，组间分割线。 */
 function SettingsSection({ title, children }: { title: string, children: ReactNode }) {
   return (
-    <div className="border-t border-chipborder/40 px-5 pb-2.5 pt-1.5 first:border-t-0">
+    <div className="border-t border-chipborder/40 px-5 pt-1.5 pb-2.5 first:border-t-0">
       <div className="py-1.5 text-[11px] tracking-[0.12em] text-faint">{title}</div>
       {children}
     </div>
@@ -124,12 +127,12 @@ function SettingsSliderRow({ label, value, min, max, step, onChange }: {
   onChange: (v: number) => void
 }) {
   return (
-    <div className="flex min-h-[36px] items-center gap-3 py-0.5">
-      <span className="w-[88px] flex-none text-[13px]">{label}</span>
+    <div className="flex min-h-9 items-center gap-3 py-0.5">
+      <span className="w-22 flex-none text-[13px]">{label}</span>
       <div className="min-w-0 flex-1">
         <Slider label={label} min={min} max={max} step={step} value={value} onChange={onChange} />
       </div>
-      <span className="w-[34px] flex-none text-right text-xs tabular-nums text-muted">{value}</span>
+      <span className="w-8.5 flex-none text-right text-xs text-muted tabular-nums">{value}</span>
     </div>
   )
 }
@@ -137,7 +140,7 @@ function SettingsSliderRow({ label, value, min, max, step, onChange }: {
 /** 设置行：标签 + 右对齐开关，悬停整行反馈。 */
 function SettingsSwitchRow({ label, checked, onToggle }: { label: string, checked: boolean, onToggle: () => void }) {
   return (
-    <div className="flex min-h-[36px] items-center justify-between rounded-md px-2 hover:bg-hover">
+    <div className="flex min-h-9 items-center justify-between rounded-md px-2 hover:bg-hover">
       <span className="text-[13px]">{label}</span>
       <Switch checked={checked} onChange={onToggle} label={label} />
     </div>
@@ -1146,7 +1149,7 @@ export default function GraphView() {
                   )
                 : overlay === 'error'
                   ? (
-                      <div className="max-w-[22rem]">
+                      <div className="max-w-88">
                         <EmptyHint
                           text={`图谱加载失败：${String((graphQuery.error as Error)?.message ?? graphQuery.error)}`}
                           action={{
@@ -1166,113 +1169,112 @@ export default function GraphView() {
             </div>
           )
         : null}
-      {graphSettingsOpen
-        ? createPortal(
-            <ModalShell
-              z={OVERLAY_Z.modal}
-              onDismiss={() => setGraphSettingsOpen(false)}
-              dismissOnBackdrop
-              escClose
-              ariaLabelledBy="graph-settings-title"
-              panelClassName="flex max-h-[80vh] w-[30rem] flex-col"
-            >
-              <div className="flex-none border-b border-chipborder/40 px-5 py-3 text-[15px] font-semibold text-text" id="graph-settings-title">
-                图谱设置
+      {createPortal(
+        <ModalShell
+          open={graphSettingsOpen}
+          z={OVERLAY_Z.modal}
+          onDismiss={() => setGraphSettingsOpen(false)}
+          dismissOnBackdrop
+          escClose
+          ariaLabelledBy="graph-settings-title"
+          panelClassName="flex max-h-[80vh] w-[30rem] flex-col"
+        >
+          <div className="flex-none border-b border-chipborder/40 px-5 py-3 text-[15px] font-semibold text-text" id="graph-settings-title">
+            图谱设置
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <SettingsSection title="布局">
+              <SettingsSwitchRow label="环形布局" checked={layoutMode === 'ring'} onToggle={toggleLayout} />
+              {layoutMode === 'ring'
+                ? (
+                    <SettingsSliderRow label="环形间距" min={32} max={128} step={8} value={ringSpacing} onChange={setRingSpacing} />
+                  )
+                : null}
+              <div className="flex min-h-9 items-center justify-between py-0.5">
+                <span className="w-22 flex-none text-[13px]">物理松紧</span>
+                <div className="w-37.5">
+                  <Segmented
+                    label="物理松紧"
+                    value={physPreset}
+                    onChange={setPhysPreset}
+                    options={[
+                      { label: '紧凑', value: 'compact' },
+                      { label: '标准', value: 'standard' },
+                      { label: '松散', value: 'loose' },
+                    ]}
+                  />
+                </div>
               </div>
-              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                <SettingsSection title="布局">
-                  <SettingsSwitchRow label="环形布局" checked={layoutMode === 'ring'} onToggle={toggleLayout} />
-                  {layoutMode === 'ring'
-                    ? (
-                        <SettingsSliderRow label="环形间距" min={32} max={128} step={8} value={ringSpacing} onChange={setRingSpacing} />
-                      )
-                    : null}
-                  <div className="flex min-h-[36px] items-center justify-between py-0.5">
-                    <span className="w-[88px] flex-none text-[13px]">物理松紧</span>
-                    <div className="w-[150px]">
-                      <Segmented
-                        label="物理松紧"
-                        value={physPreset}
-                        onChange={setPhysPreset}
-                        options={[
-                          { label: '紧凑', value: 'compact' },
-                          { label: '标准', value: 'standard' },
-                          { label: '松散', value: 'loose' },
-                        ]}
-                      />
-                    </div>
-                  </div>
-                </SettingsSection>
-                <SettingsSection title="节点与标签">
-                  <SettingsSwitchRow label="标签节点" checked={showTags} onToggle={toggleShowTags} />
-                  <SettingsSwitchRow label="隐藏无标签论文" checked={hideOrphans} onToggle={toggleHideOrphans} />
-                  <SettingsSliderRow label="节点大小" min={2} max={10} step={0.5} value={nodeSize} onChange={setNodeSize} />
-                  <SettingsSliderRow label="标签文字大小" min={8} max={20} step={1} value={labelSize} onChange={setLabelSize} />
-                  <div className="flex min-h-[36px] items-center justify-between py-0.5">
-                    <span className="w-[88px] flex-none text-[13px]">标签显示密度</span>
-                    <div className="w-[150px]">
-                      <Segmented
-                        label="标签显示密度"
-                        value={labelDensity}
-                        onChange={setLabelDensity}
-                        options={[
-                          { label: '少', value: 0.4 },
-                          { label: '中', value: 1.2 },
-                          { label: '多', value: 3 },
-                        ]}
-                      />
-                    </div>
-                  </div>
-                  <SettingsSwitchRow label="仅悬停显示标签" checked={hoverOnlyLabels} onToggle={() => setHoverOnlyLabels(!hoverOnlyLabels)} />
-                </SettingsSection>
-                <SettingsSection title="连线">
-                  <div className="flex min-h-[36px] items-center gap-3 py-0.5">
-                    <span className="w-[88px] flex-none text-[13px]">连线样式</span>
-                    <div className="min-w-0 flex-1">
-                      <Segmented
-                        label="连线样式"
-                        value={edgeStyle}
-                        onChange={setEdgeStyle}
-                        options={[
-                          { label: '直线', value: 'line' },
-                          { label: '曲线', value: 'curve' },
-                        ]}
-                      />
-                    </div>
-                  </div>
-                  {edgeStyle === 'curve'
-                    ? (
-                        <>
-                          <SettingsSliderRow label="弯度" min={-1} max={1} step={0.05} value={edgeCurvature} onChange={setEdgeCurvature} />
-                          {/* 弯度效果示意：两点连线按当前弯度画二次贝塞尔（控制点在中垂线上偏移 curvature×边长） */}
-                          <div className="ml-[100px] mt-1 h-8 w-[150px]">
-                            <svg viewBox="0 0 150 30" className="h-full w-full">
-                              <path
-                                d={`M 6 15 Q 75 ${15 + edgeCurvature * 56} 144 15`}
-                                className="fill-none stroke-chipborder"
-                                strokeWidth={1.5}
-                              />
-                              <circle cx={6} cy={15} r={3.5} className="fill-muted" />
-                              <circle cx={144} cy={15} r={3.5} className="fill-muted" />
-                            </svg>
-                          </div>
-                        </>
-                      )
-                    : null}
-                  <SettingsSliderRow label="连线粗细" min={0.5} max={3} step={0.5} value={edgeWidth} onChange={setEdgeWidth} />
-                  <SettingsSliderRow label="连线透明度" min={0.2} max={1} step={0.05} value={edgeDim} onChange={setEdgeDim} />
-                </SettingsSection>
+            </SettingsSection>
+            <SettingsSection title="节点与标签">
+              <SettingsSwitchRow label="标签节点" checked={showTags} onToggle={toggleShowTags} />
+              <SettingsSwitchRow label="隐藏无标签论文" checked={hideOrphans} onToggle={toggleHideOrphans} />
+              <SettingsSliderRow label="节点大小" min={2} max={10} step={0.5} value={nodeSize} onChange={setNodeSize} />
+              <SettingsSliderRow label="标签文字大小" min={8} max={20} step={1} value={labelSize} onChange={setLabelSize} />
+              <div className="flex min-h-9 items-center justify-between py-0.5">
+                <span className="w-22 flex-none text-[13px]">标签显示密度</span>
+                <div className="w-37.5">
+                  <Segmented
+                    label="标签显示密度"
+                    value={labelDensity}
+                    onChange={setLabelDensity}
+                    options={[
+                      { label: '少', value: 0.4 },
+                      { label: '中', value: 1.2 },
+                      { label: '多', value: 3 },
+                    ]}
+                  />
+                </div>
               </div>
-              <div className="flex flex-none justify-end border-t border-chipborder/40 px-5 py-2.5">
-                <Button variant="ghost" className="gap-2 px-3 py-1.5 text-xs" onClick={resetLayout}>
-                  <RotateCcw size={12} />
-                  重置布局
-                </Button>
+              <SettingsSwitchRow label="仅悬停显示标签" checked={hoverOnlyLabels} onToggle={() => setHoverOnlyLabels(!hoverOnlyLabels)} />
+            </SettingsSection>
+            <SettingsSection title="连线">
+              <div className="flex min-h-9 items-center gap-3 py-0.5">
+                <span className="w-22 flex-none text-[13px]">连线样式</span>
+                <div className="min-w-0 flex-1">
+                  <Segmented
+                    label="连线样式"
+                    value={edgeStyle}
+                    onChange={setEdgeStyle}
+                    options={[
+                      { label: '直线', value: 'line' },
+                      { label: '曲线', value: 'curve' },
+                    ]}
+                  />
+                </div>
               </div>
-            </ModalShell>,
-            document.body,
-          )
-        : null}
+              {edgeStyle === 'curve'
+                ? (
+                    <>
+                      <SettingsSliderRow label="弯度" min={-1} max={1} step={0.05} value={edgeCurvature} onChange={setEdgeCurvature} />
+                      {/* 弯度效果示意：两点连线按当前弯度画二次贝塞尔（控制点在中垂线上偏移 curvature×边长） */}
+                      <div className="mt-1 ml-25 h-8 w-37.5">
+                        <svg viewBox="0 0 150 30" className="size-full">
+                          <path
+                            d={`M 6 15 Q 75 ${15 + edgeCurvature * 56} 144 15`}
+                            className="fill-none stroke-chipborder"
+                            strokeWidth={1.5}
+                          />
+                          <circle cx={6} cy={15} r={3.5} className="fill-muted" />
+                          <circle cx={144} cy={15} r={3.5} className="fill-muted" />
+                        </svg>
+                      </div>
+                    </>
+                  )
+                : null}
+              <SettingsSliderRow label="连线粗细" min={0.5} max={3} step={0.5} value={edgeWidth} onChange={setEdgeWidth} />
+              <SettingsSliderRow label="连线透明度" min={0.2} max={1} step={0.05} value={edgeDim} onChange={setEdgeDim} />
+            </SettingsSection>
+          </div>
+          <div className="flex flex-none justify-end border-t border-chipborder/40 px-5 py-2.5">
+            <Button variant="ghost" className="gap-2 px-3 py-1.5 text-xs" onClick={resetLayout}>
+              <RotateCcw size={12} />
+              重置布局
+            </Button>
+          </div>
+        </ModalShell>,
+        document.body,
+      )}
       {overlay === null
         ? (
             <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-md border border-chipborder bg-panel px-2 py-1 text-2xs text-faint">

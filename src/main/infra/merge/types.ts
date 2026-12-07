@@ -1,6 +1,7 @@
 /**
  * @description 文库记录在一个数据源中的字段状态。
  */
+
 export type MergeSnapshot = Record<string, unknown>
 
 /**

@@ -1,10 +1,12 @@
-// 界面字体应用与双窗同步。预置字体：Google Fonts css2 分片直链（三层源回退），拉取
-// unicode-range CSS 注入 <style>，浏览器只下载用到字形的分片、Chromium 磁盘缓存复用；
-// 自定义字体经 fonts_read 字节注册（同 id 一次）。--font-pb 运行时覆盖 = 所选 + 系统栈兜底，
-// --font-pb-mono 与 KaTeX 不动。
+/**
+ * @description 界面字体应用与双窗同步。预置字体：Google Fonts css2 分片直链（三层源回退），拉取
+ * unicode-range CSS 注入 <style>，浏览器只下载用到字形的分片、Chromium 磁盘缓存复用；
+ * 自定义字体经 fonts_read 字节注册（同 id 一次）。--font-pb 运行时覆盖 = 所选 + 系统栈兜底，
+ * --font-pb-mono 与 KaTeX 不动。
+ */
 
-import { emit, listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
+import { emit, listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
 
 type SettingsLike = Record<string, unknown> | undefined | null
 

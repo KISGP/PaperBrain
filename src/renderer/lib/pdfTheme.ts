@@ -1,12 +1,14 @@
-// PDF 页面主题（九档：原色/深色/七底色）：只作用于 PDF 位图的上屏呈现层，渲染 Worker 与
-// 位图缓存零改动，切换即时生效。底色档=衬底色 + 位图 mix-blend-mode:multiply；深色档=invert+hue-rotate 反转。
-// 与窗口主题（theme.ts）完全独立。跨窗同步：设置保存 → emit → main 路由默认分支转播全部窗口与阅读标签。
+/**
+ * @description PDF 页面主题（九档：原色/深色/七底色）：只作用于 PDF 位图的上屏呈现层，渲染 Worker 与
+ * 位图缓存零改动，切换即时生效。底色档=衬底色 + 位图 mix-blend-mode:multiply；深色档=invert+hue-rotate 反转。
+ * 与窗口主题（theme.ts）完全独立。跨窗同步：设置保存 → emit → main 路由默认分支转播全部窗口与阅读标签。
+ */
 
 import type { CSSProperties } from 'react'
+import { emit, listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
+import { saveSetting } from '@renderer/lib/settings'
 import { useSyncExternalStore } from 'react'
-import { emit, listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
-import { saveSetting } from '@/lib/settings'
 
 /**
  * @description PDF 主题档位值（settings.pdfTheme 的存储值）。

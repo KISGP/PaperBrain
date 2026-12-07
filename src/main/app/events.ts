@@ -1,15 +1,17 @@
-import type { Deps } from './backend'
-// 事件通道：主进程 → 渲染层广播，与阅读窗壳手势命令（emit 通道复用）的就地拦截。
+/**
+ * @description 事件通道：主进程 → 渲染层广播，与阅读窗壳手势命令（emit 通道复用）的就地拦截。
+ */
+
+import type { Deps } from '@main/app/backend'
+import { listAttachments } from '@main/domains/attachments'
+import { allReaderWebContents, attachmentMenuItems, buildAttachmentMenuTree, dragEnd, dragMove, dragStart, enterSplit, exitSplit, focusedPaperTab, focusTab, getTabContextMenuState, markLatexWorkspaceReady, moveTabsToNewWindow, pushTabsFor, readerPageReady, reloadTab, reorderTabs, requestCloseTab, requestCloseTabs, resolveLatexCloseRequest, sendToShell, setDocClosedHook, setFocusedSlot, setSplitRatio, shells, splitPicker, splitTabs, swapSplit } from '@main/tabs'
+import { closeForDoc, markAttachReady } from '@main/windows/chatWindow'
+import { getMainWindow } from '@main/windows/mainWindow'
+import { syncWindowBackgrounds } from '@main/windows/theme'
 import { TABS_CHANGED_EVENT } from '@shared/readerTabs'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, ZOTERO_CONNECTOR_READY_EVENT } from '@shared/zotero'
 import { BrowserWindow, clipboard, ipcMain, Menu } from 'electron'
 import log from 'electron-log/main'
-import { listAttachments } from '../domains/attachments'
-import * as readerTabs from '../tabs'
-import { attachmentMenuItems, buildAttachmentMenuTree } from '../tabs/menus'
-import * as chatWindow from '../windows/chatWindow'
-import { getMainWindow } from '../windows/mainWindow'
-import { syncWindowBackgrounds } from '../windows/theme'
 
 const pickerLog = log.scope('tab-attachments-picker')
 
@@ -54,7 +56,7 @@ export function broadcast(channel: string, payload: unknown, only?: BrowserWindo
       w.webContents.send(channel, payload)
   }
   if (!only) {
-    for (const wc of readerTabs.allReaderWebContents()) {
+    for (const wc of allReaderWebContents()) {
       wc.send(channel, payload)
     }
   }
@@ -66,8 +68,8 @@ export function broadcast(channel: string, payload: unknown, only?: BrowserWindo
  */
 export function installEventChannel(getDeps: () => Deps | null): void {
   // 文档级关闭钩子注册进 tabs 域：closeTab（壳内关/关窗清壳/组关闭）统一触发，事件层不重复做
-  readerTabs.setDocClosedHook((docKey) => {
-    chatWindow.closeForDoc(docKey)
+  setDocClosedHook((docKey) => {
+    closeForDoc(docKey)
     getDeps()?.agent.handleDocClosed(docKey)
   })
   ipcMain.on('emit', (_e, event: string, payload: unknown) => {
@@ -88,43 +90,43 @@ export function installEventChannel(getDeps: () => Deps | null): void {
         // 壳 React 挂载完成（监听已就绪）→ 补推该壳的标签列表
         const shellId = BrowserWindow.fromWebContents(_e.sender)?.webContents.id
         if (shellId != null)
-          readerTabs.pushTabsFor(shellId)
+          pushTabsFor(shellId)
         return
       }
       case 'tab-focus':
-        readerTabs.focusTab(String(pl.tabId))
+        focusTab(String(pl.tabId))
         return
       case 'tab-close':
-        void readerTabs.requestCloseTab(String(pl.tabId))
+        void requestCloseTab(String(pl.tabId))
         return
       case 'latex-close-response':
-        readerTabs.resolveLatexCloseRequest(
+        resolveLatexCloseRequest(
           String(pl.requestId ?? ''),
           _e.sender.id,
           String(pl.action ?? ''),
         )
         return
       case 'latex-workspace-ready':
-        readerTabs.markLatexWorkspaceReady(_e.sender.id)
+        markLatexWorkspaceReady(_e.sender.id)
         return
       case 'reader-page-ready':
-        readerTabs.readerPageReady(_e.sender.id)
+        readerPageReady(_e.sender.id)
         return
       case 'chat-attach-ready':
-        chatWindow.markAttachReady(String(pl.docKey ?? ''))
+        markAttachReady(String(pl.docKey ?? ''))
         return
       case 'tab-reorder': {
         // 壳内拖动重排松手提交：{ order: [tabId...] }
         const shellId = BrowserWindow.fromWebContents(_e.sender)?.webContents.id
         if (shellId != null)
-          readerTabs.reorderTabs(shellId, (pl.order as string[]) ?? [])
+          reorderTabs(shellId, (pl.order as string[]) ?? [])
         return
       }
       case 'tab-split-enter': {
         // 分屏：当前活动标签占左槽，指定标签进右槽 { rightTabId }
         const shellId = BrowserWindow.fromWebContents(_e.sender)?.webContents.id
         if (shellId != null)
-          readerTabs.enterSplit(shellId, String(pl.rightTabId ?? ''))
+          enterSplit(shellId, String(pl.rightTabId ?? ''))
         return
       }
       case 'tab-split-exit':
@@ -132,7 +134,7 @@ export function installEventChannel(getDeps: () => Deps | null): void {
         {
           const shellId = BrowserWindow.fromWebContents(_e.sender)?.webContents.id
           if (shellId != null)
-            readerTabs.exitSplit(shellId)
+            exitSplit(shellId)
         }
         return
       case 'tab-split-swap':
@@ -140,7 +142,7 @@ export function installEventChannel(getDeps: () => Deps | null): void {
         {
           const shellId = BrowserWindow.fromWebContents(_e.sender)?.webContents.id
           if (shellId != null)
-            readerTabs.swapSplit(shellId)
+            swapSplit(shellId)
         }
         return
       case 'tab-split-focus':
@@ -149,7 +151,7 @@ export function installEventChannel(getDeps: () => Deps | null): void {
           const shellId = BrowserWindow.fromWebContents(_e.sender)?.webContents.id
           const slot = String(pl.slot ?? '') as 'left' | 'right'
           if (shellId != null && (slot === 'left' || slot === 'right'))
-            readerTabs.setFocusedSlot(shellId, slot)
+            setFocusedSlot(shellId, slot)
         }
         return
       case 'tab-split-ratio':
@@ -157,12 +159,12 @@ export function installEventChannel(getDeps: () => Deps | null): void {
         {
           const shellId = BrowserWindow.fromWebContents(_e.sender)?.webContents.id
           if (shellId != null)
-            readerTabs.setSplitRatio(shellId, Number(pl.ratio))
+            setSplitRatio(shellId, Number(pl.ratio))
         }
         return
       case 'tab-split-close': {
         // 关闭整个分屏组；任一工作区取消时保留该标签。
-        void readerTabs.requestCloseTabs([
+        void requestCloseTabs([
           String(pl.leftId ?? ''),
           String(pl.rightId ?? ''),
         ])
@@ -172,17 +174,17 @@ export function installEventChannel(getDeps: () => Deps | null): void {
         // 分屏选择器：原生菜单（壳渲染层在 WebContentsView 之下，HTML 弹层伸进内容区必被遮挡）
         const shellId = BrowserWindow.fromWebContents(_e.sender)?.webContents.id
         const win = shellId != null
-          ? readerTabs.shells.get(shellId)
+          ? shells.get(shellId)
           : undefined
         if (win == null)
           return
-        const { split, candidates } = readerTabs.splitPicker(shellId!)
+        const { split, candidates } = splitPicker(shellId!)
         const items: Electron.MenuItemConstructorOptions[] = []
         if (split) {
           items.push(
             {
               label: '退出分屏',
-              click: () => readerTabs.exitSplit(shellId!),
+              click: () => exitSplit(shellId!),
             },
             { type: 'separator' },
           )
@@ -201,7 +203,7 @@ export function installEventChannel(getDeps: () => Deps | null): void {
             },
             ...candidates.map(c => ({
               label: c.title,
-              click: () => readerTabs.enterSplit(shellId!, c.id),
+              click: () => enterSplit(shellId!, c.id),
             })),
           )
         }
@@ -213,10 +215,10 @@ export function installEventChannel(getDeps: () => Deps | null): void {
         // 条目点击回发 tab-attachment-open，由壳渲染层按 opensInReader 分流打开并提示失败。
         const shellId = BrowserWindow.fromWebContents(_e.sender)?.webContents.id
         const win = shellId != null
-          ? readerTabs.shells.get(shellId)
+          ? shells.get(shellId)
           : undefined
         const tab = shellId != null
-          ? readerTabs.focusedPaperTab(shellId)
+          ? focusedPaperTab(shellId)
           : undefined
         const deps = getDeps()
         if (shellId == null || win == null || !tab || !deps)
@@ -235,7 +237,7 @@ export function installEventChannel(getDeps: () => Deps | null): void {
           pickerLog.warn(`附件菜单列表读取失败: item=${tab.paperId}: ${String((e as Error)?.message ?? e)}`)
         }
         const open = (fileName: string) => {
-          readerTabs.sendToShell(shellId, 'tab-attachment-open', {
+          sendToShell(shellId, 'tab-attachment-open', {
             paperId: tab.paperId,
             fileName,
           })
@@ -258,7 +260,7 @@ export function installEventChannel(getDeps: () => Deps | null): void {
         return
       }
       case 'tab-context-menu': {
-        const win = readerTabs.shells.get(_e.sender.id)
+        const win = shells.get(_e.sender.id)
         if (win == null || win.isDestroyed())
           return
         const shellId = _e.sender.id
@@ -277,17 +279,17 @@ export function installEventChannel(getDeps: () => Deps | null): void {
         const screenY = typeof pl.screenY === 'number' && Number.isFinite(pl.screenY)
           ? pl.screenY
           : bounds.y + 16
-        const state = readerTabs.getTabContextMenuState(shellId, entryId)
+        const state = getTabContextMenuState(shellId, entryId)
         if (!state)
           return
         const splitItems: Electron.MenuItemConstructorOptions[] = state.splitCandidates.length
           ? state.splitCandidates.map(candidate => ({
               label: candidate.title,
               click: () => {
-                const current = readerTabs.getTabContextMenuState(shellId, entryId)
+                const current = getTabContextMenuState(shellId, entryId)
                 if (!current || !current.splitCandidates.some(item => item.id === candidate.id))
                   return
-                readerTabs.splitTabs(
+                splitTabs(
                   shellId,
                   current.splitAnchorId,
                   candidate.id,
@@ -307,36 +309,36 @@ export function installEventChannel(getDeps: () => Deps | null): void {
           {
             label: '刷新页面',
             click: () => {
-              const current = readerTabs.getTabContextMenuState(shellId, entryId)
+              const current = getTabContextMenuState(shellId, entryId)
               if (current)
-                readerTabs.reloadTab(shellId, current.splitAnchorId)
+                reloadTab(shellId, current.splitAnchorId)
             },
           },
           { type: 'separator' },
           {
             label: '关闭所有标签',
             click: () => {
-              const current = readerTabs.getTabContextMenuState(shellId, entryId)
+              const current = getTabContextMenuState(shellId, entryId)
               if (current)
-                void readerTabs.requestCloseTabs(current.closeAllTabIds)
+                void requestCloseTabs(current.closeAllTabIds)
             },
           },
           {
             label: '关闭右边标签',
             enabled: state.closeRightTabIds.length > 0,
             click: () => {
-              const current = readerTabs.getTabContextMenuState(shellId, entryId)
+              const current = getTabContextMenuState(shellId, entryId)
               if (current)
-                void readerTabs.requestCloseTabs(current.closeRightTabIds)
+                void requestCloseTabs(current.closeRightTabIds)
             },
           },
           {
             label: '关闭其他标签',
             enabled: state.closeOtherTabIds.length > 0,
             click: () => {
-              const current = readerTabs.getTabContextMenuState(shellId, entryId)
+              const current = getTabContextMenuState(shellId, entryId)
               if (current)
-                void readerTabs.requestCloseTabs(current.closeOtherTabIds)
+                void requestCloseTabs(current.closeOtherTabIds)
             },
           },
           { label: '分屏', enabled: state.splitCandidates.length > 0, submenu: splitItems },
@@ -344,10 +346,10 @@ export function installEventChannel(getDeps: () => Deps | null): void {
             label: '移动到新窗口',
             enabled: state.canMove,
             click: () => {
-              const current = readerTabs.getTabContextMenuState(shellId, entryId)
+              const current = getTabContextMenuState(shellId, entryId)
               if (!current || !current.canMove)
                 return
-              readerTabs.moveTabsToNewWindow(shellId, current.targetTabIds, screenX, screenY)
+              moveTabsToNewWindow(shellId, current.targetTabIds, screenX, screenY)
             },
           },
           { type: 'separator' },
@@ -355,7 +357,7 @@ export function installEventChannel(getDeps: () => Deps | null): void {
             label: '文件资源管理中打开',
             enabled: state.revealTarget != null,
             click: () => {
-              const current = readerTabs.getTabContextMenuState(shellId, entryId)
+              const current = getTabContextMenuState(shellId, entryId)
               if (!current?.revealTarget || win.isDestroyed())
                 return
               win.webContents.send('event', {
@@ -369,13 +371,13 @@ export function installEventChannel(getDeps: () => Deps | null): void {
       }
       case 'tab-drag-start':
         // { tabId, group?: true, ghost: { titles, w, gx, gy } }：浮层元数据由 tabs 域归一化
-        readerTabs.dragStart(String(pl.tabId), pl.group === true, pl.ghost)
+        dragStart(String(pl.tabId), pl.group === true, pl.ghost)
         return
       case 'tab-drag-move':
-        readerTabs.dragMove(Number(pl.sx), Number(pl.sy))
+        dragMove(Number(pl.sx), Number(pl.sy))
         return
       case 'tab-drag-end':
-        readerTabs.dragEnd(Number(pl.sx), Number(pl.sy))
+        dragEnd(Number(pl.sx), Number(pl.sy))
         return
       case 'open-settings': {
         // 阅读窗请求打开主窗设置（LaTeX 引擎未配置等）：聚焦主窗后定向转发，阅读窗不自带设置视图

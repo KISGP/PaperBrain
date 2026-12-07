@@ -1,6 +1,7 @@
 /**
  * @description 腾讯文档 MCP 的本机连接状态。
  */
+
 export interface TencentDocsStatus {
   /** 本机是否保存了可解密的 MCP Token。 */
   connected: boolean

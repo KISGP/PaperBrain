@@ -1,5 +1,8 @@
-// 论文删除确认对话框：单篇（行菜单）与批量（BatchBar）共用的同一确认 UI，文案按数量分单复数。
-import ConfirmDialog from '@/components/widget/ConfirmDialog'
+/**
+ * @description 论文删除确认文案按待删篇数显示单篇或批量说明。
+ */
+
+import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 
 interface PaperDeleteDialogProps {
   /** 待删论文篇数（决定标题与正文的单复数文案） */

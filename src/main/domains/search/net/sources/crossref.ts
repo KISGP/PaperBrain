@@ -1,16 +1,19 @@
+/**
+ * @description Crossref（官方 REST API；免 Key，mailto 礼貌池）。
+ * 查询映射：条件行 → query.bibliographic / query.author / query.container-title（query.title 已废弃不用），
+ * 行间算符在 Crossref 无字段级语法（各 query.* 参数间恒 AND），降级空格合并；日期 → from/until-pub-date 过滤器；
+ * 分页 cursor=* / next-cursor（offset 上限 1 万，cursor 无上限）。
+ */
+
+import type { SearchFilters, SearchItem, SearchPage, SearchSource } from '@main/domains/search/net/types'
 import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
-// Crossref（官方 REST API；免 Key，mailto 礼貌池）。
-// 查询映射：条件行 → query.bibliographic / query.author / query.container-title（query.title 已废弃不用），
-// 行间算符在 Crossref 无字段级语法（各 query.* 参数间恒 AND），降级空格合并；日期 → from/until-pub-date 过滤器；
-// 分页 cursor=* / next-cursor（offset 上限 1 万，cursor 无上限）。
-import type { SearchFilters, SearchItem, SearchPage, SearchSource } from '../types'
+import { CONTACT_EMAIL, getJson } from '@main/domains/search/net/http'
 import {
   SEARCH_CAPABILITIES,
 
   sourceSupportsField,
   sourceSupportsSort,
 } from '@shared/search/net/capabilities'
-import { CONTACT_EMAIL, getJson } from '../http'
 
 /**
  * @description select 字段集（Crossref 仅返回此处列出的顶层字段，压响应体积）。

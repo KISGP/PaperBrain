@@ -1,8 +1,11 @@
-// 会话消息累积纯操作（面板 store 与聊天页 store 共用）：工具卡归并与思考追加的
-// 归并规则单点维护，两窗渲染行为不再各自为政。
+/**
+ * @description 会话消息累积纯操作（面板 store 与聊天页 store 共用）：工具卡归并与思考追加的
+ * 归并规则单点维护，两窗渲染行为不再各自为政。
+ */
+
+import type { AgentMsg } from '@renderer/features/agent/store'
 import type { AgentToolOutput } from '@shared/types'
-import type { AgentMsg } from './index'
-import { nextMsgId } from './chatRows'
+import { nextMsgId } from '@renderer/features/agent/store/chatRows'
 
 /**
  * @description 追加一条思考文本：末条是思考则续写，否则新起一条（startedAt 记开始时刻）。

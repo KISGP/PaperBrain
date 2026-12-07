@@ -1,5 +1,8 @@
-// 渲染层日志收敛：electron-log/renderer 经主进程 IPC 写入同一日志文件；
-// 另挂 window.onerror / unhandledrejection 兜底。scope 按入口域。
+/**
+ * @description 渲染层日志收敛：electron-log/renderer 经主进程 IPC 写入同一日志文件；
+ * 另挂 window.onerror / unhandledrejection 兜底。scope 按入口域。
+ */
+
 import log from 'electron-log/renderer'
 
 export type LogScope = 'main-ui' | 'tabs-shell' | 'reader' | 'agent-chat'

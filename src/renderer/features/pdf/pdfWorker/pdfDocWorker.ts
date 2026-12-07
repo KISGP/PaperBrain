@@ -1,11 +1,12 @@
-import type { PdfDocApi, TextContentLike } from './pdfDocApi'
-import type { LinkInfo, OutlineNode, PageInfo, PdfDocInit } from './pdfDocTypes'
-// PDF 文档 Worker：pdf.js 文档、取文、大纲、链接、引用定位与页面光栅全部在本线程。
-// 主线程只接收 TextContent / 纯数据 / ImageBitmap / Blob，不持有 pdf.js 文档。
-// RPC 用 Comlink（expose）；共享状态在 pdfDocCtx，引用域在 pdfDocCitation，渲染队列在 pdfDocRender。
-import * as Comlink from 'comlink'
-import * as pdfjsLib from 'pdfjs-dist'
-import { citation, citationTargetCache, itemCache, resolveDest, rowCache } from './pdfDocCitation'
+/**
+ * @description PDF 文档 Worker：pdf.js 文档、取文、大纲、链接、引用定位与页面光栅全部在本线程。
+ * 主线程只接收 TextContent / 纯数据 / ImageBitmap / Blob，不持有 pdf.js 文档。
+ * RPC 用 Comlink（expose）；共享状态在 pdfDocCtx，引用域在 pdfDocCitation，渲染队列在 pdfDocRender。
+ */
+
+import type { PdfDocApi, TextContentLike } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
+import type { LinkInfo, OutlineNode, PageInfo, PdfDocInit } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import { citation, citationTargetCache, itemCache, resolveDest, rowCache } from '@renderer/features/pdf/pdfWorker/pdfDocCitation'
 import {
   docRef,
   getPage,
@@ -14,9 +15,11 @@ import {
   pageCache,
   textCache,
   WorkerFilterFactory,
-} from './pdfDocCtx'
-import { buildAnchoredPages, clearFlowCache, findRange, locateKeyword, locateQuote } from './pdfDocQuote'
-import { cancelRender, cropCache, cropRegion, scheduleRender } from './pdfDocRender'
+} from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
+import { buildAnchoredPages, clearFlowCache, findRange, locateKeyword, locateQuote } from '@renderer/features/pdf/pdfWorker/pdfDocQuote'
+import { cancelRender, cropCache, cropRegion, scheduleRender } from '@renderer/features/pdf/pdfWorker/pdfDocRender'
+import * as Comlink from 'comlink'
+import * as pdfjsLib from 'pdfjs-dist'
 
 const measuredPages = new Map<number, Promise<PageInfo>>()
 

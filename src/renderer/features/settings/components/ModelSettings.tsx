@@ -1,19 +1,22 @@
+/**
+ * @description 设置页「模型」分区：用户模型档案管理（settings.translateProfiles）——OpenAI 兼容端点的具名配置，
+ * 供整篇/划词/订阅翻译在「翻译」页按场景绑定。
+ * 行统一规范对齐检索源清单：行上只放「图标 + 名称 + 模型名」与右侧动作列，端点/Key/模型名全收进展开详情；
+ * 详情字段编辑为本地草稿，失焦整表落库（Enter 同效）。测试连接传该档案当前编辑值。含 Key 明文存设备本地行。
+ */
+
 import type { TranslateProfile } from '@shared/lib/translateEngines'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import SectionCard from '@renderer/components/ui/SectionCard'
+import { DetailField, GroupCaption } from '@renderer/features/settings/ui'
+import { cn } from '@renderer/lib/cn'
+import { saveSetting } from '@renderer/lib/settings'
 import { profilesOf } from '@shared/lib/translateEngines'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, PlugZap, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import SectionCard from '@/components/ui/SectionCard'
-import { cn } from '@/lib/cn'
-// 设置页「模型」分区：用户模型档案管理（settings.translateProfiles）——OpenAI 兼容端点的具名配置，
-// 供整篇/划词/订阅翻译在「翻译」页按场景绑定。
-// 行统一规范对齐检索源清单：行上只放「图标 + 名称 + 模型名」与右侧动作列，端点/Key/模型名全收进展开详情；
-// 详情字段编辑为本地草稿，失焦整表落库（Enter 同效）。测试连接传该档案当前编辑值。含 Key 明文存设备本地行。
-import { saveSetting } from '@/lib/settings'
-import { DetailField, GroupCaption } from '../ui'
 
 /**
  * @description 设置页「模型」分区：档案行清单 + 展开详情编辑 + 逐档连接测试。
@@ -109,7 +112,7 @@ export default function ModelSettings() {
                     <div className="flex items-center gap-2.5">
                       <span
                         aria-hidden
-                        className="flex h-6 w-6 flex-none items-center justify-center rounded-md border border-chipborder bg-chipbg text-xs font-medium text-muted"
+                        className="flex size-6 flex-none items-center justify-center rounded-md border border-chipborder bg-chipbg text-xs font-medium text-muted"
                       >
                         {(p.name || p.model || '?').trim().charAt(0).toUpperCase()}
                       </span>
@@ -162,7 +165,7 @@ export default function ModelSettings() {
 
                     {open
                       ? (
-                          <div className="mt-2 rounded-md bg-panel-soft px-3 pb-2.5 pt-2">
+                          <div className="mt-2 rounded-md bg-panel-soft px-3 pt-2 pb-2.5">
                             <DetailField
                               label="名称"
                               placeholder="下拉显示名（留空用模型名）"

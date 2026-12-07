@@ -1,5 +1,7 @@
-import type { AnnotationSegment } from '@shared/types'
-// PDF 文档 Worker 的 RPC 契约（Comlink expose/wrap 两端共用）。
+/**
+ * @description PDF 文档 Worker 的 RPC 契约（Comlink expose/wrap 两端共用）。
+ */
+
 import type {
   CitationResult,
   LinkInfo,
@@ -7,7 +9,8 @@ import type {
   PageInfo,
   PdfDocInit,
   PdfRenderResult,
-} from './pdfDocTypes'
+} from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import type { AnnotationSegment } from '@shared/types'
 
 export interface TextContentLike {
   items: unknown[]

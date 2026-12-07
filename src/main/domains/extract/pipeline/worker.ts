@@ -1,26 +1,20 @@
+/**
+ * @description 提取工作进程入口（UtilityProcess 宿主）：pdfium wasm 文本/裁剪 + onnxruntime-node
+ * FormulaNet 识别 + grouping 纯函数分组 + 摘要与翻译块组装。
+ * 主进程引擎经 postMessage 下发任务（{ type:"run", taskId, kind, ...载荷 }），本进程按
+ * taskId 回报事件（progress/figure/done/error/result）；版面检测框不在本进程推理——
+ * 逐页向主进程请求（needBoxes），由页面缓存或检测池供给。FormulaNet 会话按进程缓存。
+ */
+
+import type { FormulaRegion, RawItem } from '@main/domains/extract/pipeline/grouping'
+import type { PdfiumRawModule } from '@main/infra/pdfiumText'
 import type { OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
 import type { LayoutBox } from '@shared/lib/layoutModel'
 import type { TranslateCharData, TranslatePageData, TranslatePageRange } from '@shared/types'
-import type { PdfiumRawModule } from '../../../infra/pdfiumText'
-import type { FormulaRegion, RawItem } from './grouping'
 import { join } from 'node:path'
 import { PDFiumLibrary } from '@hyzyla/pdfium'
-import {
-  normalizeOnnxGpuDeviceId,
-  normalizeOnnxInferenceDevice,
-
-} from '@shared/lib/inferenceDevice'
-import { isBrokenCodepoint } from '@shared/lib/pdfiumChars'
-// 提取工作进程入口（UtilityProcess 宿主）：pdfium wasm 文本/裁剪 + onnxruntime-node
-// FormulaNet 识别 + grouping 纯函数分组 + 摘要与翻译块组装。
-// 主进程引擎经 postMessage 下发任务（{ type:"run", taskId, kind, ...载荷 }），本进程按
-// taskId 回报事件（progress/figure/done/error/result）；版面检测框不在本进程推理——
-// 逐页向主进程请求（needBoxes），由页面缓存或检测池供给。FormulaNet 会话按进程缓存。
-import { mkdirSync, readFileSync, writeFileSync } from 'fs-extra'
-import * as ort from 'onnxruntime-node'
-import { figureThumbName } from '../../../infra/paths'
-import { assemblePageBlocks, clusterVisualLines } from './blocks'
-import { isFormulasFont, isFormulaStartChar } from './formula'
+import { assemblePageBlocks, clusterVisualLines } from '@main/domains/extract/pipeline/blocks'
+import { isFormulasFont, isFormulaStartChar } from '@main/domains/extract/pipeline/formula'
 import {
   ABSTRACT_CLS,
   ABSTRACT_SCORE_MIN,
@@ -33,9 +27,18 @@ import {
   groupPage,
 
   RENDER_SCALE,
-} from './grouping'
-import { bgrxToRgba, encodePng } from './png'
-import { createInferenceSession } from './session'
+} from '@main/domains/extract/pipeline/grouping'
+import { bgrxToRgba, encodePng } from '@main/domains/extract/pipeline/png'
+import { createInferenceSession } from '@main/domains/extract/pipeline/session'
+import { figureThumbName } from '@main/infra/paths'
+import {
+  normalizeOnnxGpuDeviceId,
+  normalizeOnnxInferenceDevice,
+
+} from '@shared/lib/inferenceDevice'
+import { isBrokenCodepoint } from '@shared/lib/pdfiumChars'
+import { mkdirSync, readFileSync, writeFileSync } from 'fs-extra'
+import * as ort from 'onnxruntime-node'
 
 /**
  * @description 宿主消息与任务载荷类型（主进程经 postMessage 下发）。

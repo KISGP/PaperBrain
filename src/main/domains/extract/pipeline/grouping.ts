@@ -1,6 +1,9 @@
+/**
+ * @description 版面检测后处理：定稿常量 + 几何/聚类/栏带/分组纯函数（无 IO、无模型、无 DOM 依赖；
+ * 提取工作进程消费统一类别检测框，含子标签聚块的主题注截取规则）。
+ */
+
 import type { LayoutBox } from '@shared/lib/layoutModel'
-// 版面检测后处理：定稿常量 + 几何/聚类/栏带/分组纯函数（无 IO、无模型、无 DOM 依赖；
-// 提取工作进程消费统一类别检测框，含子标签聚块的主题注截取规则）。
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
 /* ---------- 消费阈值与分组常量（定稿参数） ---------- */
 /**

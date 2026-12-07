@@ -1,16 +1,19 @@
+/**
+ * @description 版面检测工作进程（UtilityProcess 宿主）：整页渲染为模型输入图 + 版面模型推理 +
+ * 统一类别解析，按 reqId 回报单页检测框。打开的文档和模型会话按进程缓存复用。
+ */
+
+import type { PdfiumFileDocument, PdfiumFileModule } from '@main/infra/pdfiumFile'
 import type { OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
-import type { PdfiumFileDocument, PdfiumFileModule } from '../../../infra/pdfiumFile'
+import { createInferenceSession } from '@main/domains/extract/pipeline/session'
+import { getPdfiumFileModule, openPdfiumFile } from '@main/infra/pdfiumFile'
 import {
   normalizeOnnxGpuDeviceId,
   normalizeOnnxInferenceDevice,
 
 } from '@shared/lib/inferenceDevice'
 import { buildFeeds, LAYOUT_MODEL, parseDetections } from '@shared/lib/layoutModel'
-// 版面检测工作进程（UtilityProcess 宿主）：整页渲染为模型输入图 + 版面模型推理 +
-// 统一类别解析，按 reqId 回报单页检测框。打开的文档和模型会话按进程缓存复用。
 import * as ort from 'onnxruntime-node'
-import { getPdfiumFileModule, openPdfiumFile } from '../../../infra/pdfiumFile'
-import { createInferenceSession } from './session'
 
 /**
  * @description 宿主消息与检测请求载荷类型。

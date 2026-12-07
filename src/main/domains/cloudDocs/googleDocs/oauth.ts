@@ -1,4 +1,4 @@
-import { authorizeViaLoopback } from '../../../infra/oauthLoopback'
+import { authorizeViaLoopback } from '@main/infra/oauthLoopback'
 
 /**
  * @description 允许应用创建及访问其使用的 Drive 文件的授权范围。

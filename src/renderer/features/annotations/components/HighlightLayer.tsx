@@ -1,10 +1,13 @@
-import type { PageAnnotationOverlay } from '../hooks/useAnnotationOverlay'
-// 批注高亮层：SVG 绘制高亮与下划线与画笔笔迹；由 pdf/PageView 置于文本层之前。
-// 高亮层（不拦截指针，保证文字可选中）：每条批注的所有行矩形合成一条 path，
-// 重叠处只按一次半透明填充，避免出现深色“重复/重叠”带；选中时描蓝边。
+/**
+ * @description 批注高亮层：SVG 绘制高亮与下划线与画笔笔迹；由 pdf/PageView 置于文本层之前。
+ * 高亮层（不拦截指针，保证文字可选中）：每条批注的所有行矩形合成一条 path，
+ * 重叠处只按一次半透明填充，避免出现深色“重复/重叠”带；选中时描蓝边。
+ */
+
+import type { PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
+import { hexToRgba, underlinePath } from '@renderer/lib/pageGeometry'
+import { DEFAULT_PEN_STROKE, DEFAULT_PEN_WIDTH, inkStrokeD } from '@renderer/lib/penStroke'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
-import { hexToRgba, underlinePath } from '@/lib/pageGeometry'
-import { DEFAULT_PEN_STROKE, DEFAULT_PEN_WIDTH, inkStrokeD } from '@/lib/penStroke'
 
 /**
  * @description size：页面当前渲染尺寸（归一化 quads → 像素路径）；pageNumber：本页页码（ink 段过滤用）；flashId/flashKey：跳转定位闪烁提示。

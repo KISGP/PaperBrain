@@ -1,13 +1,13 @@
+import type { FileCheckpoint, FileSyncPlan, RecordMergePlan, RemoteFileRef, RemoteManifest, RemoteManifestPointer, SyncProgressUpdate } from '@main/domains/sync/engine/types'
+import type { SyncFileBackend } from '@main/domains/sync/types'
 import type { SyncConflict, SyncHistoryItem, SyncMode } from '@shared/sync'
-import type { SyncFileBackend } from '../types'
-import type { FileCheckpoint, FileSyncPlan, RecordMergePlan, RemoteFileRef, RemoteManifest, RemoteManifestPointer, SyncProgressUpdate } from './types'
 import { createHash, randomUUID } from 'node:crypto'
+import { hashBytes } from '@main/domains/sync/engine/codec'
+import { FILE_CHUNK_BYTES, MANIFEST_HEAD_KEY, MANIFEST_PREFIX, MANIFEST_VERSION } from '@main/domains/sync/engine/constants'
+import { fileAssetKeyFromConflict, readFileChunks, writeAttachment, writeChunkedAttachment } from '@main/domains/sync/engine/files'
+import { identityWithRow, recordContentsEqual, recordDisplayName, remoteRecordHash } from '@main/domains/sync/engine/records'
+import { encodePagedManifest, manifestsEqual, readRemoteHeadPointer } from '@main/domains/sync/engine/remote'
 import { readFile, stat } from 'fs-extra'
-import { hashBytes } from './codec'
-import { FILE_CHUNK_BYTES, MANIFEST_HEAD_KEY, MANIFEST_PREFIX, MANIFEST_VERSION } from './constants'
-import { fileAssetKeyFromConflict, readFileChunks, writeAttachment, writeChunkedAttachment } from './files'
-import { identityWithRow, recordContentsEqual, recordDisplayName, remoteRecordHash } from './records'
-import { encodePagedManifest, manifestsEqual, readRemoteHeadPointer } from './remote'
 
 /**
  * @description 发布窗口内其他设备已推进远端提交:本轮基于的清单已过期。

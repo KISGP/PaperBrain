@@ -1,8 +1,8 @@
 import type { CollisionDetection, DragMoveEvent } from '@dnd-kit/core'
+import type { PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
+import type { AnnotationCardSide } from '@renderer/features/annotations/lib/annotationLayout'
 import type { Annotation, AnnotationCardOrder } from '@shared/types'
 import type { KeyboardEvent } from 'react'
-import type { PageAnnotationOverlay } from '../hooks/useAnnotationOverlay'
-import type { AnnotationCardSide } from '../lib/annotationLayout'
 import {
 
   DndContext,
@@ -15,18 +15,18 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
+import { Button } from '@renderer/components/ui/Button'
+import MarkdownInput from '@renderer/components/ui/MarkdownInput'
+import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import { clearCommentDraft, commentDraftOf, setCommentDraft } from '@renderer/features/annotations/commentDraftStore'
+import CardComment from '@renderer/features/annotations/components/CardComment'
+import { ANNOTATION_CARD_GAP } from '@renderer/features/annotations/lib/annotationLayout'
+import { cn } from '@renderer/lib/cn'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import { GripVertical, Maximize2, RotateCcw, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Button } from '@/components/ui/Button'
-import MarkdownInput from '@/components/ui/MarkdownInput'
-import ModalShell from '@/components/ui/ModalShell'
-import { cn } from '@/lib/cn'
-import { OVERLAY_Z } from '@/styles/overlayZ'
-import { clearCommentDraft, commentDraftOf, setCommentDraft } from '../commentDraftStore'
-import { ANNOTATION_CARD_GAP } from '../lib/annotationLayout'
-import CardComment from './CardComment'
 
 /**
  * @description 落点为移除被拖卡片后的目标栏与插入下标。
@@ -194,7 +194,7 @@ function AnnotationCard({
             aria-label="删除批注"
             className={cn(
               CARD_BTN_CLASS,
-              '[&_svg]:size-2.5 text-danger-text hover:bg-danger/15 hover:text-danger',
+              'text-danger-text hover:bg-danger/15 hover:text-danger [&_svg]:size-2.5',
               suspendHover && 'invisible',
             )}
             onClick={() => onDelete(id)}
@@ -205,45 +205,47 @@ function AnnotationCard({
         <CardComment a={annotation} onSave={saveComment} focusAnnId={focusAnnId} />
       </div>
       {/* 批注层容器 pointer-events-none 且页面包裹带 contain，弹窗须 portal 到 body 才可点、不被裁 */}
-      {expanded
-        && createPortal(
-          <ModalShell
-            z={OVERLAY_Z.modal}
-            ariaLabel="编辑批注"
-            escClose
-            dismissOnBackdrop
-            onDismiss={commitEditor}
-            panelClassName="flex h-[85vh] w-[60rem] flex-col overflow-hidden"
-          >
-            <div className="flex h-9 shrink-0 items-center justify-between border-b border-panel-border px-3 text-sm text-muted">
-              <span>编辑批注</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-2xs"
-                title="关闭并保存"
-                aria-label="关闭并保存"
-                className={CARD_BTN_CLASS}
-                onClick={commitEditor}
-              >
-                <X aria-hidden="true" />
-              </Button>
-            </div>
-            <MarkdownInput
-              value={commentDraftOf(id) ?? (annotation.comment || '')}
-              placeholder="添加评论…"
-              autoFocus
-              escRevert={false}
-              avoidInitialMathSourceEdit
-              className="min-h-0 flex-1 overflow-y-auto"
-              contentClassName="p-4 annotation-comment"
-              onChange={(md) => {
-                setCommentDraft(id, md)
-              }}
-            />
-          </ModalShell>,
-          document.body,
-        )}
+      <ModalPresence>
+        {expanded
+          && createPortal(
+            <ModalShell
+              z={OVERLAY_Z.modal}
+              ariaLabel="编辑批注"
+              escClose
+              dismissOnBackdrop
+              onDismiss={commitEditor}
+              panelClassName="flex h-[85vh] w-[60rem] flex-col overflow-hidden"
+            >
+              <div className="flex h-9 shrink-0 items-center justify-between border-b border-panel-border px-3 text-sm text-muted">
+                <span>编辑批注</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-2xs"
+                  title="关闭并保存"
+                  aria-label="关闭并保存"
+                  className={CARD_BTN_CLASS}
+                  onClick={commitEditor}
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              </div>
+              <MarkdownInput
+                value={commentDraftOf(id) ?? (annotation.comment || '')}
+                placeholder="添加评论…"
+                autoFocus
+                escRevert={false}
+                avoidInitialMathSourceEdit
+                className="min-h-0 flex-1 overflow-y-auto"
+                contentClassName="p-4 annotation-comment"
+                onChange={(md) => {
+                  setCommentDraft(id, md)
+                }}
+              />
+            </ModalShell>,
+            document.body,
+          )}
+      </ModalPresence>
     </>
   )
 }

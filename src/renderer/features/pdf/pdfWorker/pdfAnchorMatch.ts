@@ -1,8 +1,8 @@
-// 批注锚点匹配的纯文本/几何工具（无 pdf.js 依赖，便于单测）。
-
 /**
- * @description 词间距阈值（×字号）：同行相邻 text item 水平间距超过该比例才补空格。
+ * @description 批注锚点匹配的纯文本/几何工具（无 pdf.js 依赖，便于单测）。
+ * 词间距阈值（×字号）：同行相邻 text item 水平间距超过该比例才补空格。
  */
+
 export const SPACE_GAP_RATIO = 0.2
 
 /**

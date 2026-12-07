@@ -1,17 +1,20 @@
+/**
+ * @description PubMed（NCBI E-utilities）：esearch（字段标签/布尔算符/日期区间）+ efetch 摘要 XML 两步。
+ * 分类多选在 PubMed 无对应语法；行间算符 AND/OR/ANDNOT 映射 AND/OR/NOT（PubMed 原生布尔）。
+ * XML 解析与实体解码在 pubmedXml.ts。
+ */
+
+import type { SearchFilters, SearchItem, SearchPage, SearchSource } from '@main/domains/search/net/types'
 import type { SearchField } from '@shared/search/filters'
 import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
-// PubMed（NCBI E-utilities）：esearch（字段标签/布尔算符/日期区间）+ efetch 摘要 XML 两步。
-// 分类多选在 PubMed 无对应语法；行间算符 AND/OR/ANDNOT 映射 AND/OR/NOT（PubMed 原生布尔）。
-// XML 解析与实体解码在 pubmedXml.ts。
-import type { SearchFilters, SearchItem, SearchPage, SearchSource } from '../types'
+import { CONTACT_EMAIL, getText, parseJsonBody } from '@main/domains/search/net/http'
+import { buildConditionQuery, padDateParts } from '@main/domains/search/net/queryTerms'
+import { parsePubmedXml } from '@main/domains/search/net/sources/pubmedXml'
 import {
   SEARCH_CAPABILITIES,
 
   sourceSupportsSort,
 } from '@shared/search/net/capabilities'
-import { CONTACT_EMAIL, getText, parseJsonBody } from '../http'
-import { buildConditionQuery, padDateParts } from '../queryTerms'
-import { parsePubmedXml } from './pubmedXml'
 
 /**
  * @description SearchField → PubMed 字段标签；PubMed 无评论字段，co 退化全字段检索。

@@ -1,3 +1,14 @@
+/**
+ * @description translate 域编排：论文行右键触发 → 检测（提取引擎 translateDetect，秒级 CPU）→
+ * 跳过规则/并段 → 术语（DB 复用或挖掘）→ 翻译（缓存优先；页间并发跑，全局并发闸跨论文限流，
+ * 标题链为静态原文快照故各页零顺序依赖）→ 占位还原 → 等线即时子集回填 → 译文 PDF 挂附件。
+ */
+
+import type { ExtractorService } from '@main/domains/extract'
+import type { TranslateEngine } from '@main/domains/translate/pipeline/engines'
+import type { TranslateLlmConfig, TranslateLlmItem } from '@main/domains/translate/pipeline/llm'
+import type { Core, Emitter } from '@main/infra/core'
+import type { DbHandle } from '@main/infra/db/client'
 import type { TranslateCommercialCfgs } from '@shared/lib/translateEngines'
 import type {
   TranslateBlockData,
@@ -8,35 +19,16 @@ import type {
   TranslateRun,
   TranslateStage,
 } from '@shared/types'
-import type { Core, Emitter } from '../../infra/core'
-import type { DbHandle } from '../../infra/db/client'
-import type { ExtractorService } from '../extract'
-import type { TranslateEngine } from './pipeline/engines'
-import type { TranslateLlmConfig, TranslateLlmItem } from './pipeline/llm'
 import { join } from 'node:path'
-import { LAYOUT_CLS } from '@shared/lib/layoutModel'
-import { clampRange, TRANSLATE_CACHE_TTL_DEF, TRANSLATE_CONCURRENCY } from '@shared/lib/settingsMeta'
-import {
-  isCommercialTranslateEngine,
-  isWordEngineExtra,
-
-} from '@shared/lib/translateEngines'
-import log from 'electron-log/main'
-// translate 域编排：论文行右键触发 → 检测（提取引擎 translateDetect，秒级 CPU）→
-// 跳过规则/并段 → 术语（DB 复用或挖掘）→ 翻译（缓存优先；页间并发跑，全局并发闸跨论文限流，
-// 标题链为静态原文快照故各页零顺序依赖）→ 占位还原 → 等线即时子集回填 → 译文 PDF 挂附件。
-import { readFileSync, writeFileSync } from 'fs-extra'
-import { isStorageFrozen } from '../../infra/freeze'
-import { attachmentPath, resolveFolder } from '../../infra/paths'
-import * as attachmentsRepo from '../attachments'
+import { getAttachment, getAttachmentByItem, insertAttachment } from '@main/domains/attachments'
 import {
   encodeTranslatePageRanges,
 
   hasLatestPartialTranslateDetect,
   insertTask,
   requireModels,
-} from '../extract'
-import { buildTranslatedPdf } from './pipeline/backfill'
+} from '@main/domains/extract'
+import { buildTranslatedPdf } from '@main/domains/translate/pipeline/backfill'
 import {
   datamuseLookup,
   detectSingleWord,
@@ -45,12 +37,23 @@ import {
   resolveTranslateChoice,
   translateByEngine,
   youdaoLookup,
-} from './pipeline/engines'
-import { restorePlaceholders, setLlmLogger, TRANSLATE_PROMPT_VER } from './pipeline/llm'
-import { applySkipRules, mergeSlivers } from './pipeline/skipMerge'
-import { buildGlossary, glossaryBlockFor } from './pipeline/terms'
-import * as repos from './repos'
-import { DynamicSemaphore } from './semaphore'
+} from '@main/domains/translate/pipeline/engines'
+import { restorePlaceholders, setLlmLogger, TRANSLATE_PROMPT_VER } from '@main/domains/translate/pipeline/llm'
+import { applySkipRules, mergeSlivers } from '@main/domains/translate/pipeline/skipMerge'
+import { buildGlossary, glossaryBlockFor } from '@main/domains/translate/pipeline/terms'
+import { cacheGet, cachePurgeExpired, cacheSet, glossaryDeleteByPaper, glossaryList, glossaryReplace } from '@main/domains/translate/repos'
+import { DynamicSemaphore } from '@main/domains/translate/semaphore'
+import { isStorageFrozen } from '@main/infra/freeze'
+import { attachmentPath, resolveFolder } from '@main/infra/paths'
+import { LAYOUT_CLS } from '@shared/lib/layoutModel'
+import { clampRange, TRANSLATE_CACHE_TTL_DEF, TRANSLATE_CONCURRENCY } from '@shared/lib/settingsMeta'
+import {
+  isCommercialTranslateEngine,
+  isWordEngineExtra,
+
+} from '@shared/lib/translateEngines'
+import log from 'electron-log/main'
+import { readFileSync, writeFileSync } from 'fs-extra'
 
 const trLog = log.scope('translate')
 
@@ -169,7 +172,7 @@ export async function translateText(
       ? cacheParams(cfg)
       : JSON.stringify({ tl: 'zh-CN' }),
   }
-  const hit = repos.cacheGet(handle, ckey, src, cutoffMs)
+  const hit = cacheGet(handle, ckey, src, cutoffMs)
   if (hit)
     return { text: hit }
   try {
@@ -179,7 +182,7 @@ export async function translateText(
     const t = out?.[0]
     if (!t)
       return { error: '翻译失败' }
-    repos.cacheSet(handle, ckey, src, t)
+    cacheSet(handle, ckey, src, t)
     return { text: t }
   }
   catch (err) {
@@ -198,7 +201,7 @@ export async function translateText(
  * @param text 待翻译文本（内部去首尾空白）。
  * @param settings 全量设置（读 wordTranslateEngine / sentenceTranslateEngine / translateProfiles / translateCacheTtl）。
  * @param signal 中止信号。
- * @returns ok=true 带译文；ok=false 带人话错误。
+ * @returns 成功时返回译文；失败时返回可读的错误信息。
  * @remarks 路由只看文本语言单位，与调用方场景无关；新增翻译点一律走本函数。
  */
 export async function translate(
@@ -220,7 +223,7 @@ export async function translate(
         engine: choice,
         params: JSON.stringify({ tl: 'zh-CN' }),
       }
-      const hit = repos.cacheGet(cacheHandle, ckey, word, cutoff)
+      const hit = cacheGet(cacheHandle, ckey, word, cutoff)
       if (hit)
         return { ok: true, text: hit }
       const out
@@ -230,7 +233,7 @@ export async function translate(
             ? await datamuseLookup(word, signal)
             : await youdaoLookup(word, signal)
       if (out) {
-        repos.cacheSet(cacheHandle, ckey, word, out)
+        cacheSet(cacheHandle, ckey, word, out)
         return { ok: true, text: out }
       }
       return {
@@ -319,7 +322,7 @@ export class TranslateService {
     // 启动清扫：过期缓存条目物理删除（0=永久时跳过）
     const cutoff = cacheCutoff(Number(deps.getSettings().translateCacheTtl))
     if (cutoff !== null)
-      repos.cachePurgeExpired(deps.core.localHandle, cutoff)
+      cachePurgeExpired(deps.core.localHandle, cutoff)
   }
 
   /**
@@ -369,7 +372,7 @@ export class TranslateService {
     this.llmSlots.tune(clampRange(s.translateConcurrency, TRANSLATE_CONCURRENCY))
     requireModels(core, 'layout')
     const cacheCutoffMs = cacheCutoff(Number(s.translateCacheTtl))
-    const att = attachmentsRepo.getAttachment(core.handle, attachmentId)
+    const att = getAttachment(core.handle, attachmentId)
     if (!att)
       throw new Error('附件不存在')
     if (String(att.ext).toLowerCase() !== 'pdf')
@@ -463,7 +466,7 @@ export class TranslateService {
    * @description 论文删除后的本机表清理：清其术语表行（跨库无 FK 级联，删论文命令编排层调用）。
    */
   purgeGlossary(paperId: string): void {
-    repos.glossaryDeleteByPaper(this.deps.core.localHandle, paperId)
+    glossaryDeleteByPaper(this.deps.core.localHandle, paperId)
   }
 
   /**
@@ -524,7 +527,7 @@ export class TranslateService {
       this.emitProgress(job, 'terms', 0, 0)
       let glossary: Array<{ src: string, tgt: string }> = []
       if (job.engine === 'openai-compat' || job.engine === 'index-translate') {
-        glossary = repos.glossaryList(core.localHandle, job.paperId)
+        glossary = glossaryList(core.localHandle, job.paperId)
         if (!glossary.length || refreshGlossary) {
           const pureNoise = (t: string) => /^[\s0-9{v}[\]().,-]+$/.test(t)
           await this.llmSlots.acquire(signal)
@@ -557,7 +560,7 @@ export class TranslateService {
           glossary = [
             ...merged.values(),
           ]
-          repos.glossaryReplace(core.localHandle, job.paperId, glossary)
+          glossaryReplace(core.localHandle, job.paperId, glossary)
           trLog.info(`glossary updated ${job.paperId}: ${glossary.length} 条`)
         }
       }
@@ -604,7 +607,7 @@ export class TranslateService {
           return
         const misses: Array<{ b: TranslateBlockData, ctx: string }> = []
         for (const b of pageBlocks) {
-          const hit = repos.cacheGet(core.localHandle, ckey, b.text, cacheCutoffMs)
+          const hit = cacheGet(core.localHandle, ckey, b.text, cacheCutoffMs)
           if (hit) {
             b.zh = hit
             done++
@@ -651,7 +654,7 @@ export class TranslateService {
             const t = out[i]
             if (typeof t === 'string' && t) {
               b.zh = restorePlaceholders(t, b.spans)
-              repos.cacheSet(core.localHandle, ckey, b.text, t)
+              cacheSet(core.localHandle, ckey, b.text, t)
             }
           })
         }
@@ -676,9 +679,9 @@ export class TranslateService {
       const bytes = await buildTranslatedPdf(readFileSync(pdfPath), pages, usedChars, signal)
       signal.throwIfAborted()
       writeFileSync(join(resolveFolder(core, job.paperId), job.zhName), bytes)
-      const existing = attachmentsRepo.getAttachmentByItem(core.handle, job.paperId, job.zhName)
+      const existing = getAttachmentByItem(core.handle, job.paperId, job.zhName)
       if (!existing)
-        attachmentsRepo.insertAttachment(core.handle, job.paperId, 'pdf', job.zhName)
+        insertAttachment(core.handle, job.paperId, 'pdf', job.zhName)
       trLog.info(`translate done ${job.paperId} :: ${job.zhName}`)
       outcome = { event: 'translate-done', failedPages }
     }

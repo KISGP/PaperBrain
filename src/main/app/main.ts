@@ -1,42 +1,44 @@
-import type { Backend, Deps } from './backend'
-import type { WelcomeStorage } from './welcome'
+/**
+ * @description PaperBrain Electron 主进程入口：日志 → 就绪 → 存储检查 →（就绪：后端+主界面；未就绪：主窗引导页）。
+ */
+
+import type { Backend, Deps } from '@main/app/backend'
+import type { WelcomeStorage } from '@main/app/welcome'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
-// PaperBrain Electron 主进程入口：日志 → 就绪 → 存储检查 →（就绪：后端+主界面；未就绪：主窗引导页）。
-import { isCancelledError } from '@shared/cancelledError'
-import { isChatDocKey } from '@shared/docKey'
-import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT } from '@shared/zotero'
-import { app, BrowserWindow, crashReporter, dialog, ipcMain, nativeTheme, protocol } from 'electron'
-import log from 'electron-log/main'
-import { stopAnnotatedPdfExports, stopModelDownloads } from '../domains/extract'
-import * as latexService from '../domains/latex/service'
-import { AttachmentWatcher } from '../domains/papers/attachmentWatcher'
-import * as settingsRepo from '../domains/settings/service'
-import * as syncService from '../domains/sync/service'
-import { scheduleStartupCheck, startUpdater } from '../domains/updater/service'
-import * as readerTabs from '../tabs'
-import * as chatWindow from '../windows/chatWindow'
+import { initBackend } from '@main/app/backend'
+import { broadcast, broadcastBackendEvent, installEventChannel } from '@main/app/events'
+import { invokeRoute } from '@main/app/ipc'
+import { installPbimgProtocol } from '@main/app/protocol'
+import {
+  cleanupPreviousDir,
+  inspectWelcomeStorage,
+} from '@main/app/welcome'
+import { stopAnnotatedPdfExports, stopModelDownloads } from '@main/domains/extract'
+import { cancelAllCompiles, cancelEngineInstall, cleanupEngineArtifacts, cleanupPreviews } from '@main/domains/latex'
+import { AttachmentWatcher } from '@main/domains/papers'
+import { getSettings } from '@main/domains/settings'
+import { isConflictResolutionBlocked, startScheduler } from '@main/domains/sync'
+import { scheduleStartupCheck, startUpdater } from '@main/domains/updater'
+import { closeAllTabs, destroyAll, isPaperActivelyRead, setQuitting } from '@main/tabs'
+import { deliverAgentEvent } from '@main/windows/chatWindow'
 import {
   createMainWindow,
   getMainWindow,
-} from '../windows/mainWindow'
+} from '@main/windows/mainWindow'
 import {
   initThemeProvider,
   resolvedSchemePair,
   resolvedTheme,
   resolvedThemeScheme,
   syncWindowBackgrounds,
-} from '../windows/theme'
-import { setMaximizedBroadcast } from '../windows/windowState'
-import { initBackend } from './backend'
-import { broadcast, broadcastBackendEvent, installEventChannel } from './events'
-import { invokeRoute } from './ipc'
-import { installPbimgProtocol } from './protocol'
-import {
-  cleanupPreviousDir,
-  inspectWelcomeStorage,
-
-} from './welcome'
+} from '@main/windows/theme'
+import { setMaximizedBroadcast } from '@main/windows/windowState'
+import { isCancelledError } from '@shared/cancelledError'
+import { isChatDocKey } from '@shared/docKey'
+import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT } from '@shared/zotero'
+import { app, BrowserWindow, crashReporter, dialog, ipcMain, nativeTheme, protocol } from 'electron'
+import log from 'electron-log/main'
 
 app.setName('PaperBrain')
 crashReporter.start({ uploadToServer: false })
@@ -117,7 +119,7 @@ function startApplication(storage: WelcomeStorage): boolean {
               win.webContents.send('event', { event, payload })
             return
           }
-          if (docKey && chatWindow.deliverAgentEvent(docKey, event, payload))
+          if (docKey && deliverAgentEvent(docKey, event, payload))
             return
         }
         broadcastBackendEvent(event, payload)
@@ -145,7 +147,7 @@ function startApplication(storage: WelcomeStorage): boolean {
             properties: ['openDirectory'],
           }),
       },
-      readerTabs.isPaperActivelyRead,
+      isPaperActivelyRead,
       storage.previousDir,
       (phase, durationMs) => {
         startupTimings[phase] = durationMs
@@ -171,8 +173,8 @@ function startApplication(storage: WelcomeStorage): boolean {
   const { deps: currentDeps } = prepared
   prepared.start()
   try {
-    const settings = settingsRepo.getSettings(currentDeps.core)
-    latexService.cleanupPreviews(settings.latexPreviewRetentionDays)
+    const settings = getSettings(currentDeps.core)
+    cleanupPreviews(settings.latexPreviewRetentionDays)
     if (settings.zoteroConnectorEnabled !== false) {
       void currentDeps.connector.setEnabled(true).catch((error: unknown) => {
         rootLog.error('Zotero Connector 启动失败', error)
@@ -182,7 +184,7 @@ function startApplication(storage: WelcomeStorage): boolean {
   catch (error) {
     rootLog.error('应用后台服务设置初始化失败', error)
   }
-  latexService.cleanupEngineArtifacts(currentDeps.core)
+  cleanupEngineArtifacts(currentDeps.core)
   try {
     attachmentWatcher = new AttachmentWatcher(currentDeps.core, currentDeps.emit)
   }
@@ -190,7 +192,7 @@ function startApplication(storage: WelcomeStorage): boolean {
     rootLog.error('附件监听启动失败', error)
   }
 
-  stopSyncScheduler = syncService.startScheduler(currentDeps.core, currentDeps.emit)
+  stopSyncScheduler = startScheduler(currentDeps.core, currentDeps.emit)
   startUpdater(currentDeps.emit)
   scheduleStartupCheck()
   startupTimings.backend = performance.now() - backendStartedAt
@@ -224,7 +226,7 @@ app.whenReady().then(() => {
   initThemeProvider(() => {
     const current = getDeps()
     return current
-      ? settingsRepo.getSettings(current.core)
+      ? getSettings(current.core)
       : undefined
   })
   nativeTheme.on('updated', () => syncWindowBackgrounds())
@@ -243,7 +245,7 @@ app.whenReady().then(() => {
       if (cmd === 'welcome_get' && startupStatusOverride)
         return startupStatusOverride
       const deps = getDeps()
-      if (deps && !CONFLICT_RECOVERY_COMMANDS.has(cmd) && syncService.isConflictResolutionBlocked(deps.core))
+      if (deps && !CONFLICT_RECOVERY_COMMANDS.has(cmd) && isConflictResolutionBlocked(deps.core))
         throw new Error('同步裁决尚待恢复，请重试同步后再访问文库')
       const result = await invokeRoute(getDeps, cmd, args ?? {})
       if (
@@ -341,18 +343,18 @@ app.on('before-quit', (event) => {
   quitPreparationStarted = true
   void (async () => {
     try {
-      const closedDocs = await readerTabs.closeAllTabs()
+      const closedDocs = await closeAllTabs()
       if (!closedDocs) {
         rootLog.warn('阅读标签关闭确认未通过（用户取消或渲染层无响应），退出已中止')
         quitPreparationStarted = false
         return
       }
-      readerTabs.setQuitting(true)
-      latexService.cancelAllCompiles()
-      latexService.cancelEngineInstall()
+      setQuitting(true)
+      cancelAllCompiles()
+      cancelEngineInstall()
       stopSyncScheduler?.()
       stopSyncScheduler = null
-      readerTabs.destroyAll()
+      destroyAll()
       const deps = getDeps()
       deps?.agent.dispose()
       deps?.translatorServer.dispose()

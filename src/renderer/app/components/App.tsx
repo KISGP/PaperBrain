@@ -1,44 +1,40 @@
+import type { SettingsSectionRequest } from '@renderer/features/settings/components/Settings'
 import type React from 'react'
-import type { SettingsSectionRequest } from '@/features/settings/components/Settings'
-import { useQueryClient } from '@tanstack/react-query'
-import gsap from 'gsap'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import toast from 'react-hot-toast'
-import { Cell, Grid, Gridline, useGridRef } from 'react-resizable-panels'
-import Rail from '@/app/components/Rail'
-import { TitlebarControlsProvider } from '@/app/components/TitlebarControls'
-import TopBar from '@/app/components/TopBar'
-import { useApp } from '@/app/hooks/useApp'
-import { useProjectProgressEvents } from '@/app/hooks/useProjectProgressEvents'
-import { useServerEvents } from '@/app/hooks/useServerEvents'
-import Welcome from '@/app/Welcome'
-import Add from '@/features/add/components/Add'
-import ChatPage from '@/features/agent/components/ChatPage'
-import { useChatBridge } from '@/features/agent/hooks/useChatBridge'
-import FeishuDocs from '@/features/cloud-docs/feishu/FeishuDocs'
-import GoogleDocsPage from '@/features/cloud-docs/google-docs/GoogleDocsPage'
-import TencentDocsPage from '@/features/cloud-docs/tencent-docs/TencentDocsPage'
-import { useModelDownloadEvents } from '@/features/extract/hooks/useModelDownloadEvents'
-import GraphView from '@/features/graph/components/GraphView'
-import GroupView from '@/features/groups/components/GroupView'
-import { useLatexEngineEvents } from '@/features/latex/hooks/useLatexEngineEvents'
-import InspectorDrawer from '@/features/papers/components/InspectorDrawer'
-import PaperList from '@/features/papers/components/PaperList'
-import { useAttachmentEvents } from '@/features/papers/hooks/useAttachmentEvents'
-import { useDownloadEvents } from '@/features/papers/hooks/useDownloadEvents'
-import { useFigureEvents } from '@/features/papers/hooks/useFigureEvents'
-import RssView from '@/features/rss/components/RssView'
-import { useRssEvents } from '@/features/rss/hooks/useRssEvents'
-import { useRssAutoRefresh } from '@/features/rss/useRssAutoRefresh'
-import { useLocalSearchIndexEvents } from '@/features/search/local/hooks/useLocalSearchEvents'
-import Settings from '@/features/settings/components/Settings'
-import LibraryManagePage from '@/features/tags/components/LibraryManagePage'
-import TagView from '@/features/tags/components/TagView'
-import { useTranslateEvents } from '@/features/translate/hooks/useTranslateEvents'
-import Wordbook from '@/features/wordbook/components/Wordbook'
-import { cn } from '@/lib/cn'
-import { listen } from '@/lib/ipc'
-import { isUiMotionReduced } from '@/lib/motion'
+import Rail from '@renderer/app/components/Rail'
+import SearchPage from '@renderer/app/components/SearchPage'
+import { TitlebarControlsProvider } from '@renderer/app/components/TitlebarControls'
+import TopBar from '@renderer/app/components/TopBar'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { useProjectProgressEvents } from '@renderer/app/hooks/useProjectProgressEvents'
+import { useServerEvents } from '@renderer/app/hooks/useServerEvents'
+import Welcome from '@renderer/app/Welcome'
+import Add from '@renderer/features/add/components/Add'
+import ChatPage from '@renderer/features/agent/components/ChatPage'
+import { useChatBridge } from '@renderer/features/agent/hooks/useChatBridge'
+import FeishuDocs from '@renderer/features/cloud-docs/feishu/FeishuDocs'
+import GoogleDocsPage from '@renderer/features/cloud-docs/google-docs/GoogleDocsPage'
+import TencentDocsPage from '@renderer/features/cloud-docs/tencent-docs/TencentDocsPage'
+import { useModelDownloadEvents } from '@renderer/features/extract/hooks/useModelDownloadEvents'
+import GraphView from '@renderer/features/graph/components/GraphView'
+import GroupView from '@renderer/features/groups/components/GroupView'
+import { useLatexEngineEvents } from '@renderer/features/latex/hooks/useLatexEngineEvents'
+import InspectorDrawer from '@renderer/features/papers/components/InspectorDrawer'
+import PaperList from '@renderer/features/papers/components/PaperList'
+import { useAttachmentEvents } from '@renderer/features/papers/hooks/useAttachmentEvents'
+import { useDownloadEvents } from '@renderer/features/papers/hooks/useDownloadEvents'
+import { useFigureEvents } from '@renderer/features/papers/hooks/useFigureEvents'
+import RssView from '@renderer/features/rss/components/RssView'
+import { useRssEvents } from '@renderer/features/rss/hooks/useRssEvents'
+import { useRssAutoRefresh } from '@renderer/features/rss/useRssAutoRefresh'
+import { useLocalSearchIndexEvents } from '@renderer/features/search/local/hooks/useLocalSearchEvents'
+import Settings from '@renderer/features/settings/components/Settings'
+import LibraryManagePage from '@renderer/features/tags/components/LibraryManagePage'
+import TagView from '@renderer/features/tags/components/TagView'
+import { useTranslateEvents } from '@renderer/features/translate/hooks/useTranslateEvents'
+import Wordbook from '@renderer/features/wordbook/components/Wordbook'
+import { cn } from '@renderer/lib/cn'
+import { listen } from '@renderer/lib/ipc'
+import { isUiMotionReduced } from '@renderer/lib/motion'
 import {
   pxToRailWidth,
   RAIL_WIDTH_COLLAPSED,
@@ -47,11 +43,15 @@ import {
   railWidthToPx,
   readRailWidth,
   remToPx,
-} from '@/lib/railWidth'
-import { onUsedRootFontSizeChange } from '@/lib/rootFontSize'
-import { saveSetting } from '@/lib/settings'
-import { refreshUiThemeFromSettings } from '@/lib/theme'
-import SearchPage from './SearchPage'
+} from '@renderer/lib/railWidth'
+import { onUsedRootFontSizeChange } from '@renderer/lib/rootFontSize'
+import { saveSetting } from '@renderer/lib/settings'
+import { refreshUiThemeFromSettings } from '@renderer/lib/theme'
+import { useQueryClient } from '@tanstack/react-query'
+import gsap from 'gsap'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import toast from 'react-hot-toast'
+import { Cell, Grid, Gridline, useGridRef } from 'react-resizable-panels'
 
 /* 顶栏行高：rem 声明，随根字号缩放 */
 const TOP_HEIGHT = '2.75rem'
@@ -318,7 +318,7 @@ function AppShell() {
   const contentCellCls = 'min-w-0 min-h-0'
   /* 圆角面板阴影沿用主题 token（--shadow-pb，浅/深主题自动切换） */
   const contentInnerCls = cn(
-    'flex h-full min-w-0 min-h-0 flex-col overflow-hidden bg-panel',
+    'flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-panel',
     rounded && 'rounded-lg border border-chipborder shadow-pb',
   )
 
@@ -413,7 +413,7 @@ function AppShell() {
           row={0}
           rowSpan={2}
           disabled={!sideOpen || railAnimating}
-          className="h-full w-[0.125rem] justify-self-start bg-transparent transition-colors data-[separator=hover]:bg-accent data-[separator=active]:bg-accent"
+          className="h-full w-0.5 justify-self-start bg-transparent transition-colors data-[separator=active]:bg-accent data-[separator=hover]:bg-accent"
         />
       </Grid>
     </TitlebarControlsProvider>

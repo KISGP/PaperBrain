@@ -1,6 +1,9 @@
-// 附件删除确认对话框：图表/标注连带统计与「下次不再询问」槽，壳体走公共 ConfirmDialog。
-import ConfirmDialog from '@/components/widget/ConfirmDialog'
-import { OVERLAY_Z } from '@/styles/overlayZ'
+/**
+ * @description 附件删除确认对话框：图表/标注连带统计与「下次不再询问」槽，壳体走公共 ConfirmDialog。
+ */
+
+import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 
 export interface DeletePrompt {
   id: string
@@ -31,7 +34,7 @@ export default function DeleteConfirmDialog({
       onConfirm={onConfirm}
       onCancel={onCancel}
     >
-      <div className="mt-2 break-all text-base text-text">{prompt.name}</div>
+      <div className="mt-2 text-base break-all text-text">{prompt.name}</div>
       <div className="mt-2 text-sm leading-relaxed text-muted">
         {prompt.annotations == null || prompt.figures == null
           ? '关联标注/图表统计失败，删除附件将一并删除这些数据'

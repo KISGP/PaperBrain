@@ -1,10 +1,13 @@
+/**
+ * @description 索引写入：论文结构化文字与附件文本进 FTS，附件版本状态（断点续传）进文件表。
+ * 函数收显式连接参数，不共享类状态；进度经 IndexProgressHandle 回调口由编排类注入。
+ */
+
 import type Database from 'better-sqlite3'
-// 索引写入：论文结构化文字与附件文本进 FTS，附件版本状态（断点续传）进文件表。
-// 函数收显式连接参数，不共享类状态；进度经 IndexProgressHandle 回调口由编排类注入。
 import { readFile, stat } from 'node:fs/promises'
-import { attachmentPathIn } from '../../../infra/paths'
-import { extractPdfPages } from '../../../infra/pdfiumText'
-import { ANNOTATION_SEP, FILES_TABLE, FTS_TABLE } from './schema'
+import { ANNOTATION_SEP, FILES_TABLE, FTS_TABLE } from '@main/domains/search/local/schema'
+import { attachmentPathIn } from '@main/infra/paths'
+import { extractPdfPages } from '@main/infra/pdfiumText'
 
 export const INDEXED_EXTS = new Set([
   'pdf',

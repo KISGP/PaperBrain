@@ -1,7 +1,9 @@
-// 实际生效的根字号测量。系统级文字缩放（Windows「文本大小」等）作用于根元素字号的使用值：
-// CSS rem 按使用值解析，而 getComputedStyle(html).fontSize 返回的仍是不含缩放的指定值，
-// 两条链路由此出现两套基准。此处用 100rem 定宽探针元素实测使用值，供 JS 侧 rem→px 换算与
-// 轨道尺寸计算对齐 CSS 布局。
+/**
+ * @description 实际生效的根字号测量。系统级文字缩放（Windows「文本大小」等）作用于根元素字号的使用值：
+ * CSS rem 按使用值解析，而 getComputedStyle(html).fontSize 返回的仍是不含缩放的指定值，
+ * 两条链路由此出现两套基准。此处用 100rem 定宽探针元素实测使用值，供 JS 侧 rem→px 换算与
+ * 轨道尺寸计算对齐 CSS 布局。
+ */
 
 let probe: HTMLDivElement | null = null
 let cached = 0

@@ -1,12 +1,11 @@
+import type { CloudDocsAccountState } from '@renderer/features/cloud-docs/CloudDocsAccountCard'
 import type { ReactNode } from 'react'
-import type { CloudDocsAccountState } from '../CloudDocsAccountCard'
+import { Button } from '@renderer/components/ui/Button'
+import CloudDocsAccountCard from '@renderer/features/cloud-docs/CloudDocsAccountCard'
+import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { isCancelledError, unwrapAuthorization } from '@shared/cancelledError'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ExternalLink, LogOut, RefreshCw, X } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
-
-import CloudDocsAccountCard from '../CloudDocsAccountCard'
-import { cloudDocsQueryKeys } from '../queryKeys'
 
 export default function TencentDocsSettings({ icon }: { icon: string }) {
   const client = useQueryClient()

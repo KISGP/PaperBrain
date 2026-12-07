@@ -1,10 +1,13 @@
-import type { Core } from './core'
-// 附件磁盘路径唯一构造点：<dataDir>/attachments/<sanitizeId(itemId)>/<relativePath>。
-// 消费方：papers 附件操作、extract 产物落盘、translate 正文定位、canvas 文本附件等；
-// 以 DB 行为源的附件相对路径统一走 attachmentPath（守卫 + 越界校验）。
+/**
+ * @description 附件磁盘路径唯一构造点：<dataDir>/attachments/<sanitizeId(itemId)>/<relativePath>。
+ * 消费方：papers 附件操作、extract 产物落盘、translate 正文定位、canvas 文本附件等；
+ * 以 DB 行为源的附件相对路径统一走 attachmentPath（守卫 + 越界校验）。
+ */
+
+import type { Core } from '@main/infra/core'
 import { isAbsolute, join, relative } from 'node:path'
+import { isUnsafePathPart } from '@main/infra/core'
 import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
-import { isUnsafePathPart } from './core'
 
 /**
  * @description 附件根目录 = <dataDir>/attachments。

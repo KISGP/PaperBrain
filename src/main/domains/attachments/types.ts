@@ -1,6 +1,9 @@
-import type { Core, Emitter } from '../../infra/core'
-// 附件域端口：标签占用判定与跨域副作用由 app 装配层实现，本域不引用 extract/tabs 实现。
-import type { DbHandle } from '../../infra/db/client'
+/**
+ * @description 附件域端口：标签占用判定与跨域副作用由 app 装配层实现，本域不引用 extract/tabs 实现。
+ */
+
+import type { Core, Emitter } from '@main/infra/core'
+import type { DbHandle } from '@main/infra/db/client'
 
 /**
  * @description 附件读取标签占用判定面。

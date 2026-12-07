@@ -1,15 +1,14 @@
+import type { AttachmentFiles } from '@main/domains/extract/attachmentFiles'
+import type { DetectPool } from '@main/domains/extract/detectPool'
+import type { ExtractorService, ExtractResult } from '@main/domains/extract/service'
+import type { Core } from '@main/infra/core'
 import type { FormulaItem, FormulaRegionRect } from '@shared/types'
-import type { Core } from '../../infra/core'
-import type { AttachmentFiles } from './attachmentFiles'
-import type { DetectPool } from './detectPool'
-import type { ExtractorService, ExtractResult } from './service'
-// 公式提取业务：按附件 PDF 提取展示与行内公式 LaTeX。
+import { installedModels, layoutModelFile, requireModels } from '@main/domains/extract/modelAssets'
+import { groupFormulaRegions } from '@main/domains/extract/pipeline/grouping'
+import { activeFormulaAt, activeFormulaAtForAttachment, activeFormulas, getTask, insertTask, latestTaskForAttachment, setPriority } from '@main/domains/extract/repos/extractTasks'
+import { findFormulaAt } from '@main/domains/extract/repos/formulas'
+import { attachmentPath } from '@main/infra/paths'
 import { existsSync } from 'fs-extra'
-import { attachmentPath } from '../../infra/paths'
-import { installedModels, layoutModelFile, requireModels } from './modelAssets'
-import { groupFormulaRegions } from './pipeline/grouping'
-import * as tasksRepo from './repos/extractTasks'
-import * as formulasRepo from './repos/formulas'
 
 const FORMULA_OUTPUT_VERSION = 'latex-inline-v1'
 const FORMULA_REUSE_STORED = 'reuse-stored-formulas-v1'
@@ -111,7 +110,7 @@ export function startExtraction(deps: FormulaDeps, paperId: string): number {
     throw new Error('该论文没有 PDF 附件')
   const pending = pdfs.flatMap((pdf) => {
     const pdfPath = attachmentPath(deps.core, paperId, pdf.fileName)
-    const latest = tasksRepo.latestTaskForAttachment(deps.core.localHandle, pdf.id, 'formulas')
+    const latest = latestTaskForAttachment(deps.core.localHandle, pdf.id, 'formulas')
     if (!existsSync(pdfPath) || (latest?.state === 'done' && hasFormulaOutputVersion(latest.outputs)))
       return []
     return [
@@ -122,9 +121,9 @@ export function startExtraction(deps: FormulaDeps, paperId: string): number {
     requireModels(deps.core, 'layout', 'formula')
   let inserted = 0
   for (const { pdf, pdfPath } of pending) {
-    if (tasksRepo.activeFormulas(deps.core.localHandle, paperId).some(row => row.attachmentId === pdf.id))
+    if (activeFormulas(deps.core.localHandle, paperId).some(row => row.attachmentId === pdf.id))
       continue
-    const id = tasksRepo.insertTask(deps.core.localHandle, {
+    const id = insertTask(deps.core.localHandle, {
       kind: 'formulas',
       paperId,
       attachmentId: pdf.id,
@@ -177,7 +176,7 @@ export async function extractAt(
   if (!existsSync(pdfPath))
     throw new Error(`PDF 文件不存在：${fileName}`)
 
-  const saved = formulasRepo.findFormulaAt(
+  const saved = findFormulaAt(
     deps.core.handle,
     paperId,
     attachment.id,
@@ -189,14 +188,14 @@ export async function extractAt(
     return saved
 
   const models = installedModels(deps.core)
-  const activeFull = tasksRepo.activeFormulas(deps.core.localHandle, paperId).find(
+  const activeFull = activeFormulas(deps.core.localHandle, paperId).find(
     row => row.attachmentId === attachment.id,
   )
   if (activeFull && (activeFull.state === 'running' || (models.layout && models.formula))) {
     const result = await waitForTask(deps, activeFull.id, 50)
     if (result.type === 'error')
       throw new Error(result.message || '公式提取失败')
-    const afterFull = formulasRepo.findFormulaAt(
+    const afterFull = findFormulaAt(
       deps.core.handle,
       paperId,
       attachment.id,
@@ -224,7 +223,7 @@ export async function extractAt(
   )
   if (!region)
     return null
-  const afterDetection = formulasRepo.findFormulaAt(
+  const afterDetection = findFormulaAt(
     deps.core.handle,
     paperId,
     attachment.id,
@@ -238,7 +237,7 @@ export async function extractAt(
   requireModels(deps.core, 'formula')
   const normalizedTarget: FormulaAtTarget = { page: click.page, region }
   const encodedTarget = formulaAtOutput(normalizedTarget)
-  const rowId = tasksRepo.insertTask(deps.core.localHandle, {
+  const rowId = insertTask(deps.core.localHandle, {
     kind: FORMULA_AT_KIND,
     paperId,
     attachmentId: attachment.id,
@@ -248,7 +247,7 @@ export async function extractAt(
   })
   const active = rowId
     ? null
-    : tasksRepo.activeFormulaAt(deps.core.localHandle, paperId, attachment.id, encodedTarget)
+    : activeFormulaAt(deps.core.localHandle, paperId, attachment.id, encodedTarget)
   const taskId = rowId ?? active?.id
   if (!taskId)
     throw new Error('无法创建公式识别任务')
@@ -283,24 +282,24 @@ export async function ensureAttachmentFormulas(
   if (!existsSync(pdfPath))
     throw new Error(`PDF 文件不存在：${attachment.file_name}`)
   while (true) {
-    const latest = tasksRepo.latestTaskForAttachment(deps.core.localHandle, attachmentId, 'formulas')
+    const latest = latestTaskForAttachment(deps.core.localHandle, attachmentId, 'formulas')
     if (latest?.state === 'done' && hasFormulaOutputVersion(latest.outputs))
       return
     requireModels(deps.core, 'layout', 'formula')
-    const activePointTasks = tasksRepo.activeFormulaAtForAttachment(
+    const activePointTasks = activeFormulaAtForAttachment(
       deps.core.localHandle,
       paperId,
       attachmentId,
     )
     for (const active of activePointTasks) await waitForTask(deps, active.id, 50)
 
-    let task = tasksRepo.latestTaskForAttachment(deps.core.localHandle, attachmentId, 'formulas')
+    let task = latestTaskForAttachment(deps.core.localHandle, attachmentId, 'formulas')
     if (task?.state === 'done' && hasFormulaOutputVersion(task.outputs))
       return
     if (activePointTasks.length)
       requireModels(deps.core, 'layout', 'formula')
     if (!task || (task.state !== 'pending' && task.state !== 'running')) {
-      const taskId = tasksRepo.insertTask(deps.core.localHandle, {
+      const taskId = insertTask(deps.core.localHandle, {
         kind: 'formulas',
         paperId,
         attachmentId,
@@ -309,10 +308,10 @@ export async function ensureAttachmentFormulas(
         outputs: [FORMULA_OUTPUT_VERSION, FORMULA_REUSE_STORED],
       })
       task = taskId
-        ? tasksRepo.getTask(deps.core.localHandle, taskId)
+        ? getTask(deps.core.localHandle, taskId)
         : null
       if (!task)
-        task = tasksRepo.latestTaskForAttachment(deps.core.localHandle, attachmentId, 'formulas')
+        task = latestTaskForAttachment(deps.core.localHandle, attachmentId, 'formulas')
     }
     if (!task)
       throw new Error('无法创建公式提取任务')
@@ -322,7 +321,7 @@ export async function ensureAttachmentFormulas(
       callbacks.push(resolve)
       deps.taskWaiters.set(task.id, callbacks)
     })
-    tasksRepo.setPriority(deps.core.localHandle, task.id, 50)
+    setPriority(deps.core.localHandle, task.id, 50)
     deps.extractor.notify()
     const result = await wait
     if (result.type === 'error')
@@ -341,7 +340,7 @@ async function waitForTask(deps: FormulaDeps, taskId: string, priority: number):
     callbacks.push(resolve)
     deps.taskWaiters.set(taskId, callbacks)
   })
-  tasksRepo.setPriority(deps.core.localHandle, taskId, priority)
+  setPriority(deps.core.localHandle, taskId, priority)
   deps.extractor.notify()
   return wait
 }

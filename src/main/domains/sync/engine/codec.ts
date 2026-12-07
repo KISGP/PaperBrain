@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { isRecord } from '../../../infra/records'
+import { isRecord } from '@main/infra/records'
 
 /**
  * @description 稳定序列化任意 JSON 数据。

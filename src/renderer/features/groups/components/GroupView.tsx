@@ -1,15 +1,19 @@
+/**
+ * @description 分组视图：保留分组管理顶栏，成员论文列表复用完整论文列表行为。
+ */
+
 import type { Paper } from '@shared/types'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
+import { ModalPresence } from '@renderer/components/ui/ModalShell'
+import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
+import AddMembersPicker from '@renderer/features/groups/components/AddMembersPicker'
+import PaperList from '@renderer/features/papers/components/PaperList'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
-// 分组视图：保留分组管理顶栏，成员论文列表复用完整论文列表行为。
 import { useCallback, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import ConfirmDialog from '@/components/widget/ConfirmDialog'
-import PaperList from '@/features/papers/components/PaperList'
-import { OVERLAY_Z } from '@/styles/overlayZ'
-import AddMembersPicker from './AddMembersPicker'
 
 export default function GroupView() {
   const {
@@ -170,7 +174,7 @@ export default function GroupView() {
                     <span className="min-w-0 truncate text-md font-semibold text-text">
                       {group.name}
                     </span>
-                    <span className="flex-none text-sm tabular-nums text-faint">
+                    <span className="flex-none text-sm text-faint tabular-nums">
                       {groupCount}
                     </span>
                   </div>
@@ -181,30 +185,34 @@ export default function GroupView() {
         />
       </div>
 
-      {adding
-        ? (
-            <AddMembersPicker groupId={group.id} onClose={() => setAdding(false)} />
-          )
-        : null}
-      {confirmDel
-        ? (
-            <ConfirmDialog
-              title="删除分组？"
-              z={OVERLAY_Z.modal}
-              onConfirm={() => void confirmDelete()}
-              onCancel={() => setConfirmDel(false)}
-            >
-              <div className="mt-2 break-all text-base text-text">{group.name}</div>
-              <div className="mt-2 text-sm leading-relaxed text-muted">
-                该分组有
-                {' '}
-                {groupCount}
-                {' '}
-                篇论文。删除分组只解除成员关系，这些论文保留在库中。
-              </div>
-            </ConfirmDialog>
-          )
-        : null}
+      <ModalPresence>
+        {adding
+          ? (
+              <AddMembersPicker key={group.id} groupId={group.id} onClose={() => setAdding(false)} />
+            )
+          : null}
+      </ModalPresence>
+      <ModalPresence>
+        {confirmDel
+          ? (
+              <ConfirmDialog
+                title="删除分组？"
+                z={OVERLAY_Z.modal}
+                onConfirm={() => void confirmDelete()}
+                onCancel={() => setConfirmDel(false)}
+              >
+                <div className="mt-2 text-base break-all text-text">{group.name}</div>
+                <div className="mt-2 text-sm leading-relaxed text-muted">
+                  该分组有
+                  {' '}
+                  {groupCount}
+                  {' '}
+                  篇论文。删除分组只解除成员关系，这些论文保留在库中。
+                </div>
+              </ConfirmDialog>
+            )
+          : null}
+      </ModalPresence>
     </div>
   )
 }

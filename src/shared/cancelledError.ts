@@ -1,6 +1,7 @@
 /**
  * @description 用户主动取消操作的跨进程错误标识。
  */
+
 export const CANCELLED_ERROR_CODE = 'CANCELLED'
 
 /**

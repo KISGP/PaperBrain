@@ -1,6 +1,6 @@
 import type { ExtractModelDownload, ExtractModelDownloadEvent, ExtractModelId } from '@shared/extractModels'
+import { logger } from '@renderer/lib/logger'
 import { create } from 'zustand'
-import { logger } from '@/lib/logger'
 
 interface ModelDownloadState {
   tasks: Partial<Record<ExtractModelId, ExtractModelDownload>>

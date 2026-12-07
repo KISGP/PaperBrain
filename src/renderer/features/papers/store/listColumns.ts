@@ -1,9 +1,12 @@
+/**
+ * @description 列表列配置的唯一事实源：列定义、列序/显隐状态与持久化、grid 模板派生、列排序比较器。
+ * 库列表（PaperList）与分组成员列表（GroupView）的表头与行都从这里派生，
+ * 全局共享同一份列序/显隐/排序状态，视图自身不再持有列相关状态。
+ */
+
 import type { PaperSortKey } from '@shared/types'
-// 列表列配置的唯一事实源：列定义、列序/显隐状态与持久化、grid 模板派生、列排序比较器。
-// 库列表（PaperList）与分组成员列表（GroupView）的表头与行都从这里派生，
-// 全局共享同一份列序/显隐/排序状态，视图自身不再持有列相关状态。
+import { logger } from '@renderer/lib/logger'
 import { create } from 'zustand'
-import { logger } from '@/lib/logger'
 
 /**
  * @description 可排序列键（与主进程窗口排序共用同一值域）。

@@ -1,12 +1,15 @@
+/**
+ * @description agent 清单与启动解析：PaperBrain 永不下载引擎，
+ * 只探测用户机器上已有的 agent。探测与解析为纯 fs 读取；进程结束（连接测试清场）
+ * 与引擎版本探测会 spawn 系统命令/引擎自身，见 probe.ts。
+ * Windows：Codex 引擎经 MSIX 执行别名 reparse point / 官方安装器 / PATH（npm 包内平台二进制）；
+ * dsh 经桌面应用内置 CLI；Gemini/opencode 与 npm 全局安装的原生 ACP CLI（NPM_ACP_AGENTS 表）经 node 直跑
+ * js 入口；Cursor/Antigravity/Hermes 等安装器落地的原生 exe（EXE_ACP_AGENTS 表）直跑；
+ * Claude Code 仅检测（接入需外部适配器，不自动安装）。
+ * macOS/Linux：占位返回 null，桌面应用探测待平台接入时实现。
+ */
+
 import { dirname, join } from 'node:path'
-// agent 清单与启动解析：PaperBrain 永不下载引擎，
-// 只探测用户机器上已有的 agent。探测与解析为纯 fs 读取；进程结束（连接测试清场）
-// 与引擎版本探测会 spawn 系统命令/引擎自身，见 probe.ts。
-// Windows：Codex 引擎经 MSIX 执行别名 reparse point / 官方安装器 / PATH（npm 包内平台二进制）；
-// dsh 经桌面应用内置 CLI；Gemini/opencode 与 npm 全局安装的原生 ACP CLI（NPM_ACP_AGENTS 表）经 node 直跑
-// js 入口；Cursor/Antigravity/Hermes 等安装器落地的原生 exe（EXE_ACP_AGENTS 表）直跑；
-// Claude Code 仅检测（接入需外部适配器，不自动安装）。
-// macOS/Linux：占位返回 null，桌面应用探测待平台接入时实现。
 import { existsSync, readdirSync, readFileSync, readlinkSync } from 'fs-extra'
 
 /**

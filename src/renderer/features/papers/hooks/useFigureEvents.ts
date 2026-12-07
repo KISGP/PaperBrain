@@ -1,8 +1,8 @@
+import { useFigureJobs } from '@renderer/features/papers/store/figureJobs'
+import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
-import { useFigureJobs } from '../store/figureJobs'
 
 /**
  * @description 订阅图表提取的进度与终态事件，写入提取任务表并刷新图表查询。

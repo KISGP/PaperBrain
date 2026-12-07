@@ -1,3 +1,7 @@
+/**
+ * @description 统一的应用上下文 Hook：组合 Zustand（UI 状态）+ TanStack Query（字典与窗口数据）。
+ */
+
 import type {
   BulkPaperSpec,
   DictPayload,
@@ -11,15 +15,14 @@ import type {
   Venue,
 } from '@shared/types'
 import type { QueryClient } from '@tanstack/react-query'
+import { useListColumnsStore } from '@renderer/features/papers/store/listColumns'
+import { bumpPaperPatch, bumpPaperWindow } from '@renderer/features/papers/store/windowRev'
+import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
+import { paperToListItem } from '@renderer/lib/paper'
+import { useUiStore } from '@renderer/store/store'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-// 统一的应用上下文 Hook：组合 Zustand（UI 状态）+ TanStack Query（字典与窗口数据）。
 import { useCallback, useMemo } from 'react'
 import toast from 'react-hot-toast'
-import { useListColumnsStore } from '@/features/papers/store/listColumns'
-import { bumpPaperPatch, bumpPaperWindow } from '@/features/papers/store/windowRev'
-import { useIpcEvents } from '@/hooks/useIpcEvents'
-import { paperToListItem } from '@/lib/paper'
-import { useUiStore } from '@/store/store'
 
 /**
  * @description 显示行与 patch 契约的合并：文本字段 null 表示清空，与重取的出库行一致（显示类型未标注 null）。
@@ -445,7 +448,6 @@ export function useApp() {
     settings,
     loaded,
     error,
-    // UI 状态（来自 Zustand）
     selId: ui.selId,
     setSelId: ui.setSelId,
     clearPaperRows: ui.clearPaperRows,

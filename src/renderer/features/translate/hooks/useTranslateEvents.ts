@@ -1,10 +1,10 @@
+import { invalidateAttachments } from '@renderer/features/papers/store/attachments'
+import { useTranslations } from '@renderer/features/translate/store'
+import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import toast from 'react-hot-toast'
-import { invalidateAttachments } from '@/features/papers/store/attachments'
-import { listen } from '@/lib/ipc'
-import { logger } from '@/lib/logger'
-import { useTranslations } from '../store/index'
 
 /**
  * @description 订阅翻译管线的进度与终态事件，写入翻译任务表并刷新译文附件所在论文的附件清单与详情。

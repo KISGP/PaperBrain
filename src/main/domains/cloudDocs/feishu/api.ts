@@ -1,6 +1,6 @@
 import type { HttpInstance, HttpRequestOptions } from '@larksuiteoapi/node-sdk'
+import { appFetch } from '@main/infra/proxy'
 import { CancelledError } from '@shared/cancelledError'
-import { appFetch } from '../../../infra/proxy'
 
 /**
  * @description 飞书 JSON 接口使用的响应结构。

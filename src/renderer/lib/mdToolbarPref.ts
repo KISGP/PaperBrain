@@ -1,5 +1,8 @@
-// md 编辑器格式栏常驻偏好（localStorage 持久化）：阅读窗编辑器与设置页开关双端共用的单一事实源。
-// 两窗各自读内存不共享，localStorage 是唯一跨窗通道；改动对新打开的编辑器生效（与键位偏好同语义）。
+/**
+ * @description md 编辑器格式栏常驻偏好（localStorage 持久化）：阅读窗编辑器与设置页开关双端共用的单一事实源。
+ * 两窗各自读内存不共享，localStorage 是唯一跨窗通道；改动对新打开的编辑器生效（与键位偏好同语义）。
+ */
+
 const PINNED_KEY = 'pb:mdToolbarPinned'
 
 /**

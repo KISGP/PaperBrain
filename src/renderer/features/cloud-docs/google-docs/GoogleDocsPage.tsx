@@ -1,15 +1,15 @@
 import type { GoogleDocsFile } from '@shared/cloudDocs/googleDocs'
+import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
+import { Button } from '@renderer/components/ui/Button'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
+import { CloudDocsToolbar } from '@renderer/components/widget/CloudDocsActions'
+import InfiniteListStates from '@renderer/features/cloud-docs/InfiniteListStates'
+import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
+import { useQueryErrorToast } from '@renderer/features/cloud-docs/useQueryErrorToast'
+import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@renderer/styles/cloudDocs'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, FileText, LoaderCircle, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { TitlebarControlsSlot } from '@/app/components/TitlebarControls'
-import { Button } from '@/components/ui/Button'
-import ScrollPane from '@/components/ui/ScrollPane'
-import { CloudDocsToolbar } from '@/components/widget/CloudDocsActions'
-import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@/styles/cloudDocs'
-import InfiniteListStates from '../InfiniteListStates'
-import { cloudDocsQueryKeys } from '../queryKeys'
-import { useQueryErrorToast } from '../useQueryErrorToast'
 
 function modifiedLabel(file: GoogleDocsFile): string {
   if (!file.modifiedTime)
@@ -49,8 +49,8 @@ export default function GoogleDocsPage({ openSettings }: { openSettings: () => v
 
   return (
     <section className="flex h-full flex-col bg-panel" aria-label="Google Docs">
-      <header className="relative z-[40] flex h-11 shrink-0 items-center gap-6 border-b border-hairline pl-5 pr-titlebar-reserve" data-drag-region>
-        <h1 className="shrink-0 whitespace-nowrap font-semibold text-text">Google Docs</h1>
+      <header className="relative z-40 flex h-11 shrink-0 items-center gap-6 border-b border-hairline pr-titlebar-reserve pl-5" data-drag-region>
+        <h1 className="shrink-0 font-semibold whitespace-nowrap text-text">Google Docs</h1>
         <TitlebarControlsSlot />
       </header>
 

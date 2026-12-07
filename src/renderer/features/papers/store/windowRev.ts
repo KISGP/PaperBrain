@@ -1,4 +1,7 @@
-// 论文窗口纪元：结构性变更（增删、成员关系、批量操作）后递增，所有窗口查询重置到首屏并按可视区重新取数。
+/**
+ * @description 论文窗口纪元：结构性变更（增删、成员关系、批量操作）后递增，所有窗口查询重置到首屏并按可视区重新取数。
+ */
+
 import { create } from 'zustand'
 
 interface PaperWindowRevState {

@@ -1,6 +1,9 @@
-// 附件文件类型图标：按扩展名解析 public/assets 的彩色 SVG，未命中回退 lucide File。
+/**
+ * @description 附件文件类型图标：按扩展名解析 public/assets 的彩色 SVG，未命中回退 lucide File。
+ */
+
+import { tabIconSrc } from '@renderer/lib/tabIcon'
 import { File } from 'lucide-react'
-import { tabIconSrc } from '@/lib/tabIcon'
 
 /**
  * @description 按文件扩展名显示彩色图标，未命中时回退为文件描边图标。

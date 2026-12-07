@@ -1,8 +1,11 @@
-// shadcn/ui Tooltip（radix 变体，手动复制改造）：悬浮提示。
-// 改造点：原语取 radix-ui 统一包；内容底色改项目面板卡形态（shadcn 的 bg-foreground 反色卡不合项目语言）。
+/**
+ * @description shadcn/ui Tooltip（radix 变体，手动复制改造）：悬浮提示。
+ * 改造点：原语取 radix-ui 统一包；内容底色改项目面板卡形态（shadcn 的 bg-foreground 反色卡不合项目语言）。
+ */
+
 import type * as React from 'react'
+import { cn } from '@renderer/lib/cn'
 import { Tooltip as TooltipPrimitive } from 'radix-ui'
-import { cn } from '@/lib/cn'
 
 function TooltipProvider({
   delayDuration = 300,
@@ -34,13 +37,13 @@ function TooltipContent({
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          'z-50 w-fit max-w-xs rounded-md border border-panel-border bg-panel px-2 py-1 text-xs leading-snug text-muted shadow-float origin-(--radix-tooltip-content-transform-origin)',
+          'shadow-float z-50 w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) rounded-md border border-panel-border bg-panel px-2 py-1 text-xs leading-snug text-muted',
           className,
         )}
         {...props}
       >
         {children}
-        <TooltipPrimitive.Arrow className="z-50 translate-y-[calc(-50%_-_2px)] fill-panel" />
+        <TooltipPrimitive.Arrow className="z-50 translate-y-[calc(-50%-2px)] fill-panel" />
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   )

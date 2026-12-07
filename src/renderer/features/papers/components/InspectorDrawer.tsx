@@ -1,5 +1,35 @@
 import type { PaperDetail, PaperPage } from '@shared/types'
 import type React from 'react'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import MathText from '@renderer/components/ui/MathText'
+import { ModalPresence } from '@renderer/components/ui/ModalShell'
+import { Spinner } from '@renderer/components/ui/Spinner'
+import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
+import AbstractSection from '@renderer/features/papers/inspector/components/AbstractSection'
+import AttachmentsSection from '@renderer/features/papers/inspector/components/AttachmentsSection'
+import BibtexButton from '@renderer/features/papers/inspector/components/BibtexButton'
+import CommentBox from '@renderer/features/papers/inspector/components/CommentBox'
+import EditPaperDialog from '@renderer/features/papers/inspector/components/EditPaperDialog'
+import FiguresSection from '@renderer/features/papers/inspector/components/FiguresSection'
+import GroupEditor from '@renderer/features/papers/inspector/components/GroupEditor'
+import { IconBtn, Section } from '@renderer/features/papers/inspector/components/primitives'
+import ProgressRing from '@renderer/features/papers/inspector/components/ProgressRing'
+import TagEditor from '@renderer/features/papers/inspector/components/TagEditor'
+import {
+  invalidateAttachments,
+  useAttachmentsStore,
+} from '@renderer/features/papers/store/attachments'
+import { cn } from '@renderer/lib/cn'
+import { isUiMotionReduced } from '@renderer/lib/motion'
+import {
+  dateTextOf,
+  defaultPdfOf,
+  mainAttachmentOf,
+  paperUrl,
+} from '@renderer/lib/paper'
+import { isPaperView } from '@renderer/store/store'
+import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { opensInReader } from '@shared/lib/attachmentKinds'
 import { authorsText } from '@shared/lib/paperOrder'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -22,35 +52,6 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import MathText from '@/components/ui/MathText'
-import { Spinner } from '@/components/ui/Spinner'
-import ConfirmDialog from '@/components/widget/ConfirmDialog'
-import { cn } from '@/lib/cn'
-import { isUiMotionReduced } from '@/lib/motion'
-import {
-  dateTextOf,
-  defaultPdfOf,
-  mainAttachmentOf,
-  paperUrl,
-} from '@/lib/paper'
-import { isPaperView } from '@/store/store'
-import { OVERLAY_Z } from '@/styles/overlayZ'
-import AbstractSection from '../inspector/components/AbstractSection'
-import AttachmentsSection from '../inspector/components/AttachmentsSection'
-import BibtexButton from '../inspector/components/BibtexButton'
-import CommentBox from '../inspector/components/CommentBox'
-import EditPaperDialog from '../inspector/components/EditPaperDialog'
-import FiguresSection from '../inspector/components/FiguresSection'
-import GroupEditor from '../inspector/components/GroupEditor'
-import { IconBtn, Section } from '../inspector/components/primitives'
-import ProgressRing from '../inspector/components/ProgressRing'
-import TagEditor from '../inspector/components/TagEditor'
-import {
-  invalidateAttachments,
-  useAttachmentsStore,
-} from '../store/attachments'
 
 /* 抽屉宽度：可拖拽调整，限制上下限，localStorage 持久化 */
 const INSPECTOR_MIN = 280
@@ -364,22 +365,22 @@ export default function InspectorDrawer() {
     ? (
         <div
           className={cn(
-            'h-full w-full min-w-0 overflow-y-auto bg-panel',
+            'size-full min-w-0 overflow-y-auto bg-panel',
             !floating && 'border-l border-panel-border',
           )}
         >
           {/* 身份区：标题/作者/venue·年 + 阅读进度环 + 顶部图标操作行（随内容滚动） */}
-          <div className="relative z-40 px-4 pb-3 pt-11 [-webkit-app-region:no-drag]">
+          <div className="relative z-40 px-4 pt-11 pb-3 [-webkit-app-region:no-drag]">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs text-faint">论文详情</span>
             </div>
 
-            <div className="text-lg font-semibold leading-[1.4] text-text">
+            <div className="text-lg leading-[1.4] font-semibold text-text">
               <MathText text={p.title} />
             </div>
             {/* 进度环钉在作者首行右端：作者换行只向下延展，不推移环 */}
             <div className="mt-1 flex items-start justify-between gap-2">
-              <div className="min-w-0 select-text text-sm leading-snug text-muted">
+              <div className="min-w-0 text-sm leading-snug text-muted select-text">
                 {authorsText(p)}
               </div>
               <ProgressRing paper={p} onPatch={(id, patch) => void patchPaper(id, patch)} />
@@ -523,42 +524,47 @@ export default function InspectorDrawer() {
       title="拖动调整宽度，双击复位"
       onPointerDown={onResizeStart}
       onDoubleClick={resetWidth}
-      className="absolute inset-y-0 left-0 z-40 w-1 cursor-col-resize bg-transparent transition-colors hover:bg-accent-line/70 active:bg-accent/50 [-webkit-app-region:no-drag]"
+      className="absolute inset-y-0 left-0 z-40 w-1 cursor-col-resize bg-transparent transition-colors [-webkit-app-region:no-drag] hover:bg-accent-line/70 active:bg-accent/50"
     />
   )
 
   /* 编辑与删除确认弹窗（ModalShell 自带 portal），两宿主共用 */
   const dialogs = (
     <>
-      {editOpen && p
-        ? (
-            <EditPaperDialog
-              paper={p}
-              abstract={detailAbstract}
-              venues={venues}
-              onPatch={(id, patch) => void patchPaper(id, patch)}
-              onClose={() => setEditOpen(false)}
-            />
-          )
-        : null}
-      {confirmDel && p
-        ? (
-            <ConfirmDialog
-              title="删除论文？"
-              onConfirm={() => {
-                void deletePaper(p.id)
-                setSelId(null)
-                setConfirmDel(false)
-              }}
-              onCancel={() => setConfirmDel(false)}
-            >
-              <div className="mt-2 break-all text-base text-text">{p.title}</div>
-              <div className="mt-2 text-sm leading-relaxed text-muted">
-                将删除该论文及其附件、标注与图表，且不可恢复。
-              </div>
-            </ConfirmDialog>
-          )
-        : null}
+      <ModalPresence>
+        {editOpen && p
+          ? (
+              <EditPaperDialog
+                key={p.id}
+                paper={p}
+                abstract={detailAbstract}
+                venues={venues}
+                onPatch={(id, patch) => void patchPaper(id, patch)}
+                onClose={() => setEditOpen(false)}
+              />
+            )
+          : null}
+      </ModalPresence>
+      <ModalPresence>
+        {confirmDel && p
+          ? (
+              <ConfirmDialog
+                title="删除论文？"
+                onConfirm={() => {
+                  void deletePaper(p.id)
+                  setSelId(null)
+                  setConfirmDel(false)
+                }}
+                onCancel={() => setConfirmDel(false)}
+              >
+                <div className="mt-2 text-base break-all text-text">{p.title}</div>
+                <div className="mt-2 text-sm leading-relaxed text-muted">
+                  将删除该论文及其附件、标注与图表，且不可恢复。
+                </div>
+              </ConfirmDialog>
+            )
+          : null}
+      </ModalPresence>
     </>
   )
 
@@ -576,7 +582,7 @@ export default function InspectorDrawer() {
           /* 未选中占位态：开关开着但没有选中论文时给出指引 */
                 open
                   ? (
-                      <div className="flex h-full w-full flex-col items-center justify-center gap-2 border-l border-panel-border bg-panel px-6 text-center">
+                      <div className="flex size-full flex-col items-center justify-center gap-2 border-l border-panel-border bg-panel px-6 text-center">
                         <PanelRight size={20} className="text-faint" />
                         <span className="text-sm leading-relaxed text-faint">
                           在列表中选择一篇论文查看详情
@@ -618,7 +624,7 @@ export default function InspectorDrawer() {
                       contentBody
                     )
                   : (
-                      <div className="flex h-full w-full items-center justify-center">
+                      <div className="flex size-full items-center justify-center">
                         <Spinner className="size-5 text-faint" />
                       </div>
                     )}

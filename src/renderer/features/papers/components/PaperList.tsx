@@ -1,8 +1,26 @@
+import type { PaperTableHandle } from '@renderer/features/papers/components/PaperTable'
+import type { PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import type { Paper, PaperFilter, PaperSortDir, PaperSortKey } from '@shared/types'
 import type React from 'react'
 import type { RefObject } from 'react'
-import type { PaperWindow } from '../hooks/usePaperWindow'
-import type { PaperTableHandle } from './PaperTable'
+import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
+import { ModalPresence } from '@renderer/components/ui/ModalShell'
+import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
+import BatchBar from '@renderer/features/papers/components/BatchBar'
+import DeleteConfirmDialog from '@renderer/features/papers/components/DeleteConfirmDialog'
+import ListLayoutSwitch from '@renderer/features/papers/components/ListLayoutToggle'
+import ListPane from '@renderer/features/papers/components/ListPane'
+import PaperCardList from '@renderer/features/papers/components/PaperCardList'
+import { PaperDeleteDialog } from '@renderer/features/papers/components/PaperDeleteDialog'
+import PaperTable from '@renderer/features/papers/components/PaperTable'
+import TranslateRangeDialog from '@renderer/features/papers/components/TranslateRangeDialog'
+import useAttachments from '@renderer/features/papers/hooks/useAttachments'
+import { usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
+import { useGroupToggle } from '@renderer/hooks/useGroupToggle'
+import { cn } from '@renderer/lib/cn'
+import { tasksByPaper, useDownloads } from '@renderer/store/downloads'
+import { useUiStore } from '@renderer/store/store'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { CheckSquare } from 'lucide-react'
 import {
@@ -14,23 +32,6 @@ import {
   useState,
 } from 'react'
 import toast from 'react-hot-toast'
-import { useApp } from '@/app/hooks/useApp'
-import { Button } from '@/components/ui/Button'
-import ConfirmDialog from '@/components/widget/ConfirmDialog'
-import { useGroupToggle } from '@/hooks/useGroupToggle'
-import { cn } from '@/lib/cn'
-import { tasksByPaper, useDownloads } from '@/store/downloads'
-import { useUiStore } from '@/store/store'
-import useAttachments from '../hooks/useAttachments'
-import { usePaperWindow } from '../hooks/usePaperWindow'
-import BatchBar from './BatchBar'
-import DeleteConfirmDialog from './DeleteConfirmDialog'
-import ListLayoutSwitch from './ListLayoutToggle'
-import ListPane from './ListPane'
-import PaperCardList from './PaperCardList'
-import { PaperDeleteDialog } from './PaperDeleteDialog'
-import PaperTable from './PaperTable'
-import TranslateRangeDialog from './TranslateRangeDialog'
 
 /**
  * @description 待选择翻译页码的 PDF 附件。
@@ -136,6 +137,7 @@ export default function PaperList({
     selId,
     setSelId,
     deletePaper,
+    bulkDelete,
     settings,
     sortKey,
     sortDir,
@@ -177,6 +179,8 @@ export default function PaperList({
   const folderStateRef = useRef(new Map<string, Set<string>>())
   /** 待确认删除的论文（行菜单「删除论文」→ 对话框确认） */
   const [delPrompt, setDelPrompt] = useState<Paper | null>(null)
+  const [bulkDeletePrompt, setBulkDeletePrompt] = useState<{ spec: Record<string, unknown>, count: number } | null>(null)
+  const [bulkDeleting, setBulkDeleting] = useState(false)
   const [translatePrompt, setTranslatePrompt] = useState<TranslatePrompt | null>(null)
   const [folderDeletePrompt, setFolderDeletePrompt] = useState<{ paperId: string, path: string } | null>(null)
   const [folderDeleteBusy, setFolderDeleteBusy] = useState(false)
@@ -351,6 +355,24 @@ export default function PaperList({
   const selectCount = selectAll
     ? Math.max(0, win.total - excluded.size)
     : selected.size
+
+  const confirmBulkDelete = async () => {
+    if (!bulkDeletePrompt || bulkDeleting)
+      return
+    setBulkDeleting(true)
+    try {
+      const deleted = await bulkDelete(bulkDeletePrompt.spec)
+      toast.success(`已删除 ${deleted} 篇论文`)
+      setBulkDeletePrompt(null)
+      clearSelect()
+    }
+    catch (e) {
+      toast.error(String((e as Error)?.message || e))
+    }
+    finally {
+      setBulkDeleting(false)
+    }
+  }
 
   const renameAttachmentFolder = useCallback(
     async (paperId: string, folderPath: string, newName: string): Promise<boolean> => {
@@ -628,7 +650,7 @@ export default function PaperList({
         <div className="ml-auto flex flex-none items-center gap-1">
           {showTotal
             ? (
-                <span className="pr-1 text-sm tabular-nums text-faint">
+                <span className="pr-1 text-sm text-faint tabular-nums">
                   共
                   {' '}
                   {win.total}
@@ -713,81 +735,109 @@ export default function PaperList({
 
       {selectCount > 0
         ? (
-            <BatchBar spec={bulkSpec} count={selectCount} onClear={clearSelect} />
-          )
-        : null}
-
-      {translatePrompt
-        ? (
-            <TranslateRangeDialog
-              fileName={translatePrompt.fileName}
-              onCancel={() => setTranslatePrompt(null)}
-              onConfirm={(pageRange) => {
-                translateFile(
-                  translatePrompt.attachmentId,
-                  pageRange,
-                )
-                setTranslatePrompt(null)
-              }}
+            <BatchBar
+              spec={bulkSpec}
+              count={selectCount}
+              deleting={bulkDeleting}
+              onDelete={() => setBulkDeletePrompt({ spec: bulkSpec, count: selectCount })}
+              onClear={clearSelect}
             />
           )
         : null}
 
-      {deletePrompt
-        ? (
-            <DeleteConfirmDialog
-              prompt={deletePrompt}
-              dontAsk={dontAsk}
-              onDontAsk={setDontAsk}
-              onCancel={() => setDeletePrompt(null)}
-              onConfirm={confirmDelete}
-            />
-          )
-        : null}
+      <ModalPresence>
+        {bulkDeletePrompt
+          ? (
+              <PaperDeleteDialog
+                count={bulkDeletePrompt.count}
+                busy={bulkDeleting}
+                onConfirm={() => void confirmBulkDelete()}
+                onCancel={() => setBulkDeletePrompt(null)}
+              />
+            )
+          : null}
+      </ModalPresence>
 
-      {delPrompt
-        ? (
-            <PaperDeleteDialog
-              count={1}
-              onConfirm={() => {
-                const id = delPrompt.id
-                setSelected((prev) => {
-                  if (!prev.has(id))
-                    return prev
-                  const next = new Set(prev)
-                  next.delete(id)
-                  return next
-                })
-                setExcluded((prev) => {
-                  if (!prev.has(id))
-                    return prev
-                  const next = new Set(prev)
-                  next.delete(id)
-                  return next
-                })
-                void deletePaper(id)
-                setDelPrompt(null)
-              }}
-              onCancel={() => setDelPrompt(null)}
-            />
-          )
-        : null}
+      <ModalPresence>
+        {translatePrompt
+          ? (
+              <TranslateRangeDialog
+                key={translatePrompt.attachmentId}
+                fileName={translatePrompt.fileName}
+                onCancel={() => setTranslatePrompt(null)}
+                onConfirm={(pageRange) => {
+                  translateFile(
+                    translatePrompt.attachmentId,
+                    pageRange,
+                  )
+                  setTranslatePrompt(null)
+                }}
+              />
+            )
+          : null}
+      </ModalPresence>
 
-      {folderDeletePrompt
-        ? (
-            <ConfirmDialog
-              title="删除文件夹？"
-              confirmText="移入回收站"
-              busy={folderDeleteBusy}
-              onConfirm={() => void confirmDeleteAttachmentFolder()}
-              onCancel={() => setFolderDeletePrompt(null)}
-            >
-              <div className="mt-2 break-all text-base text-text">
-                {folderDeletePrompt.path}
-              </div>
-            </ConfirmDialog>
-          )
-        : null}
+      <ModalPresence>
+        {deletePrompt
+          ? (
+              <DeleteConfirmDialog
+                prompt={deletePrompt}
+                dontAsk={dontAsk}
+                onDontAsk={setDontAsk}
+                onCancel={() => setDeletePrompt(null)}
+                onConfirm={confirmDelete}
+              />
+            )
+          : null}
+      </ModalPresence>
+
+      <ModalPresence>
+        {delPrompt
+          ? (
+              <PaperDeleteDialog
+                count={1}
+                onConfirm={() => {
+                  const id = delPrompt.id
+                  setSelected((prev) => {
+                    if (!prev.has(id))
+                      return prev
+                    const next = new Set(prev)
+                    next.delete(id)
+                    return next
+                  })
+                  setExcluded((prev) => {
+                    if (!prev.has(id))
+                      return prev
+                    const next = new Set(prev)
+                    next.delete(id)
+                    return next
+                  })
+                  void deletePaper(id)
+                  setDelPrompt(null)
+                }}
+                onCancel={() => setDelPrompt(null)}
+              />
+            )
+          : null}
+      </ModalPresence>
+
+      <ModalPresence>
+        {folderDeletePrompt
+          ? (
+              <ConfirmDialog
+                title="删除文件夹？"
+                confirmText="移入回收站"
+                busy={folderDeleteBusy}
+                onConfirm={() => void confirmDeleteAttachmentFolder()}
+                onCancel={() => setFolderDeletePrompt(null)}
+              >
+                <div className="mt-2 text-base break-all text-text">
+                  {folderDeletePrompt.path}
+                </div>
+              </ConfirmDialog>
+            )
+          : null}
+      </ModalPresence>
     </div>
   )
 }

@@ -1,14 +1,17 @@
+/**
+ * @description MCP stdio server 独立入口：由 agent 侧按 session/new 的 mcpServers spawn（ACP 标准机制，
+ * 对具体 agent 无假设；工具面是 PaperBrain 库接口，接入新 agent 时本文件零改动）。
+ * （ELECTRON_RUN_AS_NODE=1 的纯 Node 进程，禁止依赖 electron）。
+ * 协议面：newline-delimited JSON-RPC（MCP stdio 传输），stdout 严格归协议消息，日志只走 stderr。
+ * 工具执行经命名管道桥转发主进程（BRIDGE_PIPE），本进程不触碰数据库与文件。
+ */
+
 import { connect } from 'node:net'
 import { basename } from 'node:path'
-// MCP stdio server 独立入口：由 agent 侧按 session/new 的 mcpServers spawn（ACP 标准机制，
-// 对具体 agent 无假设；工具面是 PaperBrain 库接口，接入新 agent 时本文件零改动）。
-// （ELECTRON_RUN_AS_NODE=1 的纯 Node 进程，禁止依赖 electron）。
-// 协议面：newline-delimited JSON-RPC（MCP stdio 传输），stdout 严格归协议消息，日志只走 stderr。
-// 工具执行经命名管道桥转发主进程（BRIDGE_PIPE），本进程不触碰数据库与文件。
 import { createInterface } from 'node:readline'
+import { CHAT_TOOLS } from '@main/domains/agent/chatToolSchemas'
 import { AGENT_TOOL_GROUPS, toolGroupOf } from '@shared/agent/toolGroups'
 import { isChatDocKey } from '@shared/docKey'
-import { CHAT_TOOLS } from './chatToolSchemas'
 
 /**
  * @description stderr 日志（stdout 严格归协议消息）。

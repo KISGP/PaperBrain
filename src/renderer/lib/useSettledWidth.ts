@@ -1,7 +1,10 @@
+/**
+ * @description settle 纪律的共享原语：交互期测量不进 React 状态，静默后提交终值一次。
+ * 与阅读器视口引擎（features/pdf/lib/viewportEngine.ts）同一纪律——挤压动画/窗口拖拽期间
+ * 下游组件不逐帧重渲染，停稳后按终值重排一次；首次测得（0 → 有值）立即发布，首帧即有正确布局。
+ */
+
 import type { RefObject } from 'react'
-// settle 纪律的共享原语：交互期测量不进 React 状态，静默后提交终值一次。
-// 与阅读器视口引擎（features/pdf/lib/viewportEngine.ts）同一纪律——挤压动画/窗口拖拽期间
-// 下游组件不逐帧重渲染，停稳后按终值重排一次；首次测得（0 → 有值）立即发布，首帧即有正确布局。
 import { useEffect, useState } from 'react'
 
 /**

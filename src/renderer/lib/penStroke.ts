@@ -1,7 +1,10 @@
+/**
+ * @description 画笔笔迹工具层：设置持久化（localStorage）、笔型快照、轮廓生成（perfect-freehand getStroke → SVG path）与点距命中。
+ * 坐标约定：存储/命中的几何均为归一化页坐标（x,y 各除以页宽/页高），线宽归一化到页宽；
+ * 渲染时按当前页面尺寸换算为像素。消费方 = HighlightLayer（落库渲染）、PenLayer（实时轨迹）、LaserPointer（轮廓序列化）。
+ */
+
 import type { Annotation, PenStrokeOptions } from '@shared/types'
-// 画笔笔迹工具层：设置持久化（localStorage）、笔型快照、轮廓生成（perfect-freehand getStroke → SVG path）与点距命中。
-// 坐标约定：存储/命中的几何均为归一化页坐标（x,y 各除以页宽/页高），线宽归一化到页宽；
-// 渲染时按当前页面尺寸换算为像素。消费方 = HighlightLayer（落库渲染）、PenLayer（实时轨迹）、LaserPointer（轮廓序列化）。
 import { getStroke } from 'perfect-freehand'
 
 /**

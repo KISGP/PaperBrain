@@ -1,18 +1,21 @@
-import type { Core, Emitter } from '../../infra/core'
-import type { ElementInput } from './core/normalize'
-import type { ExcalidrawBoundElement, ServerElement } from './types'
+/**
+ * @description 画布编排：论文 .excalidraw 附件寻址（缺省画布自动建）、元素操作结算（apply/describe/get/
+ * query/duplicate）、截图渲染往返（canvas-render-request → 阅读窗导出 → canvas_render_resolve 回填）。
+ * 画布文件即存储：每次操作读文件 → 变换 → 展开写回 → canvas-changed 事件刷新已开标签；
+ * 损坏文件一律拒绝读写，写回前以 mtime 复核防与编辑器自动保存互相覆盖。
+ */
+
+import type { ElementInput } from '@main/domains/canvas/core/normalize'
+import type { ExcalidrawBoundElement, ServerElement } from '@main/domains/canvas/types'
+import type { Core, Emitter } from '@main/infra/core'
 import { dirname } from 'node:path'
-// 画布编排：论文 .excalidraw 附件寻址（缺省画布自动建）、元素操作结算（apply/describe/get/
-// query/duplicate）、截图渲染往返（canvas-render-request → 阅读窗导出 → canvas_render_resolve 回填）。
-// 画布文件即存储：每次操作读文件 → 变换 → 展开写回 → canvas-changed 事件刷新已开标签；
-// 损坏文件一律拒绝读写，写回前以 mtime 复核防与编辑器自动保存互相覆盖。
+import { createCanvas, DEFAULT_CANVAS_NAME, EMPTY_SCENE, getAttachmentByItem, insertAttachment, readText, writeText } from '@main/domains/attachments'
+import { describeScene } from '@main/domains/canvas/core/describe'
+import { expandElementsForExport } from '@main/domains/canvas/core/expandElements'
+import { prepareElement, prepareElementUpdate } from '@main/domains/canvas/core/normalize'
+import { getPaper } from '@main/domains/papers'
+import { attachmentPath } from '@main/infra/paths'
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'fs-extra'
-import { attachmentPath } from '../../infra/paths'
-import * as attachments from '../attachments'
-import * as papersRepo from '../papers'
-import { describeScene } from './core/describe'
-import { expandElementsForExport } from './core/expandElements'
-import { prepareElement, prepareElementUpdate } from './core/normalize'
 
 /**
  * @description 截图渲染往返的超时（标签冷启动加载 chunk 计入）。
@@ -126,13 +129,13 @@ export function createCanvasService(deps: CanvasDeps) {
    * @throws 论文不存在、文件名非法、显式名非 .excalidraw 扩展名。
    */
   function ensureCanvas(paperId: string, name?: string): string {
-    if (!papersRepo.getPaper(deps.core.handle, paperId))
+    if (!getPaper(deps.core.handle, paperId))
       throw new Error('论文不存在')
-    if (name === undefined || name === '' || name === attachments.DEFAULT_CANVAS_NAME) {
-      const existing = attachments.getAttachmentByItem(deps.core.handle, paperId, attachments.DEFAULT_CANVAS_NAME)
+    if (name === undefined || name === '' || name === DEFAULT_CANVAS_NAME) {
+      const existing = getAttachmentByItem(deps.core.handle, paperId, DEFAULT_CANVAS_NAME)
       if (existing)
-        return attachments.DEFAULT_CANVAS_NAME
-      const created = attachments.createCanvas(deps.core, paperId) as { ok: boolean, name: string }
+        return DEFAULT_CANVAS_NAME
+      const created = createCanvas(deps.core, paperId) as { ok: boolean, name: string }
       return created.name
     }
     let path: string
@@ -144,20 +147,20 @@ export function createCanvasService(deps: CanvasDeps) {
     }
     if (!/\.excalidraw$/i.test(name))
       throw new Error('画布文件名必须以 .excalidraw 结尾')
-    const existing = attachments.getAttachmentByItem(deps.core.handle, paperId, name)
+    const existing = getAttachmentByItem(deps.core.handle, paperId, name)
     if (existing)
       return name
     mkdirSync(dirname(path), { recursive: true })
     if (!existsSync(path)) {
-      writeFileSync(path, attachments.EMPTY_SCENE, 'utf8')
+      writeFileSync(path, EMPTY_SCENE, 'utf8')
     }
-    attachments.insertAttachment(deps.core.handle, paperId, 'excalidraw', name)
+    insertAttachment(deps.core.handle, paperId, 'excalidraw', name)
     return name
   }
 
   /** 读当前场景（文件即真相；损坏降级空场景） */
   function readScene(paperId: string, fileName: string): ParsedScene {
-    return parseScene(attachments.readText(deps.core, paperId, fileName))
+    return parseScene(readText(deps.core, paperId, fileName))
   }
 
   /**
@@ -177,7 +180,7 @@ export function createCanvasService(deps: CanvasDeps) {
         throw new Error('画布已被其他窗口修改，拒绝覆盖写回（请重新读取最新内容后再操作）')
       }
     }
-    attachments.writeText(deps.core, paperId, fileName, serializeScene(scene as ParsedScene))
+    writeText(deps.core, paperId, fileName, serializeScene(scene as ParsedScene))
     deps.emit('canvas-changed', { paperId, fileName })
   }
 
@@ -207,7 +210,7 @@ export function createCanvasService(deps: CanvasDeps) {
      * @returns 操作结果摘要文本（各操作计数与涉及 id、画布元素总数）。
      */
     apply(paperId: string, name: string | undefined, ops: CanvasApplyOps): string {
-      const createdFile = !attachments.getAttachmentByItem(deps.core.handle, paperId, name ?? attachments.DEFAULT_CANVAS_NAME)
+      const createdFile = !getAttachmentByItem(deps.core.handle, paperId, name ?? DEFAULT_CANVAS_NAME)
       const fileName = ensureCanvas(paperId, name)
       const filePath = attachmentPath(deps.core, paperId, fileName)
       const expectMtime = existsSync(filePath)
@@ -472,7 +475,7 @@ export function createCanvasService(deps: CanvasDeps) {
     },
 
     /**
-     * @description @description 截图渲染应答回填（canvas_render_resolve 路由）。
+     * @description 截图渲染应答回填（canvas_render_resolve 路由）。
      */
     resolveRender(callId: string, result: CanvasRenderResult): void {
       const waiter = renderWaiters.get(callId)

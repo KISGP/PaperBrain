@@ -1,15 +1,18 @@
+/**
+ * @description Scopus（Elsevier 官方；免费层 = 元数据 + 被引数 + 卷期页，无摘要）。
+ * 查询组装：SearchField → Scopus 字段键，行间算符 AND/OR/ANDNOT 原生支持；日期映射 PUBYEAR 区间（Scopus 粒度为年）。
+ */
+
+import type { SearchFilters, SearchItem, SearchPage, SearchSource } from '@main/domains/search/net/types'
 import type { SearchField } from '@shared/search/filters'
 import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
-// Scopus（Elsevier 官方；免费层 = 元数据 + 被引数 + 卷期页，无摘要）。
-// 查询组装：SearchField → Scopus 字段键，行间算符 AND/OR/ANDNOT 原生支持；日期映射 PUBYEAR 区间（Scopus 粒度为年）。
-import type { SearchFilters, SearchItem, SearchPage, SearchSource } from '../types'
+import { getText, parseJsonBody } from '@main/domains/search/net/http'
+import { buildConditionQuery } from '@main/domains/search/net/queryTerms'
 import {
   SEARCH_CAPABILITIES,
 
   sourceSupportsSort,
 } from '@shared/search/net/capabilities'
-import { getText, parseJsonBody } from '../http'
-import { buildConditionQuery } from '../queryTerms'
 
 /**
  * @description SearchField → Scopus 字段键；OpenAlex 无评论语义，co 退化全题录检索。

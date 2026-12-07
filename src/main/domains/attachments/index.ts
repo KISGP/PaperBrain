@@ -1,3 +1,8 @@
+/**
+ * @description 附件域出口门面：附件文件业务与副作用编排在此收敛，其他域消费不深入本域内部模块。
+ */
+
+export { commands } from './commands'
 export {
   allAttachments,
   attachmentsOf,
@@ -13,8 +18,8 @@ export {
   renameAttachmentFolderRows,
   renameAttachmentRow,
   switchMainAttachment,
-} from './repos'
-// 附件域出口门面：附件文件业务与副作用编排在此收敛，其他域消费不深入本域内部模块。
+} from '@main/domains/attachments/repos'
+
 export {
   attachFile,
   type AttachmentDeps,
@@ -37,4 +42,4 @@ export {
   revealAttachment,
   setMainAttachment,
   writeText,
-} from './service'
+} from '@main/domains/attachments/service'

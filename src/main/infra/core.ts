@@ -1,5 +1,8 @@
-// 应用存储上下文与事件发射契约：各域 service/commands 的公共 DI 类型。
-import type { DbHandle } from './db/client'
+/**
+ * @description 应用存储上下文与事件发射契约：各域 service/commands 的公共 DI 类型。
+ */
+
+import type { DbHandle } from '@main/infra/db/client'
 
 /**
  * @description 存储根 + SQLite 句柄：域函数第一参数；repo 直调时按表归属取

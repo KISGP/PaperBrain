@@ -1,5 +1,8 @@
-import type { ZoteroItem } from './scanTypes'
-// Zotero 扫描 worker 的主进程侧客户端：单次 spawn，结果/错误/超时三路结算后回收进程。
+/**
+ * @description Zotero 扫描 worker 的主进程侧客户端：单次 spawn，结果/错误/超时三路结算后回收进程。
+ */
+
+import type { ZoteroItem } from '@main/domains/zotero/scanTypes'
 import { join } from 'node:path'
 import { utilityProcess } from 'electron'
 

@@ -1,11 +1,14 @@
-import type { OutlineNode } from '../pdfWorker/pdfDocTypes'
+/**
+ * @description 阅读器侧栏「大纲」tab：PDF 内嵌书签树（由 PDF 文档 Worker 解析并解析 dest）。
+ * 点击条目跳转到章节位置（页码 + 页内纵向比例，复用标注的页内定位语义）；
+ * 无内嵌书签 → outline 为 null，侧栏显示空态提示。默认全展开，可手动收起，切文档重置。
+ */
+
+import type { OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
 import { ChevronRight, ListTree } from 'lucide-react'
-// 阅读器侧栏「大纲」tab：PDF 内嵌书签树（由 PDF 文档 Worker 解析并解析 dest）。
-// 点击条目跳转到章节位置（页码 + 页内纵向比例，复用标注的页内定位语义）；
-// 无内嵌书签 → outline 为 null，侧栏显示空态提示。默认全展开，可手动收起，切文档重置。
 import React, { useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { cn } from '@/lib/cn'
 
 export type { OutlineNode }
 
@@ -66,13 +69,13 @@ function OutlineTree({
                     </Button>
                   )
                 : (
-                    <span className="h-4 w-4 flex-none" aria-hidden />
+                    <span className="size-4 flex-none" aria-hidden />
                   )}
               <span className="min-w-0 flex-1 truncate text-sm leading-snug text-text">
                 {n.title}
               </span>
               {jumpable && (
-                <span className="flex-none text-2xs tabular-nums text-faint">{n.page}</span>
+                <span className="flex-none text-2xs text-faint tabular-nums">{n.page}</span>
               )}
             </div>
             {hasChildren && !collapsed && (
@@ -122,7 +125,7 @@ export default function Outline({
 
   return (
     <div
-      className="flex h-full w-full flex-none flex-col overflow-y-auto bg-panel py-2"
+      className="flex size-full flex-none flex-col overflow-y-auto bg-panel py-2"
       aria-label="PDF 大纲"
     >
       {!outline || outline.length === 0
@@ -144,7 +147,7 @@ export default function Outline({
                 </Button>
               )}
               {error && !extracting && (
-                <div className="max-w-full break-words text-xs text-danger-text" role="alert">
+                <div className="max-w-full text-xs wrap-break-word text-danger-text" role="alert">
                   {error}
                 </div>
               )}

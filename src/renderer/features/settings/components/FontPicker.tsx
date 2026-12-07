@@ -1,15 +1,17 @@
+/**
+ * @description 界面字体选择器：Radix dropdown-menu 自绘下拉——
+ * 每个选项以自身字体渲染（预置走 Google Fonts 分片 CSS 启动注入，在线/自定义项 hover 惰性注入注册）；
+ * 自定义/在线项提供删除按钮；分组：跟随系统 / 预置 / 自定义 / 在线，
+ * 底部「添加本地字体」「从 Google Fonts 添加」两行（导入/添加成功的应用逻辑在宿主）。
+ */
+
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import { Button } from '@renderer/components/ui/Button'
+import { inputVariants } from '@renderer/components/ui/Input'
+import { cn } from '@renderer/lib/cn'
+import { ensureOnlineFontCss, registerCustomFont } from '@renderer/lib/fonts'
+import { MENU_SEPARATOR_CLS } from '@renderer/styles/menu'
 import { Check, ChevronDown, Plus, Trash2 } from 'lucide-react'
-// 界面字体选择器：Radix dropdown-menu 自绘下拉——
-// 每个选项以自身字体渲染（预置走 Google Fonts 分片 CSS 启动注入，在线/自定义项 hover 惰性注入注册）；
-// 自定义/在线项 hover 出 ×，两步内联删除确认；分组：跟随系统 / 预置 / 自定义 / 在线，
-// 底部「添加本地字体」「从 Google Fonts 添加」两行（导入/添加成功的应用逻辑在宿主）。
-import { useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { inputVariants } from '@/components/ui/Input'
-import { cn } from '@/lib/cn'
-import { ensureOnlineFontCss, registerCustomFont } from '@/lib/fonts'
-import { MENU_SEPARATOR_CLS } from '@/styles/menu'
 
 export interface FontOption {
   id: string
@@ -39,7 +41,6 @@ function FontPicker({
   onAddLocal: () => void
   onAddOnline: () => void
 }) {
-  const [deletingId, setDeletingId] = useState<string | null>(null)
   const current
     = options.find(o => o.id === value)?.family
       || (value === ''
@@ -47,12 +48,7 @@ function FontPicker({
         : value)
 
   return (
-    <DropdownMenu.Root
-      onOpenChange={(open) => {
-        if (open)
-          setDeletingId(null)
-      }}
-    >
+    <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <Button
           variant="ghost"
@@ -79,7 +75,7 @@ function FontPicker({
         <DropdownMenu.Content
           align="start"
           sideOffset={4}
-          className="z-50 max-h-[20rem] w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto rounded-md border border-panel-border bg-panel p-1 text-sm text-text shadow-pb-float"
+          className="z-50 max-h-80 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto rounded-md border border-panel-border bg-panel p-1 text-sm text-text shadow-pb-float"
         >
           {/* 跟随系统 */}
           <DropdownMenu.Item className={ITEM} onSelect={() => onPick('')}>
@@ -137,48 +133,13 @@ function FontPicker({
                       className="size-5 flex-none text-faint hover:bg-danger-soft hover:text-danger-text"
                       onClick={(e) => {
                         e.stopPropagation()
-                        setDeletingId(deletingId === o.id
-                          ? null
-                          : o.id)
+                        onDelete(o.id)
                       }}
                     >
                       <Trash2 />
                     </Button>
                   )}
                 </DropdownMenu.Item>
-                {/* 两步内联删除确认 */}
-                {deletingId === o.id
-                  ? (
-                      <div className="absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 rounded border border-panel-border bg-panel px-1.5 py-0.5 shadow-pb">
-                        <Button
-                          variant="destructive"
-                          type="button"
-                          size="xs"
-                          className="px-1"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            onDelete(o.id)
-                            setDeletingId(null)
-                          }}
-                        >
-                          <Trash2 />
-                          删除
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          type="button"
-                          size="xs"
-                          className="px-1"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setDeletingId(null)
-                          }}
-                        >
-                          取消
-                        </Button>
-                      </div>
-                    )
-                  : null}
               </div>
             ))}
           {/* 在线字体：Google Fonts 按家族添加（css2 直链），hover 惰性注入分片 CSS */}
@@ -212,47 +173,13 @@ function FontPicker({
                       className="size-5 flex-none text-faint hover:bg-danger-soft hover:text-danger-text"
                       onClick={(e) => {
                         e.stopPropagation()
-                        setDeletingId(deletingId === o.id
-                          ? null
-                          : o.id)
+                        onDelete(o.id)
                       }}
                     >
                       <Trash2 />
                     </Button>
                   )}
                 </DropdownMenu.Item>
-                {deletingId === o.id
-                  ? (
-                      <div className="absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 rounded border border-panel-border bg-panel px-1.5 py-0.5 shadow-pb">
-                        <Button
-                          variant="destructive"
-                          type="button"
-                          size="xs"
-                          className="px-1"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            onDelete(o.id)
-                            setDeletingId(null)
-                          }}
-                        >
-                          <Trash2 />
-                          删除
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          type="button"
-                          size="xs"
-                          className="px-1"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setDeletingId(null)
-                          }}
-                        >
-                          取消
-                        </Button>
-                      </div>
-                    )
-                  : null}
               </div>
             ))}
 

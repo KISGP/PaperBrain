@@ -1,13 +1,11 @@
 import type { VariantProps } from 'class-variance-authority'
-// shadcn/ui Badge（radix 变体，手动复制改造）：小标签。
-// 改造点：cva 变体由 cn-* 钩子改写为项目令牌具体类；剔除 focus-visible ring/aria-invalid 档（项目无此体系）。
 import type * as React from 'react'
+import { cn } from '@renderer/lib/cn'
 import { cva } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
-import { cn } from '@/lib/cn'
 
 const badgeVariants = cva(
-  'group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full px-1.5 text-2xs font-medium [&>svg]:pointer-events-none [&_svg]:size-3',
+  'group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full px-1.5 text-2xs font-medium whitespace-nowrap [&_svg]:size-3 [&>svg]:pointer-events-none',
   {
     variants: {
       variant: {

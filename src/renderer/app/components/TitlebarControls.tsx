@@ -61,7 +61,7 @@ export function TitlebarControlsSlot() {
   return (
     <div
       ref={ref}
-      className="absolute right-0 top-0 z-[50] flex h-11 w-max items-center [-webkit-app-region:no-drag]"
+      className="absolute top-0 right-0 z-50 flex h-11 w-max items-center [-webkit-app-region:no-drag]"
     />
   )
 }

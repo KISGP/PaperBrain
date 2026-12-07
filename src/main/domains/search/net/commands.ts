@@ -1,7 +1,7 @@
+import type { Cmd } from '@main/app/backend'
 import type { SearchCondition, SearchFilters } from '@shared/search/filters'
-import type { Cmd } from '../../../app/backend'
-import * as repos from './repos'
-import { runSearch } from './run'
+import { cacheClear, cacheCount } from '@main/domains/search/net/repos'
+import { runSearch } from '@main/domains/search/net/run'
 
 /**
  * @description IPC 入口的 filters 形状规整：数组型字段仅收数组、标量字段仅收非空字符串，形状不合规的成员剔除或回落，保证下游 normalizeFilters 只见合法形状。
@@ -64,11 +64,11 @@ export const commands: Record<string, Cmd> = {
     }),
 
   /* 搜索缓存条数（设置页清理区展示） */
-  search_cache_count: d => repos.cacheCount(d.core.localHandle),
+  search_cache_count: d => cacheCount(d.core.localHandle),
 
   /* 清空搜索缓存 */
   search_cache_clear: (d) => {
-    repos.cacheClear(d.core.localHandle)
+    cacheClear(d.core.localHandle)
     return { ok: true }
   },
 }

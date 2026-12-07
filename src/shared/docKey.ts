@@ -1,12 +1,12 @@
-// docKey 单点：论文文档与全局聊天会话的复合键工厂、判定与 doc URL 参数反解。
-// 主进程（阅读标签/聊天窗/agent 会话）与 renderer（聊天窗/批注面板/批注与大纲缓存）共同消费；
-// 键格式只允许从这里构造，消费侧只作全等或前缀比较，反解仅 doc URL 参数入口一处。
-
 /**
- * @description 论文文档的 docKey：`paperId::fileName`（阅读标签身份、聊天会话绑定、批注与大纲缓存的文档键）。
+ * @description docKey 单点：论文文档与全局聊天会话的复合键工厂、判定与 doc URL 参数反解。
+ * 主进程（阅读标签/聊天窗/agent 会话）与 renderer（聊天窗/批注面板/批注与大纲缓存）共同消费；
+ * 键格式只允许从这里构造，消费侧只作全等或前缀比较，反解仅 doc URL 参数入口一处。
+ * 论文文档的 docKey：`paperId::fileName`（阅读标签身份、聊天会话绑定、批注与大纲缓存的文档键）。
  * @param paperId 论文 id。
  * @param fileName 附件相对路径。
  */
+
 export function paperDocKey(paperId: string, fileName: string): string {
   return `${paperId}::${fileName}`
 }

@@ -1,15 +1,19 @@
-import type { Json } from '../../infra/db/client'
-import type { DownloadDeps } from './types'
+/**
+ * @description PDF 流式下载：arXiv 定向与网页直链共用一条落盘体，下载完成后经附件端口替换登记行。
+ * 不变量：先写 .part 临时文件，成功（可选 %PDF- 魔数校验）后改名覆盖正式文件，再换登记行。
+ */
+
+import type { DownloadDeps } from '@main/domains/download/types'
+import type { Json } from '@main/infra/db/client'
 import { join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { appFetch } from '@main/infra/proxy'
 import { arxivIdFromUrl, pdfNameForArxiv, pdfUrl } from '@shared/arxiv/domain'
 import { fmtBytes } from '@shared/lib/fmtBytes'
 import { sanitizeFileBase } from '@shared/lib/sanitize'
 import { APP_UA } from '@shared/lib/userAgent'
 import log from 'electron-log/main'
-// PDF 流式下载：arXiv 定向与网页直链共用一条落盘体，下载完成后经附件端口替换登记行。
-// 不变量：先写 .part 临时文件，成功（可选 %PDF- 魔数校验）后改名覆盖正式文件，再换登记行。
 import {
   closeSync,
   createWriteStream,
@@ -19,7 +23,6 @@ import {
   renameSync,
   rmSync,
 } from 'fs-extra'
-import { appFetch } from '../../infra/proxy'
 
 const dlLog = log.scope('download')
 
@@ -29,7 +32,7 @@ const dlLog = log.scope('download')
 const activeDownloads = new Map<string, AbortController>()
 
 /**
- * @description 网络错误 → 行内人话简述：常见 code 映射中文，HTTP 错误带状态码，未知保留原始 message。
+ * @description 网络错误 → 行内中文提示
  * @param e fetch/流管线抛出的网络异常（含 code、response）或其他异常。
  */
 function humanizeNetError(e: unknown): string {

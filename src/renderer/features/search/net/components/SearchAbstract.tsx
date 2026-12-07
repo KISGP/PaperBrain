@@ -1,10 +1,13 @@
+/**
+ * @description 检索结果条目摘要：两行截断 + 展开收起（动画经 max-height 直写，收起不走动画防跳位）。
+ */
+
 import type React from 'react'
-// 检索结果条目摘要：两行截断 + 展开收起（动画经 max-height 直写，收起不走动画防跳位）。
+import { Button } from '@renderer/components/ui/Button'
+import MathText from '@renderer/components/ui/MathText'
+import { cn } from '@renderer/lib/cn'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import MathText from '@/components/ui/MathText'
-import { cn } from '@/lib/cn'
 
 const ABSTRACT_BASE
   = 'm-0 block max-h-[3.2em] cursor-auto select-text overflow-hidden p-0 text-base leading-[1.6] text-muted'
@@ -61,7 +64,7 @@ export default function SearchAbstract({ text }: { text: string }) {
               variant="ghost"
               type="button"
               size="xs"
-              className="absolute bottom-0 right-0 m-0 h-[1.6em] gap-0.5 rounded-none bg-panel pl-[0.625rem] pr-[0.125rem] font-pb text-sm leading-[1.6em] group-hover:bg-hover group-active:bg-active"
+              className="absolute right-0 bottom-0 m-0 h-[1.6em] gap-0.5 rounded-none bg-panel pr-0.5 pl-2.5 font-pb text-sm leading-[1.6em] group-hover:bg-hover group-active:bg-active"
               onClick={toggle}
             >
               {exp

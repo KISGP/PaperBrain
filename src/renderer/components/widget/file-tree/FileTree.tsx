@@ -1,5 +1,5 @@
+import type { FileTreeNode, FileTreeProps } from '@renderer/components/widget/file-tree/types'
 import type { ReactNode } from 'react'
-import type { FileTreeNode, FileTreeProps } from './types'
 import { Fragment, useCallback, useState } from 'react'
 
 /**

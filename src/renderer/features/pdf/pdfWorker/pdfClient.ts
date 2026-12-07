@@ -1,5 +1,9 @@
-import type { AnnotationSegment } from '@shared/types'
-import type { FindMatch, PdfDocApi, RenderOptions, TextContentLike } from './pdfDocApi'
+/**
+ * @description PDF 文档 Worker 的主线程客户端（Comlink）：按用途 key 取消渲染、生命周期。
+ * 页面渲染与缩略图渲染共用 worker，用 key 区分（如 "page:3" / "thumb:3"）。
+ */
+
+import type { FindMatch, PdfDocApi, RenderOptions, TextContentLike } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
 import type {
   CitationResult,
   LinkInfo,
@@ -7,9 +11,8 @@ import type {
   PageInfo,
   PdfDocInit,
   PdfRenderResult,
-} from './pdfDocTypes'
-// PDF 文档 Worker 的主线程客户端（Comlink）：按用途 key 取消渲染、生命周期。
-// 页面渲染与缩略图渲染共用 worker，用 key 区分（如 "page:3" / "thumb:3"）。
+} from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import type { AnnotationSegment } from '@shared/types'
 import * as Comlink from 'comlink'
 
 const THUMBNAIL_CACHE_MAX = 80

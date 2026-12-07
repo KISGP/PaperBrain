@@ -1,13 +1,16 @@
-import type { Core } from '../../infra/core'
-import type { Json } from '../../infra/db/client'
+/**
+ * @description 自定义字体引擎：data_dir/fonts/ 目录即真相。
+ * family 真名解析用 fontkit（name 表 familyName，zh 语义近似 ttf-parser 的 zh-CN 优先）。
+ */
+
+import type { Core } from '@main/infra/core'
+import type { Json } from '@main/infra/db/client'
 import { join } from 'node:path'
+import { getSettings, saveSettings } from '@main/domains/settings'
+import { isUnsafePathPart } from '@main/infra/core'
 import log from 'electron-log/main'
 import fontkit from 'fontkit'
-// 自定义字体引擎：data_dir/fonts/ 目录即真相。
-// family 真名解析用 fontkit（name 表 familyName，zh 语义近似 ttf-parser 的 zh-CN 优先）。
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync } from 'fs-extra'
-import { isUnsafePathPart } from '../../infra/core'
-import * as settingsRepo from '../settings'
 
 const fontLog = log.scope('fonts')
 
@@ -131,10 +134,10 @@ export function fontsDelete(core: Core, id: string): Json {
   if (!target)
     throw new Error('字体不存在')
   unlinkSync(target)
-  const settings = settingsRepo.getSettings(core)
+  const settings = getSettings(core)
   const reset = settings.uiFont === id
   if (reset) {
-    settingsRepo.saveSettings(core, { ...settings, uiFont: '' })
+    saveSettings(core, { ...settings, uiFont: '' })
   }
   fontLog.info(`delete: ${id} reset=${reset}`)
   return { ok: true, resetToSystem: reset }

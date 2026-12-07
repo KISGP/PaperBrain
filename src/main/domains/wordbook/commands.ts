@@ -1,6 +1,9 @@
-// wordbook 域命令：词句收藏的增删改查（全局一本，按文本去重）。
-import type { Cmd } from '../../app/backend'
-import * as repos from './repos'
+/**
+ * @description wordbook 域命令：词句收藏的增删改查（全局一本，按文本去重）。
+ */
+
+import type { Cmd } from '@main/app/backend'
+import { exists, insert, list, remove, updateMeaning } from '@main/domains/wordbook/repos'
 
 /**
  * @description 词/短语长度上限，避免误选整段文本入库。
@@ -15,7 +18,7 @@ const MAX_MEANING = 500
 export const commands: Record<string, Cmd> = {
   /* 列出词条（最新在前；硬上限防无界增长撑大首屏载荷） */
   wordbook_list: d => ({
-    entries: repos.list(d.core.handle),
+    entries: list(d.core.handle),
   }),
 
   /* 收藏一条：trim 去重（忽略大小写），已存在返回 exists 供前端提示 */
@@ -29,9 +32,9 @@ export const commands: Record<string, Cmd> = {
     if (meaning.length > MAX_MEANING)
       return { ok: false, error: '释义过长' }
     const handle = d.core.handle
-    if (repos.exists(handle, text))
+    if (exists(handle, text))
       return { ok: false, exists: true }
-    repos.insert(handle, text, meaning)
+    insert(handle, text, meaning)
     d.emit('wordbook-changed', null)
     return { ok: true }
   },
@@ -44,7 +47,7 @@ export const commands: Record<string, Cmd> = {
     const meaning = String(a.meaning ?? '').trim()
     if (meaning.length > MAX_MEANING)
       return { ok: false, error: '释义过长' }
-    repos.updateMeaning(d.core.handle, id, meaning)
+    updateMeaning(d.core.handle, id, meaning)
     d.emit('wordbook-changed', null)
     return { ok: true }
   },
@@ -54,7 +57,7 @@ export const commands: Record<string, Cmd> = {
     const id = String(a.id ?? '')
     if (!id)
       return { ok: false, error: '缺少 id' }
-    repos.remove(d.core.handle, id)
+    remove(d.core.handle, id)
     d.emit('wordbook-changed', null)
     return { ok: true }
   },

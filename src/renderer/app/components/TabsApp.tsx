@@ -1,24 +1,27 @@
+/**
+ * @description 阅读窗壳：标签条 + 分屏（选择器/分隔条拖拽交换）+ 窗控。每个标签是独立 WebContentsView
+ * （主进程 tabs 域管理），本壳负责页签渲染、窗内拖拽重排（分屏组条目整体换位）、
+ * 拖出/拖入手势与拖入预览（拖拽浮层本体绘制在主进程的置顶叠加层里，可浮出窗口不被裁切）；
+ * 单页签窗的页签支持菜单交互，窗口从标签栏空白区域拖动。
+ * 动效统一 gsap（重排用 Flip 插件）；减少动效档下脚本动效即时结算。
+ */
+
 import type { ReaderTabIcon, ReaderTabItem, ShellSplit, SplitSlot } from '@shared/readerTabs'
 import type { AttachmentRevealTarget } from '@shared/types'
+import WindowControls from '@renderer/app/components/WindowControls'
+import { Button } from '@renderer/components/ui/Button'
+import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
+import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
+import { cn } from '@renderer/lib/cn'
+import { isUiMotionReduced } from '@renderer/lib/motion'
+import { tabIconSrc } from '@renderer/lib/tabIcon'
 import { opensInReader } from '@shared/lib/attachmentKinds'
 import { TABS_CHANGED_EVENT } from '@shared/readerTabs'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
 import { ArrowLeftRight, Columns2, File, Paperclip, X } from 'lucide-react'
-// 阅读窗壳：标签条 + 分屏（选择器/分隔条拖拽交换）+ 窗控。每个标签是独立 WebContentsView
-// （主进程 tabs 域管理），本壳负责页签渲染、窗内拖拽重排（分屏组条目整体换位）、
-// 拖出/拖入手势与拖入预览（拖拽浮层本体绘制在主进程的置顶叠加层里，可浮出窗口不被裁切）；
-// 单页签窗的页签支持菜单交互，窗口从标签栏空白区域拖动。
-// 动效统一 gsap（重排用 Flip 插件）；减少动效档下脚本动效即时结算。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Button } from '@/components/ui/Button'
-import ReaderLoading from '@/features/reader/components/ReaderLoading'
-import { useIpcEvents } from '@/hooks/useIpcEvents'
-import { cn } from '@/lib/cn'
-import { isUiMotionReduced } from '@/lib/motion'
-import { tabIconSrc } from '@/lib/tabIcon'
-import WindowControls from './WindowControls'
 
 gsap.registerPlugin(Flip)
 
@@ -691,7 +694,7 @@ export default function TabsApp() {
   return (
     <div
       ref={barRef}
-      className="flex h-full w-full select-none items-stretch bg-win"
+      className="flex size-full items-stretch bg-win select-none"
       style={{ height: TABBAR_H }}
     >
       {/* 拖拽区 + 页签 */}
@@ -705,7 +708,7 @@ export default function TabsApp() {
           const dragged = localDrag?.id === key
           if (dragged) {
             // 占位：保持布局空间（跟手 ghost 浮层另渲染）
-            return <div key={key} className={cn('h-[2rem] rounded-md border border-dashed border-chipborder', ENTRY_W)} />
+            return <div key={key} className={cn('h-8 rounded-md border border-dashed border-chipborder', ENTRY_W)} />
           }
           if (entry.kind === 'split') {
             // 分屏组条目：左右两槽合并渲染，双标题并排（羽化溢出），点标题半=切焦点槽；
@@ -734,7 +737,7 @@ export default function TabsApp() {
                   startTabDrag(entry.leftId, true, e)
                 }}
                 className={
-                  `flex h-[2rem] items-center gap-1.5 overflow-hidden rounded-md border-0 bg-panel px-2.5 text-sm text-text shadow-pb ${
+                  `flex h-8 items-center gap-1.5 overflow-hidden rounded-md border-0 bg-panel px-2.5 text-sm text-text shadow-pb ${
                     ENTRY_W}`
                 }
                 style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
@@ -764,7 +767,7 @@ export default function TabsApp() {
                   aria-label="关闭分屏"
                   variant="ghost"
                   size="icon-xs"
-                  className="size-4 p-0 [&_svg]:size-3 flex-none"
+                  className="size-4 flex-none p-0 [&_svg]:size-3"
                   onClick={(e) => {
                     e.stopPropagation()
                     closeEntryAnimated(entry)
@@ -798,7 +801,7 @@ export default function TabsApp() {
                 startTabDrag(entry.id, false, e)
               }}
               className={
-                `group flex h-[2rem] items-center gap-1 overflow-hidden rounded-md border-0 px-2.5 text-sm transition-colors duration-150 ${
+                `group flex h-8 items-center gap-1 overflow-hidden rounded-md border-0 px-2.5 text-sm transition-colors duration-150 ${
                   solo ? '' : 'cursor-pointer '
                 }${ENTRY_W
                 } ${
@@ -816,7 +819,7 @@ export default function TabsApp() {
                 aria-label={`关闭 ${entry.title}`}
                 variant="ghost"
                 size="icon-xs"
-                className="size-4 p-0 [&_svg]:size-3 flex-none"
+                className="size-4 flex-none p-0 [&_svg]:size-3"
                 onClick={(e) => {
                   e.stopPropagation()
                   closeEntryAnimated(entry)
@@ -833,7 +836,7 @@ export default function TabsApp() {
           ? (
               <div
                 ref={previewRef}
-                className="attach-pulse flex h-[2rem] max-w-[11.25rem] flex-none items-center gap-1 rounded-md border border-dashed border-accent bg-panel/60 px-2.5 text-sm text-muted opacity-60"
+                className="attach-pulse flex h-8 max-w-45 flex-none items-center gap-1 rounded-md border border-dashed border-accent bg-panel/60 px-2.5 text-sm text-muted opacity-60"
                 style={{ width: TAB_MAX_W }}
               >
                 <TabIcon icon={attachPreview.icon} />
@@ -853,7 +856,7 @@ export default function TabsApp() {
               type="button"
               aria-label="交换左右视图"
               title="交换左右视图"
-              className="flex w-[2.625rem] h-full rounded-none flex-none cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-muted transition-colors hover:bg-hover hover:text-text"
+              className="flex h-full w-10.5 flex-none cursor-pointer items-center justify-center rounded-none border-0 bg-transparent p-0 text-muted transition-colors hover:bg-hover hover:text-text"
               onClick={() => window.api.emit('tab-split-swap')}
             >
               <ArrowLeftRight size={15} />
@@ -871,7 +874,7 @@ export default function TabsApp() {
         title={attachDisabled ? '当前标签无所属论文附件' : '附件'}
         disabled={attachDisabled}
         className={
-          `flex w-[2.625rem] h-full rounded-none flex-none cursor-pointer items-center justify-center border-0 bg-transparent p-0 transition-colors ${
+          `flex h-full w-10.5 flex-none cursor-pointer items-center justify-center rounded-none border-0 bg-transparent p-0 transition-colors ${
             attachDisabled
               ? 'text-faint disabled:pointer-events-auto disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-faint'
               : 'text-muted hover:bg-hover hover:text-text'}`
@@ -897,7 +900,7 @@ export default function TabsApp() {
           ? '分屏选项'
           : '分屏'}
         className={
-          `flex w-[2.625rem] h-full rounded-none flex-none cursor-pointer items-center justify-center border-0 bg-transparent p-0 transition-colors ${
+          `flex h-full w-10.5 flex-none cursor-pointer items-center justify-center rounded-none border-0 bg-transparent p-0 transition-colors ${
             splitInfo != null
               ? 'text-accent hover:bg-active'
               : 'text-muted hover:bg-hover hover:text-text'}`
