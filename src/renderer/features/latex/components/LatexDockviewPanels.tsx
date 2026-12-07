@@ -105,6 +105,7 @@ export interface LatexWorkspaceContextValue {
   outputCollapsed: boolean
   onSelect: (fileName: string) => void
   onChange: (fileName: string, value: string) => void
+  onCursorOffset: (offset: number) => void
   onCreate: (kind: 'file' | 'directory', targetDirectory: string, name: string) => Promise<boolean>
   onRename: (path: string, newName: string) => Promise<boolean>
   onCopy: (path: string) => void
@@ -253,6 +254,7 @@ export function LatexSourcePanel({ fileName }: { fileName: string }) {
       fileName={fileName}
       value={document.content}
       onChange={onChange}
+      onCursorOffset={context.onCursorOffset}
       navigationTarget={context.navigationTarget}
     />
   )
@@ -344,11 +346,11 @@ export function LatexOutputPanel() {
           ? '尚未安装 Tectonic 引擎或尚未配置引擎/宏包目录。请前往 设置 → LaTeX 完成配置后重新编译。'
           : !compileLog
               ? '等待编译。'
-              : logLines.map((entry) => {
-                  const key = `${entry.fileName ?? ''}:${entry.lineNumber ?? ''}:${entry.columnNumber ?? ''}:${entry.category}:${entry.text}`
+              : logLines.map((entry, entryIndex) => {
                   return (
                     <span
-                      key={key}
+                      // eslint-disable-next-line react/no-array-index-key -- Tectonic 日志存在大量空行，纯内容 key 会成批碰撞；纯列表重渲，索引 key 无身份丢失问题。
+                      key={`${entryIndex}:${entry.fileName ?? ''}:${entry.lineNumber ?? ''}:${entry.columnNumber ?? ''}:${entry.category}:${entry.text}`}
                       className={cn('block min-h-4', {
                         'text-danger-text': entry.category === 'error',
                         'text-want-text': entry.category === 'warning',

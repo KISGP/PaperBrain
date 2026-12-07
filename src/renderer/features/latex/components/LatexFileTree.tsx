@@ -20,7 +20,7 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react'
-import { type ChangeEvent, type KeyboardEvent, type MouseEvent, type DragEvent as ReactDragEvent, useMemo, useRef, useState } from 'react'
+import { type MouseEvent, type DragEvent as ReactDragEvent, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 type MenuTarget = { path: string, directory: boolean } | null
@@ -30,6 +30,78 @@ const TREE_ICON_CLASS = 'size-3.5 flex-none'
 type InlineEdit
   = | { kind: 'rename', path: string, value: string }
     | { kind: 'create', fileKind: 'file' | 'directory', targetDirectory: string, value: string }
+
+function InlineEditInput({
+  value,
+  disabled,
+  ariaLabel,
+  onValueChange,
+  onConfirm,
+  onCancel,
+}: {
+  value: string
+  disabled: boolean
+  ariaLabel: string
+  onValueChange: (value: string) => void
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const onCancelRef = useRef(onCancel)
+  onCancelRef.current = onCancel
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input)
+      return
+    input.focus()
+    input.select()
+    input.scrollIntoView({ block: 'nearest' })
+    const frame = requestAnimationFrame(() => {
+      const el = inputRef.current
+      if (!el)
+        return
+      if (document.activeElement !== el)
+        el.focus()
+      el.scrollIntoView({ block: 'nearest' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent): void => {
+      const row = inputRef.current?.parentElement
+      if (event.target instanceof Node && row?.contains(event.target))
+        return
+      onCancelRef.current()
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [])
+  return (
+    <Input
+      ref={inputRef}
+      size="inline"
+      className="min-w-0 flex-1 text-sm"
+      value={value}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      onChange={(event) => {
+        onValueChange(event.target.value)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          event.stopPropagation()
+          onConfirm()
+        }
+        else if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          onCancel()
+        }
+      }}
+    />
+  )
+}
 
 interface DroppedEntry {
   name: string
@@ -223,7 +295,10 @@ export default function LatexFileTree({
     )
   }
 
+  const editFocusFromMenuRef = useRef(false)
+
   const startRename = (path: string): void => {
+    editFocusFromMenuRef.current = true
     setEditing({
       kind: 'rename',
       path,
@@ -232,6 +307,7 @@ export default function LatexFileTree({
   }
 
   const startCreate = (fileKind: 'file' | 'directory', targetDirectory: string): void => {
+    editFocusFromMenuRef.current = true
     setEditing({
       kind: 'create',
       fileKind,
@@ -283,36 +359,6 @@ export default function LatexFileTree({
     }
   }
 
-  const onRenameKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      event.stopPropagation()
-      void submitEdit()
-    }
-    else if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      cancelRename()
-    }
-  }
-
-  const renameInputProps = {
-    'autoFocus': true,
-    'value': editing?.value ?? '',
-    'disabled': busy || renameSubmitting,
-    'onChange': (event: ChangeEvent<HTMLInputElement>) => {
-      if (editing)
-        setEditing({ ...editing, value: event.target.value })
-    },
-    'onKeyDown': onRenameKeyDown,
-    'onBlur': cancelRename,
-    'aria-label': editing?.kind === 'create'
-      ? editing.fileKind === 'file'
-        ? '新建文件'
-        : '新建文件夹'
-      : '重命名',
-  }
-
   const renderCreateInput = (depth: number) => {
     if (editing?.kind !== 'create')
       return null
@@ -329,7 +375,20 @@ export default function LatexFileTree({
           : (
               <FileIcon fileName={editing.value} className={TREE_ICON_CLASS} />
             )}
-        <Input size="inline" className="min-w-0 flex-1 text-sm" {...renameInputProps} />
+        <InlineEditInput
+          value={editing.value}
+          disabled={busy || renameSubmitting}
+          ariaLabel={editing.fileKind === 'file'
+            ? '新建文件'
+            : '新建文件夹'}
+          onValueChange={(value) => {
+            setEditing({ ...editing, value })
+          }}
+          onConfirm={() => {
+            void submitEdit()
+          }}
+          onCancel={cancelRename}
+        />
       </div>
     )
   }
@@ -486,7 +545,18 @@ export default function LatexFileTree({
                                   ? <ChevronRight className={TREE_ICON_CLASS} />
                                   : <ChevronDown className={TREE_ICON_CLASS} />}
                                 <FolderIcon className={TREE_ICON_CLASS} />
-                                <Input size="inline" className="min-w-0 flex-1 text-sm" {...renameInputProps} />
+                                <InlineEditInput
+                                  value={editing.value}
+                                  disabled={busy || renameSubmitting}
+                                  ariaLabel="重命名"
+                                  onValueChange={(value) => {
+                                    setEditing({ ...editing, value })
+                                  }}
+                                  onConfirm={() => {
+                                    void submitEdit()
+                                  }}
+                                  onCancel={cancelRename}
+                                />
                               </div>
                             )
                           : (
@@ -544,7 +614,18 @@ export default function LatexFileTree({
                               >
                                 <span className={TREE_ICON_CLASS} />
                                 <FileIcon fileName={entry.name} className={TREE_ICON_CLASS} />
-                                <Input size="inline" className="min-w-0 flex-1 text-sm" {...renameInputProps} />
+                                <InlineEditInput
+                                  value={editing.value}
+                                  disabled={busy || renameSubmitting}
+                                  ariaLabel="重命名"
+                                  onValueChange={(value) => {
+                                    setEditing({ ...editing, value })
+                                  }}
+                                  onConfirm={() => {
+                                    void submitEdit()
+                                  }}
+                                  onCancel={cancelRename}
+                                />
                               </div>
                             )
                           : (
@@ -586,7 +667,15 @@ export default function LatexFileTree({
         </div>
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content className={MENU_PANEL_CLS}>
+        <ContextMenu.Content
+          className={MENU_PANEL_CLS}
+          onCloseAutoFocus={(event) => {
+            if (editFocusFromMenuRef.current) {
+              event.preventDefault()
+              editFocusFromMenuRef.current = false
+            }
+          }}
+        >
           <ContextMenu.Item className={menuItemCls(false)} onSelect={() => startCreate('file', targetDirectory)}>
             <FilePlus2 size={14} />
             新建文件

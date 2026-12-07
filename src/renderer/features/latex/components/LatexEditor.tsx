@@ -1,5 +1,6 @@
 import Editor, { loader } from '@monaco-editor/react'
-import * as monaco from 'monaco-editor/editor/editor.api.js'
+import { ensureLatexProvidersRegistered } from '@renderer/features/latex/lib/latexProviders'
+import * as monaco from 'monaco-editor'
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 
@@ -32,24 +33,25 @@ export function disposeLatexEditorModel(fileName: string): void {
 }
 
 function configureLatexLanguage(instance: typeof monaco): void {
-  if (instance.languages.getLanguages().some(language => language.id === 'latex'))
-    return
-  instance.languages.register({
-    id: 'latex',
-    extensions: [...LATEX_LANGUAGE_EXTENSIONS],
-  })
-  instance.languages.setMonarchTokensProvider('latex', {
-    defaultToken: '',
-    tokenizer: {
-      root: [
-        [/%.*$/, 'comment'],
-        [/\\[a-z@]+/i, 'keyword'],
-        [/\\./, 'keyword'],
-        [/\$+/, 'number'],
-        [/[{}[\]]/, 'delimiter.bracket'],
-      ],
-    },
-  })
+  if (!instance.languages.getLanguages().some(language => language.id === 'latex')) {
+    instance.languages.register({
+      id: 'latex',
+      extensions: [...LATEX_LANGUAGE_EXTENSIONS],
+    })
+    instance.languages.setMonarchTokensProvider('latex', {
+      defaultToken: '',
+      tokenizer: {
+        root: [
+          [/%.*$/, 'comment'],
+          [/\\[a-z@]+/i, 'keyword'],
+          [/\\./, 'keyword'],
+          [/\$+/, 'number'],
+          [/[{}[\]]/, 'delimiter.bracket'],
+        ],
+      },
+    })
+  }
+  ensureLatexProvidersRegistered()
 }
 
 /**
@@ -59,11 +61,13 @@ function LatexEditor({
   fileName,
   value,
   onChange,
+  onCursorOffset,
   navigationTarget,
 }: {
   fileName: string
   value: string
   onChange: (value: string) => void
+  onCursorOffset?: (offset: number) => void
   navigationTarget: {
     fileName: string
     lineNumber: number
@@ -73,6 +77,8 @@ function LatexEditor({
 }) {
   const [editorInstance, setEditorInstance] = useState<monaco.editor.IStandaloneCodeEditor | null>(null)
   const handledNavigationRef = useRef(0)
+  const onCursorOffsetRef = useRef(onCursorOffset)
+  onCursorOffsetRef.current = onCursorOffset
   const [theme, setTheme] = useState(() =>
     document.documentElement.dataset.theme === 'dark'
       ? 'vs-dark'
@@ -132,7 +138,14 @@ function LatexEditor({
       theme={theme}
       value={value}
       beforeMount={configureLatexLanguage}
-      onMount={setEditorInstance}
+      onMount={(editor) => {
+        setEditorInstance(editor)
+        editor.onDidChangeCursorPosition((event) => {
+          const offset = editor.getModel()?.getOffsetAt(event.position)
+          if (offset !== undefined)
+            onCursorOffsetRef.current?.(offset)
+        })
+      }}
       onChange={handleChange}
       keepCurrentModel
       options={LATEX_EDITOR_OPTIONS}

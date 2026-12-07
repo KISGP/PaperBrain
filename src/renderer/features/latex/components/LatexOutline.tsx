@@ -1,0 +1,196 @@
+import { type OutlineEntry } from '@renderer/features/latex/lib/latexAnalysis'
+import { cn } from '@renderer/lib/cn'
+import { ChevronRight, Image, Sigma, Table2, Tag } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useStore } from 'zustand'
+import { type StoreApi } from 'zustand/vanilla'
+
+/**
+ * @description 大纲光标偏移的订阅源；由工作区在编辑器光标移动时写入，避免整棵组件树上抛。
+ */
+export type LatexOutlineCursorStore = StoreApi<{ offset: number }>
+
+/**
+ * @description 找出光标所处章节（offset ≤ 光标偏移的最后一个章节）。
+ */
+function findActiveSectionOffset(entries: OutlineEntry[], cursorOffset: number): number | null {
+  let active: number | null = null
+  const visit = (list: OutlineEntry[]): void => {
+    for (const entry of list) {
+      if (entry.kind === 'section' && entry.offset <= cursorOffset)
+        active = entry.offset
+      visit(entry.children)
+    }
+  }
+  visit(entries)
+  return active
+}
+
+function KindIcon({ entry }: { entry: OutlineEntry }) {
+  if (entry.kind === 'label')
+    return <Tag size={13} className="flex-none text-faint" />
+  if (entry.kind === 'float') {
+    return entry.env?.startsWith('table')
+      ? <Table2 size={13} className="flex-none text-faint" />
+      : <Image size={13} className="flex-none text-faint" />
+  }
+  if (entry.kind === 'math')
+    return <Sigma size={13} className="flex-none text-faint" />
+  return null
+}
+
+function OutlineRows({
+  entries,
+  onJump,
+  depth,
+  collapsedSet,
+  onToggle,
+  activeOffset,
+}: {
+  entries: OutlineEntry[]
+  onJump: (entry: OutlineEntry) => void
+  depth: number
+  collapsedSet: Set<number>
+  onToggle: (offset: number) => void
+  activeOffset: number | null
+}) {
+  return (
+    <>
+      {entries.map(entry => (
+        <OutlineRow
+          key={entry.offset}
+          entry={entry}
+          onJump={onJump}
+          depth={depth}
+          collapsedSet={collapsedSet}
+          onToggle={onToggle}
+          activeOffset={activeOffset}
+        />
+      ))}
+    </>
+  )
+}
+
+function OutlineRow({
+  entry,
+  onJump,
+  depth,
+  collapsedSet,
+  onToggle,
+  activeOffset,
+}: {
+  entry: OutlineEntry
+  onJump: (entry: OutlineEntry) => void
+  depth: number
+  collapsedSet: Set<number>
+  onToggle: (offset: number) => void
+  activeOffset: number | null
+}) {
+  const hasChildren = entry.children.length > 0
+  const collapsed = collapsedSet.has(entry.offset)
+  const active = activeOffset !== null && entry.kind === 'section' && entry.offset === activeOffset
+  return (
+    <>
+      <div
+        data-offset={entry.offset}
+        role="button"
+        tabIndex={-1}
+        className={cn(
+          'group flex items-center gap-1 rounded py-1 pr-1 hover:bg-hover',
+          active ? 'cursor-pointer bg-accent/10' : 'cursor-pointer',
+        )}
+        style={{ paddingLeft: 6 + depth * 14 }}
+        onClick={() => onJump(entry)}
+        title={entry.title}
+      >
+        {hasChildren
+          ? (
+              <button
+                type="button"
+                className="flex size-4 flex-none items-center justify-center rounded hover:bg-hover"
+                aria-label={collapsed ? '展开' : '收起'}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onToggle(entry.offset)
+                }}
+              >
+                <ChevronRight size={13} className={cn('transition-transform', !collapsed && 'rotate-90')} />
+              </button>
+            )
+          : <span className="size-4 flex-none" aria-hidden />}
+        <KindIcon entry={entry} />
+        <span className="min-w-0 flex-1 truncate text-sm leading-snug text-text">{entry.title}</span>
+      </div>
+      {hasChildren && !collapsed
+        ? (
+            <OutlineRows
+              entries={entry.children}
+              onJump={onJump}
+              depth={depth + 1}
+              collapsedSet={collapsedSet}
+              onToggle={onToggle}
+              activeOffset={activeOffset}
+            />
+          )
+        : null}
+    </>
+  )
+}
+
+/**
+ * @description LaTeX 工作区文件列的「大纲」模式：当前文件的章节/标签/浮动体/公式环境树，点击跳转、光标跟随高亮。
+ */
+export default function LatexOutline({
+  entries,
+  cursorStore,
+  onJump,
+}: {
+  entries: OutlineEntry[]
+  cursorStore: LatexOutlineCursorStore
+  onJump: (entry: OutlineEntry) => void
+}) {
+  const cursorOffset = useStore(cursorStore, state => state.offset)
+  const [collapsedSet, setCollapsedSet] = useState(() => new Set<number>())
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const activeOffset = findActiveSectionOffset(entries, cursorOffset)
+  const lastAutoScrolledRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (activeOffset === null || lastAutoScrolledRef.current === activeOffset)
+      return
+    lastAutoScrolledRef.current = activeOffset
+    containerRef.current
+      ?.querySelector<HTMLElement>(`[data-offset="${activeOffset}"]`)
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [activeOffset, cursorOffset])
+
+  if (entries.length === 0) {
+    return (
+      <div className="flex size-full flex-col items-center justify-center gap-2 p-4 text-center">
+        <div className="text-sm text-faint" aria-live="polite">
+          暂无大纲条目
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div ref={containerRef} className="flex size-full flex-none flex-col overflow-y-auto bg-panel py-2">
+      <OutlineRows
+        entries={entries}
+        onJump={onJump}
+        depth={0}
+        collapsedSet={collapsedSet}
+        onToggle={(offset) => {
+          setCollapsedSet((current) => {
+            const next = new Set(current)
+            if (next.has(offset))
+              next.delete(offset)
+            else next.add(offset)
+            return next
+          })
+        }}
+        activeOffset={activeOffset}
+      />
+    </div>
+  )
+}

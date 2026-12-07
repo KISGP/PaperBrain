@@ -7,7 +7,11 @@ import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { LatexAssetPreviewPanel, type LatexCompileLogLine, LatexCompileViewContext, type LatexCompileViewState, type LatexCompileViewStore, type LatexDocumentState, type LatexDocumentStateStore, LatexFilesPanel, LatexOutputPanel, LatexPreviewPanel, LatexSourcePanel, LatexWorkspaceContext, LatexWorkspaceHeaderActions, LatexWorkspaceTab, type LatexWorkspaceTabItem } from '@renderer/features/latex/components/LatexDockviewPanels'
 import { disposeLatexEditorModel } from '@renderer/features/latex/components/LatexEditor'
+import LatexOutline from '@renderer/features/latex/components/LatexOutline'
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
+import { analyzeLatex, buildOutlineTree, type OutlineEntry } from '@renderer/features/latex/lib/latexAnalysis'
+import { applyLatexAnalysisMarkers } from '@renderer/features/latex/lib/latexMarkers'
+import { getWorkspaceBibKeyRefs, getWorkspaceLabelRefs, removeLatexFileIndex, setLatexWorkspaceContext, setLatexWorkspaceFiles, updateLatexFileIndex } from '@renderer/features/latex/lib/latexWorkspaceIndex'
 import { cn } from '@renderer/lib/cn'
 import { emit } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
@@ -33,7 +37,7 @@ import {
   Square,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Cell, Grid, type GridImperativeHandle, Gridline, useGridRef } from 'react-resizable-panels'
 import { useStore } from 'zustand'
@@ -42,6 +46,10 @@ import './LatexWorkspace.css'
 
 const AUTOSAVE_MS = 800
 const MAX_LOG_LENGTH = 50_000
+// 编辑缓冲区的分析（大纲/索引/诊断）防抖间隔。
+const ANALYSIS_DEBOUNCE_MS = 250
+// 参与解析与索引的源文件扩展名。
+const ANALYSIS_FILE_RE = /\.(?:tex|bib|sty|cls|bst)$/i
 // 主编译入口设置默认值，与 main 侧 getSettings 的合并默认保持一致。
 const DEFAULT_MAIN_ENTRY_FILE = 'main.tex'
 
@@ -394,9 +402,14 @@ export default function LatexWorkspace({
   const [fileOperationBusy, setFileOperationBusy] = useState(false)
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
   const [filesCollapsed, setFilesCollapsed] = useState(false)
-  const [outputCollapsed, setOutputCollapsed] = useState(false)
+  // 编译输出默认收起，仅经头部的输出按钮手动唤出。
+  const [outputCollapsed, setOutputCollapsed] = useState(true)
   const [previewCollapsed, setPreviewCollapsed] = useState(false)
   const [dropTargetFile, setDropTargetFile] = useState('')
+  // 文件列两态模式；会话内记忆，不落盘。
+  const [filesPanelMode, setFilesPanelMode] = useState<'files' | 'outline'>('files')
+  const [outlineRoots, setOutlineRoots] = useState<OutlineEntry[]>([])
+  const [outlineCursorStore] = useState(() => createStore<{ offset: number }>(() => ({ offset: 0 })))
   const activeFileRef = useRef('')
   const navigationSequenceRef = useRef(0)
   const tabSelectionSequenceRef = useRef(0)
@@ -411,6 +424,7 @@ export default function LatexWorkspace({
   const mainEntryEnabledRef = useRef(true)
   const mainEntryFileRef = useRef(DEFAULT_MAIN_ENTRY_FILE)
   const timerRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  const analysisTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
   const draggedTabRef = useRef('')
   const tabScrollRef = useRef<HTMLDivElement | null>(null)
@@ -450,6 +464,67 @@ export default function LatexWorkspace({
     paperId,
     workspaceRoot,
   ])
+
+  // LaTeX 分析管线：解析文件 → 更新索引 → 刷新当前文件大纲 → 写入诊断标记。
+  const runLatexAnalysis = useCallback((fileName: string, text: string): void => {
+    if (!ANALYSIS_FILE_RE.test(fileName))
+      return
+    if (fileName.toLowerCase().endsWith('.bib')) {
+      updateLatexFileIndex(fileName, text)
+      return
+    }
+    const analysis = analyzeLatex(text)
+    updateLatexFileIndex(fileName, text, analysis)
+    if (activeFileRef.current === fileName)
+      setOutlineRoots(buildOutlineTree(text, analysis))
+    const labelKeys = new Set(getWorkspaceLabelRefs().map(ref => ref.label.name))
+    const bibKeys = new Set(getWorkspaceBibKeyRefs().map(ref => ref.entry.key))
+    applyLatexAnalysisMarkers(fileName, text, analysis, labelKeys, bibKeys)
+  }, [])
+
+  const scheduleLatexAnalysis = useCallback((fileName: string, text: string): void => {
+    if (!ANALYSIS_FILE_RE.test(fileName))
+      return
+    const timers = analysisTimersRef.current
+    const existing = timers.get(fileName)
+    if (existing)
+      clearTimeout(existing)
+    timers.set(fileName, setTimeout(() => {
+      timers.delete(fileName)
+      runLatexAnalysis(fileName, text)
+    }, ANALYSIS_DEBOUNCE_MS))
+  }, [runLatexAnalysis])
+
+  // 全工作区索引扫描：未打开的源文件读盘建索引；已打开的缓冲区内容优先。
+  const scanWorkspaceIndex = useCallback(async (): Promise<void> => {
+    const sources = fileTreeRef.current.filter(
+      entry => !entry.directory && entry.editable && /\.(?:tex|bib)$/i.test(entry.path),
+    )
+    await Promise.all(sources.map(async (entry) => {
+      const buffered = documentsRef.current[entry.path]
+      if (buffered && !buffered.loading && !buffered.error) {
+        updateLatexFileIndex(entry.path, buffered.content)
+        return
+      }
+      try {
+        const text = await window.api.latexSourceRead(paperId, workspaceRoot, entry.path)
+        // 读取期间文件可能已打开，以缓冲区内容为准。
+        if (!documentsRef.current[entry.path])
+          updateLatexFileIndex(entry.path, text)
+      }
+      catch (e) {
+        logger().error(`[latex] 索引读取失败 ${entry.path}: ${String((e as Error)?.message ?? e)}`)
+      }
+    }))
+  }, [paperId, workspaceRoot])
+
+  // 索引模块为渲染进程单例，绑定工作区并同步文件清单。
+  useEffect(() => {
+    setLatexWorkspaceContext(workspaceRoot)
+  }, [workspaceRoot])
+  useEffect(() => {
+    setLatexWorkspaceFiles(files)
+  }, [files])
   const settingsTitleId = useId()
   const dirtyPromptTitleId = useId()
   const importPromptTitleId = useId()
@@ -821,9 +896,6 @@ export default function LatexWorkspace({
         if (sequence !== compileSequenceRef.current)
           return result
         if (result.needsSetup) {
-          const outputTrack = editorGridRef.current?.getTrackById('row', 'output')
-          if (outputTrack?.isCollapsed())
-            outputTrack.expand()
           compileViewStore.setState({ needsSetup: true, compileState: 'idle' })
           return result
         }
@@ -863,7 +935,6 @@ export default function LatexWorkspace({
     },
     [
       compileViewStore,
-      editorGridRef,
       paperId,
       workspaceRoot,
     ],
@@ -922,12 +993,15 @@ export default function LatexWorkspace({
     updateDocument(fileName, current => ({ ...current, loading: true, error: '' }))
     const task = window.api
       .latexSourceRead(paperId, workspaceRoot, fileName)
-      .then(text => updateDocument(fileName, () => ({
-        content: text,
-        dirty: false,
-        loading: false,
-        error: '',
-      })))
+      .then((text) => {
+        updateDocument(fileName, () => ({
+          content: text,
+          dirty: false,
+          loading: false,
+          error: '',
+        }))
+        runLatexAnalysis(fileName, text)
+      })
       .catch((error: unknown) => updateDocument(fileName, current => ({
         ...current,
         loading: false,
@@ -936,7 +1010,12 @@ export default function LatexWorkspace({
       .finally(() => documentReadsRef.current.delete(fileName))
     documentReadsRef.current.set(fileName, task)
     await task
-  }, [paperId, updateDocument, workspaceRoot])
+  }, [
+    paperId,
+    runLatexAnalysis,
+    updateDocument,
+    workspaceRoot,
+  ])
 
   const activateOpenFile = useCallback((fileName: string): boolean => {
     const tab = openTabsRef.current.find(item => item.fileName === fileName)
@@ -947,14 +1026,18 @@ export default function LatexWorkspace({
     if (tab.previewKind) {
       setLoading(false)
       setLoadError('')
+      setOutlineRoots([])
     }
     else {
       const documentState = documentsRef.current[fileName]
       setLoading(documentState?.loading ?? false)
       setLoadError(documentState?.error ?? '')
+      if (documentState && !documentState.loading)
+        runLatexAnalysis(fileName, documentState.content)
+      else setOutlineRoots([])
     }
     return true
-  }, [setLoading])
+  }, [runLatexAnalysis, setLoading])
 
   const addFileTab = useCallback((
     fileName: string,
@@ -1102,16 +1185,16 @@ export default function LatexWorkspace({
     return next
   }, [paperId, workspaceRoot])
 
-  // 外部新增/改名/删除文件后刷新树（附件目录允许用户自由组织）
+  // 外部新增/改名/删除文件后刷新树并重建索引（附件目允许用户自由组织）
   useEffect(() => {
-    const off = window.api.on('attachments-changed', () => void refreshWorkspaceFiles())
+    const off = window.api.on('attachments-changed', () => void refreshWorkspaceFiles().then(() => scanWorkspaceIndex()))
     const onFocus = (): void => void refreshWorkspaceFiles()
     window.addEventListener('focus', onFocus)
     return () => {
       off()
       window.removeEventListener('focus', onFocus)
     }
-  }, [refreshWorkspaceFiles])
+  }, [refreshWorkspaceFiles, scanWorkspaceIndex])
 
   const closeFileTab = useCallback(async (fileName: string): Promise<boolean> => {
     if (!(await prepareFileForTransition(fileName)))
@@ -1178,6 +1261,7 @@ export default function LatexWorkspace({
         name.trim(),
       )
       const tree = await refreshWorkspaceFiles()
+      void scanWorkspaceIndex()
       toast.success(fileKind === 'file'
         ? '文件已创建'
         : '文件夹已创建')
@@ -1334,6 +1418,7 @@ export default function LatexWorkspace({
             : fileName,
         tree,
       )
+      void scanWorkspaceIndex()
       const compiled = compileViewStore.getState().compiledFile
       if (compiled && (compiled === path || (isDirectory && compiled.startsWith(`${path}/`)))) {
         compileViewStore.setState({ compiledFile: `${result.path}${compiled.slice(path.length)}` })
@@ -1373,6 +1458,7 @@ export default function LatexWorkspace({
         targetDirectory,
       )
       await refreshWorkspaceFiles()
+      void scanWorkspaceIndex()
       toast.success('文件副本已创建')
     }
     catch (e) {
@@ -1442,6 +1528,7 @@ export default function LatexWorkspace({
             : fileName,
         tree,
       )
+      void scanWorkspaceIndex()
       compileViewStore.setState({
         compiledFile: '',
         previewVersion: 0,
@@ -1497,6 +1584,7 @@ export default function LatexWorkspace({
         return
       }
       await refreshWorkspaceFiles()
+      void scanWorkspaceIndex()
       reportImportResult(result)
     }
     catch (e) {
@@ -1540,6 +1628,7 @@ export default function LatexWorkspace({
         return
       }
       await refreshWorkspaceFiles()
+      void scanWorkspaceIndex()
       await Promise.all(overwrittenSourceFiles.filter(fileName => result.imported.includes(fileName)).map(async (fileName) => {
         try {
           const importedContent = await window.api.latexSourceRead(paperId, workspaceRoot, fileName)
@@ -1596,6 +1685,7 @@ export default function LatexWorkspace({
       if ('error' in result)
         throw new Error(result.error)
       await refreshWorkspaceFiles()
+      void scanWorkspaceIndex()
       setDeleteTarget(null)
       toast.success('已永久删除')
       if (
@@ -1607,6 +1697,14 @@ export default function LatexWorkspace({
       const removedFiles = openFilesRef.current.filter(
         fileName => fileName === target.path || (target.directory && fileName.startsWith(`${target.path}/`)),
       )
+      // 索引清理按树快照覆盖未打开的源文件。
+      for (const entry of fileTreeRef.current) {
+        if (!entry.directory
+          && /\.(?:tex|bib)$/i.test(entry.path)
+          && (entry.path === target.path || (target.directory && entry.path.startsWith(`${target.path}/`)))) {
+          removeLatexFileIndex(entry.path)
+        }
+      }
       const activeIndex = openTabsRef.current.findIndex(tab => tab.fileName === activeFileRef.current)
       const activeWasRemoved = removedFiles.includes(activeFileRef.current)
       const nextTabs = openTabsRef.current.filter(tab => !removedFiles.includes(tab.fileName))
@@ -1648,6 +1746,7 @@ export default function LatexWorkspace({
 
   useEffect(() => {
     const timers = timerRef.current
+    const analysisTimers = analysisTimersRef.current
     let alive = true
     void window.api
       .latexWorkspaceFiles(paperId, workspaceRoot)
@@ -1655,6 +1754,7 @@ export default function LatexWorkspace({
         if (!alive)
           return
         setFiles(tree)
+        void scanWorkspaceIndex()
         const hasSourceFile = tree.some(entry => entry.path === initialFile && entry.editable)
           || tree.some(entry => entry.path === 'main.tex' && entry.editable)
         setWorkspaceLoad({
@@ -1685,6 +1785,8 @@ export default function LatexWorkspace({
       compileSequenceRef.current++
       for (const timer of timers.values()) clearTimeout(timer)
       timers.clear()
+      for (const timer of analysisTimers.values()) clearTimeout(timer)
+      analysisTimers.clear()
       if (autoSaveRef.current)
         void persistDirtyDocuments()
       void window.api.latexCompileCancel(paperId, workspaceRoot)
@@ -1693,6 +1795,7 @@ export default function LatexWorkspace({
     initialFile,
     paperId,
     persistDirtyDocuments,
+    scanWorkspaceIndex,
     workspaceRoot,
   ])
 
@@ -1868,13 +1971,19 @@ export default function LatexWorkspace({
       error: '',
     }))
     clearSaveTimer(fileName)
+    scheduleLatexAnalysis(fileName, next)
     if (!autoSaveRef.current)
       return
     timerRef.current.set(fileName, setTimeout(() => {
       timerRef.current.delete(fileName)
       void saveAfterEdit(fileName, next)
     }, AUTOSAVE_MS))
-  }, [clearSaveTimer, saveAfterEdit, updateDocument])
+  }, [
+    clearSaveTimer,
+    saveAfterEdit,
+    scheduleLatexAnalysis,
+    updateDocument,
+  ])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1916,8 +2025,25 @@ export default function LatexWorkspace({
     toggleGridTrack(workspaceGridRef.current, 'column', 'files', setFilesCollapsed)
   }, [workspaceGridRef])
 
+  // 大纲条目点击：跳转到当前文件内对应位置（复用编译诊断的导航通道）。
+  const handleOutlineJump = useCallback((entry: OutlineEntry): void => {
+    if (!activeFileRef.current)
+      return
+    setNavigationTarget({
+      fileName: activeFileRef.current,
+      lineNumber: entry.position.lineNumber,
+      columnNumber: entry.position.columnNumber,
+      requestId: ++navigationSequenceRef.current,
+    })
+  }, [])
+
   const toggleOutputPanel = useCallback(() => {
     toggleGridTrack(editorGridRef.current, 'row', 'output', setOutputCollapsed)
+  }, [editorGridRef])
+
+  // 输出行声明默认尺寸仍是展开的，挂载时先于首帧收起，避免闪现。
+  useLayoutEffect(() => {
+    editorGridRef.current?.getTrackById('row', 'output')?.collapse()
   }, [editorGridRef])
 
   const togglePreviewPanel = useCallback(() => {
@@ -1948,6 +2074,7 @@ export default function LatexWorkspace({
     outputCollapsed,
     onSelect: (fileName: string) => { void selectFile(fileName) },
     onChange,
+    onCursorOffset: (offset: number) => { outlineCursorStore.setState({ offset }) },
     onCreate: createWorkspaceEntry,
     onRename: renameWorkspaceEntry,
     onCopy: copyWorkspaceEntry,
@@ -2017,14 +2144,45 @@ export default function LatexWorkspace({
                     )
                   : (
                       <>
-                        <div className="flex h-9 flex-none items-center justify-between border-b border-hairline bg-panel-soft px-3 text-sm text-muted">
-                          <span>文件</span>
+                        <div className="flex h-9 flex-none items-center justify-between border-b border-hairline bg-panel-soft px-2 text-sm text-muted">
+                          <div className="flex items-center gap-0.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className={cn('h-6 px-2 text-xs', filesPanelMode === 'files'
+                                ? 'bg-accent/10 text-accent'
+                                : 'text-muted')}
+                              onClick={() => setFilesPanelMode('files')}
+                            >
+                              文件
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className={cn('h-6 px-2 text-xs', filesPanelMode === 'outline'
+                                ? 'bg-accent/10 text-accent'
+                                : 'text-muted')}
+                              onClick={() => setFilesPanelMode('outline')}
+                            >
+                              大纲
+                            </Button>
+                          </div>
                           <Button type="button" variant="ghost" size="icon-xs" onClick={toggleFilesPanel} aria-label="折叠文件树" title="折叠文件树">
                             <ChevronLeft />
                           </Button>
                         </div>
                         <div className="min-h-0 flex-1 overflow-hidden">
-                          <LatexFilesPanel />
+                          {filesPanelMode === 'outline'
+                            ? (
+                                <LatexOutline
+                                  entries={outlineRoots}
+                                  cursorStore={outlineCursorStore}
+                                  onJump={handleOutlineJump}
+                                />
+                              )
+                            : <LatexFilesPanel />}
                         </div>
                       </>
                     )}
