@@ -2,10 +2,10 @@
  * @description settings 域命令：应用配置读写；两池并行数/代理保存后即时生效。
  */
 
-import type { Cmd, Deps } from '@main/app/backend'
-import type { Json } from '@main/infra/db/client'
+import { type Cmd, type Deps } from '@main/app/backend'
 import { listOnnxGpuDevices } from '@main/domains/settings/gpuDevices'
 import { getSettings, saveSettings } from '@main/domains/settings/service'
+import { type Json } from '@main/infra/db/client'
 import { probeProxy, setAppProxy } from '@main/infra/proxy'
 import {
   normalizeOnnxGpuDeviceId,

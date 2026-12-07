@@ -2,12 +2,11 @@
  * @description 附件入库编排：外部文件复制按其结果触发该论文的提取任务补行。
  */
 
-import type { FigureDeps } from '@main/domains/extract'
-import type { Core, Emitter } from '@main/infra/core'
-import type { Json } from '@main/infra/db/client'
-import type { AttachmentSource } from '@shared/types'
 import { attachFile } from '@main/domains/attachments'
-import { onAttachmentsChanged } from '@main/domains/extract'
+import { type FigureDeps, onAttachmentsChanged } from '@main/domains/extract'
+import { type Core, type Emitter } from '@main/infra/core'
+import { type Json } from '@main/infra/db/client'
+import { type AttachmentSource } from '@shared/types'
 
 /**
  * @description 附件入库编排依赖。

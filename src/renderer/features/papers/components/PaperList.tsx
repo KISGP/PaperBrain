@@ -1,8 +1,4 @@
-import type { PaperTableHandle } from '@renderer/features/papers/components/PaperTable'
-import type { PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
-import type { Paper, PaperFilter, PaperSortDir, PaperSortKey } from '@shared/types'
 import type React from 'react'
-import type { RefObject } from 'react'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { ModalPresence } from '@renderer/components/ui/ModalShell'
@@ -13,24 +9,18 @@ import ListLayoutSwitch from '@renderer/features/papers/components/ListLayoutTog
 import ListPane from '@renderer/features/papers/components/ListPane'
 import PaperCardList from '@renderer/features/papers/components/PaperCardList'
 import { PaperDeleteDialog } from '@renderer/features/papers/components/PaperDeleteDialog'
-import PaperTable from '@renderer/features/papers/components/PaperTable'
+import PaperTable, { type PaperTableHandle } from '@renderer/features/papers/components/PaperTable'
 import TranslateRangeDialog from '@renderer/features/papers/components/TranslateRangeDialog'
 import useAttachments from '@renderer/features/papers/hooks/useAttachments'
-import { usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
+import { type PaperWindow, usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import { useGroupToggle } from '@renderer/hooks/useGroupToggle'
 import { cn } from '@renderer/lib/cn'
 import { tasksByPaper, useDownloads } from '@renderer/store/downloads'
 import { useUiStore } from '@renderer/store/store'
 import { buildTagIndex } from '@shared/lib/paperOrder'
+import { type Paper, type PaperFilter, type PaperSortDir, type PaperSortKey } from '@shared/types'
 import { CheckSquare } from 'lucide-react'
-import {
-
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 /**

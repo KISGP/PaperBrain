@@ -2,8 +2,8 @@
  * @description 聊天消息行 ↔ 内存消息互转（全局聊天页与面板两份 store 共用）；msgSeq 全局单调，防跨窗/跨 store 撞号。
  */
 
-import type { AgentMsg } from '@renderer/features/agent/store'
-import type { ChatMessage } from '@shared/types'
+import { type AgentMsg } from '@renderer/features/agent/store'
+import { type ChatMessage } from '@shared/types'
 
 let msgSeq = 0
 

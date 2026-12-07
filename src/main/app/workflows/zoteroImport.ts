@@ -2,11 +2,10 @@
  * @description Zotero 导入编排：导入完成后为受影响论文补附件提取任务，实际写入时广播字典变更。
  */
 
-import type { FigureDeps } from '@main/domains/extract'
-import type { Core, Emitter } from '@main/infra/core'
-import type { ZoteroImportResult, ZoteroSelection } from '@shared/zotero'
-import { onAttachmentsChanged } from '@main/domains/extract'
+import { type FigureDeps, onAttachmentsChanged } from '@main/domains/extract'
 import { importZoteroSelection } from '@main/domains/zotero'
+import { type Core, type Emitter } from '@main/infra/core'
+import { type ZoteroImportResult, type ZoteroSelection } from '@shared/zotero'
 
 /**
  * @description Zotero 导入编排依赖。

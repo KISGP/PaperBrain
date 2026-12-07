@@ -4,54 +4,32 @@
  * 标题链为静态原文快照故各页零顺序依赖）→ 占位还原 → 等线即时子集回填 → 译文 PDF 挂附件。
  */
 
-import type { ExtractorService } from '@main/domains/extract'
-import type { TranslateEngine } from '@main/domains/translate/pipeline/engines'
-import type { TranslateLlmConfig, TranslateLlmItem } from '@main/domains/translate/pipeline/llm'
-import type { Core, Emitter } from '@main/infra/core'
-import type { DbHandle } from '@main/infra/db/client'
-import type { TranslateCommercialCfgs } from '@shared/lib/translateEngines'
-import type {
-  TranslateBlockData,
-  TranslateDetectResult,
-  TranslatePageData,
-  TranslatePageRange,
-  TranslateProgress,
-  TranslateRun,
-  TranslateStage,
-} from '@shared/types'
 import { join } from 'node:path'
 import { getAttachment, getAttachmentByItem, insertAttachment } from '@main/domains/attachments'
-import {
-  encodeTranslatePageRanges,
-
-  hasLatestPartialTranslateDetect,
-  insertTask,
-  requireModels,
-} from '@main/domains/extract'
+import { encodeTranslatePageRanges, type ExtractorService, hasLatestPartialTranslateDetect, insertTask, requireModels } from '@main/domains/extract'
 import { buildTranslatedPdf } from '@main/domains/translate/pipeline/backfill'
-import {
-  datamuseLookup,
-  detectSingleWord,
-  dictionaryLookup,
-  INDEX_CFG,
-  resolveTranslateChoice,
-  translateByEngine,
-  youdaoLookup,
-} from '@main/domains/translate/pipeline/engines'
-import { restorePlaceholders, setLlmLogger, TRANSLATE_PROMPT_VER } from '@main/domains/translate/pipeline/llm'
+import { datamuseLookup, detectSingleWord, dictionaryLookup, INDEX_CFG, resolveTranslateChoice, translateByEngine, type TranslateEngine, youdaoLookup } from '@main/domains/translate/pipeline/engines'
+import { restorePlaceholders, setLlmLogger, TRANSLATE_PROMPT_VER, type TranslateLlmConfig, type TranslateLlmItem } from '@main/domains/translate/pipeline/llm'
 import { applySkipRules, mergeSlivers } from '@main/domains/translate/pipeline/skipMerge'
 import { buildGlossary, glossaryBlockFor } from '@main/domains/translate/pipeline/terms'
 import { cacheGet, cachePurgeExpired, cacheSet, glossaryDeleteByPaper, glossaryList, glossaryReplace } from '@main/domains/translate/repos'
 import { DynamicSemaphore } from '@main/domains/translate/semaphore'
+import { type Core, type Emitter } from '@main/infra/core'
+import { type DbHandle } from '@main/infra/db/client'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
 import { clampRange, TRANSLATE_CACHE_TTL_DEF, TRANSLATE_CONCURRENCY } from '@shared/lib/settingsMeta'
+import { isCommercialTranslateEngine, isWordEngineExtra, type TranslateCommercialCfgs } from '@shared/lib/translateEngines'
 import {
-  isCommercialTranslateEngine,
-  isWordEngineExtra,
-
-} from '@shared/lib/translateEngines'
+  type TranslateBlockData,
+  type TranslateDetectResult,
+  type TranslatePageData,
+  type TranslatePageRange,
+  type TranslateProgress,
+  type TranslateRun,
+  type TranslateStage,
+} from '@shared/types'
 import log from 'electron-log/main'
 import { readFileSync, writeFileSync } from 'fs-extra'
 

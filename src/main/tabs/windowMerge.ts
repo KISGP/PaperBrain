@@ -3,19 +3,8 @@
  * 松手把该窗唯一页签并入目标窗（原生窗口拖动不经壳手势链路，will-move/move/moved 是唯一观测面）。
  */
 
-import type { ReaderTab } from '@main/tabs/registry'
-import type { BrowserWindow } from 'electron'
-import {
-  orderAdd,
-  orderRemove,
-  pushTabs,
-
-  sendToShell,
-  shells,
-  TABBAR_H,
-  tabs,
-} from '@main/tabs/registry'
-import { screen } from 'electron'
+import { orderAdd, orderRemove, pushTabs, type ReaderTab, sendToShell, shells, TABBAR_H, tabs } from '@main/tabs/registry'
+import { type BrowserWindow, screen } from 'electron'
 
 /**
  * @description 合并动作所需的壳层能力（由窗壳创建点注入，避免与 shell 模块循环依赖）。

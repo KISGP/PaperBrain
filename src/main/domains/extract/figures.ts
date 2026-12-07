@@ -4,29 +4,28 @@
  * 启动修复（存量附件补行，已有结果补 done 免重提取）。调度（队列/抢占/进程池）在本域 service.ts。
  */
 
-import type { AttachmentFiles } from '@main/domains/extract/attachmentFiles'
-import type { DetectPool } from '@main/domains/extract/detectPool'
-import type {
-  ExtractEvent,
-  ExtractorService,
-  ExtractResult,
-  PageLayoutResult,
-  RowRunner,
-} from '@main/domains/extract/service'
-import type { Core, Emitter } from '@main/infra/core'
-import type { ExtractTaskRow } from '@main/infra/db/drizzle'
-import type { TranslateDetectResult } from '@shared/types'
 import { basename, join } from 'node:path'
+import { type AttachmentFiles } from '@main/domains/extract/attachmentFiles'
+import { type DetectPool } from '@main/domains/extract/detectPool'
 import { formulaAtTargetFromOutputs, reusesStoredFormulas } from '@main/domains/extract/formulas'
 import { formulaModelFiles, installedModel, layoutModelFile, requireModels } from '@main/domains/extract/modelAssets'
 import { activeFigures, activeFormulaAtForAttachment, activeFormulas, countActiveDoc, figureTasksByOutputFor, findActiveFigures, getTask, hasActiveDocTask, hasActiveForPaper, insertTask, parseTaskOutputs, parseTranslatePageRanges, setOutputs, setPriority, taskRowsByAttachment } from '@main/domains/extract/repos/extractTasks'
 import { clearFiguresFor, insertFigure, listFiguresForAttachment } from '@main/domains/extract/repos/figures'
 import { clearFormulasFor, clearFormulasWithoutRegion, getFormulaById, insertFormula, listStoredFormulaRegions } from '@main/domains/extract/repos/formulas'
 import { clearReferencesFor, insertReference } from '@main/domains/extract/repos/references'
+import {
+  type ExtractEvent,
+  type ExtractorService,
+  type ExtractResult,
+  type PageLayoutResult,
+  type RowRunner,
+} from '@main/domains/extract/service'
 import { getSettings } from '@main/domains/settings'
-import { isUnsafePathPart } from '@main/infra/core'
+import { type Core, type Emitter, isUnsafePathPart } from '@main/infra/core'
+import { type ExtractTaskRow } from '@main/infra/db/drizzle'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, figureAssetRelPath, figureKindDirName, figureThumbName, resolveFolder } from '@main/infra/paths'
+import { type TranslateDetectResult } from '@shared/types'
 import log from 'electron-log/main'
 import { existsSync, lstatSync, readdirSync, renameSync, rmSync, statSync } from 'fs-extra'
 

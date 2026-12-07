@@ -1,14 +1,13 @@
-import type { PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
-import type { LatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
-import type { LatexImportEntry, LatexWorkspaceEntry } from '@shared/types'
-import type { StoreApi } from 'zustand/vanilla'
 import { Button } from '@renderer/components/ui/Button'
 import FileIcon from '@renderer/components/ui/FileIcon'
 import LatexEditor from '@renderer/features/latex/components/LatexEditor'
 import LatexFileTree from '@renderer/features/latex/components/LatexFileTree'
 import LatexPdfPreview from '@renderer/features/latex/components/LatexPdfPreview'
 import LatexWorkspaceAssetPreview from '@renderer/features/latex/components/LatexWorkspaceAssetPreview'
+import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import { cn } from '@renderer/lib/cn'
+import { type LatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
+import { type LatexImportEntry, type LatexWorkspaceEntry } from '@shared/types'
 import {
   AlertCircle,
   ArrowUpRight,
@@ -20,6 +19,7 @@ import {
 } from 'lucide-react'
 import { createContext, use, useCallback } from 'react'
 import { useStore } from 'zustand'
+import { type StoreApi } from 'zustand/vanilla'
 
 /**
  * @description 单个工作区文本文件的编辑状态。

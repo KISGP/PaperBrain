@@ -4,9 +4,8 @@
  * 差异仅在字段词项串形与算符字面量，由参数注入。
  */
 
-import type { SearchField, SearchFilters } from '@shared/search/filters'
-import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
-import { sourceSupportsField } from '@shared/search/net/capabilities'
+import { type SearchField, type SearchFilters } from '@shared/search/filters'
+import { type SearchSourceCapabilities, sourceSupportsField } from '@shared/search/net/capabilities'
 
 /**
  * @description 条件行组装：主框词与生效条件行按行间算符连接成查询串。

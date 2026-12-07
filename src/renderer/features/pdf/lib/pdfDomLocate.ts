@@ -4,10 +4,9 @@
  * worker 的 locateKeyword 以 text item 为矩形单位（item 粒度=整行），只能到行级粗框，故 DOM 命中优先、worker 回退。
  */
 
-import type { Rect } from '@renderer/lib/pageGeometry'
 import { splitSentences } from '@renderer/features/pdf/lib/pdfSentenceSplit'
 import { alignKeywordSpan, findOccurrences } from '@renderer/features/pdf/pdfWorker/pdfAnchorMatch'
-import { buildSelectionQuads } from '@renderer/lib/pageGeometry'
+import { buildSelectionQuads, type Rect } from '@renderer/lib/pageGeometry'
 
 /**
  * @description DOM 规范化文本流：norm 与 worker buildFlow 同规则（空白折叠、行间空格、行末连字接合），map 指向字符的宿主节点。

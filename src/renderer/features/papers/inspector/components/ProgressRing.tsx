@@ -3,9 +3,9 @@
  * 手动优先：拖过即标记 manual（手动值为下限，自动估算高于时抬升），气泡内提供「恢复自动估算」。
  */
 
-import type { Paper, PaperPatch } from '@shared/types'
 import { Button } from '@renderer/components/ui/Button'
 import Slider from '@renderer/components/ui/Slider'
+import { type Paper, type PaperPatch } from '@shared/types'
 import { RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'

@@ -3,15 +3,15 @@
  * 论文库经 papers 域 repo 取数（投影与字典映射不在此重写）；PDF 正文与检索经注入能力面（ChatDataSources）。
  */
 
-import type { ChatDataSources } from '@main/domains/agent/types'
-import type { Core } from '@main/infra/core'
-import type { DbHandle, Json } from '@main/infra/db/client'
 import { listPaperAnnotations } from '@main/domains/agent/annotationList'
 import { CHAT_SETTINGS_WHITELIST } from '@main/domains/agent/chatToolSchemas'
+import { type ChatDataSources } from '@main/domains/agent/types'
 import { allGroups, allTags, getPaper, listPapersBrief } from '@main/domains/papers'
 import { listFeeds, listItems, resolveRssFilter } from '@main/domains/rss'
 import { getSettings } from '@main/domains/settings'
 import { list } from '@main/domains/wordbook'
+import { type Core } from '@main/infra/core'
+import { type DbHandle, type Json } from '@main/infra/db/client'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
 
 /**

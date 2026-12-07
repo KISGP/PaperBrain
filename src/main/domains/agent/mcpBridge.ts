@@ -6,21 +6,15 @@
  * 同源），等应答后结算。
  */
 
-import type { AnnotateResolve, CanvasSource, ChatDataSources, FigureImageSource, FormulaSource, Session } from '@main/domains/agent/types'
-import type { Core } from '@main/infra/core'
-import type { DbHandle } from '@main/infra/db/client'
-import type { Server, Socket } from 'node:net'
-import { createServer } from 'node:net'
+import { createServer, type Server, type Socket } from 'node:net'
 import { createInterface } from 'node:readline'
 import { listPaperAnnotations } from '@main/domains/agent/annotationList'
 import { handleChatToolCall, trunc } from '@main/domains/agent/chatTools'
-import {
-  ANNOTATE_TIMEOUT_MS,
-
-  svcLog,
-} from '@main/domains/agent/types'
+import { ANNOTATE_TIMEOUT_MS, type AnnotateResolve, type CanvasSource, type ChatDataSources, type FigureImageSource, type FormulaSource, type Session, svcLog } from '@main/domains/agent/types'
 import { DEFAULT_CANVAS_NAME, getAttachmentByItem } from '@main/domains/attachments'
 import { getAnnotation } from '@main/domains/papers'
+import { type Core } from '@main/infra/core'
+import { type DbHandle } from '@main/infra/db/client'
 import { isChatDocKey } from '@shared/docKey'
 import { readFile } from 'fs-extra'
 

@@ -3,7 +3,7 @@
  * 供 agent 编辑前了解画布现状。核心算法抽取自 yctimlin/mcp_excalidraw（MIT License）。
  */
 
-import type { ServerElement } from '@main/domains/canvas/types'
+import { type ServerElement } from '@main/domains/canvas/types'
 
 /**
  * @description 生成画布的结构化文本描述。

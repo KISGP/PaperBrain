@@ -4,9 +4,8 @@
  * 以 DB 行为源的附件相对路径统一走 attachmentPath（守卫 + 越界校验）。
  */
 
-import type { Core } from '@main/infra/core'
 import { isAbsolute, join, relative } from 'node:path'
-import { isUnsafePathPart } from '@main/infra/core'
+import { type Core, isUnsafePathPart } from '@main/infra/core'
 import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
 
 /**

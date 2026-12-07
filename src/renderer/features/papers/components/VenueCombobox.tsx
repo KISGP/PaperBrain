@@ -4,10 +4,10 @@
  * 落库时由后端 upsert 字典行。
  */
 
-import type { Venue } from '@shared/types'
 import type React from 'react'
 import { Input, inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
+import { type Venue } from '@shared/types'
 import { useMemo, useState } from 'react'
 
 export default function VenueCombobox({

@@ -4,11 +4,10 @@
  * 与窗口主题（theme.ts）完全独立。跨窗同步：设置保存 → emit → main 路由默认分支转播全部窗口与阅读标签。
  */
 
-import type { CSSProperties } from 'react'
 import { emit, listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
-import { useSyncExternalStore } from 'react'
+import { type CSSProperties, useSyncExternalStore } from 'react'
 
 /**
  * @description PDF 主题档位值（settings.pdfTheme 的存储值）。

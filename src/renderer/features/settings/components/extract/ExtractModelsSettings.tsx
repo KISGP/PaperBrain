@@ -1,12 +1,8 @@
-import type { ExtractModelId } from '@shared/extractModels'
 import { Button } from '@renderer/components/ui/Button'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import { useModelDownloads } from '@renderer/features/extract/store/modelDownloads'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
-import {
-  EXTRACT_MODEL_LABELS,
-
-} from '@shared/extractModels'
+import { EXTRACT_MODEL_LABELS, type ExtractModelId } from '@shared/extractModels'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, FolderOpen, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'

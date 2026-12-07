@@ -6,56 +6,66 @@
 import { Button } from '@renderer/components/ui/Button'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { SearchField } from '@renderer/components/ui/SearchField'
-import SectionCard from '@renderer/components/ui/SectionCard'
-import FeishuSettings from '@renderer/features/cloud-docs/feishu/FeishuSettings'
-import GoogleDocsSettings from '@renderer/features/cloud-docs/google-docs/GoogleDocsSettings'
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
-import TencentDocsSettings from '@renderer/features/cloud-docs/tencent-docs/TencentDocsSettings'
-import AboutCard from '@renderer/features/settings/components/About'
-import AgentSettingsPanel from '@renderer/features/settings/components/AgentSettings'
-import AnnColors from '@renderer/features/settings/components/AnnColors'
-import LatexSettings from '@renderer/features/settings/components/LatexSettings'
-import MdShortcutsCard from '@renderer/features/settings/components/MdShortcuts'
-import MdToolbarCard from '@renderer/features/settings/components/MdToolbar'
-import ModelSettings from '@renderer/features/settings/components/ModelSettings'
-import {
-  AdvancedPanel,
-  AppearancePanel,
-  ExtractPanel,
-  GeneralPanel,
-  SearchPanel,
-} from '@renderer/features/settings/components/panels'
-import ProxySettings from '@renderer/features/settings/components/ProxySettings'
-import RssSources from '@renderer/features/settings/components/RssSources'
-import SyncSettings from '@renderer/features/settings/components/SyncSettings'
-import TranslateSettings from '@renderer/features/settings/components/TranslateSettings'
-import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
-import ConnectorSwitch, { connectorDescription, connectorLabel } from '@renderer/features/zotero/components/ConnectorSwitch'
+import AboutCard from '@renderer/features/settings/components/about'
+import AdvancedPanel from '@renderer/features/settings/components/advanced'
+import AgentSettingsPanel from '@renderer/features/settings/components/agent'
+import AppearancePanel from '@renderer/features/settings/components/appearance'
+import CloudDocsSettings from '@renderer/features/settings/components/cloud-docs'
+import EditorSection from '@renderer/features/settings/components/editor'
+import ExtractPanel from '@renderer/features/settings/components/extract'
+import GeneralPanel from '@renderer/features/settings/components/general'
+import LatexSettings from '@renderer/features/settings/components/latex'
+import ModelSettings from '@renderer/features/settings/components/models'
+import ProxySettings from '@renderer/features/settings/components/proxy'
+import ReadingSection from '@renderer/features/settings/components/reading'
+import RssSources from '@renderer/features/settings/components/rss'
+import SearchPanel from '@renderer/features/settings/components/search'
+import SyncSettings from '@renderer/features/settings/components/sync'
+import TranslateSettings from '@renderer/features/settings/components/translate'
 import { cn } from '@renderer/lib/cn'
 import { CLOUD_DOCS_LABEL, CLOUD_DOCS_NAV } from '@renderer/lib/sidebarNav'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import {
+  BookOpen,
+  Bot,
+  Cloud,
+  Cpu,
+  FileText,
+  Info,
+  Languages,
+  Network,
+  Palette,
+  RefreshCw,
+  Rss,
+  ScanSearch,
+  Search,
+  Sigma,
+  SlidersHorizontal,
+  Wrench,
+} from 'lucide-react'
+import { type ComponentType, useEffect, useRef, useState } from 'react'
 
 /**
  * @description 设置分类，数组顺序决定目录展示顺序。
  */
 const SECTIONS = [
-  { id: 'general', label: '通用' },
-  { id: 'sync', label: '同步' },
-  { id: 'appearance', label: '外观' },
-  { id: 'reading', label: '阅读' },
-  { id: 'extract', label: '文档处理' },
-  { id: 'search', label: '检索' },
-  { id: 'rss', label: '订阅源' },
-  { id: 'cloud-docs', label: CLOUD_DOCS_LABEL },
-  { id: 'translate', label: '翻译' },
-  { id: 'models', label: '模型' },
-  { id: 'proxy', label: '代理' },
-  { id: 'editor', label: '编辑器' },
-  { id: 'latex', label: 'LaTeX' },
-  { id: 'agent', label: 'Agent' },
-  { id: 'advanced', label: '高级' },
-  { id: 'about', label: '关于' },
+  { id: 'general', label: '通用', icon: SlidersHorizontal },
+  { id: 'sync', label: '同步', icon: RefreshCw },
+  { id: 'appearance', label: '外观', icon: Palette },
+  { id: 'reading', label: '阅读', icon: BookOpen },
+  { id: 'extract', label: '提取', icon: ScanSearch },
+  { id: 'search', label: '检索', icon: Search },
+  { id: 'rss', label: 'RSS', icon: Rss },
+  { id: 'cloud-docs', label: CLOUD_DOCS_LABEL, icon: Cloud },
+  { id: 'translate', label: '翻译', icon: Languages },
+  { id: 'models', label: '模型', icon: Cpu },
+  { id: 'proxy', label: '代理', icon: Network },
+  { id: 'latex', label: 'LaTeX', icon: Sigma },
+  { id: 'editor', label: 'Markdown', icon: FileText },
+  { id: 'agent', label: 'AGENT', icon: Bot },
+  { id: 'advanced', label: '高级', icon: Wrench },
+  { id: 'about', label: '关于', icon: Info },
 ] as const
 
 type SectionId = (typeof SECTIONS)[number]['id']
@@ -92,8 +102,8 @@ const NAV_GROUPS: ReadonlyArray<{
       'extract',
       'search',
       'translate',
-      'editor',
       'latex',
+      'editor',
     ],
   },
   {
@@ -243,11 +253,17 @@ function sectionMatches(id: SectionId, q: string): boolean {
   )
 }
 
-function SectionButton({ id, active, onSelect }: {
+function SectionButton({
+  id,
+  active,
+  onSelect,
+}: {
   id: SectionId
   active: boolean
   onSelect: (id: SectionId) => void
 }) {
+  const Icon = SECTION_MAP[id].icon
+
   return (
     <Button
       variant="ghost"
@@ -255,37 +271,44 @@ function SectionButton({ id, active, onSelect }: {
       aria-pressed={active}
       onClick={() => onSelect(id)}
       className={cn(
-        'relative h-8 w-full justify-start px-3 text-left',
+        'relative h-8 w-full justify-start px-3 text-left text-text',
         active && 'bg-selected font-medium text-text',
       )}
     >
       {active
-        ? <span className="absolute top-1/2 left-0 h-4.5 w-0.75 -translate-y-1/2 rounded-full bg-accent" />
+        ? (
+            <span className="absolute top-1/2 left-0 h-4.5 w-0.75 -translate-y-1/2 rounded-full bg-accent" />
+          )
         : null}
+      <Icon
+        aria-hidden="true"
+        className={cn(
+          'size-4 shrink-0 text-muted',
+          active && 'text-text',
+        )}
+      />
       {SECTION_MAP[id].label}
     </Button>
   )
 }
 
-const CLOUD_DOCS_PANELS = {
-  'feishu-docs': FeishuSettings,
-  'tencent-docs': TencentDocsSettings,
-  'google-docs': GoogleDocsSettings,
-}
-
-function CloudDocsSettings() {
-  return (
-    <div className="space-y-8">
-      {CLOUD_DOCS_NAV.map(({ id, icon }) => {
-        const ProviderPanel = CLOUD_DOCS_PANELS[id]
-        return (
-          <div key={id} data-cloud-docs-provider={id}>
-            <ProviderPanel icon={icon} />
-          </div>
-        )
-      })}
-    </div>
-  )
+const SECTION_PANELS: Record<SectionId, ComponentType> = {
+  'general': GeneralPanel,
+  'sync': SyncSettings,
+  'appearance': AppearancePanel,
+  'reading': ReadingSection,
+  'extract': ExtractPanel,
+  'search': SearchPanel,
+  'rss': RssSources,
+  'cloud-docs': CloudDocsSettings,
+  'translate': TranslateSettings,
+  'models': ModelSettings,
+  'proxy': ProxySettings,
+  'latex': LatexSettings,
+  'editor': EditorSection,
+  'agent': AgentSettingsPanel,
+  'advanced': AdvancedPanel,
+  'about': AboutCard,
 }
 
 export default function Settings({
@@ -295,8 +318,11 @@ export default function Settings({
   request?: SettingsSectionRequest | null
   onRequestHandled?: () => void
 }) {
-  const [destination, setDestination] = useState<SettingsSectionRequest>(() => request ?? { section: 'general', id: 0 })
+  const [destination, setDestination] = useState<SettingsSectionRequest>(
+    () => request ?? { section: 'general', id: 0 },
+  )
   const { section } = destination
+  const SectionPanel = SECTION_PANELS[section]
   const [query, setQuery] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
   const consumedRequestIdRef = useRef(request?.id ?? 0)
@@ -321,11 +347,12 @@ export default function Settings({
     if (!viewport || scrolledDestinationRef.current === destination)
       return
 
-    const upstreamStatusQueries = destination.cloudDocsProvider === 'google-docs'
-      ? [cloudDocsQueryKeys.feishu.status, cloudDocsQueryKeys.tencent.status]
-      : destination.cloudDocsProvider === 'tencent-docs'
-        ? [cloudDocsQueryKeys.feishu.status]
-        : []
+    const upstreamStatusQueries
+      = destination.cloudDocsProvider === 'google-docs'
+        ? [cloudDocsQueryKeys.feishu.status, cloudDocsQueryKeys.tencent.status]
+        : destination.cloudDocsProvider === 'tencent-docs'
+          ? [cloudDocsQueryKeys.feishu.status]
+          : []
     let disposed = false
     let userScrolled = false
     let frame = 0
@@ -337,10 +364,15 @@ export default function Settings({
       unsubscribe()
     }
     const scrollWhenReady = () => {
-      if (disposed || userScrolled || frame || upstreamStatusQueries.some((queryKey) => {
-        const status = queryClient.getQueryState(queryKey)?.status
-        return !status || status === 'pending'
-      })) {
+      if (
+        disposed
+        || userScrolled
+        || frame
+        || upstreamStatusQueries.some((queryKey) => {
+          const status = queryClient.getQueryState(queryKey)?.status
+          return !status || status === 'pending'
+        })
+      ) {
         return
       }
 
@@ -348,12 +380,17 @@ export default function Settings({
         frame = 0
         if (disposed || userScrolled)
           return
-        const target = destination.cloudDocsProvider && viewport.querySelector(
-          `[data-cloud-docs-provider="${destination.cloudDocsProvider}"]`,
-        )
+        const target
+          = destination.cloudDocsProvider
+            && viewport.querySelector(
+              `[data-cloud-docs-provider="${destination.cloudDocsProvider}"]`,
+            )
         viewport.scrollTo({
           top: target
-            ? viewport.scrollTop + target.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 16
+            ? viewport.scrollTop
+            + target.getBoundingClientRect().top
+            - viewport.getBoundingClientRect().top
+            - 16
             : 0,
         })
         scrolledDestinationRef.current = destination
@@ -365,7 +402,6 @@ export default function Settings({
     if (upstreamStatusQueries.length)
       viewport.addEventListener('scroll', onScroll, { once: true })
     unsubscribe = queryClient.getQueryCache().subscribe(scrollWhenReady)
-    scrollWhenReady()
 
     return () => {
       disposed = true
@@ -376,10 +412,12 @@ export default function Settings({
     }
   }, [destination, queryClient])
 
-  const selectSection = (id: SectionId) => setDestination(current =>
-    current.section === id && !current.cloudDocsProvider
-      ? current
-      : { section: id, id: 0 })
+  const selectSection = (id: SectionId) =>
+    setDestination(current =>
+      current.section === id && !current.cloudDocsProvider
+        ? current
+        : { section: id, id: 0 },
+    )
 
   const q = query.trim().toLowerCase()
   const visibleGroups = NAV_GROUPS.map(({ title, items }) => ({
@@ -413,10 +451,17 @@ export default function Settings({
                 : (
                     visibleGroups.map(group => (
                       <div key={group.title} className="flex flex-col space-y-0.5">
-                        <div className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-faint uppercase">
+                        <div className="px-3 pt-4 pb-2 text-sm font-semibold tracking-wide text-muted">
                           {group.title}
                         </div>
-                        {group.items.map(id => <SectionButton key={id} id={id} active={section === id} onSelect={selectSection} />)}
+                        {group.items.map(id => (
+                          <SectionButton
+                            key={id}
+                            id={id}
+                            active={section === id}
+                            onSelect={selectSection}
+                          />
+                        ))}
                       </div>
                     ))
                   )}
@@ -427,87 +472,7 @@ export default function Settings({
           <div className="px-8 py-16">
             <div className="mx-auto w-full max-w-150">
               <div>
-                {section === 'general'
-                  ? (
-                      <>
-                        <GeneralPanel />
-                        <GroupCaption>Zotero Connector</GroupCaption>
-                        <SectionCard>
-                          <SettingRow
-                            label={connectorLabel}
-                            description={connectorDescription}
-                            control={<ConnectorSwitch />}
-                          />
-                        </SectionCard>
-                      </>
-                    )
-                  : section === 'sync'
-                    ? (
-                        <SyncSettings />
-                      )
-                    : section === 'reading'
-                      ? (
-                          <>
-                            <GroupCaption>标注颜色</GroupCaption>
-                            <SectionCard>
-                              <AnnColors />
-                            </SectionCard>
-                          </>
-                        )
-                      : section === 'agent'
-                        ? (
-                            <AgentSettingsPanel />
-                          )
-                        : section === 'appearance'
-                          ? (
-                              <AppearancePanel />
-                            )
-                          : section === 'extract'
-                            ? (
-                                <ExtractPanel />
-                              )
-                            : section === 'search'
-                              ? (
-                                  <SearchPanel />
-                                )
-                              : section === 'translate'
-                                ? (
-                                    <TranslateSettings />
-                                  )
-                                : section === 'models'
-                                  ? (
-                                      <ModelSettings />
-                                    )
-                                  : section === 'proxy'
-                                    ? (
-                                        <ProxySettings />
-                                      )
-                                    : section === 'editor'
-                                      ? (
-                                          <>
-                                            <MdToolbarCard />
-                                            <MdShortcutsCard />
-                                          </>
-                                        )
-                                      : section === 'latex'
-                                        ? (
-                                            <LatexSettings />
-                                          )
-                                        : section === 'rss'
-                                          ? (
-                                              <RssSources />
-                                            )
-                                          : section === 'cloud-docs'
-                                            ? (
-                                                <CloudDocsSettings />
-                                              )
-                                            : section === 'about'
-                                              ? (
-                                                  <AboutCard />
-                                                )
-                                              : (
-                                                  <AdvancedPanel />
-                                                )}
+                <SectionPanel />
               </div>
             </div>
           </div>

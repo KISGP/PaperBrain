@@ -7,33 +7,16 @@
  * 分屏操作与门控查询的门面。
  */
 
-import type { EditorTabOptions } from '@main/infra/editorTabs'
-import type { PaperReaderTab, ReaderTab, ShellSplit, SplitSlot } from '@main/tabs/registry'
-import type { AttachmentRevealTarget } from '@shared/types'
-import type { BrowserWindow, WebContents } from 'electron'
 import { join } from 'node:path'
+import { type EditorTabOptions } from '@main/infra/editorTabs'
 import { resetDrag } from '@main/tabs/drag'
 import { destroyGhost } from '@main/tabs/ghost'
-import {
-  activeTab,
-  DEFAULT_SPLIT_RATIO,
-  nextTabSeq,
-  orderAdd,
-  orderRemove,
-  pushTabs,
-  quitState,
-
-  shellOrder,
-  shells,
-
-  splitState,
-  TABBAR_H,
-  tabs,
-} from '@main/tabs/registry'
+import { activeTab, DEFAULT_SPLIT_RATIO, nextTabSeq, orderAdd, orderRemove, type PaperReaderTab, pushTabs, quitState, type ReaderTab, shellOrder, shells, type ShellSplit, type SplitSlot, splitState, TABBAR_H, tabs } from '@main/tabs/registry'
 import { attachView, focusTab, getOrCreateShell, layoutShell, loadEntry, pushSplit, retireShell, setFocusedSlot } from '@main/tabs/shell'
 import { themeBackgroundColor } from '@main/windows/theme'
 import { paperDocKey } from '@shared/docKey'
-import { WebContentsView } from 'electron'
+import { type AttachmentRevealTarget } from '@shared/types'
+import { type BrowserWindow, type WebContents, WebContentsView } from 'electron'
 import log from 'electron-log/main'
 
 export { dragEnd, dragMove, dragStart, moveTabsToNewWindow } from '@main/tabs/drag'

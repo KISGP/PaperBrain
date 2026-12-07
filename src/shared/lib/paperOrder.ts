@@ -2,7 +2,7 @@
  * @description 论文排序值与比较器：主进程窗口查询与渲染层列表排序共用同一口径，避免两处分页顺序漂移。
  */
 
-import type { Paper, PaperSortDir, PaperSortKey, Tag } from '@shared/types'
+import { type Paper, type PaperSortDir, type PaperSortKey, type Tag } from '@shared/types'
 
 /**
  * @description 标签 id → 标签行的索引（路径解析复用；一次构建多次查）。

@@ -5,12 +5,12 @@
  * 选中行与入库编排（add_paper / 挂附件 / 自动下载）。
  */
 
-import type { FormState } from '@renderer/features/add/lib/form'
 import type React from 'react'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { PaperFields } from '@renderer/features/add/components/fields'
 import QueuePanel from '@renderer/features/add/components/QueuePanel'
+import { type FormState } from '@renderer/features/add/lib/form'
 import { useAddStore } from '@renderer/features/add/store'
 import { cn } from '@renderer/lib/cn'
 import { attachmentSourcesFromPaths } from '@renderer/lib/ipc'

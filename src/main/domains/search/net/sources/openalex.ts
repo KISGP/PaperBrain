@@ -4,16 +4,10 @@
  * 排序 → relevance_score / publication_date；行间 OR/ANDNOT 与分类在 OpenAlex 无对应语法，降级合并。
  */
 
-import type { SearchFilters, SearchItem, SearchPage, SearchSource } from '@main/domains/search/net/types'
-import type { SearchField, SearchSort } from '@shared/search/filters'
-import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
 import { CONTACT_EMAIL, getJson } from '@main/domains/search/net/http'
-import {
-  SEARCH_CAPABILITIES,
-
-  sourceSupportsField,
-  sourceSupportsSort,
-} from '@shared/search/net/capabilities'
+import { type SearchFilters, type SearchItem, type SearchPage, type SearchSource } from '@main/domains/search/net/types'
+import { type SearchField, type SearchSort } from '@shared/search/filters'
+import { SEARCH_CAPABILITIES, type SearchSourceCapabilities, sourceSupportsField, sourceSupportsSort } from '@shared/search/net/capabilities'
 
 /**
  * @description SearchField → OpenAlex works 过滤器键；OpenAlex 无评论字段，co 退化全题录检索。

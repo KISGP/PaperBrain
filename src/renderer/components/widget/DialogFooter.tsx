@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
+import { type ReactNode } from 'react'
 
 interface DialogFooterAction {
   // 按钮文字

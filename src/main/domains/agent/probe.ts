@@ -3,18 +3,10 @@
  * 探测结果落本机缓存 cache.json 跨重启复用；测试连接与常驻面板进程相互独立（零模型调用）。
  */
 
-import type { AgentSpawn } from '@main/domains/agent/registry'
-import type { AgentConf, AgentInfo, AgentProbeEntry, AgentTestResult } from '@main/domains/agent/types'
-import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import { spawn } from 'node:child_process'
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { handshake } from '@main/domains/agent/adapter'
-import {
-  agentMissingReason,
-  AGENTS,
-
-  dshVersion,
-  resolveAgentSpawn,
-} from '@main/domains/agent/registry'
+import { agentMissingReason, AGENTS, type AgentSpawn, dshVersion, resolveAgentSpawn } from '@main/domains/agent/registry'
+import { type AgentConf, type AgentInfo, type AgentProbeEntry, type AgentTestResult } from '@main/domains/agent/types'
 import { readCacheSection, writeCacheSection } from '@main/infra/cache'
 import { app } from 'electron'
 import log from 'electron-log/main'

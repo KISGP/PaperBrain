@@ -1,4 +1,4 @@
-import type { Core } from '@main/infra/core'
+import { type Core } from '@main/infra/core'
 import { isRecord } from '@main/infra/records'
 import { safeStorage } from 'electron'
 import log from 'electron-log/main'

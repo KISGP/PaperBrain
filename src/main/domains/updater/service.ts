@@ -3,9 +3,9 @@
  * 用户点击后静默安装。托管源为 GitHub Releases（provider 由 electron-builder 打包时写入 app-update.yml）。
  */
 
-import type { Emitter } from '@main/infra/core'
-import type { UpdaterSnapshot } from '@shared/updater'
 import { join } from 'node:path'
+import { type Emitter } from '@main/infra/core'
+import { type UpdaterSnapshot } from '@shared/updater'
 import { app } from 'electron'
 import log from 'electron-log/main'
 import { autoUpdater } from 'electron-updater'

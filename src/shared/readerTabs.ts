@@ -1,4 +1,4 @@
-import type { BackendEventPayload, ShellEventPayload } from '@shared/events'
+import { type BackendEventPayload, type ShellEventPayload } from '@shared/events'
 
 /**
  * @description 阅读窗外部页签可用的图标标识。

@@ -3,8 +3,6 @@
  * 会话绑定 Agent（固定不可切换）；同一时刻全局仅一个会话生成（单飞，其余会话输入禁用并可跳转/停止）。
  */
 
-import type { ChatAttachDraft } from '@renderer/features/agent/store'
-import type { ChatCardItem } from '@renderer/features/agent/store/chat'
 import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
@@ -19,7 +17,8 @@ import {
 } from '@renderer/features/agent/components/ai/message-scroller'
 import { PermissionPrompt } from '@renderer/features/agent/components/ai/permission-prompt'
 import { ChatMessages } from '@renderer/features/agent/components/ChatMessages'
-import { useChatStore } from '@renderer/features/agent/store/chat'
+import { type ChatAttachDraft } from '@renderer/features/agent/store'
+import { type ChatCardItem, useChatStore } from '@renderer/features/agent/store/chat'
 import { agentIconOf } from '@renderer/lib/agentIcons'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'

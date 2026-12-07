@@ -1,10 +1,8 @@
-import type { ParsedFeedItem } from '@main/domains/rss/feedParser'
-import type { DbHandle } from '@main/infra/db/client'
-import type { Feed, FeedItem } from '@shared/types'
-import type { SQL } from 'drizzle-orm'
-import { newId, nowTs } from '@main/infra/db/client'
+import { type ParsedFeedItem } from '@main/domains/rss/feedParser'
+import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { feedItems, feeds, papers } from '@main/infra/db/drizzle'
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { type Feed, type FeedItem } from '@shared/types'
+import { and, desc, eq, inArray, ne, type SQL, sql } from 'drizzle-orm'
 
 type FeedRow = typeof feeds.$inferSelect
 type FeedItemRow = typeof feedItems.$inferSelect

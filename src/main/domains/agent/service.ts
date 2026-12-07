@@ -5,10 +5,6 @@
  * 适配器按需 spawn、无活动 10 分钟结束适配器进程、崩溃懒恢复；会话历史持久化于独立 chats.sqlite。
  */
 
-import type { AgentUpdate, CanvasSource, ChatDataSources, FigureImageSource, FormulaSource, Session } from '@main/domains/agent/types'
-import type { Core, Emitter } from '@main/infra/core'
-import type { DbHandle } from '@main/infra/db/client'
-import type { AgentModeState, AgentPermissionRequest, AgentToolOutput, ChatMessage, ChatSession, PromptPart } from '@shared/types'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { AdapterPool } from '@main/domains/agent/adapter'
@@ -16,11 +12,14 @@ import { McpBridge } from '@main/domains/agent/mcpBridge'
 import { ProbeService } from '@main/domains/agent/probe'
 import { bindAcpSession, createChatSession, deleteChatSession, deletePaperChatSessions, ensurePaperChatSession, getChatSession, listChatMessages, listChatSessions, renameChatSession, saveChatMessages, setChatAgentId } from '@main/domains/agent/repos/chat'
 import { sessionKeyOf, SessionStore } from '@main/domains/agent/sessions'
-import { IDLE_KILL_MS, svcLog } from '@main/domains/agent/types'
+import { type AgentUpdate, type CanvasSource, type ChatDataSources, type FigureImageSource, type FormulaSource, IDLE_KILL_MS, type Session, svcLog } from '@main/domains/agent/types'
+import { type Core, type Emitter } from '@main/infra/core'
+import { type DbHandle } from '@main/infra/db/client'
 import { papers } from '@main/infra/db/drizzle'
 import { AGENT_TOOL_GROUPS, toolGroupOf } from '@shared/agent/toolGroups'
 import { chatDocKey, paperDocKey } from '@shared/docKey'
 import { annColorsOf } from '@shared/lib/annColors'
+import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatMessage, type ChatSession, type PromptPart } from '@shared/types'
 
 // 域类型统一从这里出口（commands.ts / api 消费方按此 import）
 export type { AgentInfo, AgentTestResult, AgentUpdate, AnnotateResolve } from '@main/domains/agent/types'

@@ -2,20 +2,19 @@
  * @description Zotero 本地文库扫描导入编排：扫描数据由 UtilityProcess 产出，导入按扫描令牌选择复制。
  */
 
-import type { ZoteroItem } from '@main/domains/zotero/scanTypes'
-import type { Core } from '@main/infra/core'
-import type { ZoteroImportResult, ZoteroScanResult, ZoteroSelection } from '@shared/zotero'
 import { randomUUID } from 'node:crypto'
 import { extname, join, resolve } from 'node:path'
 import { insertAttachment } from '@main/domains/attachments'
 import { addPaper, addTag, createDuplicateIndex, getPaper, updatePaperFields } from '@main/domains/papers'
 import { scanZoteroInWorker } from '@main/domains/zotero/scanClient'
 import { cleanText } from '@main/domains/zotero/scanCore'
+import { type ZoteroItem } from '@main/domains/zotero/scanTypes'
+import { type Core } from '@main/infra/core'
 import { mergeServerChanges } from '@main/infra/merge/merge'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { normalizeDoi } from '@shared/arxiv/domain'
 import { sanitizeFileBase } from '@shared/lib/sanitize'
-import { ZOTERO_MERGE_FIELDS } from '@shared/zotero'
+import { ZOTERO_MERGE_FIELDS, type ZoteroImportResult, type ZoteroScanResult, type ZoteroSelection } from '@shared/zotero'
 import {
   copyFile,
   existsSync,

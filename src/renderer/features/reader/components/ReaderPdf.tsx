@@ -1,28 +1,14 @@
-import type { ChatSnapshot } from '@renderer/features/agent/store'
-import type { AnnotationSpill } from '@renderer/features/annotations/lib/annotationLayout'
-import type { ViewMode } from '@renderer/features/pdf/lib/viewportEngine'
-import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
-import type { OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
-import type { SidebarTab } from '@renderer/features/reader/components/Sidebar'
-import type { PenSettings } from '@renderer/lib/penStroke'
-import type { AnnColor } from '@shared/lib/annColors'
-import type {
-  Annotation,
-  AnnotationKind,
-  AnnotationSegment,
-  ChatAttachTarget,
-  FormulaItem,
-} from '@shared/types'
 import type React from 'react'
 import Tabs from '@renderer/components/ui/Tabs'
 import AgentPanel from '@renderer/features/agent/components/AgentPanel'
 import { useAgentBridge } from '@renderer/features/agent/hooks/useAgentBridge'
 import { emitChatAttach } from '@renderer/features/agent/lib/attachOps'
 import { collectAnchoredPages } from '@renderer/features/agent/lib/pdfText'
-import { defaultAgentIdOf, useAgentStore } from '@renderer/features/agent/store'
+import { type ChatSnapshot, defaultAgentIdOf, useAgentStore } from '@renderer/features/agent/store'
 import SelectionTranslationPanel from '@renderer/features/annotations/components/SelectionTranslationPanel'
 import useAnnotationCardLayouts from '@renderer/features/annotations/hooks/useAnnotationCardLayouts'
 import useAnnotations from '@renderer/features/annotations/hooks/useAnnotations'
+import { type AnnotationSpill } from '@renderer/features/annotations/lib/annotationLayout'
 import { sortAnnotationsByReadingOrder } from '@renderer/features/annotations/lib/readingOrder'
 import FindBar from '@renderer/features/pdf/components/FindBar'
 import FindHighlightLayer from '@renderer/features/pdf/components/FindHighlightLayer'
@@ -31,13 +17,15 @@ import { useFindSession } from '@renderer/features/pdf/hooks/useFindSession'
 import usePdfDoc from '@renderer/features/pdf/hooks/usePdfDoc'
 import { useViewport } from '@renderer/features/pdf/hooks/useViewport'
 import { useReadingEvidence } from '@renderer/features/pdf/lib/readingEvidence'
-import { ANN_GUTTER_WIDTH, PdfViewportEngine } from '@renderer/features/pdf/lib/viewportEngine'
+import { ANN_GUTTER_WIDTH, PdfViewportEngine, type ViewMode } from '@renderer/features/pdf/lib/viewportEngine'
+import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { type OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import FormulaPanel from '@renderer/features/reader/components/FormulaPanel'
 import LaserPointer from '@renderer/features/reader/components/LaserPointer'
 import PenLayer from '@renderer/features/reader/components/PenLayer'
 import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
 import ReaderToolbar from '@renderer/features/reader/components/ReaderToolbar'
-import Sidebar from '@renderer/features/reader/components/Sidebar'
+import Sidebar, { type SidebarTab } from '@renderer/features/reader/components/Sidebar'
 import { usePdfOpening } from '@renderer/features/reader/hooks/usePdfOpening'
 import { readChatAttachPref, readFormulaPickPref, readImagePreviewPref, writeChatAttachPref, writeFormulaPickPref, writeImagePreviewPref } from '@renderer/features/reader/lib/hitToolPrefs'
 import { startPanelResize, usePanelCollapse } from '@renderer/features/reader/lib/panelFx'
@@ -48,16 +36,16 @@ import { pushEscHandler } from '@renderer/lib/escStack'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { pdfGapColor, usePdfTheme } from '@renderer/lib/pdfTheme'
-import {
-  loadPenSettings,
-
-  savePenSettings,
-} from '@renderer/lib/penStroke'
+import { loadPenSettings, type PenSettings, savePenSettings } from '@renderer/lib/penStroke'
 import { paperDocKey } from '@shared/docKey'
+import { type AnnColor, annColorsOf, DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import {
-  annColorsOf,
-  DEFAULT_ANN_COLOR,
-} from '@shared/lib/annColors'
+  type Annotation,
+  type AnnotationKind,
+  type AnnotationSegment,
+  type ChatAttachTarget,
+  type FormulaItem,
+} from '@shared/types'
 import { FileWarning } from 'lucide-react'
 import {
   useCallback,

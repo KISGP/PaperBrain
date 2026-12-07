@@ -5,8 +5,8 @@
  * 由调用方整页保原文交用户决定（缓存断点续翻）。
  */
 
-import type { TranslateSpan } from '@shared/types'
 import { appFetch } from '@main/infra/proxy'
+import { type TranslateSpan } from '@shared/types'
 
 export interface TranslateLlmConfig {
   baseUrl: string

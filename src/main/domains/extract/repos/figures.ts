@@ -1,5 +1,4 @@
-import type { DbHandle, Json } from '@main/infra/db/client'
-import { newId, nowTs } from '@main/infra/db/client'
+import { type DbHandle, type Json, newId, nowTs } from '@main/infra/db/client'
 import { attachments, figures } from '@main/infra/db/drizzle'
 import { and, eq } from 'drizzle-orm'
 

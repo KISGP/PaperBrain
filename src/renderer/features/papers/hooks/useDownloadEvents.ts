@@ -1,8 +1,8 @@
-import type { AttachCopyBatchDone } from '@shared/events'
 import { invalidateAttachments } from '@renderer/features/papers/store/attachments'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { useDownloads } from '@renderer/store/downloads'
+import { type AttachCopyBatchDone } from '@shared/events'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 

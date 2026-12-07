@@ -1,34 +1,18 @@
-import type { LatexEngineDownloadTask } from '@renderer/features/latex/store/engineDownload'
-import type { FigureJob } from '@renderer/features/papers/store/figureJobs'
-import type { RssImportJob } from '@renderer/features/rss/store'
-import type { TranslateTask } from '@renderer/features/translate/store'
-import type { DownloadTask } from '@renderer/store/downloads'
-import type { ZoteroImportProgress } from '@renderer/store/projectProgress'
-import type { LibrarySearchProgress } from '@shared/search/local/types'
-import type { SyncProgress } from '@shared/sync'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { useModelDownloads } from '@renderer/features/extract/store/modelDownloads'
-import {
-
-  useLatexEngineDownload,
-} from '@renderer/features/latex/store/engineDownload'
-import { useFigureJobs } from '@renderer/features/papers/store/figureJobs'
-import { useRssImportStore } from '@renderer/features/rss/store'
+import { type LatexEngineDownloadTask, useLatexEngineDownload } from '@renderer/features/latex/store/engineDownload'
+import { type FigureJob, useFigureJobs } from '@renderer/features/papers/store/figureJobs'
+import { type RssImportJob, useRssImportStore } from '@renderer/features/rss/store'
 import { useLocalSearchStore } from '@renderer/features/search/local/store'
-import {
-  stageLabel,
-
-  useTranslations,
-} from '@renderer/features/translate/store'
+import { stageLabel, type TranslateTask, useTranslations } from '@renderer/features/translate/store'
 import { cn } from '@renderer/lib/cn'
 import { fmtBytes } from '@renderer/lib/format'
-import {
-
-  useDownloads,
-} from '@renderer/store/downloads'
-import { useProjectProgress } from '@renderer/store/projectProgress'
+import { type DownloadTask, useDownloads } from '@renderer/store/downloads'
+import { useProjectProgress, type ZoteroImportProgress } from '@renderer/store/projectProgress'
 import { useUiStore } from '@renderer/store/store'
+import { type LibrarySearchProgress } from '@shared/search/local/types'
+import { type SyncProgress } from '@shared/sync'
 import {
   Activity,
   BookOpen,

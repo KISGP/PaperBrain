@@ -2,21 +2,13 @@
  * @description 后端装配：打开 SQLite、构建各域服务实例并组装 Deps——IPC 命令层的统一依赖面。
  */
 
-import type { CanvasSource, ChatDataSources, FigureImageSource, FormulaSource } from '@main/domains/agent'
-import type { AttachmentDeps } from '@main/domains/attachments'
-import type { CanvasService } from '@main/domains/canvas'
-import type { DownloadWorkflowDeps } from '@main/domains/download'
-import type { AttachmentFiles, ExtractResult, FigureDeps, PageLayoutResult } from '@main/domains/extract'
-import type { Core, Emitter } from '@main/infra/core'
-import type { DbHandle } from '@main/infra/db/client'
-import type { EditorTabs } from '@main/infra/editorTabs'
-import type { PaperDetail, TranslateDetectResult } from '@shared/types'
 import { performance } from 'node:perf_hooks'
 import { setLibraryDirtyHook } from '@main/app/events'
-import { AgentService, openChatsConn } from '@main/domains/agent'
-import { allAttachments, defaultPdfAttachment, getAttachment, getAttachmentByItem, insertAttachment, listAttachmentRows, repairAttachments, replacePdf } from '@main/domains/attachments'
-import { createCanvasService } from '@main/domains/canvas'
-import { activeFigures, cancelForFile, createPaperTextSource, createRunner, DetectPool, ExtractorService, hasFiguresTaskForPaper, listFigures, listFormulas, onAttachmentsChanged, removeSourceDir, repair, resolveFigureFilePath, rewritePdfPath, rewritePdfPathPrefix, startExtraction, stopRepair } from '@main/domains/extract'
+import { AgentService, type CanvasSource, type ChatDataSources, type FigureImageSource, type FormulaSource, openChatsConn } from '@main/domains/agent'
+import { allAttachments, type AttachmentDeps, defaultPdfAttachment, getAttachment, getAttachmentByItem, insertAttachment, listAttachmentRows, repairAttachments, replacePdf } from '@main/domains/attachments'
+import { type CanvasService, createCanvasService } from '@main/domains/canvas'
+import { type DownloadWorkflowDeps } from '@main/domains/download'
+import { activeFigures, type AttachmentFiles, cancelForFile, createPaperTextSource, createRunner, DetectPool, ExtractorService, type ExtractResult, type FigureDeps, hasFiguresTaskForPaper, listFigures, listFormulas, onAttachmentsChanged, type PageLayoutResult, removeSourceDir, repair, resolveFigureFilePath, rewritePdfPath, rewritePdfPathPrefix, startExtraction, stopRepair } from '@main/domains/extract'
 import { getPaper } from '@main/domains/papers'
 import { LibrarySearchClient } from '@main/domains/search/local'
 import { runSearch } from '@main/domains/search/net'
@@ -25,9 +17,11 @@ import { readIntentionallyMissingAttachments, recoverConflictResolutionOnStartup
 import { TranslateService } from '@main/domains/translate'
 import { ConnectorService, TranslatorServerService } from '@main/domains/zotero'
 import { initCache } from '@main/infra/cache'
-import { closeSqlite, openLocalConn, openServerConn } from '@main/infra/db/client'
+import { type Core, type Emitter } from '@main/infra/core'
+import { closeSqlite, type DbHandle, openLocalConn, openServerConn } from '@main/infra/db/client'
 import { extraIndexSql, localTables, serverSchemaTables } from '@main/infra/db/drizzle'
 import { createSchema } from '@main/infra/db/schema'
+import { type EditorTabs } from '@main/infra/editorTabs'
 import { resolveFolder } from '@main/infra/paths'
 import { setAppProxy } from '@main/infra/proxy'
 import { closeExternalTabGroup, isDocTabOpen, openExternalTab, openTab } from '@main/tabs'
@@ -36,6 +30,7 @@ import {
   normalizeOnnxInferenceDevice,
 } from '@shared/lib/inferenceDevice'
 import { clampRange, DETECT_CONCURRENCY, EXTRACT_CONCURRENCY } from '@shared/lib/settingsMeta'
+import { type PaperDetail, type TranslateDetectResult } from '@shared/types'
 import log from 'electron-log/main'
 
 export type Json = Record<string, unknown>

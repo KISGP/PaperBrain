@@ -1,7 +1,3 @@
-import type { ConflictFileChange, ConflictResolutionPlan, FileAsset, LocalFileState, RemoteFileRef } from '@main/domains/sync/engine/types'
-import type { SyncFileBackend } from '@main/domains/sync/types'
-import type { Core } from '@main/infra/core'
-import type { SyncConflict, SyncMode } from '@shared/sync'
 import { randomUUID } from 'node:crypto'
 import { hashBytes, stableStringify } from '@main/domains/sync/engine/codec'
 import { conflictFileFingerprint, conflictFilePath, conflictFilePaths, diskPathKey, flushConflictDirectory, markConflictResolutionCommitted, recoverConflictResolution, statConflictFile } from '@main/domains/sync/engine/conflictCommit'
@@ -9,7 +5,11 @@ import { fileAssetKeyFromConflict, getFileAssets, inspectLocalFiles, readHashVal
 import { cloneRecords } from '@main/domains/sync/engine/reconcile'
 import { applyLocalRecords, getTableShapes, readLocalRecords, recordContentsEqual } from '@main/domains/sync/engine/records'
 import { getPendingConflicts, hasConflictResolutionPlan, readBaseline, writeConflictResolutionPlan, writeDurableConflictState } from '@main/domains/sync/engine/state'
+import { type ConflictFileChange, type ConflictResolutionPlan, type FileAsset, type LocalFileState, type RemoteFileRef } from '@main/domains/sync/engine/types'
+import { type SyncFileBackend } from '@main/domains/sync/types'
+import { type Core } from '@main/infra/core'
 import { isRecord } from '@main/infra/records'
+import { type SyncConflict, type SyncMode } from '@shared/sync'
 import log from 'electron-log/main'
 
 const syncLog = log.scope('sync')

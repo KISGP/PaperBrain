@@ -1,6 +1,6 @@
-import type { SqliteValue, SyncRecord, TableShape } from '@main/domains/sync/engine/types'
-import type { Core } from '@main/infra/core'
 import { hashText, stableStringify } from '@main/domains/sync/engine/codec'
+import { type SqliteValue, type SyncRecord, type TableShape } from '@main/domains/sync/engine/types'
+import { type Core } from '@main/infra/core'
 import { serverTables } from '@main/infra/db/drizzle'
 import { bumpPapersVersion } from '@main/infra/papersVersion'
 import { getTableConfig } from 'drizzle-orm/sqlite-core'

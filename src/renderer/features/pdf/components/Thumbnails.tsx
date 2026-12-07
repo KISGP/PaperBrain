@@ -1,9 +1,8 @@
-import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
-import type { KeyboardEvent } from 'react'
 import { Button } from '@renderer/components/ui/Button'
+import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { cn } from '@renderer/lib/cn'
 import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@renderer/lib/pdfTheme'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type KeyboardEvent, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from 'react-window'
 
 const CSS_W = 116

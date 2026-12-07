@@ -4,13 +4,11 @@
  * 下行消息中的会话流式更新经 hooks 回调上抛（编排层负责转播），进程失效经 hooks 通知清会话。
  */
 
-import type { AdapterLink, Pending } from '@main/domains/agent/types'
-import type { AgentPermissionOption, AgentPermissionRequest } from '@shared/types'
-import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import { spawn } from 'node:child_process'
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { agentMissingReason, resolveAgentSpawn } from '@main/domains/agent/registry'
-import { CONNECT_TIMEOUT_MS, GENERAL_TIMEOUT_MS, svcLog } from '@main/domains/agent/types'
+import { type AdapterLink, CONNECT_TIMEOUT_MS, GENERAL_TIMEOUT_MS, type Pending, svcLog } from '@main/domains/agent/types'
+import { type AgentPermissionOption, type AgentPermissionRequest } from '@shared/types'
 
 /**
  * @description 适配器池对外回调：进程/链路事件影响会话与空闲回收时的编排入口。

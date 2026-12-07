@@ -1,4 +1,4 @@
-import type { LayoutBox } from '@shared/lib/layoutModel'
+import { type LayoutBox } from '@shared/lib/layoutModel'
 
 /**
  * @description 标注进程的启动参数与单页检测结果。

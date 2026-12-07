@@ -4,16 +4,11 @@
  * search_papers，不做二次判定。纯内存态：重启即清，不落库；历史 LRU 上限 20，条目 = 词 + 提交时筛选快照。
  */
 
-import type { SearchFilters, SearchSort } from '@shared/search/filters'
-import type { SearchSourceId } from '@shared/search/net/sources'
-import type { SearchItem as SharedSearchItem } from '@shared/search/net/types'
 import { routeDispatch } from '@renderer/features/search/net/lib/routing'
 import { SOURCE_LABEL } from '@renderer/features/search/net/lib/sources'
-import {
-  filtersKey,
-  hasActiveFilters,
-  normalizeFilters,
-} from '@shared/search/filters'
+import { filtersKey, hasActiveFilters, normalizeFilters, type SearchFilters, type SearchSort } from '@shared/search/filters'
+import { type SearchSourceId } from '@shared/search/net/sources'
+import { type SearchItem as SharedSearchItem } from '@shared/search/net/types'
 import toast from 'react-hot-toast'
 import { create } from 'zustand'
 

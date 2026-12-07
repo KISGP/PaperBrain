@@ -1,4 +1,4 @@
-import type { HttpInstance, HttpRequestOptions } from '@larksuiteoapi/node-sdk'
+import { type HttpInstance, type HttpRequestOptions } from '@larksuiteoapi/node-sdk'
 import { appFetch } from '@main/infra/proxy'
 import { CancelledError } from '@shared/cancelledError'
 

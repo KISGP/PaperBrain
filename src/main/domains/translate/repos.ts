@@ -3,11 +3,9 @@
  * 键结构对齐 pdf2zh cache.py：UNIQUE(引擎, 参数快照, 原文) ON CONFLICT REPLACE。
  */
 
-import type { DbHandle } from '@main/infra/db/client'
-import type { SQL } from 'drizzle-orm'
-import { newId, nowTs } from '@main/infra/db/client'
+import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { paperGlossary, translationCache } from '@main/infra/db/drizzle'
-import { and, count, eq, gte, lt } from 'drizzle-orm'
+import { and, count, eq, gte, lt, type SQL } from 'drizzle-orm'
 
 export interface CacheKey { engine: string, params: string }
 

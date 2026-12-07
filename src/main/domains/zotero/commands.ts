@@ -1,11 +1,11 @@
-import type { Cmd } from '@main/app/backend'
-import type { ZoteroSelection } from '@shared/zotero'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { type Cmd } from '@main/app/backend'
 import { importZoteroEntries } from '@main/app/workflows/zoteroImport'
 import { saveSettings } from '@main/domains/settings'
 import { scanZoteroDirectory } from '@main/domains/zotero/migration'
 import { commands as translatorCommands } from '@main/domains/zotero/translatorServer/commands'
+import { type ZoteroSelection } from '@shared/zotero'
 import { existsSync, lstatSync } from 'fs-extra'
 
 /**

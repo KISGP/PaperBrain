@@ -8,11 +8,11 @@
  * --font-pb 随之切换。
  */
 
-import type { ReaderTabIcon } from '@shared/readerTabs'
 import { initUiTypography } from '@renderer/lib/fonts'
 import { initUiMotion } from '@renderer/lib/motion'
 import { tabIconSrc } from '@renderer/lib/tabIcon'
 import { initUiTheme } from '@renderer/lib/theme'
+import { type ReaderTabIcon } from '@shared/readerTabs'
 
 void initUiTypography()
 void initUiTheme()

@@ -5,7 +5,7 @@
  * 先清后拉会让可见的文件行闪成「正在读取附件…」再复原。
  */
 
-import type { AttachEntry } from '@renderer/features/papers/components/PaperListRow'
+import { type AttachEntry } from '@renderer/features/papers/components/PaperListRow'
 import { create } from 'zustand'
 
 // 同一论文的并发读取合并；读取期间发生的变更合并为一次后续重读。

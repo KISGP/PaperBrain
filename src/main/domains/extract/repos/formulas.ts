@@ -1,11 +1,9 @@
-import type { FormulaRegion } from '@main/domains/extract/pipeline/grouping'
-import type { DbHandle, Json } from '@main/infra/db/client'
-import type { FormulaItem, FormulaRegionRect } from '@shared/types'
-import { groupFormulaRegions, groupInlineFormulaRegions } from '@main/domains/extract/pipeline/grouping'
+import { type FormulaRegion, groupFormulaRegions, groupInlineFormulaRegions } from '@main/domains/extract/pipeline/grouping'
 import { get } from '@main/domains/extract/repos/layoutCache'
-import { newId, nowTs } from '@main/infra/db/client'
+import { type DbHandle, type Json, newId, nowTs } from '@main/infra/db/client'
 import { attachments, formulaRegions, formulas } from '@main/infra/db/drizzle'
 import { LAYOUT_MODEL } from '@shared/lib/layoutModel'
+import { type FormulaItem, type FormulaRegionRect } from '@shared/types'
 import { and, eq, gte, inArray, isNull, lte } from 'drizzle-orm'
 
 /**

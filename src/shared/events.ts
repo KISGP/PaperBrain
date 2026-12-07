@@ -1,12 +1,12 @@
-import type { ExtractModelDownloadEvent } from '@shared/extractModels'
-import type { AnnColor } from '@shared/lib/annColors'
-import type { ThemeSchemeRef } from '@shared/lib/themeSchemes'
-import type { ReaderTabIcon } from '@shared/readerTabs'
-import type { LibrarySearchProgress } from '@shared/search/local/types'
-import type { SyncProgress } from '@shared/sync'
-import type { AgentModeState, AgentPermissionRequest, AgentToolOutput, AttachmentRevealTarget, ChatAttachOp, ThemeSetting, TranslateProgress, TranslateRun, UiMotionSetting } from '@shared/types'
-import type { UpdaterSnapshot } from '@shared/updater'
-import type { ZoteroConnectorBindFailure } from '@shared/zotero'
+import { type ExtractModelDownloadEvent } from '@shared/extractModels'
+import { type AnnColor } from '@shared/lib/annColors'
+import { type ThemeSchemeRef } from '@shared/lib/themeSchemes'
+import { type ReaderTabIcon } from '@shared/readerTabs'
+import { type LibrarySearchProgress } from '@shared/search/local/types'
+import { type SyncProgress } from '@shared/sync'
+import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type AttachmentRevealTarget, type ChatAttachOp, type ThemeSetting, type TranslateProgress, type TranslateRun, type UiMotionSetting } from '@shared/types'
+import { type UpdaterSnapshot } from '@shared/updater'
+import { type ZoteroConnectorBindFailure } from '@shared/zotero'
 
 /**
  * @description 事件载荷唯一类型表：`event` 通道的业务事件名 → 载荷（渲染层 api.on 的推断源）。

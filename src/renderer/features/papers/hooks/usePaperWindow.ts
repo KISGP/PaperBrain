@@ -2,8 +2,8 @@
  * @description 论文窗口取数：按可视区请求区段页并缓存已加载页，滚动条与行数按全库总数（total）撑开。
  */
 
-import type { Paper, PaperFilter, PaperPage, PaperSortDir, PaperSortKey } from '@shared/types'
 import { usePaperWindowRev } from '@renderer/features/papers/store/windowRev'
+import { type Paper, type PaperFilter, type PaperPage, type PaperSortDir, type PaperSortKey } from '@shared/types'
 import { useQueries } from '@tanstack/react-query'
 import { useCallback, useMemo, useRef, useState } from 'react'
 

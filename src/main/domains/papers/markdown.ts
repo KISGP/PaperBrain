@@ -1,20 +1,10 @@
-import type { FigureDeps } from '@main/domains/extract'
-import type { Core } from '@main/infra/core'
-import type { LayoutBox } from '@shared/lib/layoutModel'
 import { basename, extname, join } from 'node:path'
 import { getAttachment, insertAttachment, listAttachmentRows } from '@main/domains/attachments'
-import {
-  ensureAttachmentFormulas,
-  ensureAttachmentResults,
-
-  installedLayoutFile,
-  listFormulasForAttachment,
-  listReferencesForAttachment,
-  readFiguresForMarkdown,
-} from '@main/domains/extract'
+import { ensureAttachmentFormulas, ensureAttachmentResults, type FigureDeps, installedLayoutFile, listFormulasForAttachment, listReferencesForAttachment, readFiguresForMarkdown } from '@main/domains/extract'
 import { getPaper } from '@main/domains/papers/repos/papers'
+import { type Core } from '@main/infra/core'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
-import { LAYOUT_CLS } from '@shared/lib/layoutModel'
+import { LAYOUT_CLS, type LayoutBox } from '@shared/lib/layoutModel'
 import { sanitizeFileBase } from '@shared/lib/sanitize'
 import log from 'electron-log/main'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs-extra'

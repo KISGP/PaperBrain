@@ -1,5 +1,5 @@
-import type { DbHandle } from '@main/infra/db/client'
 import { paperFileAnnotations } from '@main/domains/papers'
+import { type DbHandle } from '@main/infra/db/client'
 
 /**
  * @description list_annotations 的清单条目：id/类型/页码/笔记/摘录文本；quads 几何坐标不外发（模型无用，控制输出体积）。

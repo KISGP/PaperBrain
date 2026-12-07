@@ -2,10 +2,10 @@
  * @description 顶部操作行「引用」按钮：点击弹层查看论文 BibTeX，弹层内一键复制；无 DOI 或 arXiv 论文链接时置灰。
  */
 
-import type { Paper } from '@shared/types'
 import { Button } from '@renderer/components/ui/Button'
 import { IconBtn } from '@renderer/features/papers/inspector/components/primitives'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
+import { type Paper } from '@shared/types'
 import { Copy, Quote, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'

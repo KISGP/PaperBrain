@@ -2,8 +2,8 @@
  * @description IPC 命令入口：窗口/系统命令就地处理，业务命令合并各域 commands 直调。
  */
 
-import type { Cmd, Deps, Json } from '@main/app/backend'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { type Cmd, type Deps, type Json } from '@main/app/backend'
 import {
   inspectWelcomeDirectory,
   inspectWelcomeStorage,

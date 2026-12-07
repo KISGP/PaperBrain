@@ -1,14 +1,13 @@
-import type { FileTreeDirectoryNode, FileTreeNode } from '@renderer/components/widget/file-tree/types'
-import type { LatexImportEntry, LatexWorkspaceEntry } from '@shared/types'
-import type { ChangeEvent, KeyboardEvent, MouseEvent, DragEvent as ReactDragEvent } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
 import FileIcon from '@renderer/components/ui/FileIcon'
 import { Input } from '@renderer/components/ui/Input'
 import FileTree from '@renderer/components/widget/file-tree/FileTree'
+import { type FileTreeDirectoryNode, type FileTreeNode } from '@renderer/components/widget/file-tree/types'
 import { cn } from '@renderer/lib/cn'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
+import { type LatexImportEntry, type LatexWorkspaceEntry } from '@shared/types'
 import {
   ChevronDown,
   ChevronRight,
@@ -21,11 +20,7 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react'
-import {
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { type ChangeEvent, type KeyboardEvent, type MouseEvent, type DragEvent as ReactDragEvent, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 type MenuTarget = { path: string, directory: boolean } | null

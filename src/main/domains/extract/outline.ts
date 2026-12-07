@@ -1,12 +1,12 @@
-import type { AttachmentFiles } from '@main/domains/extract/attachmentFiles'
-import type { ExtractorService } from '@main/domains/extract/service'
-import type { Core } from '@main/infra/core'
-import type { PdfOutlineNode, TranslateDetectResult } from '@shared/types'
+import { type AttachmentFiles } from '@main/domains/extract/attachmentFiles'
 import { requireModels } from '@main/domains/extract/modelAssets'
 import { get, put } from '@main/domains/extract/repos/attachmentOutlines'
 import { insertTask } from '@main/domains/extract/repos/extractTasks'
+import { type ExtractorService } from '@main/domains/extract/service'
+import { type Core } from '@main/infra/core'
 import { attachmentPath } from '@main/infra/paths'
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
+import { type PdfOutlineNode, type TranslateDetectResult } from '@shared/types'
 import { existsSync } from 'fs-extra'
 
 /**

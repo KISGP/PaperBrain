@@ -1,4 +1,4 @@
-import type { Core } from '@main/infra/core'
+import { type Core } from '@main/infra/core'
 
 /**
  * @description 令牌轮换的持久化和供应商端点。

@@ -1,10 +1,10 @@
-import type {
-  MergeConflict,
-  MergedServerChange,
-  MergeSnapshot,
-  MergeValue,
-  ServerChange,
-  ServerMergeResult,
+import {
+  type MergeConflict,
+  type MergedServerChange,
+  type MergeSnapshot,
+  type MergeValue,
+  type ServerChange,
+  type ServerMergeResult,
 } from '@main/infra/merge/types'
 
 /**

@@ -3,7 +3,7 @@
  * 强键优先匹配；标题仅在作者或年份可确认时参与合并。
  */
 
-import type { SearchItem } from '@shared/search/net/types'
+import { type SearchItem } from '@shared/search/net/types'
 
 /**
  * @description 文本折叠：NFKC 归一、小写、连续空白归一。

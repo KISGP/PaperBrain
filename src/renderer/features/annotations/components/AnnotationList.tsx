@@ -4,13 +4,12 @@
  * 改色：右键条目弹 radix 颜色菜单（内置四色+用户色），另有「改为高亮/下划线」与下划线样式（直线/波浪）子菜单；下划线条目摘录带同色下划线装饰。
  */
 
-import type { AnnColor } from '@shared/lib/annColors'
-import type { Annotation, AnnotationKind } from '@shared/types'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { Textarea } from '@renderer/components/ui/Textarea'
 import { cn } from '@renderer/lib/cn'
-import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
+import { type AnnColor, DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
+import { type Annotation, type AnnotationKind } from '@shared/types'
 import { CheckSquare, Merge, Pencil, Square, Trash2 } from 'lucide-react'
 import React, { useState } from 'react'
 

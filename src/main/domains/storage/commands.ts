@@ -2,7 +2,7 @@
  * @description storage 域命令：存储位置查询、目录选择、迁移前探测、迁移与取消（成功后主进程自行重启）。
  */
 
-import type { Cmd } from '@main/app/backend'
+import { type Cmd } from '@main/app/backend'
 import { migrateStorage, probeTarget, requestMigrationCancel, suggestedTarget } from '@main/domains/storage/service'
 import { defaultDataDir } from '@main/infra/storageConfig'
 import { dialog, shell } from 'electron'

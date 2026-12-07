@@ -2,9 +2,8 @@
  * @description 批注页内控件层：选中批注的前后把手（文本流语义重选）与创建浮条（唯一色板入口/划词翻译/添加到聊天入口）。
  */
 
-import type { PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
-import type { RefObject } from 'react'
 import { Button } from '@renderer/components/ui/Button'
+import { type PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
 import { addWordbookEntry } from '@renderer/features/wordbook/lib/addEntry'
 import { cn } from '@renderer/lib/cn'
 import {
@@ -15,6 +14,7 @@ import {
   MessagesSquare,
   Underline,
 } from 'lucide-react'
+import { type RefObject } from 'react'
 
 /**
  * @description size：页面当前渲染尺寸（把手与浮条定位、浮条 clamp 用）。

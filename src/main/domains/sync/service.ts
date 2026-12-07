@@ -1,23 +1,3 @@
-import type { SyncProgressUpdate } from '@main/domains/sync/engine/types'
-import type { WebDavConnection } from '@main/domains/sync/types'
-import type { Core, Emitter } from '@main/infra/core'
-import type {
-  R2ConnectionInput,
-  R2TargetSummary,
-  S3ConnectionInput,
-  S3TargetSummary,
-  SyncConfiguration,
-  SyncConflictResolution,
-  SyncHistoryEntry,
-  SyncHistoryItem,
-  SyncMode,
-  SyncProgress,
-  SyncRunResult,
-  SyncTargetSummary,
-  WebDavAuthType,
-  WebDavConnectionInput,
-  WebDavTargetSummary,
-} from '@shared/sync'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { normalizeStorageEndpoint, normalizeSyncPrefix } from '@main/domains/sync/backends/files'
@@ -29,10 +9,33 @@ import { errorMessage } from '@main/domains/sync/engine/codec'
 import { isConflictResolutionBlocked, recoverConflictResolution } from '@main/domains/sync/engine/conflictCommit'
 import { resolveSyncConflicts } from '@main/domains/sync/engine/conflicts'
 import { appendSyncHistory, clearSyncJournal, getPendingConflicts, hasConflictResolutionPlan, readSyncHistory, readSyncJournal, writeSyncJournal } from '@main/domains/sync/engine/state'
+import { type SyncProgressUpdate } from '@main/domains/sync/engine/types'
+import { type WebDavConnection } from '@main/domains/sync/types'
+import { type Core, type Emitter } from '@main/infra/core'
 import { settings } from '@main/infra/db/drizzle'
 import { isRecord } from '@main/infra/records'
 import { decryptSecureText, encryptSecureText } from '@main/infra/secureSettings'
-import { SYNC_INTERVAL_MINUTES, SYNC_MODE_DEFAULT, SYNC_MODE_OPTIONS, WEBDAV_AUTH_OPTIONS } from '@shared/sync'
+import {
+  type R2ConnectionInput,
+  type R2TargetSummary,
+  type S3ConnectionInput,
+  type S3TargetSummary,
+  SYNC_INTERVAL_MINUTES,
+  SYNC_MODE_DEFAULT,
+  SYNC_MODE_OPTIONS,
+  type SyncConfiguration,
+  type SyncConflictResolution,
+  type SyncHistoryEntry,
+  type SyncHistoryItem,
+  type SyncMode,
+  type SyncProgress,
+  type SyncRunResult,
+  type SyncTargetSummary,
+  WEBDAV_AUTH_OPTIONS,
+  type WebDavAuthType,
+  type WebDavConnectionInput,
+  type WebDavTargetSummary,
+} from '@shared/sync'
 import Database from 'better-sqlite3'
 import { eq } from 'drizzle-orm'
 import { safeStorage } from 'electron'

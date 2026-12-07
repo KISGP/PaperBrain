@@ -4,11 +4,11 @@
  * 光栅与模型推理仍走 extract worker。
  */
 
-import type { AttachmentFiles } from '@main/domains/extract/attachmentFiles'
-import type { Core } from '@main/infra/core'
-import type { PaperTextSource } from '@shared/types'
+import { type AttachmentFiles } from '@main/domains/extract/attachmentFiles'
+import { type Core } from '@main/infra/core'
 import { attachmentPath } from '@main/infra/paths'
 import { extractPdfPages } from '@main/infra/pdfiumText'
+import { type PaperTextSource } from '@shared/types'
 import { readFile, stat } from 'fs-extra'
 
 /**

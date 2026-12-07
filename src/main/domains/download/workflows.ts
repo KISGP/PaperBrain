@@ -2,10 +2,10 @@
  * @description 下载编排：下载成功后补齐该论文的提取任务；提取钩子由装配层注入，本域不引用 extract 实现。
  */
 
-import type { AttachmentSink, PaperLocator } from '@main/domains/download/types'
-import type { Emitter } from '@main/infra/core'
-import type { Json } from '@main/infra/db/client'
 import { downloadPdf as serviceDownloadPdf, downloadPdfFromUrl as serviceDownloadPdfFromUrl } from '@main/domains/download/service'
+import { type AttachmentSink, type PaperLocator } from '@main/domains/download/types'
+import { type Emitter } from '@main/infra/core'
+import { type Json } from '@main/infra/db/client'
 
 /**
  * @description 下载完成后需要触发的提取钩子。

@@ -1,4 +1,4 @@
-import type { Cmd } from '@main/app/backend'
+import { type Cmd } from '@main/app/backend'
 import { DEFAULT_PAGE_SIZE } from '@main/domains/search/local/query'
 
 /**

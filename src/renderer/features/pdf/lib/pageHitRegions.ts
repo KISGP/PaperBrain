@@ -6,7 +6,7 @@
  * 多工具注册同类天然去重，显隐由启用态查询推导。
  */
 
-import type { AttachRegion, FormulaItem, FormulaRegionRect } from '@shared/types'
+import { type AttachRegion, type FormulaItem, type FormulaRegionRect } from '@shared/types'
 
 /**
  * @description 命中区域类。

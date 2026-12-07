@@ -4,11 +4,11 @@
  * 提交入口在 PdfPanel 的吸底动作条（唯一提交点）；行状态与提取编排由 features/add/store.ts 持有。
  */
 
-import type { FormState } from '@renderer/features/add/lib/form'
-import type { QueueRow } from '@renderer/features/add/store'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import { PaperFields } from '@renderer/features/add/components/fields'
+import { type FormState } from '@renderer/features/add/lib/form'
+import { type QueueRow } from '@renderer/features/add/store'
 import { cn } from '@renderer/lib/cn'
 import { ChevronDown, ChevronRight, FileText, RefreshCw, X } from 'lucide-react'
 import { useState } from 'react'

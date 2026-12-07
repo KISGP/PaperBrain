@@ -2,14 +2,13 @@
  * @description RSS 订阅域编排：源增删改、拉取刷新、条目入库（复用 papers.addPaper 判重）。
  */
 
-import type { FetchedFeed } from '@main/domains/rss/fetcher'
-import type { Core, Emitter } from '@main/infra/core'
-import type { DbHandle, Json } from '@main/infra/db/client'
-import type { Feed } from '@shared/types'
 import { addPaper } from '@main/domains/papers'
-import { fetchFeed } from '@main/domains/rss/fetcher'
+import { type FetchedFeed, fetchFeed } from '@main/domains/rss/fetcher'
 import { findFeedByUrl, getFeed, getFetchMeta, getItem, insertFeed, insertItems, listFeeds, markFetched, markImported, replaceFeedTarget, updateFeed as repoUpdateFeed } from '@main/domains/rss/repos'
+import { type Core, type Emitter } from '@main/infra/core'
+import { type DbHandle, type Json } from '@main/infra/db/client'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
+import { type Feed } from '@shared/types'
 
 /**
  * @description 添加校验预读条目数：读到首条即返回（只要 feed 有内容即可），随后后台补全整批条目。

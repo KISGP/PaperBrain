@@ -1,9 +1,8 @@
-import type { ReactNode } from 'react'
 import Checkbox from '@renderer/components/ui/Checkbox'
 import ModalShell from '@renderer/components/ui/ModalShell'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
-import { useId } from 'react'
+import { type ReactNode, useId } from 'react'
 
 interface ConfirmDialogProps {
   /** 标题 */

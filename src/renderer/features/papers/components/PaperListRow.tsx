@@ -2,9 +2,6 @@
  * @description 论文列表行：行模型类型 + 虚拟列表行组件（paper/state/download/folder/file + 右键菜单）。
  */
 
-import type { ColumnDef } from '@renderer/features/papers/store/listColumns'
-import type { DownloadTask } from '@renderer/store/downloads'
-import type { AttachmentRevealTarget, Paper, Tag } from '@shared/types'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
 import Checkbox from '@renderer/components/ui/Checkbox'
@@ -18,25 +15,17 @@ import {
   setAttachmentDrag,
 } from '@renderer/features/papers/components/attachmentDrag'
 import { useTrackSpace } from '@renderer/features/papers/components/ListPane'
-import {
-  COLUMN_SHIFT_TRANSITION,
-
-  columnShift,
-  FALLBACK_MIN_WIDTH,
-  fitWidths,
-  gridTemplate,
-  useListColumnsStore,
-  visibleColumns,
-} from '@renderer/features/papers/store/listColumns'
+import { COLUMN_SHIFT_TRANSITION, type ColumnDef, columnShift, FALLBACK_MIN_WIDTH, fitWidths, gridTemplate, useListColumnsStore, visibleColumns } from '@renderer/features/papers/store/listColumns'
 import { cn } from '@renderer/lib/cn'
 import { fmtBytes } from '@renderer/lib/format'
 import { addedDateTextOf, dateTextOf, shortAuthors } from '@renderer/lib/paper'
 import { usedRootFontSize } from '@renderer/lib/rootFontSize'
-import { DOWNLOAD_KIND_NOUNS } from '@renderer/store/downloads'
+import { DOWNLOAD_KIND_NOUNS, type DownloadTask } from '@renderer/store/downloads'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
 import { isNoteAttachment } from '@shared/lib/attachmentKinds'
 import { tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
+import { type AttachmentRevealTarget, type Paper, type Tag } from '@shared/types'
 import {
   Check,
   ChevronDown,

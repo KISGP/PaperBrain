@@ -4,13 +4,13 @@
  * agent-annotate-update（agent 补全/改写已有批注笔记 → 缓存刷新 → 应答主进程）。
  */
 
-import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
-import type { AgentAnnotateRequest, AgentAnnotateUpdateRequest } from '@shared/events'
-import type { Annotation, AnnotationKind } from '@shared/types'
 import { useAgentStore } from '@renderer/features/agent/store'
 import { locateKeywordInDom } from '@renderer/features/pdf/lib/pdfDomLocate'
+import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { listen } from '@renderer/lib/ipc'
+import { type AgentAnnotateRequest, type AgentAnnotateUpdateRequest } from '@shared/events'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
+import { type Annotation, type AnnotationKind } from '@shared/types'
 import { useEffect, useRef } from 'react'
 
 interface Quad { x: number, y: number, w: number, h: number }

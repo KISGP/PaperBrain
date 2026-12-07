@@ -3,21 +3,8 @@
  * 设置读取经注入的回调（deps 在 initBackend 装配后才可用），system 档按系统偏好解析。
  */
 
-import type { Json } from '@main/infra/db/client'
-import type { CustomThemeScheme, RadixSchemePair, ThemeSchemeRef } from '@shared/lib/themeSchemes'
-import {
-
-  DEFAULT_THEME_SCHEME,
-  isCustomSchemeRef,
-  normalizeCustomSchemes,
-  normalizeSchemePair,
-  normalizeThemeSchemeRef,
-  pairWindowColor,
-
-  schemePairOf,
-
-  themeSchemeWindowColor,
-} from '@shared/lib/themeSchemes'
+import { type Json } from '@main/infra/db/client'
+import { type CustomThemeScheme, DEFAULT_THEME_SCHEME, isCustomSchemeRef, normalizeCustomSchemes, normalizeSchemePair, normalizeThemeSchemeRef, pairWindowColor, type RadixSchemePair, schemePairOf, type ThemeSchemeRef, themeSchemeWindowColor } from '@shared/lib/themeSchemes'
 import { BrowserWindow, nativeTheme } from 'electron'
 
 /**

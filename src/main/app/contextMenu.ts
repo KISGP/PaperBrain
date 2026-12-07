@@ -4,7 +4,7 @@
  * renderer 全局自定义菜单（src/renderer/lib/appContextMenu.ts）。
  */
 
-import type { WebContentsView } from 'electron'
+import { type WebContentsView } from 'electron'
 import log from 'electron-log/main'
 
 const rootLog = log.scope('context-menu')

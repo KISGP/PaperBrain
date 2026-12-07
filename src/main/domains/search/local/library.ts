@@ -5,24 +5,15 @@
  * schema/写入/扫描/查询分见 schema.ts / indexing.ts / scanning.ts / query.ts。
  */
 
-import type { IndexProgressHandle } from '@main/domains/search/local/indexing'
-import type { WorkerResponse, WorkerSearchItem } from '@main/domains/search/local/protocol'
-import type { Evidence, FtsHit } from '@main/domains/search/local/query'
-import type { LibrarySearchMatch, LibrarySearchProgress } from '@shared/search/local/types'
 import type Database from 'better-sqlite3'
 import { buildExcerpt } from '@main/domains/search/local/excerpt'
-import {
-  DEFAULT_PAGE_SIZE,
-  ftsPhrase,
-  isDuplicateEvidence,
-  MATCH_LINES_MAX,
-  matchedTermsOf,
-  PAGE_SIZE_MAX,
-  readPage,
-} from '@main/domains/search/local/query'
+import { type IndexProgressHandle } from '@main/domains/search/local/indexing'
+import { type WorkerResponse, type WorkerSearchItem } from '@main/domains/search/local/protocol'
+import { DEFAULT_PAGE_SIZE, type Evidence, type FtsHit, ftsPhrase, isDuplicateEvidence, MATCH_LINES_MAX, matchedTermsOf, PAGE_SIZE_MAX, readPage } from '@main/domains/search/local/query'
 import { scanScope } from '@main/domains/search/local/scanning'
 import { ANNOTATION_SEP, createSchema } from '@main/domains/search/local/schema'
 import { TypoSuggest } from '@main/domains/search/local/typosuggest'
+import { type LibrarySearchMatch, type LibrarySearchProgress } from '@shared/search/local/types'
 
 /** 连续扫描失败达到该次数后停止自动触发，手动刷新成功后恢复。 */
 const FAIL_STREAK_MAX = 2

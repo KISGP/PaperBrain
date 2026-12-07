@@ -3,8 +3,8 @@
  * 论文与标签为节点、挂接关系为边；节点统一尺寸（类型靠配色区分）。
  */
 
-import type { GraphPaper, Tag } from '@shared/types'
 import type Graph from 'graphology'
+import { type GraphPaper, type Tag } from '@shared/types'
 
 /** 图谱配色（自 @theme 令牌运行时解析；sigma 画布需要具体色值）。 */
 export interface GraphColors {

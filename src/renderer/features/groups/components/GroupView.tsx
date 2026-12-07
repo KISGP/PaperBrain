@@ -2,7 +2,6 @@
  * @description 分组视图：保留分组管理顶栏，成员论文列表复用完整论文列表行为。
  */
 
-import type { Paper } from '@shared/types'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
@@ -11,6 +10,7 @@ import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import AddMembersPicker from '@renderer/features/groups/components/AddMembersPicker'
 import PaperList from '@renderer/features/papers/components/PaperList'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { type Paper } from '@shared/types'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import toast from 'react-hot-toast'

@@ -2,9 +2,9 @@
  * @description 检索源产出侧契约：字段表单点在 shared 的 SearchItemFields，产出侧收紧 title/authors/abstract 必填。
  */
 
-import type { SearchFilters } from '@shared/search/filters'
-import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
-import type { SearchItemFields } from '@shared/search/net/types'
+import { type SearchFilters } from '@shared/search/filters'
+import { type SearchSourceCapabilities } from '@shared/search/net/capabilities'
+import { type SearchItemFields } from '@shared/search/net/types'
 
 export type { SearchFilters }
 

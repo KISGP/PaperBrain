@@ -3,13 +3,12 @@
  * 其余缩放由引擎按 settled / 构建档位写文本层 transform 桥接，选区 quads 取实时 Range 几何归一化。
  */
 
-import type { PdfViewportEngine } from '@renderer/features/pdf/lib/viewportEngine'
-import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
-import type { PageInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
-import type { RefObject } from 'react'
+import { type PdfViewportEngine } from '@renderer/features/pdf/lib/viewportEngine'
+import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { type PageInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { logger } from '@renderer/lib/logger'
 import { TextLayer } from 'pdfjs-dist'
-import { useCallback, useEffect, useRef } from 'react'
+import { type RefObject, useCallback, useEffect, useRef } from 'react'
 
 /**
  * @description 重建档位阈值：settled scale 相对构建档位的偏差超过该值才重建（其余纯 transform 桥接）。

@@ -4,23 +4,13 @@
  * 保存走 settings.mdShortcuts diff；冲突按「覆盖并提示」——被覆盖动作回退无键并黄字提示（会话内提示）。
  */
 
-import type { MdShortcutAction, MdShortcutDiff } from '@renderer/lib/mdShortcuts'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { inputVariants } from '@renderer/components/ui/Input'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
-import {
-  effectiveMdBinding,
-  isRecordableKey,
-  MD_SHORTCUT_ACTIONS,
-  mdKeyDisplay,
-
-  normalizeMdShortcutDiff,
-  recordedKeyFromEvent,
-  resolveAssignments,
-} from '@renderer/lib/mdShortcuts'
+import { effectiveMdBinding, isRecordableKey, MD_SHORTCUT_ACTIONS, mdKeyDisplay, type MdShortcutAction, type MdShortcutDiff, normalizeMdShortcutDiff, recordedKeyFromEvent, resolveAssignments } from '@renderer/lib/mdShortcuts'
 import { saveSetting } from '@renderer/lib/settings'
 import { useQueryClient } from '@tanstack/react-query'
 import { RotateCcw } from 'lucide-react'

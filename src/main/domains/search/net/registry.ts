@@ -3,14 +3,14 @@
  * scopus / pubmed / openalex 分别读设置中的 Elsevier / NCBI / OpenAlex API Key（openalex 可选，无 Key 仅首页可翻）
  */
 
-import type { SearchSource } from '@main/domains/search/net/types'
-import type { SearchSourceId } from '@shared/search/net/sources'
 import { ArxivSource } from '@main/domains/search/net/sources/arxiv'
 import { CrossrefSource } from '@main/domains/search/net/sources/crossref'
 import { GoogleScholarSource } from '@main/domains/search/net/sources/googleScholar'
 import { OpenAlexSource } from '@main/domains/search/net/sources/openalex'
 import { PubmedSource } from '@main/domains/search/net/sources/pubmed'
 import { ScopusSource } from '@main/domains/search/net/sources/scopus'
+import { type SearchSource } from '@main/domains/search/net/types'
+import { type SearchSourceId } from '@shared/search/net/sources'
 
 const SOURCE_FACTORIES: Record<
   SearchSourceId,

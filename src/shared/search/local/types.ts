@@ -1,4 +1,4 @@
-import type { PaperDetail } from '@shared/types'
+import { type PaperDetail } from '@shared/types'
 
 /**
  * @description 本地文库全文检索中的单篇论文命中。

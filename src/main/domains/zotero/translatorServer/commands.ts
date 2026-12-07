@@ -2,7 +2,7 @@
  * @description translatorServer 域命令：网页入库元数据抓取。
  */
 
-import type { Cmd } from '@main/app/backend'
+import { type Cmd } from '@main/app/backend'
 import { mapZoteroItem } from '@main/domains/zotero/translatorServer/map'
 import { fetchOpenReviewMetadata, parseOpenReviewUrl } from '@main/domains/zotero/translatorServer/openreview'
 import { normalizeDoi } from '@shared/arxiv/domain'

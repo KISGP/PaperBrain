@@ -2,9 +2,9 @@
  * @description 图表缩略格：缩略图走 pbimg://；无缩略图/加载失败则只留空白格，但格子仍可点击开原图预览。
  */
 
-import type { FigureItem } from '@shared/types'
 import { Button } from '@renderer/components/ui/Button'
 import { figureCaption } from '@renderer/features/papers/inspector/lib/figureUtils'
+import { type FigureItem } from '@shared/types'
 import { useState } from 'react'
 
 export default function FigureThumb({

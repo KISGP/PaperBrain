@@ -2,7 +2,6 @@
  * @description 自定义配色弹窗：名称 + 中性/强调纯色块色板 + 明暗预览；编辑态可删除。
  */
 
-import type { CustomThemeScheme, RadixAccentId, RadixNeutralId, ThemeSchemeCore } from '@shared/lib/themeSchemes'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
@@ -10,15 +9,7 @@ import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { cn } from '@renderer/lib/cn'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
-import {
-
-  RADIX_ACCENT_IDS,
-  RADIX_NEUTRAL_IDS,
-
-  radixPrimaryText,
-  radixSchemeCore,
-
-} from '@shared/lib/themeSchemes'
+import { type CustomThemeScheme, RADIX_ACCENT_IDS, RADIX_NEUTRAL_IDS, type RadixAccentId, type RadixNeutralId, radixPrimaryText, radixSchemeCore, type ThemeSchemeCore } from '@shared/lib/themeSchemes'
 import { useId, useState } from 'react'
 
 const cap = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1)

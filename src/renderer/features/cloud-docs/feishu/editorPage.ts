@@ -1,4 +1,4 @@
-import type { FeishuComponentAuth } from '@shared/cloudDocs/feishu'
+import { type FeishuComponentAuth } from '@shared/cloudDocs/feishu'
 
 interface EditorOptions {
   mount: HTMLElement

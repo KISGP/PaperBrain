@@ -1,4 +1,4 @@
-import type { Cmd } from '@main/app/backend'
+import { type Cmd } from '@main/app/backend'
 import { cancelConnect, connect, connectionStatus, disconnect, listDocuments, openDocument, setClientId } from '@main/domains/cloudDocs/googleDocs/service'
 
 /**

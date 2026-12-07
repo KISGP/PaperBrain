@@ -1,6 +1,6 @@
-import type { Core } from '@main/infra/core'
-import type { DbHandle } from '@main/infra/db/client'
 import { allPapers } from '@main/domains/papers/repos/papers'
+import { type Core } from '@main/infra/core'
+import { type DbHandle } from '@main/infra/db/client'
 import { papers } from '@main/infra/db/drizzle'
 import { normalizeDoi } from '@shared/arxiv/domain'
 import { sql } from 'drizzle-orm'

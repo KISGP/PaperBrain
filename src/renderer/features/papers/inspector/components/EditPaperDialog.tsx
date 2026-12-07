@@ -3,8 +3,6 @@
  * 注释不在表单内：Inspector 已有注释区内联编辑，同一字段不做第二入口。
  */
 
-import type { PaperFormState } from '@shared/lib/paperForm'
-import type { Paper, PaperPatch, Venue } from '@shared/types'
 import type React from 'react'
 import { Input } from '@renderer/components/ui/Input'
 import ModalShell from '@renderer/components/ui/ModalShell'
@@ -13,8 +11,9 @@ import { Textarea } from '@renderer/components/ui/Textarea'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import VenueCombobox from '@renderer/features/papers/components/VenueCombobox'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
-import { paperPatchOf } from '@shared/lib/paperForm'
+import { type PaperFormState, paperPatchOf } from '@shared/lib/paperForm'
 import { authorsText } from '@shared/lib/paperOrder'
+import { type Paper, type PaperPatch, type Venue } from '@shared/types'
 import { useState } from 'react'
 
 const LABEL_CLS = 'mb-1 block text-sm font-medium text-muted'

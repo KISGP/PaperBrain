@@ -3,8 +3,8 @@
  * 键 = 源 + 词 + 筛选快照 + 游标 + 每页条数，一行 = 一个 SearchPage，同键覆盖。
  */
 
-import type { SearchPage } from '@main/domains/search/net/types'
-import type { DbHandle } from '@main/infra/db/client'
+import { type SearchPage } from '@main/domains/search/net/types'
+import { type DbHandle } from '@main/infra/db/client'
 import { searchCache } from '@main/infra/db/drizzle'
 import { and, count, eq, gte, lt } from 'drizzle-orm'
 import log from 'electron-log/main'

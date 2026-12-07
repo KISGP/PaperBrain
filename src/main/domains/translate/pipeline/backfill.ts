@@ -4,12 +4,11 @@
  * 词形字符不可断行）；溢出容忍 0——缩放到地板仍装不下整块保原文。
  */
 
-import type { TranslateBlockData, TranslatePageData } from '@shared/types'
-import type { PDFFont, PDFPage } from 'pdf-lib'
 import { setImmediate } from 'node:timers/promises'
 import fontkit from '@pdf-lib/fontkit'
+import { type TranslateBlockData, type TranslatePageData } from '@shared/types'
 import { readFileSync } from 'fs-extra'
-import { PDFDocument, rgb } from 'pdf-lib'
+import { PDFDocument, type PDFFont, type PDFPage, rgb } from 'pdf-lib'
 
 const FONT_PATH = `${process.env.WINDIR ?? 'C:\\Windows'}\\Fonts\\Deng.ttf`
 const SCALE_FLOOR = 0.1 // 排版缩放下限（BabelDOC optimal 同值）

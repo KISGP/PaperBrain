@@ -6,8 +6,6 @@
  * 动效统一 gsap（重排用 Flip 插件）；减少动效档下脚本动效即时结算。
  */
 
-import type { ReaderTabIcon, ReaderTabItem, ShellSplit, SplitSlot } from '@shared/readerTabs'
-import type { AttachmentRevealTarget } from '@shared/types'
 import WindowControls from '@renderer/app/components/WindowControls'
 import { Button } from '@renderer/components/ui/Button'
 import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
@@ -16,7 +14,8 @@ import { cn } from '@renderer/lib/cn'
 import { isUiMotionReduced } from '@renderer/lib/motion'
 import { tabIconSrc } from '@renderer/lib/tabIcon'
 import { opensInReader } from '@shared/lib/attachmentKinds'
-import { TABS_CHANGED_EVENT } from '@shared/readerTabs'
+import { type ReaderTabIcon, type ReaderTabItem, type ShellSplit, type SplitSlot, TABS_CHANGED_EVENT } from '@shared/readerTabs'
+import { type AttachmentRevealTarget } from '@shared/types'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
 import { ArrowLeftRight, Columns2, File, Paperclip, X } from 'lucide-react'

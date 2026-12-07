@@ -4,15 +4,15 @@
  * tab 内容切换带方向感知的横向滑动过渡（0.22s；减少动效档下直接切换）。
  */
 
-import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
-import type { OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
-import type { AnnColor } from '@shared/lib/annColors'
-import type { Annotation } from '@shared/types'
 import Tabs from '@renderer/components/ui/Tabs'
 import AnnotationList from '@renderer/features/annotations/components/AnnotationList'
 import Outline from '@renderer/features/pdf/components/Outline'
 import Thumbnails from '@renderer/features/pdf/components/Thumbnails'
+import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { type OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { isUiMotionReduced } from '@renderer/lib/motion'
+import { type AnnColor } from '@shared/lib/annColors'
+import { type Annotation } from '@shared/types'
 import gsap from 'gsap'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 

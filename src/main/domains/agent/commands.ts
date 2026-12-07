@@ -3,9 +3,9 @@
  * 流式 agent-update / agent-annotate-request 事件流见 AgentService。
  */
 
-import type { Cmd } from '@main/app/backend'
-import type { AnnotateResolve } from '@main/domains/agent/types'
-import type { ChatMessage, PromptPart } from '@shared/types'
+import { type Cmd } from '@main/app/backend'
+import { type AnnotateResolve } from '@main/domains/agent/types'
+import { type ChatMessage, type PromptPart } from '@shared/types'
 
 export const commands: Record<string, Cmd> = {
   agent_list: (d, a) => d.agent.listAgents(a?.deep === true, a?.refresh === true),

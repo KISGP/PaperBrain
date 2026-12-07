@@ -4,19 +4,17 @@
  * 收回走主进程请求链（agent-chat-dock-request → 本窗出快照 → agent-chat-return）。
  */
 
-import type { ChatSnapshot } from '@renderer/features/agent/store'
-import type { CSSProperties } from 'react'
 import WindowControls from '@renderer/app/components/WindowControls'
 import { Button } from '@renderer/components/ui/Button'
 import AgentPanel from '@renderer/features/agent/components/AgentPanel'
 import { useAgentUpdates } from '@renderer/features/agent/hooks/useAgentBridge'
 import { applyChatAttachOp } from '@renderer/features/agent/lib/attachOps'
-import { useAgentStore } from '@renderer/features/agent/store'
+import { type ChatSnapshot, useAgentStore } from '@renderer/features/agent/store'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { docInfoOf, paperDocKey } from '@shared/docKey'
 import { PanelRightClose } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 
 export default function ChatApp() {
   const docInfo = useMemo(() => docInfoOf(window.location.search), [])

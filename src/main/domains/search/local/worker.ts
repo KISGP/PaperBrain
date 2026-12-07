@@ -4,9 +4,9 @@
  * spawn 参数为 <dataDir>。
  */
 
-import type { WorkerRequest, WorkerResponse } from '@main/domains/search/local/protocol'
 import { join } from 'node:path'
 import { LibrarySearch } from '@main/domains/search/local/library'
+import { type WorkerRequest, type WorkerResponse } from '@main/domains/search/local/protocol'
 import Database from 'better-sqlite3'
 
 // utility 进程的宿主消息端口（Electron 未在 NodeJS.Process 主类型上声明，显式收窄）

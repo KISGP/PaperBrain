@@ -1,5 +1,4 @@
-import type { DbHandle } from '@main/infra/db/client'
-import { newId, nowTs } from '@main/infra/db/client'
+import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { wordbook } from '@main/infra/db/drizzle'
 import { desc, eq, sql } from 'drizzle-orm'
 

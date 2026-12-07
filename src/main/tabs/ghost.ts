@@ -3,10 +3,10 @@
  * 单击穿透、不抢焦点、不进任务栏，仅拖拽期间显示（懒创建单例复用）。
  */
 
-import type { ReaderTabIcon } from '@shared/readerTabs'
 import { join } from 'node:path'
 import { loadEntry } from '@main/tabs/shell'
 import { markTransparentWindow } from '@main/windows/theme'
+import { type ReaderTabIcon } from '@shared/readerTabs'
 import { BrowserWindow, screen } from 'electron'
 
 /**

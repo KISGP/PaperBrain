@@ -6,37 +6,19 @@
  * 逐页向主进程请求（needBoxes），由页面缓存或检测池供给。FormulaNet 会话按进程缓存。
  */
 
-import type { FormulaRegion, RawItem } from '@main/domains/extract/pipeline/grouping'
-import type { PdfiumRawModule } from '@main/infra/pdfiumText'
-import type { OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
-import type { LayoutBox } from '@shared/lib/layoutModel'
-import type { TranslateCharData, TranslatePageData, TranslatePageRange } from '@shared/types'
 import { join } from 'node:path'
 import { PDFiumLibrary } from '@hyzyla/pdfium'
 import { assemblePageBlocks, clusterVisualLines } from '@main/domains/extract/pipeline/blocks'
 import { isFormulasFont, isFormulaStartChar } from '@main/domains/extract/pipeline/formula'
-import {
-  ABSTRACT_CLS,
-  ABSTRACT_SCORE_MIN,
-  clusterLines,
-  collectReferences,
-  detectBands,
-
-  groupFormulaRegions,
-  groupInlineFormulaRegions,
-  groupPage,
-
-  RENDER_SCALE,
-} from '@main/domains/extract/pipeline/grouping'
+import { ABSTRACT_CLS, ABSTRACT_SCORE_MIN, clusterLines, collectReferences, detectBands, type FormulaRegion, groupFormulaRegions, groupInlineFormulaRegions, groupPage, type RawItem, RENDER_SCALE } from '@main/domains/extract/pipeline/grouping'
 import { bgrxToRgba, encodePng } from '@main/domains/extract/pipeline/png'
 import { createInferenceSession } from '@main/domains/extract/pipeline/session'
 import { figureThumbName } from '@main/infra/paths'
-import {
-  normalizeOnnxGpuDeviceId,
-  normalizeOnnxInferenceDevice,
-
-} from '@shared/lib/inferenceDevice'
+import { type PdfiumRawModule } from '@main/infra/pdfiumText'
+import { normalizeOnnxGpuDeviceId, normalizeOnnxInferenceDevice, type OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
+import { type LayoutBox } from '@shared/lib/layoutModel'
 import { isBrokenCodepoint } from '@shared/lib/pdfiumChars'
+import { type TranslateCharData, type TranslatePageData, type TranslatePageRange } from '@shared/types'
 import { mkdirSync, readFileSync, writeFileSync } from 'fs-extra'
 import * as ort from 'onnxruntime-node'
 

@@ -3,13 +3,13 @@
  * 改名/移动/删除（含子文件夹）与主附件切换；入库后的提取编排在 app/workflows。
  */
 
-import type { Cmd } from '@main/app/backend'
-import type { AttachmentSource } from '@shared/types'
 import { randomUUID } from 'node:crypto'
+import { type Cmd } from '@main/app/backend'
 import { attachFiles } from '@main/app/workflows/attachFiles'
 import { uploadAttachmentToCloudDocs } from '@main/app/workflows/uploadAttachmentToCloudDocs'
 import { cancelAttachmentCopy, createCanvas, createNote, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, revealAttachment, setMainAttachment, writeText } from '@main/domains/attachments/service'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
+import { type AttachmentSource } from '@shared/types'
 import log from 'electron-log/main'
 
 const uploadLog = log.scope('cloud-docs-upload')

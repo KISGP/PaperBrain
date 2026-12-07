@@ -1,16 +1,4 @@
-import type { Core, Emitter } from '@main/infra/core'
-import type {
-  LatexCompileResult,
-  LatexEngineStatus,
-  LatexImportEntry,
-  LatexImportResolution,
-  LatexImportResult,
-  LatexSynctexEditResult,
-  LatexWorkspaceEntry,
-} from '@shared/types'
-import type { Dirent } from 'fs-extra'
-import type { ChildProcess } from 'node:child_process'
-import { spawn } from 'node:child_process'
+import { type ChildProcess, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -22,36 +10,24 @@ import { deleteAttachmentRow, getAttachmentByItem, insertAttachment, listAttachm
 import { querySynctexSourceHit } from '@main/domains/latex/synctex'
 import { getPaper } from '@main/domains/papers'
 import { getSettings } from '@main/domains/settings'
+import { type Core, type Emitter } from '@main/infra/core'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { appFetch } from '@main/infra/proxy'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
 import { LATEX_PREVIEW_RETENTION_DAYS, LATEX_PREVIEW_RETENTION_DEFAULT } from '@shared/lib/settingsMeta'
+import {
+  type LatexCompileResult,
+  type LatexEngineStatus,
+  type LatexImportEntry,
+  type LatexImportResolution,
+  type LatexImportResult,
+  type LatexSynctexEditResult,
+  type LatexWorkspaceEntry,
+} from '@shared/types'
 import { app, session, shell } from 'electron'
 import log from 'electron-log/main'
-import {
-  access,
-  constants,
-  copy,
-  createReadStream,
-
-  createWriteStream,
-  existsSync,
-  lstatSync,
-  mkdir,
-  mkdirSync,
-  mkdtemp,
-  readdirSync,
-  readFile,
-  remove,
-  rename,
-  renameSync,
-  rm,
-  rmdirSync,
-  rmSync,
-  writeFile,
-  writeFileSync,
-} from 'fs-extra'
+import { access, constants, copy, createReadStream, createWriteStream, type Dirent, existsSync, lstatSync, mkdir, mkdirSync, mkdtemp, readdirSync, readFile, remove, rename, renameSync, rm, rmdirSync, rmSync, writeFile, writeFileSync } from 'fs-extra'
 
 const latexLog = log.scope('latex')
 const SOURCE_EXTENSIONS = new Set([

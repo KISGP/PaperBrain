@@ -2,12 +2,11 @@
  * @description 链接热点域：注释解析（错峰 220ms）、300ms 去抖 hover 气泡、引用位图、几何命中与热点翻转。
  */
 
-import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
-import type { LinkInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
-import type { LinkBubble } from '@renderer/lib/pageGeometry'
-import type { MouseEvent as ReactMouseEvent } from 'react'
+import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { type LinkInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { logger } from '@renderer/lib/logger'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type LinkBubble } from '@renderer/lib/pageGeometry'
+import { type MouseEvent as ReactMouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 type PageLink = LinkInfo & { citationNum?: string }
 

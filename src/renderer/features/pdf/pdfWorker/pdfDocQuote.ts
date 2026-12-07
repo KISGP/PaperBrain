@@ -3,12 +3,11 @@
  * 拼接与规范化规则必须与全文注入侧（features/agent/pdfText.ts）一致，quote 才能与定位基准同源。
  */
 
-import type { FindMatch } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
-import type { TextItemLike } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
-import type { AnnotationSegment } from '@shared/types'
 import { splitSentences } from '@renderer/features/pdf/lib/pdfSentenceSplit'
 import { alignKeywordSpan, findOccurrences, isDehyphenJoin, separatorBetween } from '@renderer/features/pdf/pdfWorker/pdfAnchorMatch'
-import { docRef, getPage } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
+import { type FindMatch } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
+import { docRef, getPage, type TextItemLike } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
+import { type AnnotationSegment } from '@shared/types'
 import * as pdfjsLib from 'pdfjs-dist'
 
 /**

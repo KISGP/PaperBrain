@@ -2,9 +2,9 @@
  * @description 删除论文编排：阅读标签关闭确认 → 在途任务取消 → 条目删除 → 本机数据与聊天清理 → 字典事件。
  */
 
-import type { Core, Emitter } from '@main/infra/core'
 import { attachmentsOf } from '@main/domains/attachments'
 import { deletePaper as papersDeletePaper } from '@main/domains/papers'
+import { type Core, type Emitter } from '@main/infra/core'
 import { closeTabsForPaper } from '@main/tabs'
 import log from 'electron-log/main'
 

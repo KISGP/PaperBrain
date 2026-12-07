@@ -1,5 +1,5 @@
-import type { ExternalTabIcon } from '@shared/readerTabs'
-import type { WebContents, WebContentsView } from 'electron'
+import { type ExternalTabIcon } from '@shared/readerTabs'
+import { type WebContents, type WebContentsView } from 'electron'
 
 /**
  * @description 外部编辑器标签的标识、展示信息与视图生命周期回调。

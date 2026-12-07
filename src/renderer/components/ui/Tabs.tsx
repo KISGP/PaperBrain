@@ -2,10 +2,9 @@
  * @description 页签：胶囊轨道 + 滑动指示条，内置 roving tabindex 方向键导航；面板由消费方自渲染。
  */
 
-import type { KeyboardEvent, ReactNode } from 'react'
 import { cn } from '@renderer/lib/cn'
 import { useTabIndicator } from '@renderer/lib/useTabIndicator'
-import { useRef } from 'react'
+import { type KeyboardEvent, type ReactNode, useRef } from 'react'
 
 interface TabsItem<T extends string> {
   // 选项标识

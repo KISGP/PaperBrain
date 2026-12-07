@@ -4,10 +4,9 @@
  * 剔除 scroll-fade/scrollbar-* 自定义滚动工具类；图标经 lucide 直引。
  */
 
-import type { VariantProps } from 'class-variance-authority'
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
-import { cva } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 import { Check, Copy } from 'lucide-react'
 import * as React from 'react'
 

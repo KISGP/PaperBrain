@@ -3,14 +3,14 @@
  * search_papers 工具消息经 renderToolBody 渲染为题录卡片（含卡片的过程块以 keepOpen 锁定展开）。
  */
 
-import type { AgentMsg } from '@renderer/features/agent/store'
-import type { ChatCardItem, ChatCardState } from '@renderer/features/agent/store/chat'
 import { Bubble, BubbleContent } from '@renderer/features/agent/components/ai/bubble'
 import { ChainOfThought, GeneratingLine, toolInfo } from '@renderer/features/agent/components/ai/chain-of-thought'
 import { CopyReplyButton } from '@renderer/features/agent/components/ai/copy-reply-button'
 import { Message, MessageContent } from '@renderer/features/agent/components/ai/message'
 import { Response } from '@renderer/features/agent/components/ai/response'
 import { parseSearchCards, SearchCards } from '@renderer/features/agent/components/SearchCards'
+import { type AgentMsg } from '@renderer/features/agent/store'
+import { type ChatCardItem, type ChatCardState } from '@renderer/features/agent/store/chat'
 import { memo } from 'react'
 
 const PROSE_CLS

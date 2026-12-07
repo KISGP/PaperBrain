@@ -2,13 +2,13 @@
  * @description rss 域命令：订阅源管理、拉取刷新、条目状态与入库。
  */
 
-import type { Cmd } from '@main/app/backend'
-import type { Json } from '@main/infra/db/client'
+import { type Cmd } from '@main/app/backend'
 import { resolveRssFilter } from '@main/domains/rss/filter'
 import { deleteFeed, getItem, listFeeds, listItems, markAllRead, markRead } from '@main/domains/rss/repos'
 import { addFeed, importItem, refreshAll, refreshFeed, updateFeed } from '@main/domains/rss/service'
 import { getSettings } from '@main/domains/settings'
 import { translate } from '@main/domains/translate'
+import { type Json } from '@main/infra/db/client'
 import log from 'electron-log/main'
 
 const rssLog = log.scope('rss')

@@ -3,13 +3,12 @@
  * 域知识（ID 规范/URL/语义表/查询契约类型）在 src/shared/arxiv/。
  */
 
-import type { SearchItem, SearchPage, SearchSource } from '@main/domains/search/net/types'
-import type { SearchField, SearchFilters } from '@shared/search/filters'
-import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
 import { getText } from '@main/domains/search/net/http'
 import { buildConditionQuery, padDateParts } from '@main/domains/search/net/queryTerms'
+import { type SearchItem, type SearchPage, type SearchSource } from '@main/domains/search/net/types'
 import { absUrl, idFromAtomUri, SORT_API_MAP } from '@shared/arxiv/domain'
-import { SEARCH_CAPABILITIES } from '@shared/search/net/capabilities'
+import { type SearchField, type SearchFilters } from '@shared/search/filters'
+import { SEARCH_CAPABILITIES, type SearchSourceCapabilities } from '@shared/search/net/capabilities'
 
 // arXiv 行间连接词即契约原词（AND / OR / ANDNOT）
 const ARXIV_OP: Record<string, string> = { AND: 'AND', OR: 'OR', ANDNOT: 'ANDNOT' }

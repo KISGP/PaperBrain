@@ -5,11 +5,9 @@
  * （选区同源几何）生成 quads——首尾行可停半行，跨栏自动分段。
  */
 
-import type { Rect } from '@renderer/lib/pageGeometry'
-import type { Annotation, AnnotationSegment } from '@shared/types'
-import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
-import { buildSelectionQuads, charPosNear, segmentsOf } from '@renderer/lib/pageGeometry'
-import { useState } from 'react'
+import { buildSelectionQuads, charPosNear, type Rect, segmentsOf } from '@renderer/lib/pageGeometry'
+import { type Annotation, type AnnotationSegment } from '@shared/types'
+import { type PointerEvent as ReactPointerEvent, type RefObject, useState } from 'react'
 
 export default function useEdgeDrag(opts: {
   wrapRef: RefObject<HTMLDivElement | null>

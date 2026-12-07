@@ -1,11 +1,11 @@
-import type { RemoteFileRef, RemoteManifest, RemoteManifestPointer, RemoteRecordRef, SyncBaseline, SyncProgressUpdate, SyncRecord, TableShape } from '@main/domains/sync/engine/types'
-import type { SyncFileBackend } from '@main/domains/sync/types'
-import type { SyncMode } from '@shared/sync'
 import { errorMessage, hashBytes, hashText, stableStringify } from '@main/domains/sync/engine/codec'
 import { MANIFEST_HEAD_KEY, MANIFEST_PAGE_BYTES, MANIFEST_PREFIX, MANIFEST_VERSION } from '@main/domains/sync/engine/constants'
 import { isRemoteFileReference } from '@main/domains/sync/engine/files'
 import { recordId, remoteRecordHash, validateRow } from '@main/domains/sync/engine/records'
+import { type RemoteFileRef, type RemoteManifest, type RemoteManifestPointer, type RemoteRecordRef, type SyncBaseline, type SyncProgressUpdate, type SyncRecord, type TableShape } from '@main/domains/sync/engine/types'
+import { type SyncFileBackend } from '@main/domains/sync/types'
 import { isRecord } from '@main/infra/records'
+import { type SyncMode } from '@shared/sync'
 import log from 'electron-log/main'
 
 const syncLog = log.scope('sync')

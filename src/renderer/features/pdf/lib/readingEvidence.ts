@@ -4,9 +4,8 @@
  * 文本量（每页字符数）在文档就绪后经 worker 取一次，随首次上报带给主进程。
  */
 
-import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
-import type { MutableRefObject } from 'react'
-import { useEffect, useRef } from 'react'
+import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { type MutableRefObject, useEffect, useRef } from 'react'
 
 const TICK_MS = 1000
 /**

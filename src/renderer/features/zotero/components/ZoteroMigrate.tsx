@@ -3,7 +3,6 @@
  * 右侧常驻卡片承载选中文献的重复处理方式与字段取舍、附件选择、已选统计与唯一导入入口。
  */
 
-import type { ReactNode } from 'react'
 import { Button } from '@renderer/components/ui/Button'
 import Checkbox from '@renderer/components/ui/Checkbox'
 import FileIcon from '@renderer/components/ui/FileIcon'
@@ -25,7 +24,7 @@ import {
   RefreshCw,
   RotateCcw,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 type ZoteroScan = Awaited<ReturnType<typeof window.api.zoteroScan>>

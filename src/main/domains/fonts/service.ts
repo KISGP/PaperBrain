@@ -3,11 +3,10 @@
  * family 真名解析用 fontkit（name 表 familyName，zh 语义近似 ttf-parser 的 zh-CN 优先）。
  */
 
-import type { Core } from '@main/infra/core'
-import type { Json } from '@main/infra/db/client'
 import { join } from 'node:path'
 import { getSettings, saveSettings } from '@main/domains/settings'
-import { isUnsafePathPart } from '@main/infra/core'
+import { type Core, isUnsafePathPart } from '@main/infra/core'
+import { type Json } from '@main/infra/db/client'
 import log from 'electron-log/main'
 import fontkit from 'fontkit'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync } from 'fs-extra'

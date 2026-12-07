@@ -5,10 +5,9 @@
  * underline 选择器与名称输入的下划线形态（仅一条下框线，无图标）。
  */
 
-import type { VariantProps } from 'class-variance-authority'
 import type * as React from 'react'
 import { cn } from '@renderer/lib/cn'
-import { cva } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 
 const inputVariants = cva(
   'w-full min-w-0 rounded-md text-base text-text transition-colors outline-none placeholder:text-faint disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',

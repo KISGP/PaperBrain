@@ -1,11 +1,11 @@
-import type { ConflictFileChange, ConflictResolutionPlan, TableShape } from '@main/domains/sync/engine/types'
-import type { Core } from '@main/infra/core'
 import { createHash } from 'node:crypto'
 import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, renameSync, rmSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { errorMessage } from '@main/domains/sync/engine/codec'
 import { getTableShapes } from '@main/domains/sync/engine/records'
 import { clearConflictResolutionPlan, hasConflictResolutionPlan, readConflictResolutionPlan, readIntentionallyMissingAttachments, writeBaseline, writeConflictResolutionPlan, writeConflicts, writeDurableConflictState, writeIntentionallyMissingAttachments } from '@main/domains/sync/engine/state'
+import { type ConflictFileChange, type ConflictResolutionPlan, type TableShape } from '@main/domains/sync/engine/types'
+import { type Core } from '@main/infra/core'
 import { attachmentPath, attachmentsRoot } from '@main/infra/paths'
 import log from 'electron-log/main'
 

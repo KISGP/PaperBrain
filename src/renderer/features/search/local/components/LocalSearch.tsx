@@ -1,4 +1,3 @@
-import type { FormEvent, ReactNode } from 'react'
 import { Button } from '@renderer/components/ui/Button'
 import { SearchField } from '@renderer/components/ui/SearchField'
 import LocalSearchResults from '@renderer/features/search/local/components/LocalSearchResults'
@@ -7,7 +6,7 @@ import { openMatch, openPaper } from '@renderer/features/search/local/lib/openTa
 import { useLocalSearchStore } from '@renderer/features/search/local/store'
 import { cn } from '@renderer/lib/cn'
 import { Search as SearchIcon } from 'lucide-react'
-import { useEffect } from 'react'
+import { type FormEvent, type ReactNode, useEffect } from 'react'
 
 export default function LocalSearch({ tabs }: { tabs: ReactNode }) {
   const { input, query, items, loading, error, cursor, progress, setInput, refreshIndex, search } = useLocalSearchStore()

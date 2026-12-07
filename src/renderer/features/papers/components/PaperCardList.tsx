@@ -4,9 +4,6 @@
  * 行按需挂载（react-window 动态行高 + 覆盖式滚动容器），长列表不再为每篇论文常驻卡片与菜单根。
  */
 
-import type { DownloadTask } from '@renderer/store/downloads'
-import type { Paper } from '@shared/types'
-import type { ComponentType, CSSProperties } from 'react'
 import type React from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
@@ -17,15 +14,12 @@ import { PaperMenuItems } from '@renderer/features/papers/components/PaperListRo
 import { cn } from '@renderer/lib/cn'
 import { dateTextOf } from '@renderer/lib/paper'
 import { usedRootFontSize } from '@renderer/lib/rootFontSize'
-import {
-  DOWNLOAD_KIND_NOUNS,
-  tasksByPaper,
-  useDownloads,
-} from '@renderer/store/downloads'
+import { DOWNLOAD_KIND_NOUNS, type DownloadTask, tasksByPaper, useDownloads } from '@renderer/store/downloads'
 import { MENU_PANEL_CLS } from '@renderer/styles/menu'
 import { authorsSummary, normalizeAuthors } from '@shared/lib/paperOrder'
+import { type Paper } from '@shared/types'
 import { Pin, X } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { type ComponentType, type CSSProperties, useCallback, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { List, useDynamicRowHeight } from 'react-window'
 

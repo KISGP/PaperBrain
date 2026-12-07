@@ -1,7 +1,7 @@
-import type { VariantProps } from 'class-variance-authority'
 import type * as React from 'react'
 import { inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
+import { type VariantProps } from 'class-variance-authority'
 
 function Textarea({
   className,

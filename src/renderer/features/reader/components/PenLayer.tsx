@@ -7,11 +7,9 @@
  * 提交后笔迹留在实时层，待批注落库渲染（HighlightLayer）后移除，避免闪烁。
  */
 
-import type { PenSettings } from '@renderer/lib/penStroke'
-import type { Annotation, AnnotationSegment, PenStrokeOptions } from '@shared/types'
-import type { RefObject } from 'react'
-import { penOptionsOf, strokeD } from '@renderer/lib/penStroke'
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { penOptionsOf, type PenSettings, strokeD } from '@renderer/lib/penStroke'
+import { type Annotation, type AnnotationSegment, type PenStrokeOptions } from '@shared/types'
+import { type RefObject, useCallback, useEffect, useReducer, useRef } from 'react'
 
 /**
  * @description 聚合断开阈值：落笔间隔超过该毫秒数即提交当前组、下次落笔开新组。

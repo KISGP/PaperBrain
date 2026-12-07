@@ -3,14 +3,12 @@
  * IPC 命令（commands.ts）与 MCP 全局搜索工具共用此路径。
  */
 
-import type { SearchCacheKey } from '@main/domains/search/net/repos'
-import type { SearchPage } from '@main/domains/search/net/types'
-import type { Core } from '@main/infra/core'
-import type { SearchFilters } from '@shared/search/filters'
 import { findSource } from '@main/domains/search/net/registry'
-import { cacheGet, cachePurgeExpired, cacheSet } from '@main/domains/search/net/repos'
+import { cacheGet, cachePurgeExpired, cacheSet, type SearchCacheKey } from '@main/domains/search/net/repos'
+import { type SearchPage } from '@main/domains/search/net/types'
 import { getSettings } from '@main/domains/settings'
-import { filtersKey, hasActiveFilters } from '@shared/search/filters'
+import { type Core } from '@main/infra/core'
+import { filtersKey, hasActiveFilters, type SearchFilters } from '@shared/search/filters'
 import { sourceConsumesFilters } from '@shared/search/net/capabilities'
 import { SEARCH_API_KEY_SETTINGS } from '@shared/search/net/keys'
 

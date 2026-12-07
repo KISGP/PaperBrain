@@ -4,15 +4,14 @@
  * patch 全量提交 tagIds（服务端按 id 数组整体替换）；字典刷新统一走 server-changed 事件。
  */
 
-import type { TagRow } from '@renderer/features/papers/lib/tagPicker'
-import type { Paper, PaperPatch, Tag } from '@shared/types'
 import { Button } from '@renderer/components/ui/Button'
 import { Chip } from '@renderer/components/ui/Chip'
 import { Input } from '@renderer/components/ui/Input'
-import { buildTagRows, ensureTagChain, resolveTagPath } from '@renderer/features/papers/lib/tagPicker'
+import { buildTagRows, ensureTagChain, resolveTagPath, type TagRow } from '@renderer/features/papers/lib/tagPicker'
 import { cn } from '@renderer/lib/cn'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
+import { type Paper, type PaperPatch, type Tag } from '@shared/types'
 import { Plus, X } from 'lucide-react'
 import React, { useRef, useState } from 'react'
 import toast from 'react-hot-toast'

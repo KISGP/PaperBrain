@@ -3,8 +3,8 @@
  * 键按 ACCOUNT_SETTING_KEYS 归属：账号偏好随 server.sqlite 同步，设备偏好（API Key/代理/引擎路径/并发等）永不离开本机。
  */
 
-import type { Core } from '@main/infra/core'
-import type { DbHandle, Json } from '@main/infra/db/client'
+import { type Core } from '@main/infra/core'
+import { type DbHandle, type Json } from '@main/infra/db/client'
 import { settings } from '@main/infra/db/drizzle'
 import {
   normalizeOnnxGpuDeviceId,

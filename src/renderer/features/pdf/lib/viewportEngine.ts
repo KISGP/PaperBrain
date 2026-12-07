@@ -4,8 +4,8 @@
  * （gsap overwrite 终止补间时 onComplete 不触发，静默判定天然覆盖该边界）。位图与 scale 解耦（transform-first）：显示唯一化为 k 桥接，重栅格只剩新页首渲染与空闲对齐两类时机，interactive 期栅格只入暂存、settle 批量提交。
  */
 
-import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
-import type { PdfRenderResult } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { type PdfRenderResult } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { createStore } from 'zustand/vanilla'
 
 /**

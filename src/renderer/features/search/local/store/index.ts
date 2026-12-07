@@ -1,4 +1,4 @@
-import type { LibrarySearchItem, LibrarySearchProgress } from '@shared/search/local/types'
+import { type LibrarySearchItem, type LibrarySearchProgress } from '@shared/search/local/types'
 import { create } from 'zustand'
 
 /**

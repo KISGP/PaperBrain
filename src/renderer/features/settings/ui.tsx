@@ -2,10 +2,10 @@
  * @description 设置页排版原语：设置行、分节标题与详情字段行；通用原语（开关/分段/图标钮/分组容器/说明气泡/输入外观）在 components/ui。
  */
 
-import type { ReactNode } from 'react'
 import InfoTip from '@renderer/components/ui/InfoTip'
 import { Input } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
+import { type ReactNode } from 'react'
 
 /**
  * @description 详情字段行：左标签右输入，标签宽固定跨行对齐（展开详情编辑区用）。

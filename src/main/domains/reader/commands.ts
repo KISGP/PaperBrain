@@ -2,9 +2,9 @@
  * @description reader 域命令：阅读进度（证据合并 + 自动估算；门控在主进程）。
  */
 
-import type { Cmd } from '@main/app/backend'
-import type { Json } from '@main/infra/db/client'
+import { type Cmd } from '@main/app/backend'
 import { reportReading, resetReadingProgress } from '@main/domains/reader/service'
+import { type Json } from '@main/infra/db/client'
 
 export const commands: Record<string, Cmd> = {
   report_reading: (d, a) =>

@@ -2,7 +2,6 @@
  * @description 词句收藏页：个人收藏的单词/短语（原文 + 释义），支持搜索、编辑释义、删除、手动新建。
  */
 
-import type { WordbookEntry } from '@shared/types'
 import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
@@ -11,6 +10,7 @@ import { addWordbookEntry } from '@renderer/features/wordbook/lib/addEntry'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { cn } from '@renderer/lib/cn'
 import { useDismiss } from '@renderer/lib/useDismiss'
+import { type WordbookEntry } from '@shared/types'
 import { Plus, Trash2 } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'

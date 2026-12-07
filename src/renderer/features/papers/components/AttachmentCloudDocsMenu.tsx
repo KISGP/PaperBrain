@@ -1,14 +1,13 @@
-import type { CloudDocsProvider, CloudDocsUploadResult } from '@shared/cloudDocs/provider'
-import type { ReactNode } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { uploadedDocumentQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { useCloudDocsConnections } from '@renderer/features/cloud-docs/useCloudDocsConnections'
 import { CLOUD_DOCS_UPLOAD_TOAST_CLS } from '@renderer/styles/cloudDocs'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
-import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs/provider'
+import { CLOUD_DOCS_PROVIDER, type CloudDocsProvider, type CloudDocsUploadResult } from '@shared/cloudDocs/provider'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CloudUpload } from 'lucide-react'
+import { type ReactNode } from 'react'
 import toast from 'react-hot-toast'
 
 const activeUploads = new Set<string>()

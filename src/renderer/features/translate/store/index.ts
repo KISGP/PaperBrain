@@ -1,5 +1,5 @@
-import type { TranslateProgress, TranslateRun, TranslateStage } from '@shared/types'
 import { logger } from '@renderer/lib/logger'
+import { type TranslateProgress, type TranslateRun, type TranslateStage } from '@shared/types'
 import toast from 'react-hot-toast'
 import { create } from 'zustand'
 

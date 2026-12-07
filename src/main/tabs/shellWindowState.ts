@@ -1,6 +1,5 @@
-import type { BrowserWindow } from 'electron'
 import { join } from 'node:path'
-import { app } from 'electron'
+import { app, type BrowserWindow } from 'electron'
 import log from 'electron-log/main'
 import { readFileSync, renameSync, writeFileSync } from 'fs-extra'
 

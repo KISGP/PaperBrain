@@ -1,6 +1,6 @@
-import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist/types/src/display/api'
 import { logger } from '@renderer/lib/logger'
 import { TextLayer } from 'pdfjs-dist'
+import { type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist/types/src/display/api'
 import { useEffect, useRef, useState } from 'react'
 
 /**

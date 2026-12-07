@@ -1,8 +1,7 @@
-import type { EditorTabs } from '@main/infra/editorTabs'
-import type { Session, WebContents, WebPreferences } from 'electron'
+import { type EditorTabs } from '@main/infra/editorTabs'
 import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs/provider'
 import { EXTERNAL_TAB_ICON } from '@shared/readerTabs'
-import { session, WebContentsView } from 'electron'
+import { type Session, session, type WebContents, WebContentsView, type WebPreferences } from 'electron'
 
 const PAGE_ORIGIN = 'https://docs.qq.com'
 const PARTITION = 'persist:tencent-docs-editor'

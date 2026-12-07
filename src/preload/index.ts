@@ -4,32 +4,31 @@
  * 类型契约见 src/shared/api.d.ts ——四处新增/改名须同步。
  */
 
-import type { Api } from '@shared/api.d'
-import type { AuthorizationReply } from '@shared/cancelledError'
-import type { FeishuFileAction } from '@shared/cloudDocs/feishu'
-import type { CloudDocsProvider } from '@shared/cloudDocs/provider'
-import type { ExtractModelId } from '@shared/extractModels'
-import type {
-  R2ConnectionInput,
-  R2TargetSummary,
-  S3ConnectionInput,
-  S3TargetSummary,
-  SyncConfiguration,
-  SyncConflictResolution,
-  SyncHistoryEntry,
-  SyncMode,
-  SyncRunResult,
-  WebDavConnectionInput,
-} from '@shared/sync'
-import type { AnnotationCardOrder, AttachmentRevealTarget, AttachmentSource } from '@shared/types'
-import type { UpdaterSnapshot } from '@shared/updater'
-import type { ZoteroSelection } from '@shared/zotero'
-import { CANCELLED_ERROR_CODE, CancelledError, isCancelledError } from '@shared/cancelledError'
+import { type Api } from '@shared/api.d'
+import { type AuthorizationReply, CANCELLED_ERROR_CODE, CancelledError, isCancelledError } from '@shared/cancelledError'
+import { type FeishuFileAction } from '@shared/cloudDocs/feishu'
+import { type CloudDocsProvider } from '@shared/cloudDocs/provider'
+import { type ExtractModelId } from '@shared/extractModels'
 import {
   normalizeSchemePair,
   normalizeThemeSchemeRef,
   schemeCssVars,
 } from '@shared/lib/themeSchemes'
+import {
+  type R2ConnectionInput,
+  type R2TargetSummary,
+  type S3ConnectionInput,
+  type S3TargetSummary,
+  type SyncConfiguration,
+  type SyncConflictResolution,
+  type SyncHistoryEntry,
+  type SyncMode,
+  type SyncRunResult,
+  type WebDavConnectionInput,
+} from '@shared/sync'
+import { type AnnotationCardOrder, type AttachmentRevealTarget, type AttachmentSource } from '@shared/types'
+import { type UpdaterSnapshot } from '@shared/updater'
+import { type ZoteroSelection } from '@shared/zotero'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 // 主题与配色方案开机同步：渲染层脚本执行前写入 html data-theme 与方案 CSS 变量，首帧即目标配色

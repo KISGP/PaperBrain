@@ -2,8 +2,7 @@
  * @description 分组域：名义集合字典 + item_groups 成员联结（模式与标签字典同构）。
  */
 
-import type { DbHandle, Json } from '@main/infra/db/client'
-import { newId, nowTs } from '@main/infra/db/client'
+import { type DbHandle, type Json, newId, nowTs } from '@main/infra/db/client'
 import { groups, itemGroups } from '@main/infra/db/drizzle'
 import { bumpPapersVersion } from '@main/infra/papersVersion'
 import { and, eq, sql } from 'drizzle-orm'

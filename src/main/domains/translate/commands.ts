@@ -2,11 +2,10 @@
  * @description translate 域命令：触发/取消翻译、连接测试（LLM 档案 + 商业引擎凭证）、划词翻译、缓存与术语表统计清理。
  */
 
-import type { Cmd } from '@main/app/backend'
-import type { TranslateLlmConfig } from '@main/domains/translate/pipeline/llm'
+import { type Cmd } from '@main/app/backend'
 import { getSettings } from '@main/domains/settings'
 import { commercialEngineTest } from '@main/domains/translate/pipeline/engines'
-import { llmCall } from '@main/domains/translate/pipeline/llm'
+import { llmCall, type TranslateLlmConfig } from '@main/domains/translate/pipeline/llm'
 import { cacheClear, cacheCount, glossaryClear, glossaryPaperCount } from '@main/domains/translate/repos'
 import { translate } from '@main/domains/translate/service'
 import {

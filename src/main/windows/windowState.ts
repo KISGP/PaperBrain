@@ -2,7 +2,7 @@
  * @description 窗口状态转播：frameless 自绘窗控的最大化/还原图标状态单点接线。
  */
 
-import type { BrowserWindow } from 'electron'
+import { type BrowserWindow } from 'electron'
 
 /**
  * @description 事件广播端口：由装配层注入 broadcast 实现，windows 层不反向依赖 app 装配层。

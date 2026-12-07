@@ -1,7 +1,6 @@
-import type { ToasterProps } from 'react-hot-toast'
 import { Button } from '@renderer/components/ui/Button'
 import { X } from 'lucide-react'
-import toast, { ToastBar, Toaster } from 'react-hot-toast'
+import toast, { ToastBar, Toaster, type ToasterProps } from 'react-hot-toast'
 
 export default function AppToaster(props: Omit<ToasterProps, 'children'>) {
   return (

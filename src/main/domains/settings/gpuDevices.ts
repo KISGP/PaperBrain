@@ -1,4 +1,4 @@
-import type { OnnxGpuDevice } from '@shared/lib/inferenceDevice'
+import { type OnnxGpuDevice } from '@shared/lib/inferenceDevice'
 import { app } from 'electron'
 import log from 'electron-log/main'
 

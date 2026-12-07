@@ -4,11 +4,9 @@
  * 保证（引擎是唯一写者），无需数据库唯一约束。
  */
 
-import type { DbHandle } from '@main/infra/db/client'
-import type { ExtractTaskRow } from '@main/infra/db/drizzle'
-import type { TranslatePageRange } from '@shared/types'
-import { newId, nowTs } from '@main/infra/db/client'
-import { attachments, extractTasks, papers } from '@main/infra/db/drizzle'
+import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
+import { attachments, type ExtractTaskRow, extractTasks, papers } from '@main/infra/db/drizzle'
+import { type TranslatePageRange } from '@shared/types'
 import { and, asc, count, desc, eq, inArray, or, sql } from 'drizzle-orm'
 
 // 活跃态集合（pending/running）

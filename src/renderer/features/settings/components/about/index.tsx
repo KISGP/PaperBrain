@@ -3,18 +3,19 @@
  * 状态以 updater-state 事件推送为准（主进程状态机），快照查询仅做挂载初值。
  */
 
-import type { UpdaterSnapshot } from '@shared/updater'
-import type { ReactNode } from 'react'
 import { Button } from '@renderer/components/ui/Button'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { fmtBytes } from '@renderer/lib/format'
 import { listen } from '@renderer/lib/ipc'
+import { type UpdaterSnapshot } from '@shared/updater'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Power, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import toast from 'react-hot-toast'
 
 const queryKey = ['updater-status']
+const updateToastId = 'settings-updater'
 
 export default function AboutCard() {
   const qc = useQueryClient()
@@ -22,36 +23,44 @@ export default function AboutCard() {
     queryKey,
     queryFn: () => window.api.updaterStatus(),
   })
-  const [justChecked, setJustChecked] = useState(false)
-  const [actionError, setActionError] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
   const [installing, setInstalling] = useState(false)
   const snapshot = statusQuery.data
+  const previousPhaseRef = useRef<UpdaterSnapshot['phase'] | undefined>(undefined)
 
   useEffect(
     () =>
       listen('updater-state', ({ payload }) => {
         qc.setQueryData(queryKey, payload)
-        if (payload.phase !== 'idle')
-          setJustChecked(false)
       }),
     [qc],
   )
 
+  useEffect(() => {
+    if (!snapshot)
+      return
+    if (previousPhaseRef.current === 'checking' && snapshot.phase === 'idle' && !snapshot.error)
+      toast.success('已是最新版本', { id: updateToastId })
+    else
+      showUpdateToast(snapshot)
+    previousPhaseRef.current = snapshot.phase
+  }, [snapshot])
+
+  useEffect(() => () => toast.dismiss(updateToastId), [])
+
   const check = async () => {
     setChecking(true)
-    setJustChecked(false)
-    setActionError(null)
+    toast.loading('正在检查更新…', { id: updateToastId })
     try {
       const s = await window.api.updaterCheck()
       qc.setQueryData(queryKey, s)
       if (s.phase === 'idle' && !s.error)
-        setJustChecked(true)
+        toast.success('已是最新版本', { id: updateToastId })
     }
     catch (error) {
-      setActionError(error instanceof Error
+      toast.error(error instanceof Error
         ? error.message
-        : String(error))
+        : String(error), { id: updateToastId })
     }
     finally {
       setChecking(false)
@@ -60,21 +69,19 @@ export default function AboutCard() {
 
   const install = async () => {
     setInstalling(true)
-    setActionError(null)
     try {
       await window.api.updaterInstall()
     }
     catch (error) {
       setInstalling(false)
-      setActionError(error instanceof Error
+      toast.error(error instanceof Error
         ? error.message
-        : String(error))
+        : String(error), { id: updateToastId })
     }
   }
 
   const phase = snapshot?.phase ?? 'idle'
   const busy = checking || phase === 'checking' || phase === 'downloading'
-  const note = buildNote(snapshot, justChecked, actionError)
 
   return (
     <>
@@ -92,8 +99,6 @@ export default function AboutCard() {
         />
         <SettingRow
           label="检查更新"
-          description="每次启动约 30 秒后自动检查一次；发现新版本自动在后台下载，可随时手动检查。"
-          note={note}
           control={phase === 'downloaded'
             ? (
                 <Button
@@ -122,30 +127,22 @@ export default function AboutCard() {
   )
 }
 
-/**
- * @description 检查更新行的即时反馈文案：动作错误 → 流程状态 → 上次检查结论 → 默认说明。
- */
-function buildNote(
-  snapshot: UpdaterSnapshot | undefined,
-  justChecked: boolean,
-  actionError: string | null,
-): ReactNode {
-  if (actionError)
-    return <span className="text-danger-text">{actionError}</span>
-  if (!snapshot)
-    return null
-  if (snapshot.phase === 'checking')
-    return '正在检查更新…'
+function showUpdateToast(snapshot: UpdaterSnapshot): void {
+  if (snapshot.phase === 'checking') {
+    toast.loading('正在检查更新…', { id: updateToastId })
+    return
+  }
   if (snapshot.phase === 'downloading') {
-    return snapshot.total > 0
+    const message = snapshot.total > 0
       ? `正在下载 v${snapshot.version}：${fmtBytes(snapshot.received)} / ${fmtBytes(snapshot.total)}`
       : `正在下载 v${snapshot.version}…`
+    toast.loading(message, { id: updateToastId })
+    return
   }
-  if (snapshot.phase === 'downloaded')
-    return `v${snapshot.version} 已就绪，安装将退出应用并在完成后自动重启。`
+  if (snapshot.phase === 'downloaded') {
+    toast.success(`v${snapshot.version} 已就绪，安装将退出应用并在完成后自动重启。`, { id: updateToastId })
+    return
+  }
   if (snapshot.error)
-    return <span className="text-danger-text">{snapshot.error}</span>
-  if (justChecked)
-    return '已是最新版本'
-  return null
+    toast.error(snapshot.error, { id: updateToastId })
 }

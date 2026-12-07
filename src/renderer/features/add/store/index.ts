@@ -4,16 +4,9 @@
  * 纯内存态：重启即清，不落盘（PDF File 引用本质无法跨重启）；入库成功后由组件调 reset 清空连续录入。
  */
 
-import type { FormState } from '@renderer/features/add/lib/form'
-import type { CaptureAttachment } from '@shared/types'
-import {
-  EMPTY_FORM,
-
-  mergeEmpty,
-  patchFromMeta,
-  patchFromPdfMeta,
-} from '@renderer/features/add/lib/form'
+import { EMPTY_FORM, type FormState, mergeEmpty, patchFromMeta, patchFromPdfMeta } from '@renderer/features/add/lib/form'
 import { extractPdfMeta } from '@renderer/features/add/lib/pdfMeta'
+import { type CaptureAttachment } from '@shared/types'
 import toast from 'react-hot-toast'
 import { create } from 'zustand'
 

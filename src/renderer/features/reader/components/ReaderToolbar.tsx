@@ -2,24 +2,16 @@
  * @description 阅读窗工具栏：侧栏开关 / 翻页 / 缩放 / 批注 / PDF 页面主题等阅读工具。
  */
 
-import type { PenSettings } from '@renderer/lib/penStroke'
-import type { AnnColor } from '@shared/lib/annColors'
-import type { AnnotationKind } from '@shared/types'
 import type React from 'react'
 import { Button, buttonVariants } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
 import { PDF_THEMES, setPdfTheme, usePdfTheme } from '@renderer/lib/pdfTheme'
-import {
-  PEN_REF_PAGE_WIDTH,
-  penOptionsOf,
-
-  penWidthFromSlider,
-  penWidthToSlider,
-  strokeD,
-} from '@renderer/lib/penStroke'
+import { PEN_REF_PAGE_WIDTH, penOptionsOf, type PenSettings, penWidthFromSlider, penWidthToSlider, strokeD } from '@renderer/lib/penStroke'
 import { MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
 import { EXTRACT_MODEL_LABELS } from '@shared/extractModels'
+import { type AnnColor } from '@shared/lib/annColors'
+import { type AnnotationKind } from '@shared/types'
 import {
   BookOpen,
   ChevronLeft,

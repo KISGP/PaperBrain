@@ -4,7 +4,7 @@
  * 渲染时按当前页面尺寸换算为像素。消费方 = HighlightLayer（落库渲染）、PenLayer（实时轨迹）、LaserPointer（轮廓序列化）。
  */
 
-import type { Annotation, PenStrokeOptions } from '@shared/types'
+import { type Annotation, type PenStrokeOptions } from '@shared/types'
 import { getStroke } from 'perfect-freehand'
 
 /**

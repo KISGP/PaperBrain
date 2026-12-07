@@ -3,11 +3,11 @@
  * → 活跃命中滚动定位；已渲染页用文本层 DOM 精确化命中框，占位页沿用 worker 近似框。
  */
 
-import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
-import type { FindMatch } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
-import type { Rect } from '@renderer/lib/pageGeometry'
 import { findQuadsInDom } from '@renderer/features/pdf/lib/pdfDomLocate'
+import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { type FindMatch } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
 import { logger } from '@renderer/lib/logger'
+import { type Rect } from '@renderer/lib/pageGeometry'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 /** 输入防抖：停顿后才发起/重置搜索 */

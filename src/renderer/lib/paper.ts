@@ -2,8 +2,8 @@
  * @description 论文展示工具：列表行投影、作者短名、链接、日期文本与默认附件判定（排序取值在 @shared/lib/paperOrder）。
  */
 
-import type { AttachmentMeta, Paper, PaperDetail } from '@shared/types'
 import { normalizeAuthors, parseTimestampMs } from '@shared/lib/paperOrder'
+import { type AttachmentMeta, type Paper, type PaperDetail } from '@shared/types'
 
 /**
  * @description 完整行（写命令返回，含摘要与附件）投影为列表行形态：剥掉两个重字段，

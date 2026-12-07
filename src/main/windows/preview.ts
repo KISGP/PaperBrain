@@ -1,7 +1,6 @@
-import type { BrowserWindow } from 'electron'
 import { attachPreviewContextMenu } from '@main/app/contextMenu'
 import { getMainWindow } from '@main/windows/mainWindow'
-import { app, shell, WebContentsView } from 'electron'
+import { app, type BrowserWindow, shell, WebContentsView } from 'electron'
 import log from 'electron-log/main'
 
 let previewView: WebContentsView | null = null

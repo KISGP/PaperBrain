@@ -4,14 +4,13 @@
  * 孤儿文件方向（文件多于行），残留由附件启动修复收敛；禁止产生「行在文件无」的死行。
  */
 
-import type { Core } from '@main/infra/core'
-import type { DbHandle, Json } from '@main/infra/db/client'
 import { defaultPdfAttachment, getAttachmentByItem } from '@main/domains/attachments'
 import { findDuplicate } from '@main/domains/papers/duplicate'
 import { autoProgressOf } from '@main/domains/papers/progress'
 import { listAnnotations } from '@main/domains/papers/repos/annotations'
 import { getPaper, getPaperBibtex, insertPaper, deletePaper as papersRepoDeletePaper, updatePaper as papersRepoUpdatePaper, setPaperBibtex } from '@main/domains/papers/repos/papers'
-import { newId } from '@main/infra/db/client'
+import { type Core } from '@main/infra/core'
+import { type DbHandle, type Json, newId } from '@main/infra/db/client'
 import { resolveFolder } from '@main/infra/paths'
 import { absUrl, arxivIdFromUrl, normalizeArxivId, normalizeDoi } from '@shared/arxiv/domain'
 import log from 'electron-log/main'

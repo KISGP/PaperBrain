@@ -4,15 +4,13 @@
  * 默认 agent = 第一个启用的（阅读窗批注面板按此消费）。
  */
 
-import type { AgentPreset } from '@renderer/features/agent/lib/presets'
-import type { ReactNode } from 'react'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import Switch from '@renderer/components/ui/Switch'
 import { Textarea } from '@renderer/components/ui/Textarea'
-import { presetsOf } from '@renderer/features/agent/lib/presets'
+import { type AgentPreset, presetsOf } from '@renderer/features/agent/lib/presets'
 import { GroupCaption } from '@renderer/features/settings/ui'
 import { agentIconOf } from '@renderer/lib/agentIcons'
 import { cn } from '@renderer/lib/cn'
@@ -30,7 +28,7 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 type SettingsRecord = Record<string, unknown>

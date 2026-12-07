@@ -2,11 +2,10 @@
  * @description LaTeX 工作区变更编排：工作区创建/复制/移动/导入后的附件清单刷新与提取任务补行。
  */
 
-import type { FigureDeps } from '@main/domains/extract'
-import type { Core, Emitter } from '@main/infra/core'
-import type { LatexImportEntry, LatexImportResolution, LatexImportResult } from '@shared/types'
-import { onAttachmentsChanged } from '@main/domains/extract'
+import { type FigureDeps, onAttachmentsChanged } from '@main/domains/extract'
 import { copyWorkspaceEntry, createProject, importWorkspaceEntries } from '@main/domains/latex'
+import { type Core, type Emitter } from '@main/infra/core'
+import { type LatexImportEntry, type LatexImportResolution, type LatexImportResult } from '@shared/types'
 
 /**
  * @description LaTeX 工作区变更编排依赖。

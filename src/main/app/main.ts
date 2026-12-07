@@ -2,18 +2,13 @@
  * @description PaperBrain Electron 主进程入口：日志 → 就绪 → 存储检查 →（就绪：后端+主界面；未就绪：主窗引导页）。
  */
 
-import type { Backend, Deps } from '@main/app/backend'
-import type { WelcomeStorage } from '@main/app/welcome'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
-import { initBackend } from '@main/app/backend'
+import { type Backend, type Deps, initBackend } from '@main/app/backend'
 import { broadcast, broadcastBackendEvent, installEventChannel } from '@main/app/events'
 import { invokeRoute } from '@main/app/ipc'
 import { installPbimgProtocol } from '@main/app/protocol'
-import {
-  cleanupPreviousDir,
-  inspectWelcomeStorage,
-} from '@main/app/welcome'
+import { cleanupPreviousDir, inspectWelcomeStorage, type WelcomeStorage } from '@main/app/welcome'
 import { stopAnnotatedPdfExports, stopModelDownloads } from '@main/domains/extract'
 import { cancelAllCompiles, cancelEngineInstall, cleanupEngineArtifacts, cleanupPreviews } from '@main/domains/latex'
 import { AttachmentWatcher } from '@main/domains/papers'

@@ -3,9 +3,9 @@
  * OffscreenCanvas 适配工厂与 getPage。
  */
 
-import type { TextContentLike } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
-import type { LinkInfo, OutlineNode, PageInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
-import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
+import { type TextContentLike } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
+import { type LinkInfo, type OutlineNode, type PageInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import { type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist'
 import * as pdfjsLib from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 

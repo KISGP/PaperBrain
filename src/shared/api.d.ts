@@ -4,75 +4,75 @@
  * 命令路由在 src/main/app/ipc.ts（handler 实现在各域 commands.ts）——四处新增/改名须同步。
  */
 
-import type { AuthorizationReply } from '@shared/cancelledError'
-import type { FeishuConnection, FeishuFile, FeishuFileAction, FeishuFileActionResult, FeishuFilePage, FeishuRegistrationStatus, FeishuSearchPage, FeishuWikiNodePage, FeishuWikiSpacePage } from '@shared/cloudDocs/feishu'
-import type { GoogleDocsConnection, GoogleDocsDisconnectResult, GoogleDocsFilePage, GoogleDocsStatus } from '@shared/cloudDocs/googleDocs'
-import type { TencentDocsEntry, TencentDocsPage, TencentDocsStatus } from '@shared/cloudDocs/tencentDocs'
-import type { ExtractModelId, ExtractModelsStatus } from '@shared/extractModels'
-import type { ReaderTabEventPayload } from '@shared/readerTabs'
-import type { SearchFilters } from '@shared/search/filters'
-import type {
-  LibrarySearchProgress,
-  LibrarySearchResult,
+import { type AuthorizationReply } from '@shared/cancelledError'
+import { type FeishuConnection, type FeishuFile, type FeishuFileAction, type FeishuFileActionResult, type FeishuFilePage, type FeishuRegistrationStatus, type FeishuSearchPage, type FeishuWikiNodePage, type FeishuWikiSpacePage } from '@shared/cloudDocs/feishu'
+import { type GoogleDocsConnection, type GoogleDocsDisconnectResult, type GoogleDocsFilePage, type GoogleDocsStatus } from '@shared/cloudDocs/googleDocs'
+import { type TencentDocsEntry, type TencentDocsPage, type TencentDocsStatus } from '@shared/cloudDocs/tencentDocs'
+import { type ExtractModelId, type ExtractModelsStatus } from '@shared/extractModels'
+import { type ReaderTabEventPayload } from '@shared/readerTabs'
+import { type SearchFilters } from '@shared/search/filters'
+import {
+  type LibrarySearchProgress,
+  type LibrarySearchResult,
 } from '@shared/search/local/types'
-import type { SearchResult } from '@shared/search/net/types'
-import type {
-  R2ConnectionInput,
-  R2TargetSummary,
-  S3ConnectionInput,
-  S3TargetSummary,
-  SyncConfiguration,
-  SyncConflictResolution,
-  SyncHistoryEntry,
-  SyncMode,
-  SyncRunResult,
-  WebDavConnectionInput,
-  WebDavTargetSummary,
+import { type SearchResult } from '@shared/search/net/types'
+import {
+  type R2ConnectionInput,
+  type R2TargetSummary,
+  type S3ConnectionInput,
+  type S3TargetSummary,
+  type SyncConfiguration,
+  type SyncConflictResolution,
+  type SyncHistoryEntry,
+  type SyncMode,
+  type SyncRunResult,
+  type WebDavConnectionInput,
+  type WebDavTargetSummary,
 } from '@shared/sync'
-import type {
-  AgentModeState,
-  AgentPermissionRequest,
-  Annotation,
-  AnnotationCardOrder,
-  AnnotationSegment,
-  AttachmentResult,
-  AttachmentRevealTarget,
-  AttachmentSource,
-  AttachRegion,
-  BulkPaperSpec,
-  ChatMessage,
-  ChatSession,
-  DictPayload,
-  Feed,
-  FeedItem,
-  FigureItem,
-  FontEntry,
-  FormulaItem,
-  GraphPayload,
-  Group,
-  LatexCompileResult,
-  LatexEngineStatus,
-  LatexImportEntry,
-  LatexImportResolution,
-  LatexImportResult,
-  LatexSynctexEditResult,
-  LatexWorkspaceEntry,
-  Paper,
-  PaperDetail,
-  PaperLocateQuery,
-  PaperPage,
-  PaperPatch,
-  PaperQuery,
-  PdfOutlineNode,
-  PromptPart,
-  Settings,
-  Tag,
-  WelcomeStatus,
-  WordbookEntry,
+import {
+  type AgentModeState,
+  type AgentPermissionRequest,
+  type Annotation,
+  type AnnotationCardOrder,
+  type AnnotationSegment,
+  type AttachmentResult,
+  type AttachmentRevealTarget,
+  type AttachmentSource,
+  type AttachRegion,
+  type BulkPaperSpec,
+  type ChatMessage,
+  type ChatSession,
+  type DictPayload,
+  type Feed,
+  type FeedItem,
+  type FigureItem,
+  type FontEntry,
+  type FormulaItem,
+  type GraphPayload,
+  type Group,
+  type LatexCompileResult,
+  type LatexEngineStatus,
+  type LatexImportEntry,
+  type LatexImportResolution,
+  type LatexImportResult,
+  type LatexSynctexEditResult,
+  type LatexWorkspaceEntry,
+  type Paper,
+  type PaperDetail,
+  type PaperLocateQuery,
+  type PaperPage,
+  type PaperPatch,
+  type PaperQuery,
+  type PdfOutlineNode,
+  type PromptPart,
+  type Settings,
+  type Tag,
+  type WelcomeStatus,
+  type WordbookEntry,
 } from '@shared/types'
-import type { UpdaterSnapshot } from '@shared/updater'
-import type { ZoteroApi } from '@shared/zotero'
-import type { CloudDocsProvider, CloudDocsUploadResult } from './cloudDocs/provider'
+import { type UpdaterSnapshot } from '@shared/updater'
+import { type ZoteroApi } from '@shared/zotero'
+import { type CloudDocsProvider, type CloudDocsUploadResult } from './cloudDocs/provider'
 
 export interface Api extends ZoteroApi {
   /**

@@ -1,4 +1,3 @@
-import type { GoogleDocsFile } from '@shared/cloudDocs/googleDocs'
 import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
 import { Button } from '@renderer/components/ui/Button'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
@@ -7,6 +6,7 @@ import InfiniteListStates from '@renderer/features/cloud-docs/InfiniteListStates
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { useQueryErrorToast } from '@renderer/features/cloud-docs/useQueryErrorToast'
 import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@renderer/styles/cloudDocs'
+import { type GoogleDocsFile } from '@shared/cloudDocs/googleDocs'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, FileText, LoaderCircle, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'

@@ -4,8 +4,7 @@
  * 下游组件不逐帧重渲染，停稳后按终值重排一次；首次测得（0 → 有值）立即发布，首帧即有正确布局。
  */
 
-import type { RefObject } from 'react'
-import { useEffect, useState } from 'react'
+import { type RefObject, useEffect, useState } from 'react'
 
 /**
  * @description 宽度静默判定窗口：最后一次宽度变化后静默该时长即结算。

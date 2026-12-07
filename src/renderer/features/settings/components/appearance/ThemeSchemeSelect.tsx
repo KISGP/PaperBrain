@@ -2,21 +2,12 @@
  * @description 配色方案下拉：预设与自定义方案同列表展示，底部提供新建入口，自定义项可进入编辑弹窗。
  */
 
-import type { CustomThemeScheme, ThemeSchemeCore, ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
-import {
-  customSchemeRef,
-
-  isCustomSchemeRef,
-  radixSchemeCore,
-  schemeCoresOf,
-  THEME_SCHEMES,
-
-} from '@shared/lib/themeSchemes'
+import { customSchemeRef, type CustomThemeScheme, isCustomSchemeRef, radixSchemeCore, schemeCoresOf, THEME_SCHEMES, type ThemeSchemeCore, type ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import { Check, ChevronDown, MoreHorizontal, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 

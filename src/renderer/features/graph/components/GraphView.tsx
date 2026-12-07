@@ -7,12 +7,7 @@
  * 任何物理期（开关/聚焦/增删论文的复热、拖拽回弹）都会重新收敛到力学平衡=各自贴回论文附近），拖拽邻域临时解冻。
  */
 
-import type { GraphColors } from '@renderer/features/graph/lib/buildGraph'
-import type { GraphLayout } from '@renderer/features/graph/store/graphPrefs'
-import type { Simulation, SimulationLinkDatum } from 'd3-force'
 import type Graph from 'graphology'
-import type { ReactNode } from 'react'
-import type { EdgeDisplayData, NodeDisplayData } from 'sigma/types'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import EmptyHint from '@renderer/components/ui/EmptyHint'
@@ -21,37 +16,21 @@ import Segmented from '@renderer/components/ui/Segmented'
 import Slider from '@renderer/components/ui/Slider'
 import { Spinner } from '@renderer/components/ui/Spinner'
 import Switch from '@renderer/components/ui/Switch'
-import {
-  computeDesiredGraph,
-  computeRingLayout,
-
-  nodeAdjacency,
-  readGraphColors,
-  ringInnerRadius,
-  ringRadius,
-  syncGraph,
-} from '@renderer/features/graph/lib/buildGraph'
-import { useGraphPrefsStore } from '@renderer/features/graph/store/graphPrefs'
+import { computeDesiredGraph, computeRingLayout, type GraphColors, nodeAdjacency, readGraphColors, ringInnerRadius, ringRadius, syncGraph } from '@renderer/features/graph/lib/buildGraph'
+import { type GraphLayout, useGraphPrefsStore } from '@renderer/features/graph/store/graphPrefs'
 import { logger } from '@renderer/lib/logger'
 import { isUiMotionReduced } from '@renderer/lib/motion'
 import { useResolvedTheme } from '@renderer/lib/theme'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { useQuery } from '@tanstack/react-query'
-import {
-  forceCollide,
-  forceLink,
-  forceManyBody,
-  forceSimulation,
-  forceX,
-  forceY,
-
-} from 'd3-force'
+import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type Simulation, type SimulationLinkDatum } from 'd3-force'
 import GraphConstructor from 'graphology'
 import { RotateCcw } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Sigma from 'sigma'
 import { pathCurved, pathLine } from 'sigma/rendering'
+import { type EdgeDisplayData, type NodeDisplayData } from 'sigma/types'
 
 /** 物理松紧预设：全局斥力与连线静止长度（边强度/碰撞/定心固定）。 */
 const PHYS_PRESETS = {

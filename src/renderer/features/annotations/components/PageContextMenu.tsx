@@ -3,8 +3,8 @@
  * fixed 收进页内被裁剪）；底色 chipbg 与 PDF 深色页拉开一档保证边界可辨。
  */
 
-import type { PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
 import { Button } from '@renderer/components/ui/Button'
+import { type PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
 import { cn } from '@renderer/lib/cn'
 import { MENU_SEPARATOR_CLS } from '@renderer/styles/menu'
 import { Check, Highlighter, Trash2, Underline } from 'lucide-react'

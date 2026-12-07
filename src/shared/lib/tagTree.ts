@@ -2,7 +2,7 @@
  * @description 标签树结构工具：父子索引与子树展开（主进程标签筛选与渲染层标签树共用）。
  */
 
-import type { Tag } from '@shared/types'
+import { type Tag } from '@shared/types'
 
 /**
  * @description 同级标签排序：sortOrder 升序，同序按名称；缺省 sortOrder 视为 0。

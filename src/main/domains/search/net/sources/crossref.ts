@@ -5,15 +5,9 @@
  * 分页 cursor=* / next-cursor（offset 上限 1 万，cursor 无上限）。
  */
 
-import type { SearchFilters, SearchItem, SearchPage, SearchSource } from '@main/domains/search/net/types'
-import type { SearchSourceCapabilities } from '@shared/search/net/capabilities'
 import { CONTACT_EMAIL, getJson } from '@main/domains/search/net/http'
-import {
-  SEARCH_CAPABILITIES,
-
-  sourceSupportsField,
-  sourceSupportsSort,
-} from '@shared/search/net/capabilities'
+import { type SearchFilters, type SearchItem, type SearchPage, type SearchSource } from '@main/domains/search/net/types'
+import { SEARCH_CAPABILITIES, type SearchSourceCapabilities, sourceSupportsField, sourceSupportsSort } from '@shared/search/net/capabilities'
 
 /**
  * @description select 字段集（Crossref 仅返回此处列出的顶层字段，压响应体积）。

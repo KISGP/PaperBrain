@@ -5,13 +5,12 @@
  * 行统一规范：行上只放「图标 + 名称」，状态/原因/Key 全部收进展开详情；右侧固定「开关列 + 折叠列」对齐。
  */
 
-import type { SearchSourceDef, SearchSourceEnableMap } from '@renderer/features/search/net/lib/sources'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import Switch from '@renderer/components/ui/Switch'
-import { activeSourceIds, SEARCH_SOURCES, sourceAvailable, sourceEnabled, sourceUnavailableReason } from '@renderer/features/search/net/lib/sources'
+import { activeSourceIds, SEARCH_SOURCES, type SearchSourceDef, type SearchSourceEnableMap, sourceAvailable, sourceEnabled, sourceUnavailableReason } from '@renderer/features/search/net/lib/sources'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
 import { useQueryClient } from '@tanstack/react-query'

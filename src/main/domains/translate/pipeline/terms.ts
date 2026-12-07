@@ -3,8 +3,7 @@
  * 页级命中注入。投票与变体归一对齐 BabelDOC glossary.rs finalize_terms 语义。
  */
 
-import type { TranslateLlmConfig } from '@main/domains/translate/pipeline/llm'
-import { translateTermList } from '@main/domains/translate/pipeline/llm'
+import { type TranslateLlmConfig, translateTermList } from '@main/domains/translate/pipeline/llm'
 
 const STOP_RE
   = /^(?:fig|table|eq|equation|section|the|this|these|we|our|in|on|for|with|from|and|a|an|of|to|by|as|is|are|that|it|its|each|which|can|has|have)\b/i

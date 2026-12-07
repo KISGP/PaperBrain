@@ -2,7 +2,7 @@
  * @description 标签选择器共用工具：树形候选行构建、路径解析、斜杠路径建链（TagEditor 与 BatchBar 共用）。
  */
 
-import type { Tag } from '@shared/types'
+import { type Tag } from '@shared/types'
 
 /**
  * @description 树形候选行（DFS 顺序）；structural=仅作结构上下文展示的祖先行（自身已在排除集内，如论文已挂）。

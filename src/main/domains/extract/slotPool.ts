@@ -1,8 +1,6 @@
-import type { OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
-import type { UtilityProcess } from 'electron'
 import { join } from 'node:path'
-import { normalizeOnnxGpuDeviceId } from '@shared/lib/inferenceDevice'
-import { utilityProcess } from 'electron'
+import { normalizeOnnxGpuDeviceId, type OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
+import { type UtilityProcess, utilityProcess } from 'electron'
 
 /**
  * @description 全槽空闲回收延时（毫秒）：GPU 空闲即杀释放显存，CPU 池保活此时长。

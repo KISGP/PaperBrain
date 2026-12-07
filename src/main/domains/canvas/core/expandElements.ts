@@ -5,8 +5,7 @@
  * 核心算法抽取自 yctimlin/mcp_excalidraw（MIT License）。
  */
 
-import type { ServerElement } from '@main/domains/canvas/types'
-import { normalizeFontFamily } from '@main/domains/canvas/types'
+import { normalizeFontFamily, type ServerElement } from '@main/domains/canvas/types'
 
 export interface ExpandOptions {
   /** 由元素 id/updatedAt 派生 seed/versionNonce/updated（而非随机值），同一场景重复展开字节稳定，避免手绘笔迹每次保存抖动 */

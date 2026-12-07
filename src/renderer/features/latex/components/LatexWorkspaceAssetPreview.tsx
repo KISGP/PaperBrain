@@ -1,10 +1,10 @@
-import type { PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api'
 import PdfPreviewPage from '@renderer/features/latex/components/PdfPreviewPage'
 import { useSettledWidth } from '@renderer/lib/useSettledWidth'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { FileWarning } from 'lucide-react'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { type PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api'
 import { useEffect, useRef, useState } from 'react'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl

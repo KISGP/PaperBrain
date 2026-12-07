@@ -2,7 +2,7 @@
  * @description 视口引擎的 React 订阅门面：组件按切片订阅 settled 状态，测量扰动不再触发整树重渲染。
  */
 
-import type { PageBitmapState, PdfViewportEngine, ViewportState } from '@renderer/features/pdf/lib/viewportEngine'
+import { type PageBitmapState, type PdfViewportEngine, type ViewportState } from '@renderer/features/pdf/lib/viewportEngine'
 import { useStore } from 'zustand'
 
 /**

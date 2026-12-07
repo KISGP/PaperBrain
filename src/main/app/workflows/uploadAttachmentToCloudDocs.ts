@@ -1,11 +1,10 @@
-import type { Core } from '@main/infra/core'
-import type { CloudDocsProvider, CloudDocsUploadResult } from '@shared/cloudDocs/provider'
 import { basename } from 'node:path'
 import { getAttachmentByItem, readText } from '@main/domains/attachments'
 import { FeishuMarkdownImportError, importMarkdown as importFeishuMarkdown } from '@main/domains/cloudDocs/feishu'
 import { importMarkdown as importGoogleMarkdown } from '@main/domains/cloudDocs/googleDocs'
 import { appendDocument, createDocument } from '@main/domains/cloudDocs/tencentDocs'
-import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs/provider'
+import { type Core } from '@main/infra/core'
+import { CLOUD_DOCS_PROVIDER, type CloudDocsProvider, type CloudDocsUploadResult } from '@shared/cloudDocs/provider'
 import { isNoteAttachment } from '@shared/lib/attachmentKinds'
 
 /**

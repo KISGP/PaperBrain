@@ -4,16 +4,15 @@
  * Enter 提交 / Shift+Enter 换行在组件内处理；busy 时发送钮切换为停止钮。
  */
 
-import type { ModelChoice } from '@renderer/features/agent/lib/modelOptions'
-import type { AgentAvailability, AgentConfigOption, ChatAttachDraft } from '@renderer/features/agent/store'
-import type { AgentModeState } from '@shared/types'
 import { Button } from '@renderer/components/ui/Button'
 import { Textarea } from '@renderer/components/ui/Textarea'
-import { flattenModelOptions } from '@renderer/features/agent/lib/modelOptions'
+import { flattenModelOptions, type ModelChoice } from '@renderer/features/agent/lib/modelOptions'
+import { type AgentAvailability, type AgentConfigOption, type ChatAttachDraft } from '@renderer/features/agent/store'
 import { agentIconOf } from '@renderer/lib/agentIcons'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { logger } from '@renderer/lib/logger'
+import { type AgentModeState } from '@shared/types'
 import { ArrowUp, Bot, Check, ChevronDown, ImageOff, Loader, Paperclip, RefreshCw, ShieldAlert, Square, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Zmage from 'react-zmage'

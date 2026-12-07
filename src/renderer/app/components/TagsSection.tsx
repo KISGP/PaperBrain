@@ -2,22 +2,7 @@
  * @description rail 标签区块：树形缩进展示、同级拖拽排序、含子孙聚合计数；只读导航（不新建/改名/删除）。
  */
 
-import type { CollisionDetection, DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core'
-import type { Tag } from '@shared/types'
-import {
-  closestCenter,
-
-  DndContext,
-
-  DragOverlay,
-
-  MeasuringStrategy,
-  PointerSensor,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core'
+import { closestCenter, type CollisionDetection, DndContext, type DragEndEvent, type DragOverEvent, DragOverlay, type DragStartEvent, MeasuringStrategy, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import RailEmptyCard from '@renderer/app/components/RailEmptyCard'
@@ -29,6 +14,7 @@ import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { derivedTagColor, effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
 import { tagChildrenIndex } from '@shared/lib/tagTree'
+import { type Tag } from '@shared/types'
 import { ChevronDown, ChevronRight, GripVertical, Tag as TagIcon, Tags } from 'lucide-react'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'

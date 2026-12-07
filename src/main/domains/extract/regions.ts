@@ -3,10 +3,9 @@
  * 单框只是局部）。合并启发式与提取管线共用同一份间距常量：图/表族垂直间隙、公式族间隙，且 x 有重叠才并；表题注会切断表族合并。
  */
 
-import type { LayoutBox } from '@shared/lib/layoutModel'
-import type { AttachRegion, FormulaRegionRect } from '@shared/types'
 import { CAPTION_MARGIN, FORMULA_LINE_GAP, ROW_MERGE_GAP } from '@main/domains/extract/pipeline/grouping'
-import { LAYOUT_CLS } from '@shared/lib/layoutModel'
+import { LAYOUT_CLS, type LayoutBox } from '@shared/lib/layoutModel'
+import { type AttachRegion, type FormulaRegionRect } from '@shared/types'
 
 /**
  * @description 候选框族：figure=image/chart、table=table、formula=displayFormula（行内公式太碎不做）。

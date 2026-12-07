@@ -1,13 +1,11 @@
-import type { CloudDocsAccountState } from '@renderer/features/cloud-docs/CloudDocsAccountCard'
-import type { ReactNode } from 'react'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
-import CloudDocsAccountCard from '@renderer/features/cloud-docs/CloudDocsAccountCard'
+import CloudDocsAccountCard, { type CloudDocsAccountState } from '@renderer/features/cloud-docs/CloudDocsAccountCard'
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { isCancelledError, unwrapAuthorization } from '@shared/cancelledError'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eraser, ExternalLink, KeyRound, LogOut, RefreshCw, Save, Settings, X } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { type ReactNode, useId, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 export default function GoogleDocsSettings({ icon }: { icon: string }) {

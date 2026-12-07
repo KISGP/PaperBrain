@@ -2,12 +2,12 @@
  * @description 图表区：figures 查询 + 两级分组（类型→来源 PDF）+ 提取任务进度 + Zmage 图集预览。
  */
 
-import type { FigureItem } from '@shared/types'
 import { Button } from '@renderer/components/ui/Button'
 import FigureThumb from '@renderer/features/papers/inspector/components/FigureThumb'
 import { Section } from '@renderer/features/papers/inspector/components/primitives'
 import { figureCaption, figureImageUrl } from '@renderer/features/papers/inspector/lib/figureUtils'
 import { useFigureJobs } from '@renderer/features/papers/store/figureJobs'
+import { type FigureItem } from '@shared/types'
 import { useQuery } from '@tanstack/react-query'
 import { ImageDown } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef } from 'react'

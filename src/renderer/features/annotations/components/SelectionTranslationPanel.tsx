@@ -1,15 +1,8 @@
-import type { PointerEvent as ReactPointerEvent } from 'react'
 import { Button } from '@renderer/components/ui/Button'
 import { addWordbookEntry } from '@renderer/features/wordbook/lib/addEntry'
 import { cn } from '@renderer/lib/cn'
 import { BookmarkPlus, Languages, Pin, X } from 'lucide-react'
-import {
-
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 const MIN_WIDTH = 220

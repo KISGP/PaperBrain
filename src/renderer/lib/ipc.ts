@@ -3,8 +3,8 @@
  * window.api 由 preload contextBridge 暴露（契约：src/shared/api.d.ts）。
  */
 
-import type { ReaderTabEventPayload } from '@shared/readerTabs'
-import type { AttachmentDropSources, AttachmentSource } from '@shared/types'
+import { type ReaderTabEventPayload } from '@shared/readerTabs'
+import { type AttachmentDropSources, type AttachmentSource } from '@shared/types'
 
 type UnlistenFn = () => void
 

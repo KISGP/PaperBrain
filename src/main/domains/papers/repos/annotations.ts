@@ -2,11 +2,10 @@
  * @description 标注域（annotations，segments 唯一几何）与阅读进度域（reading_trace，paper 级证据 JSON）。
  */
 
-import type { DbHandle, Json } from '@main/infra/db/client'
-import type { AnnotationCardOrder } from '@shared/types'
-import { newId, nowTs } from '@main/infra/db/client'
+import { type DbHandle, type Json, newId, nowTs } from '@main/infra/db/client'
 import { annotationCardLayouts, annotations, attachments, readingTrace } from '@main/infra/db/drizzle'
 import { parseLoose, rowToAnnotation } from '@main/infra/db/mappers'
+import { type AnnotationCardOrder } from '@shared/types'
 import { and, eq } from 'drizzle-orm'
 import log from 'electron-log/main'
 

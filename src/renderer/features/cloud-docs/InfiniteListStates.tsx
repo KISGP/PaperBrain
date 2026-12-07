@@ -1,7 +1,7 @@
-import type { UseInfiniteQueryResult } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
 import { Button } from '@renderer/components/ui/Button'
+import { type UseInfiniteQueryResult } from '@tanstack/react-query'
 import { ChevronDown, Loader, RefreshCw } from 'lucide-react'
+import { type ReactNode } from 'react'
 
 export default function InfiniteListStates({
   query,

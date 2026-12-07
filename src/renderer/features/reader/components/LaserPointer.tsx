@@ -6,10 +6,9 @@
  * 只接管页面滚动容器：捕获阶段拦截按下/点击/右键（防选择、防链接跳转、防批注菜单），滚轮与滚动条零干预——滚页等原生滚动全部保留，工具栏/侧栏/面板始终可点。
  */
 
-import type { RefObject } from 'react'
 import { getSvgPathFromStroke } from '@renderer/lib/penStroke'
 import { getStroke } from 'perfect-freehand'
-import { useEffect, useRef } from 'react'
+import { type RefObject, useEffect, useRef } from 'react'
 
 /**
  * @description 轨迹颜色：Excalidraw 默认激光红。

@@ -3,7 +3,7 @@
  * 渲染页传 DOM 精确 quads，占位页传 worker 近似 quads，坐标均为页尺寸归一化。
  */
 
-import type { Rect } from '@renderer/lib/pageGeometry'
+import { type Rect } from '@renderer/lib/pageGeometry'
 
 /**
  * @description hits：本页逐命中的 quads 组；activeIndex：当前命中的序号（越界/负值视为无当前高亮）。

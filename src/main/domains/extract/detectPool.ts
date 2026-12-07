@@ -5,16 +5,14 @@
  * 回框不写缓存），业务任务经 request() 等待单页检测框。
  */
 
-import type { PoolSlot } from '@main/domains/extract/slotPool'
-import type { DbHandle } from '@main/infra/db/client'
-import type { OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
-import type { LayoutBox } from '@shared/lib/layoutModel'
-import type { UtilityProcess } from 'electron'
 import { missingModelsError } from '@main/domains/extract/modelAssets'
 import { get, put } from '@main/domains/extract/repos/layoutCache'
-import { SLOT_IDLE_DESTROY_MS, SlotPoolBase } from '@main/domains/extract/slotPool'
-import { LAYOUT_MODEL } from '@shared/lib/layoutModel'
+import { type PoolSlot, SLOT_IDLE_DESTROY_MS, SlotPoolBase } from '@main/domains/extract/slotPool'
+import { type DbHandle } from '@main/infra/db/client'
+import { type OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
+import { LAYOUT_MODEL, type LayoutBox } from '@shared/lib/layoutModel'
 import { clampRange, DETECT_CONCURRENCY } from '@shared/lib/settingsMeta'
+import { type UtilityProcess } from 'electron'
 import log from 'electron-log/main'
 
 const poolLog = log.scope('detect-pool')

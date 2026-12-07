@@ -1,9 +1,8 @@
-import type { SearchTab } from '@renderer/store/store'
-import type { ReactNode } from 'react'
 import Tabs from '@renderer/components/ui/Tabs'
 import LocalSearch from '@renderer/features/search/local/components/LocalSearch'
 import NetSearch from '@renderer/features/search/net/components/NetSearch'
-import { useUiStore } from '@renderer/store/store'
+import { type SearchTab, useUiStore } from '@renderer/store/store'
+import { type ReactNode } from 'react'
 
 const TABS: ReadonlyArray<{ id: SearchTab, label: string }> = [
   { id: 'local', label: '本地文库' },

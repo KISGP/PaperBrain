@@ -3,8 +3,7 @@
  * 由专用非持久 session 承载代理设置；留空跟随系统代理。
  */
 
-import type { ProxyConfig, Session } from 'electron'
-import { session } from 'electron'
+import { type ProxyConfig, type Session, session } from 'electron'
 
 /** 承载代理设置的专用非持久 session */
 let appSession: Session | null = null

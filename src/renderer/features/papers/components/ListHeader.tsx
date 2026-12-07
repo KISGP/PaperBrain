@@ -4,22 +4,11 @@
  * 落位提交与位移清除在同一事件批次内完成，两者逐像素相等故无跳变。
  */
 
-import type { ColumnDef, ColumnDrag, ColumnId } from '@renderer/features/papers/store/listColumns'
 import type React from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { useTrackSpace } from '@renderer/features/papers/components/ListPane'
-import {
-  COLUMN_SHIFT_TRANSITION,
-
-  COLUMNS,
-  columnShift,
-  FALLBACK_MIN_WIDTH,
-  gridTemplate,
-  settleOffset,
-  useListColumnsStore,
-  visibleColumns,
-} from '@renderer/features/papers/store/listColumns'
+import { COLUMN_SHIFT_TRANSITION, type ColumnDef, type ColumnDrag, type ColumnId, COLUMNS, columnShift, FALLBACK_MIN_WIDTH, gridTemplate, settleOffset, useListColumnsStore, visibleColumns } from '@renderer/features/papers/store/listColumns'
 import { cn } from '@renderer/lib/cn'
 import {
   ArrowDown,

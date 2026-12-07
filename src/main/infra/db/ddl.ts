@@ -5,11 +5,7 @@
  * 函数式 default（$defaultFn/$onUpdate）仅运行时注入、不落 DDL。
  */
 
-import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core'
-import {
-  getTableConfig,
-
-} from 'drizzle-orm/sqlite-core'
+import { getTableConfig, type SQLiteColumn, type SQLiteTable } from 'drizzle-orm/sqlite-core'
 
 const QUOTE = /'/g
 

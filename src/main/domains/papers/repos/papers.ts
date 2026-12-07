@@ -2,11 +2,10 @@
  * @description 条目域（items + papers 同事务双行）与标签字典域；论文详情行内联 attachments 域的附件行。
  */
 
-import type { DbHandle, Json } from '@main/infra/db/client'
 import { attachmentsOf } from '@main/domains/attachments'
 import { groupIdsOf } from '@main/domains/papers/repos/groups'
 import { ensureVenue, venueNameMap } from '@main/domains/papers/repos/venues'
-import { newId, nowTs } from '@main/infra/db/client'
+import { type DbHandle, type Json, newId, nowTs } from '@main/infra/db/client'
 import {
   groups,
   itemGroups,

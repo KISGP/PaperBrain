@@ -2,9 +2,8 @@
  * @description 引用定位域：文本项/行缓存、热点编号提取、文末向前匹配、dest 解析。
  */
 
-import type { PdfDoc, PdfPage, TextItemLike } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
-import type { CitationResult } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
-import { docRef, getPage } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
+import { docRef, getPage, type PdfDoc, type PdfPage, type TextItemLike } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
+import { type CitationResult } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import * as pdfjsLib from 'pdfjs-dist'
 
 /**

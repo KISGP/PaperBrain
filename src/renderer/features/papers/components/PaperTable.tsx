@@ -1,13 +1,9 @@
-import type { AttachEntry, RowProps } from '@renderer/features/papers/components/PaperListRow'
-import type { TableRow } from '@renderer/features/papers/components/PaperTableModel'
-import type { PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
-import type { DownloadTask } from '@renderer/store/downloads'
-import type { Ref } from 'react'
-import { PaperRowContent, ROW_HEIGHT } from '@renderer/features/papers/components/PaperListRow'
-import { PaperTableModel } from '@renderer/features/papers/components/PaperTableModel'
-import { PAPER_PAGE_SIZE } from '@renderer/features/papers/hooks/usePaperWindow'
+import { type AttachEntry, PaperRowContent, ROW_HEIGHT, type RowProps } from '@renderer/features/papers/components/PaperListRow'
+import { PaperTableModel, type TableRow } from '@renderer/features/papers/components/PaperTableModel'
+import { PAPER_PAGE_SIZE, type PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import { isUiMotionReduced } from '@renderer/lib/motion'
-import { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { type DownloadTask } from '@renderer/store/downloads'
+import { type Ref, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 
 /**
  * @description 论文表格的键盘导航接口。

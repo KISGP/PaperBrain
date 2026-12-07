@@ -3,11 +3,10 @@
  * 消息落库只在 turn 终态发生（渲染层整包提交），无流式增量写路径。
  */
 
-import type { DbHandle } from '@main/infra/db/client'
-import type { ChatMessage, ChatSession } from '@shared/types'
 import { chatMessages, chatSessions } from '@main/domains/agent/repos/chatsDb'
-import { newId, nowTs } from '@main/infra/db/client'
+import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { parseLoose } from '@main/infra/db/mappers'
+import { type ChatMessage, type ChatSession } from '@shared/types'
 import { and, desc, eq } from 'drizzle-orm'
 
 /**

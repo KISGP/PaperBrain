@@ -3,13 +3,12 @@
  * worker 未启动时置脏直接忽略——首扫覆盖一切，无需为未存在的会话记账。
  */
 
-import type { RefreshRequestPayload, SearchRequestPayload, WorkerRequest, WorkerResponse, WorkerSearchItem } from '@main/domains/search/local/protocol'
-import type { Emitter } from '@main/infra/core'
-import type { LibrarySearchProgress, LibrarySearchResult } from '@shared/search/local/types'
-import type { PaperDetail } from '@shared/types'
-import type { UtilityProcess } from 'electron'
 import { join } from 'node:path'
-import { utilityProcess } from 'electron'
+import { type RefreshRequestPayload, type SearchRequestPayload, type WorkerRequest, type WorkerResponse, type WorkerSearchItem } from '@main/domains/search/local/protocol'
+import { type Emitter } from '@main/infra/core'
+import { type LibrarySearchProgress, type LibrarySearchResult } from '@shared/search/local/types'
+import { type PaperDetail } from '@shared/types'
+import { type UtilityProcess, utilityProcess } from 'electron'
 
 /**
  * @description 请求-响应配对项。

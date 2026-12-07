@@ -1,12 +1,12 @@
-import type { FileCheckpoint, FileSyncPlan, RecordMergePlan, RemoteFileRef, RemoteManifest, RemoteManifestPointer, SyncProgressUpdate } from '@main/domains/sync/engine/types'
-import type { SyncFileBackend } from '@main/domains/sync/types'
-import type { SyncConflict, SyncHistoryItem, SyncMode } from '@shared/sync'
 import { createHash, randomUUID } from 'node:crypto'
 import { hashBytes } from '@main/domains/sync/engine/codec'
 import { FILE_CHUNK_BYTES, MANIFEST_HEAD_KEY, MANIFEST_PREFIX, MANIFEST_VERSION } from '@main/domains/sync/engine/constants'
 import { fileAssetKeyFromConflict, readFileChunks, writeAttachment, writeChunkedAttachment } from '@main/domains/sync/engine/files'
 import { identityWithRow, recordContentsEqual, recordDisplayName, remoteRecordHash } from '@main/domains/sync/engine/records'
 import { encodePagedManifest, manifestsEqual, readRemoteHeadPointer } from '@main/domains/sync/engine/remote'
+import { type FileCheckpoint, type FileSyncPlan, type RecordMergePlan, type RemoteFileRef, type RemoteManifest, type RemoteManifestPointer, type SyncProgressUpdate } from '@main/domains/sync/engine/types'
+import { type SyncFileBackend } from '@main/domains/sync/types'
+import { type SyncConflict, type SyncHistoryItem, type SyncMode } from '@shared/sync'
 import { readFile, stat } from 'fs-extra'
 
 /**

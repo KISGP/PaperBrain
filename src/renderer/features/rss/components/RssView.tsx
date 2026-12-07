@@ -5,9 +5,6 @@
  * 翻译覆盖摘要显示，再点一次切回原文。
  */
 
-import type { FeedItem } from '@shared/types'
-import type { ComponentType, CSSProperties } from 'react'
-import type { ListImperativeAPI } from 'react-window'
 import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
@@ -16,6 +13,7 @@ import { cn } from '@renderer/lib/cn'
 import { startPdfDownload } from '@renderer/store/pdfDownload'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
 import { authorsSummary } from '@shared/lib/paperOrder'
+import { type FeedItem } from '@shared/types'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Check,
@@ -29,9 +27,9 @@ import {
   Plus,
   RefreshCw,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { List, useDynamicRowHeight } from 'react-window'
+import { List, type ListImperativeAPI, useDynamicRowHeight } from 'react-window'
 
 /**
  * @description react-window v2 的 List 泛型较重，按运行时用法透传（与本项目其余列表一致）。

@@ -2,25 +2,24 @@
  * @description 统一的应用上下文 Hook：组合 Zustand（UI 状态）+ TanStack Query（字典与窗口数据）。
  */
 
-import type {
-  BulkPaperSpec,
-  DictPayload,
-  Group,
-  Paper,
-  PaperDetail,
-  PaperPage,
-  PaperPatch,
-  Settings,
-  Tag,
-  Venue,
-} from '@shared/types'
-import type { QueryClient } from '@tanstack/react-query'
 import { useListColumnsStore } from '@renderer/features/papers/store/listColumns'
 import { bumpPaperPatch, bumpPaperWindow } from '@renderer/features/papers/store/windowRev'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { paperToListItem } from '@renderer/lib/paper'
 import { useUiStore } from '@renderer/store/store'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type BulkPaperSpec,
+  type DictPayload,
+  type Group,
+  type Paper,
+  type PaperDetail,
+  type PaperPage,
+  type PaperPatch,
+  type Settings,
+  type Tag,
+  type Venue,
+} from '@shared/types'
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 import toast from 'react-hot-toast'
 

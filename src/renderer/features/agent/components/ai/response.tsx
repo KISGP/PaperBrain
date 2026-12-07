@@ -3,11 +3,10 @@
  * 上游建议的「围栏代码块路由 Code Block」依赖 Streamdown 组件替换面，当前版本不支持，代码块维持 Streamdown 自渲染。
  */
 
-import type { ComponentProps } from 'react'
 import { normalizeMathDelimiters, streamdownPlugins } from '@renderer/features/agent/components/ai/streamdownShared'
 import { cn } from '@renderer/lib/cn'
 import { useResolvedTheme } from '@renderer/lib/theme'
-import { memo } from 'react'
+import { type ComponentProps, memo } from 'react'
 import { Streamdown } from 'streamdown'
 
 export type ResponseProps = ComponentProps<typeof Streamdown>

@@ -1,4 +1,4 @@
-import type { Annotation, AnnotationSegment } from '@shared/types'
+import { type Annotation, type AnnotationSegment } from '@shared/types'
 
 interface ReadingPosition {
   page: number

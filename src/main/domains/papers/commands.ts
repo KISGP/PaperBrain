@@ -3,9 +3,7 @@
  * 跨域编排（入库补提取任务、删除论文的多域清理、Markdown 导出）在 app/workflows。
  */
 
-import type { Cmd } from '@main/app/backend'
-import type { Json } from '@main/infra/db/client'
-import type { BulkPaperSpec } from '@shared/types'
+import { type Cmd } from '@main/app/backend'
 import { addPaper } from '@main/app/workflows/addPaper'
 import { deletePaper } from '@main/app/workflows/deletePaper'
 import { exportMarkdown } from '@main/app/workflows/exportMarkdown'
@@ -17,6 +15,8 @@ import { addTag, allTags, attachTagToItems, deleteTags, getPaper, graphPapers, m
 import { allVenues, deleteVenue, ensureVenue, renameVenue } from '@main/domains/papers/repos/venues'
 import { fetchBibtex, paperFileAnnotations, updatePaper } from '@main/domains/papers/service'
 import { isSyncRunning } from '@main/domains/sync'
+import { type Json } from '@main/infra/db/client'
+import { type BulkPaperSpec } from '@shared/types'
 
 /**
  * @description 将分组名唯一索引冲突（SQLITE_CONSTRAINT_UNIQUE / groups.name）转成中文提示，其它错误原样抛出。

@@ -1,4 +1,3 @@
-import type { R2ConnectionInput, S3ConnectionInput, SyncConflictResolution, SyncHistoryEntry, SyncHistoryItem, SyncMode, SyncProgress, SyncTargetKind, WebDavConnectionInput } from '@shared/sync'
 import { Button } from '@renderer/components/ui/Button'
 import Checkbox from '@renderer/components/ui/Checkbox'
 import EmptyHint from '@renderer/components/ui/EmptyHint'
@@ -12,16 +11,7 @@ import { cn } from '@renderer/lib/cn'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
-import {
-
-  SYNC_INTERVAL_MINUTES,
-  SYNC_MODE_DEFAULT,
-  SYNC_MODE_OPTIONS,
-  SYNC_TARGET_OPTIONS,
-
-  WEBDAV_AUTH_OPTIONS,
-
-} from '@shared/sync'
+import { type R2ConnectionInput, type S3ConnectionInput, SYNC_INTERVAL_MINUTES, SYNC_MODE_DEFAULT, SYNC_MODE_OPTIONS, SYNC_TARGET_OPTIONS, type SyncConflictResolution, type SyncHistoryEntry, type SyncHistoryItem, type SyncMode, type SyncProgress, type SyncTargetKind, WEBDAV_AUTH_OPTIONS, type WebDavConnectionInput } from '@shared/sync'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ChevronDown,

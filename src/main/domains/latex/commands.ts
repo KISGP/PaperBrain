@@ -3,7 +3,7 @@
  * 工作区创建/复制/移动/导入后的附件清单刷新与提取补行在 app/workflows。
  */
 
-import type { Cmd } from '@main/app/backend'
+import { type Cmd } from '@main/app/backend'
 import {
   copyLatexWorkspaceEntry,
   createLatexProject,

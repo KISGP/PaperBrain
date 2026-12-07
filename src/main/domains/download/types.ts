@@ -2,7 +2,7 @@
  * @description download 域端口：论文定位与附件落点由 app 装配层实现，本域不引用 papers/attachments 实现。
  */
 
-import type { Emitter } from '@main/infra/core'
+import { type Emitter } from '@main/infra/core'
 
 /**
  * @description 下载所需的论文定位面。

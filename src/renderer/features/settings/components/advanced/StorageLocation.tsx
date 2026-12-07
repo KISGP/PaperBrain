@@ -4,7 +4,6 @@
  * 迁移期间主进程拒绝一切写命令，遮罩不可交互。
  */
 
-import type { StorageMigrationProgress } from '@shared/events'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
@@ -13,6 +12,7 @@ import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { logger } from '@renderer/lib/logger'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { type StorageMigrationProgress } from '@shared/events'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, FolderOpen, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'

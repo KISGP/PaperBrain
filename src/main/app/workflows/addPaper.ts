@@ -2,12 +2,11 @@
  * @description 论文入库编排：条目落库后补附件提取任务，后台尽力抓取 BibTeX，venue 入库时广播字典变更。
  */
 
-import type { FigureDeps } from '@main/domains/extract'
-import type { TranslatorServerService } from '@main/domains/zotero'
-import type { Core, Emitter } from '@main/infra/core'
-import type { Json } from '@main/infra/db/client'
-import { onAttachmentsChanged } from '@main/domains/extract'
+import { type FigureDeps, onAttachmentsChanged } from '@main/domains/extract'
 import { fetchBibtex, addPaper as papersAddPaper } from '@main/domains/papers'
+import { type TranslatorServerService } from '@main/domains/zotero'
+import { type Core, type Emitter } from '@main/infra/core'
+import { type Json } from '@main/infra/db/client'
 
 /**
  * @description 论文入库编排依赖。

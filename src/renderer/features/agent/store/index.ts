@@ -4,12 +4,11 @@
  * 标签关闭 = 内存会话弃置（历史在库）；停靠 ↔ 独立窗的快照迁移链不变（承载键仍为 docKey）。
  */
 
-import type { AgentPreset } from '@renderer/features/agent/lib/presets'
-import type { AgentModeState, AgentPermissionRequest, AgentToolOutput, ChatSession, PromptPart } from '@shared/types'
-import { DEFAULT_AGENT_PRESETS, presetsOf } from '@renderer/features/agent/lib/presets'
+import { type AgentPreset, DEFAULT_AGENT_PRESETS, presetsOf } from '@renderer/features/agent/lib/presets'
 import { msgsToRows, nextMsgId, rowsToMsgs } from '@renderer/features/agent/store/chatRows'
 import { appendThoughtMsg, systemNoteMsg, toolNoteMsg } from '@renderer/features/agent/store/messageOps'
 import { logger } from '@renderer/lib/logger'
+import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatSession, type PromptPart } from '@shared/types'
 import toast from 'react-hot-toast'
 import { create } from 'zustand'
 

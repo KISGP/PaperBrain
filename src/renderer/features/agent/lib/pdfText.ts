@@ -3,7 +3,7 @@
  * 转成 session.pages 供会话注入；批注定位实际走 worker locateKeyword，不经此处。
  */
 
-import type { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 
 /**
  * @description 取该文档「带句子 id 的逐页文本」，返回值直接作为 session.pages 交给主进程。

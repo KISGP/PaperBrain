@@ -2,20 +2,20 @@
  * @description 论文窗口查询：筛选与排序在主进程完成，排序后的 id 序按（查询键, 数据版本）缓存，窗口请求只切片取行。
  */
 
-import type { DbHandle, Json } from '@main/infra/db/client'
-import type {
-  BulkPaperSpec,
-  Paper,
-  PaperFilter,
-  PaperLocateQuery,
-  PaperPage,
-  PaperQuery,
-  Tag,
-} from '@shared/types'
 import { allPapers, allTags, groupMemberIds, paperIds, papersByIds, pinnedPaperIds, tagMemberIds } from '@main/domains/papers/repos/papers'
+import { type DbHandle, type Json } from '@main/infra/db/client'
 import { papersVersion } from '@main/infra/papersVersion'
 import { buildTagIndex, sortPapers } from '@shared/lib/paperOrder'
 import { tagSubtreeIds } from '@shared/lib/tagTree'
+import {
+  type BulkPaperSpec,
+  type Paper,
+  type PaperFilter,
+  type PaperLocateQuery,
+  type PaperPage,
+  type PaperQuery,
+  type Tag,
+} from '@shared/types'
 
 /**
  * @description 排序 id 序缓存条数上限（条目只存 id 序，行数据按窗口现取）。

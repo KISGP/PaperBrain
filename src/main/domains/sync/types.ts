@@ -1,4 +1,4 @@
-import type { WebDavAuthType } from '@shared/sync'
+import { type WebDavAuthType } from '@shared/sync'
 
 /**
  * @description WebDAV 连接配置，密码只在主进程内部使用。

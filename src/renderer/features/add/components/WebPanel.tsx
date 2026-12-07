@@ -6,12 +6,12 @@
  * ready 按 title 门控入库。
  */
 
-import type { FormState } from '@renderer/features/add/lib/form'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { SearchField } from '@renderer/components/ui/SearchField'
 import Switch from '@renderer/components/ui/Switch'
 import { PaperFields } from '@renderer/features/add/components/fields'
+import { type FormState } from '@renderer/features/add/lib/form'
 import { useAddStore } from '@renderer/features/add/store'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'

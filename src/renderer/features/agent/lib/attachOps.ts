@@ -4,9 +4,9 @@
  * 两宿主（阅读窗本地路径 / 独立窗投影路径）共用 applyChatAttachOp，禁止各自手写 store 写入。
  */
 
-import type { ChatAttachOp } from '@shared/types'
 import { useAgentStore } from '@renderer/features/agent/store'
 import { logger } from '@renderer/lib/logger'
+import { type ChatAttachOp } from '@shared/types'
 import toast from 'react-hot-toast'
 
 export type { ChatAttachOp }

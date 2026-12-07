@@ -2,7 +2,7 @@
  * @description wordbook 域命令：词句收藏的增删改查（全局一本，按文本去重）。
  */
 
-import type { Cmd } from '@main/app/backend'
+import { type Cmd } from '@main/app/backend'
 import { exists, insert, list, remove, updateMeaning } from '@main/domains/wordbook/repos'
 
 /**

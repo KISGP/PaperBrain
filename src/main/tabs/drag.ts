@@ -5,31 +5,15 @@
  * 单页签窗的页签是壳层原生窗口拖动区，不进入本手势链路。
  */
 
-import type { GhostMeta } from '@main/tabs/ghost'
-import type { ReaderTab } from '@main/tabs/registry'
-import type { MouseInputEvent, WebContents } from 'electron'
 import { join } from 'node:path'
-import { hideGhost, moveGhost } from '@main/tabs/ghost'
-import {
-  activeTab,
-  orderAdd,
-  orderRemove,
-  pushTabs,
-  quitState,
-
-  sendToShell,
-  shells,
-  splitState,
-  TABBAR_H,
-  tabIconOf,
-  tabs,
-} from '@main/tabs/registry'
+import { type GhostMeta, hideGhost, moveGhost } from '@main/tabs/ghost'
+import { activeTab, orderAdd, orderRemove, pushTabs, quitState, type ReaderTab, sendToShell, shells, splitState, TABBAR_H, tabIconOf, tabs } from '@main/tabs/registry'
 import { closeShellTabs } from '@main/tabs/service'
 import { attachView, focusTab, layoutShell, loadEntry, pushSplit, retireShell } from '@main/tabs/shell'
 import { attachMergeWatch } from '@main/tabs/windowMerge'
 import { resolveIcon } from '@main/windows/appIcon'
 import { themeBackgroundColor } from '@main/windows/theme'
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, type MouseInputEvent, type WebContents } from 'electron'
 
 /* ---------- 拖出 / 拖入 ---------- */
 

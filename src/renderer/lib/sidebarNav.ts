@@ -2,8 +2,8 @@
  * @description 侧边栏导航项（顶部功能区）的顺序与显隐设置解析：默认按内置顺序全部显示。
  */
 
-import type { View } from '@renderer/store/store'
 import { filterKnownIds, readIdOrder } from '@renderer/lib/sidebarOrder'
+import { type View } from '@renderer/store/store'
 import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs/provider'
 
 /**

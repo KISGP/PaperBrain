@@ -2,8 +2,6 @@
  * @description 详情面板「附件」分区：列出论文附件登记行（详情载荷注入），支持打开/定位/重命名/删除，右上「添加」与拖入添加。
  */
 
-import type { FileTreeDirectoryNode, FileTreeNode } from '@renderer/components/widget/file-tree/types'
-import type { AttachmentFile, AttachmentRevealTarget, AttachmentSource } from '@shared/types'
 import type React from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { useApp } from '@renderer/app/hooks/useApp'
@@ -13,6 +11,7 @@ import { Input } from '@renderer/components/ui/Input'
 import { ModalPresence } from '@renderer/components/ui/ModalShell'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import FileTree from '@renderer/components/widget/file-tree/FileTree'
+import { type FileTreeDirectoryNode, type FileTreeNode } from '@renderer/components/widget/file-tree/types'
 import { useCloudDocsConnections } from '@renderer/features/cloud-docs/useCloudDocsConnections'
 import AttachmentCloudDocsMenu from '@renderer/features/papers/components/AttachmentCloudDocsMenu'
 import {
@@ -26,6 +25,7 @@ import { cn } from '@renderer/lib/cn'
 import { attachmentSourcesFromDataTransfer } from '@renderer/lib/ipc'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
 import { isNoteAttachment, opensInReader } from '@shared/lib/attachmentKinds'
+import { type AttachmentFile, type AttachmentRevealTarget, type AttachmentSource } from '@shared/types'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'

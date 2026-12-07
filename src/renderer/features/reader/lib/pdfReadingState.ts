@@ -1,4 +1,4 @@
-import type { FitMode } from '@renderer/features/pdf/lib/viewportEngine'
+import { type FitMode } from '@renderer/features/pdf/lib/viewportEngine'
 import { logger } from '@renderer/lib/logger'
 
 /**

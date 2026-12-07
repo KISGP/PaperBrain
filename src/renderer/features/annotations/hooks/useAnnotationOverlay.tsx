@@ -3,20 +3,22 @@
  * 页内右键菜单、把手拖动与高亮几何；由 pdf/PageView 编排进页面表面，呈现交给本域组件。
  */
 
-import type { AnnotationSpill } from '@renderer/features/annotations/lib/annotationLayout'
-import type { Rect, SelBar } from '@renderer/lib/pageGeometry'
-import type { AnnColor } from '@shared/lib/annColors'
-import type { Annotation, AnnotationCardOrder, AnnotationKind, AnnotationSegment } from '@shared/types'
-import type {
-  MouseEvent as ReactMouseEvent,
-  ReactNode,
-  RefObject,
-} from 'react'
 import useEdgeDrag from '@renderer/features/annotations/hooks/useEdgeDrag'
-import { ANNOTATION_CARD_GAP, firstPageOf, layoutAnnotationCards, quadsForOf } from '@renderer/features/annotations/lib/annotationLayout'
-import { buildSelectionQuads } from '@renderer/lib/pageGeometry'
+import { ANNOTATION_CARD_GAP, type AnnotationSpill, firstPageOf, layoutAnnotationCards, quadsForOf } from '@renderer/features/annotations/lib/annotationLayout'
+import { buildSelectionQuads, type Rect, type SelBar } from '@renderer/lib/pageGeometry'
 import { inkHitAt } from '@renderer/lib/penStroke'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type AnnColor } from '@shared/lib/annColors'
+import { type Annotation, type AnnotationCardOrder, type AnnotationKind, type AnnotationSegment } from '@shared/types'
+import {
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 /**
  * @description 选区文本规范化：PDF 跨行句子整理为连续可粘贴文本——行尾连字符先接回整词。

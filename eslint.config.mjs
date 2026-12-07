@@ -70,6 +70,12 @@ export default antfu(
   {
     rules: {
       'react-refresh/only-export-components': 'off',
+      'import/consistent-type-specifier-style': ['error', 'inline'],
+      'ts/no-import-type-side-effects': 'off',
+      'import/no-duplicates': [
+        'error',
+        { 'prefer-inline': true },
+      ],
       'e18e/prefer-array-fill': 'off',
       'node/prefer-global/process': 'off',
       'node/prefer-global/buffer': 'off',

@@ -1,5 +1,5 @@
-import type { ExtractModelDownload, ExtractModelDownloadEvent, ExtractModelId } from '@shared/extractModels'
 import { logger } from '@renderer/lib/logger'
+import { type ExtractModelDownload, type ExtractModelDownloadEvent, type ExtractModelId } from '@shared/extractModels'
 import { create } from 'zustand'
 
 interface ModelDownloadState {

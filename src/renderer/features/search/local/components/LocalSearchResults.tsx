@@ -1,11 +1,11 @@
-import type { LibrarySearchItem, LibrarySearchMatch, LibrarySearchProgress } from '@shared/search/local/types'
-import type { ReactNode } from 'react'
 import { Button } from '@renderer/components/ui/Button'
 import SearchSkeleton from '@renderer/components/widget/SearchSkeleton'
 import { highlightRanges } from '@renderer/features/search/local/lib/highlight'
 import { LOCAL_SOURCE_LABELS } from '@renderer/features/search/local/lib/labels'
 import { authorsSummary } from '@shared/lib/paperOrder'
+import { type LibrarySearchItem, type LibrarySearchMatch, type LibrarySearchProgress } from '@shared/search/local/types'
 import { ChevronDown, Loader, RefreshCw, Search as SearchIcon } from 'lucide-react'
+import { type ReactNode } from 'react'
 
 /**
  * @description 把摘录中所有命中词的出现位置加上高亮底色。

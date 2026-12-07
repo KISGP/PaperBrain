@@ -4,10 +4,9 @@
  * 图标尺寸随 size 档（lucide 默认 24px 需显式约束），子元素自设的 size 会被档位类覆盖。
  */
 
-import type { VariantProps } from 'class-variance-authority'
 import type * as React from 'react'
 import { cn } from '@renderer/lib/cn'
-import { cva } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
 
 const buttonVariants = cva(

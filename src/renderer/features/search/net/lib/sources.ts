@@ -4,9 +4,9 @@
  * main 域 findSource 以 shared 源 id 契约为键的 Record 注册表，id 契约编译期对齐。
  */
 
-import type { SearchSourceId } from '@shared/search/net/sources'
-import type { Settings } from '@shared/types'
 import { SEARCH_API_KEY_SETTINGS } from '@shared/search/net/keys'
+import { type SearchSourceId } from '@shared/search/net/sources'
+import { type Settings } from '@shared/types'
 
 /**
  * @description 源凭据要求（API Key 以自由键形式存 settings）。

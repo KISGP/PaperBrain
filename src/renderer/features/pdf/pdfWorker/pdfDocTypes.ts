@@ -3,7 +3,7 @@
  * 主线程不再持有 pdf.js 文档：页尺寸/文本/大纲/链接/引用/位图全部经此契约传输。
  */
 
-import type { PdfOutlineNode } from '@shared/types'
+import { type PdfOutlineNode } from '@shared/types'
 
 export interface PageInfo {
   /** scale=1 viewport 宽高（CSS px） */

@@ -1,7 +1,7 @@
-import type { Cmd } from '@main/app/backend'
-import type { SearchCondition, SearchFilters } from '@shared/search/filters'
+import { type Cmd } from '@main/app/backend'
 import { cacheClear, cacheCount } from '@main/domains/search/net/repos'
 import { runSearch } from '@main/domains/search/net/run'
+import { type SearchCondition, type SearchFilters } from '@shared/search/filters'
 
 /**
  * @description IPC 入口的 filters 形状规整：数组型字段仅收数组、标量字段仅收非空字符串，形状不合规的成员剔除或回落，保证下游 normalizeFilters 只见合法形状。

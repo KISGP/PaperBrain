@@ -1,6 +1,6 @@
-import type { DbHandle } from '@main/infra/db/client'
-import type { PdfOutlineNode } from '@shared/types'
+import { type DbHandle } from '@main/infra/db/client'
 import { attachmentOutlines } from '@main/infra/db/drizzle'
+import { type PdfOutlineNode } from '@shared/types'
 import { eq } from 'drizzle-orm'
 import log from 'electron-log/main'
 

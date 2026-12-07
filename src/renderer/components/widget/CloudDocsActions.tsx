@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
 import { CLOUD_DOCS_FOCUS_CLS } from '@renderer/styles/cloudDocs'
 import { MENU_PANEL_CLS } from '@renderer/styles/menu'
 import { MoreHorizontal, RefreshCw } from 'lucide-react'
+import { type ReactNode } from 'react'
 
 export function CloudDocsToolbar({ leading, refreshing, onRefresh, children }: {
   leading: ReactNode

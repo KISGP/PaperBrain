@@ -3,15 +3,8 @@
  * 与词表重建（仅全量）。索引写入委托 indexing，进度经 IndexProgressHandle 回调口注入。
  */
 
-import type { AttachmentRow, IndexProgressHandle, PaperRow } from '@main/domains/search/local/indexing'
 import type Database from 'better-sqlite3'
-import {
-  deleteAttachmentIndex,
-  deletePaperIndex,
-  indexAttachment,
-  INDEXED_EXTS,
-  indexMetadata,
-} from '@main/domains/search/local/indexing'
+import { type AttachmentRow, deleteAttachmentIndex, deletePaperIndex, indexAttachment, INDEXED_EXTS, indexMetadata, type IndexProgressHandle, type PaperRow } from '@main/domains/search/local/indexing'
 import { FILES_TABLE, FTS_TABLE } from '@main/domains/search/local/schema'
 
 /**

@@ -1,5 +1,5 @@
-import type { AgentModeState, AgentPermissionRequest, AgentToolOutput, PaperTextSource } from '@shared/types'
-import type { ChildProcess } from 'node:child_process'
+import { type ChildProcess } from 'node:child_process'
+import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type PaperTextSource } from '@shared/types'
 import log from 'electron-log/main'
 
 /**

@@ -4,8 +4,8 @@
  * 无内嵌书签 → outline 为 null，侧栏显示空态提示。默认全展开，可手动收起，切文档重置。
  */
 
-import type { OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { Button } from '@renderer/components/ui/Button'
+import { type OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { cn } from '@renderer/lib/cn'
 import { ChevronRight, ListTree } from 'lucide-react'
 import React, { useState } from 'react'

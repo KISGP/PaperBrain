@@ -3,9 +3,8 @@
  * 无 IO 无 electron 依赖——worker（translateDetect 任务）消费；几何契约见 @shared/types。
  */
 
-import type { LayoutBox } from '@shared/lib/layoutModel'
-import type { TranslateBlockData, TranslateCharData, TranslateLineData, TranslateRunRect, TranslateSpan } from '@shared/types'
-import { LAYOUT_CLS } from '@shared/lib/layoutModel'
+import { LAYOUT_CLS, type LayoutBox } from '@shared/lib/layoutModel'
+import { type TranslateBlockData, type TranslateCharData, type TranslateLineData, type TranslateRunRect, type TranslateSpan } from '@shared/types'
 
 // 目标类（= V3 原始类别 id，键用 LAYOUT_CLS 常量）
 const TARGET_CLASSES: Record<number, string> = {

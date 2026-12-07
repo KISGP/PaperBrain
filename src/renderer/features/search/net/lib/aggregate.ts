@@ -3,10 +3,6 @@
  * 纯函数：输入为各源当前已加载条目，输出合并后的可展示列表（分页追加后重新计算）。
  */
 
-import type { SearchSourceDef } from '@renderer/features/search/net/lib/sources'
-import type { SearchSort } from '@shared/search/filters'
-import type { SearchSourceId } from '@shared/search/net/sources'
-import type { SearchItem } from '@shared/search/net/types'
 import {
   arxivKey,
   doiKey,
@@ -16,7 +12,11 @@ import {
   pmidKey,
   titleKey,
 } from '@renderer/features/search/net/lib/identity'
+import { type SearchSourceDef } from '@renderer/features/search/net/lib/sources'
+import { type SearchSort } from '@shared/search/filters'
 import { sourceCapabilities, sourceSupportsSort } from '@shared/search/net/capabilities'
+import { type SearchSourceId } from '@shared/search/net/sources'
+import { type SearchItem } from '@shared/search/net/types'
 
 /**
  * @description 合并后的检索条目：保留主来源、全部来源、来源内名次与各源引用数。

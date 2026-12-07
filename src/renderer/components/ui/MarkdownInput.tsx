@@ -19,16 +19,6 @@
  * 或 Esc 退出。
  */
 
-import type { MdShortcutDiff } from '@renderer/lib/mdShortcuts'
-import type {
-  AnyExtension,
-  JSONContent,
-  MarkdownToken,
-} from '@tiptap/core'
-import type { Level } from '@tiptap/extension-heading'
-import type { TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
-import type { Editor, ReactNodeViewProps } from '@tiptap/react'
-import type { ElementType, Ref } from 'react'
 import { mathPlugin } from '@benrbray/prosemirror-math'
 import { Button } from '@renderer/components/ui/Button'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
@@ -36,12 +26,7 @@ import { cn } from '@renderer/lib/cn'
 import { pushEscHandler } from '@renderer/lib/escStack'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { logger } from '@renderer/lib/logger'
-import {
-  buildMdShortcutExtensions,
-  EMPTY_MD_SHORTCUT_DIFF,
-
-  normalizeMdShortcutDiff,
-} from '@renderer/lib/mdShortcuts'
+import { buildMdShortcutExtensions, EMPTY_MD_SHORTCUT_DIFF, type MdShortcutDiff, normalizeMdShortcutDiff } from '@renderer/lib/mdShortcuts'
 import {
   readMdToolbarPinned,
   writeMdToolbarPinned,
@@ -50,7 +35,15 @@ import { renderMermaidSvg } from '@renderer/lib/mermaid'
 import { useResolvedTheme } from '@renderer/lib/theme'
 import { MENU_SEPARATOR_CLS } from '@renderer/styles/menu'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
-import { Extension, InputRule, mergeAttributes, Node } from '@tiptap/core'
+import {
+  type AnyExtension,
+  Extension,
+  InputRule,
+  type JSONContent,
+  type MarkdownToken,
+  mergeAttributes,
+  Node,
+} from '@tiptap/core'
 import { CodeBlock } from '@tiptap/extension-code-block'
 import {
   Details,
@@ -59,15 +52,13 @@ import {
 } from '@tiptap/extension-details'
 import DragHandle from '@tiptap/extension-drag-handle'
 import { FindAndReplace } from '@tiptap/extension-find-and-replace'
+import { type Level } from '@tiptap/extension-heading'
 import { Highlight } from '@tiptap/extension-highlight'
 import Placeholder from '@tiptap/extension-placeholder'
 import { Subscript } from '@tiptap/extension-subscript'
 import { Superscript } from '@tiptap/extension-superscript'
 import { TableKit } from '@tiptap/extension-table'
-import {
-
-  TableOfContents,
-} from '@tiptap/extension-table-of-contents'
+import { type TableOfContentDataItem, TableOfContents } from '@tiptap/extension-table-of-contents'
 import {
   BackgroundColor,
   Color,
@@ -81,15 +72,7 @@ import {
   Selection,
   TextSelection,
 } from '@tiptap/pm/state'
-import {
-
-  EditorContent,
-  NodeViewContent,
-  NodeViewWrapper,
-  ReactNodeViewRenderer,
-  useEditor,
-  useEditorState,
-} from '@tiptap/react'
+import { type Editor, EditorContent, NodeViewContent, NodeViewWrapper, type ReactNodeViewProps, ReactNodeViewRenderer, useEditor, useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import StarterKit from '@tiptap/starter-kit'
 import {
@@ -131,15 +114,7 @@ import {
   Workflow,
   X,
 } from 'lucide-react'
-import {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { type ElementType, type Ref, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import '@benrbray/prosemirror-math/dist/prosemirror-math.css'
 import 'katex/dist/katex.min.css'

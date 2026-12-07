@@ -5,7 +5,6 @@
  * 边界：radix 变体无上游 Base-UI 的 keepMounted（摘要收起即卸载步骤，步骤内展开态随重挂复位）。
  */
 
-import type { AgentMsg } from '@renderer/features/agent/store'
 import { CodeBlock, CodeBlockContent } from '@renderer/components/widget/CodeBlock'
 import { normalizeMathDelimiters, streamdownPlugins } from '@renderer/features/agent/components/ai/streamdownShared'
 import {
@@ -17,6 +16,7 @@ import {
   TraceLine,
   TraceTitle,
 } from '@renderer/features/agent/components/ai/trace'
+import { type AgentMsg } from '@renderer/features/agent/store'
 import { cn } from '@renderer/lib/cn'
 import { Brain, CheckCircle2, Loader, Wrench, XCircle } from 'lucide-react'
 import { useState } from 'react'

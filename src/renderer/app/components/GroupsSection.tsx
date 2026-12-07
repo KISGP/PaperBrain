@@ -1,18 +1,5 @@
-import type { CollisionDetection, DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core'
-import type { Group } from '@shared/types'
 import type React from 'react'
-import {
-  closestCenter,
-
-  DndContext,
-
-  DragOverlay,
-
-  MeasuringStrategy,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core'
+import { closestCenter, type CollisionDetection, DndContext, type DragEndEvent, type DragOverEvent, DragOverlay, type DragStartEvent, MeasuringStrategy, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import {
   arrayMove,
   SortableContext,
@@ -28,6 +15,7 @@ import { Input } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
+import { type Group } from '@shared/types'
 import {
   ChevronDown,
   ChevronRight,

@@ -3,9 +3,9 @@
  * 评分只依赖 annotations/reading_trace 数据，不依赖 reader 域编排；papers 更新手动进度时复用。
  */
 
-import type { Core } from '@main/infra/core'
-import type { Json } from '@main/infra/db/client'
 import { annotatedPagesOf, getReadingTrace } from '@main/domains/papers/repos/annotations'
+import { type Core } from '@main/infra/core'
+import { type Json } from '@main/infra/db/client'
 
 /**
  * @description trace 结构（reading_trace.trace 的 JSON 形态；pageChars 缺省为空=文档文本量未上报）。

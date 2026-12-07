@@ -2,9 +2,8 @@
  * @description 附件操作域：列表加载、打开/定位/删除（统计确认）、重命名、外部文件拖入。
  */
 
-import type { DeletePrompt } from '@renderer/features/papers/components/DeleteConfirmDialog'
-import type { AttachmentDropSources, AttachmentRevealTarget, Paper } from '@shared/types'
 import { useApp } from '@renderer/app/hooks/useApp'
+import { type DeletePrompt } from '@renderer/features/papers/components/DeleteConfirmDialog'
 import { invalidateAttachments, useAttachmentsStore } from '@renderer/features/papers/store/attachments'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { onDragDropEvent } from '@renderer/lib/ipc'
@@ -12,6 +11,7 @@ import { saveSetting } from '@renderer/lib/settings'
 import { startPdfDownload } from '@renderer/store/pdfDownload'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
 import { opensInReader } from '@shared/lib/attachmentKinds'
+import { type AttachmentDropSources, type AttachmentRevealTarget, type Paper } from '@shared/types'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'

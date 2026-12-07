@@ -4,30 +4,18 @@
  * 各源按能力表（shared/search/net/capabilities）消费 filters；面板据此展示当前来源会忽略或近似执行的维度。
  */
 
-import type { PartialDateValue } from '@renderer/components/ui/PartialDateInput'
-import type { SearchCondition, SearchField, SearchFilters, SearchOperator } from '@shared/search/filters'
-import type { SearchCapability, SearchSourceCapabilities } from '@shared/search/net/capabilities'
 import type React from 'react'
 import { Button } from '@renderer/components/ui/Button'
 import { Input, inputVariants } from '@renderer/components/ui/Input'
-import PartialDateInput from '@renderer/components/ui/PartialDateInput'
+import PartialDateInput, { type PartialDateValue } from '@renderer/components/ui/PartialDateInput'
 import Select from '@renderer/components/ui/Select'
 import { SOURCE_LABEL } from '@renderer/features/search/net/lib/sources'
 import { cn } from '@renderer/lib/cn'
 import { useDismiss } from '@renderer/lib/useDismiss'
 import { menuItemCls } from '@renderer/styles/menu'
 import { ARXIV_CATEGORY_GROUPS } from '@shared/arxiv/taxonomy'
-import {
-  FIELD_OPTIONS,
-  filtersKey,
-  OP_OPTIONS,
-
-  SORT_OPTIONS,
-} from '@shared/search/filters'
-import {
-
-  sourceCapabilities,
-} from '@shared/search/net/capabilities'
+import { FIELD_OPTIONS, filtersKey, OP_OPTIONS, type SearchCondition, type SearchField, type SearchFilters, type SearchOperator, SORT_OPTIONS } from '@shared/search/filters'
+import { type SearchCapability, type SearchSourceCapabilities, sourceCapabilities } from '@shared/search/net/capabilities'
 import { Check, ChevronDown, FilterX, Plus, Search, X } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 

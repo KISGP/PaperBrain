@@ -6,21 +6,19 @@
  * （pdfium wasm + onnxruntime-node）；figures 落库/事件结算由注入的 runner 回调完成。
  */
 
-import type { ExtractModelPaths } from '@main/domains/extract/modelAssets'
-import type { PoolSlot } from '@main/domains/extract/slotPool'
-import type { Core } from '@main/infra/core'
-import type { DbHandle } from '@main/infra/db/client'
-import type { ExtractTaskRow } from '@main/infra/db/drizzle'
-import type { ExtractStats } from '@shared/events'
-import type { OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
-import type { LayoutBox } from '@shared/lib/layoutModel'
-import type { FormulaItem, FormulaRegionRect, TranslateDetectResult } from '@shared/types'
-import type { UtilityProcess } from 'electron'
-import { installedModels } from '@main/domains/extract/modelAssets'
+import { type ExtractModelPaths, installedModels } from '@main/domains/extract/modelAssets'
 import { activeFigures, activeForAttachment, activeFormulas, cancelByPaper, cancelTask, claimById, claimNext, deleteByAttachment, deleteByPaper, maxSeq, peekNextPending, requeueOrphans, requeueTask, setPriority, settleTask, sweepOrphans } from '@main/domains/extract/repos/extractTasks'
 import { deleteByAttachments } from '@main/domains/extract/repos/layoutCache'
-import { SLOT_IDLE_DESTROY_MS, SlotPoolBase } from '@main/domains/extract/slotPool'
+import { type PoolSlot, SLOT_IDLE_DESTROY_MS, SlotPoolBase } from '@main/domains/extract/slotPool'
+import { type Core } from '@main/infra/core'
+import { type DbHandle } from '@main/infra/db/client'
+import { type ExtractTaskRow } from '@main/infra/db/drizzle'
+import { type ExtractStats } from '@shared/events'
+import { type OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
+import { type LayoutBox } from '@shared/lib/layoutModel'
 import { clampRange, EXTRACT_CONCURRENCY } from '@shared/lib/settingsMeta'
+import { type FormulaItem, type FormulaRegionRect, type TranslateDetectResult } from '@shared/types'
+import { type UtilityProcess } from 'electron'
 import log from 'electron-log/main'
 
 const engLog = log.scope('extractor')

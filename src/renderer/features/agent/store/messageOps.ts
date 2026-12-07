@@ -3,9 +3,9 @@
  * 归并规则单点维护，两窗渲染行为不再各自为政。
  */
 
-import type { AgentMsg } from '@renderer/features/agent/store'
-import type { AgentToolOutput } from '@shared/types'
+import { type AgentMsg } from '@renderer/features/agent/store'
 import { nextMsgId } from '@renderer/features/agent/store/chatRows'
+import { type AgentToolOutput } from '@shared/types'
 
 /**
  * @description 追加一条思考文本：末条是思考则续写，否则新起一条（startedAt 记开始时刻）。

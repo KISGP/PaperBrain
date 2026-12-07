@@ -2,11 +2,10 @@
  * @description 懒加载组件错误边界：chunk 加载/初始化失败时展示可重试界面，避免整窗空白。
  */
 
-import type { ErrorInfo, ReactNode } from 'react'
 import { Button } from '@renderer/components/ui/Button'
 import { logger } from '@renderer/lib/logger'
 import { RefreshCw } from 'lucide-react'
-import { Component } from 'react'
+import { Component, type ErrorInfo, type ReactNode } from 'react'
 
 interface ErrorBoundaryProps { children: ReactNode }
 interface ErrorBoundaryState { error: Error | null }

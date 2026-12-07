@@ -2,8 +2,8 @@
  * @description 论文表单字符串与 patch 载荷的转换：添加入库与条目编辑共用同一转换，避免两处手抄漂移。
  */
 
-import type { PaperPatch } from '@shared/types'
 import { normalizeAuthors } from '@shared/lib/paperOrder'
+import { type PaperPatch } from '@shared/types'
 
 /**
  * @description 论文字段的表单字符串形态：authors 为逗号分隔原文，year/month/day 为日期输入的数字字符串（空串=未填）；volume/issue/pages 由链接拉取静默预填，表单可不渲染。

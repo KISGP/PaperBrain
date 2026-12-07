@@ -2,10 +2,10 @@
  * @description agent 权限批准条：独立单行卡，宿主渲染在输入卡正上方；无遮罩，仅按钮操作，rawInput 不展示。
  */
 
-import type { AgentPermissionRequest } from '@shared/types'
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
+import { type AgentPermissionRequest } from '@shared/types'
 import { ShieldAlert, X } from 'lucide-react'
 import { useCallback, useState } from 'react'
 

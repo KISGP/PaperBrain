@@ -4,12 +4,12 @@
  * patch 全量提交 groupIds（服务端按 id 数组整体替换）。
  */
 
-import type { Paper, PaperPatch } from '@shared/types'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { Chip } from '@renderer/components/ui/Chip'
 import { Input } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
+import { type Paper, type PaperPatch } from '@shared/types'
 import { Plus, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import toast from 'react-hot-toast'

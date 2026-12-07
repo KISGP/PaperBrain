@@ -4,16 +4,14 @@
  * 键串格式与 prosemirror-keymap 对齐：Mod = 平台主修饰键，单字符键区分大小写（大写隐含 Shift），"Space" 等价 " "。
  */
 
-import type { AnyExtension, Editor } from '@tiptap/core'
-import type { Level } from '@tiptap/extension-heading'
 import { logger } from '@renderer/lib/logger'
-import { Extension } from '@tiptap/core'
+import { type AnyExtension, type Editor, Extension } from '@tiptap/core'
 import { Blockquote } from '@tiptap/extension-blockquote'
 import { Bold } from '@tiptap/extension-bold'
 import { Code } from '@tiptap/extension-code'
 import { CodeBlock } from '@tiptap/extension-code-block'
 import { HardBreak } from '@tiptap/extension-hard-break'
-import { Heading } from '@tiptap/extension-heading'
+import { Heading, type Level } from '@tiptap/extension-heading'
 import { Highlight } from '@tiptap/extension-highlight'
 import { Italic } from '@tiptap/extension-italic'
 import { BulletList, OrderedList } from '@tiptap/extension-list'

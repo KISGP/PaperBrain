@@ -4,7 +4,7 @@
  * 重叠处只按一次半透明填充，避免出现深色“重复/重叠”带；选中时描蓝边。
  */
 
-import type { PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
+import { type PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
 import { hexToRgba, underlinePath } from '@renderer/lib/pageGeometry'
 import { DEFAULT_PEN_STROKE, DEFAULT_PEN_WIDTH, inkStrokeD } from '@renderer/lib/penStroke'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'

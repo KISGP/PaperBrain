@@ -1,4 +1,3 @@
-import type { FeishuFile, FeishuWikiNode } from '@shared/cloudDocs/feishu'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@radix-ui/react-collapsible'
 import { Button } from '@renderer/components/ui/Button'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
@@ -7,6 +6,7 @@ import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { useQueryErrorToast } from '@renderer/features/cloud-docs/useQueryErrorToast'
 import { cn } from '@renderer/lib/cn'
 import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@renderer/styles/cloudDocs'
+import { type FeishuFile, type FeishuWikiNode } from '@shared/cloudDocs/feishu'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { ChevronRight, FileText, Folder, Library } from 'lucide-react'
 

@@ -4,8 +4,8 @@
  * 全局共享同一份列序/显隐/排序状态，视图自身不再持有列相关状态。
  */
 
-import type { PaperSortKey } from '@shared/types'
 import { logger } from '@renderer/lib/logger'
+import { type PaperSortKey } from '@shared/types'
 import { create } from 'zustand'
 
 /**

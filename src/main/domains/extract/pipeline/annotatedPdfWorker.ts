@@ -1,8 +1,6 @@
-import type { AnnotatedPdfRequest, AnnotatedPdfResult } from '@main/domains/extract/pipeline/annotatedPdfMessages'
-import type { PdfiumFileModule } from '@main/infra/pdfiumFile'
-import type { LayoutBox } from '@shared/lib/layoutModel'
-import { getPdfiumFileModule, openPdfiumFile, savePdfiumFile } from '@main/infra/pdfiumFile'
-import { LAYOUT_CLS_COLORS, LAYOUT_CLS_NAMES, LAYOUT_MODEL } from '@shared/lib/layoutModel'
+import { type AnnotatedPdfRequest, type AnnotatedPdfResult } from '@main/domains/extract/pipeline/annotatedPdfMessages'
+import { getPdfiumFileModule, openPdfiumFile, type PdfiumFileModule, savePdfiumFile } from '@main/infra/pdfiumFile'
+import { LAYOUT_CLS_COLORS, LAYOUT_CLS_NAMES, LAYOUT_MODEL, type LayoutBox } from '@shared/lib/layoutModel'
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
 
 const { parentPort } = process

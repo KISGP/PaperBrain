@@ -3,13 +3,12 @@
  * 「添加到聊天」的区域截图走此处；提取管线的批量裁剪在 worker 内独立实现。
  */
 
-import type { AttachmentFiles } from '@main/domains/extract/attachmentFiles'
-import type { Core } from '@main/infra/core'
-import type { PdfiumRawModule } from '@main/infra/pdfiumText'
-import type { FormulaRegionRect } from '@shared/types'
+import { type AttachmentFiles } from '@main/domains/extract/attachmentFiles'
 import { bgrxToRgba, encodePng } from '@main/domains/extract/pipeline/png'
+import { type Core } from '@main/infra/core'
 import { attachmentPath } from '@main/infra/paths'
-import { getLib } from '@main/infra/pdfiumText'
+import { getLib, type PdfiumRawModule } from '@main/infra/pdfiumText'
+import { type FormulaRegionRect } from '@shared/types'
 import { readFileSync } from 'fs-extra'
 
 /**

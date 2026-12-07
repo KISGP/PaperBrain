@@ -1,6 +1,3 @@
-import type { CLOUD_DOCS_NAV, SidebarNavId } from '@renderer/lib/sidebarNav'
-import type { SidebarSectionId } from '@renderer/lib/sidebarSections'
-import type { View } from '@renderer/store/store'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import GroupsSection from '@renderer/app/components/GroupsSection'
 import { RailProgressBadge, RailProgressSection } from '@renderer/app/components/RailProgress'
@@ -10,14 +7,10 @@ import { Button } from '@renderer/components/ui/Button'
 import { useCloudDocsConnections } from '@renderer/features/cloud-docs/useCloudDocsConnections'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
-import {
-  readHiddenNav,
-  readSidebarNavOrder,
-  SIDEBAR_NAV,
-  sidebarNavIdForView,
-} from '@renderer/lib/sidebarNav'
-import { readSidebarOrder } from '@renderer/lib/sidebarSections'
+import { type CLOUD_DOCS_NAV, readHiddenNav, readSidebarNavOrder, SIDEBAR_NAV, type SidebarNavId, sidebarNavIdForView } from '@renderer/lib/sidebarNav'
+import { readSidebarOrder, type SidebarSectionId } from '@renderer/lib/sidebarSections'
 import { normalizeTheme, useEffectiveTheme } from '@renderer/lib/theme'
+import { type View } from '@renderer/store/store'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
 import { useQuery, useQueryClient } from '@tanstack/react-query'

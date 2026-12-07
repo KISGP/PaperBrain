@@ -1,4 +1,4 @@
-import type { SyncConflict, SyncProgress, SyncRunResult } from '@shared/sync'
+import { type SyncConflict, type SyncProgress, type SyncRunResult } from '@shared/sync'
 
 /**
  * @description 同步合并使用的单条文库记录。

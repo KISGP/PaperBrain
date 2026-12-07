@@ -4,8 +4,8 @@
  * 调用方按返回的成败判定。
  */
 
-import type { Settings } from '@shared/types'
 import { logger } from '@renderer/lib/logger'
+import { type Settings } from '@shared/types'
 import toast from 'react-hot-toast'
 
 /**

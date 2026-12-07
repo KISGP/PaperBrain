@@ -4,9 +4,9 @@
  * 容器高度由父级 flex 分配，Viewport 恒为滚动主体。
  */
 
-import type { ReactNode, Ref } from 'react'
 import { cn } from '@renderer/lib/cn'
 import { ScrollArea } from 'radix-ui'
+import { type ReactNode, type Ref } from 'react'
 
 export default function ScrollPane({
   children,

@@ -1,6 +1,5 @@
-import type { SyncFilesClient } from '@main/domains/sync/backends/files'
-import type { SyncFileBackend, WebDavConnection } from '@main/domains/sync/types'
-import { isSafeSyncKey, toSyncFileBackend } from '@main/domains/sync/backends/files'
+import { isSafeSyncKey, type SyncFilesClient, toSyncFileBackend } from '@main/domains/sync/backends/files'
+import { type SyncFileBackend, type WebDavConnection } from '@main/domains/sync/types'
 import { WEBDAV_AUTH_OPTIONS } from '@shared/sync'
 
 /**

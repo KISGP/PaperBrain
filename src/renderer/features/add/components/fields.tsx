@@ -5,12 +5,12 @@
  * 预填值直接来自 form，不经本组件。
  */
 
-import type { FormState } from '@renderer/features/add/lib/form'
 import type React from 'react'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Input, inputVariants } from '@renderer/components/ui/Input'
 import PartialDateInput from '@renderer/components/ui/PartialDateInput'
 import { Textarea } from '@renderer/components/ui/Textarea'
+import { type FormState } from '@renderer/features/add/lib/form'
 import VenueCombobox from '@renderer/features/papers/components/VenueCombobox'
 import { cn } from '@renderer/lib/cn'
 

@@ -3,8 +3,7 @@
  * 提取工作进程消费统一类别检测框，含子标签聚块的主题注截取规则）。
  */
 
-import type { LayoutBox } from '@shared/lib/layoutModel'
-import { LAYOUT_CLS } from '@shared/lib/layoutModel'
+import { LAYOUT_CLS, type LayoutBox } from '@shared/lib/layoutModel'
 /* ---------- 消费阈值与分组常量（定稿参数） ---------- */
 /**
  * @description 内容类消费置信度下限（缓存侧存全量，业务过滤在此）。

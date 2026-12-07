@@ -1,9 +1,9 @@
-import type { Plugin } from 'vite'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+import { type Plugin } from 'vite'
 import { DEFAULT_THEME_SCHEME, schemeCssVars } from './src/shared/lib/themeSchemes'
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url))

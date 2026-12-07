@@ -4,19 +4,8 @@
  * 集合内数组顺序 = 建库顺序（父表在前）。
  */
 
-import type { AnySQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { nowTs } from '@main/infra/db/client'
-import {
-
-  index,
-  integer,
-  primaryKey,
-  real,
-  sqliteTable,
-
-  text,
-  uniqueIndex,
-} from 'drizzle-orm/sqlite-core'
+import { type AnySQLiteColumn, index, integer, primaryKey, real, type SQLiteTable, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 export const items = sqliteTable('items', {
   id: text('id').primaryKey(),

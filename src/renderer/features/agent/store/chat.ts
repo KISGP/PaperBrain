@@ -3,14 +3,13 @@
  * 消息流在内存累积，turn 终态（done/error/cancel/发送失败）整批落库；重启后从库加载重放。
  */
 
-import type { AgentConfigOption, AgentMsg, ChatAttachDraft } from '@renderer/features/agent/store'
-import type { AgentModeState, AgentPermissionRequest, AgentToolOutput, ChatSession } from '@shared/types'
-import { composeRefs } from '@renderer/features/agent/store'
+import { type AgentConfigOption, type AgentMsg, type ChatAttachDraft, composeRefs } from '@renderer/features/agent/store'
 import { msgsToRows, nextMsgId, rowsToMsgs } from '@renderer/features/agent/store/chatRows'
 import { appendThoughtMsg, systemNoteMsg, toolNoteMsg } from '@renderer/features/agent/store/messageOps'
 import { logger } from '@renderer/lib/logger'
 import { paperPayloadFromItem } from '@renderer/lib/paperPayload'
 import { startPdfDownload } from '@renderer/store/pdfDownload'
+import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatSession } from '@shared/types'
 import toast from 'react-hot-toast'
 import { create } from 'zustand'
 

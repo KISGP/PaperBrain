@@ -3,7 +3,7 @@
  * 主窗/阅读窗共用一份避免漂移；图标配色画在彩色圆底上，双主题不变。
  */
 
-import type { DefaultToastOptions } from 'react-hot-toast'
+import { type DefaultToastOptions } from 'react-hot-toast'
 
 /**
  * @description 双主题通用的吐司选项（duration 各入口自定）。

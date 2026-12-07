@@ -2,8 +2,8 @@
  * @description pbimg:// 协议：渲染层 <img src="pbimg://..."> 直读图表文件，避免整图经 IPC 拷贝。
  */
 
-import type { Deps } from '@main/app/backend'
 import { pathToFileURL } from 'node:url'
+import { type Deps } from '@main/app/backend'
 import { resolveFigureFilePath } from '@main/domains/extract'
 import { isConflictResolutionBlocked } from '@main/domains/sync'
 import { net, protocol } from 'electron'

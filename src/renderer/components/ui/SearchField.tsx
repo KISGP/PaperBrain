@@ -1,7 +1,7 @@
-import type { ComponentProps, ReactNode } from 'react'
 import { Input, inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
 import { Search } from 'lucide-react'
+import { type ComponentProps, type ReactNode } from 'react'
 
 interface SearchFieldProps extends Omit<ComponentProps<typeof Input>, 'size' | 'className' | 'children'> {
   // field=面板与浮层内检索；lg=录入页；hero=检索页主搜索条（大药丸）

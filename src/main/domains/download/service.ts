@@ -3,11 +3,11 @@
  * 不变量：先写 .part 临时文件，成功（可选 %PDF- 魔数校验）后改名覆盖正式文件，再换登记行。
  */
 
-import type { DownloadDeps } from '@main/domains/download/types'
-import type { Json } from '@main/infra/db/client'
 import { join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { type DownloadDeps } from '@main/domains/download/types'
+import { type Json } from '@main/infra/db/client'
 import { appFetch } from '@main/infra/proxy'
 import { arxivIdFromUrl, pdfNameForArxiv, pdfUrl } from '@shared/arxiv/domain'
 import { fmtBytes } from '@shared/lib/fmtBytes'

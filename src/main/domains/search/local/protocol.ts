@@ -4,7 +4,7 @@
  * worker 只回论文 id（PaperDetail 组装所需的多表查询留在主进程读写连接上）。
  */
 
-import type { LibrarySearchMatch, LibrarySearchProgress } from '@shared/search/local/types'
+import { type LibrarySearchMatch, type LibrarySearchProgress } from '@shared/search/local/types'
 
 /**
  * @description worker 返回的单篇命中（不含论文完整行）。

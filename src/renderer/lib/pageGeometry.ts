@@ -2,7 +2,7 @@
  * @description 页面几何纯函数：选区→quads（行分组/行带钳制/区间并集）、批注 segments 工具、下划线路径、色值转换。
  */
 
-import type { Annotation, AnnotationSegment } from '@shared/types'
+import { type Annotation, type AnnotationSegment } from '@shared/types'
 
 export interface Rect { x: number, y: number, w: number, h: number }
 

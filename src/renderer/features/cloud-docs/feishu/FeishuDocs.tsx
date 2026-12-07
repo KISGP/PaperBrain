@@ -1,5 +1,3 @@
-import type { FeishuFile, FeishuFileAction } from '@shared/cloudDocs/feishu'
-import type { DOMAttributes, DragEvent } from 'react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@radix-ui/react-collapsible'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
@@ -21,10 +19,10 @@ import { cn } from '@renderer/lib/cn'
 import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@renderer/styles/cloudDocs'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
-import { isFeishuMovableFileType } from '@shared/cloudDocs/feishu'
+import { type FeishuFile, type FeishuFileAction, isFeishuMovableFileType } from '@shared/cloudDocs/feishu'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Folder, FolderInput, FolderOpen, FolderPlus, Pencil, Plus, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { type DOMAttributes, type DragEvent, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 /**

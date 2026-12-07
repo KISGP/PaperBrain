@@ -1,6 +1,5 @@
-import type { FileTreeNode, FileTreeProps } from '@renderer/components/widget/file-tree/types'
-import type { ReactNode } from 'react'
-import { Fragment, useCallback, useState } from 'react'
+import { type FileTreeNode, type FileTreeProps } from '@renderer/components/widget/file-tree/types'
+import { Fragment, type ReactNode, useCallback, useState } from 'react'
 
 /**
  * @description 无 UI 文件树：负责递归渲染、目录深度与实例内折叠状态。

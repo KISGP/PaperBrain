@@ -6,7 +6,7 @@
  * --tag-fg-base / --tag-fg-self，styles/index.css 深浅两套定义），本模块只产出 color-mix 模板。
  */
 
-import type { Tag } from '@shared/types'
+import { type Tag } from '@shared/types'
 
 const HEX_RE = /^#[0-9a-f]{6}$/i
 

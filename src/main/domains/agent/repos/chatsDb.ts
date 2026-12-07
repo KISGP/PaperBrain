@@ -3,9 +3,8 @@
  * schema 就地 hand-written DDL（IF NOT EXISTS）；加列等变更按当前开发期规则删本文件重建。
  */
 
-import type { DbHandle } from '@main/infra/db/client'
 import { join } from 'node:path'
-import { closeSqlite, openSqlite } from '@main/infra/db/client'
+import { closeSqlite, type DbHandle, openSqlite } from '@main/infra/db/client'
 import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { mkdirSync } from 'fs-extra'
 

@@ -1,31 +1,17 @@
-import type { CollisionDetection, DragMoveEvent } from '@dnd-kit/core'
-import type { PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
-import type { AnnotationCardSide } from '@renderer/features/annotations/lib/annotationLayout'
-import type { Annotation, AnnotationCardOrder } from '@shared/types'
-import type { KeyboardEvent } from 'react'
-import {
-
-  DndContext,
-
-  MeasuringStrategy,
-  PointerSensor,
-  pointerWithin,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core'
+import { type CollisionDetection, DndContext, type DragMoveEvent, MeasuringStrategy, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { Button } from '@renderer/components/ui/Button'
 import MarkdownInput from '@renderer/components/ui/MarkdownInput'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
 import { clearCommentDraft, commentDraftOf, setCommentDraft } from '@renderer/features/annotations/commentDraftStore'
 import CardComment from '@renderer/features/annotations/components/CardComment'
-import { ANNOTATION_CARD_GAP } from '@renderer/features/annotations/lib/annotationLayout'
+import { type PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
+import { ANNOTATION_CARD_GAP, type AnnotationCardSide } from '@renderer/features/annotations/lib/annotationLayout'
 import { cn } from '@renderer/lib/cn'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
+import { type Annotation, type AnnotationCardOrder } from '@shared/types'
 import { GripVertical, Maximize2, RotateCcw, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 /**

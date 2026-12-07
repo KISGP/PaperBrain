@@ -1,5 +1,4 @@
-import type { RefObject } from 'react'
-import { useLayoutEffect } from 'react'
+import { type RefObject, useLayoutEffect } from 'react'
 
 /** 各轨道（按 cacheKey）最近一次的游标几何，供卸载重挂后续接滑动起点。 */
 const geometryCache = new Map<string, { x: number, y: number, w: number, h: number }>()

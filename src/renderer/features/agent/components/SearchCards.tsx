@@ -2,8 +2,8 @@
  * @description MCP 搜索结果的结构化渲染：题录卡片列表 + 逐篇入库操作（判重/已在库/列表定位）。
  */
 
-import type { ChatCardItem, ChatCardState } from '@renderer/features/agent/store/chat'
 import { Button } from '@renderer/components/ui/Button'
+import { type ChatCardItem, type ChatCardState } from '@renderer/features/agent/store/chat'
 import { cn } from '@renderer/lib/cn'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { BookPlus, Check, Loader, LocateFixed } from 'lucide-react'

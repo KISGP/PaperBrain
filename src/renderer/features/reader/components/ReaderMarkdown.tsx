@@ -4,7 +4,6 @@
  * 目录侧边栏（左缘，挤压式动效与 PDF 侧栏同一套）；不挂 PDF worker、批注与阅读进度采集。
  */
 
-import type { TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
 import { Button } from '@renderer/components/ui/Button'
 import MarkdownInput from '@renderer/components/ui/MarkdownInput'
 import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
@@ -12,6 +11,7 @@ import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { isUiMotionReduced } from '@renderer/lib/motion'
+import { type TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
 import gsap from 'gsap'
 import { Code, Eye, FileWarning } from 'lucide-react'
 import {

@@ -1,4 +1,4 @@
-import type { Core } from '@main/infra/core'
+import { type Core } from '@main/infra/core'
 import { appFetch } from '@main/infra/proxy'
 import { isRecord } from '@main/infra/records'
 import { app } from 'electron'

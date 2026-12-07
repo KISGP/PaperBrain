@@ -1,14 +1,3 @@
-import type { LatexCompileLogLine, LatexCompileViewState, LatexCompileViewStore, LatexDocumentState, LatexDocumentStateStore, LatexWorkspaceTabItem } from '@renderer/features/latex/components/LatexDockviewPanels'
-import type { PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
-import type {
-  LatexCompileResult,
-  LatexImportEntry,
-  LatexImportResolution,
-  LatexImportResult,
-  LatexSynctexEditResult,
-  LatexWorkspaceEntry,
-} from '@shared/types'
-import type { GridImperativeHandle } from 'react-resizable-panels'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
@@ -16,21 +5,9 @@ import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
 import Switch from '@renderer/components/ui/Switch'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
-import {
-  LatexAssetPreviewPanel,
-
-  LatexCompileViewContext,
-
-  LatexFilesPanel,
-  LatexOutputPanel,
-  LatexPreviewPanel,
-  LatexSourcePanel,
-  LatexWorkspaceContext,
-  LatexWorkspaceHeaderActions,
-  LatexWorkspaceTab,
-
-} from '@renderer/features/latex/components/LatexDockviewPanels'
+import { LatexAssetPreviewPanel, type LatexCompileLogLine, LatexCompileViewContext, type LatexCompileViewState, type LatexCompileViewStore, type LatexDocumentState, type LatexDocumentStateStore, LatexFilesPanel, LatexOutputPanel, LatexPreviewPanel, LatexSourcePanel, LatexWorkspaceContext, LatexWorkspaceHeaderActions, LatexWorkspaceTab, type LatexWorkspaceTabItem } from '@renderer/features/latex/components/LatexDockviewPanels'
 import { disposeLatexEditorModel } from '@renderer/features/latex/components/LatexEditor'
+import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import { cn } from '@renderer/lib/cn'
 import { emit } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
@@ -39,6 +16,14 @@ import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/style
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { sanitizeId } from '@shared/lib/sanitize'
+import {
+  type LatexCompileResult,
+  type LatexImportEntry,
+  type LatexImportResolution,
+  type LatexImportResult,
+  type LatexSynctexEditResult,
+  type LatexWorkspaceEntry,
+} from '@shared/types'
 import {
   ChevronLeft,
   ChevronRight,
@@ -50,13 +35,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import {
-  Cell,
-  Grid,
-
-  Gridline,
-  useGridRef,
-} from 'react-resizable-panels'
+import { Cell, Grid, type GridImperativeHandle, Gridline, useGridRef } from 'react-resizable-panels'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import './LatexWorkspace.css'

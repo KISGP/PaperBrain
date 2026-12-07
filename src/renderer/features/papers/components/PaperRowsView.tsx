@@ -3,16 +3,15 @@
  * react-window 装配一份实现——子集视图不再各持一份拷贝。
  */
 
-import type { RowItem } from '@renderer/features/papers/components/PaperListRow'
-import type { PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
-import type { Paper } from '@shared/types'
 import type React from 'react'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import ListPane from '@renderer/features/papers/components/ListPane'
 import PaperCardList from '@renderer/features/papers/components/PaperCardList'
-import { Row, ROW_HEIGHT } from '@renderer/features/papers/components/PaperListRow'
+import { Row, ROW_HEIGHT, type RowItem } from '@renderer/features/papers/components/PaperListRow'
+import { type PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import { buildTagIndex } from '@shared/lib/paperOrder'
+import { type Paper } from '@shared/types'
 import { useMemo } from 'react'
 import { List } from 'react-window'
 

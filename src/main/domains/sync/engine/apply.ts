@@ -1,9 +1,8 @@
-import type { AttachmentPathChange } from '@main/domains/sync/engine/files'
-import type { RecordMergePlan, SyncSnapshot } from '@main/domains/sync/engine/types'
-import type { Core } from '@main/infra/core'
 import { renameSync, rmSync } from 'node:fs'
-import { reconcileAttachmentPaths } from '@main/domains/sync/engine/files'
+import { type AttachmentPathChange, reconcileAttachmentPaths } from '@main/domains/sync/engine/files'
 import { applyLocalRecords, readLocalRecords, recordContentsEqual } from '@main/domains/sync/engine/records'
+import { type RecordMergePlan, type SyncSnapshot } from '@main/domains/sync/engine/types'
+import { type Core } from '@main/infra/core'
 import log from 'electron-log/main'
 
 const syncLog = log.scope('sync')

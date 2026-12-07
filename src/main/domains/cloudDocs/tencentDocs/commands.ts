@@ -1,4 +1,4 @@
-import type { Cmd } from '@main/app/backend'
+import { type Cmd } from '@main/app/backend'
 import { closeTencentDocsEditors, openTencentDocsEditor } from '@main/domains/cloudDocs/tencentDocs/editor'
 import {
   appendDocument,

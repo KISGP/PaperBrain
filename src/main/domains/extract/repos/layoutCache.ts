@@ -3,10 +3,9 @@
  * 检测 worker 产出后由检测池写入，业务任务读缓存跳过重复推理。
  */
 
-import type { DbHandle } from '@main/infra/db/client'
-import type { LayoutBox } from '@shared/lib/layoutModel'
-import { newId, nowTs } from '@main/infra/db/client'
+import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { layoutPageCache } from '@main/infra/db/drizzle'
+import { type LayoutBox } from '@shared/lib/layoutModel'
 import { and, eq, inArray } from 'drizzle-orm'
 import log from 'electron-log/main'
 

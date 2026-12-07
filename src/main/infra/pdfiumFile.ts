@@ -1,6 +1,5 @@
-import type { PdfiumRawModule } from '@main/infra/pdfiumText'
 import { closeSync, fstatSync, fsyncSync, openSync, readSync, writeSync } from 'node:fs'
-import { getLib } from '@main/infra/pdfiumText'
+import { getLib, type PdfiumRawModule } from '@main/infra/pdfiumText'
 
 /**
  * @description 文件回调依赖的 PDFium WASM 接口。

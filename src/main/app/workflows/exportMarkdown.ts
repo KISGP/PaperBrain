@@ -2,9 +2,9 @@
  * @description PDF 转 Markdown 编排：导出前等待该附件的图表与公式产物就绪。
  */
 
-import type { FigureDeps } from '@main/domains/extract'
-import type { Core } from '@main/infra/core'
+import { type FigureDeps } from '@main/domains/extract'
 import { exportPdfToMarkdown } from '@main/domains/papers'
+import { type Core } from '@main/infra/core'
 
 /**
  * @description 导出编排依赖：论文存储上下文与图表提取业务依赖。

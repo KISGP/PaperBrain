@@ -4,8 +4,6 @@
  * 会话管理：chats.sqlite 内本论文的会话清单（下拉切换/新建/改名/删除），打开自动恢复由承载方（ReaderPdf）驱动。
  */
 
-import type { AgentMsg } from '@renderer/features/agent/store'
-import type { ChatSession } from '@shared/types'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import { Bubble, BubbleContent } from '@renderer/features/agent/components/ai/bubble'
@@ -23,15 +21,12 @@ import {
 } from '@renderer/features/agent/components/ai/message-scroller'
 import { PermissionPrompt } from '@renderer/features/agent/components/ai/permission-prompt'
 import { Response } from '@renderer/features/agent/components/ai/response'
-import {
-
-  defaultAgentIdOf,
-  useAgentStore,
-} from '@renderer/features/agent/store'
+import { type AgentMsg, defaultAgentIdOf, useAgentStore } from '@renderer/features/agent/store'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { logger } from '@renderer/lib/logger'
 import { paperDocKey } from '@shared/docKey'
+import { type ChatSession } from '@shared/types'
 import { Check, ChevronDown, Copy, History, Pencil, PictureInPicture2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'

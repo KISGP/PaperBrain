@@ -2,8 +2,8 @@
  * @description 检测后编排规则：跳过规则（水印/作者信息）与碎块并段。纯函数，编排层在翻译前调用。
  */
 
-import type { TranslateBlockData } from '@shared/types'
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
+import { type TranslateBlockData } from '@shared/types'
 
 const WATERMARK_RE = /open access version|computer vision foundation/i
 export const SKIP_WATERMARK = '水印行'

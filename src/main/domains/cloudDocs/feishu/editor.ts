@@ -1,13 +1,12 @@
-import type { Core } from '@main/infra/core'
-import type { EditorTabs } from '@main/infra/editorTabs'
-import type { WebContents } from 'electron'
 import { once } from 'node:events'
 import { getFeishuEditorUrl } from '@main/domains/cloudDocs/feishu/editorHost'
 import { componentAuth } from '@main/domains/cloudDocs/feishu/service'
+import { type Core } from '@main/infra/core'
+import { type EditorTabs } from '@main/infra/editorTabs'
 import { applyRendererProxy } from '@main/infra/proxy'
 import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs/provider'
 import { EXTERNAL_TAB_ICON } from '@shared/readerTabs'
-import { session, WebContentsView } from 'electron'
+import { session, type WebContents, WebContentsView } from 'electron'
 
 const PARTITION = 'persist:feishu-editor'
 const editorContents = new Set<WebContents>()

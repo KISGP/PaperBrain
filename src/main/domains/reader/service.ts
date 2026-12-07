@@ -4,9 +4,9 @@
  * 「恢复自动」不存快照，重算即可。标注证据不进 trace（annotations 表可现算）。
  */
 
-import type { Core, Emitter } from '@main/infra/core'
-import type { Json } from '@main/infra/db/client'
 import { annotatedPagesOf, getPaper, getReadingTrace, normalizeTrace, saveReadingTrace, scoreAuto, updatePaper } from '@main/domains/papers'
+import { type Core, type Emitter } from '@main/infra/core'
+import { type Json } from '@main/infra/db/client'
 
 export interface ReadingDeps {
   core: Core

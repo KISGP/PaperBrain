@@ -1,18 +1,9 @@
-import type { DbHandle } from '@main/infra/db/client'
-import type { StorageConfig } from '@main/infra/storageConfig'
-import type { WelcomeStatus } from '@shared/types'
 import { isAbsolute, join, resolve } from 'node:path'
-import { openLocalConn, openServerConn } from '@main/infra/db/client'
+import { type DbHandle, openLocalConn, openServerConn } from '@main/infra/db/client'
 import { extraIndexSql, localTables, serverSchemaTables } from '@main/infra/db/drizzle'
 import { createSchema } from '@main/infra/db/schema'
-import {
-  readStorageConfig,
-  readStorageSetupMarker,
-
-  storageConfigPath,
-  writeStorageConfig,
-  writeStorageSetupMarker,
-} from '@main/infra/storageConfig'
+import { readStorageConfig, readStorageSetupMarker, type StorageConfig, storageConfigPath, writeStorageConfig, writeStorageSetupMarker } from '@main/infra/storageConfig'
+import { type WelcomeStatus } from '@shared/types'
 import Database from 'better-sqlite3'
 import { app, shell } from 'electron'
 import log from 'electron-log/main'

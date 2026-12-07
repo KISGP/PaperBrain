@@ -2,7 +2,7 @@
  * @description rail 区块空态：虚线描边占位卡，居中弱化图标，纵向撑满所在区块。
  */
 
-import type { LucideIcon } from 'lucide-react'
+import { type LucideIcon } from 'lucide-react'
 
 interface RailEmptyCardProps {
   /** 占位卡内的弱化图标，按区块语义传入（分组 Folder / 标签 Tag）。 */

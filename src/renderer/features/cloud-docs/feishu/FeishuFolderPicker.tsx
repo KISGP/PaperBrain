@@ -1,4 +1,3 @@
-import type { FeishuFile } from '@shared/cloudDocs/feishu'
 import { Button } from '@renderer/components/ui/Button'
 import ModalShell from '@renderer/components/ui/ModalShell'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
@@ -6,6 +5,7 @@ import InfiniteListStates from '@renderer/features/cloud-docs/InfiniteListStates
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { useQueryErrorToast } from '@renderer/features/cloud-docs/useQueryErrorToast'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { type FeishuFile } from '@shared/cloudDocs/feishu'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { ChevronRight, Folder, FolderCheck, Home } from 'lucide-react'
 import { useState } from 'react'

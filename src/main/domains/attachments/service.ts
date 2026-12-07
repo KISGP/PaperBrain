@@ -5,11 +5,6 @@
  * 孤儿文件方向（文件多于行），残留由启动修复收敛；禁止产生「行在文件无」的死行。
  */
 
-import type { AttachmentDeps } from '@main/domains/attachments/types'
-import type { Core, Emitter } from '@main/infra/core'
-import type { Json } from '@main/infra/db/client'
-import type { AttachmentRevealTarget, AttachmentSource } from '@shared/types'
-import type { Dirent } from 'fs-extra'
 import { randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
@@ -17,7 +12,9 @@ import { basename, extname, isAbsolute, join, relative, sep } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { allAttachments, deleteAttachmentFolderRows, deleteAttachmentRow, firstPdfAttachment, getAttachment, getAttachmentByItem, getMainAttachment, insertAttachment, listAttachmentRows, paperExists, renameAttachmentFolderRows, renameAttachmentRow, switchMainAttachment } from '@main/domains/attachments/repos'
-import { isUnsafePathPart } from '@main/infra/core'
+import { type AttachmentDeps } from '@main/domains/attachments/types'
+import { type Core, type Emitter, isUnsafePathPart } from '@main/infra/core'
+import { type Json } from '@main/infra/db/client'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, attachmentsRoot, resolveFolder } from '@main/infra/paths'
 import {
@@ -25,23 +22,10 @@ import {
   isNoteAttachment,
 } from '@shared/lib/attachmentKinds'
 import { hasReservedFileChar } from '@shared/lib/sanitize'
+import { type AttachmentRevealTarget, type AttachmentSource } from '@shared/types'
 import { shell } from 'electron'
 import log from 'electron-log/main'
-import {
-
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readdirSync,
-  readFile,
-  readFileSync,
-  realpathSync,
-  remove,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'fs-extra'
+import { type Dirent, existsSync, lstatSync, mkdirSync, readdirSync, readFile, readFileSync, realpathSync, remove, renameSync, rmSync, statSync, writeFileSync } from 'fs-extra'
 
 export type { AttachmentDeps } from '@main/domains/attachments/types'
 

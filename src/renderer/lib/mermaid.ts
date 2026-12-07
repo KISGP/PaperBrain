@@ -1,6 +1,6 @@
-import type { DiagramPlugin, MermaidInstance } from '@streamdown/mermaid'
-import type { MermaidConfig } from 'mermaid'
 import { resolvedTheme } from '@renderer/lib/theme'
+import { type DiagramPlugin, type MermaidInstance } from '@streamdown/mermaid'
+import { type MermaidConfig } from 'mermaid'
 
 // 各图型关闭 useMaxWidth：svg 输出固定 px 宽高，舞台按该原始尺寸计算缩放。
 const FIXED_SIZE_DIAGRAMS = {

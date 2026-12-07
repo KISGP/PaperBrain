@@ -1,4 +1,4 @@
-import type { SyncProgress } from '@shared/sync'
+import { type SyncProgress } from '@shared/sync'
 import { create } from 'zustand'
 
 /**

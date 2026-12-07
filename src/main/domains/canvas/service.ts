@@ -5,15 +5,14 @@
  * 损坏文件一律拒绝读写，写回前以 mtime 复核防与编辑器自动保存互相覆盖。
  */
 
-import type { ElementInput } from '@main/domains/canvas/core/normalize'
-import type { ExcalidrawBoundElement, ServerElement } from '@main/domains/canvas/types'
-import type { Core, Emitter } from '@main/infra/core'
 import { dirname } from 'node:path'
 import { createCanvas, DEFAULT_CANVAS_NAME, EMPTY_SCENE, getAttachmentByItem, insertAttachment, readText, writeText } from '@main/domains/attachments'
 import { describeScene } from '@main/domains/canvas/core/describe'
 import { expandElementsForExport } from '@main/domains/canvas/core/expandElements'
-import { prepareElement, prepareElementUpdate } from '@main/domains/canvas/core/normalize'
+import { type ElementInput, prepareElement, prepareElementUpdate } from '@main/domains/canvas/core/normalize'
+import { type ExcalidrawBoundElement, type ServerElement } from '@main/domains/canvas/types'
 import { getPaper } from '@main/domains/papers'
+import { type Core, type Emitter } from '@main/infra/core'
 import { attachmentPath } from '@main/infra/paths'
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'fs-extra'
 

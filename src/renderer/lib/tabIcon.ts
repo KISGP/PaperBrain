@@ -4,8 +4,7 @@
  * 未命中映射返回 null，调用方回退描边文件图标。
  */
 
-import type { ExternalTabIcon, ReaderTabIcon } from '@shared/readerTabs'
-import { EXTERNAL_TAB_ICON } from '@shared/readerTabs'
+import { EXTERNAL_TAB_ICON, type ExternalTabIcon, type ReaderTabIcon } from '@shared/readerTabs'
 
 /**
  * @description 扩展名到彩色 SVG 的映射（public/assets，自带类型色）。

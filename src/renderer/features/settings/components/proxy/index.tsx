@@ -10,7 +10,7 @@ import SectionCard from '@renderer/components/ui/SectionCard'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { saveSetting } from '@renderer/lib/settings'
 import { useQueryClient } from '@tanstack/react-query'
-import { Activity, Loader } from 'lucide-react'
+import { Loader, PlugZap } from 'lucide-react'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 
@@ -88,7 +88,7 @@ export default function ProxySettings() {
               >
                 {testing
                   ? <Loader className="animate-spin" />
-                  : <Activity />}
+                  : <PlugZap />}
               </Button>
             </>
           )}

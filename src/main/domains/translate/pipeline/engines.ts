@@ -8,19 +8,10 @@
  * 全部端点经应用统一出口 appFetch 发起（遵守应用级代理设置）。
  */
 
-import type { TranslateLlmConfig, TranslateLlmItem } from '@main/domains/translate/pipeline/llm'
-import type { CommercialTranslateEngine, TranslateCommercialCfgs } from '@shared/lib/translateEngines'
 import { createHash, createHmac, randomUUID } from 'node:crypto'
-import { translateBatch } from '@main/domains/translate/pipeline/llm'
+import { translateBatch, type TranslateLlmConfig, type TranslateLlmItem } from '@main/domains/translate/pipeline/llm'
 import { appFetch } from '@main/infra/proxy'
-import {
-  commercialCfgsOf,
-
-  isBuiltinTranslateEngine,
-  isCommercialTranslateEngine,
-  profilesOf,
-
-} from '@shared/lib/translateEngines'
+import { commercialCfgsOf, type CommercialTranslateEngine, isBuiltinTranslateEngine, isCommercialTranslateEngine, profilesOf, type TranslateCommercialCfgs } from '@shared/lib/translateEngines'
 
 /**
  * @description 内部分发用翻译引擎值：openai-compat 即模型档案（LLM 批管线）；商业引擎值为 BYOK 端点。

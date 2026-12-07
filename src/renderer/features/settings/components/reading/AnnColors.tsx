@@ -7,7 +7,6 @@
  * 删除保护：色板至少保留一个颜色（AI 选色与手动批注的底线）。
  */
 
-import type { AnnColor } from '@shared/lib/annColors'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
@@ -15,7 +14,7 @@ import { SettingRow } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
 import { emit } from '@renderer/lib/ipc'
 import { saveSetting } from '@renderer/lib/settings'
-import { annColorsOf } from '@shared/lib/annColors'
+import { type AnnColor, annColorsOf } from '@shared/lib/annColors'
 import { useQueryClient } from '@tanstack/react-query'
 import Sketch from '@uiw/react-color-sketch'
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react'

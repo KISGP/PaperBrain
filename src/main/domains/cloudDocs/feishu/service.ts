@@ -1,15 +1,13 @@
-import type { OAuthTokenResponse } from '@main/domains/cloudDocs/feishu/deviceAuth'
-import type { Core } from '@main/infra/core'
-import type { FeishuComponentAuth, FeishuConnection, FeishuFile, FeishuFileAction, FeishuFileActionResult, FeishuFilePage, FeishuRegistrationStatus, FeishuSearchPage, FeishuWikiNodePage, FeishuWikiSpacePage } from '@shared/cloudDocs/feishu'
 import { createHash, randomBytes } from 'node:crypto'
 import { createApiClient, request, sdkData } from '@main/domains/cloudDocs/feishu/api'
-import { authorizeDevice, refreshDeviceToken } from '@main/domains/cloudDocs/feishu/deviceAuth'
+import { authorizeDevice, type OAuthTokenResponse, refreshDeviceToken } from '@main/domains/cloudDocs/feishu/deviceAuth'
 import { authorize } from '@main/domains/cloudDocs/feishu/oauth'
 import { registerApplication } from '@main/domains/cloudDocs/feishu/registration'
+import { type Core } from '@main/infra/core'
 import { defineSecureSetting } from '@main/infra/secureSettings'
 import { createTokenStore } from '@main/infra/tokenStore'
 import { CancelledError } from '@shared/cancelledError'
-import { FEISHU_DOCUMENT_WRITE_SCOPE, isFeishuMovableFileType } from '@shared/cloudDocs/feishu'
+import { FEISHU_DOCUMENT_WRITE_SCOPE, type FeishuComponentAuth, type FeishuConnection, type FeishuFile, type FeishuFileAction, type FeishuFileActionResult, type FeishuFilePage, type FeishuRegistrationStatus, type FeishuSearchPage, type FeishuWikiNodePage, type FeishuWikiSpacePage, isFeishuMovableFileType } from '@shared/cloudDocs/feishu'
 import { safeStorage, shell } from 'electron'
 
 /**

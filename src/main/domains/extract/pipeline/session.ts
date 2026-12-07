@@ -1,4 +1,4 @@
-import type { OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
+import { type OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
 import * as ort from 'onnxruntime-node'
 
 /**

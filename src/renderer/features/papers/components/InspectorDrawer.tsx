@@ -1,4 +1,3 @@
-import type { PaperDetail, PaperPage } from '@shared/types'
 import type React from 'react'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
@@ -32,6 +31,7 @@ import { isPaperView } from '@renderer/store/store'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { opensInReader } from '@shared/lib/attachmentKinds'
 import { authorsText } from '@shared/lib/paperOrder'
+import { type PaperDetail, type PaperPage } from '@shared/types'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
 import {

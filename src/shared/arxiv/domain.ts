@@ -3,8 +3,8 @@
  * 通用检索筛选契约（条件行/排序键/选项清单）在 src/shared/search/filters.ts。
  */
 
-import type { SearchSort } from '@shared/search/filters'
 import { sanitizeId } from '@shared/lib/sanitize'
+import { type SearchSort } from '@shared/search/filters'
 
 /**
  * @description 归一化 arXiv ID：剥 abs URL / arXiv: 前缀与版本号。

@@ -5,9 +5,6 @@
  * 成功后改写，失败或取消一律留在原位置。
  */
 
-import type { Deps } from '@main/app/backend'
-import type { DbHandle } from '@main/infra/db/client'
-import type { StorageMigrationProgress } from '@shared/events'
 import {
   dirname,
   isAbsolute,
@@ -17,7 +14,9 @@ import {
   resolve,
   sep,
 } from 'node:path'
+import { type Deps } from '@main/app/backend'
 import { cancelAllDownloads } from '@main/domains/download'
+import { type DbHandle } from '@main/infra/db/client'
 import { setStorageFrozen } from '@main/infra/freeze'
 import {
   readStorageConfig,
@@ -25,6 +24,7 @@ import {
 } from '@main/infra/storageConfig'
 import { closeAllTabs } from '@main/tabs'
 import { closeAll } from '@main/windows/chatWindow'
+import { type StorageMigrationProgress } from '@shared/events'
 import { app } from 'electron'
 import log from 'electron-log/main'
 import {

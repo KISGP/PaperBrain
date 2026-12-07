@@ -2,7 +2,6 @@
  * @description 设置页「订阅源」面板：自定义 feed 添加、源清单（启停 / 展开编辑名称与地址 / 删除）。
  */
 
-import type { Feed } from '@shared/types'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
@@ -15,6 +14,7 @@ import { GroupCaption } from '@renderer/features/settings/ui'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
+import { type Feed } from '@shared/types'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ChevronDown,

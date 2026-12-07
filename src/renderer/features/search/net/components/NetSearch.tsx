@@ -1,9 +1,4 @@
-import type { MergedSearchItem, ResultView } from '@renderer/features/search/net/lib/aggregate'
-import type { SearchHistoryEntry } from '@renderer/features/search/net/store'
-import type { SearchFilters } from '@shared/search/filters'
-import type { SearchSourceId } from '@shared/search/net/sources'
 import type React from 'react'
-import type { ReactNode } from 'react'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import MathText from '@renderer/components/ui/MathText'
@@ -13,7 +8,7 @@ import SearchSkeleton from '@renderer/components/widget/SearchSkeleton'
 import AdvancedPanel from '@renderer/features/search/net/components/AdvancedPanel'
 import PreviewDrawer from '@renderer/features/search/net/components/PreviewDrawer'
 import SearchAbstract from '@renderer/features/search/net/components/SearchAbstract'
-import { resultView } from '@renderer/features/search/net/lib/aggregate'
+import { type MergedSearchItem, type ResultView, resultView } from '@renderer/features/search/net/lib/aggregate'
 import {
   SEARCH_SOURCES,
   SOURCE_BADGE_CLS,
@@ -21,14 +16,15 @@ import {
   sourceAvailable,
   sourceEnabled,
 } from '@renderer/features/search/net/lib/sources'
-import { useSearchStore } from '@renderer/features/search/net/store'
+import { type SearchHistoryEntry, useSearchStore } from '@renderer/features/search/net/store'
 import { cn } from '@renderer/lib/cn'
 import { isUiMotionReduced } from '@renderer/lib/motion'
 import { authorsSummary } from '@shared/lib/paperOrder'
-import { filtersKey, filtersSummary, hasActiveFilters } from '@shared/search/filters'
+import { filtersKey, filtersSummary, hasActiveFilters, type SearchFilters } from '@shared/search/filters'
+import { type SearchSourceId } from '@shared/search/net/sources'
 import gsap from 'gsap'
 import { ChevronDown, Layers, Loader, RefreshCw, Search as SearchIcon, SlidersHorizontal } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
 interface SourceOpt {
   id: SearchSourceId | 'all'

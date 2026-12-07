@@ -2,8 +2,8 @@
  * @description PDF 文档加载：doc URL 参数解析 + PdfDocClient 生命周期 + 每页 scale=1 尺寸。
  */
 
-import type { PageInfo, PdfDocInit } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { type PageInfo, type PdfDocInit } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { logger } from '@renderer/lib/logger'
 import { docInfoOf } from '@shared/docKey'
 import { useCallback, useEffect, useMemo, useState } from 'react'

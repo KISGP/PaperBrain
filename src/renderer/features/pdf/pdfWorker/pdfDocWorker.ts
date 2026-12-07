@@ -4,8 +4,7 @@
  * RPC 用 Comlink（expose）；共享状态在 pdfDocCtx，引用域在 pdfDocCitation，渲染队列在 pdfDocRender。
  */
 
-import type { PdfDocApi, TextContentLike } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
-import type { LinkInfo, OutlineNode, PageInfo, PdfDocInit } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import { type PdfDocApi, type TextContentLike } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
 import { citation, citationTargetCache, itemCache, resolveDest, rowCache } from '@renderer/features/pdf/pdfWorker/pdfDocCitation'
 import {
   docRef,
@@ -18,6 +17,7 @@ import {
 } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
 import { buildAnchoredPages, clearFlowCache, findRange, locateKeyword, locateQuote } from '@renderer/features/pdf/pdfWorker/pdfDocQuote'
 import { cancelRender, cropCache, cropRegion, scheduleRender } from '@renderer/features/pdf/pdfWorker/pdfDocRender'
+import { type LinkInfo, type OutlineNode, type PageInfo, type PdfDocInit } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import * as Comlink from 'comlink'
 import * as pdfjsLib from 'pdfjs-dist'
 

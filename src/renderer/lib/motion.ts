@@ -1,6 +1,6 @@
-import type { UiMotionSetting } from '@shared/types'
 import { emit, listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
+import { type UiMotionSetting } from '@shared/types'
 
 const MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 

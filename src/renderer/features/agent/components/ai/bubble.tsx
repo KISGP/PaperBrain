@@ -3,10 +3,9 @@
  * 改造点：cva 变体由 cn-* 钩子改写为项目令牌具体类；Slot 取 radix-ui 统一包。
  */
 
-import type { VariantProps } from 'class-variance-authority'
 import type * as React from 'react'
 import { cn } from '@renderer/lib/cn'
-import { cva } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
 
 const bubbleVariants = cva(

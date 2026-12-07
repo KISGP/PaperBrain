@@ -1,10 +1,9 @@
-import type { Core, Emitter } from '@main/infra/core'
-import type { FSWatcher } from 'chokidar'
 import { relative, sep } from 'node:path'
 import { allPapers } from '@main/domains/papers/repos/papers'
+import { type Core, type Emitter } from '@main/infra/core'
 import { attachmentsRoot } from '@main/infra/paths'
 import { sanitizeId } from '@shared/lib/sanitize'
-import { watch } from 'chokidar'
+import { type FSWatcher, watch } from 'chokidar'
 import log from 'electron-log/main'
 import { mkdirSync } from 'fs-extra'
 

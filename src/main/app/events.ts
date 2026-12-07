@@ -2,7 +2,7 @@
  * @description 事件通道：主进程 → 渲染层广播，与阅读窗壳手势命令（emit 通道复用）的就地拦截。
  */
 
-import type { Deps } from '@main/app/backend'
+import { type Deps } from '@main/app/backend'
 import { listAttachments } from '@main/domains/attachments'
 import { allReaderWebContents, attachmentMenuItems, buildAttachmentMenuTree, dragEnd, dragMove, dragStart, enterSplit, exitSplit, focusedPaperTab, focusTab, getTabContextMenuState, markLatexWorkspaceReady, moveTabsToNewWindow, pushTabsFor, readerPageReady, reloadTab, reorderTabs, requestCloseTab, requestCloseTabs, resolveLatexCloseRequest, sendToShell, setDocClosedHook, setFocusedSlot, setSplitRatio, shells, splitPicker, splitTabs, swapSplit } from '@main/tabs'
 import { closeForDoc, markAttachReady } from '@main/windows/chatWindow'

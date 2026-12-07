@@ -1,6 +1,6 @@
-import type { AnnotationCardOrder } from '@shared/types'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
+import { type AnnotationCardOrder } from '@shared/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 

@@ -6,15 +6,12 @@
  * 值域选项表与主进程解析同源于 shared/lib/translateEngines。引擎即时保存，数据清理计数进页刷新。
  */
 
-import type { SelectOption } from '@renderer/components/ui/Select'
-import type { CommercialTranslateEngine, TranslateCommercialCfgs } from '@shared/lib/translateEngines'
-import type { Settings } from '@shared/types'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { NumberInput } from '@renderer/components/ui/NumberInput'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import Segmented from '@renderer/components/ui/Segmented'
-import Select from '@renderer/components/ui/Select'
+import Select, { type SelectOption } from '@renderer/components/ui/Select'
 import { DetailField, GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
@@ -25,18 +22,8 @@ import {
   TRANSLATE_CONCURRENCY,
   TRANSLATE_CONCURRENCY_GEARS,
 } from '@shared/lib/settingsMeta'
-import {
-  COMMERCIAL_ENGINE_FIELDS,
-  COMMERCIAL_ENGINE_HINTS,
-  COMMERCIAL_ENGINE_OPTIONS,
-  commercialCfgsOf,
-  commercialRawOf,
-
-  profilesOf,
-  TRANSLATE_ENGINE_OPTIONS,
-
-  WORD_ENGINE_EXTRA_OPTIONS,
-} from '@shared/lib/translateEngines'
+import { COMMERCIAL_ENGINE_FIELDS, COMMERCIAL_ENGINE_HINTS, COMMERCIAL_ENGINE_OPTIONS, commercialCfgsOf, commercialRawOf, type CommercialTranslateEngine, profilesOf, TRANSLATE_ENGINE_OPTIONS, type TranslateCommercialCfgs, WORD_ENGINE_EXTRA_OPTIONS } from '@shared/lib/translateEngines'
+import { type Settings } from '@shared/types'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, PlugZap, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -146,7 +133,7 @@ function CommercialCards() {
 
   return (
     <>
-      <GroupCaption>商业翻译服务</GroupCaption>
+      <GroupCaption>翻译服务</GroupCaption>
       <SectionCard>
         {COMMERCIAL_ENGINE_OPTIONS.map(({ value: engine, label }) => {
           const open = !!openIds[engine]
@@ -419,7 +406,6 @@ export default function TranslateSettings() {
           description="超过该时长（分钟）的翻译缓存不再复用，应用启动时自动清理；0 表示永久。"
           control={(
             <NumberInput
-              className="w-30"
               fieldClassName="text-right"
               min={0}
               placeholder="30"

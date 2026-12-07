@@ -1,7 +1,3 @@
-import type { SyncEngineOutput, SyncProgressUpdate } from '@main/domains/sync/engine/types'
-import type { SyncFileBackend } from '@main/domains/sync/types'
-import type { Core } from '@main/infra/core'
-import type { SyncHistoryItem, SyncMode } from '@shared/sync'
 import { applyRecordChanges } from '@main/domains/sync/engine/apply'
 import { getFileAssets, prepareFileSync, removeUnreferencedLocalAssets } from '@main/domains/sync/engine/files'
 import { ConcurrentPublishError, publishRecordChanges, publishRemoteManifest, transferFileChanges } from '@main/domains/sync/engine/publish'
@@ -10,6 +6,10 @@ import { recordContentsEqual, recordDisplayName } from '@main/domains/sync/engin
 import { cloneManifest } from '@main/domains/sync/engine/remote'
 import { readSyncSnapshot } from '@main/domains/sync/engine/snapshot'
 import { getPendingConflicts, writeBaseline, writeConflicts } from '@main/domains/sync/engine/state'
+import { type SyncEngineOutput, type SyncProgressUpdate } from '@main/domains/sync/engine/types'
+import { type SyncFileBackend } from '@main/domains/sync/types'
+import { type Core } from '@main/infra/core'
+import { type SyncHistoryItem, type SyncMode } from '@shared/sync'
 
 export type { SyncEngineOutput } from '@main/domains/sync/engine/types'
 

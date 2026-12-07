@@ -5,22 +5,10 @@
  * 写 data-theme（媒体查询只作系统档监听源）。跨窗同步：设置保存 → emit → main 转播全部窗口与阅读标签。
  */
 
-import type { RadixSchemePair, ThemeSchemeRef } from '@shared/lib/themeSchemes'
-import type { ThemeSetting } from '@shared/types'
 import { emit, listen } from '@renderer/lib/ipc'
 import { isUiMotionReduced } from '@renderer/lib/motion'
-import {
-  DEFAULT_THEME_SCHEME,
-  isCustomSchemeRef,
-  normalizeCustomSchemes,
-  normalizeSchemePair,
-  normalizeThemeSchemeRef,
-
-  schemeCssVars,
-  schemePairOf,
-  THEME_SCHEME_CSS_VARS,
-
-} from '@shared/lib/themeSchemes'
+import { DEFAULT_THEME_SCHEME, isCustomSchemeRef, normalizeCustomSchemes, normalizeSchemePair, normalizeThemeSchemeRef, type RadixSchemePair, schemeCssVars, schemePairOf, THEME_SCHEME_CSS_VARS, type ThemeSchemeRef } from '@shared/lib/themeSchemes'
+import { type ThemeSetting } from '@shared/types'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
 /**

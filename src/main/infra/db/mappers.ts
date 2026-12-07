@@ -3,8 +3,8 @@
  * （authors JSON 解析、segments JSON 解析、聚合挂载）。
  */
 
-import type { Json } from '@main/infra/db/client'
-import type { annotations, papers } from '@main/infra/db/drizzle'
+import { type Json } from '@main/infra/db/client'
+import { type annotations, type papers } from '@main/infra/db/drizzle'
 
 /**
  * @description JSON 文本列宽松解析：非字符串或解析失败回落给定默认值（损坏数据降级不抛错）。
