@@ -87,19 +87,19 @@ function renderCreateIndexes(table: SQLiteTable): string[] {
 }
 
 /**
- * @description 生成建库脚本（表在前、索引在后，语句间以分号分隔），schema.ts 直接 exec。
+ * @description 生成建库脚本（表在前、索引与视图在后，语句间以分号分隔），schema.ts 直接 exec。
  * @param tables 本库的表集合（serverTables / localTables）。
- * @param extraIndexSql 表达式索引透传语句（仅 server 集合携带）。
+ * @param extraSchemaSql 表定义之外的透传语句：表达式索引与读视图（仅 server 集合携带）。
  */
 export function generateSchemaSql(
   tables: SQLiteTable[],
-  extraIndexSql: string[] = [],
+  extraSchemaSql: string[] = [],
 ): string {
   const stmts: string[] = []
   for (const table of tables) {
     stmts.push(renderCreateTable(table))
     stmts.push(...renderCreateIndexes(table))
   }
-  stmts.push(...extraIndexSql)
+  stmts.push(...extraSchemaSql)
   return `${stmts.join(';\n')};`
 }

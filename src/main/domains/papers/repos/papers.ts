@@ -4,45 +4,34 @@
 
 import { attachmentsOf } from '@main/domains/attachments'
 import { groupIdsOf } from '@main/domains/papers/repos/groups'
+import { pruneZeroRefTags } from '@main/domains/papers/repos/tagPrune'
 import { ensureVenue, venueNameMap } from '@main/domains/papers/repos/venues'
-import { type DbHandle, type Json, newId, nowTs } from '@main/infra/db/client'
+import { type DbHandle, type Json, newId, nowTs, type Tx } from '@main/infra/db/client'
 import {
   groups,
   itemGroups,
   items,
   itemTags,
   papers,
+  paperTagMemberships,
   tags,
+  venueEasyScholar,
+  venueEasyScholarMetrics,
+  venues,
+  venueTags,
 } from '@main/infra/db/drizzle'
 import { parseLoose, rowToPaper } from '@main/infra/db/mappers'
 import { bumpPapersVersion } from '@main/infra/papersVersion'
+import { isRecord } from '@main/infra/records'
 import { normalizeDoi } from '@shared/arxiv/domain'
+import { type VenueTagChange } from '@shared/easyScholar'
 import { isHexColor } from '@shared/lib/tagColor'
+import { type PaperPatch } from '@shared/types'
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import log from 'electron-log/main'
 
-/**
- * @description drizzle 事务对象类型（transaction 回调入参），供同事务内复用的清理语句使用。
- */
-type Tx = Parameters<Parameters<DbHandle['db']['transaction']>[0]>[0]
-
-/**
- * @description 零引用标签清理（幂等）：删除「无任何直接挂载、且不是任何被引用标签祖先」的字典行。
- * 仅经子级被引用的结构性父节点保留（否则子标签的父链断裂）。
- */
-function pruneZeroRefTags(tx: Tx): void {
-  tx.run(sql`
-    WITH RECURSIVE ref(id) AS (
-      SELECT DISTINCT tag_id FROM item_tags
-    ),
-    up(id) AS (
-      SELECT id FROM ref
-      UNION
-      SELECT t.parent_id FROM tags t JOIN up ON t.id = up.id WHERE t.parent_id IS NOT NULL
-    )
-    DELETE FROM tags WHERE id NOT IN (SELECT id FROM up)
-  `)
-}
+// 标签子树计数向上展开的层数上限。
+const MAX_TAG_DEPTH = 64
 
 /**
  * @description 全部论文行（按条目创建时间升序），带标签/分组/venue 展示名；list 形态不含摘要与附件。
@@ -117,9 +106,9 @@ export function listPapersBrief(handle: DbHandle, offset: number, limit: number)
   const tagNames = new Map<string, string[]>()
   if (ids.size) {
     for (const t of handle.db
-      .select({ itemId: itemTags.itemId, name: tags.name })
-      .from(itemTags)
-      .innerJoin(tags, eq(itemTags.tagId, tags.id))
+      .select({ itemId: paperTagMemberships.itemId, name: tags.name })
+      .from(paperTagMemberships)
+      .innerJoin(tags, eq(paperTagMemberships.tagId, tags.id))
       .all()) {
       if (!ids.has(t.itemId))
         continue
@@ -171,7 +160,7 @@ export function getPaper(handle: DbHandle, id: string): Json | null {
   if (!r)
     return null
   const names = venueNameMap(handle)
-  return rowToPaper(
+  const view = rowToPaper(
     r.paper,
     r.createdAt ?? null,
     'detail',
@@ -182,6 +171,10 @@ export function getPaper(handle: DbHandle, id: string): Json | null {
       ? names.get(r.paper.venueId) ?? null
       : null,
   )
+  return {
+    ...view,
+    editableTagIds: userTagIdsOf(handle, id),
+  }
 }
 
 /**
@@ -206,9 +199,22 @@ export function setPaperBibtex(handle: DbHandle, id: string, bibtex: string): vo
 }
 
 /**
- * @description 该条目挂载的标签 id（按挂载顺序）。
+ * @description 读取条目可见的标签标识。
  */
 function tagIdsOf(handle: DbHandle, itemId: string): string[] {
+  return handle.db
+    .select({ tagId: paperTagMemberships.tagId })
+    .from(paperTagMemberships)
+    .where(eq(paperTagMemberships.itemId, itemId))
+    .orderBy(sql`${paperTagMemberships.manualOrder} ASC NULLS LAST`, paperTagMemberships.tagId)
+    .all()
+    .map(r => r.tagId)
+}
+
+/**
+ * @description 读取用户可编辑的条目标签标识。
+ */
+export function userTagIdsOf(handle: DbHandle, itemId: string): string[] {
   return handle.db
     .select({ tagId: itemTags.tagId })
     .from(itemTags)
@@ -219,13 +225,13 @@ function tagIdsOf(handle: DbHandle, itemId: string): string[] {
 }
 
 /**
- * @description 全部条目-标签挂载（整表，rowid 序 = 挂载序）；allPapers 分组聚合用。
+ * @description 读取全部条目的可见标签关联。
  */
 function itemTagsOfAll(handle: DbHandle): Array<{ itemId: string, tagId: string }> {
   return handle.db
-    .select({ itemId: itemTags.itemId, tagId: itemTags.tagId })
-    .from(itemTags)
-    .orderBy(sql`rowid`)
+    .select({ itemId: paperTagMemberships.itemId, tagId: paperTagMemberships.tagId })
+    .from(paperTagMemberships)
+    .orderBy(sql`${paperTagMemberships.manualOrder} ASC NULLS LAST`, paperTagMemberships.tagId)
     .all()
 }
 
@@ -331,10 +337,10 @@ export function papersByIds(handle: DbHandle, ids: string[]): Json[] {
   const byId = new Map(rows.map(r => [r.paper.id, r] as const))
   const tagsByItem = new Map<string, string[]>()
   for (const t of handle.db
-    .select({ itemId: itemTags.itemId, tagId: itemTags.tagId })
-    .from(itemTags)
-    .where(inArray(itemTags.itemId, ids))
-    .orderBy(sql`rowid`)
+    .select({ itemId: paperTagMemberships.itemId, tagId: paperTagMemberships.tagId })
+    .from(paperTagMemberships)
+    .where(inArray(paperTagMemberships.itemId, ids))
+    .orderBy(sql`${paperTagMemberships.manualOrder} ASC NULLS LAST`, paperTagMemberships.tagId)
     .all()) {
     const arr = tagsByItem.get(t.itemId)
     if (arr)
@@ -393,24 +399,24 @@ export function membershipCounts(handle: DbHandle): {
   `))
     groupCounts[r.id] = Number(r.n)
   const tagCounts: Record<string, number> = {}
-  for (const r of handle.db.all<{ id: string, n: number }>(sql`
-    WITH RECURSIVE up(tag_id, item_id) AS (
-      SELECT it.tag_id, it.item_id
-      FROM item_tags it JOIN items i ON i.id = it.item_id AND i.type = 'paper'
-      UNION
-      SELECT t.parent_id, up.item_id FROM tags t JOIN up ON t.id = up.tag_id
-      WHERE t.parent_id IS NOT NULL
-    )
-    SELECT tag_id AS id, count(DISTINCT item_id) AS n FROM up GROUP BY tag_id
-  `))
-    tagCounts[r.id] = Number(r.n)
   const tagDirectCounts: Record<string, number> = {}
-  for (const r of handle.db.all<{ id: string, n: number }>(sql`
-    SELECT it.tag_id AS id, count(DISTINCT it.item_id) AS n
-    FROM item_tags it JOIN items i ON i.id = it.item_id AND i.type = 'paper'
-    GROUP BY it.tag_id
-  `))
-    tagDirectCounts[r.id] = Number(r.n)
+  // UNION ALL 不去重，深度上限保证标签树出现环时递归仍然终止；标签树的实际深度远低于该上限。
+  for (const r of handle.db.all<{ id: string, direct: number, n: number }>(sql`
+    WITH RECURSIVE up(tag_id, item_id, depth) AS (
+      SELECT it.tag_id, it.item_id, 0
+      FROM effective_paper_tag_memberships it JOIN items i ON i.id = it.item_id AND i.type = 'paper'
+      UNION ALL
+      SELECT t.parent_id, up.item_id, up.depth + 1 FROM tags t JOIN up ON t.id = up.tag_id
+      WHERE t.parent_id IS NOT NULL AND up.depth < ${MAX_TAG_DEPTH}
+    )
+    SELECT tag_id AS id,
+      count(DISTINCT CASE WHEN depth = 0 THEN item_id END) AS direct,
+      count(DISTINCT item_id) AS n
+    FROM up GROUP BY tag_id
+  `)) {
+    tagCounts[r.id] = Number(r.n)
+    tagDirectCounts[r.id] = Number(r.direct)
+  }
   return { groupCounts, tagCounts, tagDirectCounts }
 }
 
@@ -441,10 +447,10 @@ export function tagMemberIds(handle: DbHandle, tagIds: string[]): string[] {
   if (!tagIds.length)
     return []
   return handle.db
-    .selectDistinct({ itemId: itemTags.itemId })
-    .from(itemTags)
-    .innerJoin(items, eq(itemTags.itemId, items.id))
-    .where(and(inArray(itemTags.tagId, tagIds), eq(items.type, 'paper')))
+    .selectDistinct({ itemId: paperTagMemberships.itemId })
+    .from(paperTagMemberships)
+    .innerJoin(items, eq(paperTagMemberships.itemId, items.id))
+    .where(and(inArray(paperTagMemberships.tagId, tagIds), eq(items.type, 'paper')))
     .all()
     .map(r => r.itemId)
 }
@@ -501,16 +507,34 @@ const SORT_AFFECTING_KEYS = [
   'venue',
   'pinned',
   'tags',
+  'tagChange',
   'groupIds',
 ] as const
 
 /**
+ * @description 校验单条用户标签挂载操作。
+ * @param value patch 中该字段的原始值。
+ * @returns 合法的增删操作，字段缺省时为 undefined。
+ * @remarks 其余形态一律抛错。
+ */
+function parseTagChange(value: unknown): PaperPatch['tagChange'] {
+  if (value === undefined)
+    return undefined
+  if (isRecord(value) && typeof value.tagId === 'string'
+    && (value.action === 'add' || value.action === 'remove')) {
+    return { tagId: value.tagId, action: value.action }
+  }
+  throw new Error('标签操作无效。')
+}
+
+/**
  * @description 论文字段 patch 合并更新并返回最新行（不存在返回 null）。
- * @remarks venue 传名字先 upsert 字典（事务外同一连接）再引用 id，空串置 NULL 清除出处；tags/groupIds 数组整体替换，tags 字典外 id 丢弃并告警、groupIds 字典外 id 抛错；月/日有日必有月约束；挂载写路径顺带清零引用标签。
+ * @remarks venue 传名字先 upsert 字典（事务外同一连接）再引用 id，空串置 NULL 清除出处；tags/groupIds 数组整体替换，tags 字典外 id 丢弃并告警、groupIds 字典外 id 抛错；tagChange 增删单条用户挂载，优先于 tags 生效，字典外 id 同样丢弃并告警；月/日有日必有月约束；挂载写路径顺带清零引用标签。
  */
 export function updatePaper(handle: DbHandle, id: string, patch: Json): Json | null {
   if ('pinned' in patch && typeof patch.pinned !== 'boolean')
     throw new Error('pinned 必须是布尔值')
+  const change = parseTagChange(patch.tagChange)
   const venueId
     = 'venue' in patch && typeof patch.venue === 'string'
       ? ensureVenue(handle, patch.venue)
@@ -592,7 +616,20 @@ export function updatePaper(handle: DbHandle, id: string, patch: Json): Json | n
     }
     // 标签：tag id 数组整体替换；字典外 id 丢弃并告警（返回的 paper 反映过滤后的真实挂载，
     // 前端缓存随之自动纠正）
-    if ('tags' in patch && Array.isArray(patch.tags)) {
+    if (change) {
+      if (change.action === 'add') {
+        if (tx.select({ id: tags.id }).from(tags).where(eq(tags.id, change.tagId)).get())
+          tx.insert(itemTags).values({ itemId: id, tagId: change.tagId }).onConflictDoNothing().run()
+        else
+          log.warn(`updatePaper 丢弃不存在的标签 id: ${change.tagId}（paper=${id}）`)
+      }
+      else {
+        const removed = tx.delete(itemTags).where(and(eq(itemTags.itemId, id), eq(itemTags.tagId, change.tagId))).run()
+        if (removed.changes)
+          pruneZeroRefTags(tx)
+      }
+    }
+    else if ('tags' in patch && Array.isArray(patch.tags)) {
       for (const t of patch.tags) {
         if (typeof t !== 'string')
           throw new TypeError('tags 必须是 tag id 数组')
@@ -690,9 +727,9 @@ export function graphPapers(
 ): Array<{ id: string, title: string | null, tagIds: string[] }> {
   const tagsByItem = new Map<string, string[]>()
   for (const r of handle.db
-    .select({ itemId: itemTags.itemId, tagId: itemTags.tagId })
-    .from(itemTags)
-    .innerJoin(items, eq(itemTags.itemId, items.id))
+    .select({ itemId: paperTagMemberships.itemId, tagId: paperTagMemberships.tagId })
+    .from(paperTagMemberships)
+    .innerJoin(items, eq(paperTagMemberships.itemId, items.id))
     .where(eq(items.type, 'paper'))
     .all()) {
     const arr = tagsByItem.get(r.itemId)
@@ -747,8 +784,21 @@ export function setTagColor(handle: DbHandle, id: string, color: string): void {
  * （自引用外键守门，父不存在时外键抛错）；新行排到同父末尾（max sortOrder + 1）。
  */
 export function addTag(handle: DbHandle, name: string, parentId?: string | null): Json {
+  const tag = ensureTag(handle.db, name, parentId)
+  bumpPapersVersion()
+  return tag
+}
+
+/**
+ * @description 在调用方的写入上下文中按同父同名复用或创建标签。
+ * @param db 调用方的数据库或事务。
+ * @param name 标签名，同名判定折大小写。
+ * @param parentId 父标签标识，缺省为顶级。
+ * @returns 复用或新建标签的标识、父标识、名称与排序位。
+ */
+export function ensureTag(db: Pick<Tx, 'select' | 'insert'>, name: string, parentId?: string | null) {
   const parent = parentId ?? null
-  const dup = handle.db
+  const dup = db
     .select({
       id: tags.id,
       parentId: tags.parentId,
@@ -764,7 +814,7 @@ export function addTag(handle: DbHandle, name: string, parentId?: string | null)
   if (dup)
     return dup
   const id = newId()
-  const maxRow = handle.db
+  const maxRow = db
     .select({ m: sql<number>`coalesce(max(${tags.sortOrder}), -1)` })
     .from(tags)
     .where(parent === null
@@ -772,7 +822,7 @@ export function addTag(handle: DbHandle, name: string, parentId?: string | null)
       : eq(tags.parentId, parent))
     .get()
   const sortOrder = (maxRow?.m ?? -1) + 1
-  handle.db
+  db
     .insert(tags)
     .values({
       id,
@@ -782,13 +832,53 @@ export function addTag(handle: DbHandle, name: string, parentId?: string | null)
       sortOrder,
     })
     .run()
-  bumpPapersVersion()
   return {
     id,
     parentId: parent,
     name,
     sortOrder,
   }
+}
+
+/**
+ * @description 原子创建标签路径并绑定出处，或仅解除出处的用户绑定。
+ * @param handle 文库数据库句柄。
+ * @param venueId 出处标识，不存在时抛错。
+ * @param change 新增传标签路径，解除传标签标识。
+ * @returns 标签变化涉及的论文标识，重复操作返回 null。
+ * @remarks 解除绑定后顺带清理因此零引用的标签。
+ */
+export function changeVenueTag(handle: DbHandle, venueId: string, change: VenueTagChange): string[] | null {
+  const affected = handle.db.transaction((tx) => {
+    const venue = tx.select({ id: venues.id }).from(venues).where(and(eq(venues.id, venueId), eq(venues.deleted, 0))).get()
+    if (!venue)
+      throw new Error('出处不存在。')
+
+    if (change.action === 'add') {
+      const [root, ...descendants] = change.path.split('/').map(part => part.trim()).filter(Boolean)
+      if (!root)
+        throw new Error('请输入标签名称。')
+      let tagId = ensureTag(tx, root).id
+      for (const segment of descendants)
+        tagId = ensureTag(tx, segment, tagId).id
+      const result = tx.insert(venueTags).values({ venueId, tagId }).onConflictDoNothing().run()
+      if (!result.changes)
+        return null
+    }
+    else {
+      const result = tx.delete(venueTags)
+        .where(and(eq(venueTags.venueId, venueId), eq(venueTags.tagId, change.tagId)))
+        .run()
+      if (!result.changes)
+        return null
+      pruneZeroRefTags(tx)
+    }
+
+    return tx.select({ id: papers.id }).from(papers).where(and(eq(papers.venueId, venueId), eq(papers.deleted, 0))).all().map(({ id }) => id)
+  })
+  if (affected !== null)
+    bumpPapersVersion()
+  return affected
 }
 
 /**
@@ -818,6 +908,42 @@ export function reorderTags(handle: DbHandle, parentId: string | null, ids: stri
 }
 
 /**
+ * @description 将受编辑标签的期刊继承关系转为当前论文的用户挂载。
+ * @param tx 调用方的写入事务。
+ * @param sourceId 受编辑的标签标识。
+ * @param targetId 编辑后承接挂载的标签标识。
+ * @returns 改为手动挂载的论文标识。
+ */
+function takeOverVenueTag(tx: Tx, sourceId: string, targetId: string): string[] {
+  const rows = tx.selectDistinct({ id: papers.id })
+    .from(venueEasyScholarMetrics)
+    .innerJoin(venueEasyScholar, eq(venueEasyScholar.venueId, venueEasyScholarMetrics.venueId))
+    .innerJoin(venues, and(eq(venues.id, venueEasyScholar.venueId), eq(venues.name, venueEasyScholar.publicationName)))
+    .innerJoin(papers, eq(papers.venueId, venues.id))
+    .where(and(
+      eq(venueEasyScholarMetrics.tagId, sourceId),
+      eq(papers.deleted, 0),
+      sql`${venueEasyScholarMetrics.takenOverValue} IS NOT ${venueEasyScholarMetrics.value}`,
+    ))
+    .all()
+  for (let i = 0; i < rows.length; i += 400) {
+    tx.insert(itemTags)
+      .values(rows.slice(i, i + 400).map(({ id }) => ({ itemId: id, tagId: targetId })))
+      .onConflictDoUpdate({
+        target: [itemTags.itemId, itemTags.tagId],
+        set: { deleted: 0 },
+        setWhere: eq(itemTags.deleted, 1),
+      })
+      .run()
+  }
+  tx.update(venueEasyScholarMetrics)
+    .set({ tagId: targetId, takenOverValue: sql`value` })
+    .where(eq(venueEasyScholarMetrics.tagId, sourceId))
+    .run()
+  return rows.map(({ id }) => id)
+}
+
+/**
  * @description 标签改名/并入/移动（路径寻址）：目标名不含斜杠时在原父下改名或并入同名兄弟；含斜杠时按路径
  * 逐段解析既有前缀（段匹配同父下同名，与 addTag 幂等规则一致）——末段叶标签已存在则跨级并入
  * （子树递归随迁、引用重指后删源行），不存在则移动到该父下并改为此名；中间段缺失自动创建（排同父末尾）。
@@ -828,7 +954,7 @@ export function reorderTags(handle: DbHandle, parentId: string | null, ids: stri
  * @remarks 全程单事务执行（含缺失段创建），拒绝或失败时不残留半建的链段；
  * 环守卫在缺失段创建前对已解析前缀判定（新建链都挂在前缀之下，守住前缀即守住整链），
  * 目标父链不得穿过源标签自身或其子树；并入目标折大小写匹配且排除源自身（仅大小写差异的目标按纯改名走）；
- * 解析出的目标位置与原位置完全一致时不产生任何写入。
+ * 解析出的目标位置与原位置完全一致时不产生任何写入；路径改变的子标签也会接管期刊继承关联。
  */
 export function renameTag(handle: DbHandle, id: string, targetName: string): { merged: boolean, itemIds: string[] } {
   const raw = targetName.trim()
@@ -896,14 +1022,25 @@ export function renameTag(handle: DbHandle, id: string, targetName: string): { m
 
   if (missing.length === 0 && targetParent === sourceParent && targetLeaf === sourceName)
     return { merged: false, itemIds: [] }
-  const itemIds = handle.db
-    .select({ itemId: itemTags.itemId })
-    .from(itemTags)
-    .where(eq(itemTags.tagId, id))
-    .all()
-    .map(r => String(r.itemId))
+  const itemIds = new Set(tagMemberIds(handle, [id]))
   let merged = false
   handle.db.transaction((tx) => {
+    const takeOverMovedBranch = (rootId: string): void => {
+      const members = tx.all<{ id: string }>(sql`
+        WITH RECURSIVE branch(id) AS (
+          SELECT ${rootId}
+          UNION
+          SELECT t.id FROM tags t JOIN branch b ON t.parent_id = b.id
+        )
+        SELECT DISTINCT m.tag_id AS id FROM venue_easyscholar_metrics m
+        JOIN branch b ON m.tag_id = b.id
+        WHERE m.taken_over_value IS NOT m.value
+      `)
+      for (const { id: tagId } of members) {
+        for (const affectedId of takeOverVenueTag(tx, tagId, tagId))
+          itemIds.add(affectedId)
+      }
+    }
     // 缺失段排到同父末尾补建；链自首个缺失段起全新，段名不会撞同父唯一索引
     for (const seg of missing) {
       const nid = newId()
@@ -935,6 +1072,7 @@ export function renameTag(handle: DbHandle, id: string, targetName: string): { m
         : eq(tags.parentId, targetParent), ne(tags.id, id)))
       .get()
     if (!twin) {
+      takeOverMovedBranch(id)
       tx.update(tags).set({ name: targetLeaf, parentId: targetParent }).where(eq(tags.id, id)).run()
       return
     }
@@ -952,17 +1090,30 @@ export function renameTag(handle: DbHandle, id: string, targetName: string): { m
           .from(tags)
           .where(and(eq(tags.parentId, targetId), sql`lower(${tags.name}) = ${String(kid.name).toLowerCase()}`))
           .get()
-        if (kidTwin)
+        if (kidTwin) {
           mergeInto(String(kid.id), String(kidTwin.id))
-        else
+        }
+        else {
+          takeOverMovedBranch(kid.id)
           tx.update(tags).set({ parentId: targetId }).where(eq(tags.id, String(kid.id))).run()
+        }
       }
+      for (const affectedId of takeOverVenueTag(tx, sourceId, targetId))
+        itemIds.add(affectedId)
+      const venuePaperRefs = tx.select({ id: papers.id }).from(venueTags).innerJoin(papers, eq(papers.venueId, venueTags.venueId)).where(and(eq(venueTags.tagId, sourceId), eq(papers.deleted, 0))).all()
+      for (const { id } of venuePaperRefs)
+        itemIds.add(id)
+      tx.insert(venueTags).select(tx.select({
+        venueId: venueTags.venueId,
+        tagId: sql<string>`${targetId}`.as('tag_id'),
+      }).from(venueTags).where(eq(venueTags.tagId, sourceId))).onConflictDoNothing().run()
       const refs = tx
         .select({ itemId: itemTags.itemId })
         .from(itemTags)
         .where(eq(itemTags.tagId, sourceId))
         .all()
       for (const r of refs) {
+        itemIds.add(r.itemId)
         tx.insert(itemTags).values({
           itemId: String(r.itemId),
           tagId: targetId,
@@ -974,7 +1125,10 @@ export function renameTag(handle: DbHandle, id: string, targetName: string): { m
     mergeInto(id, String(twin.id))
   })
   bumpPapersVersion()
-  return { merged, itemIds }
+  return {
+    merged,
+    itemIds: [...itemIds],
+  }
 }
 
 /**
@@ -1003,14 +1157,7 @@ export function deleteTags(handle: DbHandle, ids: string[]): { removed: number, 
   }
   for (const tid of roots)
     collect(tid)
-  const itemIds = [
-    ...new Set(handle.db
-      .select({ itemId: itemTags.itemId })
-      .from(itemTags)
-      .where(inArray(itemTags.tagId, ordered))
-      .all()
-      .map(r => String(r.itemId))),
-  ]
+  const itemIds = tagMemberIds(handle, ordered)
   handle.db.transaction((tx) => {
     tx.delete(itemTags).where(inArray(itemTags.tagId, ordered)).run()
     for (const tid of ordered)

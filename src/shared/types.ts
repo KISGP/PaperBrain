@@ -178,13 +178,15 @@ export interface Paper {
  */
 export interface PaperDetail extends Paper {
   abstract?: string
+  /** 标签编辑器可直接移除的用户挂载标识。 */
+  editableTagIds?: string[]
   /** 附件登记行（磁盘文件与表行同步） */
   attachments?: AttachmentMeta[]
 }
 
 /**
  * @description update_paper 的 patch 载荷类型：文本字段 null 表示落库置 NULL（清空），authors/tags 为数组整体替换。
- * @remarks 文本字段由 Paper 的 string 放宽为 string | null（写入与出库两侧均以 null 表示清空）；tags 即 Paper.tagIds（主进程 patch 键名沿用 tags）；键集合不作穷举限制（派生自带索引签名的 Paper）。
+ * @remarks tags 仅替换用户挂载，Paper.tagIds 还包含出处继承的标签。
  */
 export type PaperPatch = Omit<
   Partial<Paper>,
@@ -201,6 +203,8 @@ export type PaperPatch = Omit<
   pages?: string | null
   authors?: string[]
   tags?: string[]
+  /** 增删单条用户挂载。 */
+  tagChange?: { tagId: string, action: 'add' | 'remove' }
 }
 
 /**
@@ -283,6 +287,8 @@ export interface DictPayload {
   tagCounts: Record<string, number>
   /** 标签 id → 直接挂载论文数（不含子孙） */
   tagDirectCounts: Record<string, number>
+  /** 仍由出处期刊指标自动关联的标签 id（改名、移动或并入会停止继承） */
+  inheritedTagIds: string[]
 }
 
 /**

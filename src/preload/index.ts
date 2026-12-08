@@ -8,6 +8,7 @@ import { type Api } from '@shared/api.d'
 import { type AuthorizationReply, CANCELLED_ERROR_CODE, CancelledError, isCancelledError } from '@shared/cancelledError'
 import { type FeishuFileAction } from '@shared/cloudDocs/feishu'
 import { type CloudDocsProvider } from '@shared/cloudDocs/provider'
+import { type VenueTagChange } from '@shared/easyScholar'
 import { type ExtractModelId } from '@shared/extractModels'
 import {
   normalizeSchemePair,
@@ -338,6 +339,7 @@ const api = {
   renameVenue: (id: string, name: string) => invoke('rename_venue', { id, name }),
   deleteVenue: (id: string) => invoke('delete_venue', { id }),
   addVenue: (name: string) => invoke('add_venue', { name }),
+  changeVenueTag: (venueId: string, change: VenueTagChange) => invoke('change_venue_tag', { venueId, change }),
   recomputeGraph: (opts: unknown) => invoke('recompute_graph', { opts }),
   /** 取论文 BibTeX：库内已有直接返回，否则按 arXiv ID/DOI 联网获取并落库 */
   fetchPaperBibtex: (id: string) => invoke('fetch_paper_bibtex', { id }),
@@ -769,6 +771,26 @@ const api = {
   refreshLibrarySearch: () => invoke('search_library_refresh'),
   searchCacheCount: () => invoke('search_cache_count'),
   searchCacheClear: () => invoke('search_cache_clear'),
+  /**
+   * @description 读取 EasyScholar 本机配置与刷新进度。
+   */
+  easyScholarStatus: () => invoke('easy_scholar_status'),
+  /**
+   * @description 读取供设置页编辑的本机 EasyScholar 密钥。
+   */
+  easyScholarGetKey: () => invoke('easy_scholar_get_key'),
+  /**
+   * @description 保存 EasyScholar 密钥，空串移除本机密钥。
+   */
+  easyScholarSetKey: (secretKey: string) => invoke('easy_scholar_set_key', { secretKey }),
+  /**
+   * @description 读取指定出处的期刊指标和查询状态。
+   */
+  easyScholarVenueStatus: (venueId: string) => invoke('easy_scholar_venue_status', { venueId }),
+  /**
+   * @description 排队刷新指定出处，省略标识时刷新文库中引用的出处。
+   */
+  easyScholarRefresh: (venueId?: string) => invoke('easy_scholar_refresh', { venueId }),
 
   /* 摘要检测：统一提取引擎单页版面推理（Add 页预填用） */
   extractAbstract: (path: string) => invoke('extract_abstract', { path }),

@@ -1,18 +1,19 @@
 /**
  * @description 标签编辑：chips（全路径显示，移除）+ 墙尾「+ 新建标签」chip 点击原地展开胶囊输入（聚焦树形浏览
  * 字典 / 输入过滤扁平候选 / 斜杠路径建链），失焦或 Esc 收起回 chip。
- * patch 全量提交 tagIds（服务端按 id 数组整体替换）；字典刷新统一走 server-changed 事件。
+ * 标签合并显示，编辑只提交可编辑的用户挂载。
  */
 
 import { Button } from '@renderer/components/ui/Button'
 import { Chip } from '@renderer/components/ui/Chip'
 import { Input } from '@renderer/components/ui/Input'
+import { TagChip } from '@renderer/components/ui/TagChip'
 import { buildTagRows, ensureTagChain, resolveTagPath, type TagRow } from '@renderer/features/papers/lib/tagPicker'
 import { cn } from '@renderer/lib/cn'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
-import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
-import { type Paper, type PaperPatch, type Tag } from '@shared/types'
-import { Plus, X } from 'lucide-react'
+import { effectiveTagColor } from '@shared/lib/tagColor'
+import { type PaperDetail, type PaperPatch, type Tag } from '@shared/types'
+import { Plus } from 'lucide-react'
 import React, { useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
@@ -21,7 +22,7 @@ export default function TagEditor({
   tags,
   onPatch,
 }: {
-  paper: Paper
+  paper: PaperDetail
   tags: Tag[]
   onPatch: (id: string, patch: PaperPatch) => void
 }) {
@@ -34,6 +35,7 @@ export default function TagEditor({
   const tagIndex = React.useMemo(() => buildTagIndex(tags), [tags])
   const attached = paper.tagIds ?? []
   const attachedSet = new Set(attached)
+  const editableSet = new Set(paper.editableTagIds ?? [])
   const trimmed = query.trim()
   // 无输入 = 树形浏览（已挂标签降级为结构祖先行）；有输入 = 按路径包含过滤的扁平候选
   const treeRows = buildTagRows(tags, attachedSet)
@@ -60,12 +62,12 @@ export default function TagEditor({
     if (attachedSet.has(tag.id))
       return
     onPatch(paper.id, {
-      tags: [...attached, tag.id],
+      tagChange: { tagId: tag.id, action: 'add' },
     })
   }
   const remove = (tag: Tag): void => {
     onPatch(paper.id, {
-      tags: attached.filter(id => id !== tag.id),
+      tagChange: { tagId: tag.id, action: 'remove' },
     })
   }
   /** 斜杠路径逐级建链并挂叶（字典刷新由 add_tag 的 server-changed 事件统一驱动） */
@@ -109,40 +111,16 @@ export default function TagEditor({
       <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
         {tags
           .filter(t => attachedSet.has(t.id))
-          .map((t) => {
-            const path = tagPathIn(tagIndex, t.id)
-            // 父段串 = 全路径剥掉叶名与「 / 」连接串；父段弱色、分隔符更弱（同名叶消歧义）
-            const parents = path !== t.name
-              ? path.slice(0, path.length - t.name.length - 3)
-              : ''
-            return (
-              <span
-                className="inline-flex items-center gap-1.25 rounded-full py-1.25 pr-1.25 pl-2.5 text-xs whitespace-nowrap"
-                style={tagChipFace(effectiveTagColor(t, tagIndex))}
-                key={t.id}
-              >
-                {parents
-                  ? (
-                      <>
-                        <span className="text-muted">{parents}</span>
-                        <span className="text-faint">/</span>
-                      </>
-                    )
-                  : null}
-                {t.name}
-                <Button
-                  variant="ghost"
-                  size="icon-2xs"
-                  type="button"
-                  className="rounded-full text-faint hover:bg-danger-soft hover:text-danger-text [&_svg]:size-2.5"
-                  aria-label={`移除标签 ${path}`}
-                  onClick={() => remove(t)}
-                >
-                  <X />
-                </Button>
-              </span>
-            )
-          })}
+          .map(t => (
+            <TagChip
+              key={t.id}
+              tag={t}
+              tagIndex={tagIndex}
+              removable={editableSet.has(t.id)}
+              removeLabel={`移除标签 ${tagPathIn(tagIndex, t.id)}`}
+              onRemove={() => remove(t)}
+            />
+          ))}
         {creating
           ? (
               <Input

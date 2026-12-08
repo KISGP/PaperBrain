@@ -10,12 +10,15 @@ import { exportMarkdown } from '@main/app/workflows/exportMarkdown'
 import { getAttachment, getAttachmentByItem } from '@main/domains/attachments'
 import { locatePaper, normalizePaperLocate, normalizePaperQuery, queryPaperPage, resolveBulkIds } from '@main/domains/papers/query'
 import { deleteAnnotation, getAnnotation, insertAnnotation, listAnnotationCardLayouts, parseAnnotationCardOrder, saveAnnotationCardLayout, updateAnnotation } from '@main/domains/papers/repos/annotations'
+import { inheritedTagIds } from '@main/domains/papers/repos/easyScholar'
 import { addToGroup, allGroups, deleteGroup, insertGroup, removeFromGroup, renameGroup, reorderGroups } from '@main/domains/papers/repos/groups'
-import { addTag, allTags, attachTagToItems, deleteTags, getPaper, graphPapers, membershipCounts, renameTag, reorderTags, setTagColor } from '@main/domains/papers/repos/papers'
+import { addTag, allTags, attachTagToItems, changeVenueTag, deleteTags, getPaper, graphPapers, membershipCounts, renameTag, reorderTags, setTagColor } from '@main/domains/papers/repos/papers'
 import { allVenues, deleteVenue, ensureVenue, renameVenue } from '@main/domains/papers/repos/venues'
 import { fetchBibtex, paperFileAnnotations, updatePaper } from '@main/domains/papers/service'
 import { isSyncRunning } from '@main/domains/sync'
 import { type Json } from '@main/infra/db/client'
+import { isRecord } from '@main/infra/records'
+import { type VenueTagChange } from '@shared/easyScholar'
 import { type BulkPaperSpec } from '@shared/types'
 
 /**
@@ -34,13 +37,44 @@ function rethrowGroupNameConflict(e: unknown, name: string): never {
   throw e
 }
 
+/**
+ * @description 校验出处标签写命令的操作和参数类型。
+ */
+function parseVenueTagChange(value: unknown): VenueTagChange {
+  if (isRecord(value)) {
+    if (value.action === 'add' && typeof value.path === 'string')
+      return { action: 'add', path: value.path }
+    if (value.action === 'remove' && typeof value.tagId === 'string' && value.tagId)
+      return { action: 'remove', tagId: value.tagId }
+  }
+  throw new Error('无效的期刊标签操作。')
+}
+
 export const commands: Record<string, Cmd> = {
+  easy_scholar_status: d => d.easyScholar.status(),
+  easy_scholar_get_key: d => d.easyScholar.getKey(),
+  easy_scholar_set_key: (d, a) => d.easyScholar.setKey(a.secretKey),
+  easy_scholar_venue_status: (d, a) => d.easyScholar.venueStatus(String(a.venueId ?? '')),
+  easy_scholar_refresh: (d, a) => d.easyScholar.refresh(a.venueId === undefined
+    ? undefined
+    : String(a.venueId)),
+  change_venue_tag: (d, a) => {
+    if (isSyncRunning())
+      throw new Error('文库正在同步，请在同步结束后重试。')
+    if (typeof a.venueId !== 'string' || !a.venueId)
+      throw new Error('出处不存在。')
+    const paperIds = changeVenueTag(d.core.handle, a.venueId, parseVenueTagChange(a.change))
+    if (paperIds !== null)
+      d.emit('paper-tags-changed', { paperIds })
+    return { changed: paperIds !== null }
+  },
   /* 条目与图谱 */
   dict_load: d => ({
     tags: allTags(d.core.handle),
     groups: allGroups(d.core.handle),
     venues: allVenues(d.core.handle),
     ...membershipCounts(d.core.handle),
+    inheritedTagIds: inheritedTagIds(d.core.handle),
   }),
   graph_load: d => ({
     papers: graphPapers(d.core.handle),
@@ -102,8 +136,17 @@ export const commands: Record<string, Cmd> = {
   update_paper: (d, a) => {
     const r = updatePaper(d.core, String(a.id), (a.patch ?? {}) as Json)
     // tags 挂载写路径触发零引用清理、venue 写路径可能 upsert 字典行/改频次，字典随事件刷新
-    if (a.patch && typeof a.patch === 'object' && ('tags' in a.patch || 'venue' in a.patch))
+    if (a.patch && typeof a.patch === 'object' && ('tags' in a.patch || 'venue' in a.patch)) {
       d.emit('server-changed', null)
+    }
+    else if (a.patch && typeof a.patch === 'object' && 'tagChange' in a.patch) {
+      d.emit('paper-tags-changed', {
+        paperIds: [
+          String(a.id),
+        ],
+      })
+      return r
+    }
     // 题录/注释/成员等字段都进本地全文索引，任意 patch 均置脏该论文
     d.markLibraryDirty([
       String(a.id),

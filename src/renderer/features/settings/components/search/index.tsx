@@ -6,6 +6,7 @@ import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { NumberInput } from '@renderer/components/ui/NumberInput'
 import SectionCard from '@renderer/components/ui/SectionCard'
+import EasyScholarSettings from '@renderer/features/settings/components/search/EasyScholarSettings'
 import SearchSourcesPanel from '@renderer/features/settings/components/search/SearchSources'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { logger } from '@renderer/lib/logger'
@@ -125,6 +126,8 @@ export default function SearchPanel() {
       </SectionCard>
       <GroupCaption>搜索源</GroupCaption>
       <SearchSourcesPanel />
+      <GroupCaption>EasyScholar</GroupCaption>
+      <EasyScholarSettings settings={settings} />
     </>
   )
 }

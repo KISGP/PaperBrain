@@ -6,6 +6,7 @@ import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { buildTagRows, ensureTagChain, resolveTagPath } from '@renderer/features/papers/lib/tagPicker'
+import VenueTags from '@renderer/features/tags/components/VenueTags'
 import { cn } from '@renderer/lib/cn'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
@@ -40,7 +41,7 @@ function errMsg(e: unknown, fallback: string): string {
  * @description 库管理页：期刊/会议与标签两区块的胶囊墙管理。
  */
 export default function LibraryManagePage() {
-  const { venues, tags, tagDirectCounts, deleteTag, addVenue, reload } = useApp()
+  const { venues, tags, tagCounts, tagDirectCounts, deleteTag, addVenue, reload } = useApp()
   const [venueFilter, setVenueFilter] = useState('')
   const [tagFilter, setTagFilter] = useState('')
   const [editingVenue, setEditingVenue] = useState<Venue | null>(null)
@@ -697,6 +698,7 @@ export default function LibraryManagePage() {
                 )
               : tagRows.map((r, index) => {
                   const picked = batch && tagSel.has(r.tag.id)
+                  const count = tagCounts[r.tag.id] ?? 0
                   // 未进批量选中态的胶囊带标签色淡彩底；批量选中恢复标准选中样式（accent 描边+选中底）
                   const face = picked
                     ? undefined
@@ -705,7 +707,7 @@ export default function LibraryManagePage() {
                     <Chip
                       key={r.tag.id}
                       data-chip-id={r.tag.id}
-                      title={`${tagDirectCounts[r.tag.id] ?? 0} 篇 · ${r.path}`}
+                      title={`${count} 篇 · ${r.path}`}
                       selected={picked}
                       dimmed={batch && !picked}
                       aria-pressed={batch
@@ -724,7 +726,7 @@ export default function LibraryManagePage() {
                       <span className="min-w-0 truncate">
                         {r.path}
                         <span className="ml-1.5 text-xs text-faint">
-                          {(tagDirectCounts[r.tag.id] ?? 0).toString()}
+                          {count}
                         </span>
                       </span>
                     </Chip>
@@ -1145,8 +1147,9 @@ interface VenueManageDialogProps {
  * @description 出处管理对话框：改名/并入与零引用删除集中一处；有未保存修改时关闭先确认。
  */
 function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
-  const { venues, renameVenue, deleteVenue } = useApp()
+  const { venues, tags, renameVenue, deleteVenue } = useApp()
   const [name, setName] = useState(venue.name)
+  const [tagInputOpen, setTagInputOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -1215,7 +1218,7 @@ function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
         z={OVERLAY_Z.modal}
         ariaLabelledBy="venue-manage-title"
         escClose
-        dismissOnBackdrop
+        dismissOnBackdrop={!tagInputOpen}
         onDismiss={handleDismiss}
         panelClassName="w-[30rem] rounded-[0.875rem] p-5 pb-4 shadow-[0_2px_6px_rgba(15,23,42,0.08),0_16px_44px_rgba(15,23,42,0.18)]"
       >
@@ -1240,7 +1243,7 @@ function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
           </Button>
         </div>
         <label htmlFor="venue-manage-name" className="mt-5 block text-sm font-semibold text-muted">
-          新名称
+          名称
         </label>
         <Input
           id="venue-manage-name"
@@ -1253,7 +1256,7 @@ function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
           }}
           autoFocus
           spellCheck={false}
-          placeholder="输入新名称…"
+          placeholder="输入名称…"
           className="mt-2 py-1.5 text-base"
         />
         <SuggestRow matches={venueNameMatches} onPick={setName} />
@@ -1273,8 +1276,9 @@ function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
               </div>
             )
           : null}
+        <VenueTags venue={venue} tags={tags} onEditingChange={setTagInputOpen} />
         <DialogFooter
-          className="mt-4"
+          className="mt-7"
           confirm={{
             label: '保存',
             icon: <Check />,
@@ -1351,7 +1355,7 @@ interface TagManageDialogProps {
  * @description 标签管理对话框：改名/移动（a/b 路径寻址，跨级并入或移动+改名）、查看引用论文与摘除式删除集中一处；有未保存修改时关闭先确认。
  */
 function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogProps) {
-  const { tags, tagDirectCounts, renameTag, deleteTag, openTag, setTagColor } = useApp()
+  const { tags, tagCounts, tagDirectCounts, inheritedTagIds, renameTag, deleteTag, openTag, setTagColor } = useApp()
   const [name, setName] = useState(tag.name)
   /** 待存显式色（null=未改过，展示派生色）；无清除入口，选定即显式 */
   const [color, setColor] = useState<string | null>(tag.color ?? null)
@@ -1366,6 +1370,8 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
     [tags, tag, name],
   )
   const refCount = tagDirectCounts[tag.id] ?? 0
+  /** 本标签或其子级仍由期刊指标自动关联，改名后会停止继承 */
+  const stopsInheritance = useMemo(() => branchContains(tags, tag.id, inheritedTagIds), [tags, tag.id, inheritedTagIds])
   /** 待删子树规模（含自身），确认文案用 */
   const subtreeCount = useMemo(() => subtreeSize(tags, tag.id), [tags, tag.id])
   /** 标签索引（色板行实时预览取有效色用） */
@@ -1472,7 +1478,7 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
               {pathById.get(tag.id) ?? tag.name}
             </span>
             <span className="flex-none rounded-full bg-panel px-2 py-px text-xs" style={{ color: previewFace.color }}>
-              {refCount}
+              {tagCounts[tag.id] ?? 0}
               {' '}
               篇
             </span>
@@ -1535,6 +1541,13 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
                 」下并改名为「
                 {res.leaf}
                 」（缺失层级自动创建）。
+              </div>
+            )
+          : null}
+        {stopsInheritance && res.kind !== 'same' && res.kind !== 'invalid'
+          ? (
+              <div className="mt-2 min-h-5 text-sm leading-normal text-muted">
+                该标签或其子级正由期刊等级自动关联：保存后相关论文改为手动挂载，并停止自动更新。
               </div>
             )
           : null}
@@ -1726,6 +1739,22 @@ function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDialogPro
  */
 function subtreeSize(tags: Tag[], id: string): number {
   return subtreeTotal(tags, [id])
+}
+
+/**
+ * @description 判断给定标签的子树（含自身）中是否有标签命中 ids。
+ */
+function branchContains(tags: Tag[], rootId: string, ids: ReadonlySet<string>): boolean {
+  const parentOf = new Map(tags.map(t => [t.id, t.parentId ?? null] as const))
+  return [...ids].some((id) => {
+    // 步数封顶为标签总数：父链成环时仍然终止
+    for (let cursor: string | null | undefined = id, step = 0; cursor && step <= tags.length; step++) {
+      if (cursor === rootId)
+        return true
+      cursor = parentOf.get(cursor) ?? null
+    }
+    return false
+  })
 }
 
 /**

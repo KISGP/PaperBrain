@@ -35,6 +35,10 @@ export function broadcastBackendEvent(event: string, payload: unknown): void {
   if (event === 'server-changed') {
     libraryDirtyHook?.()
   }
+  else if (event === 'paper-tags-changed' || event === 'paper-tags-updated') {
+    const ids = (payload as { paperIds: string[] }).paperIds
+    libraryDirtyHook?.(ids)
+  }
   else if (event === 'attachments-changed') {
     const id = (payload as { paperId?: unknown } | null)?.paperId
     libraryDirtyHook?.(typeof id === 'string' && id

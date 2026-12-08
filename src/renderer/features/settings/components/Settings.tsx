@@ -96,7 +96,7 @@ const NAV_GROUPS: ReadonlyArray<{
     ],
   },
   {
-    title: '阅读与翻译',
+    title: '阅读',
     items: [
       'reading',
       'extract',
@@ -177,7 +177,15 @@ const SECTION_KEYWORDS: Record<SectionId, string[]> = {
     '显卡',
     '硬件加速',
   ],
-  'search': ['搜索缓存', '缓存时长', '搜索源', '来源'],
+  'search': [
+    '搜索缓存',
+    '缓存时长',
+    '搜索源',
+    '来源',
+    'EasyScholar',
+    '期刊等级',
+    '影响因子',
+  ],
   'cloud-docs': [
     ...CLOUD_DOCS_NAV.map(({ label }) => label),
     '云盘',

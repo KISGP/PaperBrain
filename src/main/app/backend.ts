@@ -10,17 +10,18 @@ import { type CanvasService, createCanvasService } from '@main/domains/canvas'
 import { type DownloadWorkflowDeps } from '@main/domains/download'
 import { activeFigures, type AttachmentFiles, cancelForFile, createPaperTextSource, createRunner, DetectPool, ExtractorService, type ExtractResult, type FigureDeps, hasFiguresTaskForPaper, listFigures, listFormulas, onAttachmentsChanged, type PageLayoutResult, removeSourceDir, repair, resolveFigureFilePath, rewritePdfPath, rewritePdfPathPrefix, startExtraction, stopRepair } from '@main/domains/extract'
 import { purgeOverleafDataForPaper } from '@main/domains/latex'
-import { getPaper } from '@main/domains/papers'
+import { EasyScholarService, getPaper } from '@main/domains/papers'
 import { LibrarySearchClient } from '@main/domains/search/local'
 import { runSearch } from '@main/domains/search/net'
 import { getSettings } from '@main/domains/settings'
-import { readIntentionallyMissingAttachments, recoverConflictResolutionOnStartup, writeIntentionallyMissingAttachments } from '@main/domains/sync'
+import { migrationLocked } from '@main/domains/storage'
+import { isSyncRunning, readIntentionallyMissingAttachments, recoverConflictResolutionOnStartup, writeIntentionallyMissingAttachments } from '@main/domains/sync'
 import { TranslateService } from '@main/domains/translate'
 import { ConnectorService, TranslatorServerService } from '@main/domains/zotero'
 import { initCache } from '@main/infra/cache'
 import { type Core, type Emitter } from '@main/infra/core'
 import { closeSqlite, type DbHandle, openLocalConn, openServerConn } from '@main/infra/db/client'
-import { extraIndexSql, localTables, serverSchemaTables } from '@main/infra/db/drizzle'
+import { extraSchemaSql, localTables, serverSchemaTables } from '@main/infra/db/drizzle'
 import { createSchema } from '@main/infra/db/schema'
 import { type EditorTabs } from '@main/infra/editorTabs'
 import { resolveFolder } from '@main/infra/paths'
@@ -53,6 +54,8 @@ export type Cmd = (d: Deps, a: Json) => unknown
 
 export interface Deps {
   core: Core
+  // 期刊等级查询与后台刷新。
+  easyScholar: EasyScholarService
   extractor: ExtractorService
   detectPool: DetectPool
   emit: Emitter
@@ -139,13 +142,14 @@ export function initBackend(
   }
   try {
     const prepared = prepareBackend(dataDir, emit, dialog, isReadingActive, previousDir, onStartupTiming, handles)
-    const { extractor, detectPool, figDeps, librarySearch } = prepared.deps
+    const { easyScholar, extractor, detectPool, figDeps, librarySearch } = prepared.deps
     return {
       ...prepared,
       close: () => {
         setLibraryDirtyHook(null)
         stopRepair(figDeps)
         for (const stop of [
+          () => easyScholar.close(),
           () => extractor.destroy(),
           () => detectPool.dispose(),
           () => librarySearch.dispose(),
@@ -193,7 +197,7 @@ function prepareBackend(
   const { handle, localHandle } = measureStartupPhase('sqliteSchema', () => {
     const server = openServerConn(dataDir)
     handles.push(server)
-    createSchema(server, serverSchemaTables, extraIndexSql)
+    createSchema(server, serverSchemaTables, extraSchemaSql)
     const local = openLocalConn(dataDir)
     handles.push(local)
     createSchema(local, localTables)
@@ -464,6 +468,7 @@ function prepareBackend(
     },
     translatorServer: new TranslatorServerService(),
     connector: new ConnectorService(core, emit, paperId => onAttachmentsChanged(figDeps, paperId)),
+    easyScholar: new EasyScholarService(core, emit, () => !migrationLocked() && !isSyncRunning(), () => getSettings(core)),
     figDeps,
     files: attachmentFiles,
     download,
@@ -498,7 +503,7 @@ function prepareBackend(
       setLibraryDirtyHook(deps.markLibraryDirty)
       void setAppProxy(String(settings.proxy ?? '')).catch((error) => {
         log.scope('proxy').error('应用级代理设置失败', error)
-      })
+      }).then(() => deps.easyScholar.start()).catch(error => log.scope('easy-scholar').warn('无法启动期刊刷新。', error))
       const startedAt = performance.now()
       try {
         repair(figDeps)

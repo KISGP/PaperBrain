@@ -15,6 +15,7 @@ export function paperToListItem(d: PaperDetail | Paper): Paper {
   const rest = { ...d }
   delete rest.abstract
   delete rest.attachments
+  delete rest.editableTagIds
   return rest
 }
 

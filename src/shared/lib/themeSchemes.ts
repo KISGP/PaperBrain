@@ -725,7 +725,7 @@ function pairTokens(pair: RadixSchemePair, mode: ThemeMode): ThemeSchemeTokens {
   return {
     win,
     panel: radixStep(pair.neutral, mode, light ? 1 : 3),
-    panelSoft: radixStep(pair.neutral, mode, 2),
+    panelSoft: radixStep(pair.neutral, mode, light ? 3 : 2),
     chipbg: radixStep(pair.neutral, mode, light ? 3 : 4),
     hover: radixStep(pair.neutral, mode, 4),
     active: radixStep(pair.neutral, mode, 5),

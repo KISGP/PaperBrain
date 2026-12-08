@@ -53,7 +53,7 @@ src/
 │   │   ├── db/                  # better-sqlite3 + drizzle：drizzle.ts=表定义唯一事实源（FK 与 ON DELETE 动作在此声明），ddl.ts=运行时 DDL 生成，client（openServerConn/openLocalConn/openSqlite 统一装配）/schema/mappers
 │   │   └── merge/               # 文库记录三方合并（同步与 Zotero 迁入共用）
 │   └── domains/                 # 业务域（每域 service+repo+commands.ts；跨域消费走域门面 index.ts）
-│       ├── papers/              # 条目 CRUD/外部元数据入库/引用/标注/标签/分组（service.ts + repos/{papers,annotations,groups,venues} + markdown 导出 + commands.ts + index.ts 门面）
+│       ├── papers/              # 条目 CRUD/外部元数据入库/引用/标注/标签/分组（service.ts + repos/{papers,annotations,groups,venues,easyScholar,tagPrune} + easyScholar.ts 期刊等级查询调度 + markdown 导出 + commands.ts + index.ts 门面）
 │       ├── attachments/         # 附件全生命周期：入库复制、清单与文件操作（改名/移动/删除/启动修复）、PDF 读取、笔记/画布、提取/翻译副作用编排（service.ts + repos.ts + commands.ts + index.ts 门面）
 │       ├── download/            # PDF 下载（arXiv 定向/网页直链、进度与取消事件、附件行替换）（service.ts + types.ts + commands.ts + index.ts 门面）
 │       ├── zotero/              # 本地库导入、Connector、网页题录与 BibTeX 转换器（migration.ts / connector.ts / translatorServer/ / commands.ts）

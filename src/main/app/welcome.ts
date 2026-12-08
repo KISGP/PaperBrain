@@ -1,6 +1,6 @@
 import { isAbsolute, join, resolve } from 'node:path'
 import { type DbHandle, openLocalConn, openServerConn } from '@main/infra/db/client'
-import { extraIndexSql, localTables, serverSchemaTables } from '@main/infra/db/drizzle'
+import { extraSchemaSql, localTables, serverSchemaTables } from '@main/infra/db/drizzle'
 import { createSchema } from '@main/infra/db/schema'
 import { readStorageConfig, readStorageSetupMarker, type StorageConfig, storageConfigPath, writeStorageConfig, writeStorageSetupMarker } from '@main/infra/storageConfig'
 import { type WelcomeStatus } from '@shared/types'
@@ -248,7 +248,7 @@ function initializeNewStore(dir: string): Error | null {
   let error: Error | null = null
   try {
     server = openServerConn(dir, { createDir: false })
-    createSchema(server, serverSchemaTables, extraIndexSql)
+    createSchema(server, serverSchemaTables, extraSchemaSql)
     local = openLocalConn(dir, { createDir: false })
     createSchema(local, localTables)
   }

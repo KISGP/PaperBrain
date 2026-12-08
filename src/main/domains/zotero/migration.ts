@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto'
 import { extname, join, resolve } from 'node:path'
 import { insertAttachment } from '@main/domains/attachments'
-import { addPaper, addTag, createDuplicateIndex, getPaper, updatePaperFields } from '@main/domains/papers'
+import { addPaper, addTag, createDuplicateIndex, getPaper, updatePaperFields, userTagIdsOf } from '@main/domains/papers'
 import { scanZoteroInWorker } from '@main/domains/zotero/scanClient'
 import { cleanText } from '@main/domains/zotero/scanCore'
 import { type ZoteroItem } from '@main/domains/zotero/scanTypes'
@@ -167,9 +167,7 @@ export async function importZoteroSelection(
       const paper = getPaper(core.handle, paperId)
       if (!paper)
         throw new Error('目标论文不存在')
-      const existingTagIds = Array.isArray(paper?.tagIds)
-        ? (paper.tagIds as string[])
-        : []
+      const existingTagIds = userTagIdsOf(core.handle, paperId)
       const mergedTagIds = [...existingTagIds]
       for (const tagName of item.tags) {
         const tag = addTag(core.handle, tagName) as { id?: string }

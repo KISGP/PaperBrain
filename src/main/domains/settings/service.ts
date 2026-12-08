@@ -6,6 +6,7 @@
 import { type Core } from '@main/infra/core'
 import { type DbHandle, type Json } from '@main/infra/db/client'
 import { settings } from '@main/infra/db/drizzle'
+import { EASY_SCHOLAR_DEFAULT_METRICS } from '@shared/easyScholar'
 import {
   normalizeOnnxGpuDeviceId,
   normalizeOnnxInferenceDevice,
@@ -33,6 +34,7 @@ export const ACCOUNT_SETTING_KEYS = [
   'agentPresets',
   'rssFilter',
   'searchSources',
+  'easyScholarMetrics',
 ] as const
 
 /**
@@ -68,6 +70,7 @@ export function getSettings(core: Core): Json {
     // 侧栏展开宽度（rem，可在 12.5–36 之间拖动调整）
     railWidth: '12.5rem',
     searchCacheTtl: SEARCH_CACHE_TTL_DEF,
+    easyScholarMetrics: [...EASY_SCHOLAR_DEFAULT_METRICS],
     uiFont: '',
     uiFontSize: 16,
     // 从 Google Fonts 添加的字体家族名清单（css2 直链，选中态 uiFont 存 online:<Family>）

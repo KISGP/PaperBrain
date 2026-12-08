@@ -224,8 +224,8 @@ export function indexMetadata(serverDb: Database.Database, localDb: Database.Dat
   for (const row of attachmentRows) add('attachment_name', row.id, row.file_name, null, row.file_name)
 
   const tagRows = serverDb.prepare(
-    `SELECT t.id, t.name FROM item_tags it INNER JOIN tags t ON t.id = it.tag_id
-     WHERE it.item_id = ? AND it.deleted = 0 AND t.deleted = 0`,
+    `SELECT t.id, t.name FROM effective_paper_tag_memberships it INNER JOIN tags t ON t.id = it.tag_id
+     WHERE it.item_id = ? AND t.deleted = 0`,
   ).all(paper.id) as Array<{ id: string, name: string }>
   for (const row of tagRows) add('tag', row.id, null, null, row.name)
   const groupRows = serverDb.prepare(

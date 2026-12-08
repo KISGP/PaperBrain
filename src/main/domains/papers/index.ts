@@ -6,6 +6,7 @@
 export { AttachmentWatcher } from './attachmentWatcher'
 export { commands } from './commands'
 export { createDuplicateIndex, findDuplicate } from './duplicate'
+export { EasyScholarService } from './easyScholar'
 export { exportPdfToMarkdown } from './markdown'
 export { autoProgressOf, normalizeTrace, scoreAuto, type Trace } from './progress'
 export {
@@ -24,5 +25,6 @@ export {
   getPaper,
   listPapersBrief,
   updatePaper,
+  userTagIdsOf,
 } from './repos/papers'
 export { addPaper, deletePaper, fetchBibtex, paperFileAnnotations, updatePaper as updatePaperFields } from './service'

@@ -36,6 +36,11 @@ export interface DbHandle {
 }
 
 /**
+ * @description drizzle 同步事务回调的入参类型，供在同事务内复用的写入语句声明参数。
+ */
+export type Tx = Parameters<Parameters<DbHandle['db']['transaction']>[0]>[0]
+
+/**
  * @description 过滤正则编译缓存（pattern → RegExp，非法为 null）；上限内复用，超出整体清空。
  */
 const REGEX_CACHE = new Map<string, RegExp | null>()

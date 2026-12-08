@@ -5,7 +5,7 @@
  */
 
 import { nowTs } from '@main/infra/db/client'
-import { type AnySQLiteColumn, index, integer, primaryKey, real, type SQLiteTable, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { type AnySQLiteColumn, index, integer, primaryKey, real, type SQLiteTable, sqliteTable, sqliteView, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 export const items = sqliteTable('items', {
   id: text('id').primaryKey(),
@@ -309,15 +309,39 @@ export const tags = sqliteTable('tags', {
 })
 
 /**
- * @description ddl.ts 透传的补充索引语句：drizzle 索引配置面之外的表达式索引（事实源仍在本文件）。
+ * @description ddl.ts 透传的补充 schema 语句：drizzle 配置面之外的表达式索引与读视图（事实源仍在本文件）。
  */
-export const extraIndexSql = [
+export const extraSchemaSql = [
   // 同父下名字唯一：NULL 父经 COALESCE 归一后参与唯一约束（SQLite 中 NULL 互不相等，普通复合唯一索引会漏放行顶级同名）
   'CREATE UNIQUE INDEX IF NOT EXISTS tags_parent_name_unique ON tags(COALESCE(parent_id, \'\'), name)',
   // 每篇论文至多一个主附件（部分唯一索引，仅约束 is_main=1 的行）
   'CREATE UNIQUE INDEX IF NOT EXISTS attachments_one_main_per_item ON attachments(item_id) WHERE is_main = 1',
   // 同一论文下附件文件名唯一（重复行会让按文件名寻址的命令命中任意一行，其余成死行）
   'CREATE UNIQUE INDEX IF NOT EXISTS attachments_item_file_unique ON attachments(item_id, file_name)',
+  `CREATE VIEW IF NOT EXISTS effective_paper_tag_memberships AS
+    SELECT item_id, tag_id, rowid AS manual_order FROM item_tags WHERE deleted = 0
+    UNION ALL
+    SELECT p.id, vt.tag_id, NULL
+    FROM papers p
+    JOIN venues v ON v.id = p.venue_id
+    JOIN venue_tags vt ON vt.venue_id = v.id
+    WHERE p.deleted = 0 AND v.deleted = 0
+      AND NOT EXISTS (
+        SELECT 1 FROM item_tags it WHERE it.item_id = p.id AND it.tag_id = vt.tag_id AND it.deleted = 0
+      )
+    UNION ALL
+    SELECT DISTINCT p.id, m.tag_id, NULL
+    FROM papers p
+    JOIN venues v ON v.id = p.venue_id
+    JOIN venue_easyscholar r ON r.venue_id = v.id AND r.publication_name = v.name
+    JOIN venue_easyscholar_metrics m ON m.venue_id = r.venue_id
+    WHERE p.deleted = 0 AND v.deleted = 0 AND m.taken_over_value IS NOT m.value
+      AND NOT EXISTS (
+        SELECT 1 FROM item_tags it WHERE it.item_id = p.id AND it.tag_id = m.tag_id AND it.deleted = 0
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM venue_tags vt WHERE vt.venue_id = v.id AND vt.tag_id = m.tag_id
+      )`,
 ]
 
 export const itemTags = sqliteTable(
@@ -339,6 +363,53 @@ export const itemTags = sqliteTable(
     index('idx_item_tags_tag').on(t.tagId),
   ],
 )
+
+/**
+ * @description 用户为出处绑定的叶标签，供同一出处的论文继承。
+ */
+export const venueTags = sqliteTable('venue_tags', {
+  venueId: text('venue_id').notNull().references(() => venues.id, { onDelete: 'cascade' }),
+  tagId: text('tag_id').notNull().references(() => tags.id, { onDelete: 'cascade' }),
+}, t => [
+  primaryKey({
+    columns: [t.venueId, t.tagId],
+  }),
+  index('idx_venue_tags_tag').on(t.tagId),
+])
+
+/**
+ * @description 每个出处最近一次成功查询的名称和时间，空指标仍保留成功记录。
+ */
+export const venueEasyScholar = sqliteTable('venue_easyscholar', {
+  venueId: text('venue_id').primaryKey().references(() => venues.id, { onDelete: 'cascade' }),
+  publicationName: text('publication_name').notNull(),
+  updatedAt: text('updated_at').notNull().$onUpdate(nowTs),
+})
+
+/**
+ * @description 每个出处每个指标的值与标签引用，当前值等于接管值时停止继承。
+ */
+export const venueEasyScholarMetrics = sqliteTable('venue_easyscholar_metrics', {
+  venueId: text('venue_id').notNull().references(() => venueEasyScholar.venueId, { onDelete: 'cascade' }),
+  metric: text('metric').notNull(),
+  value: text('value').notNull(),
+  tagId: text('tag_id').notNull().references(() => tags.id, { onDelete: 'cascade' }),
+  takenOverValue: text('taken_over_value'),
+}, t => [
+  primaryKey({
+    columns: [t.venueId, t.metric],
+  }),
+  index('idx_venue_easyscholar_metrics_tag').on(t.tagId),
+])
+
+/**
+ * @description 用户挂载与出处继承的去重读口径，写入分别归各来源。
+ */
+export const paperTagMemberships = sqliteView('effective_paper_tag_memberships', {
+  itemId: text('item_id').notNull(),
+  tagId: text('tag_id').notNull(),
+  manualOrder: integer('manual_order'),
+}).existing()
 
 // 分组：名义集合（不落盘、不改附件目录），一个条目可属多个分组
 export const groups = sqliteTable(
@@ -596,6 +667,9 @@ export const serverTables: SQLiteTable[] = [
   settings,
   tags,
   itemTags,
+  venueTags,
+  venueEasyScholar,
+  venueEasyScholarMetrics,
   groups,
   itemGroups,
   readingTrace,

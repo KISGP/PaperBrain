@@ -118,6 +118,22 @@ erDiagram
         TEXT item_id PK "复合主键之一，FK指向items CASCADE"
         TEXT tag_id PK "复合主键之二，FK指向tags CASCADE"
     }
+    venue_tags {
+        TEXT venue_id PK "复合主键之一，FK 指向 venues，CASCADE"
+        TEXT tag_id PK "复合主键之二，FK 指向 tags，CASCADE"
+    }
+    venue_easyscholar {
+        TEXT venue_id PK "FK 指向 venues，CASCADE"
+        TEXT publication_name "最近一次成功查询的出处名称"
+        TEXT updated_at "最近一次成功查询时间，毫秒时间戳"
+    }
+    venue_easyscholar_metrics {
+        TEXT venue_id PK "复合主键之一，FK 指向 venue_easyscholar，CASCADE"
+        TEXT metric PK "复合主键之二，官方指标键"
+        TEXT value "指标值"
+        TEXT tag_id FK "FK 指向 tags，CASCADE"
+        TEXT taken_over_value "用户接管的指标值，该值停止继承"
+    }
     groups {
         TEXT id PK "nanoid"
         TEXT name "唯一"
@@ -165,7 +181,7 @@ erDiagram
     }
     settings {
         TEXT key PK "单行 key=account"
-        TEXT value "账号偏好整包 JSON（主题、翻译引擎、agent 预置、RSS 过滤、搜索源开关等）"
+        TEXT value "账号偏好整包 JSON（主题、翻译引擎、agent 预置、RSS 过滤、搜索源开关、EasyScholar 指标选择等）"
     }
     sync_conflict_commit {
         INTEGER slot PK "单行 slot=1"
@@ -173,8 +189,13 @@ erDiagram
     }
     items ||--|| papers : "同一行（共享主键，双向CASCADE）"
     venues ||--o{ papers : "被引用（出处字典，RESTRICT）"
-    items ||--o{ item_tags : "基础类能力：标签"
+    items ||--o{ item_tags : "用户挂载标签"
     tags ||--o{ item_tags : "被引用"
+    venues ||--o{ venue_tags : "用户绑定标签，同出处论文继承"
+    tags ||--o{ venue_tags : "被引用"
+    venues ||--o| venue_easyscholar : "期刊等级查询结果"
+    venue_easyscholar ||--o{ venue_easyscholar_metrics : "官方指标"
+    tags ||--o{ venue_easyscholar_metrics : "出处指标关联标签"
     tags ||--o{ tags : "子标签（单父树）"
     items ||--o{ item_groups : "基础类能力：分组"
     groups ||--o{ item_groups : "被引用"
@@ -194,6 +215,10 @@ erDiagram
 ```
 
 `sync_conflict_commit` 供本机恢复裁决使用，排除在同步表集合之外。
+
+读视图 `effective_paper_tag_memberships` 是论文可见标签的唯一读口径，建库时由 `extraSchemaSql` 创建，不落盘、不同步。视图按 `(item_id, tag_id)` 输出三段的并集：`item_tags` 未删除的行（`manual_order` 取 rowid，排在继承标签之前）、经 `venue_tags` 由出处继承的标签、`venue_easyscholar_metrics` 中仍在继承的指标标签（`taken_over_value` 不等于 `value`，且出处快照名称与当前名称一致）。两段继承都排除论文已手动挂载的同一标签，指标段再排除出处已绑定的同一标签。
+
+标签的引用来源为 `item_tags`、`venue_tags`、`venue_easyscholar_metrics` 三张表；零引用标签的判定与清理统一在 `src/main/domains/papers/repos/tagPrune.ts`。
 
 ## local.sqlite（设备域）
 

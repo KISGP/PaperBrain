@@ -8,6 +8,7 @@ import { type AuthorizationReply } from '@shared/cancelledError'
 import { type FeishuConnection, type FeishuFile, type FeishuFileAction, type FeishuFileActionResult, type FeishuFilePage, type FeishuRegistrationStatus, type FeishuSearchPage, type FeishuWikiNodePage, type FeishuWikiSpacePage } from '@shared/cloudDocs/feishu'
 import { type GoogleDocsConnection, type GoogleDocsDisconnectResult, type GoogleDocsFilePage, type GoogleDocsStatus } from '@shared/cloudDocs/googleDocs'
 import { type TencentDocsEntry, type TencentDocsPage, type TencentDocsStatus } from '@shared/cloudDocs/tencentDocs'
+import { type EasyScholarStatus, type EasyScholarVenueStatus, type VenueTagChange } from '@shared/easyScholar'
 import { type ExtractModelId, type ExtractModelsStatus } from '@shared/extractModels'
 import { type OverleafAccountStatus, type OverleafBindingInfo, type OverleafExecuteDecision, type OverleafPlanFilePreview, type OverleafProjectImportResult, type OverleafProjectSummary, type OverleafSyncExecuteResult, type OverleafSyncPlan, type OverleafSyncRunSummary, type OverleafWorkspaceBinding } from '@shared/overleaf'
 import { type ReaderTabEventPayload } from '@shared/readerTabs'
@@ -495,6 +496,8 @@ export interface Api extends ZoteroApi {
   deleteVenue: (id: string) => Promise<{ ok: boolean }>
   /** 新建出处：名字折大小写幂等（已存在返回现有行） */
   addVenue: (name: string) => Promise<{ id: string, name: string }>
+  /** 新增或移除出处的手动标签绑定，新增时按路径复用同名标签。 */
+  changeVenueTag: (venueId: string, change: VenueTagChange) => Promise<{ changed: boolean }>
   /** 图谱重算（内核重写延后；主进程返回明确提示错误） */
   recomputeGraph: (opts: unknown) => Promise<{ ok: boolean }>
   /**
@@ -547,6 +550,26 @@ export interface Api extends ZoteroApi {
   searchCacheCount: () => Promise<number>
   /** 清空搜索缓存（设置页清理按钮）。 */
   searchCacheClear: () => Promise<{ ok: boolean }>
+  /**
+   * @description 读取 EasyScholar 本机配置与刷新进度。
+   */
+  easyScholarStatus: () => Promise<EasyScholarStatus>
+  /**
+   * @description 读取供设置页编辑的本机 EasyScholar 密钥。
+   */
+  easyScholarGetKey: () => Promise<string>
+  /**
+   * @description 保存或移除 EasyScholar 密钥，只返回配置状态和刷新进度。
+   */
+  easyScholarSetKey: (secretKey: string) => Promise<EasyScholarStatus>
+  /**
+   * @description 读取指定出处的绑定标签、期刊指标和查询状态。
+   */
+  easyScholarVenueStatus: (venueId: string) => Promise<EasyScholarVenueStatus>
+  /**
+   * @description 排队刷新指定出处，省略标识时刷新文库中引用的出处。
+   */
+  easyScholarRefresh: (venueId?: string) => Promise<void>
   /**
    * @description 摘要检测：统一提取引擎对本地 PDF 首页做版面推理，返回摘要文本（null = 未检出/失败）。
    */

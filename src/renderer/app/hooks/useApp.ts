@@ -96,6 +96,12 @@ export function useApp() {
   const groupCounts = useMemo<Record<string, number>>(() => dict?.groupCounts ?? {}, [dict])
   const tagCounts = useMemo<Record<string, number>>(() => dict?.tagCounts ?? {}, [dict])
   const tagDirectCounts = useMemo<Record<string, number>>(() => dict?.tagDirectCounts ?? {}, [dict])
+  const inheritedTagIds = useMemo<Set<string>>(
+    () => new Set(Array.isArray(dict?.inheritedTagIds)
+      ? dict.inheritedTagIds
+      : []),
+    [dict],
+  )
 
   const settings: Settings = (configQuery.data as Settings) || {}
   const loaded = dictQuery.isFetched || dictQuery.isError
@@ -125,7 +131,8 @@ export function useApp() {
 
   const patchPaper = useCallback(
     async (id: string, patch: PaperPatch) => {
-      patchWindowRows(qc, id, patch)
+      if (!patch.tagChange)
+        patchWindowRows(qc, id, patch)
       try {
         const updated = await window.api.updatePaper(id, patch)
         if (updated && updated.id) {
@@ -444,6 +451,7 @@ export function useApp() {
     groupCounts,
     tagCounts,
     tagDirectCounts,
+    inheritedTagIds,
     settings,
     loaded,
     error,

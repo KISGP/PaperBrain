@@ -5,7 +5,7 @@ import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 // eslint-disable-next-line paperbrain/imports-boundary -- 模块整体作为依赖注入值传递，文件内同名局部声明遮蔽无法具名化
 import * as attachments from '@main/domains/attachments'
-import { addPaper, addTag, getPaper, updatePaperFields } from '@main/domains/papers'
+import { addPaper, addTag, updatePaperFields, userTagIdsOf } from '@main/domains/papers'
 import { type Core, type Emitter } from '@main/infra/core'
 import { attachmentsRoot, resolveFolder } from '@main/infra/paths'
 import {
@@ -833,10 +833,7 @@ export class ConnectorService {
    * @param rawTags Connector 标签数组。
    */
   private mergeTags(paperId: string, rawTags: unknown[]): void {
-    const paper = getPaper(this.core.handle, paperId)
-    const existing = Array.isArray(paper?.tagIds)
-      ? (paper.tagIds as string[])
-      : []
+    const existing = userTagIdsOf(this.core.handle, paperId)
     const ids = [...existing]
     for (const raw of rawTags) {
       const label

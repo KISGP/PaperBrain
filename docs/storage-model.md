@@ -13,12 +13,13 @@
 | 分组 | 表 |
 | --- | --- |
 | 文库核心 | items、papers、venues、annotations、annotation_card_layouts、tags、item_tags、groups、item_groups、reading_trace、attachments |
+| 出处标签与等级 | venue_tags、venue_easyscholar、venue_easyscholar_metrics |
 | 提取结果 | figures、formulas、formula_regions、paper_refs、attachment_outlines |
 | RSS | feeds、feed_items |
 | 词书 | wordbook |
 | 偏好 | settings 中 key=account 的设置行 |
 
-`settings` 的 `account` 行表示随文库数据保存的偏好集合；`local.sqlite` 中 key=app 的设置行属于设备设置。同步只包含 `server.sqlite` 中的行，不会同步设备设置。
+`settings` 的 `account` 行表示随文库数据保存的偏好集合，包括 EasyScholar 指标选择；`local.sqlite` 中 key=app 的设置行属于设备设置。同步只包含 `server.sqlite` 中的行，不会同步设备设置。
 
 文件资产由文库登记记录定位：
 
@@ -44,6 +45,7 @@
 | settings，key=app | 设备偏好，如界面字体、字号与动效模式、ONNX 推理设备与 GPU 适配器选择，以及 API Key、代理、引擎路径和并发项 |
 | settings，googleDocs.clientId、googleDocs.clientSecret、googleDocs.connection | Google Docs 的 OAuth 客户端标识、加密的客户端密钥和加密的账号连接 |
 | settings，tencentDocs.token | 通过 Electron safeStorage 加密保存的腾讯文档个人 Token |
+| settings，easyScholar.secretKey | 通过 Electron safeStorage 加密保存的 EasyScholar 密钥 |
 | settings，feishu.connection | 通过 Electron safeStorage 加密保存的飞书账号连接与令牌 |
 | settings，feishu.registered-application | 通过 Electron safeStorage 加密保存的飞书扫码绑定应用凭证 |
 | settings，latex_overleaf_account | 通过 Electron safeStorage 加密保存的 Overleaf 会话 Cookie 与账号邮箱 |

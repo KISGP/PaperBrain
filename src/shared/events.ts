@@ -16,6 +16,9 @@ import { type ZoteroConnectorBindFailure } from '@shared/zotero'
 export interface BackendEventPayload {
   // ---- 库与字典 ----
   'server-changed': null
+  'paper-tags-changed': { paperIds: string[] }
+  /** 期刊指标批量刷新的增量写入；字典、图谱与论文窗口等批次结束由 paper-tags-changed 刷新。 */
+  'paper-tags-updated': { paperIds: string[] }
   'attachments-changed': { paperId?: string }
   'wordbook-changed': null
   'library-search-index-progress': LibrarySearchProgress

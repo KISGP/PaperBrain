@@ -1,5 +1,5 @@
 /**
- * @description settings 域命令：应用配置读写；两池并行数/代理保存后即时生效。
+ * @description settings 域命令：应用配置读写；两池并行数、代理与期刊指标选择保存后即时生效。
  */
 
 import { type Cmd, type Deps } from '@main/app/backend'
@@ -51,6 +51,9 @@ export const commands: Record<string, Cmd> = {
       settings.onnxGpuDeviceId = normalizeOnnxGpuDeviceId(settings.onnxGpuDeviceId)
     }
     const r = saveSettings(d.core, settings)
+    // 期刊指标选择即时生效：撤下未选中指标的标签，并为新增指标排队补查
+    if (Object.hasOwn(settings, 'easyScholarMetrics'))
+      d.easyScholar.selectionChanged()
     if (Object.hasOwn(settings, 'onnxInferenceDevice') || Object.hasOwn(settings, 'onnxGpuDeviceId')) {
       const current = getSettings(d.core) as Record<string, unknown>
       const device = normalizeOnnxInferenceDevice(current.onnxInferenceDevice)
