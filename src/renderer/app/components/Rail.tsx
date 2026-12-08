@@ -4,12 +4,12 @@ import { RailProgressBadge, RailProgressSection } from '@renderer/app/components
 import TagsSection from '@renderer/app/components/TagsSection'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
+import BrandLogo from '@renderer/components/ui/logo'
 import { useCloudDocsConnections } from '@renderer/features/cloud-docs/useCloudDocsConnections'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
 import { type CLOUD_DOCS_NAV, readHiddenNav, readSidebarNavOrder, SIDEBAR_NAV, type SidebarNavId, sidebarNavIdForView } from '@renderer/lib/sidebarNav'
 import { readSidebarOrder, type SidebarSectionId } from '@renderer/lib/sidebarSections'
-import { normalizeTheme, useEffectiveTheme } from '@renderer/lib/theme'
 import { type View } from '@renderer/store/store'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
@@ -231,9 +231,6 @@ export default function Rail() {
   const [cloudDocsOpen, setCloudDocsOpen] = useState(true)
   const showCloudDocs = sideOpen && cloudDocsOpen
   const activeNav = sidebarNavIdForView(view)
-  // logo 反色走 CSS invert：白芯片贴浅底隐形，浅色主题反色成深芯片，dark 用原图
-  const effectiveTheme = useEffectiveTheme(normalizeTheme(settings.theme))
-  const logoInvert = effectiveTheme === 'light'
   const visibleSections = readSidebarOrder(settings.sidebarOrder).filter(id =>
     id === 'groups'
       ? settings.showGroups !== false
@@ -342,18 +339,13 @@ export default function Rail() {
           <Button
             variant="ghost"
             type="button"
-            className="flex size-pane-label flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0.5 text-muted transition-colors hover:bg-hover hover:text-text"
+            className="flex size-pane-label flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted transition-colors hover:bg-hover hover:text-text"
             aria-label={sideOpen ? '收起侧栏' : '展开侧栏'}
             aria-pressed={sideOpen}
             title={sideOpen ? '收起侧栏' : '展开侧栏'}
             onClick={() => setSideOpen(v => !v)}
           >
-            <img
-              className={cn('block size-7 flex-none rounded object-contain transition-transform duration-150 ease-out group-hover/button:scale-105 group-active/button:scale-95', logoInvert && 'invert')}
-              draggable={false}
-              src="assets/logo.png"
-              alt=""
-            />
+            <BrandLogo className="block size-5.5! flex-none transition-transform duration-150 ease-out group-hover/button:scale-105 group-active/button:scale-95" />
           </Button>
         </div>
         {sideOpen

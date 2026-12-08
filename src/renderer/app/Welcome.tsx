@@ -1,5 +1,6 @@
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
+import BrandLogo from '@renderer/components/ui/logo'
 import ModalShell from '@renderer/components/ui/ModalShell'
 import Segmented from '@renderer/components/ui/Segmented'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
@@ -523,7 +524,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                     <>
                       <StepDots active={1} firstLabel={settings ? '选择' : '欢迎'} />
                       <div className="flex items-center gap-3">
-                        <img src="assets/logo.png" alt="" className="size-11 flex-none rounded-lg" />
+                        <BrandLogo className="size-11 flex-none" />
                         <h1 className="text-xl leading-6 font-semibold">
                           {settings ? '选择论文库' : '欢迎使用 PaperBrain'}
                         </h1>
