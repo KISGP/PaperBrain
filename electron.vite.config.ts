@@ -41,19 +41,60 @@ function themeDefaultPlugin(): Plugin {
   }
 }
 
+const MONACO_EMPTY_ID = '\0pb-monaco-empty'
+const MONACO_PRUNE_PATTERNS = [
+  /languages\/features\/(?:css|html|json|typescript)\/register\.js$/,
+  /languages\/definitions\/(?!markdown\/)[^/]+\/register\.js$/,
+  /external\/monaco-lsp-client\/out\/index\.js$/,
+]
+
+// @aloth/olcli 顶层通过相对路径读取 package.json 拼 User-Agent，内联进主进程后相对路径失效，构建期替换为版本常量。
+function olcliVersionPlugin(): Plugin {
+  const pkg = JSON.parse(readFileSync(r('./node_modules/@aloth/olcli/package.json'), 'utf8')) as { version: string }
+  const target = /node_modules\/@aloth\/olcli\/dist\/client\.js$/
+  const pattern = /const __dirname = dirname\(fileURLToPath\(import\.meta\.url\)\);\r?\nconst pkg = JSON\.parse\(readFileSync\(join\(__dirname, '\.\.', 'package\.json'\), 'utf-8'\)\);\r?\nconst USER_AGENT = `olcli\/\$\{pkg\.version\}`;/
+  return {
+    name: 'pb-olcli-version',
+    transform(code, id) {
+      if (!target.test(id.replace(/\\/g, '/')))
+        return null
+      const next = code.replace(pattern, `const USER_AGENT = ${JSON.stringify(`olcli/${pkg.version}`)};`)
+      if (next === code)
+        throw new Error('olcliVersionPlugin: 未匹配到 @aloth/olcli 版本读取语句')
+      return { code: next, map: null }
+    },
+  }
+}
+
+// 裁剪 Monaco 未使用的重型语言 worker（ts/css/html/json）、其余语言定义与 LSP 客户端，保留全部核心编辑控件与 markdown 定义。
+function monacoPrunePlugin(): Plugin {
+  return {
+    name: 'pb-monaco-prune',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (!importer)
+        return null
+      if (!importer.replace(/\\/g, '/').includes('/monaco-editor/esm/'))
+        return null
+      const normalizedSource = source.replace(/\\/g, '/')
+      if (MONACO_PRUNE_PATTERNS.some(pattern => pattern.test(normalizedSource)))
+        return MONACO_EMPTY_ID
+      return null
+    },
+    load(id) {
+      if (id === MONACO_EMPTY_ID)
+        return 'export {}\n'
+      return null
+    },
+  }
+}
+
 export default defineConfig({
   main: {
-    // ESM-only 依赖随主进程 CJS 产物内联，避免运行时 require(esm)。
+    // 仅外置 package.json dependencies（原生模块/磁盘 WASM/独立子进程脚本），其余纯 JS 依赖随主进程产物内联并树摇。
     plugins: [
-      externalizeDepsPlugin({
-        exclude: [
-          'lowdb',
-          'steno',
-          'chokidar',
-          'readdirp',
-          'files-sdk',
-        ],
-      }),
+      externalizeDepsPlugin(),
+      olcliVersionPlugin(),
     ],
     resolve: {
       alias: {
@@ -63,9 +104,11 @@ export default defineConfig({
     },
     build: {
       outDir: 'out/main',
+      commonjsOptions: {
+        // 兼容在 ESM 入口中混用 require() 的第三方包（如 @larksuiteoapi/node-sdk/es/index.js 的 protobufjs/minimal）。
+        transformMixedEsModules: true,
+      },
       rollupOptions: {
-        // WebDAV peer 不可用时保留延迟加载，主进程仍可正常启动。
-        external: ['files-sdk/webdav'],
         input: {
           index: r('./src/main/app/main.ts'),
           extractWorker: r('./src/main/domains/extract/pipeline/worker.ts'),
@@ -103,6 +146,7 @@ export default defineConfig({
     plugins: [
       react(),
       themeDefaultPlugin(),
+      monacoPrunePlugin(),
       tailwindcss(),
     ],
     resolve: {

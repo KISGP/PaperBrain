@@ -1,15 +1,9 @@
-import Editor, { loader } from '@monaco-editor/react'
-import * as monaco from 'monaco-editor'
-import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
+import Editor from '@monaco-editor/react'
+import { ensureMonacoConfigured } from '@renderer/lib/monaco'
+import { type editor as monacoEditor } from 'monaco-editor'
 import { useCallback, useEffect, useState } from 'react'
 
-const monacoWindow = window as typeof window & {
-  MonacoEnvironment?: { getWorker: (_moduleId: string, _label: string) => Worker }
-}
-monacoWindow.MonacoEnvironment = {
-  getWorker: () => new EditorWorker(),
-}
-loader.config({ monaco })
+ensureMonacoConfigured()
 
 /**
  * @description Markdown 源码编辑器属性。
@@ -37,7 +31,7 @@ export default function MarkdownSourceEditor({ value, onChange, onBlur }: Props)
     [onChange],
   )
   const handleMount = useCallback(
-    (editor: monaco.editor.IStandaloneCodeEditor) => {
+    (editor: monacoEditor.IStandaloneCodeEditor) => {
       editor.onDidBlurEditorText(onBlur)
       editor.focus()
     },

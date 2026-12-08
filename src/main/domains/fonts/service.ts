@@ -1,14 +1,14 @@
 /**
  * @description 自定义字体引擎：data_dir/fonts/ 目录即真相。
- * family 真名解析用 fontkit（name 表 familyName，zh 语义近似 ttf-parser 的 zh-CN 优先）。
+ * family 真名解析用 @pdf-lib/fontkit（name 表 familyName，兼容 .ttf/.otf/.ttc）。
  */
 
 import { join } from 'node:path'
 import { getSettings, saveSettings } from '@main/domains/settings'
 import { type Core, isUnsafePathPart } from '@main/infra/core'
 import { type Json } from '@main/infra/db/client'
+import fontkit from '@pdf-lib/fontkit'
 import log from 'electron-log/main'
-import fontkit from 'fontkit'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync } from 'fs-extra'
 
 const fontLog = log.scope('fonts')
@@ -32,13 +32,15 @@ function fontsDir(core: { dataDir: string }): string {
 }
 
 /**
- * @description name 表 family 真名：typographic family 优先；语言 zh-CN > en-US > 首个可解析。
+ * @description 解析字体 name 表 family 真名；字体集合（.ttc）取首个子字体。
  */
 function parseFamilyName(path: string, fallback: string): string {
   try {
-    const font = fontkit.openSync(path)
-    const f = font as unknown as { familyName?: string, postscriptName?: string }
-    return f.familyName || fallback
+    const parsed = fontkit.create(readFileSync(path)) as {
+      familyName?: string
+      fonts?: Array<{ familyName?: string }>
+    }
+    return parsed.familyName || parsed.fonts?.[0]?.familyName || fallback
   }
   catch {
     return fallback

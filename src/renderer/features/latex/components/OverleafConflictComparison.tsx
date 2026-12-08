@@ -7,12 +7,15 @@ import FileTree from '@renderer/components/widget/file-tree/FileTree'
 import { type FileTreeDirectoryNode, type FileTreeNode } from '@renderer/components/widget/file-tree/types'
 import { OVERLEAF_ACTION_LABELS } from '@renderer/features/latex/lib/overleafLabels'
 import { cn } from '@renderer/lib/cn'
+import { ensureMonacoConfigured } from '@renderer/lib/monaco'
 import { useResolvedTheme } from '@renderer/lib/theme'
 import { fmtBytes } from '@shared/lib/fmtBytes'
 import { OVERLEAF_CONFLICT_PREVIEW_MAX_BYTES, type OverleafConflictVersion, type OverleafPlanFilePreview, type OverleafSyncConflict, type OverleafSyncPlan } from '@shared/overleaf'
 import { Check, ChevronDown, ChevronRight, Folder, FolderOpen, RefreshCw } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import '@renderer/features/latex/components/overleafConflictComparison.css'
+
+ensureMonacoConfigured()
 
 const CONFLICT_LABELS = {
   modified_both: '本地与远端都已修改',

@@ -1,16 +1,10 @@
-import Editor, { loader } from '@monaco-editor/react'
+import Editor from '@monaco-editor/react'
 import { ensureLatexProvidersRegistered } from '@renderer/features/latex/lib/latexProviders'
+import { ensureMonacoConfigured } from '@renderer/lib/monaco'
 import * as monaco from 'monaco-editor'
-import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 
-const monacoWindow = window as typeof window & {
-  MonacoEnvironment?: { getWorker: (_moduleId: string, _label: string) => Worker }
-}
-monacoWindow.MonacoEnvironment = {
-  getWorker: () => new EditorWorker(),
-}
-loader.config({ monaco })
+ensureMonacoConfigured()
 
 const LATEX_EDITOR_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
   automaticLayout: true,

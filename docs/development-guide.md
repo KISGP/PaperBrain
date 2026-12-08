@@ -99,7 +99,7 @@ src/
     │   │                        #   专有目录保持：agent/ai-elements/（消息流展示组件）、pdf/pdfWorker/（pdfDocWorker 入口 + pdfDocCtx/pdfDocCitation/pdfDocRender/pdfDocQuote/pdfAnchorMatch/pdfDocTypes/pdfDocApi + pdfClient RPC 客户端）
     │   │                        #   papers/store/{listColumns,figureJobs,attachments,windowRev}；settings/ui.tsx=设置域专属原语（SettingRow/GroupCaption）；reader/components/：ReaderMarkdown（md 笔记）/ ReaderExcalidraw+ExcalidrawEditor（画布，懒加载 chunk）
     ├── hooks/                   # 跨 feature 共享 hook（useGroupToggle）
-    ├── lib/                     # 跨域共享逻辑与工具（ipc / logger / theme / toast / paper / paperPayload / pdfTheme / fonts / settings / mdShortcuts / mdToolbarPref / agentIcons / tagTree / cn / useSettledWidth / pageGeometry / useDismiss / mermaid）
+    ├── lib/                     # 跨域共享逻辑与工具（ipc / logger / theme / toast / paper / paperPayload / pdfTheme / fonts / settings / mdShortcuts / mdToolbarPref / agentIcons / tagTree / cn / useSettledWidth / pageGeometry / useDismiss / mermaid / monaco）
     ├── store/                   # 跨域共享状态（store / downloads / pdfDownload / projectProgress）
     └── styles/                  # 样式单一事实源：index.css（@theme 令牌）+ menu.ts（MENU_PANEL_CLS / menuItemCls / MENU_SEPARATOR_CLS）+ overlayZ.ts（浮层 z 阶梯）+ cloudDocs.ts（云文档焦点环）
 resources/                       # 应用资源
@@ -111,6 +111,8 @@ out/                             # electron-vite 产物（可随时删）
 ```
 
 版面检测与公式识别模型从设置页下载到设备上的模型目录，默认位置为 `userData/models`。安装包仅将 `icons/` 和 `translator-server/` 配置为 `extraResources`。
+
+`package.json` 的 `dependencies` 仅存放无法随 `out/main` 内联的运行时外置依赖（原生模块、运行时从磁盘加载的 WASM/可执行文件、独立子进程脚本入口等），其余纯 JS 依赖均置于 `devDependencies`，由 `electron-vite` 编译内联并树摇，避免 `electron-builder` 将其 `node_modules` 打入安装包。
 
 ## 主进程域依赖
 
