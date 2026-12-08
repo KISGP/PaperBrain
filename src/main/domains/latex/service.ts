@@ -11,6 +11,7 @@ import { querySynctexSourceHit } from '@main/domains/latex/synctex'
 import { getPaper } from '@main/domains/papers'
 import { getSettings } from '@main/domains/settings'
 import { type Core, type Emitter } from '@main/infra/core'
+import { latexOverleafBindings } from '@main/infra/db/drizzle'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { appFetch } from '@main/infra/proxy'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
@@ -25,6 +26,7 @@ import {
   type LatexSynctexEditResult,
   type LatexWorkspaceEntry,
 } from '@shared/types'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { app, session, shell } from 'electron'
 import log from 'electron-log/main'
 import { access, constants, copy, createReadStream, createWriteStream, type Dirent, existsSync, lstatSync, mkdir, mkdirSync, mkdtemp, readdirSync, readFile, remove, rename, renameSync, rm, rmdirSync, rmSync, writeFile, writeFileSync } from 'fs-extra'
@@ -104,7 +106,7 @@ function pathParts(value: string, allowEmpty = false): string[] {
  * @param workspaceRoot 工作区相对附件目录的路径。
  * @returns 已存在的工作区绝对路径。
  */
-function workspaceDirectory(core: Core, paperId: string, workspaceRoot: string): string {
+export function workspaceDirectory(core: Core, paperId: string, workspaceRoot: string): string {
   const base = resolveFolder(core, paperId)
   let current = base
   for (const part of pathParts(workspaceRoot, true)) {
@@ -589,11 +591,12 @@ export function createProject(core: Core, paperId: string): { directory: string,
 }
 
 /**
- * @description 校验 `.tex` 附件并返回它的直接父目录。
+ * @description 校验 `.tex` 附件并解析它所属的工作区。
  * @param core 存储上下文。
  * @param paperId 条目 id。
  * @param fileName 附件根目录内的 `.tex` 相对路径。
  * @returns 工作区相对目录与入口文件名。
+ * @remarks 绑定目录下的入口使用最近的绑定祖先目录，否则以直接父目录为工作区。
  */
 export function resolveOpenedWorkspace(
   core: Core,
@@ -606,15 +609,25 @@ export function resolveOpenedWorkspace(
   const attachment = getAttachmentByItem(core.handle, paperId, fileName)
   if (!attachment || attachment.ext !== 'tex')
     throw new Error('LaTeX 附件不存在')
+  const ancestors = parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join('/'))
+  const parent = ancestors.at(-1) ?? ''
+  workspaceDirectory(core, paperId, parent)
   const absoluteFile = attachmentPath(core, paperId, fileName)
   const st = lstatSync(absoluteFile)
   if (!st.isFile() || st.isSymbolicLink())
     throw new Error('LaTeX 附件不是普通文件')
-  const workspaceRoot = parts.length > 1
-    ? parts.slice(0, -1).join('/')
-    : ''
-  workspaceDirectory(core, paperId, workspaceRoot)
-  return { workspaceRoot, entryFile: parts.at(-1) ?? fileName }
+  const binding = ancestors.length
+    ? core.localHandle.db.select({ workspaceRoot: latexOverleafBindings.workspaceRoot })
+        .from(latexOverleafBindings)
+        .where(and(eq(latexOverleafBindings.paperId, paperId), inArray(latexOverleafBindings.workspaceRoot, ancestors)))
+        .orderBy(desc(latexOverleafBindings.workspaceRoot))
+        .get()
+    : undefined
+  const workspaceRoot = binding?.workspaceRoot ?? parent
+  const entryFile = workspaceRoot
+    ? fileName.slice(workspaceRoot.length + 1)
+    : fileName
+  return { workspaceRoot, entryFile }
 }
 
 /**

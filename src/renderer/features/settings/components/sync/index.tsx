@@ -992,8 +992,8 @@ export default function SyncSettings() {
                               entry.status === 'failed'
                                 ? 'text-danger-text'
                                 : entry.status === 'conflicts'
-                                  ? 'text-warning'
-                                  : 'text-success',
+                                  ? 'text-want-text'
+                                  : 'text-green',
                             )}
                           >
                             {syncHistoryStatusLabel(entry.status)}

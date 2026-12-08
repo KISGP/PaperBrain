@@ -11,7 +11,10 @@ import {
   notifyLatexWorkspaceMoved,
 } from '@main/app/workflows/latexAttachments'
 import { deleteAttachment, deleteAttachmentFolder, getAttachmentByItem, moveAttachment, moveAttachmentFolder, renameAttachment, renameAttachmentFolder } from '@main/domains/attachments'
+import { connectOverleafAccount, disconnectOverleafAccount, getOverleafAccountStatus } from '@main/domains/latex/overleafAuth'
+import { createOverleafProject, executeOverleafSync, getOverleafBinding, importOverleafProject, listOverleafBindings, listOverleafProjects, listOverleafSyncRuns, planOverleafSync, readOverleafPlanFile, removeOverleafBinding, setOverleafBinding } from '@main/domains/latex/overleafSync'
 import { cancelCompile, cancelEngineInstall, compile, createWorkspaceEntry, deleteUnregisteredWorkspaceFile, getEngineStatus, getWorkspaceEntryInfo, installEngine, listWorkspaceFiles, moveUnregisteredWorkspaceFile, readPreview, readSource, readWorkspaceAsset, renameUnregisteredWorkspaceFile, revealWorkspaceEntry, savePreviewToAttachment, saveSource, synctexEdit } from '@main/domains/latex/service'
+import { type OverleafExecuteDecision, type OverleafSyncProgress } from '@shared/overleaf'
 
 /**
  * @description 判断业务命令返回值是否为错误结果。
@@ -22,7 +25,137 @@ function hasCommandError(result: unknown): boolean {
   return typeof result === 'object' && result !== null && 'error' in result
 }
 
+/**
+ * @description 组装 Overleaf 同步进度事件载荷。
+ */
+function overleafProgressEmitter(d: Parameters<Cmd>[0], paperId: string, workspaceRoot: string) {
+  return (phase: OverleafSyncProgress['phase'], extra?: Omit<OverleafSyncProgress, 'paperId' | 'workspaceRoot' | 'phase'>) => {
+    d.emit('latex-overleaf-progress', {
+      paperId,
+      workspaceRoot,
+      phase,
+      ...extra,
+    })
+  }
+}
+
+/** Overleaf 项目 id 的合法形态；项目 id 会拼进远端请求地址。 */
+const OVERLEAF_PROJECT_ID_PATTERN = /^[\w-]{1,128}$/
+/** Overleaf 项目名快照的长度上限。 */
+const OVERLEAF_PROJECT_NAME_MAX = 512
+
+/**
+ * @description 校验并取出 Overleaf 项目引用；导入与绑定共用同一判定。
+ * @param projectId 远端项目 id。
+ * @param projectName 远端项目名快照。
+ * @returns id 形态合法且名称非空、不超长时返回规整后的 id 与名称，否则为 undefined。
+ */
+function parseOverleafProjectRef(projectId: unknown, projectName: unknown): { projectId: string, projectName: string } | undefined {
+  if (typeof projectId !== 'string' || !OVERLEAF_PROJECT_ID_PATTERN.test(projectId))
+    return undefined
+  if (typeof projectName !== 'string' || !projectName.trim() || projectName.length > OVERLEAF_PROJECT_NAME_MAX)
+    return undefined
+  return {
+    projectId,
+    projectName: projectName.trim(),
+  }
+}
+
 export const commands: Record<string, Cmd> = {
+  latex_overleaf_status: d => getOverleafAccountStatus(d.core),
+  latex_overleaf_connect: (d, a) => {
+    if (typeof a.cookie !== 'string')
+      throw new TypeError('Overleaf 连接参数无效')
+    return connectOverleafAccount(d.core, a.cookie)
+  },
+  latex_overleaf_disconnect: (d) => {
+    disconnectOverleafAccount(d.core)
+    return { ok: true }
+  },
+  latex_overleaf_binding_get: (d, a) =>
+    getOverleafBinding(d.core.localHandle, String(a.paperId ?? ''), String(a.workspaceRoot ?? '')),
+  latex_overleaf_bindings_list: d => listOverleafBindings(d.core),
+  latex_overleaf_projects: d => listOverleafProjects(d.core),
+  latex_overleaf_project_create: (d, a) => {
+    const name = String(a.name ?? '').trim()
+    if (!name)
+      throw new Error('项目名不能为空')
+    return createOverleafProject(d.core, name)
+  },
+  latex_overleaf_project_import: async (d, a) => {
+    const { paperId } = a
+    const project = parseOverleafProjectRef(a.projectId, a.projectName)
+    if (typeof paperId !== 'string' || !paperId.trim() || !project) {
+      throw new TypeError('Overleaf 项目导入参数无效')
+    }
+    const result = await importOverleafProject(d.core, paperId, project.projectId, project.projectName)
+    d.emit('attachments-changed', { paperId })
+    return result
+  },
+  latex_overleaf_bind: (d, a) => {
+    const { paperId, workspaceRoot } = a
+    const project = parseOverleafProjectRef(a.projectId, a.projectName)
+    if (typeof paperId !== 'string' || !paperId || typeof workspaceRoot !== 'string' || !project) {
+      throw new TypeError('Overleaf 绑定参数无效')
+    }
+    setOverleafBinding(d.core.localHandle, paperId, workspaceRoot, project.projectId, project.projectName)
+    return { ok: true }
+  },
+  latex_overleaf_unbind: (d, a) => {
+    removeOverleafBinding(
+      d.core.localHandle,
+      String(a.paperId ?? ''),
+      String(a.workspaceRoot ?? ''),
+    )
+    return { ok: true }
+  },
+  latex_overleaf_sync_plan: (d, a) => {
+    const paperId = String(a.paperId ?? '')
+    const workspaceRoot = String(a.workspaceRoot ?? '')
+    // IPC 边界收敛：渲染层输入不可信，运行时过滤出字符串清单
+    const dirtyPaths = (Array.isArray(a.dirtyPaths)
+      ? a.dirtyPaths
+      : [])
+      .filter((path): path is string => typeof path === 'string')
+    return planOverleafSync(d.core, paperId, workspaceRoot, dirtyPaths, overleafProgressEmitter(d, paperId, workspaceRoot))
+  },
+  latex_overleaf_plan_file_read: (d, a) => {
+    const { paperId, workspaceRoot, planId, path } = a
+    if (typeof paperId !== 'string' || typeof workspaceRoot !== 'string' || typeof planId !== 'string' || typeof path !== 'string')
+      throw new TypeError('Overleaf 同步文件读取参数无效')
+    return readOverleafPlanFile(d.core, paperId, workspaceRoot, planId, path)
+  },
+  latex_overleaf_sync_execute: (d, a) => {
+    const paperId = String(a.paperId ?? '')
+    const workspaceRoot = String(a.workspaceRoot ?? '')
+    const resolutions: Array<[string, 'local' | 'remote']> = []
+    if (typeof a.resolutions === 'object' && a.resolutions !== null) {
+      for (const [path, side] of Object.entries(a.resolutions as Record<string, unknown>)) {
+        if (side === 'local' || side === 'remote')
+          resolutions.push([path, side])
+      }
+    }
+    const decision: OverleafExecuteDecision = {
+      planId: String(a.planId ?? ''),
+      resolutions: Object.fromEntries(resolutions),
+      approvedDeletes: (Array.isArray(a.approvedDeletes)
+        ? a.approvedDeletes
+        : [])
+        .filter((path): path is string => typeof path === 'string'),
+      dirtyPaths: (Array.isArray(a.dirtyPaths)
+        ? a.dirtyPaths
+        : [])
+        .filter((path): path is string => typeof path === 'string'),
+    }
+    return executeOverleafSync(d.core, paperId, workspaceRoot, decision, overleafProgressEmitter(d, paperId, workspaceRoot))
+      .then((result) => {
+        if (result.localChanged)
+          d.emit('attachments-changed', { paperId })
+        return result
+      })
+  },
+  latex_overleaf_log_list: (d, a) =>
+    listOverleafSyncRuns(d.core.localHandle, String(a.paperId ?? ''), String(a.workspaceRoot ?? '')),
   latex_pick_directory: async (d) => {
     const result = await d.dialog.showPickDir()
     return { canceled: result.canceled, path: result.filePaths[0] ?? '' }

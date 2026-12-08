@@ -449,6 +449,62 @@ export const searchCache = sqliteTable(
   ],
 )
 
+// LaTeX 工作区 ↔ Overleaf 项目绑定：每工作区一行；baseline 为上次成功同步的逐文件内容哈希快照（JSON）
+export const latexOverleafBindings = sqliteTable(
+  'latex_overleaf_bindings',
+  {
+    paperId: text('paper_id').notNull(),
+    workspaceRoot: text('workspace_root').notNull(),
+    projectId: text('project_id').notNull(),
+    projectName: text('project_name').notNull(),
+    baseline: text('baseline').notNull().default('{}'),
+    lastSyncedAt: text('last_synced_at'),
+  },
+  t => [
+    primaryKey({
+      columns: [
+        t.paperId,
+        t.workspaceRoot,
+      ],
+    }),
+  ],
+)
+
+// Overleaf 同步日志：一次同步运行一行；执行开始即落库（status=running），结束时更新，崩溃残留由同工作区下一轮执行清理
+export const latexOverleafRuns = sqliteTable(
+  'latex_overleaf_runs',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    // 软引用 server.sqlite papers.id（跨库无 FK）
+    paperId: text('paper_id').notNull(),
+    workspaceRoot: text('workspace_root').notNull(),
+    projectId: text('project_id').notNull(),
+    startedAt: text('started_at').notNull(),
+    finishedAt: text('finished_at'),
+    status: text('status').notNull(),
+    error: text('error'),
+  },
+  t => [
+    index('idx_latex_overleaf_runs_scope').on(t.paperId, t.workspaceRoot),
+  ],
+)
+
+// Overleaf 同步日志文件明细：路径/动作/结果一行一条
+export const latexOverleafSyncFiles = sqliteTable(
+  'latex_overleaf_sync_files',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    runId: integer('run_id').notNull().references(() => latexOverleafRuns.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    action: text('action').notNull(),
+    status: text('status').notNull(),
+    detail: text('detail'),
+  },
+  t => [
+    index('idx_latex_overleaf_sync_files_run').on(t.runId),
+  ],
+)
+
 // 词句收藏：个人收藏的单词/短语（跨论文全局一本，只存内容与释义，不记来源）
 export const wordbook = sqliteTable(
   'wordbook',
@@ -563,5 +619,8 @@ export const localTables: SQLiteTable[] = [
   translationCache,
   paperGlossary,
   searchCache,
+  latexOverleafBindings,
+  latexOverleafRuns,
+  latexOverleafSyncFiles,
   settings,
 ]

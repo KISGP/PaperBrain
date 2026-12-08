@@ -13,6 +13,7 @@ import {
 import {
   DETECT_CONCURRENCY,
   EXTRACT_CONCURRENCY,
+  LATEX_OVERLEAF_AUTO_SYNC_MINUTES_DEFAULT,
   LATEX_PREVIEW_RETENTION_DEFAULT,
   SEARCH_CACHE_TTL_DEF,
   TRANSLATE_CACHE_TTL_DEF,
@@ -109,6 +110,9 @@ export function getSettings(core: Core): Json {
     // 关闭或值为空时编译当前聚焦的 .tex 文件
     latexMainEntryEnabled: true,
     latexMainEntryFile: 'main.tex',
+    // Overleaf 自动同步：打开的 LaTeX 工作区按设定间隔自动双向同步（删除与冲突仍弹窗确认）
+    latexOverleafAutoSync: true,
+    latexOverleafAutoSyncMinutes: LATEX_OVERLEAF_AUTO_SYNC_MINUTES_DEFAULT,
   }
   const accountRow = core.handle.db
     .select({ value: settings.value })

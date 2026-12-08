@@ -1,0 +1,1220 @@
+/**
+ * @description Overleaf 双向同步引擎：本地/远端快照、三方对比计划、确认后执行与基线维护、同步日志。
+ * @remarks Overleaf 上传是整文件替换无合并语义，冲突只能逐文件选边；基线是上次成功同步的
+ *  逐文件内容哈希快照，三方对比（本地/远端/基线）据此判定动作方向；远端 zip 是不可信输入，
+ *  落盘前逐段校验路径。
+ */
+
+import { createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join } from 'node:path'
+import { type FolderEntry, type OverleafClient, type ProjectInfo } from '@aloth/olcli'
+import { insertAttachment, listAttachmentRows } from '@main/domains/attachments'
+import { createOverleafClient } from '@main/domains/latex/overleafAuth'
+import { workspaceDirectory } from '@main/domains/latex/service'
+import { getPaper } from '@main/domains/papers'
+import { type Core, isUnsafePathPart } from '@main/infra/core'
+import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
+import { latexOverleafBindings, latexOverleafRuns, latexOverleafSyncFiles, papers } from '@main/infra/db/drizzle'
+import { isStorageFrozen } from '@main/infra/freeze'
+import { attachmentPath, resolveFolder } from '@main/infra/paths'
+import { hasReservedFileChar, sanitizeFileBase } from '@shared/lib/sanitize'
+import {
+  OVERLEAF_CONFLICT_PREVIEW_MAX_BYTES,
+  type OverleafBindingInfo,
+  type OverleafConflictVersion,
+  type OverleafExecuteDecision,
+  type OverleafPlanFilePreview,
+  type OverleafProjectImportResult,
+  type OverleafProjectSummary,
+  type OverleafSyncConflictKind,
+  type OverleafSyncExecuteResult,
+  type OverleafSyncFileRecord,
+  type OverleafSyncPlan,
+  type OverleafSyncProgress,
+  type OverleafSyncRunSummary,
+  type OverleafWorkspaceBinding,
+} from '@shared/overleaf'
+import AdmZip from 'adm-zip'
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import log from 'electron-log/main'
+import { closeSync, copySync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'fs-extra'
+
+const syncLog = log.scope('latex-overleaf')
+
+/** 同步进行中的工作区（`paperId::workspaceRoot`），plan 与 execute 共用互斥。 */
+const runningScopes = new Set<string>()
+
+/**
+ * @description 主进程内存中的待执行计划。
+ */
+interface ActivePlan {
+  paperId: string
+  workspaceRoot: string
+  projectId: string
+  /** 远端 zip 解包目录，执行下载时取内容。 */
+  remoteDir: string
+  uploads: string[]
+  downloads: string[]
+  deleteRemote: string[]
+  deleteLocal: string[]
+  conflicts: Array<{ path: string, kind: OverleafSyncConflictKind }>
+  /** 双侧一致但基线滞后的路径及其哈希，执行成功后并入基线。 */
+  converged: Record<string, string>
+  /** 计划期远端内容哈希（下载与冲突选 remote 时写基线用）。 */
+  remoteFiles: Record<string, string>
+  /** 生成计划时的本地文件哈希，用于比较和确认。 */
+  localFiles: Record<string, string>
+  /** 计划前的基线，执行按成功动作增量合并。 */
+  baseline: Record<string, string>
+  skipped: Array<{ path: string, reason: 'dirty' }>
+  /** 双侧都已不存在、只剩基线哈希的路径，写回基线时清除。 */
+  vanished: string[]
+}
+
+/** 待执行计划句柄表；只保留最近数份，防长期滞留。 */
+const activePlans = new Map<string, ActivePlan>()
+/** 同表插入顺序，用于淘汰最旧计划。 */
+const planOrder: string[] = []
+const MAX_ACTIVE_PLANS = 4
+
+// 同步忽略：隐藏项、系统杂质与常见 LaTeX 编译产物；编译产物本身在独立预览目录，这里兜底手工编译残留
+const IGNORED_NAMES = new Set(['.DS_Store', 'Thumbs.db', 'desktop.ini'])
+const IGNORED_EXTENSIONS = new Set([
+  'aux',
+  'log',
+  'out',
+  'toc',
+  'lof',
+  'lot',
+  'bbl',
+  'blg',
+  'fls',
+  'fdb_latexmk',
+  'xdv',
+  'gz',
+])
+
+/**
+ * @description 判断扫描条目是否命中同步忽略规则。
+ */
+function isIgnoredEntry(name: string, directory: boolean): boolean {
+  if (name.startsWith('.'))
+    return true
+  if (directory)
+    return false
+  if (IGNORED_NAMES.has(name))
+    return true
+  if (name.endsWith('.synctex.gz'))
+    return true
+  return IGNORED_EXTENSIONS.has(name.split('.').pop()?.toLowerCase() ?? '')
+}
+
+/**
+ * @description 校验远端提供的单段路径名（zip 条目段与上传路径段共用）。
+ */
+function isSafeRemotePart(part: string): boolean {
+  return !!part && part !== '.' && part !== '..' && !hasReservedFileChar(part) && !/[. ]$/.test(part) && !isWindowsDeviceName(part)
+}
+
+/**
+ * @description 判断路径片段是否为 Windows 设备名，扩展名不解除保留。
+ */
+function isWindowsDeviceName(part: string): boolean {
+  return /^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³])$/i.test(part.split('.')[0].trimEnd())
+}
+
+/**
+ * @description 清理本次下载产生的临时目录或尚未导入完成的工作区。
+ */
+function removeImportDirectory(path: string): void {
+  try {
+    rmSync(path, { recursive: true, force: true })
+  }
+  catch (error) {
+    syncLog.warn(`清理 Overleaf 目录失败 ${path}: ${String(error)}`)
+  }
+}
+
+/**
+ * @description 计算文件内容哈希（基线与对比统一用 sha1）。
+ */
+function hashContent(content: Buffer): string {
+  return createHash('sha1').update(content).digest('hex')
+}
+
+/**
+ * @description 递归扫描目录，返回相对路径 → 内容哈希（路径正斜杠、应用忽略规则）。
+ */
+function scanFilesRecursive(root: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  const visit = (dir: string, prefix: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isSymbolicLink())
+        continue
+      const rel = prefix
+        ? `${prefix}/${entry.name}`
+        : entry.name
+      const absolute = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (!isIgnoredEntry(entry.name, true))
+          visit(absolute, rel)
+        continue
+      }
+      if (!entry.isFile() || isIgnoredEntry(entry.name, false))
+        continue
+      try {
+        out[rel] = hashContent(readFileSync(absolute))
+      }
+      catch (error) {
+        syncLog.warn(`扫描文件失败 ${rel}: ${error instanceof Error
+          ? error.message
+          : String(error)}`)
+      }
+    }
+  }
+  visit(root, '')
+  return out
+}
+
+/**
+ * @description 下载远端项目 zip 并解包到临时目录，返回目录与逐文件哈希。
+ * @remarks 调用方负责在用完后删除返回的临时目录。
+ */
+async function snapshotRemoteProject(client: OverleafClient, projectId: string, strict = false): Promise<{ dir: string, files: Record<string, string> }> {
+  const zipBuffer = await client.downloadProject(projectId)
+  const dir = mkdtempSync(join(tmpdir(), 'paperbrain-overleaf-'))
+  try {
+    const zip = new AdmZip(zipBuffer)
+    for (const entry of zip.getEntries()) {
+      if (entry.isDirectory && !strict)
+        continue
+      const name = entry.entryName.replace(/\\/g, '/')
+      const parts = (entry.isDirectory
+        ? name.replace(/\/$/, '')
+        : name).split('/')
+      if (parts.some(part => !isSafeRemotePart(part) || (strict && isUnsafePathPart(part)))) {
+        if (strict)
+          throw new Error(`Overleaf 项目包含无效的文件路径：${entry.entryName}`)
+        syncLog.warn(`远端条目路径无效，已跳过: ${entry.entryName}`)
+        continue
+      }
+      const target = join(dir, ...parts)
+      if (entry.isDirectory) {
+        mkdirSync(target, { recursive: true })
+      }
+      else {
+        mkdirSync(dirname(target), { recursive: true })
+        writeFileSync(target, entry.getData(), {
+          flag: strict ? 'wx' : 'w',
+        })
+      }
+    }
+    return {
+      dir,
+      files: scanFilesRecursive(dir),
+    }
+  }
+  catch (error) {
+    removeImportDirectory(dir)
+    throw error
+  }
+}
+
+/**
+ * @description 清理历次同步遗留的远端快照临时目录；在册待执行计划的快照豁免，其余一小时前创建的尽力删除。
+ */
+function sweepStaleSnapshotDirs(): void {
+  const inUse = new Set([
+    ...activePlans.values(),
+  ].map(plan => basename(plan.remoteDir)))
+  try {
+    const cutoff = Date.now() - 60 * 60 * 1000
+    for (const name of readdirSync(tmpdir())) {
+      if (!name.startsWith('paperbrain-overleaf-') || inUse.has(name))
+        continue
+      const dir = join(tmpdir(), name)
+      try {
+        if (statSync(dir).mtimeMs < cutoff)
+          rmSync(dir, { recursive: true, force: true })
+      }
+      catch (error) {
+        syncLog.warn(`清理同步临时目录失败 ${name}: ${error instanceof Error
+          ? error.message
+          : String(error)}`)
+      }
+    }
+  }
+  catch (error) {
+    syncLog.warn(`清理同步临时目录失败: ${error instanceof Error
+      ? error.message
+      : String(error)}`)
+  }
+}
+
+/**
+ * @description 解析绑定行；未绑定为 null。
+ */
+function readBinding(handle: DbHandle, paperId: string, workspaceRoot: string) {
+  return handle.db
+    .select()
+    .from(latexOverleafBindings)
+    .where(and(
+      eq(latexOverleafBindings.paperId, paperId),
+      eq(latexOverleafBindings.workspaceRoot, workspaceRoot),
+    ))
+    .get()
+}
+
+/**
+ * @description 解析基线 JSON；损坏降级为空快照并记日志。
+ */
+function parseBaseline(raw: string): Record<string, string> {
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (typeof value !== 'object' || value === null)
+      return {}
+    const out: Record<string, string> = {}
+    for (const [path, hash] of Object.entries(value)) {
+      if (typeof hash === 'string')
+        out[path] = hash
+    }
+    return out
+  }
+  catch (error) {
+    syncLog.warn(`同步基线损坏，按空快照处理: ${error instanceof Error
+      ? error.message
+      : String(error)}`)
+    return {}
+  }
+}
+
+/**
+ * @description 查询工作区的 Overleaf 绑定信息。
+ */
+export function getOverleafBinding(handle: DbHandle, paperId: string, workspaceRoot: string): OverleafBindingInfo {
+  const row = readBinding(handle, paperId, workspaceRoot)
+  if (!row)
+    return { bound: false }
+  return {
+    bound: true,
+    projectId: row.projectId,
+    projectName: row.projectName,
+    ...(row.lastSyncedAt
+      ? {
+          lastSyncedAt: Number(row.lastSyncedAt),
+        }
+      : {}),
+  }
+}
+
+/**
+ * @description 列出所有本机工作区的 Overleaf 绑定，并补充论文标题。
+ */
+export function listOverleafBindings(core: Core): OverleafWorkspaceBinding[] {
+  const rows = core.localHandle.db
+    .select()
+    .from(latexOverleafBindings)
+    .orderBy(asc(latexOverleafBindings.projectName), asc(latexOverleafBindings.paperId), asc(latexOverleafBindings.workspaceRoot))
+    .all()
+  if (rows.length === 0)
+    return []
+
+  const paperIds = new Set(rows.map(row => row.paperId))
+  const titles = new Map<string, string>()
+  for (const paper of core.handle.db
+    .select({ id: papers.id, title: papers.title })
+    .from(papers)
+    .where(inArray(papers.id, [...paperIds]))
+    .all()) {
+    if (typeof paper.title === 'string' && paper.title.length > 0)
+      titles.set(paper.id, paper.title)
+  }
+
+  return rows.map((row) => {
+    const binding: OverleafWorkspaceBinding = {
+      paperId: row.paperId,
+      workspaceRoot: row.workspaceRoot,
+      projectId: row.projectId,
+      projectName: row.projectName,
+    }
+    const paperTitle = titles.get(row.paperId)
+    if (paperTitle)
+      binding.paperTitle = paperTitle
+    if (row.lastSyncedAt)
+      binding.lastSyncedAt = Number(row.lastSyncedAt)
+    return binding
+  })
+}
+
+/**
+ * @description 写入或更换绑定；同项目重绑保留基线，换绑清空基线（旧项目哈希对新远端无意义）。
+ */
+export function setOverleafBinding(handle: DbHandle, paperId: string, workspaceRoot: string, projectId: string, projectName: string): void {
+  handle.db
+    .insert(latexOverleafBindings)
+    .values({
+      paperId,
+      workspaceRoot,
+      projectId,
+      projectName,
+      baseline: '{}',
+    })
+    .onConflictDoUpdate({
+      target: [latexOverleafBindings.paperId, latexOverleafBindings.workspaceRoot],
+      set: {
+        projectId,
+        projectName,
+        baseline: sql`CASE WHEN ${latexOverleafBindings.projectId} = excluded.project_id THEN ${latexOverleafBindings.baseline} ELSE '{}' END`,
+      },
+    })
+    .run()
+}
+
+/**
+ * @description 移除绑定（同步日志保留）。
+ */
+export function removeOverleafBinding(handle: DbHandle, paperId: string, workspaceRoot: string): void {
+  handle.db
+    .delete(latexOverleafBindings)
+    .where(and(
+      eq(latexOverleafBindings.paperId, paperId),
+      eq(latexOverleafBindings.workspaceRoot, workspaceRoot),
+    ))
+    .run()
+}
+
+/**
+ * @description 删除论文绑定与同步历史，并由外键级联删除文件明细。
+ */
+export function purgeOverleafDataForPaper(handle: DbHandle, paperId: string): void {
+  handle.db.transaction((tx) => {
+    tx.delete(latexOverleafBindings)
+      .where(eq(latexOverleafBindings.paperId, paperId))
+      .run()
+    tx.delete(latexOverleafRuns)
+      .where(eq(latexOverleafRuns.paperId, paperId))
+      .run()
+  })
+}
+
+/**
+ * @description 持久化基线快照。
+ * @param handle 设备库句柄。
+ * @param paperId 论文条目 id。
+ * @param workspaceRoot 工作区相对附件目录的路径。
+ * @param projectId 基线所属的 Overleaf 项目 id。
+ * @param baseline 逐文件内容哈希快照。
+ * @param synced 本轮是否全部成功；成功时一并刷新最近同步时间。
+ * @remarks 仅当绑定仍指向 projectId 时写入：同步执行期间换绑后，旧项目的哈希不得写进新绑定。
+ */
+function saveBindingBaseline(handle: DbHandle, paperId: string, workspaceRoot: string, projectId: string, baseline: Record<string, string>, synced: boolean): void {
+  handle.db
+    .update(latexOverleafBindings)
+    .set({
+      baseline: JSON.stringify(baseline),
+      ...(synced
+        ? {
+            lastSyncedAt: nowTs(),
+          }
+        : {}),
+    })
+    .where(and(
+      eq(latexOverleafBindings.paperId, paperId),
+      eq(latexOverleafBindings.workspaceRoot, workspaceRoot),
+      eq(latexOverleafBindings.projectId, projectId),
+    ))
+    .run()
+}
+
+/**
+ * @description 列出账号可见的 Overleaf 项目（不含已归档与回收站）。
+ */
+export async function listOverleafProjects(core: Core): Promise<OverleafProjectSummary[]> {
+  const client = await createOverleafClient(core)
+  const projects = await client.listProjects()
+  return projects.map(project => ({
+    id: project.id,
+    name: project.name,
+    lastUpdated: project.lastUpdated ?? '',
+  }))
+}
+
+/**
+ * @description 在 Overleaf 新建空白项目。
+ */
+export async function createOverleafProject(core: Core, name: string): Promise<OverleafProjectSummary> {
+  const client = await createOverleafClient(core)
+  const created = await client.createProject(name.trim(), { template: 'blank' })
+  return { id: created.id, name: created.name, lastUpdated: '' }
+}
+
+/**
+ * @description 在 Overleaf 文件树中定位根文档相对于项目的路径。
+ */
+function findRootDocument(info: ProjectInfo): string | undefined {
+  function visit(folder: FolderEntry, prefix: string): string | undefined {
+    const doc = folder.docs.find(doc => doc._id === info.rootDoc_id)
+    if (doc)
+      return `${prefix}${doc.name}`
+    for (const child of folder.folders) {
+      const file = visit(child, `${prefix}${child.name}/`)
+      if (file)
+        return file
+    }
+    return undefined
+  }
+
+  if (!info.rootDoc_id)
+    return undefined
+  for (const folder of info.rootFolder) {
+    const file = visit(folder, '')
+    if (file)
+      return file
+  }
+  return undefined
+}
+
+/**
+ * @description 下载 Overleaf 项目到论文的新工作区，登记入口附件并保存同步基线。
+ * @remarks 下载和入口检查在创建附件目录前完成；附件事务失败时撤销本机绑定。
+ */
+export async function importOverleafProject(
+  core: Core,
+  paperId: string,
+  projectId: string,
+  projectName: string,
+): Promise<OverleafProjectImportResult> {
+  if (!getPaper(core.handle, paperId))
+    throw new Error('论文不存在')
+  const client = await createOverleafClient(core)
+  const rootDoc = await client.getProjectInfo(projectId)
+    .then(findRootDocument)
+    .catch((error: unknown) => {
+      syncLog.warn(`读取 Overleaf 主文件失败 ${projectId}: ${String(error)}`)
+      return undefined
+    })
+  const snapshot = await snapshotRemoteProject(client, projectId, true)
+  try {
+    const sources = Object.keys(snapshot.files).filter(path => /\.tex$/i.test(path)).sort()
+    const entryFile = (rootDoc && sources.includes(rootDoc)
+      ? rootDoc
+      : undefined)
+    ?? sources.find(path => path.toLowerCase() === 'main.tex')
+    ?? sources.find(path => !path.includes('/'))
+    ?? sources[0]
+    if (!entryFile)
+      throw new Error('Overleaf 项目没有可打开的 .tex 文件')
+    if (!getPaper(core.handle, paperId))
+      throw new Error('论文不存在')
+    if (isStorageFrozen())
+      throw new Error('资料库正在迁移，请稍后重试')
+
+    const safeName = sanitizeFileBase(projectName.slice(0, 96)).replace(/^\.+|\.{2,}/g, '_') || 'Overleaf-Project'
+    const baseName = isWindowsDeviceName(safeName)
+      ? `_${safeName}`
+      : safeName
+    mkdirSync(resolveFolder(core, paperId), { recursive: true })
+    const base = workspaceDirectory(core, paperId, '')
+    const occupied = new Set(readdirSync(base).map(name => name.toLowerCase()))
+    for (const row of listAttachmentRows(core.handle, paperId)) {
+      if (typeof row.fileName === 'string')
+        occupied.add(row.fileName.split('/')[0].toLowerCase())
+    }
+    for (const { workspaceRoot } of core.localHandle.db.select({ workspaceRoot: latexOverleafBindings.workspaceRoot })
+      .from(latexOverleafBindings)
+      .where(eq(latexOverleafBindings.paperId, paperId))
+      .all()) {
+      occupied.add(workspaceRoot.split('/')[0].toLowerCase())
+    }
+    let directory = baseName
+    for (let suffix = 2; occupied.has(directory.toLowerCase()); suffix++)
+      directory = `${baseName}-${suffix}`
+
+    const projectPath = attachmentPath(core, paperId, directory)
+    const fileName = `${directory}/${entryFile}`
+    mkdirSync(projectPath)
+    let bindingWritten = false
+    try {
+      copySync(snapshot.dir, projectPath, { overwrite: false, errorOnExist: true })
+      core.handle.db.transaction(() => {
+        insertAttachment(core.handle, paperId, 'tex', fileName)
+        core.localHandle.db.insert(latexOverleafBindings).values({
+          paperId,
+          workspaceRoot: directory,
+          projectId,
+          projectName,
+          baseline: JSON.stringify(snapshot.files),
+          lastSyncedAt: nowTs(),
+        }).run()
+        bindingWritten = true
+      })
+    }
+    catch (error) {
+      if (bindingWritten) {
+        try {
+          removeOverleafBinding(core.localHandle, paperId, directory)
+        }
+        catch (rollbackError) {
+          syncLog.error(`撤销 Overleaf 绑定失败 ${directory}: ${String(rollbackError)}`)
+        }
+      }
+      removeImportDirectory(projectPath)
+      throw error
+    }
+    return { directory, fileName }
+  }
+  finally {
+    removeImportDirectory(snapshot.dir)
+  }
+}
+
+/**
+ * @description 主进程 → 渲染层的同步进度发射器签名。
+ */
+export type OverleafProgressEmitter = (phase: OverleafSyncProgress['phase'], extra?: Omit<OverleafSyncProgress, 'paperId' | 'workspaceRoot' | 'phase'>) => void
+
+/**
+ * @description 计算一次双向同步的执行计划（不执行任何写入）。
+ * @param core 存储上下文。
+ * @param paperId 论文条目 id。
+ * @param workspaceRoot 工作区相对附件目录的路径。
+ * @param dirtyPaths 编辑器有未保存缓冲的工作区相对路径，命中文件整条跳过。
+ * @param emitProgress 进度事件发射器。
+ * @returns 计划 JSON；无动作计划返回前已就地刷新基线并标记 upToDate。
+ * @remarks 计划结果存主进程内存（限最近数份），执行时凭 planId 取回；只有 converged 变化时
+ *  就地刷新基线并标记 upToDate。
+ */
+export async function planOverleafSync(
+  core: Core,
+  paperId: string,
+  workspaceRoot: string,
+  dirtyPaths: string[],
+  emitProgress: OverleafProgressEmitter,
+): Promise<OverleafSyncPlan> {
+  const scope = `${paperId}::${workspaceRoot}`
+  if (runningScopes.has(scope))
+    throw new Error('该工作区正在同步中')
+  const binding = readBinding(core.localHandle, paperId, workspaceRoot)
+  if (!binding)
+    throw new Error('尚未绑定 Overleaf 项目')
+  runningScopes.add(scope)
+  let remoteDir: string | null = null
+  try {
+    emitProgress('planning')
+    sweepStaleSnapshotDirs()
+    const client = await createOverleafClient(core)
+    const root = workspaceDirectory(core, paperId, workspaceRoot)
+    const localFiles = scanFilesRecursive(root)
+    const snapshot = await snapshotRemoteProject(client, binding.projectId)
+    remoteDir = snapshot.dir
+    const remoteFiles = snapshot.files
+    const baseline = parseBaseline(binding.baseline)
+    const dirtySet = new Set(dirtyPaths.filter(p => typeof p === 'string'))
+
+    const uploads: string[] = []
+    const downloads: string[] = []
+    const deleteRemote: string[] = []
+    const deleteLocal: string[] = []
+    const conflicts: ActivePlan['conflicts'] = []
+    const skipped: ActivePlan['skipped'] = []
+    const converged: Record<string, string> = {}
+    const vanished: string[] = []
+
+    const paths = new Set([
+      ...Object.keys(localFiles),
+      ...Object.keys(remoteFiles),
+      ...Object.keys(baseline),
+    ])
+    for (const path of paths) {
+      const localHash = localFiles[path]
+      const remoteHash = remoteFiles[path]
+      const baseHash = baseline[path]
+      if (dirtySet.has(path)) {
+        skipped.push({ path, reason: 'dirty' })
+        continue
+      }
+      if (localHash && remoteHash) {
+        if (localHash === remoteHash) {
+          if (baseHash !== localHash)
+            converged[path] = localHash
+        }
+        else if (localHash === baseHash) {
+          downloads.push(path)
+        }
+        else if (remoteHash === baseHash) {
+          uploads.push(path)
+        }
+        else {
+          conflicts.push({ path, kind: 'modified_both' })
+        }
+      }
+      else if (localHash && !remoteHash) {
+        if (baseHash === undefined) {
+          uploads.push(path)
+        }
+        else if (localHash === baseHash) {
+          deleteLocal.push(path)
+        }
+        else {
+          conflicts.push({ path, kind: 'remote_deleted_local_modified' })
+        }
+      }
+      else if (!localHash && remoteHash) {
+        if (baseHash === undefined) {
+          downloads.push(path)
+        }
+        else if (remoteHash === baseHash) {
+          deleteRemote.push(path)
+        }
+        else {
+          conflicts.push({ path, kind: 'local_deleted_remote_modified' })
+        }
+      }
+      else {
+        // 双侧都没有：基线残留，写回基线时清除
+        vanished.push(path)
+      }
+    }
+
+    const planId = newId()
+    const hasActions = uploads.length + downloads.length + deleteRemote.length + deleteLocal.length + conflicts.length > 0
+    const plan: OverleafSyncPlan = {
+      planId,
+      uploads,
+      downloads,
+      deleteRemote,
+      deleteLocal,
+      conflicts,
+      skipped,
+      upToDate: !hasActions,
+    }
+    if (!hasActions) {
+      const nextBaseline = {
+        ...baseline,
+        ...converged,
+      }
+      for (const path of vanished)
+        delete nextBaseline[path]
+      saveBindingBaseline(core.localHandle, paperId, workspaceRoot, binding.projectId, nextBaseline, true)
+      return plan
+    }
+    activePlans.set(planId, {
+      paperId,
+      workspaceRoot,
+      projectId: binding.projectId,
+      remoteDir: snapshot.dir,
+      uploads,
+      downloads,
+      deleteRemote,
+      deleteLocal,
+      conflicts,
+      converged,
+      remoteFiles,
+      localFiles,
+      baseline,
+      skipped,
+      vanished,
+    })
+    planOrder.push(planId)
+    while (planOrder.length > MAX_ACTIVE_PLANS) {
+      const oldest = planOrder.shift()
+      if (oldest === undefined)
+        break
+      const evicted = activePlans.get(oldest)
+      activePlans.delete(oldest)
+      if (evicted)
+        rmSync(evicted.remoteDir, { recursive: true, force: true })
+    }
+    return plan
+  }
+  finally {
+    runningScopes.delete(scope)
+    // plan 失败时快照目录就地清理；成功时目录移交 ActivePlan，由执行或淘汰负责
+    if (remoteDir && !planOrder.some(id => activePlans.get(id)?.remoteDir === remoteDir))
+      rmSync(remoteDir, { recursive: true, force: true })
+  }
+}
+
+/**
+ * @description 读取属于指定工作区的待执行同步计划。
+ */
+function getPendingPlan(paperId: string, workspaceRoot: string, planId: string): ActivePlan {
+  const plan = activePlans.get(planId)
+  if (!plan || plan.paperId !== paperId || plan.workspaceRoot !== workspaceRoot)
+    throw new Error('同步计划已失效，请重新同步')
+  return plan
+}
+
+/**
+ * @description 定位同步目录中的普通文件；缺失的路径返回空值，拒绝软链接和特殊文件。
+ */
+function syncFilePath(root: string, path: string): string | undefined {
+  const parts = path.split('/')
+  if (!parts.every(isSafeRemotePart))
+    throw new Error('同步文件路径无效')
+  const rootStat = lstatSync(root)
+  if (!rootStat.isDirectory() || rootStat.isSymbolicLink())
+    throw new Error('同步目录无效')
+  let file = root
+  for (const [index, part] of parts.entries()) {
+    file = join(file, part)
+    const stat = lstatSync(file, { throwIfNoEntry: false })
+    if (!stat)
+      return undefined
+    if (stat.isSymbolicLink() || !(index === parts.length - 1
+      ? stat.isFile()
+      : stat.isDirectory())) {
+      throw new Error(`同步文件路径已变化：${path}。请重新同步。`)
+    }
+  }
+  return file
+}
+
+/**
+ * @description 读取一侧冲突预览，限制传输字节数并校验内容是否还与计划一致。
+ */
+function readConflictVersion(root: string, path: string, expectedHash: string | undefined): OverleafConflictVersion {
+  const file = syncFilePath(root, path)
+  if (Boolean(file) !== (expectedHash !== undefined))
+    throw new Error(`文件已变化：${path}。请重新同步。`)
+  if (!file)
+    return { kind: 'deleted' }
+
+  const fd = openSync(file, 'r')
+  try {
+    const { size } = fstatSync(fd)
+    if (size > OVERLEAF_CONFLICT_PREVIEW_MAX_BYTES)
+      return { kind: 'too_large', size }
+
+    const buffer = Buffer.alloc(OVERLEAF_CONFLICT_PREVIEW_MAX_BYTES + 1)
+    let length = 0
+    while (length < buffer.length) {
+      const count = readSync(fd, buffer, length, buffer.length - length, null)
+      if (count === 0)
+        break
+      length += count
+    }
+    if (length > OVERLEAF_CONFLICT_PREVIEW_MAX_BYTES)
+      throw new Error(`文件已变化：${path}。请重新同步。`)
+    const bytes = buffer.subarray(0, length)
+    if (hashContent(bytes) !== expectedHash)
+      throw new Error(`文件已变化：${path}。请重新同步。`)
+    if (bytes.includes(0))
+      return { kind: 'binary', size: length }
+    try {
+      return {
+        kind: 'text',
+        text: new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+        size: length,
+      }
+    }
+    catch {
+      return { kind: 'binary', size: length }
+    }
+  }
+  finally {
+    closeSync(fd)
+  }
+}
+
+/**
+ * @description 读取同步计划中指定项目的两侧内容；远端使用生成计划时的快照。
+ * @param core 主进程核心依赖。
+ * @param paperId 论文标识。
+ * @param workspaceRoot 工作区根目录。
+ * @param planId 当前同步计划标识。
+ * @param path 同步计划中的工作区相对路径。
+ * @returns 生成计划时记录的本地版本与远端快照版本。
+ */
+export function readOverleafPlanFile(
+  core: Core,
+  paperId: string,
+  workspaceRoot: string,
+  planId: string,
+  path: string,
+): OverleafPlanFilePreview {
+  const plan = getPendingPlan(paperId, workspaceRoot, planId)
+  const included = plan.uploads.includes(path)
+    || plan.downloads.includes(path)
+    || plan.deleteRemote.includes(path)
+    || plan.deleteLocal.includes(path)
+    || plan.conflicts.some(conflict => conflict.path === path)
+  if (!included)
+    throw new Error('该文件不在当前同步计划中')
+  return {
+    local: readConflictVersion(workspaceDirectory(core, paperId, workspaceRoot), path, plan.localFiles[path]),
+    remote: readConflictVersion(plan.remoteDir, path, plan.remoteFiles[path]),
+  }
+}
+
+/**
+ * @description 把冲突选择转换为实际同步动作，选择已删除的一侧时删除另一侧的文件。
+ */
+function resolveConflictAction(
+  kind: OverleafSyncConflictKind,
+  side: 'local' | 'remote' | undefined,
+): OverleafSyncFileRecord['action'] {
+  if (side === 'local') {
+    return kind === 'local_deleted_remote_modified'
+      ? 'delete_remote'
+      : 'upload'
+  }
+  if (side === 'remote') {
+    return kind === 'remote_deleted_local_modified'
+      ? 'delete_local'
+      : 'download'
+  }
+  return 'skip_unconfirmed'
+}
+
+/**
+ * @description 读取仍与计划一致的本地内容，路径或内容变化时拒绝执行。
+ */
+function readPlannedLocalFile(root: string, path: string, plan: ActivePlan): Buffer | undefined {
+  const file = syncFilePath(root, path)
+  const bytes = file
+    ? readFileSync(file)
+    : undefined
+  if ((bytes && hashContent(bytes)) !== plan.localFiles[path])
+    throw new Error(`文件已变化：${path}。请重新同步。`)
+  return bytes
+}
+
+/**
+ * @description 在首次写入前复查将执行的路径：两侧内容仍与计划快照一致，且没有未保存缓冲。
+ * @remarks 复查是全有或全无：任一路径变化即在写入前整体拒绝，不落同步日志。
+ */
+async function recheckConfirmedFiles(client: OverleafClient, root: string, plan: ActivePlan, paths: string[], dirtyPaths: string[]): Promise<void> {
+  if (paths.length === 0)
+    return
+  const dirty = new Set(dirtyPaths)
+  const dirtyPath = paths.find(path => dirty.has(path))
+  if (dirtyPath)
+    throw new Error(`文件有未保存更改：${dirtyPath}。请保存后重新同步。`)
+
+  const currentRemote = await snapshotRemoteProject(client, plan.projectId)
+  try {
+    for (const path of paths) {
+      readPlannedLocalFile(root, path, plan)
+      const currentRemoteFile = syncFilePath(currentRemote.dir, path)
+      if (currentRemote.files[path] !== plan.remoteFiles[path]
+        || Boolean(currentRemoteFile) !== (currentRemote.files[path] !== undefined)) {
+        throw new Error(`文件已变化：${path}。请重新同步。`)
+      }
+    }
+  }
+  finally {
+    removeImportDirectory(currentRemote.dir)
+  }
+}
+
+/**
+ * @description 执行已确认的同步计划：按动作写远端/本地，成功动作增量并入基线，全程落同步日志。
+ * @param core 存储上下文。
+ * @param paperId 论文条目 id。
+ * @param workspaceRoot 工作区相对附件目录的路径。
+ * @param decisions 冲突逐文件选边与已确认的删除清单；未确认的删除与未裁决的冲突按跳过记账。
+ * @param emitProgress 进度事件发射器。
+ * @returns 执行结果与本地是否发生变化。
+ * @remarks 任一动作失败不中断其余动作，结果以 error 收尾；进程崩溃残留的 running 日志由本轮清理。
+ */
+export async function executeOverleafSync(
+  core: Core,
+  paperId: string,
+  workspaceRoot: string,
+  decisions: OverleafExecuteDecision,
+  emitProgress: OverleafProgressEmitter,
+): Promise<OverleafSyncExecuteResult> {
+  const scope = `${paperId}::${workspaceRoot}`
+  if (runningScopes.has(scope))
+    throw new Error('该工作区正在同步中')
+  const plan = getPendingPlan(paperId, workspaceRoot, decisions.planId)
+  activePlans.delete(decisions.planId)
+  const planIndex = planOrder.indexOf(decisions.planId)
+  if (planIndex >= 0)
+    planOrder.splice(planIndex, 1)
+
+  runningScopes.add(scope)
+  try {
+    return await applyOverleafPlan(core, plan, decisions, emitProgress)
+  }
+  finally {
+    runningScopes.delete(scope)
+    removeImportDirectory(plan.remoteDir)
+  }
+}
+
+/**
+ * @description 检查计划并写入两侧文件，登记同步结果。
+ */
+async function applyOverleafPlan(
+  core: Core,
+  plan: ActivePlan,
+  decisions: OverleafExecuteDecision,
+  emitProgress: OverleafProgressEmitter,
+): Promise<OverleafSyncExecuteResult> {
+  const { paperId, workspaceRoot } = plan
+  const handle = core.localHandle
+  const root = workspaceDirectory(core, paperId, workspaceRoot)
+  const approvedDeletes = new Set(decisions.approvedDeletes)
+  const actions: Array<{ path: string, action: OverleafSyncFileRecord['action'] }> = [
+    ...plan.uploads.map(path => ({ path, action: 'upload' as const })),
+    ...plan.downloads.map(path => ({ path, action: 'download' as const })),
+    ...plan.conflicts.map(({ path, kind }) => ({
+      path,
+      action: resolveConflictAction(kind, decisions.resolutions[path]),
+    })),
+    ...plan.deleteRemote.map((path): { path: string, action: OverleafSyncFileRecord['action'] } => ({
+      path,
+      action: approvedDeletes.has(path)
+        ? 'delete_remote'
+        : 'skip_unconfirmed',
+    })),
+    ...plan.deleteLocal.map((path): { path: string, action: OverleafSyncFileRecord['action'] } => ({
+      path,
+      action: approvedDeletes.has(path)
+        ? 'delete_local'
+        : 'skip_unconfirmed',
+    })),
+  ]
+  const writable = actions.filter(item => item.action !== 'skip_unconfirmed')
+  const client = await createOverleafClient(core)
+  if (writable.length > 0) {
+    emitProgress('executing')
+    await recheckConfirmedFiles(client, root, plan, writable.map(item => item.path), decisions.dirtyPaths)
+  }
+  if (readBinding(handle, paperId, workspaceRoot)?.projectId !== plan.projectId)
+    throw new Error('Overleaf 绑定已变化，请重新同步')
+
+  // 崩溃残留的 running 日志行就地终结（数据仍在文件明细里，标记为中断失败）
+  const stale = handle.db
+    .select({ id: latexOverleafRuns.id })
+    .from(latexOverleafRuns)
+    .where(and(
+      eq(latexOverleafRuns.paperId, paperId),
+      eq(latexOverleafRuns.workspaceRoot, workspaceRoot),
+      eq(latexOverleafRuns.status, 'running'),
+    ))
+    .all()
+  for (const row of stale) {
+    handle.db
+      .update(latexOverleafRuns)
+      .set({
+        status: 'error',
+        error: '同步被中断',
+        finishedAt: nowTs(),
+      })
+      .where(eq(latexOverleafRuns.id, row.id))
+      .run()
+  }
+
+  const runId = handle.db
+    .insert(latexOverleafRuns)
+    .values({
+      paperId,
+      workspaceRoot,
+      projectId: plan.projectId,
+      startedAt: nowTs(),
+      status: 'running',
+    })
+    .returning({ id: latexOverleafRuns.id })
+    .all()
+    .at(0)
+    ?.id
+  if (runId === undefined)
+    throw new Error('同步日志写入失败')
+
+  const records: OverleafSyncFileRecord[] = []
+  const failed: Array<{ path: string, detail: string }> = []
+  const baseline: Record<string, string> = { ...plan.baseline }
+  const total = writable.length
+  let done = 0
+
+  const emitStep = (current: string): void => {
+    emitProgress('executing', { current, done, total })
+  }
+
+  for (const item of actions) {
+    const path = item.path
+    try {
+      // 每个动作落笔前复读本地侧：与计划不一致即拒绝该动作
+      const localBytes = item.action !== 'skip_unconfirmed'
+        ? readPlannedLocalFile(root, path, plan)
+        : undefined
+      switch (item.action) {
+        case 'upload': {
+          emitStep(path)
+          const content = localBytes ?? readFileSync(join(root, ...path.split('/')))
+          const result = await client.uploadFile(plan.projectId, null, path, content)
+          if (!result.success)
+            throw new Error('远端拒绝上传')
+          records.push({ path, action: 'upload', status: 'done' })
+          baseline[path] = hashContent(content)
+          break
+        }
+        case 'download': {
+          emitStep(path)
+          const content = readFileSync(join(plan.remoteDir, ...path.split('/')))
+          const target = join(root, ...path.split('/'))
+          mkdirSync(dirname(target), { recursive: true })
+          writeFileSync(target, content)
+          records.push({ path, action: 'download', status: 'done' })
+          baseline[path] = plan.remoteFiles[path] ?? hashContent(content)
+          break
+        }
+        case 'delete_remote': {
+          emitStep(path)
+          const entity = await client.findEntityByPath(plan.projectId, path)
+          // olcli 在精确路径落空时会按裸名匹配任意目录下的同名条目，命中的一律视为文件已变化
+          if (!entity || entity.type === 'folder' || entity.path !== path)
+            throw new Error(`远端文件已变化：${path}。请重新同步。`)
+          await client.deleteEntity(plan.projectId, entity.id, entity.type)
+          records.push({ path, action: 'delete_remote', status: 'done' })
+          delete baseline[path]
+          break
+        }
+        case 'delete_local': {
+          emitStep(path)
+          const target = join(root, ...path.split('/'))
+          rmSync(target, { force: true })
+          records.push({ path, action: 'delete_local', status: 'done' })
+          delete baseline[path]
+          break
+        }
+        case 'skip_unconfirmed': {
+          records.push({
+            path,
+            action: 'skip_unconfirmed',
+            status: 'skipped',
+            detail: '未确认',
+          })
+          continue
+        }
+        case 'skip_dirty':
+          records.push({ path, action: item.action, status: 'skipped' })
+          continue
+      }
+      done += 1
+    }
+    catch (error) {
+      const detail = error instanceof Error
+        ? error.message
+        : String(error)
+      syncLog.warn(`同步动作失败 ${item.action} ${path}: ${detail}`)
+      records.push({
+        path,
+        action: item.action,
+        status: 'failed',
+        detail,
+      })
+      failed.push({ path, detail })
+      // 失败项不并入基线，下轮同步按差量重报
+    }
+  }
+
+  // 脏缓冲跳过项入账
+  for (const skip of plan.skipped) {
+    records.push({
+      path: skip.path,
+      action: 'skip_dirty',
+      status: 'skipped',
+      detail: '编辑器有未保存更改',
+    })
+  }
+  // 双侧一致项并入基线，双侧都已不存在的残留键清除
+  for (const [path, hash] of Object.entries(plan.converged))
+    baseline[path] = hash
+  for (const path of plan.vanished)
+    delete baseline[path]
+
+  const status: OverleafSyncExecuteResult['status'] = failed.length > 0
+    ? 'error'
+    : 'success'
+  const localChanged = records.some(record => record.status === 'done' && (record.action === 'download' || record.action === 'delete_local'))
+  handle.db.transaction(() => {
+    saveBindingBaseline(handle, paperId, workspaceRoot, plan.projectId, baseline, failed.length === 0)
+    for (const record of records) {
+      handle.db
+        .insert(latexOverleafSyncFiles)
+        .values({
+          runId,
+          path: record.path,
+          action: record.action,
+          status: record.status,
+          ...(record.detail
+            ? { detail: record.detail }
+            : {}),
+        })
+        .run()
+    }
+    handle.db
+      .update(latexOverleafRuns)
+      .set({
+        status,
+        finishedAt: nowTs(),
+        ...(failed.length > 0
+          ? { error: `${failed.length} 个文件同步失败` }
+          : {}),
+      })
+      .where(eq(latexOverleafRuns.id, runId))
+      .run()
+  })
+  emitProgress(status === 'success'
+    ? 'success'
+    : 'error', { done, total })
+  return { runId, status, failed, localChanged }
+}
+
+/**
+ * @description 读取工作区最近的同步日志（新在前，含文件明细）。
+ */
+export function listOverleafSyncRuns(handle: DbHandle, paperId: string, workspaceRoot: string, limit = 20): OverleafSyncRunSummary[] {
+  const runs = handle.db
+    .select()
+    .from(latexOverleafRuns)
+    .where(and(
+      eq(latexOverleafRuns.paperId, paperId),
+      eq(latexOverleafRuns.workspaceRoot, workspaceRoot),
+    ))
+    .orderBy(desc(latexOverleafRuns.id))
+    .limit(limit)
+    .all()
+  if (runs.length === 0)
+    return []
+  const files = handle.db
+    .select()
+    .from(latexOverleafSyncFiles)
+    .where(inArray(latexOverleafSyncFiles.runId, runs.map(run => run.id)))
+    .orderBy(asc(latexOverleafSyncFiles.id))
+    .all()
+  const byRun = new Map<number, OverleafSyncRunSummary['files']>()
+  for (const file of files) {
+    const list = byRun.get(file.runId) ?? []
+    list.push({
+      path: file.path,
+      action: file.action as OverleafSyncFileRecord['action'],
+      status: file.status as OverleafSyncFileRecord['status'],
+      ...(file.detail
+        ? { detail: file.detail }
+        : {}),
+    })
+    byRun.set(file.runId, list)
+  }
+  return runs.map(run => ({
+    id: run.id,
+    startedAt: Number(run.startedAt),
+    ...(run.finishedAt
+      ? {
+          finishedAt: Number(run.finishedAt),
+        }
+      : {}),
+    status: run.status === 'running'
+      ? 'error'
+      : run.status as OverleafSyncRunSummary['status'],
+    ...(run.error
+      ? { error: run.error }
+      : {}),
+    files: byRun.get(run.id) ?? [],
+  }))
+}

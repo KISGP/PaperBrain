@@ -1,9 +1,11 @@
+import { overleafBindingsQueryOptions } from '@renderer/features/latex/lib/overleafQueries'
 import { type AttachEntry, PaperRowContent, ROW_HEIGHT, type RowProps } from '@renderer/features/papers/components/PaperListRow'
 import { PaperTableModel, type TableRow } from '@renderer/features/papers/components/PaperTableModel'
 import { PAPER_PAGE_SIZE, type PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import { isUiMotionReduced } from '@renderer/lib/motion'
 import { type DownloadTask } from '@renderer/store/downloads'
-import { type Ref, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { type Ref, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 /**
  * @description 论文表格的键盘导航接口。
@@ -42,7 +44,7 @@ export default function PaperTable({
   attachments: Readonly<Partial<Record<string, AttachEntry>>>
   tasks: Readonly<Partial<Record<string, DownloadTask[]>>>
   folderState: Map<string, Set<string>>
-  actions: Omit<RowProps, 'row' | 'style' | 'ariaAttributes' | 'exiting' | 'onToggleAttachmentFolder'>
+  actions: Omit<RowProps, 'row' | 'style' | 'ariaAttributes' | 'exiting' | 'overleafBound' | 'onToggleAttachmentFolder'>
   tableRef: Ref<PaperTableHandle>
 }) {
   const [model] = useState(() => new PaperTableModel(folderState))
@@ -53,6 +55,25 @@ export default function PaperTable({
   const lastRangeRef = useRef<{ key: string, start: number, end: number } | null>(null)
   const lastKeyRef = useRef<string | undefined>(undefined)
   const { paperAt, total, paperIndexes, queryKey, ensureRange } = win
+  const { data: overleafBindings, refetch: refetchOverleafBindings } = useQuery({
+    ...overleafBindingsQueryOptions,
+    refetchOnMount: 'always',
+  })
+  const boundWorkspaces = useMemo(() => {
+    const byPaper = new Map<string, Set<string>>()
+    for (const { paperId, workspaceRoot } of overleafBindings ?? []) {
+      const paths = byPaper.get(paperId) ?? new Set<string>()
+      paths.add(workspaceRoot)
+      byPaper.set(paperId, paths)
+    }
+    return byPaper
+  }, [overleafBindings])
+
+  useEffect(() => {
+    const onFocus = () => void refetchOverleafBindings({ cancelRefetch: false })
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [refetchOverleafBindings])
 
   const paint = useCallback((top?: number) => {
     if (!viewport)
@@ -208,7 +229,14 @@ export default function PaperTable({
             opacity: Math.min(1, height / ROW_HEIGHT),
           }}
         >
-          <PaperRowContent {...actions} row={row} style={CONTENT_STYLE} exiting={exiting} onToggleAttachmentFolder={toggleFolder} />
+          <PaperRowContent
+            {...actions}
+            row={row}
+            style={CONTENT_STYLE}
+            exiting={exiting}
+            overleafBound={row.type === 'folder' && boundWorkspaces.get(row.ownerId)?.has(row.path) === true}
+            onToggleAttachmentFolder={toggleFolder}
+          />
         </div>
       ))}
     </div>

@@ -39,11 +39,14 @@
 | search_cache | 检索结果页缓存 |
 | extract_tasks | 本机提取任务队列，包含本机路径 |
 | layout_page_cache | 版面检测页缓存 |
+| latex_overleaf_bindings | LaTeX 工作区与 Overleaf 项目的绑定、逐文件同步基线和最近同步时间 |
+| latex_overleaf_runs、latex_overleaf_sync_files | Overleaf 同步日志：各工作区最近的同步运行与逐文件明细 |
 | settings，key=app | 设备偏好，如界面字体、字号与动效模式、ONNX 推理设备与 GPU 适配器选择，以及 API Key、代理、引擎路径和并发项 |
 | settings，googleDocs.clientId、googleDocs.clientSecret、googleDocs.connection | Google Docs 的 OAuth 客户端标识、加密的客户端密钥和加密的账号连接 |
 | settings，tencentDocs.token | 通过 Electron safeStorage 加密保存的腾讯文档个人 Token |
 | settings，feishu.connection | 通过 Electron safeStorage 加密保存的飞书账号连接与令牌 |
 | settings，feishu.registered-application | 通过 Electron safeStorage 加密保存的飞书扫码绑定应用凭证 |
+| settings，latex_overleaf_account | 通过 Electron safeStorage 加密保存的 Overleaf 会话 Cookie 与账号邮箱 |
 | settings，sync-target | 当前自备存储目标及加密后的连接凭据 |
 | settings，sync-enabled | 本机自备存储同步启用状态 |
 | settings，sync-mode | 本机自备存储同步方向：双向、只推送或只拉取 |
@@ -81,7 +84,7 @@
 
 跨库规则：
 
-- SQLite 不支持跨库外键。`extract_tasks`、`layout_page_cache`、`paper_glossary` 对 `server.sqlite` 的引用为软引用，由应用层校验和清理。
+- SQLite 不支持跨库外键。`extract_tasks`、`layout_page_cache`、`paper_glossary` 对 `server.sqlite` 的引用为软引用，由应用层校验和清理；`latex_overleaf_bindings`、`latex_overleaf_runs` 同为对论文的软引用，论文删除成功后由删除流程清理。
 - `server.sqlite` 内部外键及 `ON DELETE` 级联保持有效。
 - 存储目录迁移按目录复制三库；WAL 旁路文件仍按现有存储迁移规则处理。
 

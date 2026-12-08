@@ -2,9 +2,11 @@ import { Button } from '@renderer/components/ui/Button'
 import FileIcon from '@renderer/components/ui/FileIcon'
 import LatexEditor from '@renderer/features/latex/components/LatexEditor'
 import LatexFileTree from '@renderer/features/latex/components/LatexFileTree'
+import LatexOverleafSyncPanel from '@renderer/features/latex/components/LatexOverleafSyncPanel'
 import LatexPdfPreview from '@renderer/features/latex/components/LatexPdfPreview'
 import LatexWorkspaceAssetPreview from '@renderer/features/latex/components/LatexWorkspaceAssetPreview'
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
+import { type LatexOverleafSyncRunState } from '@renderer/features/latex/lib/overleafSyncRun'
 import { cn } from '@renderer/lib/cn'
 import { type LatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { type LatexImportEntry, type LatexWorkspaceEntry } from '@shared/types'
@@ -84,6 +86,11 @@ export interface LatexCompileViewState {
 export type LatexCompileViewStore = StoreApi<LatexCompileViewState>
 
 /**
+ * @description 底部 dock 面板的显示标签。
+ */
+export type LatexBottomTab = 'output' | 'overleaf'
+
+/**
  * @description LaTeX 工作区编辑面板共用的数据和操作。
  */
 export interface LatexWorkspaceContextValue {
@@ -103,6 +110,16 @@ export interface LatexWorkspaceContextValue {
   busy: boolean
   assetPreviewRevision: number
   outputCollapsed: boolean
+  // 底部 dock 当前显示的标签。
+  bottomTab: LatexBottomTab
+  // 切换底部 dock 标签。
+  onBottomTabChange: (tab: LatexBottomTab) => void
+  // 编辑器有未保存缓冲的工作区相对路径清单（同步计划据此整条跳过）。
+  getDirtyFilePaths: () => string[]
+  // 工作区的 Overleaf 同步运行状态：触发序号与流程阶段，顶栏同步入口与同步面板共用。
+  overleafSyncRunStore: StoreApi<LatexOverleafSyncRunState>
+  // 同步落地且本地文件变化后重读干净的已开缓冲。
+  reloadCleanDocuments: () => Promise<void>
   onSelect: (fileName: string) => void
   onChange: (fileName: string, value: string) => void
   onCursorOffset: (offset: number) => void
@@ -295,12 +312,12 @@ export function LatexFilesPanel() {
   )
 }
 
-export function LatexOutputPanel() {
+export function LatexBottomDockPanel() {
   const context = useLatexWorkspace()
   const compileState = useLatexCompileView(state => state.compileState)
   const compileLog = useLatexCompileView(state => state.compileLog)
-  const logLines = useLatexCompileView(state => state.logLines)
   const needsSetup = useLatexCompileView(state => state.needsSetup)
+  const bottomTab = context.bottomTab
   const statusLabel = {
     idle: '',
     compiling: '',
@@ -311,36 +328,89 @@ export function LatexOutputPanel() {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-hairline bg-panel">
       <div className="flex h-8 flex-none items-center justify-between border-b border-hairline bg-panel-soft px-3 text-xs text-muted">
-        <span className="flex items-center gap-1.5">
-          <SquareTerminal size={14} />
-          编译输出
-        </span>
-        <div className="flex items-center gap-2">
-          <span className="flex items-center gap-1">
-            {compileState === 'success'
-              ? <Check size={13} className="text-success" />
-              : null}
-            {compileState === 'error'
-              ? <AlertCircle size={13} className="text-danger-text" />
-              : null}
-            {compileState === 'partial'
-              ? <AlertCircle size={13} className="text-want-text" />
-              : null}
-            {statusLabel}
-          </span>
+        <div className="flex items-center gap-0.5">
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
-            disabled={!compileLog}
-            onClick={context.onCopyLog}
-            aria-label="复制编译输出"
-            title="复制编译输出"
+            size="sm"
+            className={cn('h-6 px-2 text-xs', bottomTab === 'output'
+              ? 'bg-accent/10 text-accent'
+              : 'text-muted')}
+            onClick={() => context.onBottomTabChange('output')}
           >
-            <Copy />
+            编译输出
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={cn('h-6 px-2 text-xs', bottomTab === 'overleaf'
+              ? 'bg-accent/10 text-accent'
+              : 'text-muted')}
+            onClick={() => context.onBottomTabChange('overleaf')}
+          >
+            Overleaf 同步
           </Button>
         </div>
+        {bottomTab === 'output'
+          ? (
+              <div className="flex items-center gap-2">
+                <span className="flex items-center gap-1">
+                  {compileState === 'success'
+                    ? <Check size={13} className="text-green" />
+                    : null}
+                  {compileState === 'error'
+                    ? <AlertCircle size={13} className="text-danger-text" />
+                    : null}
+                  {compileState === 'partial'
+                    ? <AlertCircle size={13} className="text-want-text" />
+                    : null}
+                  {statusLabel}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={!compileLog}
+                  onClick={context.onCopyLog}
+                  aria-label="复制编译输出"
+                  title="复制编译输出"
+                >
+                  <Copy />
+                </Button>
+              </div>
+            )
+          : null}
       </div>
+      {bottomTab === 'output'
+        ? <LatexCompileOutputBody needsSetup={needsSetup} />
+        : null}
+      <div className={cn(bottomTab === 'overleaf'
+        ? 'contents'
+        : 'hidden')}
+      >
+        <LatexOverleafSyncPanel
+          paperId={context.paperId}
+          workspaceRoot={context.workspaceRoot}
+          getDirtyFilePaths={context.getDirtyFilePaths}
+          syncRunStore={context.overleafSyncRunStore}
+          onLocalChanged={context.reloadCleanDocuments}
+          onOpenSettings={context.onOpenSettings}
+        />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * @description 编译输出正文：日志行与引擎配置引导，头部状态由 dock 头部承担。
+ */
+function LatexCompileOutputBody({ needsSetup }: { needsSetup: boolean }) {
+  const context = useLatexWorkspace()
+  const logLines = useLatexCompileView(state => state.logLines)
+  const compileLog = useLatexCompileView(state => state.compileLog)
+  return (
+    <>
       <pre className="min-h-0 flex-1 overflow-auto px-3 py-2 font-mono text-[11px] leading-4 wrap-break-word whitespace-pre-wrap text-muted select-text">
         {needsSetup
           ? '尚未安装 Tectonic 引擎或尚未配置引擎/宏包目录。请前往 设置 → LaTeX 完成配置后重新编译。'
@@ -385,7 +455,7 @@ export function LatexOutputPanel() {
             </div>
           )
         : null}
-    </div>
+    </>
   )
 }
 

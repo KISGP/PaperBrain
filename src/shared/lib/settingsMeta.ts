@@ -36,6 +36,30 @@ export const LATEX_PREVIEW_RETENTION_DAYS = [1, 7, 30] as const
 export const LATEX_PREVIEW_RETENTION_DEFAULT = 7
 
 /**
+ * @description Overleaf 自动同步间隔分钟档位：设置页与工作区设置弹窗共用选项清单。
+ */
+export const LATEX_OVERLEAF_AUTO_SYNC_MINUTES = [1, 5, 15, 30] as const
+
+/**
+ * @description Overleaf 自动同步间隔默认值（分钟）。
+ */
+export const LATEX_OVERLEAF_AUTO_SYNC_MINUTES_DEFAULT = 5
+
+/**
+ * @description 把任意值归一到档位清单中的合法档位，不在清单内时回落默认值。
+ * @param v 原始值（可能来自设置 JSON 的任意类型）。
+ * @param gears 合法档位清单。
+ * @param def 回落默认值。
+ * @returns 清单内的档位值。
+ */
+export function pickGear(v: unknown, gears: readonly number[], def: number): number {
+  const n = Number(v)
+  return gears.includes(n)
+    ? n
+    : def
+}
+
+/**
  * @description 把任意值钳制到 [min, max] 整数区间，非有限数回落默认值。
  * @param v 原始值（可能来自设置 JSON 的任意类型）。
  * @param range 合法区间与默认值。

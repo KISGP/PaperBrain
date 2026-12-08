@@ -1,6 +1,7 @@
 import { type ExtractModelDownloadEvent } from '@shared/extractModels'
 import { type AnnColor } from '@shared/lib/annColors'
 import { type ThemeSchemeRef } from '@shared/lib/themeSchemes'
+import { type OverleafSyncProgress } from '@shared/overleaf'
 import { type ReaderTabIcon } from '@shared/readerTabs'
 import { type LibrarySearchProgress } from '@shared/search/local/types'
 import { type SyncProgress } from '@shared/sync'
@@ -27,6 +28,7 @@ export interface BackendEventPayload {
   'ui-font-size-changed': { value: number | null }
   'pdf-theme-changed': { value: string }
   'ann-colors-changed': { colors: AnnColor[] }
+  'latex-overleaf-autosync-changed': { enabled: boolean, minutes: number }
 
   // ---- 存储迁移 ----
   'storage-migration-progress': StorageMigrationProgress
@@ -67,6 +69,7 @@ export interface BackendEventPayload {
   // ---- LaTeX ----
   'latex-compile-output': { paperId: string, workspaceRoot: string, text: string }
   'latex-engine-progress': LatexEngineProgress
+  'latex-overleaf-progress': OverleafSyncProgress
 
   // ---- RSS ----
   'rss-updated': { feedId: string | null, added: number, errors?: number }

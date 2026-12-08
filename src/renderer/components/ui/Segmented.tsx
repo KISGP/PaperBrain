@@ -11,6 +11,8 @@ interface SegmentedProps<T extends string | number> {
   onChange: (value: T) => void
   /** 无可见文字，靠 aria-label 描述用途 */
   label: string
+  /** 禁用交互；整体降透明度并阻止切换。 */
+  disabled?: boolean
 }
 
 /**
@@ -21,6 +23,7 @@ export default function Segmented<T extends string | number>({
   options,
   onChange,
   label,
+  disabled = false,
 }: SegmentedProps<T>) {
   const listRef = useRef<HTMLDivElement>(null)
   const cursorRef = useRef<HTMLDivElement>(null)
@@ -29,9 +32,13 @@ export default function Segmented<T extends string | number>({
   return (
     <div
       ref={listRef}
-      className="relative flex h-8 w-full gap-0.5 rounded-md border border-chipborder bg-panel p-0.5"
+      className={cn(
+        'relative flex h-8 w-full gap-0.5 rounded-md border border-chipborder bg-panel p-0.5',
+        disabled && 'pointer-events-none opacity-50',
+      )}
       role="group"
       aria-label={label}
+      aria-disabled={disabled || undefined}
     >
       <div
         ref={cursorRef}
@@ -46,6 +53,7 @@ export default function Segmented<T extends string | number>({
             type="button"
             data-tab-id={String(opt.value)}
             aria-pressed={active}
+            disabled={disabled}
             className={cn(
               'relative h-full flex-1 cursor-pointer rounded border-0 text-base transition-colors',
               active

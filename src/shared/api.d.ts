@@ -9,6 +9,7 @@ import { type FeishuConnection, type FeishuFile, type FeishuFileAction, type Fei
 import { type GoogleDocsConnection, type GoogleDocsDisconnectResult, type GoogleDocsFilePage, type GoogleDocsStatus } from '@shared/cloudDocs/googleDocs'
 import { type TencentDocsEntry, type TencentDocsPage, type TencentDocsStatus } from '@shared/cloudDocs/tencentDocs'
 import { type ExtractModelId, type ExtractModelsStatus } from '@shared/extractModels'
+import { type OverleafAccountStatus, type OverleafBindingInfo, type OverleafExecuteDecision, type OverleafPlanFilePreview, type OverleafProjectImportResult, type OverleafProjectSummary, type OverleafSyncExecuteResult, type OverleafSyncPlan, type OverleafSyncRunSummary, type OverleafWorkspaceBinding } from '@shared/overleaf'
 import { type ReaderTabEventPayload } from '@shared/readerTabs'
 import { type SearchFilters } from '@shared/search/filters'
 import {
@@ -943,6 +944,93 @@ export interface Api extends ZoteroApi {
     workspaceRoot: string,
     entryFile: string,
   ) => Promise<{ fileName: string }>
+  /**
+   * @description 查询 Overleaf 账号连接状态。
+   */
+  latexOverleafStatus: () => Promise<OverleafAccountStatus>
+  /**
+   * @description 使用粘贴的 Cookie 连接 Overleaf 账号。
+   * @param cookie 官方站 Cookie 值、名称和值或 Cookie 请求头。
+   * @returns 验证成功时返回账号邮箱。
+   */
+  latexOverleafConnect: (cookie: string) => Promise<{ email?: string }>
+  /**
+   * @description 断开 Overleaf 账号并清除本机凭据（绑定与同步日志保留）。
+   */
+  latexOverleafDisconnect: () => Promise<{ ok: true }>
+  /**
+   * @description 查询工作区的 Overleaf 项目绑定。
+   */
+  latexOverleafBindingGet: (
+    paperId: string,
+    workspaceRoot: string,
+  ) => Promise<OverleafBindingInfo>
+  /**
+   * @description 列出本机所有 LaTeX 工作区的 Overleaf 绑定。
+   */
+  latexOverleafBindingsList: () => Promise<OverleafWorkspaceBinding[]>
+  /**
+   * @description 列出账号可见的 Overleaf 项目。
+   */
+  latexOverleafProjects: () => Promise<OverleafProjectSummary[]>
+  /**
+   * @description 在 Overleaf 新建空白项目。
+   * @param name 项目名。
+   */
+  latexOverleafProjectCreate: (name: string) => Promise<OverleafProjectSummary>
+  /**
+   * @description 把远端项目下载并绑定到指定论文的新工作区。
+   */
+  latexOverleafProjectImport: (paperId: string, projectId: string, projectName: string) => Promise<OverleafProjectImportResult>
+  /**
+   * @description 绑定工作区与 Overleaf 项目；已有基线保留。
+   */
+  latexOverleafBind: (
+    paperId: string,
+    workspaceRoot: string,
+    projectId: string,
+    projectName: string,
+  ) => Promise<{ ok: true }>
+  /**
+   * @description 解除工作区的 Overleaf 绑定（同步日志保留）。
+   */
+  latexOverleafUnbind: (
+    paperId: string,
+    workspaceRoot: string,
+  ) => Promise<{ ok: true }>
+  /**
+   * @description 计算一次双向同步的执行计划（不写入任何一侧）。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param dirtyPaths 编辑器有未保存缓冲的工作区相对路径，命中文件整条跳过。
+   */
+  latexOverleafSyncPlan: (
+    paperId: string,
+    workspaceRoot: string,
+    dirtyPaths: string[],
+  ) => Promise<OverleafSyncPlan>
+  /**
+   * @description 读取指定同步计划中单个项目的两侧预览。
+   */
+  latexOverleafPlanFileRead: (paperId: string, workspaceRoot: string, planId: string, path: string) => Promise<OverleafPlanFilePreview>
+  /**
+   * @description 执行已确认的同步计划。
+   * @param paperId 论文条目 id。
+   * @param workspaceRoot 附件目录中的工作区相对路径。
+   * @param decision 冲突裁决与已确认的删除清单。
+   */
+  latexOverleafSyncExecute: (
+    paperId: string,
+    workspaceRoot: string,
+    decision: OverleafExecuteDecision,
+  ) => Promise<OverleafSyncExecuteResult>
+  /**
+   * @description 读取工作区最近的 Overleaf 同步日志（新在前，含文件明细）。
+   */
+  latexOverleafLogList: (
+    paperId: string,
+    workspaceRoot: string,
+  ) => Promise<OverleafSyncRunSummary[]>
   /** 将指定 PDF 附件导出为 Markdown，并保存在同一论文附件目录。 */
   exportPdfToMarkdown: (
     paperId: string,

@@ -2,16 +2,19 @@ import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import Segmented from '@renderer/components/ui/Segmented'
 import Switch from '@renderer/components/ui/Switch'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
-import { LatexAssetPreviewPanel, type LatexCompileLogLine, LatexCompileViewContext, type LatexCompileViewState, type LatexCompileViewStore, type LatexDocumentState, type LatexDocumentStateStore, LatexFilesPanel, LatexOutputPanel, LatexPreviewPanel, LatexSourcePanel, LatexWorkspaceContext, LatexWorkspaceHeaderActions, LatexWorkspaceTab, type LatexWorkspaceTabItem } from '@renderer/features/latex/components/LatexDockviewPanels'
+import { LatexAssetPreviewPanel, LatexBottomDockPanel, type LatexBottomTab, type LatexCompileLogLine, LatexCompileViewContext, type LatexCompileViewState, type LatexCompileViewStore, type LatexDocumentState, type LatexDocumentStateStore, LatexFilesPanel, LatexPreviewPanel, LatexSourcePanel, LatexWorkspaceContext, LatexWorkspaceHeaderActions, LatexWorkspaceTab, type LatexWorkspaceTabItem } from '@renderer/features/latex/components/LatexDockviewPanels'
 import { disposeLatexEditorModel } from '@renderer/features/latex/components/LatexEditor'
 import LatexOutline from '@renderer/features/latex/components/LatexOutline'
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import { analyzeLatex, buildOutlineTree, type OutlineEntry } from '@renderer/features/latex/lib/latexAnalysis'
 import { applyLatexAnalysisMarkers } from '@renderer/features/latex/lib/latexMarkers'
 import { getWorkspaceBibKeyRefs, getWorkspaceLabelRefs, removeLatexFileIndex, setLatexWorkspaceContext, setLatexWorkspaceFiles, updateLatexFileIndex } from '@renderer/features/latex/lib/latexWorkspaceIndex'
+import { createOverleafSyncRunStore } from '@renderer/features/latex/lib/overleafSyncRun'
+import { saveOverleafAutoSyncSetting, useOverleafAutoSyncSetting } from '@renderer/features/latex/store/overleafAutoSync'
 import { cn } from '@renderer/lib/cn'
 import { emit } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
@@ -20,6 +23,7 @@ import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/style
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { sanitizeId } from '@shared/lib/sanitize'
+import { LATEX_OVERLEAF_AUTO_SYNC_MINUTES } from '@shared/lib/settingsMeta'
 import {
   type LatexCompileResult,
   type LatexImportEntry,
@@ -33,6 +37,7 @@ import {
   ChevronRight,
   LoaderCircle,
   Play,
+  RefreshCw,
   Save,
   Square,
   X,
@@ -52,6 +57,11 @@ const ANALYSIS_DEBOUNCE_MS = 250
 const ANALYSIS_FILE_RE = /\.(?:tex|bib|sty|cls|bst)$/i
 // 主编译入口设置默认值，与 main 侧 getSettings 的合并默认保持一致。
 const DEFAULT_MAIN_ENTRY_FILE = 'main.tex'
+// Overleaf 自动同步间隔档位选项（分钟），档位清单同源 settingsMeta。
+const AUTO_SYNC_MINUTE_OPTIONS = LATEX_OVERLEAF_AUTO_SYNC_MINUTES.map(minutes => ({
+  label: String(minutes),
+  value: minutes,
+}))
 
 interface Props {
   paperId: string
@@ -256,9 +266,12 @@ interface LatexPreviewToolbarProps {
   store: LatexCompileViewStore
   manualEntry: string
   loading: boolean
+  // Overleaf 同步进行中（含确认弹窗挂起）：同步入口禁用并显示进行中。
+  syncBusy: boolean
   onCompile: () => void
   onCancel: () => void
   onSave: () => void
+  onSync: () => void
   onToggle: () => void
 }
 
@@ -266,9 +279,11 @@ function LatexPreviewToolbar({
   store,
   manualEntry,
   loading,
+  syncBusy,
   onCompile,
   onCancel,
   onSave,
+  onSync,
   onToggle,
 }: LatexPreviewToolbarProps) {
   const compileState = useStore(store, state => state.compileState)
@@ -317,6 +332,21 @@ function LatexPreviewToolbar({
         >
           <Save />
           保存到附件
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={syncBusy}
+          onClick={onSync}
+          title="与 Overleaf 双向同步"
+        >
+          {syncBusy
+            ? <LoaderCircle className="animate-spin" />
+            : <RefreshCw />}
+          {syncBusy
+            ? '同步中'
+            : '同步'}
         </Button>
       </div>
       <Button type="button" variant="ghost" size="icon-sm" onClick={onToggle} aria-label="折叠 PDF 预览" title="折叠 PDF 预览">
@@ -404,6 +434,11 @@ export default function LatexWorkspace({
   const [filesCollapsed, setFilesCollapsed] = useState(false)
   // 编译输出默认收起，仅经头部的输出按钮手动唤出。
   const [outputCollapsed, setOutputCollapsed] = useState(true)
+  // 底部 dock 页签；会话内记忆，不落盘。
+  const [bottomTab, setBottomTab] = useState<LatexBottomTab>('output')
+  const [overleafSyncRunStore] = useState(createOverleafSyncRunStore)
+  const overleafSyncBusy = useStore(overleafSyncRunStore, state => state.phase !== 'idle')
+  const overleafAutoSync = useOverleafAutoSyncSetting()
   const [previewCollapsed, setPreviewCollapsed] = useState(false)
   const [dropTargetFile, setDropTargetFile] = useState('')
   // 文件列两态模式；会话内记忆，不落盘。
@@ -621,7 +656,23 @@ export default function LatexWorkspace({
     finally {
       setSettingsSaving(false)
     }
-  }, [continueOnError, settingsSaving])
+  }, [
+    continueOnError,
+    settingsSaving,
+  ])
+
+  // 切换 Overleaf 自动同步开关；落盘成功后经广播同步各窗口，失败时保留原值。
+  const toggleOverleafAutoSync = useCallback(async () => {
+    if (!autoCompileReadyRef.current || settingsSaving)
+      return
+    setSettingsSaving(true)
+    try {
+      await saveOverleafAutoSyncSetting({ latexOverleafAutoSync: !overleafAutoSync.enabled }, overleafAutoSync)
+    }
+    finally {
+      setSettingsSaving(false)
+    }
+  }, [overleafAutoSync, settingsSaving])
 
   // 提交规整后的主编译文件名；与当前值相同或落盘失败时保留原值。
   const commitMainEntryFile = useCallback(async (raw: string) => {
@@ -641,6 +692,21 @@ export default function LatexWorkspace({
       setSettingsSaving(false)
     }
   }, [settingsSaving])
+
+  // 提交 Overleaf 自动同步间隔档位；与当前值相同或落盘失败时保留原值。
+  const commitOverleafAutoSyncMinutes = useCallback(async (minutes: number) => {
+    if (!autoCompileReadyRef.current || settingsSaving)
+      return
+    if (minutes === overleafAutoSync.minutes)
+      return
+    setSettingsSaving(true)
+    try {
+      await saveOverleafAutoSyncSetting({ latexOverleafAutoSyncMinutes: minutes }, overleafAutoSync)
+    }
+    finally {
+      setSettingsSaving(false)
+    }
+  }, [overleafAutoSync, settingsSaving])
 
   // 解析一次编译的入口文件：主编译入口开启且已配置时恒用配置值（不做存在性校验），
   // 否则用聚焦的 .tex，再回落工作区根的 main.tex。
@@ -1010,6 +1076,37 @@ export default function LatexWorkspace({
       .finally(() => documentReadsRef.current.delete(fileName))
     documentReadsRef.current.set(fileName, task)
     await task
+  }, [
+    paperId,
+    runLatexAnalysis,
+    updateDocument,
+    workspaceRoot,
+  ])
+
+  // 同步落地后重读未被编辑器修改的已开缓冲：避免编辑器停留在旧内容、回写时覆盖刚拉取的远端版本
+  const reloadCleanDocuments = useCallback(async (): Promise<void> => {
+    const targets = Object.entries(documentsRef.current)
+      .filter(([, value]) => !value.dirty && !value.loading)
+      .map(([fileName]) => fileName)
+    await Promise.all(targets.map(async (fileName) => {
+      try {
+        const text = await window.api.latexSourceRead(paperId, workspaceRoot, fileName)
+        // 读取期间转脏则保留缓冲区
+        if (documentsRef.current[fileName]?.dirty)
+          return
+        updateDocument(fileName, () => ({
+          content: text,
+          dirty: false,
+          loading: false,
+          error: '',
+        }))
+        runLatexAnalysis(fileName, text)
+      }
+      catch (error) {
+        // 文件可能已被同步删除：错误由下次打开该文件时呈现
+        logger().warn(`[latex] 同步后重读源码失败 ${fileName}: ${String((error as Error)?.message ?? error)}`)
+      }
+    }))
   }, [
     paperId,
     runLatexAnalysis,
@@ -2041,6 +2138,19 @@ export default function LatexWorkspace({
     toggleGridTrack(editorGridRef.current, 'row', 'output', setOutputCollapsed)
   }, [editorGridRef])
 
+  // 顶栏同步入口：仅投递一次同步触发信号；同步在后台推进，结果经 toast 反馈，不切换底部页签。
+  const triggerOverleafSync = useCallback(() => {
+    overleafSyncRunStore.setState(state => ({ runToken: state.runToken + 1 }))
+  }, [overleafSyncRunStore])
+
+  // 有未保存缓冲的工作区相对路径：同步计划对命中文件整条跳过。
+  const getDirtyFilePaths = useCallback(
+    () => Object.entries(documentsRef.current)
+      .filter(([, value]) => value.dirty)
+      .map(([fileName]) => fileName),
+    [],
+  )
+
   // 输出行声明默认尺寸仍是展开的，挂载时先于首帧收起，避免闪现。
   useLayoutEffect(() => {
     editorGridRef.current?.getTrackById('row', 'output')?.collapse()
@@ -2072,6 +2182,11 @@ export default function LatexWorkspace({
     busy: fileOperationBusy || pendingImport !== null,
     assetPreviewRevision,
     outputCollapsed,
+    bottomTab,
+    onBottomTabChange: setBottomTab,
+    getDirtyFilePaths,
+    overleafSyncRunStore,
+    reloadCleanDocuments,
     onSelect: (fileName: string) => { void selectFile(fileName) },
     onChange,
     onCursorOffset: (offset: number) => { outlineCursorStore.setState({ offset }) },
@@ -2345,7 +2460,7 @@ export default function LatexWorkspace({
                   className="z-10 h-1 w-full justify-self-center bg-transparent transition-colors data-[separator=active]:bg-accent data-[separator=hover]:bg-accent"
                 />
                 <Cell row={1} column={0} className="min-h-0 min-w-0 overflow-hidden">
-                  <LatexOutputPanel />
+                  <LatexBottomDockPanel />
                 </Cell>
               </Grid>
             </Cell>
@@ -2371,9 +2486,11 @@ export default function LatexWorkspace({
                           store={compileViewStore}
                           manualEntry={manualEntry}
                           loading={loading}
+                          syncBusy={overleafSyncBusy}
                           onCompile={() => { void flushAndCompile(manualEntry) }}
                           onCancel={cancelCompile}
                           onSave={() => { void savePreview() }}
+                          onSync={triggerOverleafSync}
                           onToggle={togglePreviewPanel}
                         />
                         <div className="min-h-0 flex-1 overflow-hidden">
@@ -2605,6 +2722,29 @@ export default function LatexWorkspace({
                         label="忽略错误并继续"
                         disabled={!autoCompileReady || settingsSaving}
                         onChange={() => void updateLatexSetting('latexContinueOnError')}
+                      />
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-text">Overleaf 自动同步</div>
+                        <p className="mt-1 text-xs leading-5 text-muted">
+                          打开的 LaTeX 工作区按设定间隔自动双向同步；删除与冲突仍会弹窗确认。
+                        </p>
+                        <div className="mt-2 w-44">
+                          <Segmented
+                            label="Overleaf 自动同步间隔（分钟）"
+                            value={overleafAutoSync.minutes}
+                            options={AUTO_SYNC_MINUTE_OPTIONS}
+                            disabled={!overleafAutoSync.enabled}
+                            onChange={minutes => void commitOverleafAutoSyncMinutes(minutes)}
+                          />
+                        </div>
+                      </div>
+                      <Switch
+                        checked={overleafAutoSync.enabled}
+                        label="Overleaf 自动同步"
+                        disabled={!autoCompileReady || settingsSaving}
+                        onChange={() => void toggleOverleafAutoSync()}
                       />
                     </div>
                     {!autoCompileReady

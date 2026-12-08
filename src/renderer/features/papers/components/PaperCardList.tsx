@@ -66,6 +66,7 @@ export interface PaperCardListProps {
   onTogglePin?: (p: Paper) => void
   /** 新建 LaTeX 项目并在阅读窗打开工作区。 */
   onCreateLatex?: (id: string) => void
+  onCreateOverleaf?: (id: string) => void
   // 论文行右键刷新附件目录。
   onRefreshAttachments?: (id: string) => void | Promise<void>
   /** 多选模式（父级统一控制；缺省不显示复选框） */
@@ -171,6 +172,7 @@ interface CardRowData {
   onDeletePaper?: (p: Paper) => void
   onTogglePin?: (p: Paper) => void
   onCreateLatex?: (id: string) => void
+  onCreateOverleaf?: (id: string) => void
   onRefreshAttachments?: (id: string) => void | Promise<void>
   selectMode: boolean
   isSelected?: (id: string) => boolean
@@ -209,6 +211,7 @@ function CardRow({
   onDeletePaper,
   onTogglePin,
   onCreateLatex,
+  onCreateOverleaf,
   onRefreshAttachments,
   selectMode,
   isSelected,
@@ -311,6 +314,7 @@ function CardRow({
                     onDeletePaper={onDeletePaper}
                     onTogglePin={onTogglePin}
                     onCreateLatex={onCreateLatex}
+                    onCreateOverleaf={onCreateOverleaf}
                     onRefreshAttachments={onRefreshAttachments}
                   />
                 </ContextMenu.Content>
@@ -340,6 +344,7 @@ export default function PaperCardList({
   onDeletePaper,
   onTogglePin,
   onCreateLatex,
+  onCreateOverleaf,
   onRefreshAttachments,
   selectMode = false,
   isSelected,
@@ -363,7 +368,7 @@ export default function PaperCardList({
     key: rootFontSize,
   })
 
-  const hasMenu = !!(groups.length || onRemoveFromGroup || onDeletePaper || onTogglePin || onCreateLatex)
+  const hasMenu = !!(groups.length || onRemoveFromGroup || onDeletePaper || onTogglePin || onCreateLatex || onCreateOverleaf)
   const hasContextMenu = hasMenu || !!onRefreshAttachments
 
   const rowProps = useMemo<CardRowData>(
@@ -379,6 +384,7 @@ export default function PaperCardList({
       onDeletePaper,
       onTogglePin,
       onCreateLatex,
+      onCreateOverleaf,
       onRefreshAttachments,
       selectMode,
       isSelected,
@@ -398,6 +404,7 @@ export default function PaperCardList({
       onDeletePaper,
       onTogglePin,
       onCreateLatex,
+      onCreateOverleaf,
       onRefreshAttachments,
       selectMode,
       isSelected,

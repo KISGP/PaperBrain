@@ -22,13 +22,16 @@ export interface DeletePaperDeps {
     cancel: (attachmentId: string) => void
     purgeGlossary: (paperId: string) => void
   }
+  latex: {
+    purgeOverleafDataForPaper: (paperId: string) => void
+  }
   agent: {
     deleteChatsForPaper: (paperId: string) => void
   }
 }
 
 /**
- * @description 关闭论文阅读标签后删除条目，并清理在途提取/翻译任务、本机残留数据与绑定聊天会话。
+ * @description 关闭论文阅读标签后删除条目，并清理在途提取/翻译任务、本机数据、Overleaf 记录与绑定聊天会话。
  * @param deps 编排依赖。
  * @param paperId 论文 id。
  * @returns 条目行实际删除时为真；条目不存在时为假。
@@ -51,6 +54,7 @@ export async function deletePaper(deps: DeletePaperDeps, paperId: string): Promi
     // 本机表随删（extract_tasks/layout_page_cache/paper_glossary 跨库无 FK 级联，遗漏由启动清扫兜底）
     deps.extractor.purgePaperData(paperId, attachmentIds)
     deps.trans.purgeGlossary(paperId)
+    deps.latex.purgeOverleafDataForPaper(paperId)
     // 论文绑定聊天会话随删（chats.sqlite 级联 + 内存映射弃置；孤儿由 agent 启动对账兜底）
     deps.agent.deleteChatsForPaper(paperId)
     deps.emit('server-changed', null)

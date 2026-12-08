@@ -391,6 +391,7 @@ export function PaperMenuItems({
   onCreateNote,
   onCreateCanvas,
   onCreateLatex,
+  onCreateOverleaf,
   onToggleGroup,
   onRemoveFromGroup,
   onDeletePaper,
@@ -404,6 +405,7 @@ export function PaperMenuItems({
   onCreateNote?: (id: string) => void
   onCreateCanvas?: (id: string) => void
   onCreateLatex?: (id: string) => void
+  onCreateOverleaf?: (id: string) => void
   onToggleGroup?: (p: Paper, groupId: string, joined: boolean) => void
   onRemoveFromGroup?: (p: Paper) => void
   onDeletePaper?: (p: Paper) => void
@@ -459,6 +461,14 @@ export function PaperMenuItems({
             <Item className={MENU_ITEM_CLS} onSelect={() => onCreateLatex(p.id)}>
               <FilePlus2 size={13} className="text-muted" />
               新建 LaTeX 项目
+            </Item>
+          )
+        : null}
+      {onCreateOverleaf
+        ? (
+            <Item className={MENU_ITEM_CLS} onSelect={() => onCreateOverleaf(p.id)}>
+              <img src="./assets/overleaf.svg" alt="" className="size-3.5 shrink-0" />
+              新建 Overleaf 项目
             </Item>
           )
         : null}
@@ -554,6 +564,7 @@ export interface RowProps {
   onCreateCanvas?: (id: string) => void
   /** 右键「新建 LaTeX 项目」：创建默认项目并打开阅读窗工作区。 */
   onCreateLatex?: (id: string) => void
+  onCreateOverleaf?: (id: string) => void
   /** 附件右键「翻译为中文」（仅 PDF 条目出现）：打开页码范围输入，译文 PDF 挂同一论文（同名覆盖） */
   onTranslateFile?: (
     paperId: string,
@@ -585,6 +596,7 @@ export interface RowProps {
   onRevealAttachment: (ownerId: string, name: string, target?: AttachmentRevealTarget) => void
   /** 附件右键「设为主文件」：把该附件设为论文主文件（缺省 = 菜单不出该项） */
   onSetMainFile?: (paperId: string, attachmentId: string) => void
+  overleafBound?: boolean
   onToggleAttachmentFolder: (paperId: string, path: string) => void
   onRenameAttachmentFolder: (paperId: string, path: string, newName: string) => Promise<boolean>
   onDeleteAttachmentFolder?: (paperId: string, path: string) => void
@@ -648,6 +660,7 @@ function FolderRow({
   row,
   style,
   exiting,
+  overleafBound,
   onToggle,
   onRename,
   onDelete,
@@ -657,6 +670,7 @@ function FolderRow({
   row: Extract<RowItem, { type: 'folder' }>
   style: React.CSSProperties
   exiting?: boolean
+  overleafBound?: boolean
   onToggle: RowProps['onToggleAttachmentFolder']
   onRename: RowProps['onRenameAttachmentFolder']
   onDelete?: RowProps['onDeleteAttachmentFolder']
@@ -666,6 +680,10 @@ function FolderRow({
   const [dragOverFolder, setDragOverFolder] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [value, setValue] = useState(row.name)
+  const FolderIcon = row.collapsed ? Folder : FolderOpen
+  const icon = overleafBound
+    ? <img src="./assets/overleaf.svg" alt="Overleaf" draggable={false} className="size-3.5 shrink-0" />
+    : <FolderIcon className="size-3.5 shrink-0" />
   return (
     <ContextMenu.Root key={exiting ? 'exit' : 'active'}>
       <ContextMenu.Trigger asChild>
@@ -706,9 +724,7 @@ function FolderRow({
                   {row.collapsed
                     ? <ChevronRight size={13} />
                     : <ChevronDown size={13} />}
-                  {row.collapsed
-                    ? <Folder size={14} />
-                    : <FolderOpen size={14} />}
+                  {icon}
                   <Input
                     autoFocus
                     size="inline"
@@ -757,9 +773,7 @@ function FolderRow({
                   {row.collapsed
                     ? <ChevronRight />
                     : <ChevronDown />}
-                  {row.collapsed
-                    ? <Folder />
-                    : <FolderOpen />}
+                  {icon}
                   <span className="min-w-0 truncate">{row.name}</span>
                 </Button>
               )}
@@ -1152,6 +1166,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
     onCreateNote,
     onCreateCanvas,
     onCreateLatex,
+    onCreateOverleaf,
     onTranslateFile,
     onGenerateLayoutFile,
     onExportMarkdown,
@@ -1220,6 +1235,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
       || onCreateNote
       || onCreateCanvas
       || onCreateLatex
+      || onCreateOverleaf
       || onDeletePaper
       || onTogglePin
     )
@@ -1355,6 +1371,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
               onCreateNote={onCreateNote}
               onCreateCanvas={onCreateCanvas}
               onCreateLatex={onCreateLatex}
+              onCreateOverleaf={onCreateOverleaf}
               onToggleGroup={onToggleGroup}
               onRemoveFromGroup={onRemoveFromGroup}
               onDeletePaper={onDeletePaper}
@@ -1388,6 +1405,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
         row={row}
         style={style}
         exiting={exiting}
+        overleafBound={props.overleafBound}
         onToggle={onToggleAttachmentFolder}
         onRename={onRenameAttachmentFolder}
         onDelete={onDeleteAttachmentFolder}

@@ -67,7 +67,7 @@ export default function FileTree<TData>({
   const renderNodes = (items: FileTreeNode<TData>[], depth: number): ReactNode =>
     items.map((node) => {
       if (node.kind === 'file') {
-        return <Fragment key={node.path}>{renderFile({ node, depth })}</Fragment>
+        return <Fragment key={`file:${node.path}`}>{renderFile({ node, depth })}</Fragment>
       }
 
       const collapsed = collapsedPaths.has(node.path)
@@ -75,7 +75,7 @@ export default function FileTree<TData>({
         ? null
         : renderNodes(node.children, depth + 1)
       return (
-        <Fragment key={node.path}>
+        <Fragment key={`directory:${node.path}`}>
           {renderDirectory({
             node,
             depth,

@@ -1,0 +1,55 @@
+.overleaf-sync-dialog-panel {
+  height: min(36rem, calc(100dvh - 3rem));
+}
+
+.overleaf-sync-dialog-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.overleaf-sync-review {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.overleaf-sync-review-tree {
+  display: flex;
+  flex-direction: column;
+}
+
+.overleaf-sync-review-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.overleaf-conflict-preview {
+  min-height: 0;
+}
+
+.overleaf-conflict-diff {
+  min-height: 0;
+  width: 100%;
+}
+
+.overleaf-conflict-diff :is(.monaco-editor, .monaco-diff-editor) {
+  --vscode-diffEditor-insertedLineBackground: color-mix(in srgb, var(--color-green) 16%, transparent);
+  --vscode-diffEditor-removedLineBackground: color-mix(in srgb, var(--color-danger) 16%, transparent);
+  --vscode-diffEditor-insertedTextBackground: color-mix(in srgb, var(--color-green) 32%, transparent);
+  --vscode-diffEditor-removedTextBackground: color-mix(in srgb, var(--color-danger) 32%, transparent);
+  --vscode-diffEditorGutter-insertedLineBackground: var(--vscode-diffEditor-insertedLineBackground);
+  --vscode-diffEditorGutter-removedLineBackground: var(--vscode-diffEditor-removedLineBackground);
+}
+
+@media (max-width: 48rem) {
+  .overleaf-sync-review {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(7rem, 0.32fr) minmax(0, 1fr);
+  }
+}

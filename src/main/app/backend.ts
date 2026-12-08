@@ -9,6 +9,7 @@ import { allAttachments, type AttachmentDeps, defaultPdfAttachment, getAttachmen
 import { type CanvasService, createCanvasService } from '@main/domains/canvas'
 import { type DownloadWorkflowDeps } from '@main/domains/download'
 import { activeFigures, type AttachmentFiles, cancelForFile, createPaperTextSource, createRunner, DetectPool, ExtractorService, type ExtractResult, type FigureDeps, hasFiguresTaskForPaper, listFigures, listFormulas, onAttachmentsChanged, type PageLayoutResult, removeSourceDir, repair, resolveFigureFilePath, rewritePdfPath, rewritePdfPathPrefix, startExtraction, stopRepair } from '@main/domains/extract'
+import { purgeOverleafDataForPaper } from '@main/domains/latex'
 import { getPaper } from '@main/domains/papers'
 import { LibrarySearchClient } from '@main/domains/search/local'
 import { runSearch } from '@main/domains/search/net'
@@ -63,6 +64,10 @@ export interface Deps {
   outlineWaiters: Map<string, (v: TranslateDetectResult) => void>
   /** 翻译服务（编排器：检测回值桥在此域） */
   trans: TranslateService
+  // Overleaf 本机记录清理端口。
+  latex: {
+    purgeOverleafDataForPaper: (paperId: string) => void
+  }
   dialog: {
     showFontPicker: () => Promise<{ canceled: boolean, filePaths: string[] }>
     /** 目录选择对话框（agent 引擎目录手动指定用） */
@@ -433,6 +438,9 @@ function prepareBackend(
     abstractWaiters,
     outlineWaiters,
     trans,
+    latex: {
+      purgeOverleafDataForPaper: paperId => purgeOverleafDataForPaper(localHandle, paperId),
+    },
     dialog,
     agent: new AgentService(
       emit,

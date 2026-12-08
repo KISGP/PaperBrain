@@ -197,7 +197,7 @@ erDiagram
 
 ## local.sqlite（设备域）
 
-extract_tasks、layout_page_cache、paper_glossary 对 papers/attachments 的引用为跨库软引用（SQLite 无跨库 FK），删论文时的级联清理在应用层执行；translation_cache、search_cache 无外部引用。
+extract_tasks、layout_page_cache、paper_glossary 对 papers/attachments 的引用为跨库软引用（SQLite 无跨库 FK），删论文时的级联清理在应用层执行；translation_cache、search_cache 无外部引用；latex_overleaf_bindings、latex_overleaf_runs 对 papers 为跨库软引用，论文删除成功后由删除流程清理。
 
 ```mermaid
 erDiagram
@@ -256,10 +256,39 @@ erDiagram
         TEXT key PK "单行 key=app"
         TEXT value "设备偏好整包 JSON（API Key、代理、agent 引擎配置、并发项等）"
     }
+    latex_overleaf_bindings {
+        TEXT paper_id PK "复合主键之一，软引用server.sqlite papers.id"
+        TEXT workspace_root PK "复合主键之二，工作区相对附件目录的路径，空串为主工作区"
+        TEXT project_id "Overleaf项目id；基线只写回仍指向该项目的绑定"
+        TEXT project_name "绑定时的项目名快照，展示用"
+        TEXT baseline "上次同步写回的逐文件sha1哈希快照JSON；换绑清空"
+        TEXT last_synced_at "最近一次全部成功的同步完成毫秒时间戳，可空"
+    }
+    latex_overleaf_runs {
+        INTEGER id PK "自增"
+        TEXT paper_id "软引用server.sqlite papers.id"
+        TEXT workspace_root "工作区相对附件目录的路径"
+        TEXT project_id "Overleaf项目id"
+        TEXT started_at "开始毫秒时间戳"
+        TEXT finished_at "结束毫秒时间戳，进行中为空"
+        TEXT status "running或success或error；崩溃残留的running由同工作区下一轮执行改记error"
+        TEXT error "失败摘要，可空"
+    }
+    latex_overleaf_sync_files {
+        INTEGER id PK "自增"
+        INTEGER run_id FK "所属同步运行"
+        TEXT path "工作区相对路径，正斜杠分隔"
+        TEXT action "upload或download或delete_remote或delete_local或skip_dirty或skip_unconfirmed"
+        TEXT status "done或failed或skipped"
+        TEXT detail "失败或跳过说明，可空"
+    }
     papers |o..o| extract_tasks : "跨库软引用（无FK，应用层级联）"
     attachments |o..o| extract_tasks : "跨库软引用（无FK，应用层级联）"
     attachments |o..o| layout_page_cache : "跨库软引用（无FK，应用层级联）"
     papers |o..o| paper_glossary : "跨库软引用（无FK，应用层级联）"
+    papers |o..o| latex_overleaf_bindings : "跨库软引用（无FK，删除流程清理）"
+    papers |o..o| latex_overleaf_runs : "跨库软引用（无FK，删除流程清理）"
+    latex_overleaf_runs ||--o{ latex_overleaf_sync_files : "run_id级联删除"
 ```
 
 ## chats.sqlite（会话历史独立库）

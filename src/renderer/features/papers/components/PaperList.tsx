@@ -3,6 +3,8 @@ import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { ModalPresence } from '@renderer/components/ui/ModalShell'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
+import OverleafProjectDialog from '@renderer/features/latex/components/OverleafProjectDialog'
+import { overleafBindingsQueryOptions } from '@renderer/features/latex/lib/overleafQueries'
 import BatchBar from '@renderer/features/papers/components/BatchBar'
 import DeleteConfirmDialog from '@renderer/features/papers/components/DeleteConfirmDialog'
 import ListLayoutSwitch from '@renderer/features/papers/components/ListLayoutToggle'
@@ -19,6 +21,7 @@ import { tasksByPaper, useDownloads } from '@renderer/store/downloads'
 import { useUiStore } from '@renderer/store/store'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { type Paper, type PaperFilter, type PaperSortDir, type PaperSortKey } from '@shared/types'
+import { useQueryClient } from '@tanstack/react-query'
 import { CheckSquare } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -174,6 +177,8 @@ export default function PaperList({
   const [translatePrompt, setTranslatePrompt] = useState<TranslatePrompt | null>(null)
   const [folderDeletePrompt, setFolderDeletePrompt] = useState<{ paperId: string, path: string } | null>(null)
   const [folderDeleteBusy, setFolderDeleteBusy] = useState(false)
+  const [overleafPaperId, setOverleafPaperId] = useState<string | null>(null)
+  const queryClient = useQueryClient()
 
   const cancelAttachmentCopy = useCallback((batchId: string) => {
     void cancelCopy(batchId).catch((error: unknown) => {
@@ -453,6 +458,7 @@ export default function PaperList({
       onCreateNote: createNote,
       onCreateCanvas: createCanvas,
       onCreateLatex: createLatexProject,
+      onCreateOverleaf: setOverleafPaperId,
       onTranslateFile: openTranslatePrompt,
       onGenerateLayoutFile: generateLayoutFile,
       onExportMarkdown: exportMarkdown,
@@ -687,6 +693,7 @@ export default function PaperList({
                   onDeletePaper={setDelPrompt}
                   onTogglePin={togglePinnedPaper}
                   onCreateLatex={createLatexProject}
+                  onCreateOverleaf={setOverleafPaperId}
                   onRefreshAttachments={load}
                   selectMode={selectMode}
                   isSelected={selectMode ? isRowSelected : undefined}
@@ -809,6 +816,27 @@ export default function PaperList({
               />
             )
           : null}
+      </ModalPresence>
+
+      <ModalPresence>
+        {overleafPaperId && (
+          <OverleafProjectDialog
+            key={overleafPaperId}
+            paperId={overleafPaperId}
+            onClose={() => setOverleafPaperId(null)}
+            onImported={({ directory, fileName }) => {
+              setOverleafPaperId(null)
+              activatePaper(overleafPaperId, allowMultipleExpanded)
+              void queryClient.invalidateQueries({ queryKey: overleafBindingsQueryOptions.queryKey })
+              toast.success(`已导入并绑定「${directory}」`)
+              void window.api.openReader(overleafPaperId, fileName).catch((error: unknown) => {
+                toast.error(`打开 LaTeX 工作区失败：${error instanceof Error
+                  ? error.message
+                  : String(error)}`)
+              })
+            }}
+          />
+        )}
       </ModalPresence>
 
       <ModalPresence>

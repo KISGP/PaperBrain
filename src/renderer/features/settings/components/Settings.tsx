@@ -228,6 +228,9 @@ const SECTION_KEYWORDS: Record<SectionId, string[]> = {
   'latex': [
     'latex',
     'tectonic',
+    'overleaf',
+    'cookie',
+    '账号',
     '引擎',
     '宏包缓存',
     '预览 pdf',

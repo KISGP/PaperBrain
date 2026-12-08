@@ -3,4 +3,5 @@
  */
 
 export { commands } from './commands'
+export { purgeOverleafDataForPaper } from './overleafSync'
 export { cancelAllCompiles, cancelEngineInstall, cleanupEngineArtifacts, cleanupPreviews, copyWorkspaceEntry, createProject, importWorkspaceEntries, resolveOpenedWorkspace } from './service'

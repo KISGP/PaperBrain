@@ -98,6 +98,7 @@
   },
   "dependencies": {
     "@agentclientprotocol/codex-acp": "2.6.0",
+    "@aloth/olcli": "^1.0.0",
     "@googleapis/drive": "27.1.0",
     "@hyzyla/pdfium": "^3.0.0",
     "@larksuiteoapi/node-sdk": "1.77.0",

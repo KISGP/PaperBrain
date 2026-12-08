@@ -516,6 +516,39 @@ const api = {
     }) as Promise<import('@shared/types').LatexSynctexEditResult>,
   latexPreviewSave: (paperId: string, workspaceRoot: string, entryFile: string) =>
     invoke('latex_preview_save', { paperId, workspaceRoot, entryFile }),
+  latexOverleafStatus: () => invoke('latex_overleaf_status') as Promise<import('@shared/overleaf').OverleafAccountStatus>,
+  latexOverleafConnect: (cookie: string) =>
+    invoke('latex_overleaf_connect', { cookie }) as Promise<{ email?: string }>,
+  latexOverleafDisconnect: () => invoke('latex_overleaf_disconnect') as Promise<{ ok: true }>,
+  latexOverleafBindingGet: (paperId: string, workspaceRoot: string) =>
+    invoke('latex_overleaf_binding_get', { paperId, workspaceRoot }) as Promise<import('@shared/overleaf').OverleafBindingInfo>,
+  latexOverleafBindingsList: () => invoke('latex_overleaf_bindings_list') as Promise<import('@shared/overleaf').OverleafWorkspaceBinding[]>,
+  latexOverleafProjects: () => invoke('latex_overleaf_projects') as Promise<import('@shared/overleaf').OverleafProjectSummary[]>,
+  latexOverleafProjectCreate: (name: string) =>
+    invoke('latex_overleaf_project_create', { name }) as Promise<import('@shared/overleaf').OverleafProjectSummary>,
+  latexOverleafProjectImport: (paperId: string, projectId: string, projectName: string) =>
+    invoke('latex_overleaf_project_import', {
+      paperId,
+      projectId,
+      projectName,
+    }) as Promise<import('@shared/overleaf').OverleafProjectImportResult>,
+  latexOverleafBind: (paperId: string, workspaceRoot: string, projectId: string, projectName: string) =>
+    invoke('latex_overleaf_bind', {
+      paperId,
+      workspaceRoot,
+      projectId,
+      projectName,
+    }) as Promise<{ ok: true }>,
+  latexOverleafUnbind: (paperId: string, workspaceRoot: string) =>
+    invoke('latex_overleaf_unbind', { paperId, workspaceRoot }) as Promise<{ ok: true }>,
+  latexOverleafSyncPlan: (paperId: string, workspaceRoot: string, dirtyPaths: string[]) =>
+    invoke('latex_overleaf_sync_plan', { paperId, workspaceRoot, dirtyPaths }) as Promise<import('@shared/overleaf').OverleafSyncPlan>,
+  latexOverleafPlanFileRead: (paperId: string, workspaceRoot: string, planId: string, path: string) =>
+    invoke('latex_overleaf_plan_file_read', { paperId, workspaceRoot, planId, path }) as Promise<import('@shared/overleaf').OverleafPlanFilePreview>,
+  latexOverleafSyncExecute: (paperId: string, workspaceRoot: string, decision: import('@shared/overleaf').OverleafExecuteDecision) =>
+    invoke('latex_overleaf_sync_execute', { paperId, workspaceRoot, ...decision }) as Promise<import('@shared/overleaf').OverleafSyncExecuteResult>,
+  latexOverleafLogList: (paperId: string, workspaceRoot: string) =>
+    invoke('latex_overleaf_log_list', { paperId, workspaceRoot }) as Promise<import('@shared/overleaf').OverleafSyncRunSummary[]>,
   exportPdfToMarkdown: (paperId: string, attachmentId: string) =>
     invoke('export_pdf_markdown', { paperId, attachmentId }),
   getAttachmentOutline: (paperId: string, fileName: string) =>
