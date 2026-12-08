@@ -121,7 +121,7 @@ export interface UiState {
   activatePaper: (id: string, allowMultiple: boolean) => void
   /** 停用论文行：取消选中（仅当其为当前选中）并收起其附件列表。 */
   deactivatePaper: (id: string) => void
-  /** 切换论文行激活态：选中且附件已展开才停用，否则激活；两状态由同一基线派生，不会错位。 */
+  /** 切换论文行激活态：选中且附件已展开才停用；详情栏隐藏时点击已展开非选中行仅收起不动选中，否则激活。 */
   togglePaperRow: (id: string, allowMultiple: boolean) => void
   /** 清空行激活态：取消选中并收起全部附件列表。 */
   clearPaperRows: () => void
@@ -281,7 +281,8 @@ export const useUiStore = create<UiState>((set, get) => ({
     }),
   togglePaperRow: (id, allowMultiple) => {
     const s = get()
-    if (s.selId === id && s.expandedIds.has(id))
+    // 详情栏隐藏时点击已展开非选中行没有重定向详情的语义，直接收起且不动选中；详情栏打开时维持先选中再点收起
+    if (s.expandedIds.has(id) && (s.selId === id || !s.inspectorOpen))
       get().deactivatePaper(id)
     else get().activatePaper(id, allowMultiple)
   },
