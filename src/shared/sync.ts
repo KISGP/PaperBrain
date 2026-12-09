@@ -204,6 +204,18 @@ export interface SyncConfiguration {
   activeSync: SyncProgress | null
   /** 等待用户裁决的记录或附件冲突。 */
   conflicts: SyncConflict[]
+  /** 远端文库结构版本过旧、等待覆盖升级的挂起状态；正常同步时为空。 */
+  schemaGate: SyncSchemaGate | null
+}
+
+/**
+ * @description 远端清单文库结构版本低于本机时的挂起状态，由最近一次失败的同步轮写入。
+ */
+export interface SyncSchemaGate {
+  /** 远端清单携带的文库结构版本。 */
+  remoteSchemaVersion: number
+  /** 本机文库结构版本。 */
+  localSchemaVersion: number
 }
 
 /**

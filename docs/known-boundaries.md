@@ -11,5 +11,5 @@
 - 阅读页由 pdf.js 绘制（每标签文档 Worker，ImageBitmap 回主线程上屏），与后台提取的 pdfium 引擎相互独立；后台提取工作进程崩溃/被杀只影响当前任务（遗留 running 行由启动修复回收）。
 - pdf.js 渲染失败不回退其他引擎：页面显示错误态（可用系统程序打开原文件）
 - 预置字体 = Google Fonts css2 分片直链（仅 Noto Serif SC 可变字重，源回退链 fonts.googleapis.cn → fonts.font.im → fonts.googleapis.com）；无本地字体资产，三源均不可达时静默回落系统栈，已用分片由 Chromium 磁盘缓存跨启动复用
-- schema 无迁移机制：改 schema 后删库重建（删除存储根下的 server.sqlite；local.sqlite 同规则，chats.sqlite 按其文件单独重建）
+- 三库（server/local/chats）各自维护 `PRAGMA user_version`，结构版本在发包前按受影响的库递增。应用在升级前备份，从库的当前版本逐级执行，最后一步在事务内核对表、列、索引和视图后提交。表重建步骤在提交前执行 `foreign_key_check`。版本高于本机或已有业务表且版本为 0 时，启动引导页显示错误。`npm run db:check` 用各库 `v1.ts` 的冻结建库 SQL 建立迁移起点，与新装库比较结构，也覆盖备份、回滚和重启续跑。检索域 `library_search_*` FTS 表由 `index_format` 自管重建。见 [数据库版本与发包](./development-guide.md#数据库版本与发包)。
 - 存储根可在设置页迁移：「更改位置」先开应用内弹窗（弹窗内选存放文件夹 → 预填「上级文件夹/PaperBrain」，最终路径可编辑并实时校验可写性与空间）→ 关阅读标签/结束 agent 进程/停提取 → WAL checkpoint → 复制并核对文件数与字节 → 写配置 → 重启；迁移期间 IPC 写命令被写锁拒绝，成功后旧副本在新进程启动时移入回收站。存储未就绪时主窗带 `?boot=welcome` 参数进引导页（不初始化后端、不显示主界面），引导期间关窗即退出。设置页通用分类「打开引导」可在运行中换库（不迁移数据、原库保留原位），确认后主进程延时自动重启生效。

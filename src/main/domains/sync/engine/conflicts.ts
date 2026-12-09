@@ -4,6 +4,7 @@ import { conflictFileFingerprint, conflictFilePath, conflictFilePaths, diskPathK
 import { fileAssetKeyFromConflict, getFileAssets, inspectLocalFiles, readHashValue, readRemoteFileReference, writeAttachment, writeChunkedAttachment } from '@main/domains/sync/engine/files'
 import { cloneRecords } from '@main/domains/sync/engine/reconcile'
 import { applyLocalRecords, getTableShapes, readLocalRecords, recordContentsEqual } from '@main/domains/sync/engine/records'
+import { readCompatibleRemote } from '@main/domains/sync/engine/snapshot'
 import { getPendingConflicts, hasConflictResolutionPlan, readBaseline, writeConflictResolutionPlan, writeDurableConflictState } from '@main/domains/sync/engine/state'
 import { type ConflictFileChange, type ConflictResolutionPlan, type FileAsset, type LocalFileState, type RemoteFileRef } from '@main/domains/sync/engine/types'
 import { type SyncFileBackend } from '@main/domains/sync/types'
@@ -33,6 +34,8 @@ export async function resolveSyncConflicts(
 ): Promise<SyncConflict[]> {
   if (hasConflictResolutionPlan(core))
     throw new Error('请先完成上一批同步裁决的清理')
+  const shapes = getTableShapes(core)
+  await readCompatibleRemote(core, targetId, backend, shapes)
   const pending = getPendingConflicts(core, targetId)
   const selected = new Map(resolutions.map(resolution => [resolution.conflictId, resolution]))
   if (!selected.size)
@@ -40,7 +43,6 @@ export async function resolveSyncConflicts(
   if (resolutions.some(resolution => !pending.some(conflict => conflict.id === resolution.conflictId))) {
     throw new Error('同步冲突已更新，请刷新后重新选择')
   }
-  const shapes = getTableShapes(core)
   const baseline = readBaseline(core, targetId, shapes)
   if (!baseline)
     throw new Error('缺少同步共同基准，无法应用冲突裁决')

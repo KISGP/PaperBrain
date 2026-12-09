@@ -318,7 +318,7 @@ erDiagram
 
 ## chats.sqlite（会话历史独立库）
 
-会话历史不进主库：主库删库重建不影响聊天记录，存储迁移按整目录复制一并携带。schema 就地 hand-written DDL（`IF NOT EXISTS`），变更时删 `chats.sqlite` 重建。删论文时其绑定会话由应用层级联删除（含启动对账兜底孤儿）。
+会话历史不进主库：主库结构升级不影响聊天记录，存储迁移按整目录复制一并携带。chats.sqlite 建库与版本迁移走统一迁移引擎（表定义即上方 drizzle 形态，DDL 由 `ddl.ts` 生成），与其他两库共用 `PRAGMA user_version` 机制。删论文时其绑定会话由应用层级联删除（含启动对账兜底孤儿）。
 
 ```mermaid
 erDiagram

@@ -1,10 +1,11 @@
 /**
- * @description chats.sqlite 独立库：会话历史（全局 + 论文绑定）单独一份文件——开发期主库删库重建不影响聊天记录。
- * schema 就地 hand-written DDL（IF NOT EXISTS）；加列等变更按当前开发期规则删本文件重建。
+ * @description chats.sqlite 独立库：会话历史（全局 + 论文绑定）单独一份文件——主库结构升级与重建不影响聊天记录。
+ * 建库与版本迁移走 infra 迁移引擎（ddl.ts 由下方 drizzle 表定义生成）。
  */
 
 import { join } from 'node:path'
 import { closeSqlite, type DbHandle, openSqlite } from '@main/infra/db/client'
+import { CHATS_SCHEMA_VERSION, chatsMigrations, ensureSchema } from '@main/infra/db/migrations'
 import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { mkdirSync } from 'fs-extra'
 
@@ -49,42 +50,15 @@ export const chatMessages = sqliteTable(
   ],
 )
 
-const DDL = `
-CREATE TABLE IF NOT EXISTS chat_sessions(
-  id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  agent_id TEXT NOT NULL,
-  acp_session_id TEXT,
-  cwd TEXT NOT NULL,
-  paper_id TEXT,
-  file_name TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS chat_messages(
-  id TEXT NOT NULL,
-  session_id TEXT NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
-  seq INTEGER NOT NULL,
-  role TEXT NOT NULL,
-  text TEXT NOT NULL,
-  tool_call_id TEXT,
-  output TEXT,
-  started_at INTEGER,
-  dur INTEGER,
-  created_at TEXT NOT NULL,
-  PRIMARY KEY(session_id, seq)
-);
-`
-
 /**
- * @description 打开 chats 库连接（走 infra 统一装配）并确保建表；目录不存在则创建。
- * @remarks 建表失败时关闭已打开的连接并抛出建表错误。
+ * @description 打开 chats 库连接（走 infra 统一装配）并确保建表与版本就绪；目录不存在则创建。
+ * @remarks 建表或迁移失败时关闭已打开的连接并原样抛出（SchemaGateError 由启动层阻断）。
  */
 export function openChatsConn(dataDir: string): DbHandle {
   mkdirSync(dataDir, { recursive: true })
   const handle = openSqlite(join(dataDir, 'chats.sqlite'))
   try {
-    handle.raw.exec(DDL)
+    ensureSchema(handle, [chatSessions, chatMessages], chatsMigrations, CHATS_SCHEMA_VERSION)
     return handle
   }
   catch (error) {

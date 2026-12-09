@@ -1500,6 +1500,11 @@ export interface Api extends ZoteroApi {
   syncResolveConflicts: (
     resolutions: SyncConflictResolution[],
   ) => Promise<SyncRunResult>
+  /**
+   * @description 以本机文库覆盖升级远端清单（远端结构版本过旧时的恢复动作）。
+   * @returns 覆盖升级的传输摘要。
+   */
+  syncRebuildRemote: () => Promise<SyncRunResult>
 
   /* 存储位置（迁移 = 复制到新目录 → 核对 → 写配置 → 重启） */
   /**

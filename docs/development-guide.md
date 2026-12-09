@@ -36,6 +36,16 @@
 
 开发运行环境为 Electron，使用 `npm run dev` 启动。不写单元测试，新增依赖需有明确理由。开发规则与 Git 提交规范见 [AGENTS.md](../AGENTS.md)。
 
+## 数据库版本与发包
+
+开发期间可以反复修改 Drizzle 表定义和回填逻辑，用独立的开发库验证。各库的已登记结构版本沿用上一次发布的版本。
+
+- **首次启用版本管理的发布包**以本次发包的最终结构确定三个库各自的 `v1.ts`，并运行 `npm run db:check`。
+- **含结构变更的后续发布包**在发包前按库汇总自上次发布以来的表结构改动及数据回填。每个受影响的库只递增一次，例如把文库本轮改动合并进 `src/main/infra/db/migrations/server/v2.ts`，并在 `migrations/index.ts` 登记。其他库沿用已有版本。
+- **纯应用更新**沿用三个库的结构版本。
+
+新迁移登记后，发包前运行 `npm run db:check`，核对从 v1 经已登记步骤升级后的结构与本次新装库一致。已经随包发布的版本文件保持冻结，新的结构变更进入下一批迁移。
+
 ## 目录结构
 
 ```
@@ -50,7 +60,7 @@ src/
 │   │   ├── storageConfig.ts     # 存储位置配置（userData/storage-location.json 读写与解析）
 │   │   ├── cache.ts             # 本机缓存（dataDir/cache.json，lowdb 原子写）
 │   │   ├── proxy.ts             # 应用级代理（统一出口 session + appFetch）
-│   │   ├── db/                  # better-sqlite3 + drizzle：drizzle.ts=表定义唯一事实源（FK 与 ON DELETE 动作在此声明），ddl.ts=运行时 DDL 生成，client（openServerConn/openLocalConn/openSqlite 统一装配）/schema/mappers
+│   │   ├── db/                  # SQLite 连接装配与 Drizzle 表定义，ddl.ts 生成新装库结构，migrations/ 管理三库版本迁移
 │   │   └── merge/               # 文库记录三方合并（同步与 Zotero 迁入共用）
 │   └── domains/                 # 业务域（每域 service+repo+commands.ts；跨域消费走域门面 index.ts）
 │       ├── papers/              # 条目 CRUD/外部元数据入库/引用/标注/标签/分组（service.ts + repos/{papers,annotations,groups,venues,easyScholar,tagPrune} + easyScholar.ts 期刊等级查询调度 + markdown 导出 + commands.ts + index.ts 门面）

@@ -3,7 +3,7 @@
  */
 
 export { commands } from './commands'
-export { openChatsConn } from './repos/chatsDb'
+export { chatMessages, chatSessions, openChatsConn } from './repos/chatsDb'
 export { AgentService } from './service'
 export type { AgentInfo, AgentTestResult, AgentUpdate, AnnotateResolve } from './types'
 export type { CanvasSource, ChatDataSources, FigureImageSource, FormulaSource } from './types'

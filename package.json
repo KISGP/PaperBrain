@@ -17,7 +17,8 @@
     "start": "electron .",
     "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
     "lint": "eslint . --cache",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "db:check": "npm run build && electron . --db-check"
   },
   "build": {
     "appId": "app.paperbrain",

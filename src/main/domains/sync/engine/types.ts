@@ -50,6 +50,10 @@ export interface RemoteManifest {
   format: 2
   generation: number
   commitId: string
+  /** 文库结构版本。 */
+  schemaVersion: number
+  /** 发布当前结构版本的覆盖升级标识，后续同步发布沿用。 */
+  schemaUpgradeId?: string
   records: Record<string, RemoteRecordRef>
   files: Record<string, RemoteFileRef>
 }
@@ -85,6 +89,18 @@ export interface SyncBaseline {
   forceLocalFields: Array<{ recordId: string, field: string }>
   // 等待应用到远端的本机附件裁决。
   forceLocalFiles: string[]
+}
+
+/**
+ * @description 发布远端覆盖升级前持久化的本机收尾状态。
+ */
+export interface RemoteRebuildPlan {
+  // 当前结构版本的覆盖升级标识。
+  upgradeId: string
+  // 计划发布的文库结构版本。
+  schemaVersion: number
+  // 与覆盖升级提交对应的本机快照。
+  baseline: SyncBaseline
 }
 
 /**

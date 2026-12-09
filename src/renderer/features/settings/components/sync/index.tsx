@@ -6,6 +6,7 @@ import { NumberInput } from '@renderer/components/ui/NumberInput'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import Select from '@renderer/components/ui/Select'
 import Switch from '@renderer/components/ui/Switch'
+import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
 import { listen } from '@renderer/lib/ipc'
@@ -94,6 +95,8 @@ export default function SyncSettings() {
   const [resolvingConflict, setResolvingConflict] = useState<string | null>(
     null,
   )
+  const [rebuilding, setRebuilding] = useState(false)
+  const [rebuildConfirmOpen, setRebuildConfirmOpen] = useState(false)
   const initializedTargetIdRef = useRef<string | null>(null)
   const target = configuration.data?.target
   const syncEnabled = configuration.data?.enabled === true
@@ -457,6 +460,35 @@ export default function SyncSettings() {
     }
     finally {
       setResolvingConflict(null)
+    }
+  }
+
+  const rebuildRemote = async () => {
+    if (rebuilding)
+      return
+    setRebuilding(true)
+    try {
+      const result = await window.api.syncRebuildRemote()
+      toast.success(
+        `远端已覆盖升级：记录上传 ${result.uploadedRecords} 条，文件上传 ${result.uploadedFiles} 个`,
+      )
+      setRebuildConfirmOpen(false)
+    }
+    catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : String(error)
+      logger().error(`[sync] 覆盖升级远端失败: ${message}`)
+      toast.error(message)
+    }
+    finally {
+      setRebuilding(false)
+      await queryClient.invalidateQueries({
+        queryKey: ['sync-configuration'],
+      })
+      await queryClient.invalidateQueries({
+        queryKey: ['sync-history'],
+      })
     }
   }
 
@@ -876,6 +908,36 @@ export default function SyncSettings() {
         />
       </SectionCard>
 
+      {configuration.data?.schemaGate
+        ? (
+            <>
+              <GroupCaption>远端版本升级</GroupCaption>
+              <SectionCard>
+                <div className="space-y-2 py-3 text-sm leading-[1.7]">
+                  <div className="text-md text-text">
+                    远端文库结构版本（v
+                    {configuration.data.schemaGate.remoteSchemaVersion}
+                    ）低于本机（v
+                    {configuration.data.schemaGate.localSchemaVersion}
+                    ），自动与手动同步已暂停。
+                  </div>
+                  <p className="text-muted">
+                    覆盖升级会以本机当前文库重建远端清单，替换远端旧版本记录并清空本机共同基准与待处理冲突；其他设备需升级到相同版本后才能继续同步。建议先在所有旧设备完成同步，再执行覆盖升级。
+                  </p>
+                  <Button
+                    type="button"
+                    onClick={() => setRebuildConfirmOpen(true)}
+                    disabled={rebuilding || Boolean(activeSync)}
+                  >
+                    <CloudUpload />
+                    {rebuilding ? '正在覆盖升级…' : '用本机数据覆盖升级远端'}
+                  </Button>
+                </div>
+              </SectionCard>
+            </>
+          )
+        : null}
+
       <GroupCaption
         action={(
           <Button
@@ -1176,6 +1238,27 @@ export default function SyncSettings() {
                 ))}
               </SectionCard>
             </>
+          )
+        : null}
+
+      {rebuildConfirmOpen && configuration.data?.schemaGate
+        ? (
+            <ConfirmDialog
+              title="用本机数据覆盖升级远端？"
+              confirmText="覆盖升级"
+              busy={rebuilding}
+              onConfirm={() => void rebuildRemote()}
+              onCancel={() => setRebuildConfirmOpen(false)}
+            >
+              <div className="mt-2 space-y-2 text-sm leading-[1.7] text-muted">
+                <p>
+                  将以本机当前文库全量重建远端清单（v
+                  {configuration.data.schemaGate.localSchemaVersion}
+                  ），替换远端旧版本记录，并清空本机共同基准与待处理冲突；其他设备升级到相同版本前将无法继续同步。
+                </p>
+                <p>建议先在所有旧设备完成同步后再执行；此操作不可撤销。</p>
+              </div>
+            </ConfirmDialog>
           )
         : null}
     </div>

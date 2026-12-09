@@ -731,6 +731,11 @@ const api = {
    */
   syncResolveConflicts: (resolutions: SyncConflictResolution[]) =>
     invoke('sync_resolve_conflicts', { resolutions }) as Promise<SyncRunResult>,
+  /**
+   * @description 以本机文库覆盖升级远端清单（远端结构版本过旧时的恢复动作）。
+   * @returns 覆盖升级的传输摘要。
+   */
+  syncRebuildRemote: () => invoke('sync_rebuild_remote') as Promise<SyncRunResult>,
 
   /* 存储位置 */
   storageGet: () => invoke('storage_get'),

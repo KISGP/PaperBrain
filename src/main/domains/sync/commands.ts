@@ -1,5 +1,5 @@
 import { type Cmd } from '@main/app/backend'
-import { configureR2, configureS3, configureWebDav, getConfiguration, getHistory, resolveConflicts, setSyncEnabled, setSyncInterval, setSyncMode, sync } from '@main/domains/sync/service'
+import { configureR2, configureS3, configureWebDav, getConfiguration, getHistory, rebuildRemote, resolveConflicts, setSyncEnabled, setSyncInterval, setSyncMode, sync } from '@main/domains/sync/service'
 import {
   type R2ConnectionInput,
   type S3ConnectionInput,
@@ -38,5 +38,9 @@ export const commands: Record<string, Cmd> = {
     if (r.downloadedRecords > 0 || r.downloadedFiles > 0)
       d.markLibraryDirty()
     return r
+  },
+  sync_rebuild_remote: (d) => {
+    // 覆盖升级远端只上传本机内容，无下载落库，不触发索引置脏
+    return rebuildRemote(d.core, d.emit)
   },
 }

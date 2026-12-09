@@ -5,6 +5,7 @@
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { type Backend, type Deps, initBackend } from '@main/app/backend'
+import { runIsolatedDatabaseSelfCheck } from '@main/app/dbCheck'
 import { broadcast, broadcastBackendEvent, installEventChannel } from '@main/app/events'
 import { invokeRoute } from '@main/app/ipc'
 import { installPbimgProtocol } from '@main/app/protocol'
@@ -36,7 +37,30 @@ import { app, BrowserWindow, crashReporter, dialog, ipcMain, nativeTheme, protoc
 import log from 'electron-log/main'
 
 app.setName('PaperBrain')
-crashReporter.start({ uploadToServer: false })
+const rootLog = log.scope('main')
+if (process.argv.includes('--db-check')) {
+  log.transports.file.level = false
+  try {
+    app.exit(runIsolatedDatabaseSelfCheck()
+      ? 0
+      : 1)
+  }
+  catch (error) {
+    rootLog.error('数据库自检无法完成', error)
+    app.exit(1)
+  }
+}
+else {
+  crashReporter.start({ uploadToServer: false })
+  log.initialize()
+  log.errorHandler.startCatching({ showDialog: false })
+  log.eventLogger.startLogging()
+  log.transports.file.resolvePathFn = () => join(app.getPath('userData'), 'logs', 'main.log')
+  log.transports.file.level = 'info'
+  log.transports.file.maxSize = 1024 * 1024
+  log.transports.console.level = app.isPackaged ? 'error' : 'info'
+  rootLog.info(`crash dump directory=${app.getPath('crashDumps')}`)
+}
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -49,16 +73,6 @@ protocol.registerSchemesAsPrivileged([
     },
   },
 ])
-
-const rootLog = log.scope('main')
-log.initialize()
-log.errorHandler.startCatching({ showDialog: false })
-log.eventLogger.startLogging()
-log.transports.file.resolvePathFn = () => join(app.getPath('userData'), 'logs', 'main.log')
-log.transports.file.level = 'info'
-log.transports.file.maxSize = 1024 * 1024
-log.transports.console.level = app.isPackaged ? 'error' : 'info'
-rootLog.info(`crash dump directory=${app.getPath('crashDumps')}`)
 
 let backend: Backend | null = null
 let attachmentWatcher: AttachmentWatcher | null = null

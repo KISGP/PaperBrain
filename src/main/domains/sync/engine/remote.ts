@@ -4,6 +4,7 @@ import { isRemoteFileReference } from '@main/domains/sync/engine/files'
 import { recordId, remoteRecordHash, validateRow } from '@main/domains/sync/engine/records'
 import { type RemoteFileRef, type RemoteManifest, type RemoteManifestPointer, type RemoteRecordRef, type SyncBaseline, type SyncProgressUpdate, type SyncRecord, type TableShape } from '@main/domains/sync/engine/types'
 import { type SyncFileBackend } from '@main/domains/sync/types'
+import { SERVER_SCHEMA_VERSION } from '@main/infra/db/migrations'
 import { isRecord } from '@main/infra/records'
 import { type SyncMode } from '@shared/sync'
 import log from 'electron-log/main'
@@ -301,13 +302,15 @@ function isRemoteManifestV1(value: unknown): value is RemoteManifestV1 {
 /**
  * @description 按稳定键复制清单，避免合并时修改解析所得对象。
  * @param manifest 源清单。
- * @returns 可修改的清单副本。
+ * @returns 保留版本与覆盖升级标识的可修改清单副本。
  */
 export function cloneManifest(manifest: RemoteManifest): RemoteManifest {
   return {
     format: MANIFEST_VERSION,
     generation: manifest.generation,
     commitId: manifest.commitId,
+    schemaVersion: manifest.schemaVersion,
+    schemaUpgradeId: manifest.schemaUpgradeId,
     records: Object.assign(Object.create(null), manifest.records) as Record<string, RemoteRecordRef>,
     files: Object.assign(Object.create(null), manifest.files) as Record<string, RemoteFileRef>,
   }
@@ -315,13 +318,14 @@ export function cloneManifest(manifest: RemoteManifest): RemoteManifest {
 
 /**
  * @description 创建没有任何已提交文库数据的清单。
- * @returns 空版本清单。
+ * @returns 空版本清单（文库结构版本为本机当前值，不视为过旧）。
  */
 function emptyManifest(): RemoteManifest {
   return {
     format: MANIFEST_VERSION,
     generation: 0,
     commitId: 'empty',
+    schemaVersion: SERVER_SCHEMA_VERSION,
     records: Object.create(null) as Record<string, RemoteRecordRef>,
     files: Object.create(null) as Record<string, RemoteFileRef>,
   }
@@ -334,7 +338,9 @@ function emptyManifest(): RemoteManifest {
  * @returns 可提交内容相同时为 true。
  */
 export function manifestsEqual(left: RemoteManifest, right: RemoteManifest): boolean {
-  return stableStringify({ records: left.records, files: left.files })
+  return left.schemaVersion === right.schemaVersion
+    && left.schemaUpgradeId === right.schemaUpgradeId
+    && stableStringify({ records: left.records, files: left.files })
     === stableStringify({ records: right.records, files: right.files })
 }
 
@@ -356,6 +362,8 @@ export async function encodePagedManifest(
     format: MANIFEST_VERSION,
     generation: manifest.generation,
     commitId: manifest.commitId,
+    schemaVersion: manifest.schemaVersion,
+    schemaUpgradeId: manifest.schemaUpgradeId,
     recordPages,
     filePages,
   }))
@@ -367,6 +375,7 @@ export async function encodePagedManifest(
  * @param value 未信任的远端 JSON。
  * @param report 分页清单读取进度回调。
  * @returns 校验并规范化的清单；格式不支持时返回 null。
+ * @remarks 平铺格式按文库结构版本 0 处理；分页格式必须声明结构版本。
  */
 async function loadManifest(
   backend: SyncFileBackend,
@@ -378,6 +387,7 @@ async function loadManifest(
       format: MANIFEST_VERSION,
       generation: value.generation,
       commitId: value.commitId,
+      schemaVersion: 0,
       records: value.records,
       files: value.files,
     }
@@ -386,6 +396,8 @@ async function loadManifest(
     !isRecord(value) || value.format !== MANIFEST_VERSION
     || typeof value.generation !== 'number' || !Number.isSafeInteger(value.generation) || value.generation < 0
     || typeof value.commitId !== 'string'
+    || typeof value.schemaVersion !== 'number' || !Number.isSafeInteger(value.schemaVersion) || value.schemaVersion < 1
+    || (value.schemaUpgradeId !== undefined && (typeof value.schemaUpgradeId !== 'string' || !/^[0-9a-f-]{36}$/u.test(value.schemaUpgradeId)))
     || !isPageKeyList(value.recordPages) || !isPageKeyList(value.filePages)
   ) {
     return null
@@ -437,6 +449,8 @@ async function loadManifest(
     format: MANIFEST_VERSION,
     generation: value.generation,
     commitId: value.commitId,
+    schemaVersion: value.schemaVersion,
+    schemaUpgradeId: value.schemaUpgradeId,
     records,
     files,
   }

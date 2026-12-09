@@ -22,7 +22,7 @@ import { initCache } from '@main/infra/cache'
 import { type Core, type Emitter } from '@main/infra/core'
 import { closeSqlite, type DbHandle, openLocalConn, openServerConn } from '@main/infra/db/client'
 import { extraSchemaSql, localTables, serverSchemaTables } from '@main/infra/db/drizzle'
-import { createSchema } from '@main/infra/db/schema'
+import { ensureSchema, LOCAL_SCHEMA_VERSION, localMigrations, SERVER_SCHEMA_VERSION, serverMigrations } from '@main/infra/db/migrations'
 import { type EditorTabs } from '@main/infra/editorTabs'
 import { resolveFolder } from '@main/infra/paths'
 import { setAppProxy } from '@main/infra/proxy'
@@ -197,10 +197,10 @@ function prepareBackend(
   const { handle, localHandle } = measureStartupPhase('sqliteSchema', () => {
     const server = openServerConn(dataDir)
     handles.push(server)
-    createSchema(server, serverSchemaTables, extraSchemaSql)
+    ensureSchema(server, serverSchemaTables, serverMigrations, SERVER_SCHEMA_VERSION, extraSchemaSql)
     const local = openLocalConn(dataDir)
     handles.push(local)
-    createSchema(local, localTables)
+    ensureSchema(local, localTables, localMigrations, LOCAL_SCHEMA_VERSION)
     recoverConflictResolutionOnStartup({ dataDir, handle: server, localHandle: local })
     return { handle: server, localHandle: local }
   })

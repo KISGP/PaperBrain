@@ -6,7 +6,7 @@
 
 搜索预览的 `open_preview` 等待 `WebContentsView` 完成网页导航后返回；导航失败以 invoke reject 传回渲染层，供预览面板显示错误并重试。
 
-同步进度事件：`sync-progress` 广播当前阶段、项目计数、项目名称和本轮收发字节；设置页通过 `syncGetConfiguration()` 读取当前快照，通过独立的 `syncGetHistory()` 查询本机最近 50 次同步记录，并可通过 `syncSetEnabled()` 开启或关闭本机同步、通过 `syncSetMode()` 保存本机同步方向。
+`sync-progress` 广播当前阶段、项目计数、项目名称和本轮收发字节。设置页通过 `syncGetConfiguration()` 读取当前快照，通过 `syncGetHistory()` 查询本机最近 50 次同步记录，并通过 `syncSetEnabled()` 和 `syncSetMode()` 管理同步开关与方向。`syncGetConfiguration()` 的 `schemaGate` 返回远端文库结构版本过旧的挂起状态（`remoteSchemaVersion` / `localSchemaVersion`）。此时自动与手动同步暂停，设置页可通过 `syncRebuildRemote()` 以本机文库覆盖远端、重置共同基准并清空冲突。同步进行中提交覆盖升级会返回忙碌错误。远端指针发布后若本机收尾中断，下一次同步会核实并补完。
 
 **新增/改名命令四处同步**：
 

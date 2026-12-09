@@ -4,11 +4,11 @@ import { normalizeStorageEndpoint, normalizeSyncPrefix } from '@main/domains/syn
 import { checkR2Connection, createR2Backend } from '@main/domains/sync/backends/r2'
 import { checkS3Connection, createS3Backend } from '@main/domains/sync/backends/s3'
 import { checkWebDavConnection, createWebDavBackend } from '@main/domains/sync/backends/webdav'
-import { runSync } from '@main/domains/sync/engine'
+import { rebuildRemoteLibrary, RemoteSchemaOutdatedError, runSync } from '@main/domains/sync/engine'
 import { errorMessage } from '@main/domains/sync/engine/codec'
 import { isConflictResolutionBlocked, recoverConflictResolution } from '@main/domains/sync/engine/conflictCommit'
 import { resolveSyncConflicts } from '@main/domains/sync/engine/conflicts'
-import { appendSyncHistory, clearSyncJournal, getPendingConflicts, hasConflictResolutionPlan, readSyncHistory, readSyncJournal, writeSyncJournal } from '@main/domains/sync/engine/state'
+import { appendSyncHistory, clearSyncJournal, getPendingConflicts, hasConflictResolutionPlan, hasRemoteRebuildPlan, readSyncHistory, readSyncJournal, writeSyncJournal } from '@main/domains/sync/engine/state'
 import { type SyncProgressUpdate } from '@main/domains/sync/engine/types'
 import { type WebDavConnection } from '@main/domains/sync/types'
 import { type Core, type Emitter } from '@main/infra/core'
@@ -30,6 +30,7 @@ import {
   type SyncMode,
   type SyncProgress,
   type SyncRunResult,
+  type SyncSchemaGate,
   type SyncTargetSummary,
   WEBDAV_AUTH_OPTIONS,
   type WebDavAuthType,
@@ -156,6 +157,7 @@ export async function getConfiguration(core: Core): Promise<SyncConfiguration> {
     conflicts: target
       ? getPendingConflicts(core, target.targetId)
       : [],
+    schemaGate: journal?.schemaGate ?? null,
   }
 }
 
@@ -537,6 +539,115 @@ export function resolveConflicts(
 }
 
 /**
+ * @description 以本机文库覆盖升级远端：远端清单结构版本过旧时的唯一放行动作。
+ * @param core 本机数据库上下文。
+ * @param emit 主进程事件发射器。
+ * @returns 覆盖升级的传输摘要。
+ * @remarks 与定时/手动同步共用串行队列与跨进程独占锁；远端独有内容被本机状态替换，
+ *          共同基线重置为本机全量、待处理冲突清空。指针发布后的本机收尾可在下一次同步恢复。
+ */
+export async function rebuildRemote(core: Core, emit?: Emitter): Promise<SyncRunResult> {
+  if (activeSync)
+    throw new Error('同步进行中，请等待同步结束后再覆盖升级远端')
+  return runExclusive(() => withSyncLock(core, async () => {
+    const target = readTarget(core)
+    if (!target)
+      throw new Error('请先配置自备存储同步目标')
+    await reencryptStoredTargetCredentials(core, target)
+    const startedAt = Date.now()
+    const runId = randomUUID()
+    const mode = readSyncMode(core)
+    const historyItems: SyncHistoryItem[] = []
+    let progress: SyncProgress = {
+      runId,
+      phase: 'reading',
+      currentItem: null,
+      completed: 0,
+      total: 1,
+      bytesUp: 0,
+      bytesDown: 0,
+      updatedAt: Date.now(),
+    }
+    const previousGate = readSyncJournal(core, target.targetId)?.schemaGate ?? null
+    try {
+      currentSyncProgress = progress
+      emit?.('sync-progress', progress)
+      const backend = await createBackend(target)
+      const output = await rebuildRemoteLibrary(
+        core,
+        target.targetId,
+        backend,
+        (update) => {
+          progress = {
+            ...update,
+            runId,
+            updatedAt: Date.now(),
+          }
+          currentSyncProgress = progress
+          emit?.('sync-progress', progress)
+        },
+        item => historyItems.push(item),
+      )
+      const result: SyncRunResult = {
+        status: 'completed',
+        uploadedRecords: output.uploadedRecords,
+        downloadedRecords: 0,
+        uploadedFiles: output.uploadedFiles,
+        downloadedFiles: 0,
+        conflicts: 0,
+        bytesUp: output.bytesUp,
+        bytesDown: output.bytesDown,
+      }
+      saveSyncHistory(core, createSyncHistoryEntry(
+        target,
+        mode,
+        runId,
+        startedAt,
+        Date.now(),
+        result,
+        historyItems,
+        output.bytesUp,
+        output.bytesDown,
+        null,
+      ))
+      clearSyncJournal(core, target.targetId)
+      syncLog.info(`覆盖升级远端完成: recordsUp=${output.uploadedRecords} filesUp=${output.uploadedFiles} bytesUp=${output.bytesUp}`)
+      return result
+    }
+    catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : String(error)
+      const safeMessage = await sanitizeHistoryError(message, target)
+      saveSyncHistory(core, createSyncHistoryEntry(
+        target,
+        mode,
+        runId,
+        startedAt,
+        Date.now(),
+        null,
+        historyItems,
+        progress.bytesUp,
+        progress.bytesDown,
+        safeMessage,
+      ))
+      writeSyncJournal(core, target.targetId, {
+        status: 'failed',
+        progress,
+        error: safeMessage,
+        schemaGate: previousGate,
+      })
+      syncLog.error(`覆盖升级远端失败: ${safeMessage}`)
+      throw new Error(safeMessage)
+    }
+    finally {
+      currentSyncProgress = null
+      emit?.('sync-progress', null)
+    }
+  }))
+}
+
+/**
  * @description 在附件扫描和业务服务启动前补完本机裁决。
  */
 export function recoverConflictResolutionOnStartup(core: Core): void {
@@ -680,6 +791,13 @@ async function performSync(core: Core, emit?: Emitter): Promise<SyncRunResult> {
       : String(error)
     // 错误原文可能带地址/凭据：历史、journal、计划与日志统一使用脱敏文本
     const safeMessage = await sanitizeHistoryError(message, target)
+    // 远端结构版本过旧的失败轮携带门禁状态，供设置页展示覆盖升级入口；其余失败清除旧门禁
+    const schemaGate: SyncSchemaGate | null = error instanceof RemoteSchemaOutdatedError
+      ? {
+          remoteSchemaVersion: error.remoteSchemaVersion,
+          localSchemaVersion: error.localSchemaVersion,
+        }
+      : null
     saveSyncHistory(core, createSyncHistoryEntry(
       target,
       mode,
@@ -692,7 +810,12 @@ async function performSync(core: Core, emit?: Emitter): Promise<SyncRunResult> {
       progress.bytesDown,
       safeMessage,
     ))
-    writeSyncJournal(core, target.targetId, { status: 'failed', progress, error: safeMessage })
+    writeSyncJournal(core, target.targetId, {
+      status: 'failed',
+      progress,
+      error: safeMessage,
+      schemaGate,
+    })
     currentSyncProgress = null
     emit?.('sync-progress', null)
     finishSchedule(core, target.targetId, safeMessage)
@@ -919,7 +1042,7 @@ async function recoverOrCheckScheduledSync(core: Core, emit?: Emitter): Promise<
   if (
     target
     && readSyncEnabled(core, target)
-    && readSyncJournal(core, target.targetId)?.status === 'running'
+    && (hasRemoteRebuildPlan(core, target.targetId) || readSyncJournal(core, target.targetId)?.status === 'running')
   ) {
     await sync(core, emit)
     return

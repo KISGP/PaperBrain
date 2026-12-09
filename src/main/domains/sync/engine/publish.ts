@@ -359,6 +359,7 @@ export async function transferFileChanges(
  * @param currentHash 上次清单的内容摘要。
  * @param nextManifest 合并后的远端清单。
  * @param report 分页清单上传进度回调。
+ * @param beforeCommit 写指针前保存后续需要恢复的状态，回调失败时保留当前指针。
  * @returns 已提交清单的内容摘要。
  */
 export async function publishRemoteManifest(
@@ -367,6 +368,7 @@ export async function publishRemoteManifest(
   currentHash: string,
   nextManifest: RemoteManifest,
   report?: (progress: SyncProgressUpdate) => void,
+  beforeCommit?: (manifestHash: string) => void,
 ): Promise<string> {
   if (manifestsEqual(currentManifest, nextManifest))
     return currentHash
@@ -376,6 +378,7 @@ export async function publishRemoteManifest(
   nextManifest.generation = currentManifest.generation + 1
   nextManifest.commitId = randomUUID()
   const manifestBytes = await encodePagedManifest(backend, nextManifest, report)
+  const manifestHash = hashBytes(manifestBytes)
   const manifestKey = `${MANIFEST_PREFIX}${String(nextManifest.generation).padStart(12, '0')}-${Date.now()}-${nextManifest.commitId}.json`
   await backend.upload(manifestKey, manifestBytes, 'application/json')
   await assertHeadUnchanged(backend, currentManifest)
@@ -385,8 +388,9 @@ export async function publishRemoteManifest(
     commitId: nextManifest.commitId,
     manifestKey,
   }
+  beforeCommit?.(manifestHash)
   await backend.upload(MANIFEST_HEAD_KEY, new TextEncoder().encode(JSON.stringify(pointer)), 'application/json')
-  return hashBytes(manifestBytes)
+  return manifestHash
 }
 
 /**
@@ -399,7 +403,7 @@ export async function publishRemoteManifest(
  * @param onBytes 成功传输内容后的回调。
  * @returns 可写入远端清单的附件引用。
  */
-async function uploadFile(
+export async function uploadFile(
   backend: SyncFileBackend,
   path: string,
   expected: { hash: string, size: number },

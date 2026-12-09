@@ -1,16 +1,17 @@
 import { errorMessage, stableStringify } from '@main/domains/sync/engine/codec'
 import { isSqliteValue, recordId } from '@main/domains/sync/engine/records'
-import { type ConflictFileChange, type ConflictResolutionPlan, type FileCheckpoint, type SyncBaseline, type SyncRecord, type TableShape } from '@main/domains/sync/engine/types'
+import { type ConflictFileChange, type ConflictResolutionPlan, type FileCheckpoint, type RemoteRebuildPlan, type SyncBaseline, type SyncRecord, type TableShape } from '@main/domains/sync/engine/types'
 import { type Core } from '@main/infra/core'
 import { type DbHandle } from '@main/infra/db/client'
 import { isRecord } from '@main/infra/records'
-import { SYNC_MODE_OPTIONS, SYNC_TARGET_OPTIONS, type SyncConflict, type SyncConflictValue, type SyncHistoryEntry, type SyncHistoryItem, type SyncProgress } from '@shared/sync'
+import { SYNC_MODE_OPTIONS, SYNC_TARGET_OPTIONS, type SyncConflict, type SyncConflictValue, type SyncHistoryEntry, type SyncHistoryItem, type SyncProgress, type SyncSchemaGate } from '@shared/sync'
 import log from 'electron-log/main'
 
 const syncLog = log.scope('sync')
 const SYNC_HISTORY_KEY = 'sync-history'
 const SYNC_HISTORY_LIMIT = 50
 const CONFLICT_RESOLUTION_KEY = 'sync-conflict-resolution'
+const REBUILD_PLAN_PREFIX = 'sync-remote-rebuild:'
 const MISSING_ATTACHMENTS_KEY = 'sync-intentionally-missing-attachments'
 
 /**
@@ -23,6 +24,8 @@ export interface SyncJournal {
   progress: SyncProgress
   // 最近一次捕获错误。
   error: string | null
+  // 远端文库结构版本过旧的待覆盖升级状态；失败轮携带，其余轮次清除。
+  schemaGate?: SyncSchemaGate | null
 }
 
 /**
@@ -60,6 +63,7 @@ export function readSyncJournal(core: Core, targetId: string): SyncJournal | nul
       || typeof progress.bytesDown !== 'number' || !Number.isFinite(progress.bytesDown) || progress.bytesDown < 0
       || typeof progress.updatedAt !== 'number' || !Number.isFinite(progress.updatedAt)
       || !(parsed.error === null || typeof parsed.error === 'string')
+      || !isValidSchemaGate(parsed.schemaGate)
     ) {
       throw new Error('同步恢复记录字段无效')
     }
@@ -69,6 +73,23 @@ export function readSyncJournal(core: Core, targetId: string): SyncJournal | nul
     syncLog.error(`本机同步恢复记录损坏: ${errorMessage(error)}`)
     return null
   }
+}
+
+/**
+ * @description 校验恢复记录中的远端结构版本门禁状态。
+ * @param value 未信任的 schemaGate 字段值。
+ * @returns 缺失、null 或字段完整的门禁状态时为 true。
+ */
+function isValidSchemaGate(value: unknown): boolean {
+  if (value === undefined || value === null)
+    return true
+  return isRecord(value)
+    && typeof value.remoteSchemaVersion === 'number'
+    && Number.isSafeInteger(value.remoteSchemaVersion)
+    && value.remoteSchemaVersion >= 0
+    && typeof value.localSchemaVersion === 'number'
+    && Number.isSafeInteger(value.localSchemaVersion)
+    && value.localSchemaVersion >= 0
 }
 
 /**
@@ -172,6 +193,60 @@ function parseBaseline(parsed: unknown, shapes: TableShape[]): SyncBaseline {
     forceLocalFields: parsed.forceLocalFields ?? [],
     forceLocalFiles: parsed.forceLocalFiles ?? [],
   }
+}
+
+/**
+ * @description 判断指定目标是否有待核实的远端覆盖升级提交。
+ */
+export function hasRemoteRebuildPlan(core: Core, targetId: string): boolean {
+  return !!core.localHandle.raw.prepare('SELECT 1 FROM settings WHERE key = ?').get(`${REBUILD_PLAN_PREFIX}${targetId}`)
+}
+
+/**
+ * @description 读取与已确认发布匹配的覆盖升级基准；只用发布版本的表结构解析匹配的计划。
+ */
+export function readRemoteRebuildBaseline(
+  core: Core,
+  targetId: string,
+  published: { schemaUpgradeId?: string, schemaVersion: number },
+  shapes: TableShape[],
+): SyncBaseline | null {
+  const value = readSetting(core, `${REBUILD_PLAN_PREFIX}${targetId}`)
+  if (value === null)
+    return null
+  const parsed: unknown = JSON.parse(value)
+  if (!isRecord(parsed) || typeof parsed.upgradeId !== 'string' || !/^[0-9a-f-]{36}$/u.test(parsed.upgradeId)
+    || typeof parsed.schemaVersion !== 'number' || !Number.isSafeInteger(parsed.schemaVersion) || parsed.schemaVersion < 1) {
+    throw new Error('本机覆盖升级恢复计划无效')
+  }
+  if (parsed.schemaVersion !== published.schemaVersion || parsed.upgradeId !== published.schemaUpgradeId)
+    return null
+  return parseBaseline(parsed.baseline, shapes)
+}
+
+/**
+ * @description 在更新远端指针前持久化本机收尾所需的快照。
+ */
+export function writeRemoteRebuildPlan(core: Core, targetId: string, plan: RemoteRebuildPlan): void {
+  writeDurableConflictState(core.localHandle, () => writeSetting(core, `${REBUILD_PLAN_PREFIX}${targetId}`, JSON.stringify(plan)))
+}
+
+/**
+ * @description 清除已完成或已确认未发布的覆盖升级恢复计划。
+ */
+export function clearRemoteRebuildPlan(core: Core, targetId: string): void {
+  core.localHandle.raw.prepare('DELETE FROM settings WHERE key = ?').run(`${REBUILD_PLAN_PREFIX}${targetId}`)
+}
+
+/**
+ * @description 在同一设备库事务内提交覆盖升级基准、清空冲突并移除恢复计划。
+ */
+export function completeRemoteRebuild(core: Core, targetId: string, baseline: SyncBaseline): void {
+  writeDurableConflictState(core.localHandle, () => core.localHandle.raw.transaction(() => {
+    writeBaseline(core, targetId, baseline)
+    writeConflicts(core, targetId, [])
+    clearRemoteRebuildPlan(core, targetId)
+  })())
 }
 
 /**
