@@ -1,7 +1,7 @@
 {
   "name": "paperbrain",
   "productName": "PaperBrain",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "论文即节点的个人科研知识网络（桌面应用 · Electron · 纯 Node 后端）",
   "private": true,
   "type": "commonjs",
