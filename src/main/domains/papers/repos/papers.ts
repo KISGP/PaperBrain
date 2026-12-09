@@ -27,7 +27,7 @@ import { normalizeDoi } from '@shared/arxiv/domain'
 import { type VenueTagChange } from '@shared/easyScholar'
 import { isHexColor } from '@shared/lib/tagColor'
 import { type PaperPatch } from '@shared/types'
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import log from 'electron-log/main'
 
 // 标签子树计数向上展开的层数上限。
@@ -274,7 +274,7 @@ export function attachTagToItems(handle: DbHandle, tagId: string, itemIds: strin
 }
 
 /**
- * @description 全库论文 id（条目创建时间升序）；text 非空时只返回题名或作者原文命中该子串的行。
+ * @description 全库论文 id（条目创建时间降序）；text 非空时只返回题名或作者原文命中该子串的行。
  * @param handle 数据库句柄。
  * @param text 子串（大小写不敏感，% 与 _ 按字面匹配）。
  * @returns 论文 id 数组。
@@ -287,7 +287,7 @@ export function paperIds(handle: DbHandle, text?: string | null): string[] {
       .from(papers)
       .innerJoin(items, eq(papers.id, items.id))
       .where(eq(items.type, 'paper'))
-      .orderBy(items.createdAt)
+      .orderBy(desc(items.createdAt))
       .all()
       .map(r => r.id)
   }
@@ -299,7 +299,7 @@ export function paperIds(handle: DbHandle, text?: string | null): string[] {
       WHERE i.type = 'paper'
         AND (instr(lower(coalesce(p.title, '')), ${needle}) > 0
           OR instr(lower(coalesce(p.authors, '')), ${needle}) > 0)
-      ORDER BY i.created_at
+      ORDER BY i.created_at DESC
     `)
     .map(r => r.id)
 }
