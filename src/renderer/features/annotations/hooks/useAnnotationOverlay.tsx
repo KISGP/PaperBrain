@@ -54,6 +54,8 @@ export default function useAnnotationOverlay(opts: {
   showAnns: boolean
   gutterWidth: number
   annMode: AnnotationKind | 'none'
+  // 新建高亮或下划线时是否自动打开批注卡。
+  createAnnotationCardByDefault: boolean
   // 会话内记忆色（高亮/下划线共用一份）：激活态直建取色与浮条选中环共用
   lastColor: string
   barKind: AnnotationKind
@@ -78,6 +80,7 @@ export default function useAnnotationOverlay(opts: {
     showAnns,
     gutterWidth,
     annMode,
+    createAnnotationCardByDefault,
     lastColor,
     barKind,
     onBarKindChange,
@@ -90,6 +93,7 @@ export default function useAnnotationOverlay(opts: {
   const cardElementsRef = useRef(new Map<string, HTMLDivElement>())
 
   const [selBar, setSelBar] = useState<SelBar | null>(null)
+  const [commentComposerId, setCommentComposerId] = useState<string | null>(null)
   /** 点击高亮后的钉住态：把手常驻显示，不随卡片悬停消失；点空白处取消 */
   const [pinnedId, setPinnedId] = useState<string | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -163,8 +167,12 @@ export default function useAnnotationOverlay(opts: {
 
   // 批注卡只服务文本批注：画笔笔迹纯页面涂鸦，不出卡（右键改色/删除管理）
   const cardAnns = useMemo(
-    () => pageAnns.filter(a => a.kind !== 'ink' && firstPageOf(a) === pageNumber),
-    [pageAnns, pageNumber],
+    () => pageAnns.filter(a =>
+      a.kind !== 'ink'
+      && firstPageOf(a) === pageNumber
+      && (!!a.comment?.trim() || a.id === commentComposerId),
+    ),
+    [pageAnns, pageNumber, commentComposerId],
   )
   const cardLayout = useMemo(
     () => layoutAnnotationCards(cardAnns, pageNumber, H, heights, cardOrder, spillIn ?? undefined),
@@ -219,7 +227,7 @@ export default function useAnnotationOverlay(opts: {
     return null
   }
 
-  /** 从选区 quads 创建批注：记忆色同步 + 落库 + 清选区/浮条 + 选中新批注（卡内聚焦由 focusAnnId 驱动） */
+  /** 从选区 quads 创建标记：记忆色同步 + 落库 + 清选区/浮条 + 选中新标记。 */
   const createAt = async (quads: Rect[], text: string, color: string, kind: AnnotationKind) => {
     onPickColor(color)
     const a = await onCreate({ page: pageNumber, quads, text }, color, kind)
@@ -232,6 +240,8 @@ export default function useAnnotationOverlay(opts: {
     }
     if (a) {
       setActiveId(a.id)
+      if (createAnnotationCardByDefault)
+        setCommentComposerId(a.id)
     }
   }
 
@@ -305,8 +315,21 @@ export default function useAnnotationOverlay(opts: {
 
   const saveComment = (id: string, value: string) => {
     const a = annotations.find(x => x.id === id)
-    if (a && (a.comment || '') !== value)
-      onUpdate(id, { comment: value })
+    const comment = value.trim()
+      ? value
+      : ''
+    setCommentComposerId((current) => {
+      if (current === id)
+        return null
+      return current
+    })
+    if (a && (a.comment || '') !== comment)
+      onUpdate(id, { comment })
+  }
+
+  const addComment = (id: string) => {
+    setCommentComposerId(id)
+    setPageMenu(null)
   }
 
   const gw = gutterWidth
@@ -384,9 +407,12 @@ export default function useAnnotationOverlay(opts: {
     cardsReady: !showGutters || cardAnns.every(annotation => heights.has(annotation.id)),
     cardW,
     annotations,
+    pageNumber,
     selBar,
     pageMenu,
     setPageMenu,
+    addComment,
+    commentComposerId,
     pinnedId,
     activeId: visibleActiveId,
     setActiveId,

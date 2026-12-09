@@ -51,12 +51,12 @@ function PageView({
   onAnnotationCardDragChange,
   onSaveAnnotationCardOrder,
   annMode,
+  createAnnotationCardByDefault,
   lastColor,
   barKind,
   onBarKindChange,
   onPickColor,
   userColors,
-  focusAnnId,
   flashId,
   flashKey,
   onCreate,
@@ -106,14 +106,14 @@ function PageView({
   onSaveAnnotationCardOrder: (page: number, expected: AnnotationCardOrder | null, order: AnnotationCardOrder | null) => void
   /** 连续标注激活态：none=未激活（拖选弹浮条）；highlight/underline=激活中（拖选直接以该类型+当前色创建） */
   annMode: AnnotationKind | 'none'
+  // 新建高亮或下划线时是否自动打开批注卡。
+  createAnnotationCardByDefault: boolean
   /** 会话内记忆色（高亮/下划线共用一份；工具栏激活钮着色与浮条选中环共用，重启回默认） */
   lastColor: string
   /** 浮条创建类型（会话内记忆，与激活态独立）：浮条弹出即沿用上次所用类型 */
   barKind: AnnotationKind
   /** 浮条上切类型 → 回写会话记忆 */
   onBarKindChange: (kind: AnnotationKind) => void
-  /** 手动创建聚焦提示的批注 id（新建批注卡自动聚焦笔记输入；agent 批注不传不聚焦） */
-  focusAnnId?: string
   /** 创建取色 → 更新会话内记忆色 */
   onPickColor: (color: string) => void
   /** 标注色板（settings.annotationColors 读侧校验后；条目 desc 供色块悬停提示） */
@@ -422,6 +422,7 @@ function PageView({
     showAnns: annotationsVisible,
     gutterWidth,
     annMode,
+    createAnnotationCardByDefault,
     lastColor,
     barKind,
     onBarKindChange,
@@ -602,7 +603,7 @@ function PageView({
             ov={ov}
             width={gutterWidth}
             pageHeight={size.h || 800}
-            focusAnnId={focusAnnId}
+            focusAnnId={ov.commentComposerId ?? undefined}
             manual={annotationCardOrder}
             enabled={annotationCardDragEnabled}
             onDragChange={onCardDragChange}

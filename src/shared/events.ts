@@ -31,6 +31,7 @@ export interface BackendEventPayload {
   'ui-font-size-changed': { value: number | null }
   'pdf-theme-changed': { value: string }
   'ann-colors-changed': { colors: AnnColor[] }
+  'annotation-card-default-changed': { enabled: boolean }
   'latex-overleaf-autosync-changed': { enabled: boolean, minutes: number }
 
   // ---- 存储迁移 ----

@@ -77,6 +77,7 @@ export function getSettings(core: Core): Json {
     onlineFonts: [],
     uiMotion: 'system',
     annotationColors: [],
+    createAnnotationCardByDefault: true,
     mdShortcuts: {},
     // 提取池：区域渲染/业务提取并行工作进程数（1–4）
     extractConcurrency: EXTRACT_CONCURRENCY.def,

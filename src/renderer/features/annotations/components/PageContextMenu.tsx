@@ -1,19 +1,27 @@
 /**
- * @description 页内高亮右键菜单：色板 + 类型切换 + 删除；portal 到 body（wrap 的 contain-layout 会把
+ * @description 页内高亮右键菜单：色板 + 类型切换 + 批注入口 + 删除；portal 到 body（wrap 的 contain-layout 会把
  * fixed 收进页内被裁剪）；底色 chipbg 与 PDF 深色页拉开一档保证边界可辨。
  */
 
 import { Button } from '@renderer/components/ui/Button'
 import { type PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
+import { firstPageOf } from '@renderer/features/annotations/lib/annotationLayout'
 import { cn } from '@renderer/lib/cn'
 import { MENU_SEPARATOR_CLS } from '@renderer/styles/menu'
-import { Check, Highlighter, Trash2, Underline } from 'lucide-react'
+import { Check, Highlighter, MessageSquare, Trash2, Underline } from 'lucide-react'
 import { createPortal } from 'react-dom'
 
 export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
-  const { pageMenu, setPageMenu, palette: PALETTE, onUpdate, onDelete } = ov
+  const { pageMenu, setPageMenu, addComment, palette: PALETTE, onUpdate, onDelete } = ov
   if (!pageMenu)
     return null
+  const canAddComment
+    = pageMenu.a.kind !== 'ink'
+      && firstPageOf(pageMenu.a) === ov.pageNumber
+      && !pageMenu.a.comment?.trim()
+  const menuHeight = canAddComment
+    ? 190
+    : 158
   return createPortal(
     <div
       className="fixed inset-0 z-80"
@@ -27,7 +35,7 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
         className="absolute w-40 rounded-md border border-panel-border bg-chipbg p-1 text-sm shadow-pb-float"
         style={{
           left: Math.max(8, Math.min(pageMenu.cx, window.innerWidth - 176)),
-          top: Math.max(8, Math.min(pageMenu.cy, window.innerHeight - 158)),
+          top: Math.max(8, Math.min(pageMenu.cy, window.innerHeight - menuHeight)),
         }}
         onMouseDown={e => e.stopPropagation()}
       >
@@ -91,6 +99,17 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
               </Button>
             )
           })}
+        {canAddComment && (
+          <Button
+            variant="ghost"
+            type="button"
+            className="h-pane-label w-full justify-baseline gap-2 px-2.5 text-left"
+            onClick={() => addComment(pageMenu.a.id)}
+          >
+            <MessageSquare className="flex-none" />
+            添加批注
+          </Button>
+        )}
         <div className={MENU_SEPARATOR_CLS} />
         <Button
           variant="ghost"

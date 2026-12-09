@@ -143,6 +143,8 @@ export default function ReaderPdf() {
   const [lastColor, setLastColor] = useState<string>(DEFAULT_ANN_COLOR)
   // 标注色板的用户色（settings.annotationColors）：启动拉取 + 主窗改色广播同步
   const [userColors, setUserColors] = useState<AnnColor[]>([])
+  // 新建高亮或下划线时是否自动打开批注卡。
+  const [createAnnotationCardByDefault, setCreateAnnotationCardByDefault] = useState(true)
   // 统一侧边栏（缩略图｜标注，栏内 tab 切换）：按钮开关，默认收起；tab 会话内记忆
   const [sidebarPhase, setSidebarPhase] = useState<'closed' | 'open' | 'closing'>('closed')
   const sidebarOpen = sidebarPhase === 'open'
@@ -184,10 +186,6 @@ export default function ReaderPdf() {
   const sidebarResizingRef = useRef(false)
   // 从标注列表跳转定位时的高亮闪烁提示（key 变化可对同一 id 重触发）
   const [flash, setFlash] = useState<{ id: string, key: number } | null>(null)
-  // 手动创建批注后的笔记聚焦提示（新建卡自动聚焦；1.2s 失效，避免卡重新挂载时重复聚焦）
-  const [focusAnn, setFocusAnn] = useState<{ id: string, key: number } | null>(
-    null,
-  )
   /** PDF 内嵌大纲缓存：key = paperId::fileName，null = 已解析且无书签 */
   const [outlines, setOutlines] = useState<
     Record<string, OutlineNode[] | null>
@@ -200,15 +198,22 @@ export default function ReaderPdf() {
   const [outlineError, setOutlineError] = useState<string | null>(null)
   // 色板用户色：启动拉取一次 + 监听主窗广播（色板）
   useEffect(() => {
+    let cardDefaultChanged = false
     window.api
       .getConfig()
       .then((s) => {
         setUserColors(annColorsOf(s))
+        if (!cardDefaultChanged) {
+          setCreateAnnotationCardByDefault(typeof s.createAnnotationCardByDefault === 'boolean'
+            ? s.createAnnotationCardByDefault
+            : true)
+        }
       })
       .catch(() => {
         /* ignore */
       })
     let un: (() => void) | undefined
+    let unCardDefault: (() => void) | undefined
     void (() => {
       try {
         un = listen(
@@ -219,6 +224,14 @@ export default function ReaderPdf() {
             )
           },
         )
+        unCardDefault = listen('annotation-card-default-changed', ({ payload }) => {
+          if (typeof payload?.enabled !== 'boolean') {
+            logger().error('[annotation-card-default-changed] 无效载荷')
+            return
+          }
+          cardDefaultChanged = true
+          setCreateAnnotationCardByDefault(payload.enabled)
+        })
       }
       catch {
         /* ignore */
@@ -228,6 +241,8 @@ export default function ReaderPdf() {
       try {
         if (un)
           un()
+        if (unCardDefault)
+          unCardDefault()
       }
       catch {
         /* ignore */
@@ -687,14 +702,6 @@ export default function ReaderPdf() {
     return () => window.clearTimeout(t)
   }, [flash])
 
-  // 笔记聚焦提示 1.2s 后自动清除
-  useEffect(() => {
-    if (!focusAnn)
-      return
-    const t = window.setTimeout(setFocusAnn, 1200, null)
-    return () => window.clearTimeout(t)
-  }, [focusAnn])
-
   // 侧边栏实际可见性：开关打开且当前文档可渲染（无文档时保持收起）
   const sidebarShown
     = sidebarOpen && !!active?.paperId && pageCount > 0 && pageSizes.length > 0
@@ -939,15 +946,7 @@ export default function ReaderPdf() {
     async (seg: AnnotationSegment, color: string, kind: AnnotationKind) => {
       if (!pid || !fname)
         return null
-      const a = await addAnnotation(pid, fname, seg, color, kind)
-      // 仅手动创建设置聚焦提示：agent 链路直接调 addAnnotation 不经此处，批量落卡不抢焦点
-      if (a) {
-        setFocusAnn({
-          id: a.id,
-          key: Date.now(),
-        })
-      }
-      return a
+      return addAnnotation(pid, fname, seg, color, kind)
     },
     [pid, fname, addAnnotation],
   )
@@ -1455,12 +1454,12 @@ export default function ReaderPdf() {
         onAnnotationCardDragChange={onAnnotationCardDragChange}
         onSaveAnnotationCardOrder={(...args) => void cardLayouts.save(...args)}
         annMode={annMode}
+        createAnnotationCardByDefault={createAnnotationCardByDefault}
         lastColor={lastColor}
         barKind={barKind}
         onBarKindChange={setBarKind}
         onPickColor={onPickColorCb}
         userColors={userColors}
-        focusAnnId={focusAnn?.id}
         flashId={flash?.id}
         flashKey={flash?.key}
         onCreate={onCreateCb}
