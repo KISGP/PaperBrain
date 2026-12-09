@@ -471,9 +471,12 @@ export interface PenStrokeOptions {
  */
 export interface AnnotationSegment {
   page: number
-  /** 文本批注几何：行矩形（归一化页坐标；ink 段无此字段） */
+  /** 文本几何：选区行矩形或文字框矩形（归一化页坐标）。 */
   quads?: Array<{ x: number, y: number, w: number, h: number }>
+  /** 锚定原文；kind=text 时为框内文字。 */
   text?: string
+  /** 文字标注字号（PDF pt；仅 kind=text 有意义）。 */
+  fontSize?: number
   /** ink 段几何：笔画列表，每笔为归一化 [x, y] 或笔尖压力模式下的 [x, y, pressure] 点列（仅 kind=ink） */
   points?: number[][][]
   /** ink 笔宽（页宽归一化，渲染时 ×当前页宽；仅 kind=ink） */
@@ -483,9 +486,9 @@ export interface AnnotationSegment {
 }
 
 /**
- * @description 标注类型：荧光高亮 / 下划线 / 画笔（自由手绘）。
+ * @description 标注类型：荧光高亮 / 下划线 / 画笔（自由手绘）/ 文字框。
  */
-export type AnnotationKind = 'highlight' | 'underline' | 'ink'
+export type AnnotationKind = 'highlight' | 'underline' | 'ink' | 'text'
 
 /**
  * @description 单页批注卡片的手动分栏顺序。

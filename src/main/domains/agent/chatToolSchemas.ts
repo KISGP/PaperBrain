@@ -59,7 +59,7 @@ export const CHAT_TOOLS = [
   {
     name: 'list_paper_annotations',
     description:
-      '列出某篇论文的批注清单。每条含 id、类型（highlight/underline）、页码、笔记 comment、摘录文本 segments[].text。onlyEmpty=true 只返回未写笔记的批注。',
+      '列出某篇论文的批注清单。每条含 id、类型（highlight/underline/ink/text）、页码、笔记 comment、摘录文本 segments[].text。onlyEmpty=true 只返回未写笔记的批注。',
     inputSchema: {
       type: 'object',
       properties: {

@@ -163,6 +163,10 @@ export default function useAnnotations(active: { key: string, paperId: string, f
       const list = (anns[key] || []).filter(a => ids.includes(a.id))
       if (list.length < 2)
         return
+      if (list.some(a => a.kind === 'text')) {
+        toast.error('文字标注不能合并')
+        return
+      }
       const parts = list.flatMap(a =>
         (a.segments ?? []).map(segment => ({ segment, comment: a.comment || '' })),
       )

@@ -33,6 +33,7 @@ import {
   PanelRight,
   Pen,
   Plus,
+  Type,
   Underline,
 } from 'lucide-react'
 import {
@@ -105,11 +106,12 @@ const TOOL_HIDE_AT = {
   imagePreview: 4,
   laser: 5,
   pen: 6,
-  underline: 7,
-  highlight: 8,
-  annotations: 9,
-  horizontal: 10,
-  dual: 11,
+  text: 7,
+  underline: 8,
+  highlight: 9,
+  annotations: 10,
+  horizontal: 11,
+  dual: 12,
 } as const
 
 /** 分组界工具：其收起/恢复同时增减一条分隔线的宽度（测量逻辑按此计价，替代魔法序数）。 */
@@ -228,6 +230,7 @@ export default function ReaderToolbar({
   const hideImagePreview = hide('imagePreview')
   const hideLaser = hide('laser')
   const hidePen = hide('pen')
+  const hideText = hide('text')
   const hideUnderline = hide('underline')
   const hideHighlight = hide('highlight')
   const hideAnnotations = hide('annotations')
@@ -235,12 +238,13 @@ export default function ReaderToolbar({
   const hideDual = hide('dual')
   const hasHiddenViewMode = hideDual || hideHorizontal
   const hasHiddenModeTool
-    = hideHighlight || hideUnderline || hidePen || hideLaser || hideFormula || hideAttachHit || hideImagePreview
+    = hideHighlight || hideUnderline || hideText || hidePen || hideLaser || hideFormula || hideAttachHit || hideImagePreview
   const hasVisibleViewMode = !hideDual || !hideHorizontal
   const hasVisibleReadingTool
     = !hideAnnotations
       || !hideHighlight
       || !hideUnderline
+      || !hideText
       || !hidePen
       || !hideLaser
       || !hideFormula
@@ -352,6 +356,48 @@ export default function ReaderToolbar({
   }
   const highlightTool = annModeTool('highlight', Highlighter, '高亮连续标注')
   const underlineTool = annModeTool('underline', Underline, '下划线连续标注')
+  const textActive = annMode === 'text'
+  const toggleText = () => {
+    setPenPanelOpen(false)
+    setAnnMode(mode => (mode === 'text'
+      ? 'none'
+      : 'text'))
+  }
+  const textTool = {
+    toolbar: (
+      <Button
+        variant="ghost"
+        className={cn(TB, textActive && 'bg-active')}
+        style={textActive
+          ? { color: lastColor }
+          : undefined}
+        aria-label={textActive ? '关闭文字标注' : '文字标注'}
+        aria-pressed={textActive}
+        title={textActive ? '文字标注：开启中（点击页面放置文本框，再点退出）' : '文字标注（点击激活，再点击页面放置文本框）'}
+        disabled={!pageCount}
+        onClick={toggleText}
+      >
+        <Type />
+      </Button>
+    ),
+    menu: (
+      <Button
+        variant="ghost"
+        type="button"
+        className={menuItemCls(textActive)}
+        aria-pressed={textActive}
+        disabled={!pageCount}
+        onClick={() => {
+          toggleText()
+          setMoreOpen(false)
+        }}
+      >
+        <Type />
+        {' '}
+        文字标注
+      </Button>
+    ),
+  }
   /** 画笔涂写：激活后页面区指针归画笔（拖动即出笔迹），滚轮/滚动条照常滚页；设置面板随激活弹出 */
   const togglePen = () => {
     const next = penActive ? 'none' : 'ink'
@@ -728,6 +774,7 @@ export default function ReaderToolbar({
             )}
             {hideHighlight && highlightTool.menu}
             {hideUnderline && underlineTool.menu}
+            {hideText && textTool.menu}
             {hidePen && penTool.menu}
             {hideLaser && (
               <Button
@@ -1010,6 +1057,7 @@ export default function ReaderToolbar({
       激活时图标着当前记忆色，拖选文字直接创建；再点已激活的模式可退出。 */}
         {!hideHighlight && highlightTool.toolbar}
         {!hideUnderline && underlineTool.toolbar}
+        {!hideText && textTool.toolbar}
         {/* 画笔涂写：激活后页面区指针归画笔，按住拖动出笔迹并聚合落批注；线宽浮层锚在按钮下方 */}
         {!hidePen && penTool.toolbar}
         {/* 激光笔指读：按住拖动出渐隐轨迹，页面区指针归激光笔；滚轮/滚动条照常滚页 */}

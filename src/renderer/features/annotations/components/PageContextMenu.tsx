@@ -17,6 +17,7 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
     return null
   const canAddComment
     = pageMenu.a.kind !== 'ink'
+      && pageMenu.a.kind !== 'text'
       && firstPageOf(pageMenu.a) === ov.pageNumber
       && !pageMenu.a.comment?.trim()
   const menuHeight = canAddComment
@@ -67,8 +68,8 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
           ))}
         </div>
         <div className={MENU_SEPARATOR_CLS} />
-        {/* 画笔笔迹无文本流几何，不提供高亮/下划线互转 */}
-        {pageMenu.a.kind !== 'ink'
+        {/* 画笔与文字框没有文本流几何，不提供高亮/下划线互转 */}
+        {pageMenu.a.kind !== 'ink' && pageMenu.a.kind !== 'text'
           && (
             [
               { kind: 'highlight', label: '高亮', Icon: Highlighter },

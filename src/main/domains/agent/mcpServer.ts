@@ -283,7 +283,7 @@ function PAPER_TOOLS() {
     {
       name: 'list_annotations',
       description:
-      '列出当前论文的批注清单。每条含 id、类型 kind（highlight=高亮/underline=下划线）、页码 page、笔记 comment、摘录文本 segments[].text（写笔记的原文依据）。onlyEmpty=true 只返回未写笔记的批注。total 是该文档批注总数，可与返回条数核对清单完整性。',
+      '列出当前论文的批注清单。每条含 id、类型 kind（highlight=高亮/underline=下划线/ink=画笔/text=文字框）、页码 page、笔记 comment、摘录文本 segments[].text（文字框类型为框内文字）。onlyEmpty=true 只返回未写笔记的批注。total 是该文档批注总数，可与返回条数核对清单完整性。',
       inputSchema: {
         type: 'object',
         properties: {

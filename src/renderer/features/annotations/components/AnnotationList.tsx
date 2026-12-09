@@ -122,8 +122,10 @@ function AnnotationList({
             type="button"
             size="xs"
             className={ACT_BTN}
-            disabled={selected.size < 2}
-            title="合并所选批注"
+            disabled={selected.size < 2 || annotations.some(a => selected.has(a.id) && a.kind === 'text')}
+            title={annotations.some(a => selected.has(a.id) && a.kind === 'text')
+              ? '文字标注不能合并'
+              : '合并所选批注'}
             onClick={() => onMerge([...selected])}
           >
             <Merge />
@@ -374,21 +376,23 @@ function AnnotationList({
                             </ContextMenu.SubContent>
                           </ContextMenu.Portal>
                         </ContextMenu.Sub>
-                        <ContextMenu.Item
-                          className="flex cursor-pointer items-center rounded px-2 py-1.5 outline-none select-none data-highlighted:bg-hover"
-                          onSelect={() => {
-                            const next: AnnotationKind
-                              = a.kind === 'underline'
-                                ? 'highlight'
-                                : 'underline'
-                            if ((a.kind || 'highlight') !== next)
-                              onUpdateMeta(a.id, { kind: next })
-                          }}
-                        >
-                          {a.kind === 'underline'
-                            ? '改为高亮'
-                            : '改为下划线'}
-                        </ContextMenu.Item>
+                        {a.kind !== 'text' && (
+                          <ContextMenu.Item
+                            className="flex cursor-pointer items-center rounded px-2 py-1.5 outline-none select-none data-highlighted:bg-hover"
+                            onSelect={() => {
+                              const next: AnnotationKind
+                                = a.kind === 'underline'
+                                  ? 'highlight'
+                                  : 'underline'
+                              if ((a.kind || 'highlight') !== next)
+                                onUpdateMeta(a.id, { kind: next })
+                            }}
+                          >
+                            {a.kind === 'underline'
+                              ? '改为高亮'
+                              : '改为下划线'}
+                          </ContextMenu.Item>
+                        )}
                         {underline && (
                           <ContextMenu.Sub>
                             <ContextMenu.SubTrigger className="flex cursor-pointer items-center rounded px-2 py-1.5 outline-none select-none data-highlighted:bg-hover data-[state=open]:bg-hover">

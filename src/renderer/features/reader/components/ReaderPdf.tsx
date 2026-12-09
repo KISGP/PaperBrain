@@ -526,7 +526,7 @@ export default function ReaderPdf() {
     opened,
     onOpened,
     annotationsReady: !annotationsVisible || (annotationsLoaded
-      && (cardLayouts.loaded || !anns[active.key]?.some(annotation => annotation.kind !== 'ink'))),
+      && (cardLayouts.loaded || !anns[active.key]?.some(annotation => annotation.kind !== 'ink' && annotation.kind !== 'text'))),
     measuredPages: pagesMeta?.measuredPages,
     measureOpeningPages,
   })
@@ -951,9 +951,10 @@ export default function ReaderPdf() {
     [pid, fname, addAnnotation],
   )
   const onUpdateCb = useCallback(
-    (id: string, patch: { comment?: string, color?: string }) => {
-      if (pid && fname)
-        void updateAnnotation(docKey, id, patch)
+    (id: string, patch: { comment?: string, color?: string, segments?: AnnotationSegment[] }) => {
+      if (!pid || !fname)
+        return Promise.resolve(false)
+      return updateAnnotation(docKey, id, patch)
     },
     [pid, fname, docKey, updateAnnotation],
   )

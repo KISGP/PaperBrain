@@ -51,8 +51,8 @@ export function insertAnnotation(handle: DbHandle, a: Json): Json {
   const page = Number((segs[0] as Json).page) || 0
   const color = String(a.color ?? '#f5c542')
   const comment = String(a.comment ?? '')
-  // kind：highlight（默认）| underline | ink；style：NULL=直线 | squiggly（ink 无 style）
-  const kind = a.kind === 'underline' || a.kind === 'ink'
+  // kind：highlight（默认）| underline | ink | text；style：NULL=直线 | squiggly（ink 无 style）
+  const kind = a.kind === 'underline' || a.kind === 'ink' || a.kind === 'text'
     ? a.kind
     : 'highlight'
   const style = a.style === 'squiggly'
@@ -127,7 +127,7 @@ export function updateAnnotation(handle: DbHandle, id: string, patch: Json): Jso
       .run()
   }
   if ('kind' in patch) {
-    const k = patch.kind === 'underline' || patch.kind === 'ink'
+    const k = patch.kind === 'underline' || patch.kind === 'ink' || patch.kind === 'text'
       ? patch.kind
       : 'highlight'
     handle.db

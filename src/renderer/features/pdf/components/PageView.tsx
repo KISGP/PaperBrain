@@ -2,6 +2,7 @@ import AnnotationGutter from '@renderer/features/annotations/components/Annotati
 import HighlightLayer from '@renderer/features/annotations/components/HighlightLayer'
 import PageContextMenu from '@renderer/features/annotations/components/PageContextMenu'
 import PageOverlayControls from '@renderer/features/annotations/components/PageOverlayControls'
+import TextAnnotationLayer from '@renderer/features/annotations/components/TextAnnotationLayer'
 import useAnnotationOverlay from '@renderer/features/annotations/hooks/useAnnotationOverlay'
 import { type AnnotationSpill } from '@renderer/features/annotations/lib/annotationLayout'
 import FindHighlightLayer from '@renderer/features/pdf/components/FindHighlightLayer'
@@ -104,7 +105,7 @@ function PageView({
   annotationCardDragOwnsPointer: React.RefObject<boolean>
   onAnnotationCardDragChange: (page: number, dragging: boolean) => void
   onSaveAnnotationCardOrder: (page: number, expected: AnnotationCardOrder | null, order: AnnotationCardOrder | null) => void
-  /** 连续标注激活态：none=未激活（拖选弹浮条）；highlight/underline=激活中（拖选直接以该类型+当前色创建） */
+  /** 标注工具激活态：highlight/underline 拖选直建；text 点击页面放置文本框；none=未激活。 */
   annMode: AnnotationKind | 'none'
   // 新建高亮或下划线时是否自动打开批注卡。
   createAnnotationCardByDefault: boolean
@@ -135,7 +136,7 @@ function PageView({
       style?: string | null
       segments?: AnnotationSegment[]
     },
-  ) => void
+  ) => void | Promise<boolean>
   onDelete: (id: string) => void
   /** PDF 内链跳转（引用/交叉引用点击）：复用 goToPos 的页内定位语义 */
   onJumpDest: (page: number, ratioY: number) => void
@@ -193,6 +194,12 @@ function PageView({
     paperId,
     fileName,
   })
+  const updateOverlayAnnotation = useCallback(
+    (id: string, patch: Parameters<typeof onUpdate>[1]) => {
+      void onUpdate(id, patch)
+    },
+    [onUpdate],
+  )
   const formulaPointAt = (e: React.MouseEvent<HTMLDivElement>) => {
     const bounds = wrapRef.current?.getBoundingClientRect()
     const pageW = pageInfo.width
@@ -289,15 +296,21 @@ function PageView({
     const wrap = wrapRef.current
     if (!wrap)
       return
-    const mode = hovered
-      ? (hovered.kind === 'formula' && formulaPickEnabled)
-      || (hovered.kind !== 'formula' && imagePreviewEnabled)
-          ? 'pointer'
-          : 'default'
-      : ''
+    const mode = annMode === 'text'
+      ? 'text'
+      : hovered
+        ? (hovered.kind === 'formula' && formulaPickEnabled)
+        || (hovered.kind !== 'formula' && imagePreviewEnabled)
+            ? 'pointer'
+            : 'default'
+        : ''
     if (mode === (wrap.dataset.attachHover ?? ''))
       return
-    if (hovered) {
+    if (annMode === 'text') {
+      wrap.dataset.attachHover = 'text'
+      wrap.style.cursor = 'text'
+    }
+    else if (hovered) {
       wrap.dataset.attachHover = mode
       wrap.style.cursor = mode
     }
@@ -305,7 +318,12 @@ function PageView({
       delete wrap.dataset.attachHover
       wrap.style.cursor = ''
     }
-  }, [hovered, formulaPickEnabled, imagePreviewEnabled])
+  }, [
+    annMode,
+    hovered,
+    formulaPickEnabled,
+    imagePreviewEnabled,
+  ])
   const handleWrapMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     onWrapMouseMove(e)
     const point = formulaPointAt(e)
@@ -429,7 +447,7 @@ function PageView({
     onPickColor,
     userColors,
     onCreate,
-    onUpdate,
+    onUpdate: updateOverlayAnnotation,
     onDelete,
   })
   useLayoutEffect(() => onOpeningCardLayout?.(), [onOpeningCardLayout, ov.cardsReady])
@@ -525,6 +543,21 @@ function PageView({
             />
           )
         })}
+
+        <TextAnnotationLayer
+          annotations={annotations}
+          pageNumber={pageNumber}
+          size={size}
+          scale={scale}
+          wrapRef={wrapRef}
+          active={annMode === 'text'}
+          visible={annotationsVisible}
+          color={lastColor}
+          colors={userColors}
+          onCreate={(segment, color) => onCreate(segment, color, 'text')}
+          onUpdate={onUpdate}
+          onDelete={onDelete}
+        />
 
         {/* 链接 hover 气泡：默认热点上方弹出（空间不足翻到下方），水平 clamp 页内；可停留可复制 */}
         {bubble

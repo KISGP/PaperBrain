@@ -40,7 +40,7 @@ export default function HighlightLayer({
             const qs = dragQuads && dragQuads.id === a.id
               ? dragQuads.quads
               : quadsFor(a)
-            if (!qs.length)
+            if (!qs.length || a.kind === 'text')
               return null
             const sw = size.w || 600
             const sh = size.h || 800

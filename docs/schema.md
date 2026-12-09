@@ -55,7 +55,7 @@ erDiagram
         TEXT color
         TEXT comment
         TEXT segments "唯一几何JSON片段数组"
-        TEXT kind "highlight或underline"
+        TEXT kind "highlight、underline、ink或text"
         TEXT style "straight或squiggly或NULL"
         TEXT created_at
         TEXT updated_at

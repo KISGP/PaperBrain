@@ -85,7 +85,7 @@ export default function PageOverlayControls({
           const handleId = pinnedId || activeId
           const a = annotations.find(x => x.id === handleId)
           // ink 批注是自由笔迹，无文本流语义，不参与边缘把手重选
-          if (!a || a.kind === 'ink')
+          if (!a || a.kind === 'ink' || a.kind === 'text')
             return null
           const qs
             = dragQuads && dragQuads.id === a.id

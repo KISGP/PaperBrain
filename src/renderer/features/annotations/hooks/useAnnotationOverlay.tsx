@@ -165,10 +165,11 @@ export default function useAnnotationOverlay(opts: {
     setPageMenu({ a: hit, cx: ev.clientX, cy: ev.clientY })
   }
 
-  // 批注卡只服务文本批注：画笔笔迹纯页面涂鸦，不出卡（右键改色/删除管理）
+  // 画笔与文字标注直接画在页面上，不使用批注卡。
   const cardAnns = useMemo(
     () => pageAnns.filter(a =>
       a.kind !== 'ink'
+      && a.kind !== 'text'
       && firstPageOf(a) === pageNumber
       && (!!a.comment?.trim() || a.id === commentComposerId),
     ),
