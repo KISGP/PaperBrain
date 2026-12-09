@@ -6,14 +6,12 @@
 
 import type React from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { Button } from '@renderer/components/ui/Button'
 import { useTrackSpace } from '@renderer/features/papers/components/ListPane'
 import { COLUMN_SHIFT_TRANSITION, type ColumnDef, type ColumnDrag, type ColumnId, COLUMNS, columnShift, FALLBACK_MIN_WIDTH, gridTemplate, settleOffset, useListColumnsStore, visibleColumns } from '@renderer/features/papers/store/listColumns'
 import { cn } from '@renderer/lib/cn'
 import {
   ArrowDown,
   ArrowUp,
-  ArrowUpDown,
   Check,
   ChevronRight,
   Columns3,
@@ -171,13 +169,11 @@ export default function ListHeader() {
     detach(s.pointerId)
   }
 
-  /** 表头按压：重置排序按钮与调宽把手不进入拖拽；记录起点并对容器开指针捕获 */
+  /** 表头按压：调宽把手不进入拖拽；记录起点并对容器开指针捕获 */
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0)
       return
     const target = e.target as HTMLElement
-    if (target.closest('[data-reset-sort]'))
-      return
     if (target.closest('[data-resizer]'))
       return
     const cell = target.closest<HTMLElement>('[data-col]')
@@ -314,23 +310,6 @@ export default function ListHeader() {
               </div>
             )
           })}
-          {sortKey
-            ? (
-                <Button
-                  variant="ghost"
-                  type="button"
-                  size="xs"
-                  data-reset-sort
-                  onPointerDown={e => e.stopPropagation()}
-                  onClick={() => useListColumnsStore.getState().clearSort()}
-                  title="重置全部排序"
-                  className="absolute top-1/2 right-2 z-20 -translate-y-1/2 px-1.5"
-                >
-                  <ArrowUpDown />
-                  重置排序
-                </Button>
-              )
-            : null}
         </div>
       </ContextMenu.Trigger>
       <ContextMenu.Portal>

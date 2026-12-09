@@ -4,6 +4,7 @@
 
 import { useApp } from '@renderer/app/hooks/useApp'
 import PaperRowsView from '@renderer/features/papers/components/PaperRowsView'
+import ResetSortButton from '@renderer/features/papers/components/ResetSortButton'
 import { usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import { useGroupToggle } from '@renderer/hooks/useGroupToggle'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
@@ -64,6 +65,7 @@ export default function TagView() {
         <span className="flex-none text-sm text-faint tabular-nums">
           {win.total}
         </span>
+        <ResetSortButton />
       </div>
 
       <div className="relative min-h-0 flex-1">
