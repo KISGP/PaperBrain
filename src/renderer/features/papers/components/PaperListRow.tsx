@@ -8,6 +8,7 @@ import Checkbox from '@renderer/components/ui/Checkbox'
 import FileIcon from '@renderer/components/ui/FileIcon'
 import { Input } from '@renderer/components/ui/Input'
 import MathText from '@renderer/components/ui/MathText'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@renderer/components/ui/Tooltip'
 import AttachmentCloudDocsMenu from '@renderer/features/papers/components/AttachmentCloudDocsMenu'
 import {
   ATTACHMENT_DRAG_TYPE,
@@ -337,7 +338,6 @@ function Cell({
             sepCls,
           )}
           style={cellStyle}
-          title={chips.map(c => c.path).join('、') || undefined}
         >
           {faceChips.map(c => (
             <span
@@ -350,10 +350,46 @@ function Cell({
           ))}
           {rest > 0
             ? (
-                <span className="flex-none text-xs text-faint">
-                  +
-                  {rest}
-                </span>
+                <TooltipProvider delayDuration={250}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        className="h-auto min-h-0 p-0 text-xs leading-[1.6] text-faint hover:bg-transparent hover:text-text"
+                        aria-label={`查看全部 ${chips.length} 个标签`}
+                        onClick={e => e.stopPropagation()}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ')
+                            e.stopPropagation()
+                        }}
+                      >
+                        +
+                        {rest}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="bottom"
+                      align="end"
+                      sideOffset={6}
+                      className="w-[min(32rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] rounded-lg p-3 text-text"
+                      style={{ boxShadow: 'var(--shadow-pb-float), 0 10px 24px rgba(15, 15, 15, 0.16)' }}
+                    >
+                      <div className="flex max-h-[min(60vh,28rem)] flex-wrap gap-1.5 overflow-y-auto overscroll-contain">
+                        {chips.map(c => (
+                          <span
+                            key={c.id}
+                            className="max-w-full rounded-full px-2 py-1 text-xs leading-snug wrap-break-word whitespace-normal"
+                            style={tagChipFace(c.color)}
+                          >
+                            {c.path}
+                          </span>
+                        ))}
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               )
             : null}
         </div>
