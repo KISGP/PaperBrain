@@ -17,10 +17,14 @@ import { getSettings } from '@main/domains/settings'
 import { isConflictResolutionBlocked, startScheduler } from '@main/domains/sync'
 import { scheduleStartupCheck, startUpdater } from '@main/domains/updater'
 import { closeAllTabs, destroyAll, isPaperActivelyRead, setQuitting } from '@main/tabs'
+import { resolveIcon } from '@main/windows/appIcon'
 import { deliverAgentEvent } from '@main/windows/chatWindow'
 import {
+  allowMainWindowCloseForQuit,
   createMainWindow,
   getMainWindow,
+  setMainWindowMinimizeToTrayOnClose,
+  showMainWindow,
 } from '@main/windows/mainWindow'
 import {
   initThemeProvider,
@@ -33,7 +37,7 @@ import { setMaximizedBroadcast } from '@main/windows/windowState'
 import { isCancelledError } from '@shared/cancelledError'
 import { isChatDocKey } from '@shared/docKey'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT } from '@shared/zotero'
-import { app, BrowserWindow, crashReporter, dialog, ipcMain, nativeTheme, protocol } from 'electron'
+import { app, BrowserWindow, crashReporter, dialog, ipcMain, Menu, nativeTheme, protocol, Tray } from 'electron'
 import log from 'electron-log/main'
 
 app.setName('PaperBrain')
@@ -79,6 +83,7 @@ let attachmentWatcher: AttachmentWatcher | null = null
 let stopSyncScheduler: (() => void) | null = null
 let quitPreparationStarted = false
 let quitCanProceed = false
+let appTray: Tray | null = null
 let startupStatusOverride: { kind: 'directory-unavailable', path: string, error: string, configured: boolean } | null = null
 const startupTimings: Record<string, number> = {}
 
@@ -98,6 +103,53 @@ const CONFLICT_RECOVERY_COMMANDS = new Set([
  * @returns 已装配的依赖；装配前返回 null。
  */
 const getDeps = (): Deps | null => backend?.deps ?? null
+
+/**
+ * @description 托盘激活时显示主窗。
+ */
+function openMainWindow(): void {
+  showMainWindow(backend ? 'app' : 'welcome')
+}
+
+/**
+ * @description 创建用于恢复主窗和退出应用的系统托盘入口。
+ * @returns 托盘图标已创建或已存在时返回 true。
+ */
+function createApplicationTray(): boolean {
+  if (appTray)
+    return true
+  const icon = resolveIcon()
+  if (!icon) {
+    rootLog.error('系统托盘图标不可用')
+    return false
+  }
+  appTray = new Tray(icon)
+  appTray.setToolTip('PaperBrain')
+  appTray.setContextMenu(Menu.buildFromTemplate([
+    { label: '打开 PaperBrain', click: openMainWindow },
+    { type: 'separator' },
+    {
+      label: '退出 PaperBrain',
+      click: () => app.quit(),
+    },
+  ]))
+  appTray.on('click', openMainWindow)
+  return true
+}
+
+/**
+ * @description 应用托盘可见性与主窗关闭行为同步到设置值。
+ * @param enabled 是否在关闭主窗时驻留系统托盘。
+ */
+function applyMinimizeToTraySetting(enabled: boolean): void {
+  if (enabled) {
+    setMainWindowMinimizeToTrayOnClose(createApplicationTray())
+    return
+  }
+  appTray?.destroy()
+  appTray = null
+  setMainWindowMinimizeToTrayOnClose(false)
+}
 
 /**
  * @description 初始化后端；主窗不存在时创建。
@@ -183,6 +235,7 @@ function startApplication(storage: WelcomeStorage): boolean {
   prepared.start()
   try {
     const settings = getSettings(currentDeps.core)
+    applyMinimizeToTraySetting(settings.minimizeToTrayOnClose === true)
     cleanupPreviews(settings.latexPreviewRetentionDays)
     if (settings.zoteroConnectorEnabled !== false) {
       void currentDeps.connector.setEnabled(true).catch((error: unknown) => {
@@ -257,6 +310,14 @@ app.whenReady().then(() => {
       if (deps && !CONFLICT_RECOVERY_COMMANDS.has(cmd) && isConflictResolutionBlocked(deps.core))
         throw new Error('同步裁决尚待恢复，请重试同步后再访问文库')
       const result = await invokeRoute(getDeps, cmd, args ?? {})
+      if (cmd === 'config_save' && result === true) {
+        const settingsPatch = args?.settings
+        if (settingsPatch && typeof settingsPatch === 'object' && !Array.isArray(settingsPatch)) {
+          const enabled = (settingsPatch as Record<string, unknown>).minimizeToTrayOnClose
+          if (typeof enabled === 'boolean')
+            applyMinimizeToTraySetting(enabled)
+        }
+      }
       if (
         cmd === 'welcome_get'
         && result && typeof result === 'object' && 'kind' in result
@@ -320,10 +381,7 @@ app.whenReady().then(() => {
       win.close()
     }
   })
-  app.on('activate', () => {
-    if (backend && BrowserWindow.getAllWindows().length === 0)
-      createMainWindow()
-  })
+  app.on('activate', openMainWindow)
 
   const storageStartedAt = performance.now()
   const result = inspectWelcomeStorage()
@@ -380,6 +438,7 @@ app.on('before-quit', (event) => {
           rootLog.error(`应用后台服务关闭失败: ${String((result.reason as Error)?.message ?? result.reason)}`)
       }
       quitCanProceed = true
+      allowMainWindowCloseForQuit()
       app.quit()
     }
     catch (error) {
@@ -390,11 +449,9 @@ app.on('before-quit', (event) => {
 })
 
 app.once('will-quit', () => {
+  appTray?.destroy()
+  appTray = null
   const current = backend
   backend = null
   current?.close()
-})
-
-app.on('window-all-closed', () => {
-  app.quit()
 })

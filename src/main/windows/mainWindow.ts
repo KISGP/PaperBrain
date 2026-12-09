@@ -5,6 +5,10 @@ import { bindMaximizedBroadcast } from '@main/windows/windowState'
 import { app, BrowserWindow, shell } from 'electron'
 
 let mainWin: BrowserWindow | null = null
+let mainWindowReady = false
+let showMainWindowWhenReady = true
+let allowMainWindowClose = false
+let minimizeToTrayOnClose = false
 
 const isDev = !app.isPackaged
 
@@ -38,12 +42,72 @@ function isDevServerUrl(url: string): boolean {
 export function createMainWindow(mode: 'app' | 'welcome' = 'app'): BrowserWindow {
   const win = createWindow()
   mainWin = win
+  mainWindowReady = false
+  showMainWindowWhenReady = true
+  win.once('ready-to-show', () => {
+    if (mainWin !== win)
+      return
+    mainWindowReady = true
+    if (showMainWindowWhenReady) {
+      win.show()
+      win.focus()
+    }
+  })
+  win.on('close', (event) => {
+    if (allowMainWindowClose)
+      return
+    event.preventDefault()
+    if (minimizeToTrayOnClose) {
+      showMainWindowWhenReady = false
+      win.hide()
+    }
+    else {
+      app.quit()
+    }
+  })
   win.once('closed', () => {
-    mainWin = null
-    app.quit()
+    if (mainWin === win) {
+      mainWin = null
+      mainWindowReady = false
+    }
   })
   void loadPage(win, mode)
   return win
+}
+
+/**
+ * @description 显示主窗；实例尚未创建时按当前启动状态创建。
+ * @param mode 新建主窗时使用的启动模式。
+ * @returns 已显示或正在加载的主窗。
+ */
+export function showMainWindow(mode: 'app' | 'welcome' = 'app'): BrowserWindow {
+  const win = mainWin && !mainWin.isDestroyed()
+    ? mainWin
+    : createMainWindow(mode)
+  showMainWindowWhenReady = true
+  if (mainWindowReady) {
+    if (win.isMinimized())
+      win.restore()
+    else
+      win.show()
+    win.focus()
+  }
+  return win
+}
+
+/**
+ * @description 允许应用退出流程关闭主窗，而不是将其隐藏到托盘。
+ */
+export function allowMainWindowCloseForQuit(): void {
+  allowMainWindowClose = true
+}
+
+/**
+ * @description 设置主窗关闭时是否隐藏到系统托盘。
+ * @param enabled 启用时隐藏主窗；关闭时发起应用退出。
+ */
+export function setMainWindowMinimizeToTrayOnClose(enabled: boolean): void {
+  minimizeToTrayOnClose = enabled
 }
 
 /**
@@ -67,7 +131,6 @@ function createWindow(): BrowserWindow {
       sandbox: false,
     },
   })
-  win.once('ready-to-show', () => win.show())
   // 外链一律走系统浏览器，不允许原地导航；dev 下应用自身页面（整页重载/页内跳转）
   // 与 dev server 同源，放行给渲染层处理
   win.webContents.setWindowOpenHandler(({ url }) => {

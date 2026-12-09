@@ -1,5 +1,5 @@
 /**
- * @description 设置页通用分类：入库与附件行为、引导页入口、Zotero Connector 集成开关。
+ * @description 设置页通用分类：入库与附件行为、窗口关闭行为、引导页入口和 Zotero Connector 集成开关。
  */
 
 import { useApp } from '@renderer/app/hooks/useApp'
@@ -19,18 +19,20 @@ import { Compass } from 'lucide-react'
 import { useState } from 'react'
 
 /**
- * @description 通用分类：入库与附件删除行为、引导页入口与 Zotero Connector 集成。
+ * @description 通用分类：入库与附件删除行为、托盘驻留设置、引导页入口与 Zotero Connector 集成。
  */
 export default function GeneralPanel() {
   const { settings } = useApp()
   const qc = useQueryClient()
   const autoPdf = !!settings.autoDownloadPdf
   const deleteWarn = settings.attachmentDeleteWarn !== false
+  const minimizeToTrayOnClose = settings.minimizeToTrayOnClose === true
   const [welcomeOpen, setWelcomeOpen] = useState(false)
 
   const save = async (patch: {
     autoDownloadPdf?: boolean
     attachmentDeleteWarn?: boolean
+    minimizeToTrayOnClose?: boolean
   }) => {
     await saveSetting(patch)
     void qc.invalidateQueries({
@@ -59,6 +61,20 @@ export default function GeneralPanel() {
               checked={deleteWarn}
               label="删除附件前提醒"
               onChange={() => void save({ attachmentDeleteWarn: !deleteWarn })}
+            />
+          )}
+        />
+      </SectionCard>
+      <GroupCaption>窗口行为</GroupCaption>
+      <SectionCard>
+        <SettingRow
+          label="关闭后最小化到托盘"
+          description="关闭主窗口后将 PaperBrain 保留在系统托盘，可从托盘重新打开。"
+          control={(
+            <Switch
+              checked={minimizeToTrayOnClose}
+              label="关闭后最小化到托盘"
+              onChange={() => void save({ minimizeToTrayOnClose: !minimizeToTrayOnClose })}
             />
           )}
         />

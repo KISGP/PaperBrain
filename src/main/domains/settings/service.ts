@@ -58,6 +58,7 @@ export function getSettings(core: Core): Json {
     [SEARCH_API_KEY_SETTINGS.pubmed]: '',
     [SEARCH_API_KEY_SETTINGS.openalex]: '',
     autoDownloadPdf: false,
+    minimizeToTrayOnClose: false,
     showSyncButton: false,
     zoteroConnectorEnabled: true,
     attachmentDeleteWarn: true,
