@@ -90,7 +90,15 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
   const patchRev = usePaperWindowRev(s => s.patch)
   /** 上一次已知全库总数：纪元重置后首屏返回前用它撑住行数与滚动条，避免列表闪空 */
   const lastTotalRef = useRef(0)
-  const key = JSON.stringify([sort, dir, groupId, tagId, excludeGroupId, text, rev])
+  const key = JSON.stringify([
+    sort,
+    dir,
+    groupId,
+    tagId,
+    excludeGroupId,
+    text,
+    rev,
+  ])
 
   const [state, setState] = useState<PagesState>({
     key,
@@ -119,7 +127,15 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
       dir,
       filter: { groupId, tagId, excludeGroupId, text },
     }),
-  }), [key, sort, dir, groupId, tagId, excludeGroupId, text])
+  }), [
+    key,
+    sort,
+    dir,
+    groupId,
+    tagId,
+    excludeGroupId,
+    text,
+  ])
 
   const results = useQueries({
     queries: state.pages.map(page => ({
@@ -145,7 +161,9 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
 
       // 结果缩短时视口会向上收回，切换前补齐收回后可能显示的尾页。
       const lastPage = Math.max(0, Math.ceil(first.total / PAPER_PAGE_SIZE) - 1)
-      const shift = range ? Math.max(0, range.last - lastPage) : 0
+      const shift = range
+        ? Math.max(0, range.last - lastPage)
+        : 0
       const pages = shift && range
         ? pagesForRange({ first: range.first - shift, last: lastPage })
         : requested
@@ -165,7 +183,15 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
     return () => {
       disposed = true
     }
-  }, [key, pageQuery, queryClient, range, refresh, refreshing, rev])
+  }, [
+    key,
+    pageQuery,
+    queryClient,
+    range,
+    refresh,
+    refreshing,
+    rev,
+  ])
 
   /** 数据签名：页集合或任一页数据版本变化时重建行映射 */
   const signature = results.map(r => `${r.dataUpdatedAt}:${r.status}`).join('|')
@@ -190,7 +216,12 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
       ],
     }
     // eslint-disable-next-line react/exhaustive-deps -- signature 覆盖 results 的数据与页集合变化，patchRev 覆盖就地补丁
-  }, [signature, state.pages, state.refresh, patchRev])
+  }, [
+    signature,
+    state.pages,
+    state.refresh,
+    patchRev,
+  ])
 
   const freshTotal = useMemo(() => {
     for (const r of results) {
@@ -226,7 +257,12 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
       return {
         ...prev,
         range,
-        pages: missing.length ? [...prev.pages, ...missing].sort((a, b) => a - b) : prev.pages,
+        pages: missing.length
+          ? [
+              ...prev.pages,
+              ...missing,
+            ].sort((a, b) => a - b)
+          : prev.pages,
       }
     })
   }, [])

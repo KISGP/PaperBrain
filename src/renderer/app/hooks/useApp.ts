@@ -137,8 +137,12 @@ export function useApp() {
         const updated = await window.api.updatePaper(id, patch)
         if (updated && updated.id) {
           // 写命令返回完整行：详情缓存直存，窗口缓存投影成列表行（剥摘要/附件重字段）
-          if (patch.tagChange)
-            void qc.cancelQueries({ queryKey: ['paperDetail', id], exact: true })
+          if (patch.tagChange) {
+            void qc.cancelQueries({
+              queryKey: ['paperDetail', id],
+              exact: true,
+            })
+          }
           qc.setQueryData(['paperDetail', id], updated)
           patchWindowRows(qc, id, paperToListItem(updated))
           // 标签/来源变化会改字典与计数

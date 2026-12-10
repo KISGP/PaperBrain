@@ -30,7 +30,9 @@ export function useServerEvents(): void {
           invalidateDetails(payload.paperIds)
         }),
         listen('tag-dictionary-changed', () => {
-          void queryClient.invalidateQueries({ queryKey: ['dict'] })
+          void queryClient.invalidateQueries({
+            queryKey: ['dict'],
+          })
         }),
         listen('paper-tags-changed', ({ payload }) => {
           void queryClient.invalidateQueries({
@@ -41,7 +43,9 @@ export function useServerEvents(): void {
           })
           invalidateDetails(payload.paperIds)
           // 结束上个版本在途取数，避免把新排序下的页写进当前显示版本。
-          void queryClient.cancelQueries({ queryKey: ['paperPage'] })
+          void queryClient.cancelQueries({
+            queryKey: ['paperPage'],
+          })
           refreshPaperWindow()
         }),
         listen('server-changed', () => {
