@@ -57,6 +57,23 @@ export function getAttachmentByItem(
 }
 
 /**
+ * @description 按附件相对路径查找所属条目，用于解析应用内原生文件拖放。
+ * @param handle 数据库句柄。
+ * @param fileName 附件根目录内的相对路径。
+ * @returns 匹配的条目与文件名。
+ */
+export function attachmentsByFileName(
+  handle: DbHandle,
+  fileName: string,
+): Array<{ item_id: string, file_name: string }> {
+  return handle.db
+    .select({ item_id: attachments.itemId, file_name: attachments.fileName })
+    .from(attachments)
+    .where(eq(attachments.fileName, fileName))
+    .all()
+}
+
+/**
  * @description 全部附件行（启动修复用）：item_id/file_name 为目录键与附件相对路径。
  */
 export function allAttachments(

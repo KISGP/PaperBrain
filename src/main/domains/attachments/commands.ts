@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { type Cmd } from '@main/app/backend'
 import { attachFiles } from '@main/app/workflows/attachFiles'
 import { uploadAttachmentToCloudDocs } from '@main/app/workflows/uploadAttachmentToCloudDocs'
-import { cancelAttachmentCopy, createCanvas, createNote, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, revealAttachment, setMainAttachment, writeText } from '@main/domains/attachments/service'
+import { cancelAttachmentCopy, createCanvas, createNote, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, resolveAttachmentDrag, revealAttachment, setMainAttachment, writeText } from '@main/domains/attachments/service'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
 import { type AttachmentSource } from '@shared/types'
 import log from 'electron-log/main'
@@ -61,6 +61,7 @@ function optionalString(v: unknown): string | undefined {
  */
 export const commands: Record<string, Cmd> = {
   list_attachments: (d, a) => listAttachments(d.core, String(a.id)),
+  resolve_attachment_drag: (d, a) => resolveAttachmentDrag(d.core, String(a.path ?? '')),
   attach_file: (d, a) => attachFiles(
     d,
     String(a.id),

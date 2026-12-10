@@ -33,7 +33,9 @@ Google Docs 域注册 `google_docs_status`、`google_docs_set_client_id`、`goog
 
 主窗订阅 `zotero-connector-bind-failure` 后通过 `emit` 发送 `zotero-connector-ready`，主进程向主窗补发当前的监听失败状态。服务初次监听失败或停止重试时定向发送错误码、地址、端口和重试状态；恢复监听或关闭服务时以 `null` 清除提示。
 
-附件命令由 `src/main/domains/attachments/commands.ts` 注册：`attach_file`、`cancel_attachment_copy`、`list_attachments`、`read_pdf`、`read_text`、`upload_attachment_to_cloud_docs`、`write_text`、`create_note`、`create_canvas`、`open_attachment`、`rename_attachment`、`move_attachment`、`rename_attachment_folder`、`delete_attachment_folder`、`delete_attachment`、`reveal_attachment`、`set_main_attachment`；下载命令由 `src/main/domains/download/commands.ts` 注册：`download_pdf`、`download_pdf_from_url`、`cancel_download`。
+附件命令由 `src/main/domains/attachments/commands.ts` 注册：`attach_file`、`cancel_attachment_copy`、`list_attachments`、`resolve_attachment_drag`、`read_pdf`、`read_text`、`upload_attachment_to_cloud_docs`、`write_text`、`create_note`、`create_canvas`、`open_attachment`、`rename_attachment`、`move_attachment`、`rename_attachment_folder`、`delete_attachment_folder`、`delete_attachment`、`reveal_attachment`、`set_main_attachment`；下载命令由 `src/main/domains/download/commands.ts` 注册：`download_pdf`、`download_pdf_from_url`、`cancel_download`。
+
+`start_attachment_drag` 由主进程使用 `webContents.startDrag` 启动已登记附件的原生文件拖动，预览图由渲染层生成；`resolve_attachment_drag` 将应用内收到的文件路径还原为登记的论文附件，非附件路径返回 `null`。
 
 `upload_attachment_to_cloud_docs` 接收 `{ id, name, provider }`，读取已登记的 Markdown 附件，在选定服务的个人根目录创建文档。返回新文档标识、标题、本地图片省略标记，以及可选的网页地址或正文未完整写入原因。
 

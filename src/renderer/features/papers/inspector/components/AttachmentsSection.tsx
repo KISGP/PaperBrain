@@ -15,8 +15,7 @@ import { type FileTreeDirectoryNode, type FileTreeNode } from '@renderer/compone
 import { useCloudDocsConnections } from '@renderer/features/cloud-docs/useCloudDocsConnections'
 import AttachmentCloudDocsMenu from '@renderer/features/papers/components/AttachmentCloudDocsMenu'
 import {
-  ATTACHMENT_DRAG_TYPE,
-  getAttachmentDrag,
+  resolveAttachmentDragFromTransfer,
   setAttachmentDrag,
 } from '@renderer/features/papers/components/attachmentDrag'
 import { IconBtn, Section } from '@renderer/features/papers/inspector/components/primitives'
@@ -358,11 +357,27 @@ export default function AttachmentsSection({
   const onDrop = (e: React.DragEvent) => {
     if (!Array.from(e.dataTransfer.types).includes('Files'))
       return
+    const target = e.target instanceof Element
+      ? e.target.closest<HTMLElement>('[data-attachment-paper-id][data-attachment-file-name]')
+      : null
     e.preventDefault()
     e.stopPropagation()
     setDragOver(false)
-    void attachmentSourcesFromDataTransfer(e.dataTransfer)
-      .then(({ files, directories }) => addSources(files, directories))
+    const transfer = e.dataTransfer
+    void resolveAttachmentDragFromTransfer(transfer)
+      .then((source) => {
+        if (
+          source
+          && source.paperId === target?.dataset.attachmentPaperId
+          && source.fileName === target?.dataset.attachmentFileName
+        ) {
+          return
+        }
+        if (source)
+          return moveAttachment(source.paperId, source.fileName, '')
+        return attachmentSourcesFromDataTransfer(transfer)
+          .then(({ files, directories }) => addSources(files, directories))
+      })
       .catch(error => toast.error(String((error as Error)?.message || error)))
   }
 
@@ -389,7 +404,7 @@ export default function AttachmentsSection({
     <div
       className={dragOverRoot ? 'rounded-md ring-1 ring-accent-line' : ''}
       onDragOver={(e) => {
-        if (!Array.from(e.dataTransfer.types).includes(ATTACHMENT_DRAG_TYPE))
+        if (!Array.from(e.dataTransfer.types).includes('Files'))
           return
         if (e.target instanceof Element && e.target.closest('[data-attachment-drop-target]'))
           return
@@ -402,15 +417,22 @@ export default function AttachmentsSection({
           setDragOverRoot(false)
       }}
       onDrop={(e) => {
-        const source = getAttachmentDrag(e.dataTransfer)
-        if (!source)
+        const transfer = e.dataTransfer
+        if (!Array.from(transfer.types).includes('Files'))
           return
         if (e.target instanceof Element && e.target.closest('[data-attachment-drop-target]'))
           return
         e.preventDefault()
         e.stopPropagation()
         setDragOverRoot(false)
-        void moveAttachment(source.paperId, source.fileName, '')
+        void resolveAttachmentDragFromTransfer(transfer)
+          .then((source) => {
+            if (source)
+              return moveAttachment(source.paperId, source.fileName, '')
+            return attachmentSourcesFromDataTransfer(transfer)
+              .then(({ files, directories }) => addSources(files, directories))
+          })
+          .catch(error => toast.error(String((error as Error)?.message || error)))
       }}
     >
       <Section label="附件" action={addButton} collapsible collapsed={collapsed} onToggle={onToggle}>
@@ -420,11 +442,10 @@ export default function AttachmentsSection({
             dragOver && 'bg-hover ring-1 ring-accent-line',
           )}
           onDragOver={(e) => {
-            if (Array.from(e.dataTransfer.types).includes(ATTACHMENT_DRAG_TYPE))
+            if (!Array.from(e.dataTransfer.types).includes('Files'))
               return
             e.preventDefault()
-            if (Array.from(e.dataTransfer.types).includes('Files'))
-              e.stopPropagation()
+            e.stopPropagation()
             if (!dragOver)
               setDragOver(true)
           }}
@@ -451,7 +472,7 @@ export default function AttachmentsSection({
                             ? 'rounded-md bg-accent/8 ring-1 ring-accent-line'
                             : ''}
                           onDragOver={(e) => {
-                            if (!Array.from(e.dataTransfer.types).includes(ATTACHMENT_DRAG_TYPE))
+                            if (!Array.from(e.dataTransfer.types).includes('Files'))
                               return
                             e.preventDefault()
                             e.dataTransfer.dropEffect = 'move'
@@ -462,13 +483,20 @@ export default function AttachmentsSection({
                               setDragOverFolder(null)
                           }}
                           onDrop={(e) => {
-                            const source = getAttachmentDrag(e.dataTransfer)
-                            if (!source)
+                            const transfer = e.dataTransfer
+                            if (!Array.from(transfer.types).includes('Files'))
                               return
                             e.preventDefault()
                             e.stopPropagation()
                             setDragOverFolder(null)
-                            void moveAttachment(source.paperId, source.fileName, node.path)
+                            void resolveAttachmentDragFromTransfer(transfer)
+                              .then((source) => {
+                                if (source)
+                                  return moveAttachment(source.paperId, source.fileName, node.path)
+                                return attachmentSourcesFromDataTransfer(transfer)
+                                  .then(({ files, directories }) => addSources(files, directories))
+                              })
+                              .catch(error => toast.error(String((error as Error)?.message || error)))
                           }}
                         >
                           {editingFolder?.path === node.path
@@ -551,10 +579,12 @@ export default function AttachmentsSection({
                     const row = (
                       <div
                         data-attachment-drop-target
+                        data-attachment-paper-id={paperId}
+                        data-attachment-file-name={f.fileName}
                         className="group flex items-center gap-2 rounded-md py-1 pr-1.5 hover:bg-hover"
                         style={{ paddingLeft: 22 + depth * 14 }}
                         draggable={!isEdit}
-                        onDragStart={e => setAttachmentDrag(e.dataTransfer, paperId, f.fileName)}
+                        onDragStart={e => setAttachmentDrag(e, paperId, f.fileName)}
                       >
                         <FileIcon fileName={f.fileName} size={15} className="flex-none text-muted" />
                         {f.isMain

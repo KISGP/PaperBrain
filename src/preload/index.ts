@@ -347,6 +347,11 @@ const api = {
   /* 附件 */
   listAttachments: (id: string) => invoke('list_attachments', { id }),
   openAttachment: (id: string, name: string) => invoke('open_attachment', { id, name }),
+  startAttachmentDrag: async (paperId: string, fileName: string, previewDataUrl: string) => {
+    await invoke('start_attachment_drag', { paperId, fileName, previewDataUrl })
+  },
+  resolveAttachmentDrag: async (path: string) =>
+    await invoke('resolve_attachment_drag', { path }) as { paperId: string, fileName: string } | null,
   /**
    * @description 把外部文件复制到论文附件目录，并保留给定的相对目录结构。
    * @param id 论文 id。

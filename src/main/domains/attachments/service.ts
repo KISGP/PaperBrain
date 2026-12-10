@@ -11,7 +11,7 @@ import { mkdtemp } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, relative, sep } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { allAttachments, deleteAttachmentFolderRows, deleteAttachmentRow, firstPdfAttachment, getAttachment, getAttachmentByItem, getMainAttachment, insertAttachment, listAttachmentRows, paperExists, renameAttachmentFolderRows, renameAttachmentRow, switchMainAttachment } from '@main/domains/attachments/repos'
+import { allAttachments, attachmentsByFileName, deleteAttachmentFolderRows, deleteAttachmentRow, firstPdfAttachment, getAttachment, getAttachmentByItem, getMainAttachment, insertAttachment, listAttachmentRows, paperExists, renameAttachmentFolderRows, renameAttachmentRow, switchMainAttachment } from '@main/domains/attachments/repos'
 import { type AttachmentDeps } from '@main/domains/attachments/types'
 import { type Core, type Emitter, isUnsafePathPart } from '@main/infra/core'
 import { type Json } from '@main/infra/db/client'
@@ -21,7 +21,7 @@ import {
   isCanvasAttachment,
   isNoteAttachment,
 } from '@shared/lib/attachmentKinds'
-import { hasReservedFileChar } from '@shared/lib/sanitize'
+import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
 import { type AttachmentRevealTarget, type AttachmentSource } from '@shared/types'
 import { shell } from 'electron'
 import log from 'electron-log/main'
@@ -59,6 +59,81 @@ export function listAttachments(core: Core, id: string): Json {
     files,
     directories: scanAttachmentDirectories(folder),
   }
+}
+
+/**
+ * @description 解析已登记附件的安全磁盘路径，供系统级文件拖动使用。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param fileName 附件根目录内的相对路径。
+ * @returns 已登记普通文件的真实路径。
+ * @remarks 拒绝缺失附件、符号链接及附件根目录外的路径。
+ */
+export function attachmentPathForDrag(core: Core, id: string, fileName: string): string {
+  if (!getAttachmentByItem(core.handle, id, fileName))
+    throw new Error('附件不存在或尚未登记')
+
+  const path = attachmentPath(core, id, fileName)
+  let current = resolveFolder(core, id)
+  const itemStat = lstatSync(current)
+  if (!itemStat.isDirectory() || itemStat.isSymbolicLink())
+    throw new Error('附件目录不可拖动')
+
+  const parts = fileName.split('/')
+  for (const part of parts.slice(0, -1)) {
+    current = join(current, part)
+    const directoryStat = lstatSync(current)
+    if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink())
+      throw new Error('附件目录不可拖动')
+  }
+
+  const fileStat = lstatSync(path)
+  if (!fileStat.isFile() || fileStat.isSymbolicLink())
+    throw new Error('附件文件不可拖动')
+
+  const root = realpathSync(attachmentsRoot(core.dataDir))
+  const resolvedPath = realpathSync(path)
+  const rootRelativePath = relative(root, resolvedPath)
+  if (rootRelativePath === '..' || rootRelativePath.startsWith(`..${sep}`) || isAbsolute(rootRelativePath))
+    throw new Error('附件路径越界')
+  return resolvedPath
+}
+
+/**
+ * @description 从系统文件拖放路径还原 PaperBrain 附件来源。
+ * @param core 存储上下文。
+ * @param filePath 系统拖放提供的绝对文件路径。
+ * @returns 已登记附件来源；路径不属于文库附件时返回 null。
+ */
+export function resolveAttachmentDrag(
+  core: Core,
+  filePath: string,
+): { paperId: string, fileName: string } | null {
+  const rootPath = attachmentsRoot(core.dataDir)
+  if (!filePath || !isAbsolute(filePath) || !existsSync(rootPath) || !existsSync(filePath))
+    return null
+
+  const fileStat = lstatSync(filePath)
+  if (!fileStat.isFile() || fileStat.isSymbolicLink())
+    return null
+
+  const root = realpathSync(rootPath)
+  const resolvedPath = realpathSync(filePath)
+  const relativePath = relative(root, resolvedPath)
+  if (relativePath === '..' || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath))
+    return null
+
+  const [itemDirectory, ...fileParts] = relativePath.split(sep)
+  if (!itemDirectory || fileParts.length === 0)
+    return null
+  const fileName = fileParts.join('/')
+  const matches = attachmentsByFileName(core.handle, fileName)
+    .filter(entry => sanitizeId(entry.item_id, 'item') === itemDirectory)
+  if (matches.length !== 1)
+    return null
+
+  attachmentPathForDrag(core, matches[0].item_id, fileName)
+  return { paperId: matches[0].item_id, fileName }
 }
 
 /**

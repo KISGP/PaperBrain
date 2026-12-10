@@ -302,14 +302,14 @@ app.whenReady().then(() => {
       pair: resolvedSchemePair(),
     }
   })
-  ipcMain.handle('invoke', async (_event, cmd: string, args: Record<string, unknown>) => {
+  ipcMain.handle('invoke', async (event, cmd: string, args: Record<string, unknown>) => {
     try {
       if (cmd === 'welcome_get' && startupStatusOverride)
         return startupStatusOverride
       const deps = getDeps()
       if (deps && !CONFLICT_RECOVERY_COMMANDS.has(cmd) && isConflictResolutionBlocked(deps.core))
         throw new Error('同步裁决尚待恢复，请重试同步后再访问文库')
-      const result = await invokeRoute(getDeps, cmd, args ?? {})
+      const result = await invokeRoute(getDeps, cmd, args ?? {}, event.sender)
       if (cmd === 'config_save' && result === true) {
         const settingsPatch = args?.settings
         if (settingsPatch && typeof settingsPatch === 'object' && !Array.isArray(settingsPatch)) {

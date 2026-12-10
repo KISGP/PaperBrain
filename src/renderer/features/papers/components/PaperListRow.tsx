@@ -11,8 +11,7 @@ import MathText from '@renderer/components/ui/MathText'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@renderer/components/ui/Tooltip'
 import AttachmentCloudDocsMenu from '@renderer/features/papers/components/AttachmentCloudDocsMenu'
 import {
-  ATTACHMENT_DRAG_TYPE,
-  getAttachmentDrag,
+  resolveAttachmentDragFromTransfer,
   setAttachmentDrag,
 } from '@renderer/features/papers/components/attachmentDrag'
 import { useTrackSpace } from '@renderer/features/papers/components/ListPane'
@@ -50,6 +49,7 @@ import {
   X,
 } from 'lucide-react'
 import React, { useMemo, useState } from 'react'
+import toast from 'react-hot-toast'
 
 export const ROW_HEIGHT = 40
 
@@ -742,7 +742,7 @@ function FolderRow({
           style={style}
           data-paper-id={row.ownerId}
           onDragOver={(e) => {
-            if (!Array.from(e.dataTransfer.types).includes(ATTACHMENT_DRAG_TYPE))
+            if (!Array.from(e.dataTransfer.types).includes('Files'))
               return
             e.preventDefault()
             e.dataTransfer.dropEffect = 'move'
@@ -753,13 +753,18 @@ function FolderRow({
               setDragOverFolder(false)
           }}
           onDrop={(e) => {
-            const source = getAttachmentDrag(e.dataTransfer)
-            if (!source)
+            const transfer = e.dataTransfer
+            if (!Array.from(transfer.types).includes('Files'))
               return
             e.preventDefault()
             e.stopPropagation()
             setDragOverFolder(false)
-            onMoveAttachment(source.paperId, source.fileName, row.ownerId, row.path)
+            void resolveAttachmentDragFromTransfer(transfer)
+              .then((source) => {
+                if (source)
+                  onMoveAttachment(source.paperId, source.fileName, row.ownerId, row.path)
+              })
+              .catch(error => toast.error(String((error as Error)?.message || error)))
           }}
           className={cn(
             'overflow-hidden border-b border-hairline',
@@ -1049,7 +1054,7 @@ function FileRow({
           tabIndex={0}
           draggable={!isEditing}
           title={f.fileName}
-          onDragStart={e => setAttachmentDrag(e.dataTransfer, row.ownerId, f.fileName)}
+          onDragStart={e => setAttachmentDrag(e, row.ownerId, f.fileName)}
           onClick={(e) => {
             e.stopPropagation()
             if (!isEditing)
@@ -1312,7 +1317,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
         tabIndex={0}
         aria-expanded={open}
         onDragOver={(e) => {
-          if (!Array.from(e.dataTransfer.types).includes(ATTACHMENT_DRAG_TYPE))
+          if (!Array.from(e.dataTransfer.types).includes('Files'))
             return
           e.preventDefault()
           e.dataTransfer.dropEffect = 'move'
@@ -1323,13 +1328,18 @@ export const PaperRowContent = React.memo((props: RowProps) => {
             setDragOverRoot(false)
         }}
         onDrop={(e) => {
-          const source = getAttachmentDrag(e.dataTransfer)
-          if (!source)
+          const transfer = e.dataTransfer
+          if (!Array.from(transfer.types).includes('Files'))
             return
           e.preventDefault()
           e.stopPropagation()
           setDragOverRoot(false)
-          onMoveAttachment(source.paperId, source.fileName, p.id, '')
+          void resolveAttachmentDragFromTransfer(transfer)
+            .then((source) => {
+              if (source)
+                onMoveAttachment(source.paperId, source.fileName, p.id, '')
+            })
+            .catch(error => toast.error(String((error as Error)?.message || error)))
         }}
         onClick={() => onPaperClick(p.id)}
         onKeyDown={(e) => {

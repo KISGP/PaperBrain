@@ -521,6 +521,19 @@ export interface Api extends ZoteroApi {
   /** 用系统默认程序打开附件相对路径 */
   openAttachment: (id: string, name: string) => Promise<unknown>
   /**
+   * @description 把已登记附件作为系统文件拖动项启动。
+   * @param paperId 附件所属论文 id。
+   * @param fileName 附件根目录内的相对路径。
+   * @param previewDataUrl 附件拖动卡片的 PNG 数据地址。
+   */
+  startAttachmentDrag: (paperId: string, fileName: string, previewDataUrl: string) => Promise<void>
+  /**
+   * @description 判断系统拖入的文件是否来自 PaperBrain 附件目录。
+   * @param path 系统文件拖放提供的绝对路径。
+   * @returns 已登记附件来源；其它文件返回 null。
+   */
+  resolveAttachmentDrag: (path: string) => Promise<{ paperId: string, fileName: string } | null>
+  /**
    * @description 论文检索：filters 为结构化筛选，各源按共享能力表消费（不支持的维度不执行并在 UI 标明）；query 与筛选至少其一生效；cursor 为上次响应的 next（null=第一页）。
    */
   searchPapers: (

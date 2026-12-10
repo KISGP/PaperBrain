@@ -5,6 +5,7 @@
 export { commands } from './commands'
 export {
   allAttachments,
+  attachmentsByFileName,
   attachmentsOf,
   defaultPdfAttachment,
   deleteAttachmentFolderRows,
@@ -23,6 +24,7 @@ export {
 export {
   attachFile,
   type AttachmentDeps,
+  attachmentPathForDrag,
   createCanvas,
   createNote,
   DEFAULT_CANVAS_NAME,
@@ -39,6 +41,7 @@ export {
   renameAttachmentFolder,
   repairAttachments,
   replacePdf,
+  resolveAttachmentDrag,
   revealAttachment,
   setMainAttachment,
   writeText,

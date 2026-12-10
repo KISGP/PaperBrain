@@ -10,7 +10,7 @@ import {
   resolveWelcomeDirectory,
 } from '@main/app/welcome'
 import { commands as agentCommands } from '@main/domains/agent'
-import { commands as attachmentsCommands } from '@main/domains/attachments'
+import { attachmentPathForDrag, commands as attachmentsCommands } from '@main/domains/attachments'
 import { commands as canvasCommands } from '@main/domains/canvas'
 import { commands as feishuCommands } from '@main/domains/cloudDocs/feishu'
 import { commands as googleDocsCommands } from '@main/domains/cloudDocs/googleDocs'
@@ -34,7 +34,7 @@ import { commands as zoteroCommands } from '@main/domains/zotero'
 import { openLatexTab, openTab } from '@main/tabs'
 import { completeDock, deliverAttach, isUndocked, peekSnapshot, requestDock, undock } from '@main/windows/chatWindow'
 import { closePreview, openPreview, resizePreview } from '@main/windows/preview'
-import { app, dialog, shell } from 'electron'
+import { app, dialog, nativeImage, shell, type WebContents } from 'electron'
 import log from 'electron-log/main'
 import { existsSync, mkdirSync } from 'fs-extra'
 
@@ -74,17 +74,46 @@ const MIGRATION_ALLOWED = new Set(['storage_get', 'storage_migrate_cancel'])
 /**
  * @description 全命令路由：窗口/系统命令主进程就地处理；业务命令查域 handler 表。
  * @param getDeps 后端依赖访问器（应用 ready 前为 null）。
+ * @param cmd 命令名。
+ * @param a IPC 参数包。
+ * @param sender 发起 invoke 的渲染窗口。
  * @remarks 主进程将错误转换为 `invokeError` 响应，主动取消授权时保留错误码。存储迁移写锁生效期间，除放行清单外的命令一律拒绝。`open_preview` 等待网页导航完成。
  */
 export async function invokeRoute(
   getDeps: () => Deps | null,
   cmd: string,
   a: Json,
+  sender: WebContents,
 ): Promise<unknown> {
   if (migrationLocked() && !MIGRATION_ALLOWED.has(cmd)) {
     throw new Error('存储位置迁移中，暂时无法执行该操作')
   }
   switch (cmd) {
+    case 'start_attachment_drag': {
+      const deps = getDeps()
+      if (!deps)
+        throw new Error('后端未初始化')
+      if (sender.isDestroyed())
+        throw new Error('附件来源窗口已关闭')
+      if (typeof a.paperId !== 'string' || !a.paperId || typeof a.fileName !== 'string' || !a.fileName)
+        throw new TypeError('附件拖动来源无效')
+      if (
+        typeof a.previewDataUrl !== 'string'
+        || a.previewDataUrl.length > 160_000
+        || !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(a.previewDataUrl)
+      ) {
+        throw new TypeError('附件拖动预览无效')
+      }
+      const icon = nativeImage.createFromDataURL(a.previewDataUrl)
+      const size = icon.getSize()
+      if (icon.isEmpty() || size.width > 512 || size.height > 512)
+        throw new TypeError('附件拖动预览无效')
+      sender.startDrag({
+        file: attachmentPathForDrag(deps.core, a.paperId, a.fileName),
+        icon,
+      })
+      return null
+    }
     case 'welcome_get':
       return inspectWelcomeStorage()
     case 'welcome_inspect_dir':
