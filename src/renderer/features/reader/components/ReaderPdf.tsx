@@ -419,8 +419,6 @@ export default function ReaderPdf() {
     setSelectionTranslationPinned(false)
   }, [])
 
-  // 视口引擎：测量/settle/fit/布局表/虚拟化/渲染调度全归引擎；本组件只按切片订阅 settled 状态，
-  // 侧栏挤压等宽度动画期间引擎冻结 settled 状态并以 transform 桥接页面——零逐帧重渲染。
   const engine = useMemo(() => new PdfViewportEngine(), [])
   const pagesRef = useRef<HTMLDivElement>(null)
   const initialPositionRef = useRef<{ page: number, ratioY?: number, verticalOffset?: number } | null>(null)
@@ -461,7 +459,7 @@ export default function ReaderPdf() {
         : undefined,
     }
     initialPositionRef.current = initialPosition
-    engine.setInputs(inputs, { ...initialPosition, scale: saved?.scale, fitMode: saved?.fitMode })
+    engine.setInputs(inputs, { ...initialPosition, scale: saved?.scale })
     setDisplayPageInfos(pageInfos)
   }, [
     engine,
@@ -477,24 +475,11 @@ export default function ReaderPdf() {
   const scale = useViewport(engine, s => s.scale)
   const page = useViewport(engine, s => s.page)
   const viewMode = useViewport(engine, s => s.viewMode)
-  const fitMode = useViewport(engine, s => s.fitMode)
   const layout = useViewport(engine, s => s.layout)
   const renderPages = useViewport(engine, s => s.renderPages)
 
   const setScale = useCallback<React.Dispatch<React.SetStateAction<number>>>(
     v => engine.setScale(v),
-    [engine],
-  )
-  const setFitMode = useCallback<
-    React.Dispatch<React.SetStateAction<'none' | 'width' | 'height'>>
-  >(
-    (v) => {
-      engine.setFitMode(
-        typeof v === 'function'
-          ? v(engine.store.getState().fitMode)
-          : v,
-      )
-    },
     [engine],
   )
   const switchMode = useCallback(
@@ -581,11 +566,9 @@ export default function ReaderPdf() {
       const position = engine.getReadingPosition()
       if (!position)
         return
-      const viewport = engine.store.getState()
       writePdfReadingState(docInfo.paperId, docInfo.fileName, {
         ...position,
-        scale: viewport.scale,
-        fitMode: viewport.fitMode,
+        scale: engine.store.getState().scale,
       })
     }
     const scheduleSave = () => {
@@ -602,7 +585,7 @@ export default function ReaderPdf() {
     window.addEventListener('pagehide', saveNow)
     document.addEventListener('visibilitychange', onVisibilityChange)
     const unsubscribe = engine.store.subscribe((next, prev) => {
-      if (next.scale !== prev.scale || next.fitMode !== prev.fitMode)
+      if (next.scale !== prev.scale)
         scheduleSave()
     })
 
@@ -646,7 +629,7 @@ export default function ReaderPdf() {
       const { colOffsets, widths } = layout
       if (!el || !colOffsets.length)
         return [page]
-      // 与视口横向范围相交的页（fit-height 下通常两页）；集合在换页/缩放触发重渲染时刷新
+      // 与视口横向范围相交的页；集合在换页或缩放时刷新。
       const l = el.scrollLeft
       const r = l + el.clientWidth
       const out: number[] = []
@@ -717,12 +700,6 @@ export default function ReaderPdf() {
 
   // 批注 gutter 宽度：显隐只跟随批注开关，宽度恒定；侧边空间不足时页面与卡列溢出，由横向滚动消化
   const gutterWidth = annotationsVisible ? ANN_GUTTER_WIDTH : 0
-
-  const onToggleFitWidth = () => {
-    setFitMode(m => (m === 'width'
-      ? 'none'
-      : 'width'))
-  }
 
   // 稳定回调（配合 PageView 的 React.memo，避免无关页重渲染）
   const pid = active?.paperId
@@ -1522,7 +1499,7 @@ export default function ReaderPdf() {
     if (!client || !displayPageInfos || !layout.heights.length)
       return null
     if (viewMode === 'horizontal') {
-      // 横向滚动：单行从左到右（fit-height 整页可见；滚轮即横滚）
+      // 横向滚动：页面单行排列，滚轮即横滚。
       // safe 垂直居中：页高超出容器时回退顶对齐，纵向溢出保持滚达（普通居中会让顶部落在滚动原点外）
       return (
         <div className="flex h-full items-center-safe gap-3 p-6">
@@ -1575,9 +1552,8 @@ export default function ReaderPdf() {
         goPage={goPage}
         scale={scale}
         setScale={setScale}
-        fitMode={fitMode}
-        setFitMode={setFitMode}
-        onToggleFitWidth={onToggleFitWidth}
+        onFitWidth={() => engine.fitWidth()}
+        onFitHeight={() => engine.fitHeight()}
         fitDisabled={!base}
         annotationsVisible={annotationsVisible}
         onToggleAnnotations={() => setAnnotationsVisible(v => !v)}

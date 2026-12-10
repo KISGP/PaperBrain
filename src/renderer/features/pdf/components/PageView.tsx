@@ -412,13 +412,13 @@ function PageView({
         }
       : null
 
-  // 表面元素注册：引擎接管 wrap/画布/文本层的 transform 与位图上屏；卸载即注销并取消在途渲染
+  // 画布与文本层的变换由引擎写入，卸载时注销并取消在途渲染。
   useEffect(() => {
     const canvas = canvasRef.current
     const tl = textLayerRef.current
     if (!canvas || !tl)
       return
-    engine.registerSurface(pageNumber, { wrap: wrapRef.current!, canvas, textLayer: tl })
+    engine.registerSurface(pageNumber, { canvas, textLayer: tl })
     return () => engine.unregisterSurface(pageNumber)
   }, [engine, pageNumber])
   useTextLayer({
@@ -516,7 +516,6 @@ function PageView({
           ov.onPageContextMenu(e)
         }}
       >
-        {/* 画布像素尺寸与 transform 由引擎写入（interactive 桥接作用在 wrap 上，此处保持原样） */}
         <canvas ref={canvasRef} className="block" style={pdfBitmapStyle(pdfTheme)} />
         {failed && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/75 p-4 text-center text-sm text-danger-text">

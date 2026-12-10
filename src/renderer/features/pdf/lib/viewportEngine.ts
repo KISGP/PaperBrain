@@ -1,7 +1,6 @@
 /**
- * @description 视口引擎：阅读器 PDF 两相位视口架构的承载者（每标签一个实例）。settled 相位持有布局表、scale、虚拟化窗口与位图缓存，一次提交、React 切片订阅；
- * interactive 相位在容器宽连续变化期间冻结 settled，wrap 以 CSS transform 连续缩放对齐宽度——零 React 提交、零重栅格零解码；宽度静默 SETTLE_QUIET_MS 后一次结算
- * （gsap overwrite 终止补间时 onComplete 不触发，静默判定天然覆盖该边界）。位图与 scale 解耦（transform-first）：显示唯一化为 k 桥接，重栅格只剩新页首渲染与空闲对齐两类时机，interactive 期栅格只入暂存、settle 批量提交。
+ * @description 视口引擎按阅读标签持有布局、缩放与位图缓存。容器尺寸连续变化时暂存位图，静默后批量提交。
+ * 位图与文本层在按目标比例重建前通过 transform 对齐页面尺寸。
  */
 
 import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
@@ -53,7 +52,6 @@ export const ANN_GUTTER_WIDTH = 200
  * @description 视图形态：vertical=纵向单栏（默认）；dual=纵向双栏（1-2/3-4 简单配对成行）；horizontal=横向滚动单行。
  */
 export type ViewMode = 'vertical' | 'dual' | 'horizontal'
-export type FitMode = 'none' | 'width' | 'height'
 
 /**
  * @description 页面排布表：纵向单栏每页一行；双栏配对成行；横向按列排（colOffsets 为页左缘 X）。
@@ -93,7 +91,6 @@ export interface ViewportState {
   layoutPending: boolean
   /** settled scale */
   scale: number
-  fitMode: FitMode
   viewMode: ViewMode
   /** 当前页（1 基） */
   page: number
@@ -121,14 +118,12 @@ interface InitialView {
   page: number
   ratioY?: number
   scale?: number
-  fitMode?: FitMode
 }
 
 /**
  * @description 页面表面元素：引擎是这些元素 transform 与位图上屏的唯一写手。
  */
 export interface PageSurfaceEls {
-  wrap: HTMLElement
   canvas: HTMLCanvasElement
   textLayer: HTMLElement
 }
@@ -258,7 +253,6 @@ export class PdfViewportEngine {
     containerW: 0,
     layoutPending: false,
     scale: 1.2,
-    fitMode: 'none',
     viewMode: 'vertical',
     page: 1,
     renderPages: [],
@@ -331,7 +325,7 @@ export class PdfViewportEngine {
   }
 
   /**
-   * @description 更新文档侧输入：页尺寸变化重建布局并在 fit 模式下重算 scale；其余变更只影响下一次 fit 计算。
+   * @description 更新文档侧输入，页尺寸变化时按当前缩放比例重建布局。
    * @param inputs 文档尺寸、客户端与批注显示选项。
    * @param initialView 首次布局的阅读位置和缩放设置。
    * @remarks StrictMode 重跑 effect 时允许同一实例重新接收文档输入。
@@ -356,30 +350,21 @@ export class PdfViewportEngine {
       this.pendingRaster.clear()
       this.store.setState({ bitmaps: {} })
     }
-    const s = this.store.getState()
     if (initialView) {
+      const s = this.store.getState()
       const page = Math.min(initialView.page, inputs.pageCount)
       this.pageRef = page
       this.anchor = { page, ratio: initialView.ratioY ?? 0 }
       const containerW = this.el?.clientWidth ?? s.containerW
-      const fitMode = initialView.fitMode ?? s.fitMode
-      const fitScale = fitMode === 'none'
-        ? null
-        : this.fitScaleFor(fitMode, containerW)
-      const scale = fitScale ?? initialView.scale ?? s.scale
-      this.store.setState({ page, scale, fitMode, containerW })
+      const scale = initialView.scale ?? s.scale
+      this.store.setState({ page, scale, containerW })
       this.relayout()
       return
     }
     const retained = sizesChanged && !documentChanged
       ? this.captureMeasuredScroll()
       : null
-    const next = s.fitMode === 'none'
-      ? null
-      : this.fitScaleFor(s.fitMode, s.containerW)
-    if (next !== null && next !== s.scale)
-      this.commitScale(next, !retained)
-    else this.relayout(!retained)
+    this.relayout(!retained)
     this.pendingMeasuredScroll = retained && { ...retained, layout: this.store.getState().layout }
   }
 
@@ -457,24 +442,25 @@ export class PdfViewportEngine {
   }
 
   /**
-   * @description 设置 fit 模式：进入 width/height 立即按当前容器宽重算 scale 提交。
+   * @description 按实时容器宽度和批注栏占用缩放当前页面布局。
    */
-  setFitMode(mode: FitMode): void {
-    const s = this.store.getState()
-    if (s.fitMode === mode)
-      return
-    if (mode === 'none') {
-      this.store.setState({ fitMode: mode })
-      return
-    }
-    this.store.setState({ fitMode: mode })
-    const next = this.fitScaleFor(mode, s.containerW)
-    if (next !== null && next !== s.scale)
-      this.commitScale(next)
+  fitWidth(): void {
+    const next = this.fitScaleFor('width')
+    if (next !== null)
+      this.setScale(next)
   }
 
   /**
-   * @description 切换视图形态：横向强制 fit-height；双栏在 fit-width 下按两页宽之和重算。
+   * @description 按实时容器高度缩放当前页面。
+   */
+  fitHeight(): void {
+    const next = this.fitScaleFor('height')
+    if (next !== null)
+      this.setScale(next)
+  }
+
+  /**
+   * @description 切换视图形态，进入横向滚动时按当前可用高度缩放一次。
    */
   setViewMode(mode: ViewMode): void {
     const s = this.store.getState()
@@ -482,17 +468,9 @@ export class PdfViewportEngine {
       return
     if (mode !== 'vertical')
       this.anchor = { page: this.pageRef, ratio: 0 }
-    if (mode === 'horizontal') {
-      this.store.setState({ viewMode: mode, fitMode: 'height' })
-      const next = this.fitScaleFor('height', s.containerW)
-      if (next !== null && next !== s.scale)
-        this.commitScale(next)
-      else this.relayout()
-      return
-    }
     this.store.setState({ viewMode: mode })
-    if (mode === 'dual' && s.fitMode === 'width') {
-      const next = this.fitScaleFor('width', s.containerW)
+    if (mode === 'horizontal') {
+      const next = this.fitScaleFor('height')
       if (next !== null && next !== s.scale) {
         this.commitScale(next)
         return
@@ -571,7 +549,6 @@ export class PdfViewportEngine {
    * @description 注册页面表面：引擎接管其 transform 与位图上屏；已有位图时立即重上屏（页重进虚拟化窗口免重渲染）。
    */
   registerSurface(page: number, els: PageSurfaceEls): void {
-    els.wrap.style.transformOrigin = '50% 0'
     els.canvas.style.transformOrigin = '0 0'
     this.surfaces.set(page, els)
     const s = this.store.getState()
@@ -642,18 +619,19 @@ export class PdfViewportEngine {
   /**
    * @description fit scale 计算（width：基准页宽 + 批注 gutter 预留；height：可视高 - 工具余量；双栏按两页宽之和）。
    */
-  private fitScaleFor(mode: FitMode, containerW: number): number | null {
+  private fitScaleFor(axis: 'width' | 'height'): number | null {
     const { pageSizes, annotationsVisible } = this.inputs
     const base = pageSizes[this.pageRef - 1]
-    if (!base || !containerW || !this.el)
+    const el = this.el
+    if (!base || !el || !el.clientWidth)
       return null
     const clampS = (v: number) => Math.max(SCALE_MIN, Math.min(SCALE_MAX, +v.toFixed(3)))
-    if (mode === 'height') {
-      // 用 border-box 高度（含 padding，且不受滚动条出现/消失影响）来算，避免「适应高度」时
-      // 因水平滚动条忽隐忽现导致 clientHeight 反复变化 → scale 来回抖 → 最后一刻抽搐。
-      const ch = this.el.getBoundingClientRect().height
+    if (axis === 'height') {
+      // 使用不受水平滚动条显隐影响的高度。
+      const ch = el.getBoundingClientRect().height
       return clampS((ch - 56) / base.h)
     }
+    const containerW = el.clientWidth
     // 批注 gutter 预留：批注可见即按固定宽预留，单栏每页左右各一条（2g）；双栏两页各左右两条（4g）——
     // 预留必须按「有批注页渲染出的 gutter 总宽」算，少预留会让行溢出出现横向滚动
     let g = 0
@@ -663,12 +641,14 @@ export class PdfViewportEngine {
       if (containerW - 40 - 2 * ANN_GUTTER_WIDTH >= MIN_PAGE)
         g = ANN_GUTTER_WIDTH
     }
-    if (this.store.getState().viewMode === 'dual') {
-      const i = this.pageRef - 1
-      const b = i + 1 < pageSizes.length
-        ? pageSizes[i + 1].w
-        : 0
-      return clampS((containerW - 40 - GAP - 4 * g) / Math.max(1, base.w + b))
+    const { viewMode, layout } = this.store.getState()
+    if (viewMode === 'dual') {
+      const row = layout.rows[rowOfPage(this.pageRef, layout.rows)]
+      if (row?.pages.length === 2) {
+        const [left, right] = row.pages
+        const width = pageSizes[left - 1].w + pageSizes[right - 1].w
+        return clampS((containerW - 40 - GAP - 4 * g) / Math.max(1, width))
+      }
     }
     return clampS((containerW - 40 - 2 * g) / base.w)
   }
@@ -690,14 +670,13 @@ export class PdfViewportEngine {
   /**
    * @description 提交缩放与布局，取消过期栅格后重新安排首绘，并按缩放方向延迟对齐已有位图。
    */
-  private commitScale(next: number, restoreScroll = true): void {
+  private commitScale(next: number): void {
     const s = this.store.getState()
     const prev = s.scale
     const layout = buildLayout(s.viewMode, this.inputs.pageSizes, next)
     this.prevLayout = s.layout
     this.store.setState({ scale: next, layout })
-    if (restoreScroll)
-      this.restoreScrollForLayout()
+    this.restoreScrollForLayout()
     this.recomputeVirtualization()
     this.cancelStaleRasters()
     this.applySurfaceTransforms()
@@ -808,9 +787,7 @@ export class PdfViewportEngine {
   // ---------- 内部：测量扰动与两相位结算 ----------
 
   /**
-   * @description 容器尺寸扰动入口：进入 interactive（fit 模式下桥接连续缩放），静默后一次结算。
-   *  fit-width 看宽度、fit-height 看高度（getBoundingClientRect 取 current 高，含 padding）；
-   *  fit-none 下宽度变化只结算 gutter（容器宽），页面尺寸不随视口变化。
+   * @description 容器尺寸变化时暂存栅格结果，静默后提交容器尺寸与位图。
    */
   private onResize = (): void => {
     if (!this.el)
@@ -826,16 +803,6 @@ export class PdfViewportEngine {
     if (!s.layoutPending)
       this.store.setState({ layoutPending: true })
     this.phase = 'interactive'
-    if (s.fitMode === 'width') {
-      const target = this.fitScaleFor('width', w)
-      if (target !== null)
-        this.applyInteractiveBridge(target)
-    }
-    else if (s.fitMode === 'height') {
-      const target = this.fitScaleFor('height', w)
-      if (target !== null)
-        this.applyInteractiveBridge(target)
-    }
     if (this.settleTimer)
       window.clearTimeout(this.settleTimer)
     this.settleTimer = window.setTimeout(() => {
@@ -845,28 +812,16 @@ export class PdfViewportEngine {
   }
 
   /**
-   * @description interactive → settled 结算：批量提交暂存栅格；提交容器宽；fit 模式下按新尺寸重算 scale（一次提交）。
+   * @description 批量提交暂存栅格与容器宽度，结束尺寸结算。
    */
   private settle(): void {
     this.phase = 'settled'
     this.commitStaged()
-    const s = this.store.getState()
-    const widthChanged = this.lastW !== s.containerW
-    if (widthChanged)
-      this.store.setState({ containerW: this.lastW })
-    const next = s.fitMode !== 'none' && (widthChanged || s.fitMode === 'height')
-      ? this.fitScaleFor(s.fitMode, this.lastW)
-      : null
-    if (next !== null && next !== s.scale)
-      this.commitScale(next)
-    else if (widthChanged || s.fitMode !== 'none')
-      this.applySurfaceTransforms()
-    this.store.setState({ layoutPending: false })
+    this.store.setState({ containerW: this.lastW, layoutPending: false })
   }
 
   /**
-   * @description 批量提交 interactive 期暂存的栅格结果：一次 store 提交 + 批量上屏（scale 过期即弃）。
-   *  提交发生在 scale 结算之前——先上屏手头位图（桥接显示），偏差交给空闲对齐收敛。
+   * @description 批量上屏尺寸结算期间暂存的栅格结果，丢弃过期比例的位图。
    */
   private commitStaged(): void {
     if (!this.staged.length)
@@ -907,26 +862,12 @@ export class PdfViewportEngine {
   }
 
   /**
-   * @description interactive 桥接：wrap 以 scale(f) 连续缩放对齐可用宽度（内容基准与 wrap 同尺，居中缩放无跳位）。
-   */
-  private applyInteractiveBridge(target: number): void {
-    const settled = this.store.getState().scale
-    for (const els of this.surfaces.values()) {
-      const f = target / settled
-      els.wrap.style.transform = Math.abs(f - 1) < 0.0005
-        ? ''
-        : `scale(${f.toFixed(4)})`
-    }
-  }
-
-  /**
    * @description settled 桥接：位图按位图档位（k = settledScale / drawnScale）、文本层按构建档位。
    *  （k = settledScale / 构建档位）缩放填满新尺寸 wrap，各自对齐重栅格完成后收敛为 1。
    */
   private applySurfaceTransforms(): void {
     const s = this.store.getState()
     for (const [page, els] of this.surfaces) {
-      els.wrap.style.transform = ''
       const bmp = s.bitmaps[page]
       if (!bmp?.bitmap) {
         els.canvas.style.transform = ''
@@ -1040,20 +981,14 @@ export class PdfViewportEngine {
   }
 
   /**
-   * @description 当前页提交：虚拟化重算 + fit 模式下基准页尺寸变化的重算 + 新可见页栅格排程。
+   * @description 提交当前页并更新虚拟化窗口与栅格排程。
    */
   private setPageValue(np: number): void {
     if (np === this.pageRef)
       return
     this.pageRef = np
-    const s = this.store.getState()
     this.store.setState({ page: np })
     this.recomputeVirtualization()
-    if (s.fitMode !== 'none') {
-      const next = this.fitScaleFor(s.fitMode, s.containerW)
-      if (next !== null && next !== s.scale)
-        this.commitScale(next)
-    }
     this.scheduleRasters()
   }
 

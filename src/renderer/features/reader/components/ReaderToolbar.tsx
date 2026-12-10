@@ -126,9 +126,8 @@ export default function ReaderToolbar({
   goPage,
   scale,
   setScale,
-  fitMode,
-  setFitMode,
-  onToggleFitWidth,
+  onFitWidth,
+  onFitHeight,
   fitDisabled,
   annotationsVisible,
   onToggleAnnotations,
@@ -162,9 +161,8 @@ export default function ReaderToolbar({
   goPage: (n: number) => void
   scale: number
   setScale: React.Dispatch<React.SetStateAction<number>>
-  fitMode: 'none' | 'width' | 'height'
-  setFitMode: React.Dispatch<React.SetStateAction<'none' | 'width' | 'height'>>
-  onToggleFitWidth: () => void
+  onFitWidth: () => void
+  onFitHeight: () => void
   fitDisabled: boolean
   annotationsVisible: boolean
   onToggleAnnotations: () => void
@@ -959,10 +957,7 @@ export default function ReaderToolbar({
             variant="ghost"
             className={TB}
             aria-label="缩小"
-            onClick={() => {
-              setFitMode('none')
-              setScale(s => Math.max(0.4, +(s - 0.2).toFixed(2)))
-            }}
+            onClick={() => setScale(s => Math.max(0.4, +(s - 0.2).toFixed(2)))}
           >
             <Minus />
           </Button>
@@ -974,10 +969,7 @@ export default function ReaderToolbar({
             variant="ghost"
             className={TB}
             aria-label="放大"
-            onClick={() => {
-              setFitMode('none')
-              setScale(s => Math.min(4, +(s + 0.2).toFixed(2)))
-            }}
+            onClick={() => setScale(s => Math.min(4, +(s + 0.2).toFixed(2)))}
           >
             <Plus />
           </Button>
@@ -985,10 +977,9 @@ export default function ReaderToolbar({
             variant="ghost"
             className={TB}
             aria-label="适应宽度"
-            aria-pressed={fitMode === 'width'}
             title="适应宽度"
             disabled={fitDisabled}
-            onClick={onToggleFitWidth}
+            onClick={onFitWidth}
           >
             <MoveHorizontal />
           </Button>
@@ -996,13 +987,9 @@ export default function ReaderToolbar({
             variant="ghost"
             className={TB}
             aria-label="适应高度"
-            aria-pressed={fitMode === 'height'}
             title="适应高度"
             disabled={fitDisabled}
-            onClick={() =>
-              setFitMode(m => (m === 'height'
-                ? 'none'
-                : 'height'))}
+            onClick={onFitHeight}
           >
             <MoveVertical />
           </Button>

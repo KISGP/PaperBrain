@@ -1,4 +1,3 @@
-import { type FitMode } from '@renderer/features/pdf/lib/viewportEngine'
 import { logger } from '@renderer/lib/logger'
 
 /**
@@ -8,7 +7,6 @@ export interface PdfReadingState {
   page: number
   ratioY: number
   scale: number
-  fitMode: FitMode
 }
 
 const KEY_PREFIX = 'pb:pdfReading:'
@@ -46,7 +44,6 @@ export function readPdfReadingState(paperId: string, fileName: string): PdfReadi
       || !Number.isFinite(value.scale)
       || value.scale < 0.2
       || value.scale > 6
-      || (value.fitMode !== 'none' && value.fitMode !== 'width' && value.fitMode !== 'height')
     ) {
       logger().warn('PDF 阅读状态无效，已回退默认值')
       return null
@@ -56,7 +53,6 @@ export function readPdfReadingState(paperId: string, fileName: string): PdfReadi
       page: value.page as number,
       ratioY: value.ratioY,
       scale: value.scale,
-      fitMode: value.fitMode,
     }
   }
   catch (error) {
