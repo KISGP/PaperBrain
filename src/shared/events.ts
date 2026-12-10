@@ -16,6 +16,9 @@ import { type ZoteroConnectorBindFailure } from '@shared/zotero'
 export interface BackendEventPayload {
   // ---- 库与字典 ----
   'server-changed': null
+  /** 创建标签字典项，不涉及论文挂载。 */
+  'tag-dictionary-changed': null
+  /** 论文的用户标签或出处继承标签变化。 */
   'paper-tags-changed': { paperIds: string[] }
   /** 期刊指标批量刷新的增量写入；字典、图谱与论文窗口等批次结束由 paper-tags-changed 刷新。 */
   'paper-tags-updated': { paperIds: string[] }

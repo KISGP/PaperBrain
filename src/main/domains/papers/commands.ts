@@ -244,7 +244,7 @@ export const commands: Record<string, Cmd> = {
         ? null
         : String(a.parentId),
     )
-    d.emit('server-changed', null)
+    d.emit('tag-dictionary-changed', null)
     return tag
   },
   reorder_tags: (d, a) => {

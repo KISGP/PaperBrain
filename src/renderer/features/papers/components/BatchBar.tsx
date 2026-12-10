@@ -56,7 +56,7 @@ export default function BatchBar({
     }
   }
 
-  /** 按斜杠路径逐级建链（单名=顶级）并把叶标签套用到所有选中（字典刷新由 server-changed 事件统一驱动） */
+  /** 按斜杠路径逐级建链并将叶标签套用到所有选中论文。 */
   const createTag = async (): Promise<void> => {
     const path = newTag.trim()
     if (!path)

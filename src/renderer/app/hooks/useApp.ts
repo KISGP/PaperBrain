@@ -43,8 +43,8 @@ function patchWindowRows(qc: QueryClient, id: string, patch: PaperPatch | Paper)
   qc.setQueriesData<PaperPage>({
     queryKey: ['paperPage'],
   }, (old) => {
-    if (!old || !Array.isArray(old.rows))
-      return old
+    if (!old?.rows.some(row => row.id === id))
+      return undefined
     return {
       ...old,
       rows: old.rows.map(r => (r.id === id
@@ -137,6 +137,8 @@ export function useApp() {
         const updated = await window.api.updatePaper(id, patch)
         if (updated && updated.id) {
           // 写命令返回完整行：详情缓存直存，窗口缓存投影成列表行（剥摘要/附件重字段）
+          if (patch.tagChange)
+            void qc.cancelQueries({ queryKey: ['paperDetail', id], exact: true })
           qc.setQueryData(['paperDetail', id], updated)
           patchWindowRows(qc, id, paperToListItem(updated))
           // 标签/来源变化会改字典与计数
@@ -148,10 +150,11 @@ export function useApp() {
         }
       }
       catch (e) {
-        // 持久化失败：乐观值不可信，整窗重取回滚 + 用户可见报错
         toast.error(`保存修改失败：${String((e as Error)?.message ?? e)}`)
-        bumpPaperWindow()
-        reloadDict()
+        if (!patch.tagChange) {
+          bumpPaperWindow()
+          reloadDict()
+        }
       }
     },
     [qc, reloadDict],

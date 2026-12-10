@@ -70,7 +70,7 @@ export default function TagEditor({
       tagChange: { tagId: tag.id, action: 'remove' },
     })
   }
-  /** 斜杠路径逐级建链并挂叶（字典刷新由 add_tag 的 server-changed 事件统一驱动） */
+  /** 斜杠路径逐级建链并挂叶，字典随标签创建事件刷新。 */
   const createFromPath = async (path: string): Promise<void> => {
     try {
       const leaf = await ensureTagChain(path)
