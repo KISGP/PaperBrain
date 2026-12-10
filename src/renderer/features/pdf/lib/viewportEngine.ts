@@ -8,9 +8,9 @@ import { type PdfRenderResult } from '@renderer/features/pdf/pdfWorker/pdfDocTyp
 import { createStore } from 'zustand/vanilla'
 
 /**
- * @description 页面排布间距 / 留白（与容器 gap-3 / py-6 一致；横向模式 px-6 对应 PADX）。
+ * @description 相邻纸张的基础间距，与页面容器的 gap-3 一致。
  */
-const GAP = 12
+export const PDF_PAGE_GAP = 12
 const PADY = 24
 const PADX = 24
 /**
@@ -185,7 +185,7 @@ function buildLayout(viewMode: ViewMode, pageSizes: { w: number, h: number }[], 
       ]
       const h = Math.max(...pages.map(p => heights[p - 1]))
       rows.push({ pages, offset: y, height: h })
-      y += h + GAP
+      y += h + PDF_PAGE_GAP
     }
     const offsets = Array.from({ length: heights.length }, () => 0)
     for (const r of rows) {
@@ -205,7 +205,7 @@ function buildLayout(viewMode: ViewMode, pageSizes: { w: number, h: number }[], 
     let x = PADX
     for (let i = 0; i < widths.length; i++) {
       colOffsets.push(x)
-      x += widths[i] + GAP
+      x += widths[i] + PDF_PAGE_GAP
     }
     const contentH = heights.length
       ? Math.max(...heights)
@@ -229,7 +229,7 @@ function buildLayout(viewMode: ViewMode, pageSizes: { w: number, h: number }[], 
       offset: y,
       height: heights[i],
     })
-    y += heights[i] + GAP
+    y += heights[i] + PDF_PAGE_GAP
   }
   return {
     heights,
@@ -647,7 +647,7 @@ export class PdfViewportEngine {
       if (row?.pages.length === 2) {
         const [left, right] = row.pages
         const width = pageSizes[left - 1].w + pageSizes[right - 1].w
-        return clampS((containerW - 40 - GAP - 4 * g) / Math.max(1, width))
+        return clampS((containerW - 40 - PDF_PAGE_GAP - 4 * g) / Math.max(1, width))
       }
     }
     return clampS((containerW - 40 - 2 * g) / base.w)

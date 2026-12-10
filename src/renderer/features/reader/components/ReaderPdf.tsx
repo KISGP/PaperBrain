@@ -17,7 +17,7 @@ import { useFindSession } from '@renderer/features/pdf/hooks/useFindSession'
 import usePdfDoc from '@renderer/features/pdf/hooks/usePdfDoc'
 import { useViewport } from '@renderer/features/pdf/hooks/useViewport'
 import { useReadingEvidence } from '@renderer/features/pdf/lib/readingEvidence'
-import { ANN_GUTTER_WIDTH, PdfViewportEngine, type ViewMode } from '@renderer/features/pdf/lib/viewportEngine'
+import { ANN_GUTTER_WIDTH, PDF_PAGE_GAP, PdfViewportEngine, type ViewMode } from '@renderer/features/pdf/lib/viewportEngine'
 import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { type OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import FormulaPanel from '@renderer/features/reader/components/FormulaPanel'
@@ -476,6 +476,7 @@ export default function ReaderPdf() {
   const page = useViewport(engine, s => s.page)
   const viewMode = useViewport(engine, s => s.viewMode)
   const layout = useViewport(engine, s => s.layout)
+  const containerW = useViewport(engine, s => s.containerW)
   const renderPages = useViewport(engine, s => s.renderPages)
 
   const setScale = useCallback<React.Dispatch<React.SetStateAction<number>>>(
@@ -1005,6 +1006,47 @@ export default function ReaderPdf() {
   )
   const EMPTY_ANNS: Annotation[] = useMemo(() => [], [])
   const activeAnns = (pid && fname && anns[docKey]) || EMPTY_ANNS
+  const verticalGutterWidth = viewMode !== 'horizontal' && activeAnns.some(a => a.kind !== 'ink' && a.kind !== 'text')
+    ? gutterWidth
+    : 0
+  const verticalRows = useMemo(() => layout.rows.map(({ pages }) => {
+    const paired = pages.length === 2
+    const paperWidth = pages.reduce((sum, n) => sum + layout.widths[n - 1], paired ? PDF_PAGE_GAP : 0)
+    const innerGutter = paired
+      ? 2 * verticalGutterWidth
+      : 0
+    // 双页的内侧轨道超出对齐框：居中时均分到两侧，靠起点时向右延伸。
+    const before = paperWidth <= containerW
+      ? innerGutter / 2
+      : 0
+    const centeredSpace = Math.floor(Math.max(0, containerW - paperWidth) / 2)
+    return {
+      pages,
+      gap: PDF_PAGE_GAP + innerGutter,
+      before,
+      after: innerGutter - before,
+      inset: Math.max(0, verticalGutterWidth + before - centeredSpace),
+    }
+  }), [containerW, layout, verticalGutterWidth])
+  // 预留视口左侧可滚达的批注空间，并补偿滚动位置以保持纸张对齐。
+  const gutterInset = verticalRows.reduce((max, row) => Math.max(max, row.inset), 0)
+  const previousGutterInsetRef = useRef<number | null>(0)
+  useLayoutEffect(() => {
+    const el = pagesRef.current
+    if (!el)
+      return
+    if (viewMode === 'horizontal') {
+      previousGutterInsetRef.current = null
+      return
+    }
+    const previous = previousGutterInsetRef.current
+    previousGutterInsetRef.current = gutterInset
+    if (previous !== gutterInset) {
+      el.scrollLeft = previous === null
+        ? gutterInset
+        : el.scrollLeft + gutterInset - previous
+    }
+  }, [gutterInset, viewMode])
   // 侧栏标注列表只列文本批注：画笔笔迹纯页面涂鸦，不进列表（页面上右键改色/删除）
   const listAnns = useMemo(
     () => sortAnnotationsByReadingOrder(activeAnns.filter(a => a.kind !== 'ink')),
@@ -1427,6 +1469,7 @@ export default function ReaderPdf() {
         scale={scale}
         priority={priority}
         gutterWidth={gutterWidth}
+        gutterInFlow={viewMode === 'horizontal'}
         gutterSpillIn={viewMode === 'horizontal'
           ? null
           : gutterSpills.get(spillFrom) ?? null}
@@ -1511,22 +1554,17 @@ export default function ReaderPdf() {
         </div>
       )
     }
-    if (viewMode === 'dual') {
-      // 纵向双栏：1-2/3-4 简单配对成行，行内顶对齐，纵向滚动
-      return (
-        <div className="flex flex-col items-center-safe gap-3 py-6">
-          {layout.rows.map(row => (
-            <div key={row.pages[0]} className="flex items-start gap-3">
-              {row.pages.map(n => renderPage(n, n === page))}
-            </div>
-          ))}
-        </div>
-      )
-    }
-    // 纵向单栏（safe 居中：页宽超出容器时回退起点对齐，横向溢出保持滚达，同双栏）
     return (
-      <div className="flex flex-col items-center-safe gap-3 py-6">
-        {pageSizes.map((_, i) => renderPage(i + 1, i + 1 === page))}
+      <div className="flex w-full flex-col items-center-safe gap-3 py-6" style={{ marginLeft: gutterInset }}>
+        {verticalRows.map(({ pages, gap, before, after }) => (
+          <div
+            key={pages[0]}
+            className="flex w-max items-start"
+            style={{ columnGap: gap, marginLeft: -before, marginRight: -after }}
+          >
+            {pages.map(n => renderPage(n, n === page))}
+          </div>
+        ))}
       </div>
     )
   }
