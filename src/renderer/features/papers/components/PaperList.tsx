@@ -154,6 +154,7 @@ export default function PaperList({
   const cancelDownload = useDownloads(s => s.cancel)
   const cancelCopy = useDownloads(s => s.cancelAttachmentCopy)
   const tasksByPaperId = useMemo(() => tasksByPaper(tasks), [tasks])
+  const inspectorOpen = useUiStore(s => s.inspectorOpen)
   const activatePaper = useUiStore(s => s.activatePaper)
   const togglePaperRow = useUiStore(s => s.togglePaperRow)
   const clearPaperRows = useUiStore(s => s.clearPaperRows)
@@ -601,7 +602,9 @@ export default function PaperList({
       {/* 不带拖拽区：app-region 按树序并集结算，工具行的 drag 会盖回浮动窗控的 no-drag；条带拖拽由顶栏行兜底 */}
       <div
         className={cn(
-          'relative z-40 flex h-11 flex-none items-center gap-1 border-b border-hairline pr-titlebar-reserve',
+          'relative z-40 flex h-11 flex-none items-center gap-1 border-b border-hairline',
+          'transition-[padding-right] duration-220 ease-[cubic-bezier(0.33,1,0.67,1)]',
+          inspectorOpen ? 'pr-3' : 'pr-titlebar-reserve',
           toolbarStart ? 'pl-pane-label' : 'pl-3',
         )}
       >
