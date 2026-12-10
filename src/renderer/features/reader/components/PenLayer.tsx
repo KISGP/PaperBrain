@@ -51,11 +51,13 @@ export default function PenLayer({
   settings,
   annotations,
   onCreate,
+  onAnnotationCreated,
 }: {
   containerRef: RefObject<HTMLDivElement | null>
   settings: PenSettings
   annotations: Annotation[]
   onCreate: (segment: AnnotationSegment, color: string) => Promise<Annotation | null>
+  onAnnotationCreated: (annotation: Annotation) => void
 }) {
   const [, forceRender] = useReducer((version: number) => version + 1, 0)
   const entriesRef = useRef<PenEntry[]>([])
@@ -66,6 +68,8 @@ export default function PenLayer({
   const commitTimerRef = useRef<number | null>(null)
   const onCreateRef = useRef(onCreate)
   onCreateRef.current = onCreate
+  const onAnnotationCreatedRef = useRef(onAnnotationCreated)
+  onAnnotationCreatedRef.current = onAnnotationCreated
   const settingsRef = useRef(settings)
   settingsRef.current = settings
   /** rAF 唤醒器由 mount effect 注入（设置预览从组件层唤起） */
@@ -107,6 +111,7 @@ export default function PenLayer({
         .then((a) => {
           if (a) {
             for (const e of run) e.id = a.id
+            onAnnotationCreatedRef.current(a)
           }
           else {
             dropEntries(run)
@@ -224,6 +229,8 @@ export default function PenLayer({
     const onPointerDown = (e: PointerEvent) => {
       if (e.target === container)
         return
+      if (e.target instanceof Element && e.target.closest('[data-pen-ignore]'))
+        return
       // 右键放行:笔迹右键菜单可用;仅左键进入涂写态
       if (e.button !== 0)
         return
@@ -316,6 +323,8 @@ export default function PenLayer({
      */
     const onBlock = (e: Event) => {
       if (e.target === container)
+        return
+      if (e.target instanceof Element && e.target.closest('[data-pen-ignore]'))
         return
       e.preventDefault()
       e.stopPropagation()

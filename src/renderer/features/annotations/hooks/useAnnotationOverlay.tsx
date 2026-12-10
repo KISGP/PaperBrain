@@ -64,7 +64,7 @@ export default function useAnnotationOverlay(opts: {
   onPickColor: (color: string) => void
   userColors: AnnColor[]
   onCreate: (segment: AnnotationSegment, color: string, kind: AnnotationKind) => Promise<Annotation | null>
-  onUpdate: (id: string, patch: { comment?: string, color?: string, kind?: string, style?: string | null, segments?: AnnotationSegment[] }) => void
+  onUpdate: (id: string, patch: { comment?: string, color?: string, kind?: string, style?: string | null, segments?: AnnotationSegment[] }) => void | Promise<boolean>
   onDelete: (id: string) => void
 }) {
   const {
@@ -97,6 +97,7 @@ export default function useAnnotationOverlay(opts: {
   /** 点击高亮后的钉住态：把手常驻显示，不随卡片悬停消失；点空白处取消 */
   const [pinnedId, setPinnedId] = useState<string | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [inkMovePreview, setInkMovePreview] = useState<{ id: string, segments: AnnotationSegment[] } | null>(null)
   const [heights, setHeights] = useState(() => new Map<string, number>())
   const [previousCardDragging, setPreviousCardDragging] = useState(cardDragging)
   if (previousCardDragging !== cardDragging) {
@@ -109,11 +110,17 @@ export default function useAnnotationOverlay(opts: {
   const quadsFor = (a: Annotation) => quadsForOf(a, pageNumber)
 
   // 边缘拖动：批注交互 hook，依赖页面表面的 wrap/textLayer refs
+  const updateEdgeAnnotation = useCallback(
+    (id: string, patch: Parameters<typeof onUpdate>[1]) => {
+      void onUpdate(id, patch)
+    },
+    [onUpdate],
+  )
   const { dragQuads, startHandleDrag } = useEdgeDrag({
     wrapRef,
     textLayerRef,
     pageNumber,
-    onUpdate,
+    onUpdate: updateEdgeAnnotation,
   })
 
   const pageAnns = useMemo(() => annotations.filter(a => quadsForOf(a, pageNumber).length > 0), [annotations, pageNumber])
@@ -325,7 +332,7 @@ export default function useAnnotationOverlay(opts: {
       return current
     })
     if (a && (a.comment || '') !== comment)
-      onUpdate(id, { comment })
+      void onUpdate(id, { comment })
   }
 
   const addComment = (id: string) => {
@@ -417,6 +424,8 @@ export default function useAnnotationOverlay(opts: {
     pinnedId,
     activeId: visibleActiveId,
     setActiveId,
+    inkMovePreview,
+    setInkMovePreview,
     cardDragging,
     cardRefs: cardElementsRef,
     cardAnns,

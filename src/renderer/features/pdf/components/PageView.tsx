@@ -42,6 +42,8 @@ function PageView({
   gutterWidth,
   annotationsVisible,
   annotations,
+  lastCreatedInk,
+  onInkAutoSelected,
   onOpeningCardLayout,
   annotationCardOrder,
   gutterSpillIn,
@@ -94,6 +96,10 @@ function PageView({
   gutterWidth: number
   annotationsVisible: boolean
   annotations: Annotation[]
+  /** 最近保存的笔迹标注：对应页面自动进入选中态。 */
+  lastCreatedInk: { id: string, page: number } | null
+  /** 笔迹进入选中态后消费自动选中请求。 */
+  onInkAutoSelected: (id: string) => void
   onOpeningCardLayout?: () => void
   annotationCardOrder: AnnotationCardOrder | null
   /** 上一页 gutter 溢入本页页底的深度（跨页链式预留的输入；首页或横向模式为 null） */
@@ -196,7 +202,7 @@ function PageView({
   })
   const updateOverlayAnnotation = useCallback(
     (id: string, patch: Parameters<typeof onUpdate>[1]) => {
-      void onUpdate(id, patch)
+      return onUpdate(id, patch)
     },
     [onUpdate],
   )
@@ -450,6 +456,22 @@ function PageView({
     onUpdate: updateOverlayAnnotation,
     onDelete,
   })
+  const setActiveAnnotationId = ov.setActiveId
+  useEffect(() => {
+    if (
+      lastCreatedInk?.page === pageNumber
+      && annotations.some(annotation => annotation.id === lastCreatedInk.id && annotation.kind === 'ink')
+    ) {
+      setActiveAnnotationId(lastCreatedInk.id)
+      onInkAutoSelected(lastCreatedInk.id)
+    }
+  }, [
+    annotations,
+    lastCreatedInk,
+    onInkAutoSelected,
+    pageNumber,
+    setActiveAnnotationId,
+  ])
   useLayoutEffect(() => onOpeningCardLayout?.(), [onOpeningCardLayout, ov.cardsReady])
   // 页卸载即清除登记：虚拟化滚出窗口的页不再向下游供陈旧预留
   useEffect(() => () => onGutterSpillChange(pageNumber, null), [onGutterSpillChange, pageNumber])
@@ -620,6 +642,7 @@ function PageView({
           })()}
 
         <PageOverlayControls
+          key={`${pageNumber}:${ov.activeId ?? ''}`}
           ov={ov}
           size={size}
           pageNumber={pageNumber}

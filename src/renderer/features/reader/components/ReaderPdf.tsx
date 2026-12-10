@@ -113,6 +113,7 @@ export default function ReaderPdf() {
   // 连续标注激活态（会话内记忆）：none=未激活（拖选弹创建浮条）；互斥、再点已激活的退出。
   // 记忆色由创建取色同步（工具栏激活时图标着该色），仅会话内沿用，重启回默认。
   const [readerToolMode, setReaderToolMode] = useState<AnnotationKind | 'laser' | 'none'>('none')
+  const [lastCreatedInk, setLastCreatedInk] = useState<{ id: string, page: number } | null>(null)
   const annMode = readerToolMode === 'laser'
     ? 'none'
     : readerToolMode
@@ -967,6 +968,16 @@ export default function ReaderPdf() {
     },
     [pid, fname, addAnnotation],
   )
+  const onInkCreatedCb = useCallback((annotation: Annotation) => {
+    const page = annotation.segments?.[0]?.page
+    if (typeof page === 'number' && Number.isFinite(page))
+      setLastCreatedInk({ id: annotation.id, page })
+  }, [])
+  const onInkAutoSelectedCb = useCallback((id: string) => {
+    setLastCreatedInk(current => current?.id === id
+      ? null
+      : current)
+  }, [])
   // 标注列表：类型/样式 patch（改为高亮/下划线、下划线直线/波浪）
   const onUpdateMetaCb = useCallback(
     (id: string, patch: { kind?: string, style?: string | null }) => {
@@ -1445,6 +1456,8 @@ export default function ReaderPdf() {
         onGutterSpillChange={onGutterSpillChange}
         annotationsVisible={annotationsVisible}
         annotations={activeAnns}
+        lastCreatedInk={lastCreatedInk}
+        onInkAutoSelected={onInkAutoSelectedCb}
         onOpeningCardLayout={notifyCardLayout}
         annotationCardOrder={pendingLayout !== undefined
           ? pendingLayout
@@ -1702,6 +1715,7 @@ export default function ReaderPdf() {
                     settings={penSettings}
                     annotations={activeAnns}
                     onCreate={onCreatePenCb}
+                    onAnnotationCreated={onInkCreatedCb}
                   />
                 )
               : null}

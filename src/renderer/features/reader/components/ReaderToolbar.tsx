@@ -35,6 +35,7 @@ import {
   Plus,
   Type,
   Underline,
+  X,
 } from 'lucide-react'
 import {
   useCallback,
@@ -441,7 +442,7 @@ export default function ReaderToolbar({
                 className="fixed z-50 w-60 rounded-md border border-panel-border bg-panel p-2 shadow-pb-float"
                 style={{ left: penMenuPosition?.left ?? 0, top: penMenuPosition?.top ?? 0 }}
               >
-                <div className="flex flex-wrap gap-1 px-1 pb-1.5">
+                <div className="flex flex-wrap items-center gap-1 px-1 pb-1.5">
                   {userColors.map(c => (
                     <Button
                       key={c.c}
@@ -466,6 +467,17 @@ export default function ReaderToolbar({
                       />
                     </Button>
                   ))}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="ml-auto size-5"
+                    aria-label="关闭画笔设置"
+                    title="关闭画笔设置"
+                    onClick={() => setPenPanelOpen(false)}
+                  >
+                    <X size={14} />
+                  </Button>
                 </div>
                 {/* 实时样笔预览：色/宽/笔型参数任何改动立即按真实参数重画（笔宽按 800px 基准页宽 1:1 展示） */}
                 <div aria-hidden="true" className="mb-1.5 overflow-hidden rounded-md border border-hairline bg-panel-soft">

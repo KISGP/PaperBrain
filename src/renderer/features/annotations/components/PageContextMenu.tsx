@@ -51,7 +51,7 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
               className="size-5 rounded-full transition-transform duration-100 hover:scale-110 active:scale-95"
               onClick={() => {
                 if (pageMenu.a.color !== c.c)
-                  onUpdate(pageMenu.a.id, { color: c.c })
+                  void onUpdate(pageMenu.a.id, { color: c.c })
                 setPageMenu(null)
               }}
             >
@@ -88,7 +88,7 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
                 )}
                 onClick={() => {
                   if (!cur)
-                    onUpdate(pageMenu.a.id, { kind })
+                    void onUpdate(pageMenu.a.id, { kind })
                   setPageMenu(null)
                 }}
               >

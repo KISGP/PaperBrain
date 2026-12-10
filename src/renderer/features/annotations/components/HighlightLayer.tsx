@@ -1,7 +1,6 @@
 /**
  * @description 批注高亮层：SVG 绘制高亮与下划线与画笔笔迹；由 pdf/PageView 置于文本层之前。
- * 高亮层（不拦截指针，保证文字可选中）：每条批注的所有行矩形合成一条 path，
- * 重叠处只按一次半透明填充，避免出现深色“重复/重叠”带；选中时描蓝边。
+ * 高亮层不拦截指针，保证文字可选中；画笔的选中边界由页内控件层绘制。
  */
 
 import { type PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
@@ -50,10 +49,12 @@ export default function HighlightLayer({
             const flashKey2 = a.id + (flashing
               ? `-f${flashKey ?? 0}`
               : '')
-            // 画笔：每段各笔画按段内笔型快照确定性重放轮廓，全部合成一条 path（重叠处只按一次填充）；
-            // 选中时沿轮廓描一圈暗边作为选中指示（笔迹本身实色，不做透明度变化）
+            // 画笔：每段各笔画按段内笔型快照确定性重放轮廓，全部合成一条 path（重叠处只按一次填充）。
             if (a.kind === 'ink') {
-              const d = (a.segments ?? [])
+              const segments = ov.inkMovePreview?.id === a.id
+                ? ov.inkMovePreview.segments
+                : a.segments ?? []
+              const d = segments
                 .filter(s => s.page === pageNumber && s.points?.length)
                 .flatMap(s =>
                   s.points!.map(stroke =>
@@ -77,8 +78,6 @@ export default function HighlightLayer({
                   d={d}
                   fillRule="nonzero"
                   fill={a.color || DEFAULT_ANN_COLOR}
-                  stroke={sel ? 'rgba(0,0,0,0.35)' : undefined}
-                  strokeWidth={sel ? 1.5 : undefined}
                 />
               )
             }
