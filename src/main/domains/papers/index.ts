@@ -14,6 +14,7 @@ export {
   getAnnotation,
   getReadingTrace,
   listAnnotations,
+  markLastReadAt,
   saveReadingTrace,
 } from './repos/annotations'
 

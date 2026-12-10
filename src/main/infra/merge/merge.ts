@@ -126,8 +126,8 @@ function mergeFields(
     const baseValue = valueAt(base, field)
     const localValue = valueAt(local, field)
     const remoteValue = valueAt(remote, field)
-    // updated_at 仅作展示：两侧各自写入即视为不同，不参与冲突裁决
-    if (field === 'updated_at') {
+    // 更新时间与最后阅读时间均按较新时间合并，不进入人工冲突裁决。
+    if (field === 'updated_at' || field === 'last_read_at') {
       const latest
         = [baseValue, localValue, remoteValue]
           .filter(value => value.present)

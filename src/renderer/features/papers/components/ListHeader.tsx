@@ -140,7 +140,7 @@ export default function ListHeader() {
       startSettle(dragNow.id, dragNow.dx)
   }
 
-  /** 列头点击循环排序：无关列→升序→降序→取消（恢复默认序） */
+  /** 列头点击循环排序：无关列→升序→降序→取消（恢复最近活动默认顺序）。 */
   const cycleSort = (id: ColumnId) => {
     const s = useListColumnsStore.getState()
     if (s.sortKey !== id)

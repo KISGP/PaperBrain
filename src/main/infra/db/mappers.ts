@@ -33,6 +33,7 @@ export type AnnotationRow = typeof annotations.$inferSelect
  * @param tagIds 论文关联的标签标识。
  * @param groupIds 论文关联的分组标识。
  * @param venueName 由 venueId 解析的展示用刊物名。
+ * @param lastReadAt 最近阅读时间。
  */
 export function rowToPaper(
   r: PaperRow,
@@ -42,6 +43,7 @@ export function rowToPaper(
   tagIds: string[],
   groupIds: string[],
   venueName: string | null,
+  lastReadAt: string | null = null,
 ): Json {
   const base: Json = {
     id: r.id,
@@ -61,6 +63,7 @@ export function rowToPaper(
     comment: r.comment ?? null,
     progress: r.progress ?? null,
     progressSource: r.progressSource ?? 'auto',
+    lastReadAt,
     pinned: r.pinned === 1,
     createdAt: createdAt ?? null,
     tagIds,

@@ -67,13 +67,19 @@ export const COLUMNS: readonly ColumnDef[] = [
     width: 110,
     minWidth: 96,
   },
+  {
+    id: 'lastReadAt',
+    label: '最后阅读时间',
+    width: 160,
+    minWidth: 128,
+  },
 ]
 
 export type SortDir = 'asc' | 'desc'
 
 const LOCKED_ID: ColumnId = 'title'
 const DEFAULT_ORDER: ColumnId[] = COLUMNS.map(c => c.id)
-// 添加日期默认藏进表头显隐菜单，不占默认布局宽度
+// 添加日期默认隐藏；最后阅读时间默认显示。
 const DEFAULT_HIDDEN: ColumnId[] = ['addedAt']
 const STORAGE_KEY = 'pb:listColumns'
 const KNOWN_IDS = new Set<string>(COLUMNS.map(c => c.id as string))
@@ -130,7 +136,7 @@ function sanitizeIds(value: unknown): ColumnId[] {
 /**
  * @description 读取持久化的列配置（localStorage）。
  * @returns 校验后的列序与显隐集合；缺省或损坏时回退默认并记日志。
- * @remarks order 缺列时整体回退默认；hidden 丢弃未知项后宽容采用。
+ * @remarks 旧配置仅缺最后阅读时间列时保留其余偏好并补入新列；其它列序损坏时回退默认。
  */
 function readStored(): StoredColumns {
   try {
@@ -138,14 +144,27 @@ function readStored(): StoredColumns {
     if (!raw)
       return { order: DEFAULT_ORDER, hidden: DEFAULT_HIDDEN, widths: {} }
     const parsed = JSON.parse(raw) as { order?: unknown, hidden?: unknown, widths?: unknown }
-    const order = sanitizeIds(parsed.order)
-    if (!order.length || order.length !== COLUMNS.length) {
+    const rawOrder = Array.isArray(parsed.order)
+      ? parsed.order
+      : []
+    const order = sanitizeIds(rawOrder)
+    const missing = COLUMNS
+      .map(c => c.id)
+      .filter(id => !order.includes(id))
+    const olderOrder
+      = missing.length === 1
+        && missing[0] === 'lastReadAt'
+        && rawOrder.length === order.length
+        && order.length === COLUMNS.length - 1
+    if (!order.length || (order.length !== COLUMNS.length && !olderOrder)) {
       logger().warn('[listColumns] 列序配置损坏，回退默认', raw)
       return { order: DEFAULT_ORDER, hidden: DEFAULT_HIDDEN, widths: {} }
     }
     const hidden = sanitizeIds(parsed.hidden).filter(id => id !== LOCKED_ID)
     return {
-      order,
+      order: olderOrder
+        ? [...order, 'lastReadAt']
+        : order,
       hidden,
       widths: sanitizeWidths(parsed.widths),
     }
@@ -175,7 +194,7 @@ interface ListColumnsState {
   hidden: ColumnId[]
   /** 手动调宽覆盖表（id→px）；缺条目用列默认宽，弹性列始终以 1fr 吸收剩余、忽略此表 */
   widths: Partial<Record<ColumnId, number>>
-  /** 当前排序列（null = 默认序，即入库原序；会话级，不持久化） */
+  /** 当前排序列（null = 按添加或最后阅读时间的较新者降序；会话级，不持久化）。 */
   sortKey: ColumnId | null
   /** 排序方向 */
   sortDir: SortDir
@@ -186,7 +205,7 @@ interface ListColumnsState {
   toggleColumn: (id: ColumnId) => void
   /** 气泡选择排序：激活某列即独占排序 */
   setSort: (key: ColumnId, dir: SortDir) => void
-  /** 恢复默认序（入库原序） */
+  /** 恢复按最近活动时间排列的默认顺序。 */
   clearSort: () => void
 
   /** 调宽拖拽中的冻结快照（null=无）：其他列固定于当前实际宽，被拖列实时宽由把手写入 */

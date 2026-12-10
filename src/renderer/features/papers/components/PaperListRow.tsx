@@ -19,7 +19,7 @@ import { useTrackSpace } from '@renderer/features/papers/components/ListPane'
 import { COLUMN_SHIFT_TRANSITION, type ColumnDef, columnShift, FALLBACK_MIN_WIDTH, fitWidths, gridTemplate, useListColumnsStore, visibleColumns } from '@renderer/features/papers/store/listColumns'
 import { cn } from '@renderer/lib/cn'
 import { fmtBytes } from '@renderer/lib/format'
-import { addedDateTextOf, dateTextOf, shortAuthors } from '@renderer/lib/paper'
+import { addedDateTextOf, dateTextOf, lastReadTextOf, shortAuthors } from '@renderer/lib/paper'
 import { usedRootFontSize } from '@renderer/lib/rootFontSize'
 import { DOWNLOAD_KIND_NOUNS, type DownloadTask } from '@renderer/store/downloads'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
@@ -290,6 +290,21 @@ function Cell({
           <span className="min-w-0 truncate">{addedDateTextOf(p)}</span>
         </div>
       )
+    case 'lastReadAt': {
+      const text = lastReadTextOf(p)
+      return (
+        <div
+          className={cn(
+            'flex min-w-0 items-center pr-3 text-faint tabular-nums',
+            sepCls,
+          )}
+          style={cellStyle}
+          title={text || undefined}
+        >
+          <span className="min-w-0 truncate">{text}</span>
+        </div>
+      )
+    }
     case 'venue':
       return (
         <div

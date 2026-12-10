@@ -161,6 +161,8 @@ export interface Paper {
   pinned?: boolean
   /** 进度值来源：'auto'=自动估算（阅读证据融合）| 'manual'=手动设置（自动让位） */
   progressSource?: 'auto' | 'manual'
+  /** 论文最后阅读时间。 */
+  lastReadAt?: string | null
   /** 注释：arXiv comment 或用户自记（Markdown） */
   comment?: string
   url?: string
@@ -190,7 +192,7 @@ export interface PaperDetail extends Paper {
  */
 export type PaperPatch = Omit<
   Partial<Paper>,
-  'title' | 'abstract' | 'comment' | 'url' | 'doi' | 'venue' | 'volume' | 'issue' | 'pages' | 'authors'
+  'title' | 'abstract' | 'comment' | 'url' | 'doi' | 'venue' | 'volume' | 'issue' | 'pages' | 'authors' | 'lastReadAt'
 > & {
   title?: string | null
   abstract?: string | null
@@ -210,7 +212,7 @@ export type PaperPatch = Omit<
 /**
  * @description 可排序的列键（与列表列定义同一值域；主进程排序与渲染层共用）。
  */
-export type PaperSortKey = 'title' | 'authors' | 'year' | 'venue' | 'tags' | 'addedAt'
+export type PaperSortKey = 'title' | 'authors' | 'year' | 'venue' | 'tags' | 'addedAt' | 'lastReadAt'
 
 /**
  * @description 排序方向。

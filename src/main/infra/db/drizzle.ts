@@ -463,6 +463,7 @@ export const readingTrace = sqliteTable('reading_trace', {
     .primaryKey()
     .references(() => papers.id, { onDelete: 'cascade' }),
   trace: text('trace').notNull().default('{}'),
+  lastReadAt: text('last_read_at'),
   updatedAt: text('updated_at').$onUpdate(nowTs),
   deleted: integer('deleted').notNull().default(0),
 })

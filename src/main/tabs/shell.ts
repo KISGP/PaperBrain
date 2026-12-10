@@ -15,6 +15,34 @@ import { app, BrowserWindow, screen } from 'electron'
 import log from 'electron-log/main'
 
 const isDev = !app.isPackaged
+let paperReadHook: ((paperId: string) => void) | null = null
+
+/**
+ * @description 注册论文阅读标签激活钩子，避免标签域依赖文库数据库。
+ * @param hook 论文阅读标签激活时调用的记录函数。
+ */
+export function setPaperReadHook(hook: (paperId: string) => void): void {
+  paperReadHook = hook
+}
+
+/**
+ * @description 记录当前活动论文阅读标签的激活时间。
+ * @param shellId 阅读窗壳标识。
+ */
+function reportActivePaperRead(shellId: number): void {
+  const tabId = activeTab.get(shellId)
+  const tab = tabId != null
+    ? tabs.get(tabId)
+    : undefined
+  if (tab?.kind !== 'paper' || tab.latexWorkspace !== undefined)
+    return
+  try {
+    paperReadHook?.(tab.paperId)
+  }
+  catch (error) {
+    log.warn('记录论文最后阅读时间失败', error)
+  }
+}
 
 /**
  * @description 壳/文档页加载地址：dev 走 vite dev server（热更新），生产加载构建产物。
@@ -129,6 +157,7 @@ export function attachView(shellId: number, tab: ReaderTab): void {
       height: Math.max(1, h2 - TABBAR_H),
     })
     activeTab.set(shellId, tab.id)
+    reportActivePaperRead(shellId)
     const title = `${tab.title} - PaperBrain`
     if (win.getTitle() !== title)
       win.setTitle(title)
@@ -154,6 +183,7 @@ export function attachView(shellId: number, tab: ReaderTab): void {
   win.contentView.addChildView(tab.view)
   tab.view.setBounds(slotBounds(win, slot, split.ratio))
   activeTab.set(shellId, tab.id)
+  reportActivePaperRead(shellId)
   const title = `${tab.title} - PaperBrain`
   if (win.getTitle() !== title)
     win.setTitle(title)
@@ -283,6 +313,8 @@ export function setFocusedSlot(shellId: number, slot: SplitSlot): void {
     ? split.leftId
     : split.rightId)
   activeTab.set(shellId, cur?.id ?? '')
+  if (cur?.id !== undefined)
+    reportActivePaperRead(shellId)
   const win = shells.get(shellId)
   if (cur && win && !win.isDestroyed())
     win.setTitle(`${cur.title} - PaperBrain`)
@@ -305,11 +337,15 @@ export function focusTab(tabId: string): void {
         ? 'right'
         : null
     if (slot) {
+      const previous = activeTab.get(shellId)
       setFocusedSlot(shellId, slot)
+      if (activeTab.get(shellId) === previous)
+        reportActivePaperRead(shellId)
       return
     }
   }
   if (activeTab.get(shellId) === tabId && !split) {
+    reportActivePaperRead(shellId)
     pushTabs(shellId)
     return
   }

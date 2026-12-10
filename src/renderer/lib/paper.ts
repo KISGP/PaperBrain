@@ -82,6 +82,23 @@ export function addedDateTextOf(p: Paper | null | undefined): string {
 }
 
 /**
+ * @description 最后阅读时间按本地时区格式化为年月日与时分。
+ * @param p 论文行。
+ * @returns 格式化时间；缺失或无法解析时为空串。
+ */
+export function lastReadTextOf(p: Paper | null | undefined): string {
+  const ms = parseTimestampMs(p?.lastReadAt)
+  if (ms == null)
+    return ''
+  const d = new Date(ms)
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  const hh = String(d.getHours()).padStart(2, '0')
+  const min = String(d.getMinutes()).padStart(2, '0')
+  return `${d.getFullYear()}/${mm}/${dd} ${hh}:${min}`
+}
+
+/**
  * @description 该论文的主附件（任意 ext）；无主返回 null（供「默认打开」按主类型选择）。
  *  @param p 完整行（附件挂载在详情形态上；列表行不含附件）。
  * @returns 主附件或 null。

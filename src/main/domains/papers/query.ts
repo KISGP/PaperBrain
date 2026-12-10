@@ -2,7 +2,7 @@
  * @description 论文窗口查询：筛选与排序在主进程完成，排序后的 id 序按（查询键, 数据版本）缓存，窗口请求只切片取行。
  */
 
-import { allPapers, allTags, groupMemberIds, paperIds, papersByIds, pinnedPaperIds, tagMemberIds } from '@main/domains/papers/repos/papers'
+import { allPapers, allTags, groupMemberIds, paperIds, paperIdsByActivity, papersByIds, pinnedPaperIds, tagMemberIds } from '@main/domains/papers/repos/papers'
 import { type DbHandle, type Json } from '@main/infra/db/client'
 import { papersVersion } from '@main/infra/papersVersion'
 import { buildTagIndex, sortPapers } from '@shared/lib/paperOrder'
@@ -92,7 +92,9 @@ export function resolveIds(handle: DbHandle, query: PaperQuery): string[] {
     return hit.ids
 
   const keep = filterPredicate(handle, filter)
-  let ids = paperIds(handle, filter.text).filter(keep)
+  let ids = (query.sort
+    ? paperIds(handle, filter.text)
+    : paperIdsByActivity(handle, filter.text)).filter(keep)
   if (query.sort) {
     const idSet = new Set(ids)
     const index = buildTagIndex(allTags(handle) as unknown as Tag[])
@@ -212,6 +214,7 @@ export function normalizePaperQuery(args: Json): PaperQuery {
     'venue',
     'tags',
     'addedAt',
+    'lastReadAt',
   ]
   const filter = args.filter && typeof args.filter === 'object'
     ? (args.filter as PaperFilter)

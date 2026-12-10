@@ -4,7 +4,8 @@
 
 import { type Deps } from '@main/app/backend'
 import { listAttachments } from '@main/domains/attachments'
-import { allReaderWebContents, attachmentMenuItems, buildAttachmentMenuTree, dragEnd, dragMove, dragStart, enterSplit, exitSplit, focusedPaperTab, focusTab, getTabContextMenuState, markLatexWorkspaceReady, moveTabsToNewWindow, pushTabsFor, readerPageReady, reloadTab, reorderTabs, requestCloseTab, requestCloseTabs, resolveLatexCloseRequest, sendToShell, setDocClosedHook, setFocusedSlot, setSplitRatio, shells, splitPicker, splitTabs, swapSplit } from '@main/tabs'
+import { markLastReadAt } from '@main/domains/papers'
+import { allReaderWebContents, attachmentMenuItems, buildAttachmentMenuTree, dragEnd, dragMove, dragStart, enterSplit, exitSplit, focusedPaperTab, focusTab, getTabContextMenuState, markLatexWorkspaceReady, moveTabsToNewWindow, pushTabsFor, readerPageReady, reloadTab, reorderTabs, requestCloseTab, requestCloseTabs, resolveLatexCloseRequest, sendToShell, setDocClosedHook, setFocusedSlot, setPaperReadHook, setSplitRatio, shells, splitPicker, splitTabs, swapSplit } from '@main/tabs'
 import { closeForDoc, markAttachReady } from '@main/windows/chatWindow'
 import { getMainWindow } from '@main/windows/mainWindow'
 import { syncWindowBackgrounds } from '@main/windows/theme'
@@ -75,6 +76,13 @@ export function installEventChannel(getDeps: () => Deps | null): void {
   setDocClosedHook((docKey) => {
     closeForDoc(docKey)
     getDeps()?.agent.handleDocClosed(docKey)
+  })
+  setPaperReadHook((paperId) => {
+    const deps = getDeps()
+    if (!deps)
+      return
+    const lastReadAt = markLastReadAt(deps.core.handle, paperId)
+    deps.emit('reading-last-read-changed', { paperId, lastReadAt })
   })
   ipcMain.on('emit', (_e, event: string, payload: unknown) => {
     const pl = (payload ?? {}) as Record<string, unknown>

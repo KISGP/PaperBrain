@@ -152,6 +152,7 @@ erDiagram
     reading_trace {
         TEXT item_id PK "等于papers.id，FK ON DELETE CASCADE"
         TEXT trace "JSON证据：totalPages/pageChars/dwell"
+        TEXT last_read_at "论文最后阅读时间，可空"
     }
     wordbook {
         TEXT id PK "nanoid"

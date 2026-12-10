@@ -85,6 +85,7 @@ export interface BackendEventPayload {
 
   // ---- 阅读 ----
   'reading-progress-changed': { paperId: string, progress: number, progressSource: 'auto' | 'manual' }
+  'reading-last-read-changed': { paperId: string, lastReadAt: string }
 
   // ---- 画布 ----
   'canvas-changed': { paperId: string, fileName: string }

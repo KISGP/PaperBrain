@@ -380,6 +380,15 @@ export function useApp() {
         return
       patchWindowRows(qc, p.paperId, { progress: p.progress, progressSource: p.progressSource })
     }),
+    window.api.on('reading-last-read-changed', (e) => {
+      const p = e.payload
+      if (!p?.paperId || !p.lastReadAt)
+        return
+      patchWindowRows(qc, p.paperId, { lastReadAt: p.lastReadAt })
+      const sortKey = useListColumnsStore.getState().sortKey
+      if (sortKey === null || sortKey === 'lastReadAt')
+        bumpPaperWindow()
+    }),
   ])
 
   const deletePaper = useCallback(

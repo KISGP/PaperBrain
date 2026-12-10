@@ -14,6 +14,7 @@ import {
   itemTags,
   papers,
   paperTagMemberships,
+  readingTrace,
   tags,
   venueEasyScholar,
   venueEasyScholarMetrics,
@@ -25,6 +26,7 @@ import { bumpPapersVersion } from '@main/infra/papersVersion'
 import { isRecord } from '@main/infra/records'
 import { normalizeDoi } from '@shared/arxiv/domain'
 import { type VenueTagChange } from '@shared/easyScholar'
+import { parseTimestampMs } from '@shared/lib/paperOrder'
 import { isHexColor } from '@shared/lib/tagColor'
 import { type PaperPatch } from '@shared/types'
 import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
@@ -39,9 +41,10 @@ const MAX_TAG_DEPTH = 64
 export function allPapers(handle: DbHandle): Json[] {
   const names = venueNameMap(handle)
   const rows = handle.db
-    .select({ paper: papers, createdAt: items.createdAt })
+    .select({ paper: papers, createdAt: items.createdAt, lastReadAt: readingTrace.lastReadAt })
     .from(papers)
     .innerJoin(items, eq(papers.id, items.id))
+    .leftJoin(readingTrace, eq(papers.id, readingTrace.itemId))
     .where(eq(items.type, 'paper'))
     .orderBy(items.createdAt)
     .all()
@@ -71,6 +74,7 @@ export function allPapers(handle: DbHandle): Json[] {
       r.paper.venueId
         ? names.get(r.paper.venueId) ?? null
         : null,
+      r.lastReadAt ?? null,
     ),
   )
 }
@@ -152,9 +156,10 @@ export function listPapersBrief(handle: DbHandle, offset: number, limit: number)
  */
 export function getPaper(handle: DbHandle, id: string): Json | null {
   const r = handle.db
-    .select({ paper: papers, createdAt: items.createdAt })
+    .select({ paper: papers, createdAt: items.createdAt, lastReadAt: readingTrace.lastReadAt })
     .from(papers)
     .innerJoin(items, eq(papers.id, items.id))
+    .leftJoin(readingTrace, eq(papers.id, readingTrace.itemId))
     .where(eq(papers.id, id))
     .get()
   if (!r)
@@ -170,6 +175,7 @@ export function getPaper(handle: DbHandle, id: string): Json | null {
     r.paper.venueId
       ? names.get(r.paper.venueId) ?? null
       : null,
+    r.lastReadAt ?? null,
   )
   return {
     ...view,
@@ -289,9 +295,9 @@ export function paperIds(handle: DbHandle, text?: string | null): string[] {
       .where(eq(items.type, 'paper'))
       .orderBy(desc(items.createdAt))
       .all()
-      .map(r => r.id)
+      .map(row => row.id)
   }
-  // instr 做字面子串匹配：用户输入里的 % 与 _ 不再当通配符，也无需转义
+  // instr 做字面子串匹配：用户输入里的 % 与 _ 不再当通配符，也无需转义。
   const needle = q.toLowerCase()
   return handle.db
     .all<{ id: string }>(sql`
@@ -301,7 +307,83 @@ export function paperIds(handle: DbHandle, text?: string | null): string[] {
           OR instr(lower(coalesce(p.authors, '')), ${needle}) > 0)
       ORDER BY i.created_at DESC
     `)
-    .map(r => r.id)
+    .map(row => row.id)
+}
+
+/**
+ * @description 全库论文 id 按最近活动时间降序；活动时间并列时按条目创建时间降序。
+ * @param handle 数据库句柄。
+ * @param text 子串（大小写不敏感，% 与 _ 按字面匹配）。
+ * @returns 按添加或最后阅读活动排列的论文 id 数组。
+ */
+export function paperIdsByActivity(handle: DbHandle, text?: string | null): string[] {
+  const rows = paperActivityRows(handle, text)
+  rows.sort((a, b) => {
+    const aCreatedAt = parseTimestampMs(a.createdAt)
+    const bCreatedAt = parseTimestampMs(b.createdAt)
+    const aReadAt = parseTimestampMs(a.lastReadAt)
+    const bReadAt = parseTimestampMs(b.lastReadAt)
+    const aActivityAt = aCreatedAt == null
+      ? aReadAt
+      : aReadAt == null
+        ? aCreatedAt
+        : Math.max(aCreatedAt, aReadAt)
+    const bActivityAt = bCreatedAt == null
+      ? bReadAt
+      : bReadAt == null
+        ? bCreatedAt
+        : Math.max(bCreatedAt, bReadAt)
+    if (aActivityAt !== bActivityAt) {
+      if (aActivityAt == null)
+        return 1
+      if (bActivityAt == null)
+        return -1
+      return bActivityAt - aActivityAt
+    }
+    if (aCreatedAt === bCreatedAt)
+      return 0
+    if (aCreatedAt == null)
+      return 1
+    if (bCreatedAt == null)
+      return -1
+    return bCreatedAt - aCreatedAt
+  })
+  return rows.map(row => row.id)
+}
+
+/**
+ * @description 读取论文 id、添加时间和最后阅读时间，并按添加时间降序返回。
+ * @param handle 数据库句柄。
+ * @param text 子串（大小写不敏感，% 与 _ 按字面匹配）。
+ * @returns 生成论文默认顺序所需的轻量行。
+ */
+function paperActivityRows(
+  handle: DbHandle,
+  text?: string | null,
+): Array<{ id: string, createdAt: string | null, lastReadAt: string | null }> {
+  const q = text?.trim()
+  if (!q) {
+    return handle.db
+      .select({ id: papers.id, createdAt: items.createdAt, lastReadAt: readingTrace.lastReadAt })
+      .from(papers)
+      .innerJoin(items, eq(papers.id, items.id))
+      .leftJoin(readingTrace, eq(papers.id, readingTrace.itemId))
+      .where(eq(items.type, 'paper'))
+      .orderBy(desc(items.createdAt))
+      .all()
+  }
+  // instr 做字面子串匹配：用户输入里的 % 与 _ 不再当通配符，也无需转义。
+  const needle = q.toLowerCase()
+  return handle.db
+    .all<{ id: string, createdAt: string | null, lastReadAt: string | null }>(sql`
+      SELECT p.id AS id, i.created_at AS createdAt, rt.last_read_at AS lastReadAt
+      FROM papers p JOIN items i ON i.id = p.id
+      LEFT JOIN reading_trace rt ON rt.item_id = p.id
+      WHERE i.type = 'paper'
+        AND (instr(lower(coalesce(p.title, '')), ${needle}) > 0
+          OR instr(lower(coalesce(p.authors, '')), ${needle}) > 0)
+      ORDER BY i.created_at DESC
+    `)
 }
 
 /**
@@ -329,9 +411,10 @@ export function papersByIds(handle: DbHandle, ids: string[]): Json[] {
     return []
   const names = venueNameMap(handle)
   const rows = handle.db
-    .select({ paper: papers, createdAt: items.createdAt })
+    .select({ paper: papers, createdAt: items.createdAt, lastReadAt: readingTrace.lastReadAt })
     .from(papers)
     .innerJoin(items, eq(papers.id, items.id))
+    .leftJoin(readingTrace, eq(papers.id, readingTrace.itemId))
     .where(inArray(papers.id, ids))
     .all()
   const byId = new Map(rows.map(r => [r.paper.id, r] as const))
@@ -375,6 +458,7 @@ export function papersByIds(handle: DbHandle, ids: string[]): Json[] {
         r.paper.venueId
           ? names.get(r.paper.venueId) ?? null
           : null,
+        r.lastReadAt ?? null,
       ),
     )
   }

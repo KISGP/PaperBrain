@@ -1,10 +1,11 @@
 /**
- * @description 标注域（annotations，segments 唯一几何）与阅读进度域（reading_trace，paper 级证据 JSON）。
+ * @description 标注域（annotations，segments 唯一几何）与阅读记录域（reading_trace，论文级证据与最后阅读时间）。
  */
 
 import { type DbHandle, type Json, newId, nowTs } from '@main/infra/db/client'
 import { annotationCardLayouts, annotations, attachments, readingTrace } from '@main/infra/db/drizzle'
 import { parseLoose, rowToAnnotation } from '@main/infra/db/mappers'
+import { bumpPapersVersion } from '@main/infra/papersVersion'
 import { type AnnotationCardOrder } from '@shared/types'
 import { and, eq } from 'drizzle-orm'
 import log from 'electron-log/main'
@@ -288,6 +289,26 @@ export function saveReadingTrace(handle: DbHandle, paperId: string, trace: Json)
       set: { trace: serialized },
     })
     .run()
+}
+
+/**
+ * @description 记录论文最近一次阅读器激活时间，并使排序缓存失效。
+ * @param handle 当前文库数据库句柄。
+ * @param paperId 论文标识。
+ * @returns 本次记录的毫秒时间戳字符串。
+ */
+export function markLastReadAt(handle: DbHandle, paperId: string): string {
+  const lastReadAt = nowTs()
+  handle.db
+    .insert(readingTrace)
+    .values({ itemId: paperId, lastReadAt })
+    .onConflictDoUpdate({
+      target: readingTrace.itemId,
+      set: { lastReadAt },
+    })
+    .run()
+  bumpPapersVersion()
+  return lastReadAt
 }
 
 /**

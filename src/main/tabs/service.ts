@@ -21,8 +21,6 @@ import log from 'electron-log/main'
 
 export { dragEnd, dragMove, dragStart, moveTabsToNewWindow } from '@main/tabs/drag'
 export { pushTabsFor, reorderTabs, sendToShell, shells, TABBAR_H } from '@main/tabs/registry'
-export { focusTab, setFocusedSlot } from '@main/tabs/shell'
-
 /**
  * @description 取壳的焦点标签，仅限论文且非 LaTeX 工作区标签。
  * @param shellId 壳 webContents id。
