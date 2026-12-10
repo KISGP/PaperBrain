@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks'
 import { setTimeout as delay } from 'node:timers/promises'
-import { easyScholarCandidates, easyScholarCandidatesMissing, easyScholarVenue, removeUnselectedVenueMetrics, saveEasyScholarResult } from '@main/domains/papers/repos/easyScholar'
+import { easyScholarAutomaticCandidates, easyScholarCandidates, easyScholarCandidatesMissing, easyScholarVenue, recordEasyScholarFailure, removeUnselectedVenueMetrics, saveEasyScholarResult } from '@main/domains/papers/repos/easyScholar'
 import { type Core, type Emitter } from '@main/infra/core'
 import { type Json } from '@main/infra/db/client'
 import { bumpPapersVersion } from '@main/infra/papersVersion'
@@ -59,6 +59,11 @@ class LookupError extends Error {
 }
 
 /**
+ * @description EasyScholar 响应缺少有效官方指标时用于持久累计的查询失败。
+ */
+class NoOfficialMetricsError extends LookupError {}
+
+/**
  * @description 设置失败的应用内原因，原样返回设置页，不并入通用兜底提示。
  */
 class SettingError extends Error {}
@@ -111,7 +116,7 @@ async function lookup(name: string, secretKey: string, signal: AbortSignal): Pro
     throw new LookupError('EasyScholar 拒绝了密钥，请检查 SecretKey。', true)
   if (!isRecord(body) || body.code !== 200 || !isRecord(body.data)
     || !isRecord(body.data.officialRank) || !isRecord(body.data.officialRank.all)) {
-    throw new LookupError('EasyScholar 未返回有效的官方指标。')
+    throw new NoOfficialMetricsError('EasyScholar 未返回有效的官方指标。')
   }
   const values: Partial<Record<EasyScholarMetric, string>> = {}
   for (const metric of Object.keys(EASY_SCHOLAR_METRICS) as EasyScholarMetric[]) {
@@ -149,7 +154,7 @@ export class EasyScholarService {
     new Set<string>(),
   ] as const
 
-  private errors = new Map<string, { message: string, retryAt: number }>()
+  private errors = new Map<string, { publicationName: string, message: string, retryAt: number }>()
   // 本批已写入、待请求循环不再前进时合并广播的论文
   private changed = new Set<string>()
   private requests: number[] = []
@@ -231,11 +236,14 @@ export class EasyScholarService {
     const venue = easyScholarVenue(this.core.handle, id)
     if (!venue)
       throw new Error('出处不存在。')
+    const failure = this.errors.get(id)
     return {
       configured: !!this.secretKey,
       pending: this.active === id || this.pending.some(bucket => bucket.has(id)),
       checkedAt: venue.checkedAt ?? undefined,
-      error: this.errors.get(id)?.message,
+      error: failure?.publicationName.toLowerCase() === venue.name.toLowerCase()
+        ? failure.message
+        : undefined,
       metrics: venue.metrics,
       tagIds: venue.tagIds,
       manualTagIds: venue.manualTagIds,
@@ -336,14 +344,19 @@ export class EasyScholarService {
     try {
       const now = Date.now()
       const venues = easyScholarCandidates(this.core.handle)
-      const ids = new Set(venues.map(({ id }) => id))
+      const names = new Map(venues.map(({ id, name }) => [id, name]))
       for (const [id, failure] of this.errors) {
-        if (!ids.has(id) && failure.retryAt <= now)
+        const name = names.get(id)
+        if (!name || name.toLowerCase() !== failure.publicationName.toLowerCase())
           this.errors.delete(id)
       }
-      for (const { id, checkedAt } of venues) {
-        if (refreshDue(checkedAt, now) && (this.errors.get(id)?.retryAt ?? 0) <= now)
+      for (const { id, name, checkedAt } of easyScholarAutomaticCandidates(this.core.handle)) {
+        const failure = this.errors.get(id)
+        const sameNameFailure = failure?.publicationName.toLowerCase() === name.toLowerCase()
+        if (refreshDue(checkedAt, now)
+          && (!sameNameFailure || failure.retryAt <= now)) {
           this.enqueue(id, checkedAt ? 2 : 1)
+        }
       }
       this.pump()
     }
@@ -452,10 +465,12 @@ export class EasyScholarService {
       signal.throwIfAborted()
       bucket.delete(id)
       this.active = id
+      let publicationName: string | undefined
       try {
         const venue = easyScholarVenue(this.core.handle, id)
         if (!venue || isPlaceholderVenue(venue.name))
           continue
+        publicationName = venue.name
         this.requests.push(performance.now())
         const values = await lookup(venue.name, this.secretKey, signal)
         while (!signal.aborted && !this.canRun()) {
@@ -478,6 +493,19 @@ export class EasyScholarService {
         const failure = error instanceof LookupError
           ? error
           : new LookupError('无法保存该出处的 EasyScholar 查询结果。')
+        if (failure instanceof NoOfficialMetricsError && publicationName) {
+          try {
+            while (!signal.aborted && !this.canRun())
+              await delay(1000, undefined, { signal })
+            signal.throwIfAborted()
+            recordEasyScholarFailure(this.core.handle, id, publicationName)
+          }
+          catch (recordError) {
+            if (signal.aborted)
+              return
+            easyScholarLog.warn(`无法保存出处 ${id} 的无指标查询记录。`, recordError)
+          }
+        }
         if (failure.invalidKey) {
           this.blockedKey = true
           this.pending.forEach(bucket => bucket.clear())
@@ -485,6 +513,7 @@ export class EasyScholarService {
         if (failure.retryAt)
           this.resumeAt = Math.max(this.resumeAt, failure.retryAt)
         this.errors.set(id, {
+          publicationName: publicationName ?? '',
           message: failure.message,
           retryAt: Math.max(Date.now() + RETRY_MS, failure.retryAt ?? 0),
         })

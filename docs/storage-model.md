@@ -13,7 +13,7 @@
 | 分组 | 表 |
 | --- | --- |
 | 文库核心 | items、papers、venues、annotations、annotation_card_layouts、tags、item_tags、groups、item_groups、reading_trace、attachments |
-| 出处标签与等级 | venue_tags、venue_easyscholar、venue_easyscholar_metrics |
+| 出处标签与等级 | venue_tags、venue_easyscholar、venue_easyscholar_metrics、venue_easyscholar_failures |
 | 提取结果 | figures、formulas、formula_regions、paper_refs、attachment_outlines |
 | RSS | feeds、feed_items |
 | 词书 | wordbook |

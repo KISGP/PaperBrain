@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto'
 import { ensureTag } from '@main/domains/papers/repos/papers'
 import { removeUnusedTag } from '@main/domains/papers/repos/tagPrune'
 import { type DbHandle, nowTs } from '@main/infra/db/client'
-import { papers, venueEasyScholar, venueEasyScholarMetrics, venues, venueTags } from '@main/infra/db/drizzle'
+import { papers, venueEasyScholar, venueEasyScholarFailures, venueEasyScholarMetrics, venues, venueTags } from '@main/infra/db/drizzle'
 import { EASY_SCHOLAR_METRICS, type EasyScholarMetric, PLACEHOLDER_VENUE_NAMES } from '@shared/easyScholar'
 import { and, eq, notInArray, sql } from 'drizzle-orm'
 
@@ -14,6 +15,13 @@ const queryableVenue = and(
 
 // 仍在继承的指标行：当前值不等于接管值。
 const inheritable = sql`${venueEasyScholarMetrics.takenOverValue} IS NOT ${venueEasyScholarMetrics.value}`
+const MAX_MISSING_METRIC_FAILURES = 3
+const belowMissingMetricFailureLimit = sql`NOT EXISTS (
+  SELECT 1 FROM venue_easyscholar_failures f
+  WHERE f.venue_id = ${venues.id} AND f.publication_name = ${venues.name}
+  GROUP BY f.venue_id, f.publication_name
+  HAVING COUNT(*) >= ${MAX_MISSING_METRIC_FAILURES}
+)`
 
 /**
  * @description 读取待查询出处的名称和同名成功快照的时间。
@@ -23,6 +31,17 @@ export function easyScholarCandidates(handle: DbHandle) {
     .from(venues)
     .leftJoin(venueEasyScholar, and(eq(venueEasyScholar.venueId, venues.id), eq(venueEasyScholar.publicationName, venues.name)))
     .where(queryableVenue)
+    .all()
+}
+
+/**
+ * @description 读取尚未达到无指标失败门槛的自动查询出处。
+ */
+export function easyScholarAutomaticCandidates(handle: DbHandle) {
+  return handle.db.select({ id: venues.id, name: venues.name, checkedAt: venueEasyScholar.updatedAt })
+    .from(venues)
+    .leftJoin(venueEasyScholar, and(eq(venueEasyScholar.venueId, venues.id), eq(venueEasyScholar.publicationName, venues.name)))
+    .where(and(queryableVenue, belowMissingMetricFailureLimit))
     .all()
 }
 
@@ -39,11 +58,44 @@ export function easyScholarCandidatesMissing(handle: DbHandle, metrics: readonly
     .from(venues)
     .where(and(
       queryableVenue,
+      belowMissingMetricFailureLimit,
       sql`NOT EXISTS (SELECT 1 FROM venue_easyscholar_metrics m
         WHERE m.venue_id = ${venues.id} AND m.metric IN (${sql.join(metrics.map(metric => sql`${metric}`), sql`, `)}))`,
     ))
     .all()
     .map(({ id }) => id)
+}
+
+/**
+ * @description 记录当前出处名称的一次无有效指标查询；已有三次记录时不再新增。
+ * @param handle 文库数据库句柄。
+ * @param venueId 出处标识。
+ * @param publicationName 发起查询时的出处名称。
+ */
+export function recordEasyScholarFailure(handle: DbHandle, venueId: string, publicationName: string): void {
+  handle.db.transaction((tx) => {
+    const current = tx.select({ name: venues.name })
+      .from(venues)
+      .where(and(eq(venues.id, venueId), eq(venues.deleted, 0)))
+      .get()
+    if (current?.name !== publicationName)
+      return
+    const count = tx.select({ count: sql<number>`COUNT(*)` })
+      .from(venueEasyScholarFailures)
+      .where(and(
+        eq(venueEasyScholarFailures.venueId, venueId),
+        eq(venueEasyScholarFailures.publicationName, publicationName),
+      ))
+      .get()
+      ?.count ?? 0
+    if (count >= MAX_MISSING_METRIC_FAILURES)
+      return
+    tx.insert(venueEasyScholarFailures).values({
+      id: randomUUID(),
+      venueId,
+      publicationName,
+    }).run()
+  })
 }
 
 /**
@@ -115,6 +167,10 @@ export function saveEasyScholarResult(
     const current = tx.select({ name: venues.name }).from(venues).where(and(eq(venues.id, venueId), eq(venues.deleted, 0))).get()
     if (current?.name !== publicationName)
       return null
+    tx.delete(venueEasyScholarFailures).where(and(
+      eq(venueEasyScholarFailures.venueId, venueId),
+      eq(venueEasyScholarFailures.publicationName, publicationName),
+    )).run()
     const saved = tx.select({ name: venueEasyScholar.publicationName }).from(venueEasyScholar).where(eq(venueEasyScholar.venueId, venueId)).get()
     const before = tx.select().from(venueEasyScholarMetrics).where(eq(venueEasyScholarMetrics.venueId, venueId)).all()
     const samePublication = saved?.name === publicationName

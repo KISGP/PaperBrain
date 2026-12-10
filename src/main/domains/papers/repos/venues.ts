@@ -4,7 +4,7 @@
 
 import { pruneZeroRefTags } from '@main/domains/papers/repos/tagPrune'
 import { type DbHandle, type Json, newId, nowTs } from '@main/infra/db/client'
-import { papers, venueEasyScholar, venues, venueTags } from '@main/infra/db/drizzle'
+import { papers, venueEasyScholar, venueEasyScholarFailures, venues, venueTags } from '@main/infra/db/drizzle'
 import { bumpPapersVersion } from '@main/infra/papersVersion'
 import { and, eq, ne, sql } from 'drizzle-orm'
 
@@ -112,9 +112,11 @@ export function renameVenue(
     if (!target) {
       if (source.name.toLowerCase() === name.toLowerCase()) {
         tx.update(venueEasyScholar).set({ publicationName: name, updatedAt: sql`updated_at` }).where(and(eq(venueEasyScholar.venueId, sourceId), eq(venueEasyScholar.publicationName, source.name))).run()
+        tx.update(venueEasyScholarFailures).set({ publicationName: name }).where(and(eq(venueEasyScholarFailures.venueId, sourceId), eq(venueEasyScholarFailures.publicationName, source.name))).run()
       }
       else {
         tx.delete(venueEasyScholar).where(eq(venueEasyScholar.venueId, sourceId)).run()
+        tx.delete(venueEasyScholarFailures).where(eq(venueEasyScholarFailures.venueId, sourceId)).run()
         pruneZeroRefTags(tx)
       }
       tx.update(venues).set({ name }).where(eq(venues.id, sourceId)).run()

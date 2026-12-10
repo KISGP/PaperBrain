@@ -403,6 +403,17 @@ export const venueEasyScholarMetrics = sqliteTable('venue_easyscholar_metrics', 
 ])
 
 /**
+ * @description EasyScholar 未返回有效官方指标的出处查询记录，达到三条后停止自动查询。
+ */
+export const venueEasyScholarFailures = sqliteTable('venue_easyscholar_failures', {
+  id: text('id').primaryKey(),
+  venueId: text('venue_id').notNull().references(() => venues.id, { onDelete: 'cascade' }),
+  publicationName: text('publication_name').notNull(),
+}, t => [
+  index('idx_venue_easyscholar_failures_venue_name').on(t.venueId, t.publicationName),
+])
+
+/**
  * @description 用户挂载与出处继承的去重读口径，写入分别归各来源。
  */
 export const paperTagMemberships = sqliteView('effective_paper_tag_memberships', {
@@ -670,6 +681,7 @@ export const serverTables: SQLiteTable[] = [
   venueTags,
   venueEasyScholar,
   venueEasyScholarMetrics,
+  venueEasyScholarFailures,
   groups,
   itemGroups,
   readingTrace,

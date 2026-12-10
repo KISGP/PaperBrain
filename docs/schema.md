@@ -134,6 +134,11 @@ erDiagram
         TEXT tag_id FK "FK 指向 tags，CASCADE"
         TEXT taken_over_value "用户接管的指标值，该值停止继承"
     }
+    venue_easyscholar_failures {
+        TEXT id PK "单次未返回有效官方指标的查询标识"
+        TEXT venue_id FK "FK 指向 venues，CASCADE"
+        TEXT publication_name "查询时的出处名称"
+    }
     groups {
         TEXT id PK "nanoid"
         TEXT name "唯一"
@@ -195,6 +200,7 @@ erDiagram
     tags ||--o{ venue_tags : "被引用"
     venues ||--o| venue_easyscholar : "期刊等级查询结果"
     venue_easyscholar ||--o{ venue_easyscholar_metrics : "官方指标"
+    venues ||--o{ venue_easyscholar_failures : "无有效指标查询记录"
     tags ||--o{ venue_easyscholar_metrics : "出处指标关联标签"
     tags ||--o{ tags : "子标签（单父树）"
     items ||--o{ item_groups : "基础类能力：分组"
