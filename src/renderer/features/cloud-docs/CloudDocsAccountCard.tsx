@@ -1,5 +1,7 @@
+import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { GroupCaption } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
+import { type SvgIconSource } from '@renderer/lib/svgIcon'
 import { LoaderCircle } from 'lucide-react'
 import { type ReactNode } from 'react'
 
@@ -26,7 +28,7 @@ export default function CloudDocsAccountCard({
   children,
 }: {
   provider: string
-  icon: string
+  icon: SvgIconSource
   title: string
   state: CloudDocsAccountState
   description?: ReactNode
@@ -39,14 +41,14 @@ export default function CloudDocsAccountCard({
     <>
       <GroupCaption>
         <span className="inline-flex items-center gap-2">
-          <img src={icon} alt="" className="size-4 object-contain" />
+          <BrandIcon source={icon} className="size-4 object-contain" />
           {provider}
         </span>
       </GroupCaption>
       <section className="@container overflow-hidden rounded-lg border border-panel-border bg-panel" aria-label={`${provider}连接`}>
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-2 px-4 py-3.5 @min-[27rem]:grid-cols-[auto_minmax(0,1fr)_auto]">
           <span className="grid size-10 place-items-center rounded-md bg-panel-soft">
-            <img src={icon} alt="" className="size-5 object-contain" />
+            <BrandIcon source={icon} className="size-5 object-contain" />
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-md text-text">

@@ -4,6 +4,7 @@
  * Enter 提交 / Shift+Enter 换行在组件内处理；busy 时发送钮切换为停止钮。
  */
 
+import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
 import { Textarea } from '@renderer/components/ui/Textarea'
 import { flattenModelOptions, type ModelChoice } from '@renderer/features/agent/lib/modelOptions'
@@ -287,12 +288,8 @@ export function ChatInputCard({
             title={cur ? cur.name : agentId}
           >
             {curIcon
-              ? (
-                  <img src={curIcon} alt="" aria-hidden className="size-4.5 flex-none" />
-                )
-              : (
-                  <Bot size={15} className="flex-none text-muted" />
-                )}
+              ? <BrandIcon source={curIcon} className="size-4.5 flex-none" />
+              : <Bot size={15} className="flex-none text-muted" />}
             <span className="text-[12px] font-semibold text-text">{cur ? cur.name : agentId}</span>
             {hasAgentMenu && <ChevronDown size={12} className="flex-none text-faint" />}
           </Button>
@@ -318,7 +315,7 @@ export function ChatInputCard({
                   >
                     <span className="flex min-w-0 items-center gap-2 truncate">
                       {ic
-                        ? <img src={ic} alt="" aria-hidden className="size-4 flex-none" />
+                        ? <BrandIcon source={ic} className="size-4 flex-none" />
                         : <Bot size={15} className="flex-none text-muted" />}
                       <span className="truncate">{a.name}</span>
                     </span>

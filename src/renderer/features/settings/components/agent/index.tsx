@@ -5,6 +5,7 @@
  */
 
 import { useApp } from '@renderer/app/hooks/useApp'
+import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import SectionCard from '@renderer/components/ui/SectionCard'
@@ -380,17 +381,7 @@ export default function AgentSettingsPanel() {
                   {(() => {
                     const icon = agentIconOf(a.id)
                     return icon
-                      ? (
-                          <img
-                            src={icon}
-                            alt=""
-                            aria-hidden
-                            className={cn(
-                              'size-4 flex-none',
-                              !a.available && 'opacity-50',
-                            )}
-                          />
-                        )
+                      ? <BrandIcon source={icon} className={cn('size-4 flex-none', !a.available && 'opacity-50')} />
                       : null
                   })()}
                   <span

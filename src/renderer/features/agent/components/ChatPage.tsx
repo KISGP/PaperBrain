@@ -5,6 +5,7 @@
 
 import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
 import { useApp } from '@renderer/app/hooks/useApp'
+import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import { ChatInputCard } from '@renderer/features/agent/components/ai/chat-input-card'
@@ -202,7 +203,7 @@ function NewSessionMenu({
                 className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left text-sm text-muted transition-colors hover:bg-hover hover:text-text"
               >
                 {ic
-                  ? <img src={ic} alt="" aria-hidden className="size-4 flex-none" />
+                  ? <BrandIcon source={ic} className="size-4 flex-none" />
                   : <Bot size={14} className="flex-none text-muted" />}
                 <span className="min-w-0 flex-1 truncate">{a.name}</span>
                 {i === 0 && <span className="flex-none text-2xs text-faint">默认</span>}

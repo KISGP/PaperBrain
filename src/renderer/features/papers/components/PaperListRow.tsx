@@ -26,6 +26,7 @@ import { isNoteAttachment } from '@shared/lib/attachmentKinds'
 import { tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
 import { type AttachmentRevealTarget, type Paper, type Tag } from '@shared/types'
+import Overleaf from '@thesvg/react/overleaf'
 import {
   Check,
   ChevronDown,
@@ -529,7 +530,7 @@ export function PaperMenuItems({
       {onCreateOverleaf
         ? (
             <Item className={MENU_ITEM_CLS} onSelect={() => onCreateOverleaf(p.id)}>
-              <img src="./assets/overleaf.svg" alt="" className="size-3.5 shrink-0" />
+              <Overleaf aria-hidden="true" className="size-3.5 shrink-0" />
               新建 Overleaf 项目
             </Item>
           )
@@ -746,7 +747,7 @@ function FolderRow({
   const [value, setValue] = useState(row.name)
   const FolderIcon = row.collapsed ? Folder : FolderOpen
   const icon = overleafBound
-    ? <img src="./assets/overleaf.svg" alt="Overleaf" draggable={false} className="size-3.5 shrink-0" />
+    ? <Overleaf aria-hidden="true" className="size-3.5 shrink-0" />
     : <FolderIcon className="size-3.5 shrink-0" />
   return (
     <ContextMenu.Root key={exiting ? 'exit' : 'active'}>

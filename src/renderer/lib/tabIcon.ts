@@ -3,11 +3,15 @@
  * 扩展名映射 public/assets 的 SVG 或专用组件；未命中映射返回 null，调用方回退描边文件图标。
  */
 
+import { type SvgIconComponent } from '@renderer/lib/svgIcon'
 import { JSON_CANVAS_EXT } from '@shared/lib/attachmentKinds'
 import { EXTERNAL_TAB_ICON, type ExternalTabIcon, type ReaderTabIcon } from '@shared/readerTabs'
-import { type LucideIcon, Workflow } from 'lucide-react'
+import ByteDance from '@thesvg/react/bytedance'
+import Excalidraw from '@thesvg/react/excalidraw'
+import Tencent from '@thesvg/react/tencent'
+import { Workflow } from 'lucide-react'
 
-type TabIconSource = string | { component: LucideIcon }
+type TabIconSource = string | { component: SvgIconComponent }
 
 /**
  * @description 扩展名到图标资源的映射。
@@ -16,7 +20,7 @@ export const EXT_FILE_ICON: Record<string, TabIconSource> = {
   'pdf': './assets/pdf.svg',
   'md': './assets/markdown.svg',
   'markdown': './assets/markdown.svg',
-  'excalidraw': './assets/excalidraw.svg',
+  'excalidraw': { component: Excalidraw },
   [JSON_CANVAS_EXT]: { component: Workflow },
   'tex': './assets/tex.svg',
   'aux': './assets/tex.svg',
@@ -52,9 +56,9 @@ export const EXT_FILE_ICON: Record<string, TabIconSource> = {
  * @description 外部页签图标的渲染资源。
  */
 export const EXTERNAL_TAB_ICON_SRC = {
-  [EXTERNAL_TAB_ICON.feishu]: './assets/feishu.svg',
-  [EXTERNAL_TAB_ICON.tencent]: './assets/tencent.svg',
-} satisfies Record<ExternalTabIcon, string>
+  [EXTERNAL_TAB_ICON.feishu]: { component: ByteDance },
+  [EXTERNAL_TAB_ICON.tencent]: { component: Tencent },
+} satisfies Record<ExternalTabIcon, TabIconSource>
 
 /**
  * @description 解析页签图标的图片资源或组件。

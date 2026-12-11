@@ -20,7 +20,7 @@ export default function FileIcon({
   const src = tabIconSrc({ kind: 'file', fileName })
   if (src && typeof src !== 'string') {
     const Icon = src.component
-    return <Icon size={size} className={className} aria-hidden="true" />
+    return <Icon width={size} height={size} className={className} aria-hidden="true" />
   }
   return src
     ? (

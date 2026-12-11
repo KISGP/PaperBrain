@@ -4,6 +4,7 @@ import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import CloudDocsAccountCard, { type CloudDocsAccountState } from '@renderer/features/cloud-docs/CloudDocsAccountCard'
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { cn } from '@renderer/lib/cn'
+import { type SvgIconSource } from '@renderer/lib/svgIcon'
 import { isCancelledError, unwrapAuthorization } from '@shared/cancelledError'
 import { FEISHU_REDIRECT_URI } from '@shared/cloudDocs/feishu'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -69,7 +70,7 @@ function AuthorizationProgress({ step }: { step: 1 | 2 }) {
   )
 }
 
-export default function FeishuSettings({ icon }: { icon: string }) {
+export default function FeishuSettings({ icon }: { icon: SvgIconSource }) {
   const client = useQueryClient()
   const status = useQuery({
     queryKey: cloudDocsQueryKeys.feishu.status,

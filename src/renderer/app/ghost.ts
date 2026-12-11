@@ -71,7 +71,8 @@ function buildIcon(icon: ReaderTabIcon | undefined): Element {
   if (src && typeof src !== 'string') {
     const template = document.createElement('template')
     template.innerHTML = renderToStaticMarkup(createElement(src.component, {
-      'size': 16,
+      'width': 16,
+      'height': 16,
       'className': 'pb-icon pb-icon-whiteboard',
       'aria-hidden': true,
     }))

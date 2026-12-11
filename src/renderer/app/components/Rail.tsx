@@ -3,6 +3,7 @@ import GroupsSection from '@renderer/app/components/GroupsSection'
 import { RailProgressBadge, RailProgressSection } from '@renderer/app/components/RailProgress'
 import TagsSection from '@renderer/app/components/TagsSection'
 import { useApp } from '@renderer/app/hooks/useApp'
+import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
 import BrandLogo from '@renderer/components/ui/logo'
 import { useCloudDocsConnections } from '@renderer/features/cloud-docs/useCloudDocsConnections'
@@ -190,7 +191,7 @@ function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
                 changeOpen(false)
               }}
             >
-              <img src={icon} alt="" draggable={false} className="size-4 shrink-0 object-contain" />
+              <BrandIcon source={icon} className="size-4 shrink-0 object-contain" />
               {serviceLabel}
             </Button>
           ))}
@@ -439,7 +440,7 @@ export default function Rail() {
                               title={serviceLabel}
                               onClick={() => setView(id)}
                             >
-                              <img src={icon} alt="" draggable={false} className="size-4 shrink-0 object-contain" />
+                              <BrandIcon source={icon} className="size-4 shrink-0 object-contain" />
                               <span className="truncate">{serviceLabel}</span>
                             </Button>
                           </li>

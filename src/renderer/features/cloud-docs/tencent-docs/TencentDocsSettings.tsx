@@ -1,12 +1,13 @@
 import { Button } from '@renderer/components/ui/Button'
 import CloudDocsAccountCard, { type CloudDocsAccountState } from '@renderer/features/cloud-docs/CloudDocsAccountCard'
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
+import { type SvgIconSource } from '@renderer/lib/svgIcon'
 import { isCancelledError, unwrapAuthorization } from '@shared/cancelledError'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ExternalLink, LogOut, RefreshCw, X } from 'lucide-react'
 import { type ReactNode } from 'react'
 
-export default function TencentDocsSettings({ icon }: { icon: string }) {
+export default function TencentDocsSettings({ icon }: { icon: SvgIconSource }) {
   const client = useQueryClient()
   const status = useQuery({
     queryKey: cloudDocsQueryKeys.tencent.status,

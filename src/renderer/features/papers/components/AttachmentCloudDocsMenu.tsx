@@ -1,4 +1,5 @@
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
 import { uploadedDocumentQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { useCloudDocsConnections } from '@renderer/features/cloud-docs/useCloudDocsConnections'
@@ -118,7 +119,7 @@ export default function AttachmentCloudDocsMenu({ paperId, fileName }: { paperId
         <ContextMenu.SubContent className={MENU_PANEL_CLS} sideOffset={4}>
           {connectedProviders.map(({ id, label, icon }) => (
             <ContextMenu.Item key={id} className={menuItemCls(false)} onSelect={() => void upload(id, label)}>
-              <img src={icon} alt="" draggable={false} className="size-4 shrink-0 object-contain" />
+              <BrandIcon source={icon} className="size-4 shrink-0 object-contain" />
               {label}
             </ContextMenu.Item>
           ))}

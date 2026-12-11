@@ -49,7 +49,7 @@ function TabIcon({ icon }: { icon?: ReaderTabIcon }) {
     return <File size={13} className={className} />
   if (typeof src !== 'string') {
     const Icon = src.component
-    return <Icon size={13} className={className} aria-hidden="true" />
+    return <Icon width={13} height={13} className={className} aria-hidden="true" />
   }
   return (
     <img

@@ -117,6 +117,7 @@
   "dependencies": {
     "@agentclientprotocol/codex-acp": "2.6.0",
     "@hyzyla/pdfium": "^3.0.0",
+    "@thesvg/react": "^4.1.2",
     "@xyflow/react": "^13.0.3",
     "better-sqlite3": "^13.0.3",
     "onnxruntime-node": "^1.31.1",

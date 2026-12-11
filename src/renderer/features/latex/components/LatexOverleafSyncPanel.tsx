@@ -17,6 +17,7 @@ import { cn } from '@renderer/lib/cn'
 import { listen } from '@renderer/lib/ipc'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { isOverleafSessionExpiredMessage, type OverleafAccountStatus, type OverleafBindingInfo, type OverleafProjectSummary, type OverleafSyncPlan, type OverleafSyncProgress, type OverleafSyncRunSummary } from '@shared/overleaf'
+import Overleaf from '@thesvg/react/overleaf'
 import {
   AlertCircle,
   ArrowDown,
@@ -674,7 +675,7 @@ export default function LatexOverleafSyncPanel({
         : binding.bound
           ? (
               <div className="mt-2 flex items-center gap-2.5 rounded-md bg-panel-soft px-2.5 py-2">
-                <img src="./assets/overleaf.svg" alt="" draggable={false} className="size-4 flex-none" />
+                <Overleaf aria-hidden="true" className="size-4 flex-none" />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate text-sm font-semibold text-text">{binding.projectName}</span>
                   {binding.lastSyncedAt

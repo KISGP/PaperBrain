@@ -7,6 +7,7 @@
  */
 
 import { useApp } from '@renderer/app/hooks/useApp'
+import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
 import { NumberInput } from '@renderer/components/ui/NumberInput'
 import SectionCard from '@renderer/components/ui/SectionCard'
@@ -16,6 +17,7 @@ import { DetailField, GroupCaption, SettingRow } from '@renderer/features/settin
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
+import { type SvgIconSource } from '@renderer/lib/svgIcon'
 import {
   clampRange,
   TRANSLATE_CACHE_TTL_DEF,
@@ -25,6 +27,10 @@ import {
 import { COMMERCIAL_ENGINE_FIELDS, COMMERCIAL_ENGINE_HINTS, COMMERCIAL_ENGINE_OPTIONS, commercialCfgsOf, commercialRawOf, type CommercialTranslateEngine, profilesOf, TRANSLATE_ENGINE_OPTIONS, type TranslateCommercialCfgs, WORD_ENGINE_EXTRA_OPTIONS } from '@shared/lib/translateEngines'
 import { type Settings } from '@shared/types'
 import { useQueryClient } from '@tanstack/react-query'
+import AlibabaCloud from '@thesvg/react/alibaba-cloud'
+import Azure from '@thesvg/react/azure'
+import DeepL from '@thesvg/react/deepl'
+import Volcengine from '@thesvg/react/volcengine'
 import { ChevronDown, PlugZap, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -68,15 +74,15 @@ function entryValue(cfgs: TranslateCommercialCfgs, engine: CommercialTranslateEn
 }
 
 /**
- * @description 商业引擎品牌图标（public/assets，相对路径；缺图的引擎回落字母占位）。
+ * @description 商业引擎品牌图标；缺图的引擎回落字母占位。
  */
-const ENGINE_ICONS: Partial<Record<CommercialTranslateEngine, string>> = {
-  'deepl': './assets/deepl.svg',
-  'azure': './assets/azure.svg',
+const ENGINE_ICONS: Partial<Record<CommercialTranslateEngine, SvgIconSource>> = {
+  'deepl': DeepL,
+  'azure': Azure,
   'google-cloud': './assets/google_cloud.png',
-  'aliyun': './assets/alicloud.svg',
+  'aliyun': AlibabaCloud,
   'tencent': './assets/qqfanyi.png',
-  'volcano': './assets/volcengine.svg',
+  'volcano': Volcengine,
   'youdao-zhiyun': './assets/youdao.png',
 }
 
@@ -138,19 +144,12 @@ function CommercialCards() {
         {COMMERCIAL_ENGINE_OPTIONS.map(({ value: engine, label }) => {
           const open = !!openIds[engine]
           const labelWidth = LABEL_WIDTHS[engine]
+          const icon = ENGINE_ICONS[engine]
           return (
             <div key={engine} className="py-3">
               <div className="flex items-center gap-2.5">
-                {ENGINE_ICONS[engine]
-                  ? (
-                      <img
-                        aria-hidden
-                        src={ENGINE_ICONS[engine]}
-                        alt=""
-                        draggable={false}
-                        className="size-5 flex-none object-contain"
-                      />
-                    )
+                {icon
+                  ? <BrandIcon source={icon} className="size-5 flex-none object-contain" />
                   : (
                       <span
                         aria-hidden

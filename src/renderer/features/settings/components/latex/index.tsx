@@ -20,6 +20,7 @@ import {
   LATEX_PREVIEW_RETENTION_DEFAULT,
 } from '@shared/lib/settingsMeta'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import Overleaf from '@thesvg/react/overleaf'
 import { ChevronDown, Download, ExternalLink, Eye, EyeOff, FolderOpen, Link2, LoaderCircle, LogOut, RefreshCw, Unlink } from 'lucide-react'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
@@ -345,13 +346,7 @@ export default function LatexSettings() {
       <SectionCard>
         <div className="py-3">
           <div className="flex items-center gap-2.5">
-            <img
-              src="./assets/overleaf.svg"
-              alt=""
-              aria-hidden
-              draggable={false}
-              className="size-5 flex-none object-contain"
-            />
+            <Overleaf aria-hidden="true" className="size-5 flex-none object-contain" />
             <span className="min-w-0 flex-1 truncate text-md text-text">账号</span>
             <span className="flex w-7 items-center justify-center">
               <Button

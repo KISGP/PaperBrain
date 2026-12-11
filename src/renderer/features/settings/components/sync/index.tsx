@@ -14,6 +14,8 @@ import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
 import { type R2ConnectionInput, type S3ConnectionInput, SYNC_INTERVAL_MINUTES, SYNC_MODE_DEFAULT, SYNC_MODE_OPTIONS, SYNC_TARGET_OPTIONS, type SyncConflictResolution, type SyncHistoryEntry, type SyncHistoryItem, type SyncMode, type SyncProgress, type SyncTargetKind, WEBDAV_AUTH_OPTIONS, type WebDavConnectionInput } from '@shared/sync'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import AWS from '@thesvg/react/aws'
+import Cloudflare from '@thesvg/react/cloudflare'
 import {
   ChevronDown,
   Cloud,
@@ -539,22 +541,10 @@ export default function SyncSettings() {
                       )
                     : option.value === 's3'
                       ? (
-                          <img
-                            src="./assets/s3.svg"
-                            alt=""
-                            aria-hidden="true"
-                            draggable={false}
-                            className="sync-target-s3-icon h-4 w-6 flex-none object-contain"
-                          />
+                          <AWS aria-hidden="true" className="sync-target-s3-icon h-4 w-6 flex-none object-contain" />
                         )
                       : (
-                          <img
-                            src="./assets/r2.svg"
-                            alt=""
-                            aria-hidden="true"
-                            draggable={false}
-                            className="h-4 w-6 flex-none object-contain"
-                          />
+                          <Cloudflare aria-hidden="true" className="h-4 w-6 flex-none object-contain" />
                         )}
                   <span className="flex-none text-md text-text">
                     {option.label}

@@ -3,8 +3,11 @@
  */
 
 import { filterKnownIds, readIdOrder } from '@renderer/lib/sidebarOrder'
+import { type SvgIconSource } from '@renderer/lib/svgIcon'
 import { type View } from '@renderer/store/store'
 import { CLOUD_DOCS_PROVIDER } from '@shared/cloudDocs/provider'
+import ByteDance from '@thesvg/react/bytedance'
+import Tencent from '@thesvg/react/tencent'
 
 /**
  * @description 侧边栏顶部可配置的导航项。
@@ -35,10 +38,10 @@ export const SIDEBAR_NAV: ReadonlyArray<{ id: SidebarNavId, label: string }> = [
  * @description 云文档折叠列表中的服务入口。
  */
 export const CLOUD_DOCS_NAV = [
-  { id: CLOUD_DOCS_PROVIDER.feishu, label: '飞书', icon: './assets/feishu.svg' },
-  { id: CLOUD_DOCS_PROVIDER.tencent, label: '腾讯', icon: './assets/tencent.svg' },
+  { id: CLOUD_DOCS_PROVIDER.feishu, label: '飞书', icon: ByteDance },
+  { id: CLOUD_DOCS_PROVIDER.tencent, label: '腾讯', icon: Tencent },
   { id: CLOUD_DOCS_PROVIDER.google, label: 'Google Docs', icon: './assets/google_cloud.png' },
-] as const satisfies ReadonlyArray<{ id: View, label: string, icon: string }>
+] as const satisfies ReadonlyArray<{ id: View, label: string, icon: SvgIconSource }>
 
 const DEFAULT_ORDER: SidebarNavId[] = SIDEBAR_NAV.map(n => n.id)
 const KNOWN = new Set<SidebarNavId>(DEFAULT_ORDER)
