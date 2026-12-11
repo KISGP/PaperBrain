@@ -568,6 +568,7 @@ const api = {
     invoke('write_text', { id, name, content }),
   createNote: (id: string) => invoke('create_note', { id }),
   createCanvas: (id: string) => invoke('create_canvas', { id }),
+  createWhiteboard: (id: string) => invoke('create_whiteboard', { id }),
   canvasRenderResolve: (args: { callId: string, ok: boolean, image?: { data: string, mimeType: string }, reason?: string }) =>
     invoke('canvas_render_resolve', args),
 

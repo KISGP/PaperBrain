@@ -34,6 +34,7 @@ import { commands as zoteroCommands } from '@main/domains/zotero'
 import { openLatexTab, openTab } from '@main/tabs'
 import { completeDock, deliverAttach, isUndocked, peekSnapshot, requestDock, undock } from '@main/windows/chatWindow'
 import { closePreview, openPreview, resizePreview } from '@main/windows/preview'
+import { isTextAttachment } from '@shared/lib/attachmentKinds'
 import { app, dialog, nativeImage, shell, type WebContents } from 'electron'
 import log from 'electron-log/main'
 import { existsSync, mkdirSync } from 'fs-extra'
@@ -186,9 +187,8 @@ export async function invokeRoute(
         openLatexTab(pid, workspace.workspaceRoot, workspace.entryFile)
         return null
       }
-      // 笔记/画布标签标题用文件名去扩展名（同论文多附件互异）；PDF 仍优先论文标题
-      if (/\.(?:md|markdown|excalidraw)$/i.test(fname)) {
-        openTab(pid, fname, fname.replace(/\.(?:md|markdown|excalidraw)$/i, ''))
+      if (isTextAttachment(fname)) {
+        openTab(pid, fname, fname.slice(0, fname.lastIndexOf('.')))
         return null
       }
       const deps = getDeps()

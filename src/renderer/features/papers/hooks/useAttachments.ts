@@ -32,7 +32,7 @@ export default function useAttachments(
   const [dropTargetId, setDropTargetId] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ ownerId: string, name: string } | null>(null)
   const dropIdRef = useRef<string | null>(null)
-  /** 新建笔记/画布的在飞守卫：请求期间再点直接忽略（双击会建出「笔记 (1).md」第二份空文件） */
+  // 同一创建请求在途时忽略重复点击。
   const creatingRef = useRef(false)
   const { settings } = useApp()
 
@@ -52,7 +52,6 @@ export default function useAttachments(
       return
     try {
       if (opensInReader(name) && typeof window.api.openReader === 'function') {
-        // PDF / Markdown 笔记 / excalidraw 画布：在阅读窗口新标签中打开（文本附件即开即编辑）
         window.api
           .openReader(id, name)
           .catch(e => toast.error(String((e as Error)?.message || e)))
@@ -69,27 +68,25 @@ export default function useAttachments(
     }
   }, [])
 
-  /** 新建笔记：自动命名创建 md 附件后立即进阅读窗编辑，并刷新附件列表；在飞守卫防连点双建 */
-  const createNote = useCallback(
-    (id: string) => {
-      if (!window.api || typeof window.api.createNote !== 'function' || creatingRef.current)
+  const createTextAttachment = useCallback(
+    async (id: string, command: 'createNote' | 'createCanvas' | 'createWhiteboard') => {
+      if (!window.api || typeof window.api[command] !== 'function' || creatingRef.current)
         return
       creatingRef.current = true
-      window.api
-        .createNote(id)
-        .then((res) => {
-          if (!res?.name)
-            return
-          refreshAttachments(id)
-          activatePaper(id, allowMultipleExpanded)
-          window.api
-            .openReader(id, res.name)
-            .catch(e => toast.error(String((e as Error)?.message || e)))
-        })
-        .catch(e => toast.error(String((e as Error)?.message || e)))
-        .finally(() => {
-          creatingRef.current = false
-        })
+      try {
+        const result = await window.api[command](id)
+        if (!result?.name)
+          return
+        refreshAttachments(id)
+        activatePaper(id, allowMultipleExpanded)
+        await window.api.openReader(id, result.name)
+      }
+      catch (error) {
+        toast.error(String((error as Error)?.message || error))
+      }
+      finally {
+        creatingRef.current = false
+      }
     },
     [
       activatePaper,
@@ -97,35 +94,9 @@ export default function useAttachments(
       refreshAttachments,
     ],
   )
-
-  /** 新建画布：自动命名创建 excalidraw 附件后立即进阅读窗编辑，并刷新附件列表；在飞守卫防连点双建 */
-  const createCanvas = useCallback(
-    (id: string) => {
-      if (!window.api || typeof window.api.createCanvas !== 'function' || creatingRef.current)
-        return
-      creatingRef.current = true
-      window.api
-        .createCanvas(id)
-        .then((res) => {
-          if (!res?.name)
-            return
-          refreshAttachments(id)
-          activatePaper(id, allowMultipleExpanded)
-          window.api
-            .openReader(id, res.name)
-            .catch(e => toast.error(String((e as Error)?.message || e)))
-        })
-        .catch(e => toast.error(String((e as Error)?.message || e)))
-        .finally(() => {
-          creatingRef.current = false
-        })
-    },
-    [
-      activatePaper,
-      allowMultipleExpanded,
-      refreshAttachments,
-    ],
-  )
+  const createNote = useCallback((id: string) => void createTextAttachment(id, 'createNote'), [createTextAttachment])
+  const createCanvas = useCallback((id: string) => void createTextAttachment(id, 'createCanvas'), [createTextAttachment])
+  const createWhiteboard = useCallback((id: string) => void createTextAttachment(id, 'createWhiteboard'), [createTextAttachment])
 
   /** 新建 LaTeX 项目：生成 main.tex 并在阅读窗打开工作区；在飞守卫防止重复创建 */
   const createLatexProject = useCallback(
@@ -503,6 +474,7 @@ export default function useAttachments(
     onFileClick,
     createNote,
     createCanvas,
+    createWhiteboard,
     createLatexProject,
     translateFile,
     generateLayoutFile,

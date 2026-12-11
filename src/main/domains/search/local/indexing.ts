@@ -8,6 +8,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { ANNOTATION_SEP, FILES_TABLE, FTS_TABLE } from '@main/domains/search/local/schema'
 import { attachmentPathIn } from '@main/infra/paths'
 import { extractPdfPages } from '@main/infra/pdfiumText'
+import { JSON_CANVAS_EXT } from '@shared/lib/attachmentKinds'
 
 export const INDEXED_EXTS = new Set([
   'pdf',
@@ -17,6 +18,7 @@ export const INDEXED_EXTS = new Set([
   'tex',
   'csv',
   'excalidraw',
+  JSON_CANVAS_EXT,
 ])
 
 const METADATA_KINDS = [

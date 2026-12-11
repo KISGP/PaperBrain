@@ -14,6 +14,31 @@
 /* ===== PaperBrain 设计令牌（Tailwind v4 @theme，单一事实来源） ===== */
 /* 组件样式通过 var(--color-*) 读取同名变量；新代码优先用 utility。 */
 @theme {
+  --animate-pb-drawer-overlay-enter: pb-drawer-overlay-enter 180ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  --animate-pb-drawer-overlay-exit: pb-drawer-overlay-exit 150ms cubic-bezier(0.4, 0, 1, 1) both;
+  --animate-pb-drawer-content-enter: pb-drawer-content-enter 180ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  --animate-pb-drawer-content-exit: pb-drawer-content-exit 150ms cubic-bezier(0.4, 0, 1, 1) both;
+
+  @keyframes pb-drawer-overlay-enter {
+    from { opacity: 0 }
+    to { opacity: 1 }
+  }
+
+  @keyframes pb-drawer-overlay-exit {
+    from { opacity: 1 }
+    to { opacity: 0 }
+  }
+
+  @keyframes pb-drawer-content-enter {
+    from { transform: translate(var(--pb-drawer-offset-x), var(--pb-drawer-offset-y)) }
+    to { transform: translate(0, 0) }
+  }
+
+  @keyframes pb-drawer-content-exit {
+    from { transform: translate(0, 0) }
+    to { transform: translate(var(--pb-drawer-offset-x), var(--pb-drawer-offset-y)) }
+  }
+
   /* 方案令牌（中性/强调/图谱）由 theme-default.generated.css 提供 */
   /* 语义色：Radix amber/green 固定阶，跨方案不变 */
   --color-want: #ffc53d;
@@ -59,6 +84,8 @@
     ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, "Courier New",
     monospace;
 }
+
+@custom-variant app-motion-reduce (&:where(:root[data-motion="reduce"] *));
 
 .trace-collapsible-viewport {
   height: 0;
@@ -694,4 +721,197 @@ html[data-motion="reduce"] .shimmer {
   background: #fff;
   border: 1.5px solid var(--color-accent);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+}
+
+@layer utilities {
+  .pb-whiteboard .react-flow__pane {
+    cursor: grab;
+  }
+
+  .pb-whiteboard .react-flow__pane:active {
+    cursor: grabbing;
+  }
+
+  .pb-whiteboard .react-flow__edge:not(.inactive) .react-flow__edge-interaction {
+    pointer-events: stroke;
+    stroke: transparent;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .pb-whiteboard .react-flow__selection {
+    border: 1px solid var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 13%, transparent);
+  }
+
+  .pb-whiteboard .react-flow__node-group {
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .pb-whiteboard-resize-line {
+    z-index: 4;
+    border: 0;
+    background: transparent;
+    opacity: 0;
+    pointer-events: all;
+  }
+
+  .pb-whiteboard-resize-line.top,
+  .pb-whiteboard-resize-line.bottom {
+    width: calc(100% - 1.25rem);
+    height: 0.75rem;
+    transform: none;
+  }
+
+  .pb-whiteboard-resize-line.left,
+  .pb-whiteboard-resize-line.right {
+    width: 0.75rem;
+    height: calc(100% - 1.25rem);
+    transform: none;
+  }
+
+  .pb-whiteboard-resize-line.top {
+    top: 0;
+  }
+
+  .pb-whiteboard-resize-line.bottom {
+    top: auto;
+    bottom: 0;
+  }
+
+  .pb-whiteboard-resize-line.left {
+    left: 0;
+  }
+
+  .pb-whiteboard-resize-line.right {
+    left: auto;
+    right: 0;
+  }
+
+  .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle {
+    z-index: 5;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    opacity: 0;
+    pointer-events: all;
+    transition: none;
+  }
+
+  .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.top,
+  .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.bottom {
+    width: calc(100% - 1.25rem);
+    height: 0.75rem;
+  }
+
+  .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.left,
+  .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.right {
+    width: 0.75rem;
+    height: calc(100% - 1.25rem);
+  }
+
+  .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.top.left,
+  .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.top.right,
+  .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.bottom.left,
+  .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.bottom.right {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  .pb-whiteboard .react-flow__node-group .react-flow__resize-control.pb-whiteboard-resize-handle.top.right {
+    transform: translate(-1rem, 1rem);
+  }
+
+  .pb-whiteboard-card .react-flow__handle {
+    width: 0;
+    height: 0;
+    min-width: 0;
+    min-height: 0;
+    border: 0;
+    opacity: 0;
+    transform: none;
+    transition: none;
+    z-index: 6;
+  }
+
+  .pb-whiteboard-card .react-flow__handle::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0.65rem;
+    height: 0.65rem;
+    border: 1px solid var(--color-accent);
+    border-radius: 9999px;
+    background: var(--color-panel);
+    content: '';
+    transform: translate(-50%, -50%);
+  }
+
+  .pb-whiteboard-card .react-flow__handle-top {
+    top: calc(-1 * var(--pb-whiteboard-card-border-width));
+    left: 50%;
+  }
+
+  .pb-whiteboard-card .react-flow__handle-right {
+    top: 50%;
+    right: calc(-1 * var(--pb-whiteboard-card-border-width));
+  }
+
+  .pb-whiteboard-card .react-flow__handle-bottom {
+    bottom: calc(-1 * var(--pb-whiteboard-card-border-width));
+    left: 50%;
+  }
+
+  .pb-whiteboard-card .react-flow__handle-left {
+    top: 50%;
+    left: calc(-1 * var(--pb-whiteboard-card-border-width));
+  }
+
+  .pb-whiteboard-card .react-flow__handle[data-visible='true'],
+  .pb-whiteboard-card .react-flow__handle[data-edge-target='true'],
+  .pb-whiteboard-card .react-flow__handle.connectingfrom,
+  .pb-whiteboard-card .react-flow__handle.connectingto {
+    opacity: 1;
+  }
+
+  .pb-whiteboard-card .react-flow__handle:hover::before {
+    background: var(--color-accent);
+  }
+
+  @supports (border-shape: shape(from 0px 1px, curve to 1px 0px with 0px 0px / 0px 0px, close) border-box) {
+    .pb-whiteboard-group {
+      border-shape: shape(
+        from 0% var(--pb-whiteboard-group-corner-radius),
+        curve to var(--pb-whiteboard-group-corner-radius) 0% with 0% var(--pb-whiteboard-group-corner-control-inset) / var(--pb-whiteboard-group-corner-control-inset) 0%,
+        hline to calc(100% - var(--pb-whiteboard-group-corner-radius)),
+        curve to calc(100% - var(--pb-whiteboard-group-corner-radius)) 0% with calc(100% - var(--pb-whiteboard-group-corner-radius)) 0% / calc(100% - var(--pb-whiteboard-group-corner-radius)) 0%,
+        curve to 100% var(--pb-whiteboard-group-corner-radius) with calc(100% - var(--pb-whiteboard-group-corner-control-inset)) 0% / 100% var(--pb-whiteboard-group-corner-control-inset),
+        curve to 100% var(--pb-whiteboard-group-corner-radius) with 100% var(--pb-whiteboard-group-corner-radius) / 100% var(--pb-whiteboard-group-corner-radius),
+        vline to calc(100% - var(--pb-whiteboard-group-corner-radius)),
+        curve to calc(100% - var(--pb-whiteboard-group-corner-radius)) 100% with 100% calc(100% - var(--pb-whiteboard-group-corner-control-inset)) / calc(100% - var(--pb-whiteboard-group-corner-control-inset)) 100%,
+        hline to var(--pb-whiteboard-group-corner-radius),
+        curve to 0% calc(100% - var(--pb-whiteboard-group-corner-radius)) with var(--pb-whiteboard-group-corner-control-inset) 100% / 0% calc(100% - var(--pb-whiteboard-group-corner-control-inset)),
+        close
+      ) border-box;
+    }
+
+    .pb-whiteboard-group[data-selected='true'] {
+      border-shape: shape(
+        from 0% var(--pb-whiteboard-group-corner-radius),
+        curve to var(--pb-whiteboard-group-corner-radius) 0% with 0% var(--pb-whiteboard-group-corner-control-inset) / var(--pb-whiteboard-group-corner-control-inset) 0%,
+        hline to calc(100% - var(--pb-whiteboard-group-notch-extent)),
+        curve to calc(100% - var(--pb-whiteboard-group-notch-radius) * cos(15deg)) calc(var(--pb-whiteboard-group-notch-radius) * sin(15deg)) with calc(100% - var(--pb-whiteboard-group-notch-radius)) 0% / calc(100% - var(--pb-whiteboard-group-notch-radius) * cos(15deg) - var(--pb-whiteboard-group-notch-transition-handle) * sin(15deg)) calc(var(--pb-whiteboard-group-notch-radius) * sin(15deg) - var(--pb-whiteboard-group-notch-transition-handle) * cos(15deg)),
+        curve to calc(100% - var(--pb-whiteboard-group-notch-radius) * cos(75deg)) calc(var(--pb-whiteboard-group-notch-radius) * sin(75deg)) with calc(100% - var(--pb-whiteboard-group-notch-radius) * cos(15deg) + var(--pb-whiteboard-group-notch-arc-handle) * sin(15deg)) calc(var(--pb-whiteboard-group-notch-radius) * sin(15deg) + var(--pb-whiteboard-group-notch-arc-handle) * cos(15deg)) / calc(100% - var(--pb-whiteboard-group-notch-radius) * cos(75deg) - var(--pb-whiteboard-group-notch-arc-handle) * sin(75deg)) calc(var(--pb-whiteboard-group-notch-radius) * sin(75deg) - var(--pb-whiteboard-group-notch-arc-handle) * cos(75deg)),
+        curve to 100% var(--pb-whiteboard-group-notch-extent) with calc(100% - var(--pb-whiteboard-group-notch-radius) * cos(75deg) + var(--pb-whiteboard-group-notch-transition-handle) * sin(75deg)) calc(var(--pb-whiteboard-group-notch-radius) * sin(75deg) + var(--pb-whiteboard-group-notch-transition-handle) * cos(75deg)) / 100% calc(var(--pb-whiteboard-group-notch-extent) - var(--pb-whiteboard-group-notch-tangent)),
+        vline to calc(100% - var(--pb-whiteboard-group-corner-radius)),
+        curve to calc(100% - var(--pb-whiteboard-group-corner-radius)) 100% with 100% calc(100% - var(--pb-whiteboard-group-corner-control-inset)) / calc(100% - var(--pb-whiteboard-group-corner-control-inset)) 100%,
+        hline to var(--pb-whiteboard-group-corner-radius),
+        curve to 0% calc(100% - var(--pb-whiteboard-group-corner-radius)) with var(--pb-whiteboard-group-corner-control-inset) 100% / 0% calc(100% - var(--pb-whiteboard-group-corner-control-inset)),
+        close
+      ) border-box;
+    }
+  }
 }

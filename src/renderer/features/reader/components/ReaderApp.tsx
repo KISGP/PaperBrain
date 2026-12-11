@@ -4,12 +4,13 @@ import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
 import ReaderMarkdown from '@renderer/features/reader/components/ReaderMarkdown'
 import ReaderPdf from '@renderer/features/reader/components/ReaderPdf'
 import { docInfoOf } from '@shared/docKey'
-import { isCanvasAttachment, isNoteAttachment } from '@shared/lib/attachmentKinds'
+import { isCanvasAttachment, isNoteAttachment, isWhiteboardAttachment } from '@shared/lib/attachmentKinds'
 import { lazy, Suspense } from 'react'
 
 const LatexWorkspace = lazy(() => import('@renderer/features/latex/components/LatexWorkspace'))
+const ReaderWhiteboard = lazy(() => import('@renderer/features/reader/components/ReaderWhiteboard'))
 /**
- * @description 阅读窗入口：按 doc 参数的文件扩展名分流——Markdown 笔记 / excalidraw 画布走整页编辑，其余为 PDF 阅读。
+ * @description 阅读窗入口：按工作区参数和文件扩展名选择附件编辑器、预览或 PDF 阅读器。
  */
 export default function ReaderApp() {
   const docInfo = docInfoOf(window.location.search)
@@ -36,6 +37,15 @@ export default function ReaderApp() {
   }
   if (isCanvasAttachment(docInfo.fileName)) {
     return <ReaderExcalidraw paperId={docInfo.paperId} fileName={docInfo.fileName} />
+  }
+  if (isWhiteboardAttachment(docInfo.fileName)) {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<ReaderLoading label="正在加载白板…" />}>
+          <ReaderWhiteboard paperId={docInfo.paperId} fileName={docInfo.fileName} />
+        </Suspense>
+      </ErrorBoundary>
+    )
   }
   return <ReaderPdf />
 }

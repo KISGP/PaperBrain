@@ -5,5 +5,5 @@
 export { dragEnd, dragMove, dragStart, moveTabsToNewWindow } from './drag'
 export { attachmentMenuItems, buildAttachmentMenuTree } from './menus'
 export { activeTab, pushTabsFor, reorderTabs, sendToShell, shells, TABBAR_H, tabs } from './registry'
-export { allReaderWebContents, closeAllTabs, closeExternalTabGroup, closeShellTabs, closeTab, closeTabsForPaper, destroyAll, enterSplit, exitSplit, focusedPaperTab, getTabContextMenuState, isDocTabOpen, isPaperActivelyRead, markLatexWorkspaceReady, openExternalTab, openLatexTab, openTab, readerPageReady, reloadTab, requestCloseTab, requestCloseTabs, resolveLatexCloseRequest, setDocClosedHook, setQuitting, setSplitRatio, splitPicker, splitTabs, swapSplit } from './service'
+export { allReaderWebContents, closeAllTabs, closeExternalTabGroup, closeShellTabs, closeTab, closeTabsForPaper, destroyAll, enterSplit, exitSplit, focusedPaperTab, getTabContextMenuState, isDocTabOpen, isPaperActivelyRead, markLatexWorkspaceReady, markWhiteboardReady, openExternalTab, openLatexTab, openTab, readerPageReady, reloadTab, requestCloseTab, requestCloseTabs, resolveEditorCloseRequest, setDocClosedHook, setQuitting, setSplitRatio, splitPicker, splitTabs, swapSplit } from './service'
 export { focusTab, loadEntry, setFocusedSlot, setPaperReadHook } from './shell'

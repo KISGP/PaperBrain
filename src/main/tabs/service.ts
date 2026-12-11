@@ -15,6 +15,7 @@ import { activeTab, DEFAULT_SPLIT_RATIO, nextTabSeq, orderAdd, orderRemove, type
 import { attachView, focusTab, getOrCreateShell, layoutShell, loadEntry, pushSplit, retireShell, setFocusedSlot } from '@main/tabs/shell'
 import { themeBackgroundColor } from '@main/windows/theme'
 import { paperDocKey } from '@shared/docKey'
+import { isWhiteboardAttachment } from '@shared/lib/attachmentKinds'
 import { type AttachmentRevealTarget } from '@shared/types'
 import { type BrowserWindow, type WebContents, WebContentsView } from 'electron'
 import log from 'electron-log/main'
@@ -46,14 +47,13 @@ export function setQuitting(v: boolean): void {
 /** 文档级关闭钩子（最后一张标签关闭时触发：弃置 agent 会话、聊天窗跟随）；app 装配时注册 */
 let docClosedHook: ((docKey: string) => void) | null = null
 let closeRequestSequence = 0
-const pendingLatexCloseRequests = new Map<string, {
-  tabId: string
+const pendingCloseRequests = new Map<string, {
   webContentsId: number
   resolve: (allowed: boolean) => void
-  onDestroyed: () => void
 }>()
 const closeRequestsByTab = new Map<string, Promise<boolean>>()
 const readyLatexWorkspaces = new Set<number>()
+const readyWhiteboards = new Set<number>()
 const latexReadyWaiters = new Map<number, Set<() => void>>()
 
 /**
@@ -64,22 +64,33 @@ export function setDocClosedHook(hook: (docKey: string) => void): void {
 }
 
 /**
- * @description 接收 LaTeX 工作区对关闭请求的确认，并校验响应来自对应阅读标签。
+ * @description 接收编辑器对关闭请求的确认，并校验响应来自对应阅读标签。
  * @param requestId 关闭请求 id。
  * @param webContentsId 响应标签的 WebContents id。
- * @param action 用户选择的保存、丢弃或取消操作。
+ * @param allowed 编辑器是否允许关闭。
  */
-export function resolveLatexCloseRequest(
+export function resolveEditorCloseRequest(
   requestId: string,
   webContentsId: number,
-  action: string,
+  allowed: boolean,
 ): void {
-  const pending = pendingLatexCloseRequests.get(requestId)
+  const pending = pendingCloseRequests.get(requestId)
   if (!pending || pending.webContentsId !== webContentsId)
     return
-  pendingLatexCloseRequests.delete(requestId)
-  tabs.get(pending.tabId)?.view.webContents.removeListener('destroyed', pending.onDestroyed)
-  pending.resolve(action === 'save' || action === 'discard')
+  pending.resolve(allowed)
+}
+
+/**
+ * @description 标记白板已挂载关闭前的保存监听器。
+ * @param webContentsId 阅读标签的 WebContents id。
+ */
+export function markWhiteboardReady(webContentsId: number): void {
+  for (const tab of tabs.values()) {
+    if (tab.kind === 'paper' && tab.latexWorkspace === undefined && tab.view.webContents?.id === webContentsId && isWhiteboardAttachment(tab.fileName)) {
+      readyWhiteboards.add(webContentsId)
+      return
+    }
+  }
 }
 
 /**
@@ -148,26 +159,22 @@ function waitForLatexWorkspaceReady(tab: ReaderTab): Promise<'ready' | 'gone' | 
 }
 
 /**
- * @description 请求阅读标签处理未保存源码，并等待用户决定。
+ * @description 请求编辑器处理未保存内容，并等待关闭结果。
  * @param tabId 目标阅读标签 id。
- * @returns 用户允许关闭或标签已不存在时为真。
+ * @returns 编辑器允许关闭或标签已不存在时为真。
  * @remarks 渲染进程崩溃或工作区未挂载时无从盘点未保存内容，直接放行。
  */
 async function confirmTabClose(tabId: string): Promise<boolean> {
   const tab = tabs.get(tabId)
-  if (!tab)
+  if (!tab || tab.kind !== 'paper')
     return true
-  if (tab.kind !== 'paper' || tab.latexWorkspace === undefined) {
+  const webContents = tab.view.webContents
+  const isLatex = tab.latexWorkspace !== undefined
+  if (!webContents || webContents.isDestroyed() || webContents.isCrashed())
     return true
-  }
-  // 崩溃的渲染进程无法应答确认，内存中未保存内容也已随进程丢失：放行关闭
-  if (tab.view.webContents.isDestroyed() || tab.view.webContents.isCrashed()) {
+  if (!isLatex && !readyWhiteboards.has(webContents.id))
     return true
-  }
-  const existing = closeRequestsByTab.get(tabId)
-  const approval = existing ?? (() => {
-    const requestId = `latex-close-${Date.now()}-${++closeRequestSequence}`
-    const webContents = tab.view.webContents
+  const focusEditor = (): void => {
     const shell = shells.get(tab.shellId)
     if (shell && !shell.isDestroyed()) {
       if (!shell.isVisible())
@@ -175,6 +182,12 @@ async function confirmTabClose(tabId: string): Promise<boolean> {
       shell.focus()
     }
     focusTab(tabId)
+  }
+  const existing = closeRequestsByTab.get(tabId)
+  const approval = existing ?? (() => {
+    const requestId = `editor-close-${Date.now()}-${++closeRequestSequence}`
+    if (isLatex)
+      focusEditor()
     const promise = new Promise<boolean>((resolveApproval) => {
       let responseTimer: NodeJS.Timeout | null = null
       const finish = (allowed: boolean): void => {
@@ -182,48 +195,51 @@ async function confirmTabClose(tabId: string): Promise<boolean> {
           clearTimeout(responseTimer)
           responseTimer = null
         }
-        const pending = pendingLatexCloseRequests.get(requestId)
-        if (pending) {
-          pendingLatexCloseRequests.delete(requestId)
-          webContents.removeListener('destroyed', pending.onDestroyed)
-        }
+        pendingCloseRequests.delete(requestId)
+        webContents.removeListener('destroyed', onDestroyed)
         webContents.removeListener('render-process-gone', onCrashed)
         resolveApproval(allowed)
       }
-      const onDestroyed = (): void => finish(true)
+      function onDestroyed(): void {
+        finish(true)
+      }
       // 等待确认响应期间渲染进程崩溃：内存内容已不可恢复，放行避免退出卡死
       function onCrashed(): void {
         finish(true)
       }
-      pendingLatexCloseRequests.set(requestId, {
-        tabId,
+      pendingCloseRequests.set(requestId, {
         webContentsId: webContents.id,
         resolve: finish,
-        onDestroyed,
       })
       webContents.once('destroyed', onDestroyed)
       webContents.once('render-process-gone', onCrashed)
       responseTimer = setTimeout(() => {
-        log.scope('tabs').warn(`LaTeX 关闭确认超时: tab=${tabId} request=${requestId}`)
+        log.scope('tabs').warn(`编辑器关闭确认超时: tab=${tabId} request=${requestId}`)
         finish(false)
       }, 10_000)
-      void waitForLatexWorkspaceReady(tab).then((state) => {
-        if (state !== 'ready' || !tabs.has(tabId)) {
-          // 工作区未挂载/已销毁/崩溃或标签已移除：不存在待保护的未保存编辑器内容，放行关闭
-          finish(true)
-          return
-        }
+      const sendRequest = (): void => {
         try {
           webContents.send('event', {
-            event: 'latex-close-request',
+            event: isLatex ? 'latex-close-request' : 'whiteboard-close-request',
             payload: { requestId },
           })
         }
         catch (error) {
-          log.scope('tabs').error(`发送 LaTeX 关闭请求失败: ${String((error as Error)?.message ?? error)}`)
+          log.scope('tabs').error(`发送编辑器关闭请求失败: ${String((error as Error)?.message ?? error)}`)
           finish(false)
         }
-      })
+      }
+      if (isLatex) {
+        void waitForLatexWorkspaceReady(tab).then((state) => {
+          if (state === 'ready' && tabs.has(tabId) && pendingCloseRequests.has(requestId))
+            sendRequest()
+          else
+            finish(true)
+        })
+      }
+      else {
+        sendRequest()
+      }
     })
     closeRequestsByTab.set(tabId, promise)
     return promise
@@ -231,13 +247,15 @@ async function confirmTabClose(tabId: string): Promise<boolean> {
   const allowed = await approval
   if (closeRequestsByTab.get(tabId) === approval)
     closeRequestsByTab.delete(tabId)
+  if (!allowed && !isLatex)
+    focusEditor()
   return allowed
 }
 
 /**
- * @description 先确认所有阅读标签，再统一关闭；LaTeX 工作区会处理未保存源码。
+ * @description 确认编辑器处理未保存内容后，统一关闭目标阅读标签。
  * @param tabIds 要关闭的阅读标签 id。
- * @returns 全部标签已关闭时为真；用户取消时保留全部标签并返回假。
+ * @returns 全部标签已关闭时为真；任一编辑器拒绝关闭时保留全部标签并返回假。
  */
 export async function requestCloseTabs(tabIds: string[]): Promise<boolean> {
   const targets = [
@@ -255,9 +273,9 @@ export async function requestCloseTabs(tabIds: string[]): Promise<boolean> {
 }
 
 /**
- * @description 关闭单个阅读标签，并先处理 LaTeX 工作区的未保存源码。
+ * @description 关闭单个阅读标签，并先处理编辑器的未保存内容。
  * @param tabId 目标阅读标签 id。
- * @returns 标签已关闭时为真；用户取消时为假。
+ * @returns 标签已关闭时为真；编辑器拒绝关闭时为假。
  */
 export async function requestCloseTab(tabId: string): Promise<boolean> {
   return requestCloseTabs([tabId])
@@ -267,14 +285,20 @@ export async function requestCloseTab(tabId: string): Promise<boolean> {
  * @description 重新加载指定阅读标签的页面。
  * @param shellId 标签所属壳 id。
  * @param tabId 目标阅读标签 id。
- * @remarks 标签或窗口已关闭时不执行。
+ * @remarks 白板保存成功后才重载；标签或窗口已关闭时不执行。
  */
-export function reloadTab(shellId: number, tabId: string): void {
+export async function reloadTab(shellId: number, tabId: string): Promise<void> {
   const win = shells.get(shellId)
   const tab = tabs.get(tabId)
   if (!win || win.isDestroyed() || !tab || tab.shellId !== shellId || tab.view.webContents.isDestroyed())
     return
-  tab.view.webContents.reload()
+  const contents = tab.view.webContents
+  if (readyWhiteboards.has(contents.id)) {
+    if (!(await confirmTabClose(tabId)) || contents.isDestroyed() || tabs.get(tabId) !== tab)
+      return
+    readyWhiteboards.delete(contents.id)
+  }
+  contents.reload()
 }
 
 /**
@@ -765,8 +789,10 @@ export function closeTab(tabId: string): void {
   orderRemove(shellId, tabId)
   // Electron 销毁后可能已经解除视图与 WebContents 的关联。
   const contents = t.view.webContents
-  if (t.kind === 'paper' && contents)
+  if (t.kind === 'paper' && contents) {
     readyLatexWorkspaces.delete(contents.id)
+    readyWhiteboards.delete(contents.id)
+  }
   if (contents && !contents.isDestroyed()) {
     try {
       contents.close()

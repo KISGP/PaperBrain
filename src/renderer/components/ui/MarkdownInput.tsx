@@ -22,6 +22,7 @@
 import { mathPlugin } from '@benrbray/prosemirror-math'
 import { Button } from '@renderer/components/ui/Button'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import MermaidStage, { type MermaidStageHandle } from '@renderer/components/widget/MermaidStage'
 import { cn } from '@renderer/lib/cn'
 import { pushEscHandler } from '@renderer/lib/escStack'
 import { isImeComposing } from '@renderer/lib/imeGuard'
@@ -114,7 +115,7 @@ import {
   Workflow,
   X,
 } from 'lucide-react'
-import { type ElementType, type Ref, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type ElementType, type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import '@benrbray/prosemirror-math/dist/prosemirror-math.css'
 import 'katex/dist/katex.min.css'
@@ -459,193 +460,6 @@ function ColorPanel({
 }
 
 /* ===== Mermaid 代码块：渲染替换式 NodeView ===== */
-
-/**
- * @description Mermaid 舞台句柄：宿主按钮驱动的视图动作。
- */
-interface MermaidStageHandle {
-  /** 重置视图：100% 缩放、顶对齐，窄图水平居中 */
-  reset: () => void
-  /** 适应视图：按 fitMode 缩放并居中，并恢复随容器尺寸变化自动适应 */
-  fit: () => void
-}
-
-interface MermaidStageProps {
-  /** 渲染好的 mermaid svg 字符串 */
-  svg: string
-  /** width=按容器宽度缩放（窄图不放大），舞台高度取缩放后图高；contain=整图缩放进容器并居中，舞台尺寸由外部给定 */
-  fitMode: 'width' | 'contain'
-  /** 容器类名（外框/尺寸） */
-  className?: string
-  /** 句柄 ref（reset/fit 按钮） */
-  ref?: Ref<MermaidStageHandle>
-}
-
-/** 缩放倍率钳制范围。 */
-const MERMAID_SCALE_MIN = 0.1
-const MERMAID_SCALE_MAX = 8
-
-/**
- * @description 读取 mermaid 输出 svg 的原始像素尺寸。
- * @param svg mermaid render 返回的 svg 字符串。
- * @returns 原始宽高；根 svg 标签既无像素 width/height 也无可用 viewBox 时返回 null。
- */
-function mermaidSvgSize(svg: string): { w: number, h: number } | null {
-  const openTag = /<svg\b[^>]*>/.exec(svg)?.[0]
-  if (!openTag)
-    return null
-  const attrs = new Map<string, string>()
-  for (const [, name, value] of openTag.matchAll(/\s([\w:-]+)="([^"]*)"/g))
-    attrs.set(name, value)
-  const w = Number(attrs.get('width'))
-  const h = Number(attrs.get('height'))
-  if (w > 0 && h > 0)
-    return { w, h }
-  const viewBox = (attrs.get('viewBox') ?? '').split(/[\s,]+/).map(Number)
-  return viewBox.length === 4 && viewBox[2] > 0 && viewBox[3] > 0
-    ? { w: viewBox[2], h: viewBox[3] }
-    : null
-}
-
-/**
- * @description mermaid 图交互舞台：滚轮以光标为中心缩放（悬停即缩放，拦截文档滚动与浏览器页缩放），
- * 按住拖拽平移；挂载与容器尺寸变化时按 fitMode 适应并居中（小图不放大）。
- * @remarks 变换模型为视口：图层绝对定位于容器左上角，translate+scale 即容器坐标（origin 0 0），缩放锚点算式与之配套；
- * width 模式舞台高度取缩放后图高（transform 不参与布局，不设则容器按原图高撑开），限高由外部 max-height 给定；
- * 用户手动缩放/平移后不再随容器尺寸变化自动适应；React 合成 onWheel 是被动监听，缩放走原生非被动监听以拦住默认行为；
- * 首帧适应在绘制前同步完成，隐藏中挂载（宽度为 0）的舞台经 ResizeObserver 在可见后补做。
- */
-function MermaidStage({ svg, fitMode, className, ref }: MermaidStageProps) {
-  const boxRef = useRef<HTMLDivElement | null>(null)
-  const size = useMemo(() => mermaidSvgSize(svg), [svg])
-  const [view, setView] = useState({ scale: 1, x: 0, y: 0 })
-  const [dragging, setDragging] = useState(false)
-  const dragRef = useRef<{ px: number, py: number } | null>(null)
-  // 用户手动缩放/平移过：此后容器尺寸变化不再自动重新适应（fit 按钮清除标记）
-  const adjustedRef = useRef(false)
-  const applyFit = useCallback(() => {
-    const box = boxRef.current
-    const cw = box?.clientWidth ?? 0
-    const ch = box?.clientHeight ?? 0
-    // 宽度为 0（隐藏中或未挂入文档）时不适应当前尺寸，避免缩放到 0；交由 ResizeObserver 在可见后补做
-    if (!size || cw <= 0 || (fitMode === 'contain' && ch <= 0))
-      return
-    // width 模式的舞台高度由缩放结果决定，容器高度不参与计算
-    const scale = Math.min(1, cw / size.w, fitMode === 'contain'
-      ? ch / size.h
-      : Number.POSITIVE_INFINITY)
-    adjustedRef.current = false
-    setView((v) => {
-      const next = {
-        scale,
-        x: (cw - size.w * scale) / 2,
-        y: fitMode === 'contain'
-          ? (ch - size.h * scale) / 2
-          : 0,
-      }
-      return v.scale === next.scale && v.x === next.x && v.y === next.y
-        ? v
-        : next
-    })
-  }, [fitMode, size])
-  useImperativeHandle(ref, () => ({
-    reset: () => {
-      const cw = boxRef.current?.clientWidth ?? 0
-      const ch = boxRef.current?.clientHeight ?? 0
-      adjustedRef.current = true
-      setView(size
-        ? {
-            scale: 1,
-            x: Math.max(0, (cw - size.w) / 2),
-            y: fitMode === 'contain'
-              ? Math.max(0, (ch - size.h) / 2)
-              : 0,
-          }
-        : { scale: 1, x: 0, y: 0 })
-    },
-    fit: applyFit,
-  }), [applyFit, fitMode, size])
-  // 首帧在绘制前同步适应，不闪现原始尺寸；此后仅当用户未手动调整时随容器尺寸变化重新适应
-  useLayoutEffect(() => {
-    const box = boxRef.current
-    if (!box)
-      return
-    applyFit()
-    const observer = new ResizeObserver(() => {
-      if (!adjustedRef.current)
-        applyFit()
-    })
-    observer.observe(box)
-    return () => observer.disconnect()
-  }, [applyFit])
-  useEffect(() => {
-    const box = boxRef.current
-    if (!box)
-      return
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault()
-      e.stopPropagation()
-      adjustedRef.current = true
-      const rect = box.getBoundingClientRect()
-      const cx = e.clientX - rect.left
-      const cy = e.clientY - rect.top
-      setView((v) => {
-        const scale = Math.min(MERMAID_SCALE_MAX, Math.max(MERMAID_SCALE_MIN, v.scale * Math.exp(-e.deltaY * 0.0015)))
-        const k = scale / v.scale
-        return { scale, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }
-      })
-    }
-    box.addEventListener('wheel', onWheel, { passive: false })
-    return () => box.removeEventListener('wheel', onWheel)
-  }, [])
-  return (
-    <div
-      ref={boxRef}
-      className={cn(
-        'relative overflow-hidden select-none',
-        dragging ? 'cursor-grabbing' : 'cursor-grab',
-        className,
-      )}
-      style={
-        fitMode === 'width' && size
-          ? { height: size.h * view.scale }
-          : undefined
-      }
-      onPointerDown={(e) => {
-        if ((e.target as HTMLElement).closest('button'))
-          return
-        dragRef.current = { px: e.clientX, py: e.clientY }
-        setDragging(true)
-        e.currentTarget.setPointerCapture(e.pointerId)
-      }}
-      onPointerMove={(e) => {
-        const drag = dragRef.current
-        if (!drag)
-          return
-        adjustedRef.current = true
-        setView(v => ({ ...v, x: v.x + e.clientX - drag.px, y: v.y + e.clientY - drag.py }))
-        dragRef.current = { px: e.clientX, py: e.clientY }
-      }}
-      onPointerUp={(e) => {
-        dragRef.current = null
-        setDragging(false)
-        e.currentTarget.releasePointerCapture(e.pointerId)
-      }}
-      onPointerCancel={() => {
-        dragRef.current = null
-        setDragging(false)
-      }}
-    >
-      <div
-        className="absolute top-0 left-0 origin-top-left [&_svg]:block"
-        style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
-        // mermaid 输出经内置 DOMPurify 清洗（securityLevel strict），仅来自本文档源码。
-        // eslint-disable-next-line react/dom-no-dangerously-set-innerhtml
-        dangerouslySetInnerHTML={{ __html: svg }}
-      />
-    </div>
-  )
-}
 
 /** 渲染图悬浮工具条按钮（pointerdown 截停，避免触发舞台拖拽）。 */
 function MermaidStageButton({ icon: Icon, title, onRun }: { icon: ElementType, title: string, onRun: () => void }) {
@@ -1768,7 +1582,7 @@ function TableContextMenu({
   }
   const left = Math.max(8, Math.min(pos.x, window.innerWidth - 176))
   const top = Math.max(8, Math.min(pos.y, window.innerHeight - 320))
-  return (
+  return createPortal(
     <div
       ref={ref}
       className="fixed z-40 w-40 rounded-md border border-panel-border bg-panel p-1 shadow-pb-float"
@@ -1813,7 +1627,8 @@ function TableContextMenu({
         label="删除表格"
         onRun={() => run(() => editor.chain().focus().deleteTable().run())}
       />
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -1825,6 +1640,8 @@ interface Props {
   placeholder?: string
   /** 挂载后自动聚焦并置光标于末尾 */
   autoFocus?: boolean
+  // 初次聚焦时将光标定位到视口坐标，并恢复编辑容器滚动位置。
+  initialFocus?: { clientX: number, clientY: number, scrollTop: number }
   /** 内容变化（实时，markdown 字符串） */
   onChange?: (md: string) => void
   /** 失焦（带最终内容） */
@@ -1839,6 +1656,8 @@ interface Props {
   escRevert?: boolean
   /** 整页文档编辑模式（笔记）：格式栏（行内样式/颜色/高亮/上下标/插入面板）+ 表格右键浮层 + 查找替换；非 md 原生结构以 HTML 持久化 */
   doc?: boolean
+  /** 在嵌入式编辑器中启用 Markdown 表格。 */
+  tables?: boolean
   /** 目录侧边栏展开态（按钮簇的目录开关是外控按钮，本体由调用方渲染） */
   tocOpen?: boolean
   /** 目录侧边栏开关（doc 模式传入） */
@@ -1857,6 +1676,7 @@ function MarkdownInputCore({
   paperId,
   placeholder,
   autoFocus,
+  initialFocus,
   onChange,
   onBlur,
   className,
@@ -1864,6 +1684,7 @@ function MarkdownInputCore({
   avoidInitialMathSourceEdit,
   escRevert,
   doc,
+  tables,
   tocOpen,
   onToggleToc,
   onTocChange,
@@ -1963,6 +1784,9 @@ function MarkdownInputCore({
       MathDisplay,
       ProseMirrorMath,
       MermaidCodeBlock,
+      ...(doc || tables
+        ? [TableKit]
+        : []),
       ...(doc
         ? [
             dragHandleExtension,
@@ -1974,7 +1798,6 @@ function MarkdownInputCore({
               onUpdate: data => latestRef.current.onTocChange?.(data),
             }),
             FindAndReplace.configure({ searchDebounceMs: 200 }),
-            TableKit,
             DocDetails.configure({
               persist: true,
               renderToggleButton: ({ element, isOpen }) => {
@@ -2004,10 +1827,8 @@ function MarkdownInputCore({
       handlePaste: (view, event) => {
         const text = event.clipboardData?.getData('text/plain') ?? ''
         const markdown = editor?.markdown
-        if (
-          !markdown
-          || (!text.includes('$') && !text.includes('\\(') && !text.includes('\\['))
-        ) {
+        const mayContainTable = tables && text.includes('|') && /^[\t |:]*-[-\t |:]*$/m.test(text)
+        if (!markdown || (!mayContainTable && !text.includes('$') && !text.includes('\\(') && !text.includes('\\['))) {
           return false
         }
 
@@ -2016,6 +1837,7 @@ function MarkdownInputCore({
             markdown.parse(text),
           )
           let hasMath = false
+          let hasTable = false
           pastedDoc.descendants((node) => {
             if (
               node.type.name === 'math_inline'
@@ -2023,13 +1845,18 @@ function MarkdownInputCore({
             ) {
               hasMath = true
             }
+            if (mayContainTable && node.type.name === 'table')
+              hasTable = true
           })
-          if (!hasMath)
+          if (!hasMath && !hasTable)
             return false
 
+          const slice = hasTable
+            ? new Slice(pastedDoc.content, 0, 0)
+            : Slice.maxOpen(pastedDoc.content)
           view.dispatch(
             view.state.tr
-              .replaceSelection(Slice.maxOpen(pastedDoc.content))
+              .replaceSelection(slice)
               .scrollIntoView(),
           )
           return true
@@ -2070,6 +1897,8 @@ function MarkdownInputCore({
         },
         // 仅表格内右键接管：光标落到落点单元格供行/列命令定位，其余区域交还系统右键菜单
         contextmenu: (view, event) => {
+          if (!doc && !tables)
+            return false
           const found = view.posAtCoords({
             left: event.clientX,
             top: event.clientY,
@@ -2087,6 +1916,7 @@ function MarkdownInputCore({
           if (!inTable)
             return false
           event.preventDefault()
+          event.stopPropagation()
           view.dispatch(view.state.tr.setSelection(TextSelection.near($pos)))
           setTableMenu({ x: event.clientX, y: event.clientY })
           return true
@@ -2150,12 +1980,24 @@ function MarkdownInputCore({
     [editor],
   )
 
-  // 挂载后自动聚焦（Typora 式：新建即写）
+  // 根据传入的视口位置定位光标，自动聚焦仍置于文末。
   useEffect(() => {
-    if (editor && autoFocus)
+    if (editor && initialFocus) {
+      const scrollContainer = editor.view.dom.parentElement
+      if (scrollContainer instanceof HTMLElement)
+        scrollContainer.scrollTop = initialFocus.scrollTop
+      const position = editor.view.posAtCoords({
+        left: initialFocus.clientX,
+        top: initialFocus.clientY,
+      })
+      if (position)
+        editor.commands.setTextSelection(position.pos)
+      editor.commands.focus()
+    }
+    else if (editor && autoFocus) {
       editor.commands.focus('end')
-    // eslint-disable-next-line react/exhaustive-deps
-  }, [editor])
+    }
+  }, [autoFocus, editor, initialFocus])
 
   // 外部 value 变更时同步进编辑器（聚焦中不覆盖，避免打断输入）
   useEffect(() => {
@@ -2562,4 +2404,123 @@ function safeFootnoteLabel(label: string): string {
  */
 function escapeMarkdownLabel(label: string): string {
   return label.replace(/[\\[\]]/g, '\\$&')
+}
+
+/**
+ * @description 白板卡片使用的轻量 Markdown 编辑器属性。
+ */
+interface MarkdownCardInputProps {
+  value: string
+  paperId: string
+  editable: boolean
+  initialFocus?: { clientX: number, clientY: number, scrollTop: number }
+  onChange: (markdown: string) => void
+  className?: string
+  contentClassName?: string
+}
+
+/**
+ * @description 为白板卡片创建常驻的 Markdown 编辑器，并按需切换只读状态。
+ * @param props 卡片内容、编辑状态与初始光标位置。
+ */
+export function MarkdownCardInput({
+  value,
+  paperId,
+  editable,
+  initialFocus,
+  onChange,
+  className,
+  contentClassName,
+}: MarkdownCardInputProps) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const onChangeRef = useRef(onChange)
+  const editableRef = useRef(editable)
+  const focusRequestRef = useRef<typeof initialFocus>(null)
+  onChangeRef.current = onChange
+  editableRef.current = editable
+  const extensions = useMemo(() => [
+    StarterKit.configure({
+      heading: { levels: HEADING_LEVELS },
+      link: { openOnClick: false, autolink: true },
+      codeBlock: false,
+    }),
+    ...createMarkdownExtensions(paperId),
+    Markdown.configure({
+      markedOptions: { breaks: true },
+    }),
+    MathInline,
+    MathDisplay,
+    ProseMirrorMath,
+    MermaidCodeBlock,
+    TableKit,
+  ], [paperId])
+  const editor = useEditor({
+    extensions,
+    content: value || '',
+    contentType: 'markdown',
+    editable: false,
+    editorProps: {
+      attributes: {
+        class: `md-preview outline-none ${contentClassName ?? ''}`,
+        spellcheck: 'false',
+      },
+      handleDOMEvents: {
+        click: (view, event) => {
+          if (editableRef.current)
+            return false
+          const anchor = (event.target as HTMLElement | null)?.closest('a')
+          const href = anchor?.getAttribute('href')
+          if (!href)
+            return false
+          event.preventDefault()
+          if (href.startsWith('#fn-')) {
+            view.dom.querySelector<HTMLElement>(`#${href.slice(1)}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }
+          else if (/^https?:\/\//i.test(href)) {
+            void window.api.openExternal(href).catch((error: unknown) => {
+              logger().warn('[canvas] 无法打开卡片链接', error)
+            })
+          }
+          return true
+        },
+      },
+    },
+    onUpdate: ({ editor }) => onChangeRef.current(currentMarkdown(editor)),
+  }, [])
+
+  useEffect(() => {
+    if (!editor)
+      return
+    editor.setEditable(editable, false)
+    if (!editable) {
+      focusRequestRef.current = null
+      return
+    }
+    if (!initialFocus || focusRequestRef.current === initialFocus)
+      return
+    if (scrollRef.current)
+      scrollRef.current.scrollTop = initialFocus.scrollTop
+    const position = editor.view.posAtCoords({
+      left: initialFocus.clientX,
+      top: initialFocus.clientY,
+    })
+    if (position)
+      editor.commands.setTextSelection(position.pos)
+    editor.commands.focus()
+    focusRequestRef.current = initialFocus
+  }, [editable, editor, initialFocus])
+
+  useEffect(() => {
+    if (!editor || editable)
+      return
+    const next = value || ''
+    if (currentMarkdown(editor).trim() !== next.trim())
+      editor.commands.setContent(next, { contentType: 'markdown' })
+  }, [editable, editor, value])
+
+  return (
+    <div ref={scrollRef} className={className}>
+      <EditorContent editor={editor} className="min-h-full" />
+    </div>
+  )
 }

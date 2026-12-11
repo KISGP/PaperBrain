@@ -33,7 +33,7 @@ Google Docs 域注册 `google_docs_status`、`google_docs_set_client_id`、`goog
 
 主窗订阅 `zotero-connector-bind-failure` 后通过 `emit` 发送 `zotero-connector-ready`，主进程向主窗补发当前的监听失败状态。服务初次监听失败或停止重试时定向发送错误码、地址、端口和重试状态；恢复监听或关闭服务时以 `null` 清除提示。
 
-附件命令由 `src/main/domains/attachments/commands.ts` 注册：`attach_file`、`cancel_attachment_copy`、`list_attachments`、`resolve_attachment_drag`、`read_pdf`、`read_text`、`upload_attachment_to_cloud_docs`、`write_text`、`create_note`、`create_canvas`、`open_attachment`、`rename_attachment`、`move_attachment`、`rename_attachment_folder`、`delete_attachment_folder`、`delete_attachment`、`reveal_attachment`、`set_main_attachment`；下载命令由 `src/main/domains/download/commands.ts` 注册：`download_pdf`、`download_pdf_from_url`、`cancel_download`。
+附件命令由 `src/main/domains/attachments/commands.ts` 注册：`attach_file`、`cancel_attachment_copy`、`list_attachments`、`resolve_attachment_drag`、`read_pdf`、`read_text`、`upload_attachment_to_cloud_docs`、`write_text`、`create_note`、`create_canvas`、`create_whiteboard`、`open_attachment`、`rename_attachment`、`move_attachment`、`rename_attachment_folder`、`delete_attachment_folder`、`delete_attachment`、`reveal_attachment`、`set_main_attachment`；下载命令由 `src/main/domains/download/commands.ts` 注册：`download_pdf`、`download_pdf_from_url`、`cancel_download`。
 
 `start_attachment_drag` 由主进程使用 `webContents.startDrag` 启动已登记附件的原生文件拖动，预览图由渲染层生成；`resolve_attachment_drag` 将应用内收到的文件路径还原为登记的论文附件，非附件路径返回 `null`。
 
@@ -64,6 +64,8 @@ PDF 翻译命令 `translate_attachment` 接收附件 id 和可选页码范围（
 `tabs-changed` 由主进程定向发送到对应阅读窗，载荷为 `TabsChangedPayload`。普通标签与分屏两侧使用同一图标协议：附件图标携带 `{ kind: 'file', fileName }`，外部编辑器图标携带 `{ kind: 'external', id }`。`loading` 表示外部编辑器正在初始化，窗壳在其所在槽显示加载指示。字段类型和外部图标标识定义于 `src/shared/readerTabs.ts`。
 
 LaTeX 工作区关闭确认先通过 `latex-workspace-ready` 标记关闭监听器就绪，再使用定向 `latex-close-request`（含请求 id）和 `latex-close-response` 事件；保存或丢弃后允许关闭，取消则中止标签、窗口或应用退出。
+
+白板通过 `whiteboard-close-ready` 标记保存监听器就绪。关闭时主进程发出定向 `whiteboard-close-request`（含请求 id），白板将待保存内容写入附件后返回 `whiteboard-close-response`。保存失败时保留标签和内存中的编辑内容。
 
 本地文库全文检索由 `src/main/domains/search/local/commands.ts` 注册，执行体是独立检索 worker 进程（主进程侧 `client.ts` 为 RPC 门面）。`search_library` 查询本地 FTS 索引，`search_library_refresh` 请求后台刷新（强制重扫并重置失败门）。`searchLibrary(query, cursor, limit)` 返回论文分组结果、命中摘录与索引进度，`library-search-index-progress` 广播后台扫描进度。`open_reader` 可选接受 PDF `page` 参数。阅读器通过 `reader-page-ready` 确认可定位后接收 `reader-page-jump`。
 

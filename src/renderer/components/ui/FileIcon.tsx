@@ -18,6 +18,10 @@ export default function FileIcon({
   className?: string
 }) {
   const src = tabIconSrc({ kind: 'file', fileName })
+  if (src && typeof src !== 'string') {
+    const Icon = src.component
+    return <Icon size={size} className={className} aria-hidden="true" />
+  }
   return src
     ? (
         <img

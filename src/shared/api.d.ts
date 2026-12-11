@@ -1087,7 +1087,7 @@ export interface Api extends ZoteroApi {
     fileName: string,
   ) => Promise<PdfOutlineNode[]>
   /**
-   * @description 读取文本附件全文（utf8）：Markdown 笔记或 excalidraw 画布。
+   * @description 读取笔记、画布或 React Flow 图表附件的完整 UTF-8 内容。
    */
   readText: (id: string, name: string) => Promise<string>
   /** 使用本地 Markdown 附件创建云文档。 */
@@ -1108,6 +1108,12 @@ export interface Api extends ZoteroApi {
    * @description 新建画布：自动命名「画布.excalidraw」（重名追加序号）、登记为附件并返回实际文件名。
    */
   createCanvas: (id: string) => Promise<{ ok: boolean, name: string }>
+  /**
+   * @description 新建 JSON Canvas 白板附件，并返回去重后的文件名。
+   * @param id 论文 ID。
+   * @returns 创建成功标志与实际文件名。
+   */
+  createWhiteboard: (id: string) => Promise<{ ok: boolean, name: string }>
   /**
    * @description 画布截图渲染应答：阅读窗把 canvas-render-request 的渲染结果回填主进程（callId 结算等待）。
    */

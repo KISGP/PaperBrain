@@ -1,5 +1,5 @@
 /**
- * @description 附件域命令：入库复制、清单、PDF 读取、文本附件读写、笔记/画布新建、打开/显示、
+ * @description 附件域命令：入库复制、清单、PDF 读取、文本附件读写和新建、打开/显示、
  * 改名/移动/删除（含子文件夹）与主附件切换；入库后的提取编排在 app/workflows。
  */
 
@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { type Cmd } from '@main/app/backend'
 import { attachFiles } from '@main/app/workflows/attachFiles'
 import { uploadAttachmentToCloudDocs } from '@main/app/workflows/uploadAttachmentToCloudDocs'
-import { cancelAttachmentCopy, createCanvas, createNote, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, resolveAttachmentDrag, revealAttachment, setMainAttachment, writeText } from '@main/domains/attachments/service'
+import { cancelAttachmentCopy, createCanvas, createNote, createWhiteboard, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, resolveAttachmentDrag, revealAttachment, setMainAttachment, writeText } from '@main/domains/attachments/service'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
 import { type AttachmentSource } from '@shared/types'
 import log from 'electron-log/main'
@@ -113,6 +113,7 @@ export const commands: Record<string, Cmd> = {
     writeText(d.core, String(a.id), String(a.name), String(a.content ?? '')),
   create_note: (d, a) => createNote(d.core, String(a.id)),
   create_canvas: (d, a) => createCanvas(d.core, String(a.id)),
+  create_whiteboard: (d, a) => createWhiteboard(d.core, String(a.id)),
   open_attachment: (d, a) => openAttachment(d.core, String(a.id), String(a.name)),
   rename_attachment: (d, a) =>
     renameAttachment(d.core, String(a.id), String(a.oldName), String(a.newName)),

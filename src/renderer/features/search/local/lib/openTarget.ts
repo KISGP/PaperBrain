@@ -3,17 +3,9 @@
  */
 
 import { useUiStore } from '@renderer/store/store'
+import { opensInReader } from '@shared/lib/attachmentKinds'
 import { type LibrarySearchItem, type LibrarySearchMatch } from '@shared/search/local/types'
 import toast from 'react-hot-toast'
-
-/** 可在阅读窗打开的附件扩展名（其余走系统关联应用）。 */
-const READER_EXTS = new Set([
-  'pdf',
-  'md',
-  'markdown',
-  'tex',
-  'excalidraw',
-])
 
 /**
  * @description 跳转选中论文到列表视图并请求定位。
@@ -37,7 +29,7 @@ export function openMatch(item: LibrarySearchItem, match: LibrarySearchMatch): v
     return
   }
   const ext = match.fileName.split('.').at(-1)?.toLowerCase() ?? ''
-  const open = READER_EXTS.has(ext)
+  const open = opensInReader(match.fileName)
     ? window.api.openReader(item.paper.id, match.fileName, ext === 'pdf'
         ? match.page ?? undefined
         : undefined)

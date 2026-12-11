@@ -1,5 +1,5 @@
 /**
- * @description 附件文件与表行同步：入库复制、清单扫描、改名/移动/删除、笔记/画布读写、启动修复，
+ * @description 附件文件与表行同步：入库复制、清单扫描、改名/移动/删除、文本附件读写、启动修复，
  * 以及跨域副作用编排。
  * 不变量：DB 事务是唯一提交点，磁盘动作围绕提交点先暂存、后生效——任何失败只落在
  * 孤儿文件方向（文件多于行），残留由启动修复收敛；禁止产生「行在文件无」的死行。
@@ -17,10 +17,7 @@ import { type Core, type Emitter, isUnsafePathPart } from '@main/infra/core'
 import { type Json } from '@main/infra/db/client'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, attachmentsRoot, resolveFolder } from '@main/infra/paths'
-import {
-  isCanvasAttachment,
-  isNoteAttachment,
-} from '@shared/lib/attachmentKinds'
+import { isTextAttachment, JSON_CANVAS_EXT } from '@shared/lib/attachmentKinds'
 import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
 import { type AttachmentRevealTarget, type AttachmentSource } from '@shared/types'
 import { shell } from 'electron'
@@ -589,26 +586,19 @@ export async function readPdf(core: Core, id: string, name: string): Promise<Buf
   return readFile(path)
 }
 
-/* ---------- 笔记（Markdown 附件）读写与新建 ---------- */
+/* ---------- 文本附件读写与新建 ---------- */
 
 /**
- * @description 判定文件名是否属于文本附件（笔记或画布；扩展名清单与阅读窗分流同源）。
- */
-function isTextAttachmentName(name: string): boolean {
-  return isNoteAttachment(name) || isCanvasAttachment(name)
-}
-
-/**
- * @description 读取文本附件全文（utf8）：Markdown 笔记或 excalidraw 画布。
+ * @description 读取文本附件的完整 UTF-8 内容。
  * @param core 存储上下文。
  * @param id 论文 id。
  * @param name 附件相对路径。
  * @returns 文件文本。
- * @remarks 仅接受笔记/画布扩展名；文件名与磁盘存在性各做一道边界校验。
+ * @remarks 仅接受文本附件扩展名，文件名与磁盘存在性各做一道边界校验。
  */
 export function readText(core: Core, id: string, name: string): string {
-  if (!isTextAttachmentName(name))
-    throw new Error('仅支持文本附件（笔记/画布）')
+  if (!isTextAttachment(name))
+    throw new Error('仅支持笔记、画布和白板附件')
   const path = attachmentPath(core, id, name)
   if (!existsSync(path))
     throw new Error(`文件不存在：${name}`)
@@ -625,8 +615,8 @@ export function readText(core: Core, id: string, name: string): string {
  * @remarks 须已登记为附件，防止写入未纳管路径。
  */
 export function writeText(core: Core, id: string, name: string, content: string): Json {
-  if (!isTextAttachmentName(name))
-    throw new Error('仅支持文本附件（笔记/画布）')
+  if (!isTextAttachment(name))
+    throw new Error('仅支持笔记、画布和白板附件')
   const path = attachmentPath(core, id, name)
   const row = getAttachmentByItem(core.handle, id, name)
   if (!row)
@@ -679,6 +669,38 @@ export function createCanvas(core: Core, id: string): Json {
   const name = target.split(/[\\/]/).pop() ?? DEFAULT_CANVAS_NAME
   writeFileSync(target, EMPTY_SCENE, 'utf8')
   insertAttachment(core.handle, id, 'excalidraw', name)
+  return { ok: true, name }
+}
+
+/**
+ * @description 新建 JSON Canvas 白板附件，并返回去重后的文件名。
+ * @param core 存储上下文。
+ * @param id 论文 ID。
+ * @returns 实际文件名，渲染层据此直接进入阅读窗。
+ */
+export function createWhiteboard(core: Core, id: string): Json {
+  if (!paperExists(core.handle, id))
+    throw new Error('论文不存在')
+  const folder = resolveFolder(core, id)
+  mkdirSync(folder, { recursive: true })
+  const target = uniqueTarget(folder, `白板.${JSON_CANVAS_EXT}`)
+  const name = basename(target)
+  writeFileSync(target, `${JSON.stringify({
+    nodes: [],
+    edges: [],
+  }, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' })
+  try {
+    insertAttachment(core.handle, id, JSON_CANVAS_EXT, name)
+  }
+  catch (error) {
+    try {
+      rmSync(target, { force: true })
+    }
+    catch (cleanupError) {
+      attLog.warn('清理未登记的白板附件失败', cleanupError)
+    }
+    throw error
+  }
   return { ok: true, name }
 }
 

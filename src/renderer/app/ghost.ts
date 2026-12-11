@@ -13,6 +13,8 @@ import { initUiMotion } from '@renderer/lib/motion'
 import { tabIconSrc } from '@renderer/lib/tabIcon'
 import { initUiTheme } from '@renderer/lib/theme'
 import { type ReaderTabIcon } from '@shared/readerTabs'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 void initUiTypography()
 void initUiTheme()
@@ -66,7 +68,18 @@ function buildIcon(icon: ReaderTabIcon | undefined): Element {
   const src = icon
     ? tabIconSrc(icon)
     : null
-  if (!src) {
+  if (src && typeof src !== 'string') {
+    const template = document.createElement('template')
+    template.innerHTML = renderToStaticMarkup(createElement(src.component, {
+      'size': 16,
+      'className': 'pb-icon pb-icon-whiteboard',
+      'aria-hidden': true,
+    }))
+    const element = template.content.firstElementChild
+    if (element)
+      return element
+  }
+  if (!src || typeof src !== 'string') {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     svg.setAttribute('viewBox', '0 0 24 24')
     svg.setAttribute('aria-hidden', 'true')

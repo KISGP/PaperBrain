@@ -27,6 +27,7 @@ export {
   attachmentPathForDrag,
   createCanvas,
   createNote,
+  createWhiteboard,
   DEFAULT_CANVAS_NAME,
   deleteAttachment,
   deleteAttachmentFolder,

@@ -1,19 +1,23 @@
 /**
  * @description 页签图标资源解析单点：标签条页签（TabIcon/FileIcon）与拖拽浮层 pill 共用。
- * 扩展名映射 public/assets 的彩色 SVG（vscode-icons 配色，fill 硬编码）；
- * 未命中映射返回 null，调用方回退描边文件图标。
+ * 扩展名映射 public/assets 的 SVG 或专用组件；未命中映射返回 null，调用方回退描边文件图标。
  */
 
+import { JSON_CANVAS_EXT } from '@shared/lib/attachmentKinds'
 import { EXTERNAL_TAB_ICON, type ExternalTabIcon, type ReaderTabIcon } from '@shared/readerTabs'
+import { type LucideIcon, Workflow } from 'lucide-react'
+
+type TabIconSource = string | { component: LucideIcon }
 
 /**
- * @description 扩展名到彩色 SVG 的映射（public/assets，自带类型色）。
+ * @description 扩展名到图标资源的映射。
  */
-export const EXT_FILE_ICON: Record<string, string> = {
+export const EXT_FILE_ICON: Record<string, TabIconSource> = {
   'pdf': './assets/pdf.svg',
   'md': './assets/markdown.svg',
   'markdown': './assets/markdown.svg',
   'excalidraw': './assets/excalidraw.svg',
+  [JSON_CANVAS_EXT]: { component: Workflow },
   'tex': './assets/tex.svg',
   'aux': './assets/tex.svg',
   'sty': './assets/tex.svg',
@@ -53,11 +57,11 @@ export const EXTERNAL_TAB_ICON_SRC = {
 } satisfies Record<ExternalTabIcon, string>
 
 /**
- * @description 解析页签图标的图片资源路径。
+ * @description 解析页签图标的图片资源或组件。
  * @param icon 页签图标来源。
- * @returns 图片路径；扩展名未命中映射时为 null（调用方回退描边图标）。
+ * @returns 图片路径或图标组件；扩展名未命中映射时为 null（调用方回退描边图标）。
  */
-export function tabIconSrc(icon: ReaderTabIcon): string | null {
+export function tabIconSrc(icon: ReaderTabIcon): TabIconSource | null {
   if (icon.kind === 'external')
     return EXTERNAL_TAB_ICON_SRC[icon.id]
   const ext = icon.fileName.slice(icon.fileName.lastIndexOf('.') + 1).toLowerCase()

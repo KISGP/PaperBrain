@@ -134,6 +134,9 @@ export interface ShellEventPayload {
 
   // ---- 阅读窗画布 ----
   'canvas-render-request': { callId: string, paperId: string, fileName: string }
+  'whiteboard-close-ready': undefined
+  'whiteboard-close-request': { requestId: string }
+  'whiteboard-close-response': { requestId: string, saved: boolean }
 
   // ---- 设置与外观 ----
   'open-settings': { section?: string }

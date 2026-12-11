@@ -46,6 +46,7 @@ import {
   ScanSearch,
   Star,
   Trash2,
+  Workflow,
   X,
 } from 'lucide-react'
 import React, { useMemo, useState } from 'react'
@@ -441,6 +442,7 @@ export function PaperMenuItems({
   groups,
   onCreateNote,
   onCreateCanvas,
+  onCreateWhiteboard,
   onCreateLatex,
   onCreateOverleaf,
   onToggleGroup,
@@ -455,6 +457,7 @@ export function PaperMenuItems({
   groups?: Array<{ id: string, name: string }>
   onCreateNote?: (id: string) => void
   onCreateCanvas?: (id: string) => void
+  onCreateWhiteboard?: (id: string) => void
   onCreateLatex?: (id: string) => void
   onCreateOverleaf?: (id: string) => void
   onToggleGroup?: (p: Paper, groupId: string, joined: boolean) => void
@@ -504,6 +507,14 @@ export function PaperMenuItems({
             <Item className={MENU_ITEM_CLS} onSelect={() => onCreateCanvas(p.id)}>
               <PencilRuler size={13} className="text-muted" />
               新建画布
+            </Item>
+          )
+        : null}
+      {onCreateWhiteboard
+        ? (
+            <Item className={MENU_ITEM_CLS} onSelect={() => onCreateWhiteboard(p.id)}>
+              <Workflow size={13} className="text-muted" />
+              新建白板
             </Item>
           )
         : null}
@@ -613,6 +624,8 @@ export interface RowProps {
   onCreateNote?: (id: string) => void
   /** 右键「新建画布」：创建 excalidraw 附件并进阅读窗编辑（缺省 = 菜单不出该项） */
   onCreateCanvas?: (id: string) => void
+  // 创建白板附件并在阅读窗打开。
+  onCreateWhiteboard?: (id: string) => void
   /** 右键「新建 LaTeX 项目」：创建默认项目并打开阅读窗工作区。 */
   onCreateLatex?: (id: string) => void
   onCreateOverleaf?: (id: string) => void
@@ -1221,6 +1234,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
     onFileClick,
     onCreateNote,
     onCreateCanvas,
+    onCreateWhiteboard,
     onCreateLatex,
     onCreateOverleaf,
     onTranslateFile,
@@ -1290,6 +1304,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
       || onRemoveFromGroup
       || onCreateNote
       || onCreateCanvas
+      || onCreateWhiteboard
       || onCreateLatex
       || onCreateOverleaf
       || onDeletePaper
@@ -1431,6 +1446,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
               groups={groups}
               onCreateNote={onCreateNote}
               onCreateCanvas={onCreateCanvas}
+              onCreateWhiteboard={onCreateWhiteboard}
               onCreateLatex={onCreateLatex}
               onCreateOverleaf={onCreateOverleaf}
               onToggleGroup={onToggleGroup}

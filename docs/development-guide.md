@@ -25,6 +25,7 @@
 | 系统右键菜单 | electron-context-menu（ESM-only，主进程动态 import；中文 labels；BrowserWindow 全局挂 + WebContentsView 逐个挂，destroyed 自清理） |
 | 输入遮罩 | react-imask（imask 模式 `0000{/}00{/}00`，出版日期单框遮罩 + react-day-picker 弹层） |
 | 画布 | @excalidraw/excalidraw（.excalidraw 官方 JSON 作为附件类型；阅读窗 ReaderExcalidraw 分支，编辑器 dynamic import 懒加载 chunk；中文界面/主题跟随；自动保存防抖 800ms 同笔记） |
+| 白板 | `.canvas` 附件采用 JSON Canvas 格式保存文本卡片、分组和连线，阅读窗支持自由布局编辑 |
 | 图片预览 | react-zmage（Inspector 图表图集，命令式 `Zmage.browsing`；样式在 main 入口引入） |
 | 后端 | Node/TS；SQLite 用 better-sqlite3@13（同步 API，N-API 预编译随 npm 包分发，无 @types 之外编译步骤） |
 | PDF 显示 | pdf.js：每标签一个文档 Worker（Comlink RPC；解析/取文/光栅都在 Worker，主线程只做 DOM 与 bitmaprenderer） |

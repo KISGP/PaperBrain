@@ -6,11 +6,13 @@ import { useCallback, useEffect, useState } from 'react'
 ensureMonacoConfigured()
 
 /**
- * @description Markdown 源码编辑器属性。
+ * @description 阅读窗源码编辑器属性。
  */
 interface Props {
-  // 当前 Markdown 文本。
+  // 当前源码文本。
   value: string
+  // Monaco 语言标识，默认使用 Markdown。
+  language?: string
   // 源码更新回调。
   onChange: (value: string) => void
   // 编辑器失焦回调。
@@ -18,9 +20,9 @@ interface Props {
 }
 
 /**
- * @description 使用本地 Monaco Worker 编辑 Markdown 源码。
+ * @description 使用本地 Monaco Worker 编辑阅读窗附件源码。
  */
-export default function MarkdownSourceEditor({ value, onChange, onBlur }: Props) {
+export default function MarkdownSourceEditor({ value, language = 'markdown', onChange, onBlur }: Props) {
   const [theme, setTheme] = useState(() =>
     document.documentElement.dataset.theme === 'dark'
       ? 'vs-dark'
@@ -54,7 +56,7 @@ export default function MarkdownSourceEditor({ value, onChange, onBlur }: Props)
   return (
     <Editor
       height="100%"
-      language="markdown"
+      language={language}
       theme={theme}
       value={value}
       onChange={handleChange}
