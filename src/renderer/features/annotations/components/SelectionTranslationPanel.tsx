@@ -1,7 +1,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import { addWordbookEntry } from '@renderer/features/wordbook/lib/addEntry'
 import { cn } from '@renderer/lib/cn'
-import { BookmarkPlus, Languages, Pin, X } from 'lucide-react'
+import { BookmarkPlus, Languages, Pin, RotateCw, X } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -47,6 +47,7 @@ export default function SelectionTranslationPanel({
   const translation = translationResult.requestId === request.id
     ? translationResult.value
     : { status: 'loading' as const, text: request.text }
+  const [retryCount, setRetryCount] = useState(0)
   const [position, setPosition] = useState<Position | null>(null)
   const [size, setSize] = useState<Size>({ width: 288, height: 288 })
   const panelRef = useRef<HTMLDivElement>(null)
@@ -62,6 +63,10 @@ export default function SelectionTranslationPanel({
 
   useEffect(() => {
     let active = true
+    setTranslationResult({
+      requestId: request.id,
+      value: { status: 'loading', text: request.text },
+    })
     void window.api
       .translateSelection(request.text)
       .then((result) => {
@@ -99,7 +104,7 @@ export default function SelectionTranslationPanel({
     return () => {
       active = false
     }
-  }, [request.id, request.text])
+  }, [request.id, request.text, retryCount])
 
   useLayoutEffect(() => {
     if (pinnedRef.current)
@@ -215,6 +220,14 @@ export default function SelectionTranslationPanel({
     await addWordbookEntry(translation.text, translation.result ?? '')
   }
 
+  const retryTranslation = () => {
+    setTranslationResult({
+      requestId: request.id,
+      value: { status: 'loading', text: request.text },
+    })
+    setRetryCount(count => count + 1)
+  }
+
   return createPortal(
     <div
       ref={panelRef}
@@ -290,6 +303,21 @@ export default function SelectionTranslationPanel({
             onClick={() => void addToWordbook()}
           >
             <BookmarkPlus />
+          </Button>
+        </div>
+      )}
+      {translation.status === 'error' && (
+        <div className="flex flex-none justify-end border-t border-hairline px-2 py-1">
+          <Button
+            variant="ghost"
+            type="button"
+            size="sm"
+            title="重试翻译"
+            aria-label="重试划词翻译"
+            onClick={retryTranslation}
+          >
+            <RotateCw />
+            重试
           </Button>
         </div>
       )}
