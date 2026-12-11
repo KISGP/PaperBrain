@@ -1,5 +1,5 @@
 /**
- * @description 分开记录论文窗口重置、后台刷新和行级缓存更新。
+ * @description 记录论文窗口重置、后台刷新、阅读排序和行级缓存的版本。
  */
 
 import { create } from 'zustand'
@@ -9,6 +9,10 @@ interface PaperWindowRevState {
   rev: number
   // 后台刷新版本，取数时保留当前显示的页。
   refresh: number
+  // 最近阅读时间变化后，依赖该字段的窗口使用新版本取数。
+  readingOrder: number
+  // 主窗口获焦时允许提交待处理的阅读重排。
+  mainWindowFocused: boolean
   /** 行级补丁计数（缓存就地更新后用于重建行映射） */
   patch: number
   bump: () => void
@@ -17,11 +21,13 @@ interface PaperWindowRevState {
 }
 
 /**
- * @description 窗口纪元状态（供窗口查询订阅；只承载失效信号，不存业务数据）。
+ * @description 窗口取数状态，记录刷新依据和主窗口焦点。
  */
 export const usePaperWindowRev = create<PaperWindowRevState>(set => ({
   rev: 0,
   refresh: 0,
+  readingOrder: 0,
+  mainWindowFocused: false,
   patch: 0,
   bump: () => set(s => ({ rev: s.rev + 1 })),
   bumpRefresh: () => set(s => ({ refresh: s.refresh + 1 })),

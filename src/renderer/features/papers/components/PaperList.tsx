@@ -63,6 +63,8 @@ function PaperJumpController({
       clearPaperJump()
       return
     }
+    if (!win.isOrderCurrent())
+      return
     let cancelled = false
     const { id } = paperJump
     void (async () => {
@@ -82,7 +84,7 @@ function PaperJumpController({
           /* 定位失败按未定位处理：选中已生效，仅不滚动 */
         }
       }
-      if (cancelled)
+      if (cancelled || !win.isOrderCurrent())
         return
       clearPaperJump()
       if (index !== undefined)
@@ -95,6 +97,7 @@ function PaperJumpController({
     paperJump,
     win.loading,
     win.paperIndexes,
+    win.isOrderCurrent,
     viewport,
     isCard,
     sortKey,

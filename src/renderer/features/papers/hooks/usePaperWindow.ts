@@ -14,6 +14,11 @@ import toast from 'react-hot-toast'
 export const PAPER_PAGE_SIZE = 200
 
 /**
+ * @description 依赖最近阅读时间的论文页缓存前缀，用于在顺序变化时结束在途取数。
+ */
+export const READING_PAPER_PAGE_KEY = ['paperPage', 'reading'] as const
+
+/**
  * @description 预取边界：可视区外额外保持一页。
  */
 const PREFETCH_PAGES = 1
@@ -45,7 +50,9 @@ export interface PaperWindow {
   paperIndexes: ReadonlyMap<string, number>
   /** 已加载且有数据的论文位置，按查询顺序排列。 */
   loadedIndexes: readonly number[]
-  /** 保证覆盖 [start, end] 的页已请求（含预取边界）。 */
+  /** 判断当前显示的行号与主进程查询顺序是否属于同一数据版本。 */
+  isOrderCurrent: () => boolean
+  /** 更新取数范围，顺序待刷新时等待新版统一取页。 */
   ensureRange: (start: number, end: number) => void
 }
 
@@ -63,6 +70,7 @@ interface PageRange {
 interface PagesState {
   key: string
   refresh: number
+  readingOrder: number | null
   pages: number[]
   range: PageRange | null
 }
@@ -80,7 +88,7 @@ function pagesForRange(range: PageRange | null): number[] {
  * @description 查询条件或重置版本变化时回到首屏，后台刷新时保留当前窗口直至首页与可视区都取齐。
  * @param query 排序列、方向与筛选条件。
  * @returns 窗口状态与补页函数。
- * @remarks 后台刷新的页按版本隔离，滚动补页只读当前显示版本。
+ * @remarks 依赖最近阅读时间的窗口在主窗口获焦时处理待更新顺序，期间暂停向待替换窗口补页。
  */
 export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWindow {
   const { groupId = null, tagId = null, excludeGroupId = null, text = null } = filter ?? {}
@@ -88,6 +96,9 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
   const rev = usePaperWindowRev(s => s.rev)
   const refresh = usePaperWindowRev(s => s.refresh)
   const patchRev = usePaperWindowRev(s => s.patch)
+  const usesReadingOrder = sort === null || sort === 'lastReadAt'
+  const readingOrder = usePaperWindowRev(s => usesReadingOrder ? s.readingOrder : null)
+  const mainWindowFocused = usePaperWindowRev(s => usesReadingOrder && s.mainWindowFocused)
   /** 上一次已知全库总数：纪元重置后首屏返回前用它撑住行数与滚动条，避免列表闪空 */
   const lastTotalRef = useRef(0)
   const key = JSON.stringify([
@@ -103,6 +114,7 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
   const [state, setState] = useState<PagesState>({
     key,
     refresh,
+    readingOrder,
     pages: [0],
     range: null,
   })
@@ -111,15 +123,26 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
     setState({
       key,
       refresh,
+      readingOrder,
       pages: [0],
       range: null,
     })
   }
 
   const { range } = state
-  const refreshing = state.refresh !== refresh
-  const pageQuery = useCallback((version: number, page: number) => ({
-    queryKey: ['paperPage', key, version, page],
+  const refreshPending = state.refresh !== refresh
+  const readingOrderPending = state.readingOrder !== readingOrder
+  const orderPending = refreshPending || readingOrderPending
+  const refreshing = refreshPending || (readingOrderPending && mainWindowFocused)
+  const isOrderCurrent = useCallback((): boolean => {
+    const current = usePaperWindowRev.getState()
+    return current.rev === rev && state.refresh === current.refresh
+      && (state.readingOrder === null || state.readingOrder === current.readingOrder)
+  }, [rev, state.refresh, state.readingOrder])
+  const pageQuery = useCallback((version: number, readVersion: number | null, page: number) => ({
+    queryKey: readVersion === null
+      ? ['paperPage', key, version, page]
+      : [...READING_PAPER_PAGE_KEY, key, version, readVersion, page],
     queryFn: (): Promise<PaperPage> => window.api.papersQuery({
       offset: page * PAPER_PAGE_SIZE,
       limit: PAPER_PAGE_SIZE,
@@ -139,8 +162,8 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
 
   const results = useQueries({
     queries: state.pages.map(page => ({
-      ...pageQuery(state.refresh, page),
-      enabled: !refreshing,
+      ...pageQuery(state.refresh, state.readingOrder, page),
+      enabled: !orderPending && isOrderCurrent,
     })),
   })
 
@@ -151,10 +174,13 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
     const isLatest = (): boolean => {
       const current = usePaperWindowRev.getState()
       return current.rev === rev && current.refresh === refresh
+        && (readingOrder === null || current.readingOrder === readingOrder)
     }
+    if (!isLatest())
+      return
     const load = async (): Promise<void> => {
       const requested = pagesForRange(range)
-      const fetchPage = (page: number): Promise<PaperPage> => queryClient.fetchQuery(pageQuery(refresh, page))
+      const fetchPage = (page: number): Promise<PaperPage> => queryClient.fetchQuery(pageQuery(refresh, readingOrder, page))
       const [first] = await Promise.all(requested.map(fetchPage))
       if (disposed || !isLatest())
         return
@@ -172,7 +198,7 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
         await Promise.all(missing.map(fetchPage))
       if (!disposed && isLatest()) {
         setState(current => isLatest() && current.key === key && current.range === range
-          ? { ...current, refresh, pages }
+          ? { ...current, refresh, readingOrder, pages }
           : current)
       }
     }
@@ -188,6 +214,7 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
     pageQuery,
     queryClient,
     range,
+    readingOrder,
     refresh,
     refreshing,
     rev,
@@ -220,6 +247,7 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
     signature,
     state.pages,
     state.refresh,
+    state.readingOrder,
     patchRev,
   ])
 
@@ -230,12 +258,12 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
     }
     return null
     // eslint-disable-next-line react/exhaustive-deps -- signature 覆盖 results 的数据变化
-  }, [signature, state.refresh])
+  }, [signature, state.refresh, state.readingOrder])
   if (freshTotal !== null)
     lastTotalRef.current = freshTotal
   const total = freshTotal ?? lastTotalRef.current
 
-  const loading = results[0]?.isLoading === true
+  const loading = results[0]?.isLoading === true || (orderPending && results[0]?.isPending === true)
   const firstError = results.find(r => r.error)?.error
   const error = firstError
     ? String((firstError)?.message ?? firstError)
@@ -246,12 +274,12 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
   const ensureRange = useCallback((start: number, end: number): void => {
     const first = Math.max(0, Math.floor(start / PAPER_PAGE_SIZE))
     const last = Math.max(0, Math.floor(end / PAPER_PAGE_SIZE) + PREFETCH_PAGES)
-    const { refresh } = usePaperWindowRev.getState()
     setState((prev) => {
       if (prev.range?.first === first && prev.range.last === last)
         return prev
       const range = { first, last }
-      if (prev.refresh !== refresh)
+      const { refresh, readingOrder } = usePaperWindowRev.getState()
+      if (prev.refresh !== refresh || (prev.readingOrder !== null && prev.readingOrder !== readingOrder))
         return { ...prev, range }
       const missing = pagesForRange(range).filter(page => !prev.pages.includes(page))
       return {
@@ -275,6 +303,7 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
     paperAt,
     paperIndexes,
     loadedIndexes,
+    isOrderCurrent,
     ensureRange,
   }
 }

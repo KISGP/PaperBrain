@@ -2,8 +2,9 @@
  * @description 统一的应用上下文 Hook：组合 Zustand（UI 状态）+ TanStack Query（字典与窗口数据）。
  */
 
+import { READING_PAPER_PAGE_KEY } from '@renderer/features/papers/hooks/usePaperWindow'
 import { useListColumnsStore } from '@renderer/features/papers/store/listColumns'
-import { bumpPaperPatch, bumpPaperWindow } from '@renderer/features/papers/store/windowRev'
+import { bumpPaperPatch, bumpPaperWindow, usePaperWindowRev } from '@renderer/features/papers/store/windowRev'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { paperToListItem } from '@renderer/lib/paper'
 import { useUiStore } from '@renderer/store/store'
@@ -20,7 +21,7 @@ import {
   type Venue,
 } from '@shared/types'
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import toast from 'react-hot-toast'
 
 /**
@@ -57,6 +58,39 @@ function patchWindowRows(qc: QueryClient, id: string, patch: PaperPatch | Paper)
     qc.setQueryData(['paperDetail', id], mergeRow(detail, patch))
   }
   bumpPaperPatch()
+}
+
+/**
+ * @description 在主窗口根部订阅阅读变更，并跟踪窗口何时可以刷新阅读顺序。
+ */
+export function usePaperReadingEvents(): void {
+  const qc = useQueryClient()
+  useEffect(() => {
+    const onFocus = (): void => usePaperWindowRev.setState({ mainWindowFocused: true })
+    const onBlur = (): void => usePaperWindowRev.setState({ mainWindowFocused: false })
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('blur', onBlur)
+    usePaperWindowRev.setState({ mainWindowFocused: document.hasFocus() })
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [])
+  useIpcEvents(() => [
+    window.api.on('reading-progress-changed', ({ payload }) => {
+      if (!payload?.paperId || typeof payload.progress !== 'number')
+        return
+      patchWindowRows(qc, payload.paperId, { progress: payload.progress, progressSource: payload.progressSource })
+    }),
+    window.api.on('reading-last-read-changed', ({ payload }) => {
+      if (!payload?.paperId || !payload.lastReadAt)
+        return
+      // 主进程已使排序缓存失效，结束旧版本的在途请求再更新缓存字段。
+      void qc.cancelQueries({ queryKey: READING_PAPER_PAGE_KEY })
+      usePaperWindowRev.setState(s => ({ readingOrder: s.readingOrder + 1 }))
+      patchWindowRows(qc, payload.paperId, { lastReadAt: payload.lastReadAt })
+    }),
+  ])
 }
 
 /**
@@ -378,25 +412,6 @@ export function useApp() {
     },
     [previewTagsOrder, reloadDict],
   )
-
-  // 阅读进度自动更新广播：窗口已加载行与详情缓存就地更新（不进排序列，不重置窗口）
-  useIpcEvents(() => [
-    window.api.on('reading-progress-changed', (e) => {
-      const p = e.payload
-      if (!p?.paperId || typeof p.progress !== 'number')
-        return
-      patchWindowRows(qc, p.paperId, { progress: p.progress, progressSource: p.progressSource })
-    }),
-    window.api.on('reading-last-read-changed', (e) => {
-      const p = e.payload
-      if (!p?.paperId || !p.lastReadAt)
-        return
-      patchWindowRows(qc, p.paperId, { lastReadAt: p.lastReadAt })
-      const sortKey = useListColumnsStore.getState().sortKey
-      if (sortKey === null || sortKey === 'lastReadAt')
-        bumpPaperWindow()
-    }),
-  ])
 
   const deletePaper = useCallback(
     async (id: string) => {

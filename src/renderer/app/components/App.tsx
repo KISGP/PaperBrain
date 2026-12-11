@@ -3,7 +3,7 @@ import Rail from '@renderer/app/components/Rail'
 import SearchPage from '@renderer/app/components/SearchPage'
 import { TitlebarControlsProvider } from '@renderer/app/components/TitlebarControls'
 import TopBar from '@renderer/app/components/TopBar'
-import { useApp } from '@renderer/app/hooks/useApp'
+import { useApp, usePaperReadingEvents } from '@renderer/app/hooks/useApp'
 import { useProjectProgressEvents } from '@renderer/app/hooks/useProjectProgressEvents'
 import { useServerEvents } from '@renderer/app/hooks/useServerEvents'
 import Welcome from '@renderer/app/Welcome'
@@ -80,6 +80,7 @@ function AppShell() {
   const queryClient = useQueryClient()
   /* 库级变更事件桥：主窗常驻挂载，统一失效库载荷/详情/订阅查询 */
   useServerEvents()
+  usePaperReadingEvents()
   // 全局聊天事件桥：挂主窗根部，聊天视图隐藏时生成不中断（终态照常落库）
   useChatBridge()
   /* 订阅源自动刷新：主窗常驻调度，全应用仅此一处 */
