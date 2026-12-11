@@ -14,6 +14,7 @@ import { buildPageHitRegions, hitRegionAt, kindRequested, type PageHitRegion, re
 import { type PdfViewportEngine } from '@renderer/features/pdf/lib/viewportEngine'
 import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { type PageInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import { cn } from '@renderer/lib/cn'
 import { type Rect } from '@renderer/lib/pageGeometry'
 import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@renderer/lib/pdfTheme'
 import { type AnnColor } from '@shared/lib/annColors'
@@ -505,7 +506,10 @@ function PageView({
           height: size.h || 800,
           background: pdfSurfaceColor(pdfTheme),
         }}
-        className="relative flex-none shadow-pb contain-layout"
+        className={cn(
+          'relative flex-none shadow-pb contain-layout',
+          ov.selBar && 'z-40',
+        )}
         onMouseUp={(e) => {
           if (annotationCardDragOwnsPointer.current)
             return
