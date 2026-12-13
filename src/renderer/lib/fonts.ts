@@ -12,7 +12,7 @@ import { normalizeUiFontSize, UI_FONT_SIZE } from '@shared/lib/settingsMeta'
 type SettingsLike = Record<string, unknown> | undefined | null
 
 const SYSTEM_STACK
-  = '-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif'
+  = '"Segoe UI", "Microsoft YaHei", system-ui, sans-serif'
 
 const fontSizeLabels = { 14: '小', 16: '标准', 18: '大', 20: '特大' } as const
 

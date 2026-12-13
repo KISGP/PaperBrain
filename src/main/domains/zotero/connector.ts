@@ -296,7 +296,6 @@ export class ConnectorService {
         address: HOST,
         port: PORT,
         code,
-        isWindows: process.platform === 'win32',
         retry: canRetry
           ? {
               state: 'scheduled',

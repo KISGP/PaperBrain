@@ -1425,7 +1425,7 @@ async function reencryptStoredTargetCredentials(core: Core, target: StoredSyncTa
     const decrypted = await decryptSecureText(value)
     if (!decrypted.shouldReEncrypt)
       continue
-    const reEncrypted = safeStorage.encryptString(decrypted.result)
+    const reEncrypted = await safeStorage.encryptStringAsync(decrypted.result)
     if (!next)
       next = { ...target }
     ;(next as unknown as Record<string, unknown>)[field] = reEncrypted.toString('base64')

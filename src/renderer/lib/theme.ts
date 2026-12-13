@@ -27,22 +27,6 @@ export const THEME_OPTIONS = [
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
-/**
- * @description View Transition 对象最小结构：过渡被新过渡抢占/跳过时 ready 等按规范 reject（AbortError）。
- */
-interface ViewTransition {
-  ready?: Promise<unknown>
-  updateCallbackRejected?: Promise<unknown>
-  finished?: Promise<unknown>
-}
-
-/**
- * @description document 上的 View Transitions 入口（窄化类型，不依赖 lib.dom 版本）。
- */
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (updateCallback: () => void) => ViewTransition | undefined
-}
-
 /** 最近一次应用的主题设置值（useResolvedTheme 判断系统切换是否需要跟随） */
 let currentSetting: ThemeSetting = DEFAULT_THEME
 
@@ -69,14 +53,10 @@ export function normalizeTheme(value: unknown): ThemeSetting {
 }
 
 /**
- * @description 当前文档能否跑主题过渡动画：View Transitions 可用且未开启减少动效。
+ * @description 当前文档能否跑主题过渡动画：未开启减少动效。
  */
 function canAnimateTheme(): boolean {
-  const doc = document as ViewTransitionDocument
-  return (
-    typeof doc.startViewTransition === 'function'
-    && !isUiMotionReduced()
-  )
+  return !isUiMotionReduced()
 }
 
 /**
@@ -126,16 +106,13 @@ function applyThemeSetting(setting: ThemeSetting, animated = false): void {
     ? systemResolved()
     : setting
   if (animated && canAnimateTheme()) {
-    /* 经 unknown 中转取返回对象：与 DOM 内建签名交叉会让返回类型落到内建 ViewTransition 上 */
-    const vt = (
-      document as { startViewTransition?: (cb: () => void) => unknown }
-    ).startViewTransition?.(() => {
-      applyResolvedTheme(resolved)
-    }) as ViewTransition | undefined
     /* 被抢占/跳过的过渡其 ready 等 reject，未接会进 unhandledrejection 兜底日志，显式吞掉 */
-    vt?.ready?.catch(() => {})
-    vt?.updateCallbackRejected?.catch(() => {})
-    vt?.finished?.catch(() => {})
+    const vt = document.startViewTransition(() => {
+      applyResolvedTheme(resolved)
+    })
+    vt.ready.catch(() => {})
+    vt.updateCallbackDone.catch(() => {})
+    vt.finished.catch(() => {})
     return
   }
   applyResolvedTheme(resolved)

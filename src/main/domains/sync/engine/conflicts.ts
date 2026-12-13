@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { hashBytes, stableStringify } from '@main/domains/sync/engine/codec'
-import { conflictFileFingerprint, conflictFilePath, conflictFilePaths, diskPathKey, flushConflictDirectory, markConflictResolutionCommitted, recoverConflictResolution, statConflictFile } from '@main/domains/sync/engine/conflictCommit'
+import { conflictFileFingerprint, conflictFilePath, conflictFilePaths, diskPathKey, markConflictResolutionCommitted, recoverConflictResolution, statConflictFile } from '@main/domains/sync/engine/conflictCommit'
 import { fileAssetKeyFromConflict, getFileAssets, inspectLocalFiles, readHashValue, readRemoteFileReference, writeAttachment, writeChunkedAttachment } from '@main/domains/sync/engine/files'
 import { cloneRecords } from '@main/domains/sync/engine/reconcile'
 import { applyLocalRecords, getTableShapes, readLocalRecords, recordContentsEqual } from '@main/domains/sync/engine/records'
@@ -263,7 +263,6 @@ export async function resolveSyncConflicts(
           throw new Error('远端附件摘要校验失败')
         await writeAttachment(stage, bytes, partial)
       }
-      flushConflictDirectory(stage)
     }
     const commitRows = core.handle.raw.transaction(() => {
       const currentRecords = readLocalRecords(core, shapes)

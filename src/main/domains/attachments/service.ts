@@ -1732,8 +1732,7 @@ async function deleteFolderEntry(
       await remove(path)
     }
     else {
-      const { default: trash } = await import('trash')
-      await trash(path)
+      await shell.trashItem(path)
     }
   }
   catch (e) {
@@ -1863,8 +1862,7 @@ async function deleteFileEntry(
       switchMainAttachment(core.handle, id, String(candidate.id))
   }
   let purged = true
-  return import('trash')
-    .then(({ default: trash }) => trash(path))
+  return shell.trashItem(path)
     .catch((e) => {
       try {
         rmSync(path, { force: true })

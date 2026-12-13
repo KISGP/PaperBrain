@@ -381,8 +381,6 @@ app.whenReady().then(() => {
       win.close()
     }
   })
-  app.on('activate', openMainWindow)
-
   const storageStartedAt = performance.now()
   const result = inspectWelcomeStorage()
   startupTimings.storage = performance.now() - storageStartedAt

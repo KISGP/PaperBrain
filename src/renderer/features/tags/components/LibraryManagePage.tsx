@@ -117,7 +117,7 @@ export default function LibraryManagePage() {
     if (!batch && !venueBatch)
       return
     const onKey = (e: KeyboardEvent) => {
-      if (!((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a'))
+      if (!(e.ctrlKey && e.key.toLowerCase() === 'a'))
         return
       const el = document.activeElement
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'))

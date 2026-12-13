@@ -14,7 +14,6 @@ const rootLog = log.scope('context-menu')
  */
 const OPTIONS = {
   showLearnSpelling: false,
-  showLookUpSelection: false,
   showCopyImageAddress: true,
   labels: {
     searchWithGoogle: '用 Google 搜索“{selection}”',

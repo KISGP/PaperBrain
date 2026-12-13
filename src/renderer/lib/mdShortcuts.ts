@@ -317,13 +317,11 @@ const KEY_DISPLAY_MODS: Record<string, string> = {
 export function mdKeyDisplay(key: string | null): string {
   if (key === null)
     return '无键'
-  const mac
-    = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
   return key
     .split('-')
     .map((part) => {
       if (part === 'Mod')
-        return mac ? 'Cmd' : 'Ctrl'
+        return 'Ctrl'
       if (part in KEY_DISPLAY_MODS)
         return KEY_DISPLAY_MODS[part]
       if (part === 'Space')

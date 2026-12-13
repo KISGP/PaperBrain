@@ -1190,12 +1190,12 @@ export default function ReaderPdf() {
   // Esc 关闭经仲裁栈接入（见下）；焦点在输入框内时 Esc 语义归该输入框自身。
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.code === 'KeyF' || e.key?.toLowerCase() === 'f')) {
+      if (e.ctrlKey && !e.altKey && !e.shiftKey && (e.code === 'KeyF' || e.key?.toLowerCase() === 'f')) {
         e.preventDefault()
         openFind()
         return
       }
-      if (e.key === 'F3' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === 'F3' && !e.ctrlKey && !e.altKey) {
         e.preventDefault()
         if (!findOpenRef.current)
           openFind()

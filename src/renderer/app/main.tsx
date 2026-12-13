@@ -23,12 +23,10 @@ initLogger('main-ui')
 
 installAppContextMenu()
 
-function connectorFailureReason({ code, isWindows }: ZoteroConnectorBindFailure): string {
+function connectorFailureReason({ code }: ZoteroConnectorBindFailure): string {
   switch (code) {
     case 'EADDRINUSE':
-      return isWindows
-        ? '端口不可用，可能被其他应用占用，或由 Windows／WSL 预留'
-        : '端口不可用，可能被其他应用占用'
+      return '端口不可用，可能被其他应用占用，或由 Windows／WSL 预留'
     case 'EACCES':
     case 'EPERM':
       return '系统拒绝监听'

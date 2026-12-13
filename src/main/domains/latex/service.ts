@@ -345,7 +345,7 @@ export async function installEngine(
   core: Core,
   emit: Emitter,
 ): Promise<{ version: string, cancelled: boolean }> {
-  if (process.platform !== 'win32' || process.arch !== 'x64') {
+  if (process.arch !== 'x64') {
     throw new Error('LaTeX 编辑器目前只支持 Windows x64')
   }
   if (activeEngineInstall)
@@ -1677,7 +1677,7 @@ export async function compile(
   skipImages: boolean,
   emit: Emitter,
 ): Promise<LatexCompileResult> {
-  if (process.platform !== 'win32' || process.arch !== 'x64')
+  if (process.arch !== 'x64')
     throw new Error('LaTeX 编辑器目前只支持 Windows x64')
   const root = workspaceDirectory(core, paperId, workspaceRoot)
   if (extname(entryFile).toLowerCase() !== '.tex')

@@ -266,7 +266,7 @@ function Thumbnails({
   }, [active, element, items])
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!heights.length || event.altKey || event.ctrlKey || event.metaKey)
+    if (!heights.length || event.altKey || event.ctrlKey)
       return
     const container = event.currentTarget
     const { startIndex, stopIndex } = visibleRange

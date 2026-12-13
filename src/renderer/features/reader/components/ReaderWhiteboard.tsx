@@ -1722,7 +1722,7 @@ function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>) {
       return
 
     const scrollCard = (event: WheelEvent) => {
-      if (event.ctrlKey || event.metaKey)
+      if (event.ctrlKey)
         return
       const horizontal = event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)
       const delta = horizontal
@@ -3497,7 +3497,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
     const target = event.target
     if (target instanceof Element && target.closest('input, textarea, [contenteditable="true"]'))
       return
-    const modifier = event.ctrlKey || event.metaKey
+    const modifier = event.ctrlKey
     if (modifier && event.key.toLowerCase() === 'z') {
       event.preventDefault()
       if (event.shiftKey)
@@ -3680,7 +3680,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
 
   useEffect(() => {
     const openSearch = (event: globalThis.KeyboardEvent) => {
-      if (event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f')
+      if (event.isComposing || !event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f')
         return
       event.preventDefault()
       if (searchInputRef.current)
@@ -4013,7 +4013,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
             onEdgesChange={onEdgesChange}
             onConnect={connection => createEdge(connection)}
             onNodeClick={(event, node) => {
-              setActiveCardId(node.type === 'text' && !event.ctrlKey && !event.metaKey && !event.shiftKey
+              setActiveCardId(node.type === 'text' && !event.ctrlKey && !event.shiftKey
                 ? node.id
                 : null)
             }}

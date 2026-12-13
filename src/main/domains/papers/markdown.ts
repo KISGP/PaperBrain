@@ -129,7 +129,7 @@ async function extractPdfPages(
   formulasData: FormulaRow[],
   boxesForPage: (page: number) => Promise<LayoutBox[]>,
 ): Promise<Array<{ page: number, width: number, height: number, lines: PdfLine[] }>> {
-  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const { getDocument } = await import('pdfjs-dist')
   const loadingTask = getDocument({
     data: new Uint8Array(readFileSync(pdfPath)),
     isEvalSupported: false,

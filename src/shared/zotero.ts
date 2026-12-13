@@ -101,8 +101,6 @@ export interface ZoteroConnectorBindFailure {
   port: number
   /** 操作系统错误码；无错误码时为空。 */
   code: string | null
-  /** 当前系统是否为 Windows。 */
-  isWindows: boolean
   /** 自动重试安排或结束原因。 */
   retry: { state: 'scheduled', delayMs: number, limit: number } | { state: 'exhausted' | 'skipped' }
 }

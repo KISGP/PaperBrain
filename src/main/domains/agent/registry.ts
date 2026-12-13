@@ -6,7 +6,6 @@
  * dsh 经桌面应用内置 CLI；Gemini/opencode 与 npm 全局安装的原生 ACP CLI（NPM_ACP_AGENTS 表）经 node 直跑
  * js 入口；Cursor/Antigravity/Hermes 等安装器落地的原生 exe（EXE_ACP_AGENTS 表）直跑；
  * Claude Code 仅检测（接入需外部适配器，不自动安装）。
- * macOS/Linux：占位返回 null，桌面应用探测待平台接入时实现。
  */
 
 import { dirname, join } from 'node:path'
@@ -408,8 +407,6 @@ export function zcodeDirCandidates(dir: string): string[] {
  * @description ZCode CLI 解析：手动目录 > 桌面应用默认安装位置 > PATH 上的 zcode.cjs；探测不到返回 null。
  */
 function resolveZcodeCli(overrideDir?: string, manualOnly = false): { path: string, source: EngineSource } | null {
-  if (process.platform !== 'win32')
-    return null
   if (overrideDir) {
     for (const p of zcodeDirCandidates(overrideDir)) {
       if (existsSync(p))
@@ -439,8 +436,6 @@ function resolveZcodeCli(overrideDir?: string, manualOnly = false): { path: stri
  * @description Codex 引擎解析：手动目录 > 桌面应用别名 readlink > 官方安装器布局 > PATH；探测不到返回 null。
  */
 function resolveCodexEngine(overrideDir?: string, manualOnly = false): { path: string, source: EngineSource } | null {
-  if (process.platform !== 'win32')
-    return null
   if (overrideDir) {
     for (const p of engineDirCandidates(overrideDir)) {
       if (existsSync(p))
@@ -501,8 +496,6 @@ function resolveCodexEngine(overrideDir?: string, manualOnly = false): { path: s
  *          npm 形态原生 ACP 走 NPM_ACP_AGENTS 表（node 直跑 js 入口）、安装器 exe 走 EXE_ACP_AGENTS 表。
  */
 export function resolveAgentSpawn(id: string, overrideDir?: string, manualOnly = false): AgentSpawn | null {
-  if (process.platform !== 'win32')
-    return null
   if (id === 'codex') {
     const engine = resolveCodexEngine(overrideDir, manualOnly)
     if (!engine)

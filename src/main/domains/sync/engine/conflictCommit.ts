@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, renameSync, rmSync } from 'node:fs'
+import { closeSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, renameSync, rmSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { errorMessage } from '@main/domains/sync/engine/codec'
 import { getTableShapes } from '@main/domains/sync/engine/records'
@@ -47,12 +47,10 @@ export function conflictFilePath(core: Core, absolute: string): string {
 }
 
 /**
- * @description 折叠 Windows 文件路径的大小写以比较引用。
+ * @description 折叠文件路径的大小写以比较引用（NTFS 大小写不敏感）。
  */
 export function diskPathKey(path: string): string {
-  return process.platform === 'win32'
-    ? path.toLowerCase()
-    : path
+  return path.toLowerCase()
 }
 
 /**
@@ -80,21 +78,6 @@ function resolveConflictFilePath(core: Core, path: string): string {
   if (!itemId || conflictFilePath(core, target) !== path)
     throw new Error('同步裁决文件路径无效')
   return target
-}
-
-/**
- * @description 刷新支持目录句柄的平台上的附件目录变更。
- */
-export function flushConflictDirectory(path: string): void {
-  if (process.platform === 'win32')
-    return
-  const handle = openSync(dirname(path), 'r')
-  try {
-    fsyncSync(handle)
-  }
-  finally {
-    closeSync(handle)
-  }
 }
 
 /**
@@ -160,9 +143,6 @@ function applyConflictFile(
     else {
       throw new Error('同步裁决移动的附件缺失')
     }
-    flushConflictDirectory(target)
-    if (dirname(from) !== dirname(target))
-      flushConflictDirectory(from)
     return
   }
   const savedFile = statConflictFile(backup)
@@ -182,8 +162,6 @@ function applyConflictFile(
     if (file.hash)
       renameSync(stage, target)
   }
-  if (file.hash || oldFile || savedFile)
-    flushConflictDirectory(target)
   if (file.key === null)
     return
   if (file.hash) {

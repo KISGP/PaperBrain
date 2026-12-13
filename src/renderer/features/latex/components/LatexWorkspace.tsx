@@ -2084,7 +2084,7 @@ export default function LatexWorkspace({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      if (event.ctrlKey && event.key.toLowerCase() === 's') {
         event.preventDefault()
         void saveCurrent()
       }

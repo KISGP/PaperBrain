@@ -907,7 +907,7 @@ export class PdfViewportEngine {
   }
 
   private onWheel = (e: WheelEvent): void => {
-    if (e.ctrlKey || e.metaKey) {
+    if (e.ctrlKey) {
       e.preventDefault()
       this.setScale(s => (e.deltaY < 0
         ? s * 1.1
