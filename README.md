@@ -31,7 +31,7 @@
 - **Full-text search** — Spans metadata, annotations, figures/formulas/references, PDF text layers, and text attachments, with hits located down to the page.
 - **Agent** — A paper agent in the reading window plus a standalone chat window, connecting to ACP-compatible engines; it reads pages, annotations, and extraction results, and can add annotations or write notes.
 - **Feeds & collections** — RSS subscriptions with unread management and abstract translation; a word & phrase collection.
-- **Knowledge network** — Force-directed and circular graphs over papers and tags with hover highlighting, dragging, zooming, and focus; graph recomputation is deferred.
+- **Knowledge network** — Force-directed and circular graphs over papers and tags with hover highlighting, dragging, zooming, and focus.
 - **Local data** — SQLite-backed local library with relocatable storage; sync via your own WebDAV, S3, or Cloudflare R2 storage.
 
 ## Download & Install

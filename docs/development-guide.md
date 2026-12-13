@@ -1,6 +1,6 @@
 # 开发指南
 
-本文件汇总技术栈、主要目录和渲染层约定，并索引专题文档。通用开发规则、代码风格与技术栈精简摘要见 `AGENTS.md`。
+本文件汇总技术栈、主要目录和渲染层约定，并索引专题文档。
 
 ## 分册索引
 
@@ -100,37 +100,34 @@ src/
     ├── index.html / tabs.html / reader.html / agent.html # 主窗 / 阅读窗壳 / 文档视图 / 聊天窗
     ├── feishu-editor.html / ghost.html # 飞书编辑器 / 标签拖拽预览
     ├── shims.d.ts               # 环境类型声明（?url / ?worker）
-    ├── public/                  # fonts/（预置字体目录即真相）vendor/ assets/
+    ├── public/                  # assets/ 静态资源
     ├── app/                     # 壳层域：窗口入口 main.tsx / tabs.tsx / reader.tsx / agent.tsx 留根
     │   ├── components/          # App / TabsApp / ChatApp / SearchPage / Rail / RailProgress / RailEmptyCard / TopBar / WindowControls / TagsSection / TitlebarControls
     │   └── hooks/               # useApp（组合上下文）
-    ├── components/              # 全局公共层：ui/（单控件 26 个：Badge / Button / Checkbox / Chip / Divider / EmptyHint / FileIcon / InfoTip / Input / MarkdownInput / MathText / ModalShell / NumberInput / PartialDateInput / Radio / ScrollPane / SearchField / SectionCard / Segmented / Select / Slider / Spinner / Switch / Tabs / Textarea / Tooltip）+ widget/（组合件：CloudDocsActions / CodeBlock / ConfirmDialog / DialogFooter / ErrorBoundary / SearchSkeleton / file-tree）
+    ├── components/              # ui/ 基础控件（Badge、Divider、Drawer、ModalShell 等），widget/ 组合组件（DialogFooter、file-tree/、markdown-input/ 等）
     ├── features/                # add / agent / annotations / cloud-docs / extract / graph / groups / latex / papers / pdf / reader / rss / search / settings / tags / translate / wordbook / zotero
     │   │                        #   域内四层 components/ hooks/ store/ lib/；域内不嵌域（papers/inspector 为特例；search 按 net/local 功能分组）；annotations=批注域、pdf=PDF 文档引擎与页面渲染域
     │   │                        #   专有目录保持：agent/ai-elements/（消息流展示组件）、pdf/pdfWorker/（pdfDocWorker 入口 + pdfDocCtx/pdfDocCitation/pdfDocRender/pdfDocQuote/pdfAnchorMatch/pdfDocTypes/pdfDocApi + pdfClient RPC 客户端）
     │   │                        #   papers/store/{listColumns,figureJobs,attachments,windowRev}；settings/ui.tsx=设置域专属原语（SettingRow/GroupCaption）；reader/components/：ReaderMarkdown（md 笔记）/ ReaderExcalidraw+ExcalidrawEditor（画布，懒加载 chunk）
     ├── hooks/                   # 跨 feature 共享 hook（useGroupToggle）
-    ├── lib/                     # 跨域共享逻辑与工具（ipc / logger / theme / toast / paper / paperPayload / pdfTheme / fonts / settings / mdShortcuts / mdToolbarPref / agentIcons / tagTree / cn / useSettledWidth / pageGeometry / useDismiss / mermaid / monaco）
+    ├── lib/                     # 跨域共享逻辑与工具（ipc / logger / theme / toast / paper / paperPayload / pdfTheme / fonts / settings / mdShortcuts / mdToolbarPref / agentIcons / cn / useSettledWidth / pageGeometry / useDismiss / mermaid / monaco）
     ├── store/                   # 跨域共享状态（store / downloads / pdfDownload / projectProgress）
     └── styles/                  # 样式单一事实源：index.css（@theme 令牌）+ menu.ts（MENU_PANEL_CLS / menuItemCls / MENU_SEPARATOR_CLS）+ overlayZ.ts（浮层 z 阶梯）+ cloudDocs.ts（云文档焦点环）
 resources/                       # 应用资源
 ├── icons/                       # 应用图标（asar 外随包分发）
-├── translator-server/           # Zotero 题录转换服务（asar 外随包分发）
-└── models/                      # 本地模型文件（版面检测 PP-DocLayoutV3、公式识别 FormulaNet）
+└── translator-server/           # Zotero 题录转换服务（asar 外随包分发）
 .tmp/                            # 临时脚本（用完即删）
 out/                             # electron-vite 产物（可随时删）
 ```
 
-版面检测与公式识别模型从设置页下载到设备上的模型目录，默认位置为 `userData/models`。安装包仅将 `icons/` 和 `translator-server/` 配置为 `extraResources`。
+设置页将 PP-DocLayoutV3 版面检测模型和 FormulaNet 公式识别模型下载到设备模型目录，默认路径为 `userData/models/<模型目录>-<revision前8位>/`。目录名、固定版本和文件校验信息由 `src/main/domains/extract/modelAssets.ts` 定义。安装包仅将 `icons/` 和 `translator-server/` 配置为 `extraResources`。
 
 `package.json` 的 `dependencies` 仅存放无法随 `out/main` 内联的运行时外置依赖（原生模块、运行时从磁盘加载的 WASM/可执行文件、独立子进程脚本入口等），其余纯 JS 依赖均置于 `devDependencies`，由 `electron-vite` 编译内联并树摇，避免 `electron-builder` 将其 `node_modules` 打入安装包。
 
 ## 主进程域依赖
 
 - 方向：`app/（backend/workflows）→ domains → infra/shared`；域之间不互相 import 实现，跨域读走域门面，跨域副作用走注入端口或 `app/workflows`。
-- 别名：`@main/` = `src/main/`、`@shared/` = `src/shared/`、`@renderer/` = `src/renderer/`；跨目录导入一律走别名，禁 `..` 相对路径（ESLint `paperbrain/imports-boundary` 强制）。
-- 域 index 门面：每个域（含 cloudDocs 的 feishu/googleDocs/tencentDocs 子域、search 的 net/local 子域）一个 `index.ts` 只做转出，跨域消费只经 `@main/domains/<域>`；域外深引门面内部模块由 ESLint 报错。域内自身用 `@main/domains/<域>/<模块>` 直引。例外：`zotero/connector.ts` 的附件域整体作为依赖注入值传递，保留命名空间导入（行级豁免注释）。
-- `import *` 只允许第三方（radix/pdfjs 等命名空间惯用法），项目内一律具名导入。
+- 域门面由 index.ts 集中转出。域内直接引用实现，跨域副作用由端口或工作流协调。
 - 端口：`extract` 用 `AttachmentFiles` 读附件行；`attachments` 用 `AttachmentUsage`/`AttachmentHooks` 做标签占用与提取/翻译副作用；`download` 用 `PaperLocator`/`AttachmentSink` 取论文与登记附件。端口类型住各自域 `types.ts`，实现统一在 `app/backend.ts` 组装。
 - 单向依赖：`papers → attachments`；`attachments` 不 import `papers`/`extract`/`tabs` 实现。
 - 命令层只做参数收敛与转发；跨域顺序（下载后补提取、删附件、删论文、入库后补提取、LaTeX/Zotero 导入后补提取）集中在 `app/workflows/`。

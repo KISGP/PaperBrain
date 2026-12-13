@@ -8,22 +8,13 @@ import typescriptEslint from 'typescript-eslint'
 const facadeDirList = ['src/main/tabs']
 {
   const scan = (dir) => {
-    let ents
-    try {
-      ents = fs.readdirSync(dir, { withFileTypes: true })
-    }
-    catch {
-      return
-    }
+    const ents = fs.readdirSync(dir, { withFileTypes: true })
     for (const ent of ents) {
       if (!ent.isDirectory())
         continue
       const sub = `${dir}/${ent.name}`
-      try {
-        if (fs.existsSync(`${sub}/index.ts`))
-          facadeDirList.push(sub)
-      }
-      catch {}
+      if (fs.existsSync(`${sub}/index.ts`))
+        facadeDirList.push(sub)
       scan(sub)
     }
   }
@@ -141,6 +132,7 @@ export default antfu(
               }
               return {
                 ImportDeclaration: node => checkSource(node.source),
+                ExportAllDeclaration: node => checkSource(node.source),
                 ExportNamedDeclaration: (node) => {
                   if (node.source)
                     checkSource(node.source)
@@ -316,9 +308,9 @@ export default antfu(
     },
     files: ['src/**/*.ts', 'src/**/*.tsx'],
     rules: {
-      'paperbrain/imports-boundary': 'warn',
+      'paperbrain/imports-boundary': 'error',
       'paperbrain/file-comment': 'error',
-      'paperbrain/no-import-blank-lines': 'warn',
+      'paperbrain/no-import-blank-lines': 'error',
     },
   },
   {

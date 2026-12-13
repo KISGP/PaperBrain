@@ -41,6 +41,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Test import rules
+        run: node --test .github/scripts/imports.test.mjs
+
       # 创建 GitHub release（草稿）并尝试直传；资产完整性由后续 Publish release 步骤保证
       - name: Build and package
         env:

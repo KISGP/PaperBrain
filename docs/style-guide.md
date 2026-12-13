@@ -11,7 +11,7 @@ Notion 式极简（无渐变 / 重阴影 / 高饱和）。
 只作系统档监听源；令牌变量随属性整表切换，utility 与组件层不写主题分支。
 跨窗同步走 `theme-changed` 广播（主窗 / 阅读窗 / 全部阅读标签）。
 
-PDF 页面恒为白纸，不随主题反相；图谱等 canvas 绘制经 `graphPalette()` 在绘制时读令牌变量。
+PDF 页面恒为白纸，不随主题反相；图谱通过 `readGraphColors()` 读取 `muted`、`accent`、`chipborder`、`text`、`faint`，分别用于论文节点、标签节点、边、文字和弱化元素。
 
 ## 配色方案
 
@@ -55,9 +55,7 @@ red / amber / green 固定阶，跨方案不变；PDF 白纸与批注颜色不�
 | `accent-line` | accent7 |
 | `blue-soft` | accent3 |
 | `scrollbar` / `scrollbar-hover` | neutral7 / neutral8 |
-| 图谱点 / 高亮 / 暗点 / 外点 | accent8 / accent9 / neutral7（深色 5） / neutral6（深色 4） |
-| 图谱边 / 边高亮 / 连线高亮 | neutral5（深色 4） / neutral7 / accent8 |
-| 图谱选中文字 | accent11 |
+| `graph-edge-hi`（白板默认连线） | neutral7 |
 
 ## 语义色
 
@@ -130,7 +128,7 @@ utility（如 `py-1.25`）。
   `inputVariants({ size })`；需要外观类而不是组件时同样取 `inputVariants`。复选框 `ui/Checkbox`、
   滑杆 `ui/Slider`、下拉 `ui/Select`；数字 `ui/NumberInput` 的 `fieldClassName` 只传额外类。
 - **分隔线**：`ui/Divider`（横/竖）；**空态**：`ui/EmptyHint`（卡片式提示块）。
-- **模态**：`widget/ModalShell`（壳）+ `widget/DialogFooter`（底钮行：取消 / 确认对，左侧
+- **模态**：`ui/ModalShell`（壳）+ `widget/DialogFooter`（底钮行：取消 / 确认对，左侧
   附加钮作 children 加 `mr-auto`）+ `widget/ConfirmDialog`（危险确认），z 走 `styles/overlayZ.ts`。
   弹窗内不再手写底部按钮行；非模态的紧凑浮层直写 `<Button size="sm">`。
 - **z 层级**：一律从 `styles/overlayZ.ts` 取档，禁止裸写 `z-40/z-50`（菜单/浮层新档位先在阶梯登记）。
@@ -140,7 +138,7 @@ utility（如 `py-1.25`）。
 | 位置 | 原因 |
 | --- | --- |
 | `ui/` 原语自身实现（Switch/Select/Segmented/PartialDateInput 等） | 组件即为原语本体，无再包装对象 |
-| `MarkdownInput.tsx` 内 `BubbleButton` | 浮条工具栏 h-6 密度形态，属编辑器内部件（已改用 Button 包装，允许模块内私有） |
+| `widget/markdown-input/MarkdownToolbar.tsx` 内 `BubbleButton` | 浮条工具栏 h-6 密度形态，属编辑器内部件（已改用 Button 包装，允许模块内私有） |
 | `settings/components/AnnColors.tsx` Sketch 色卡 | 独立设计定稿：深色卡（14px 圆角、白描边、深阴影），不受面板令牌约束 |
 | `features/latex/components/LatexDockviewPanels.tsx` 工作区页签（标题钮与关闭钮） | 未保存圆点与关闭符的切换、焦点样式由 `LatexWorkspace.css` 的页签状态类承担，`Button` 形态不适配 |
 | `<input type="file" className="hidden">` | 无视觉形态，由相邻的 `Button` 触发文件选择 |
