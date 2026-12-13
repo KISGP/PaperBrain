@@ -2,7 +2,7 @@ import { resolvedTheme } from '@renderer/lib/theme'
 import { type DiagramPlugin, type MermaidInstance } from '@streamdown/mermaid'
 import { type MermaidConfig } from 'mermaid'
 
-// 各图型关闭 useMaxWidth：svg 输出固定 px 宽高，舞台按该原始尺寸计算缩放。
+// 各图型关闭 useMaxWidth：svg 输出固定 px 宽高，由使用方按该原始尺寸计算缩放。
 const FIXED_SIZE_DIAGRAMS = {
   'flowchart': { useMaxWidth: false },
   'sequence': { useMaxWidth: false },
@@ -35,7 +35,6 @@ const FIXED_SIZE_DIAGRAMS = {
 } satisfies MermaidConfig
 
 let pluginPromise: Promise<DiagramPlugin> | null = null
-let renderSeq = 0
 
 /**
  * @description 懒加载 mermaid 渲染插件（适配器包静态打包 mermaid，必须动态 import 保持按需 chunk）。
@@ -61,22 +60,6 @@ export function loadMermaidPlugin(): Promise<DiagramPlugin> {
       throw error
     })
   return pluginPromise
-}
-
-/**
- * @description 编辑器侧渲染：输出固定尺寸 svg，语法错误向上抛出由调用方呈现错误态。
- * @param source mermaid 源码。
- * @param dark 深色主题时用 mermaid dark 配色。
- * @returns 含内联样式的 svg 字符串（mermaid 内置 DOMPurify 清洗，可直接注入 DOM）。
- */
-export async function renderMermaidSvg(source: string, dark: boolean): Promise<string> {
-  const plugin = await loadMermaidPlugin()
-  const { svg } = await plugin
-    .getMermaid({
-      theme: dark ? 'dark' : 'default',
-    })
-    .render(nextMermaidRenderId(), source)
-  return svg
 }
 
 /**
@@ -108,9 +91,4 @@ export const mermaidDiagramPlugin: DiagramPlugin = {
     }
     return instance
   },
-}
-
-function nextMermaidRenderId(): string {
-  renderSeq += 1
-  return `pb-mermaid-${renderSeq}-${Date.now().toString(36)}`
 }

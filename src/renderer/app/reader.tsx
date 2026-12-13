@@ -9,6 +9,7 @@ import { initUiTheme } from '@renderer/lib/theme'
 import { themedToastOptions } from '@renderer/lib/toast'
 import { createRoot } from 'react-dom/client'
 import '@renderer/styles/index.css'
+import '@renderer/styles/katex.css'
 
 void initUiTypography()
 void initUiTheme()

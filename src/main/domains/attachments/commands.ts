@@ -5,10 +5,11 @@
 
 import { randomUUID } from 'node:crypto'
 import { type Cmd } from '@main/app/backend'
-import { attachFiles } from '@main/app/workflows/attachFiles'
+import { attachFiles, copyAttachment } from '@main/app/workflows/attachFiles'
 import { uploadAttachmentToCloudDocs } from '@main/app/workflows/uploadAttachmentToCloudDocs'
-import { cancelAttachmentCopy, createCanvas, createNote, createWhiteboard, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, resolveAttachmentDrag, revealAttachment, setMainAttachment, writeText } from '@main/domains/attachments/service'
+import { cancelAttachmentCopy, createTextAttachment, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, resolveAttachmentDrag, revealAttachment, savePastedImage, setMainAttachment, writeText } from '@main/domains/attachments/service'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
+import { TEXT_ATTACHMENT_KINDS } from '@shared/lib/attachmentKinds'
 import { type AttachmentSource } from '@shared/types'
 import log from 'electron-log/main'
 
@@ -57,6 +58,17 @@ function optionalString(v: unknown): string | undefined {
 }
 
 /**
+ * @description 校验剪贴板图片字节载荷。
+ * @param value invoke 参数中的图片数据。
+ * @returns 非空字节数组。
+ */
+function parseImageBytes(value: unknown): Uint8Array {
+  if (!(value instanceof Uint8Array) || value.byteLength === 0)
+    throw new TypeError('图片数据无效')
+  return value
+}
+
+/**
  * @description 附件域 IPC 命令表。
  */
 export const commands: Record<string, Cmd> = {
@@ -68,6 +80,23 @@ export const commands: Record<string, Cmd> = {
     parseAttachmentSources(a.sources),
     parseAttachmentDirectories(a.directories),
   ),
+  copy_attachment: (d, a) => copyAttachment(
+    d,
+    String(a.sourcePaperId ?? ''),
+    String(a.sourceName ?? ''),
+    String(a.targetPaperId ?? ''),
+    String(a.targetFolderName ?? ''),
+  ),
+  save_pasted_image: async (d, a) => {
+    if (typeof a.id !== 'string' || !a.id || typeof a.mimeType !== 'string')
+      throw new TypeError('图片附件参数无效')
+    const result = await savePastedImage(d.core, a.id, a.mimeType, parseImageBytes(a.data))
+    d.emit('attachments-changed', {
+      paperId: a.id,
+      fileNames: [result.fileName],
+    })
+    return result
+  },
   cancel_attachment_copy: (_d, a) => cancelAttachmentCopy(String(a.batchId)),
   read_pdf: (d, a) => readPdf(d.core, String(a.id), String(a.name)),
   read_text: (d, a) => readText(d.core, String(a.id), String(a.name)),
@@ -109,11 +138,24 @@ export const commands: Record<string, Cmd> = {
       throw error
     }
   },
-  write_text: (d, a) =>
-    writeText(d.core, String(a.id), String(a.name), String(a.content ?? '')),
-  create_note: (d, a) => createNote(d.core, String(a.id)),
-  create_canvas: (d, a) => createCanvas(d.core, String(a.id)),
-  create_whiteboard: (d, a) => createWhiteboard(d.core, String(a.id)),
+  write_text: (d, a) => {
+    const expectedContent = a.expectedContent
+    if (expectedContent !== undefined && typeof expectedContent !== 'string')
+      throw new TypeError('预期 Markdown 内容无效')
+    return writeText(
+      d.core,
+      String(a.id),
+      String(a.name),
+      String(a.content ?? ''),
+      expectedContent,
+    )
+  },
+  create_text_attachment: (d, a) => {
+    const kind = TEXT_ATTACHMENT_KINDS.find(value => value === a.kind)
+    if (!kind)
+      throw new TypeError('文本附件类型无效')
+    return createTextAttachment(d.core, String(a.id), kind)
+  },
   open_attachment: (d, a) => openAttachment(d.core, String(a.id), String(a.name)),
   rename_attachment: (d, a) =>
     renameAttachment(d.core, String(a.id), String(a.oldName), String(a.newName)),

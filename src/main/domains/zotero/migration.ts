@@ -3,8 +3,8 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { extname, join, resolve } from 'node:path'
-import { insertAttachment } from '@main/domains/attachments'
+import { dirname, join, resolve } from 'node:path'
+import { copyNamedAttachment } from '@main/domains/attachments'
 import { addPaper, addTag, createDuplicateIndex, getPaper, updatePaper, userTagIdsOf } from '@main/domains/papers'
 import { scanZoteroInWorker } from '@main/domains/zotero/scanClient'
 import { cleanText } from '@main/domains/zotero/scanCore'
@@ -16,11 +16,9 @@ import { normalizeDoi } from '@shared/arxiv/domain'
 import { sanitizeFileBase } from '@shared/lib/sanitize'
 import { ZOTERO_MERGE_FIELDS, type ZoteroImportResult, type ZoteroScanResult, type ZoteroSelection } from '@shared/zotero'
 import {
-  copyFile,
   existsSync,
   lstatSync,
   mkdirSync,
-  rmSync,
 } from 'fs-extra'
 
 interface Scan { root: string, items: ZoteroItem[], createdAt: number }
@@ -224,48 +222,10 @@ export async function importZoteroSelection(
           const parts = source.path.split(/[\\/]/).map(safeFilePart)
           if (parts.includes('..'))
             throw new Error('附件路径非法')
-          let name = `Zotero/${parts.join('/')}`
-          let target = attachmentPath(core, paperId, name)
-          if (existsSync(target)) {
-            const ext = extname(parts.at(-1) ?? '')
-            const stem = (parts.at(-1) ?? 'attachment').slice(
-              0,
-              ext
-                ? -ext.length
-                : undefined,
-            )
-            let suffix = 1
-            do {
-              const alternative = `${stem} (${suffix++})${ext}`
-              name = `Zotero/${[
-                ...parts.slice(0, -1),
-                alternative,
-              ].join('/')}`
-              target = attachmentPath(core, paperId, name)
-            } while (existsSync(target))
-          }
-          mkdirSync(join(target, '..'), { recursive: true })
-          try {
-            await copyFile(source.source, target, 0)
-          }
-          catch (error) {
-            // 复制中断可能留下半成品；清掉后再上抛，避免被附件发现逻辑登记
-            rmSync(target, { force: true })
-            throw error
-          }
-          try {
-            insertAttachment(
-              core.handle,
-              paperId,
-              extname(target).slice(1).toLowerCase(),
-              name,
-            )
-            result.files++
-          }
-          catch (error) {
-            rmSync(target, { force: true })
-            throw error
-          }
+          const name = `Zotero/${parts.join('/')}`
+          mkdirSync(dirname(attachmentPath(core, paperId, name)), { recursive: true })
+          await copyNamedAttachment(core, paperId, name, source.source)
+          result.files++
         }
         catch (error) {
           result.failed++

@@ -14,7 +14,7 @@ import { inheritedTagIds } from '@main/domains/papers/repos/easyScholar'
 import { addToGroup, allGroups, deleteGroup, insertGroup, removeFromGroup, renameGroup, reorderGroups } from '@main/domains/papers/repos/groups'
 import { addTag, allTags, attachTagToItems, changeVenueTag, deleteTags, getPaper, graphPapers, membershipCounts, renameTag, reorderTags, setTagColor } from '@main/domains/papers/repos/papers'
 import { allVenues, deleteVenue, ensureVenue, renameVenue } from '@main/domains/papers/repos/venues'
-import { fetchBibtex, paperFileAnnotations, updatePaper } from '@main/domains/papers/service'
+import { fetchBibtex, findUnreferencedPastedImages, paperFileAnnotations, updatePaper } from '@main/domains/papers/service'
 import { isSyncRunning } from '@main/domains/sync'
 import { type Json } from '@main/infra/db/client'
 import { isRecord } from '@main/infra/records'
@@ -51,6 +51,8 @@ function parseVenueTagChange(value: unknown): VenueTagChange {
 }
 
 export const commands: Record<string, Cmd> = {
+  find_unreferenced_pasted_images: d =>
+    findUnreferencedPastedImages(d.core, d.attachmentDeps.usage.isDocTabOpen),
   easy_scholar_status: d => d.easyScholar.status(),
   easy_scholar_get_key: d => d.easyScholar.getKey(),
   easy_scholar_set_key: (d, a) => d.easyScholar.setKey(a.secretKey),

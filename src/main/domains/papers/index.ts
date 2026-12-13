@@ -28,4 +28,4 @@ export {
   updatePaperRow,
   userTagIdsOf,
 } from './repos/papers'
-export { addPaper, deletePaper, fetchBibtex, paperFileAnnotations, updatePaper } from './service'
+export { addPaper, deletePaper, fetchBibtex, findUnreferencedPastedImages, paperFileAnnotations, updatePaper } from './service'

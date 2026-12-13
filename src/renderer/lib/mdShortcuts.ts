@@ -1,14 +1,14 @@
 /**
  * @description md 编辑器快捷键单一事实源：动作清单、键串归一与显示互转、录制事件转键串、
- * 按 diff 生成接管 StarterKit 内置键位的扩展。存储形态 = settings.mdShortcuts 的 diff。
+ * 按 diff 生成各格式扩展的键位配置。存储形态 = settings.mdShortcuts 的 diff。
  * 键串格式与 prosemirror-keymap 对齐：Mod = 平台主修饰键，单字符键区分大小写（大写隐含 Shift），"Space" 等价 " "。
  */
 
+import { InlineCode } from '@docs.plus/extension-inline-code'
 import { logger } from '@renderer/lib/logger'
 import { type AnyExtension, type Editor, Extension } from '@tiptap/core'
 import { Blockquote } from '@tiptap/extension-blockquote'
 import { Bold } from '@tiptap/extension-bold'
-import { Code } from '@tiptap/extension-code'
 import { CodeBlock } from '@tiptap/extension-code-block'
 import { HardBreak } from '@tiptap/extension-hard-break'
 import { Heading, type Level } from '@tiptap/extension-heading'
@@ -205,7 +205,7 @@ const MD_COMMANDS: Record<string, (editor: Editor) => boolean> = {
   italic: e => e.commands.toggleItalic(),
   underline: e => e.commands.toggleUnderline(),
   strike: e => e.commands.toggleStrike(),
-  code: e => e.commands.toggleCode(),
+  code: e => e.commands.toggleInlineCode(),
   blockquote: e => e.commands.toggleBlockquote(),
   heading1: e => e.commands.toggleHeading({ level: 1 }),
   heading2: e => e.commands.toggleHeading({ level: 2 }),
@@ -416,14 +416,15 @@ export function resolveAssignments(
 }
 
 /**
- * @description owner 扩展分组：option = StarterKit 关闭开关键名（standalone 无对应开关传 null），actions = 归属动作 id。
+ * @description owner 扩展分组：actions = 由该扩展处理的快捷键动作。
  */
 interface MdShortcutOwner {
-  option: string | null
   extension: AnyExtension
   actions: string[]
-  /** 非 StarterKit 托管的独立扩展：无偏离默认时也随装配返回（doc 变体可携带序列化规则） */
+  /** 仅整页笔记使用的独立扩展，可携带专属序列化规则。 */
   standalone?: boolean
+  /** 需要按标题层级单独配置的扩展。 */
+  heading?: boolean
 }
 
 /**
@@ -431,79 +432,65 @@ interface MdShortcutOwner {
  */
 const MD_SHORTCUT_OWNERS: MdShortcutOwner[] = [
   {
-    option: 'bold',
     extension: Bold,
     actions: ['bold'],
   },
   {
-    option: 'italic',
     extension: Italic,
     actions: ['italic'],
   },
   {
-    option: 'underline',
     extension: Underline,
     actions: ['underline'],
   },
   {
-    option: 'strike',
     extension: Strike,
     actions: ['strike'],
   },
   {
-    option: 'code',
-    extension: Code,
+    extension: InlineCode,
     actions: ['code'],
   },
   {
-    option: 'blockquote',
     extension: Blockquote,
     actions: ['blockquote'],
   },
   {
-    option: 'heading',
     extension: Heading,
     actions: ['heading1', 'heading2', 'heading3'],
+    heading: true,
   },
   {
-    option: 'bulletList',
     extension: BulletList,
     actions: ['bulletList'],
   },
   {
-    option: 'orderedList',
     extension: OrderedList,
     actions: ['orderedList'],
   },
   {
-    option: 'codeBlock',
     extension: CodeBlock,
     actions: ['codeBlock'],
   },
   {
-    option: 'hardBreak',
     extension: HardBreak,
     actions: ['hardBreak'],
   },
   {
-    option: 'undoRedo',
     extension: UndoRedo,
     actions: ['undo', 'redo'],
   },
   {
-    option: null,
     extension: Highlight,
     actions: ['highlight'],
     standalone: true,
   },
   {
-    option: null,
     extension: Superscript,
     actions: ['superscript'],
     standalone: true,
   },
   {
-    option: null,
     extension: Subscript,
     actions: ['subscript'],
     standalone: true,
@@ -511,14 +498,14 @@ const MD_SHORTCUT_OWNERS: MdShortcutOwner[] = [
 ]
 
 /**
- * @description 生成接管后的 owner 扩展：父级键位表为底，对动作键位做增量增删。
+ * @description 生成 owner 扩展：父级键位表为底，对动作键位做增量增删。
  * 动作保持默认 = 父级原样（含别名与行为键）；改键 = 新键生效、默认键与别名让位；清除 = 键位全部移除。
  * standalone owner 的底座用 doc 变体扩展（可携带序列化规则），无偏离时原样返回变体本体。
  * @param owner 承载对应快捷键的扩展分组。
  * @param diff 当前快捷键差异。
- * @param headingLevels 须与编辑器 StarterKit 的 heading 配置一致。
+ * @param headingLevels 标题扩展启用的层级。
  * @param docVariant 仅 standalone 分组传入的 doc 变体扩展。
- * @returns 非 standalone 且无偏离默认时返回 null。
+ * @returns 配置快捷键后的扩展；独立扩展缺少 doc 变体时返回 null。
  */
 function buildOwnerExtension(
   owner: MdShortcutOwner,
@@ -539,8 +526,11 @@ function buildOwnerExtension(
       eff: effectiveMdBinding(diff, a),
     }))
   const takeover = managed.some(({ action, eff }) => eff !== action.defaultKey)
-  if (!takeover)
-    return owner.standalone ? base : null
+  if (!takeover) {
+    if (owner.standalone || !owner.heading)
+      return base
+    return Heading.configure({ levels: headingLevels })
+  }
   // AnyExtension 是 Extension|Node|Mark 联合，extend/configure 签名互不兼容；经单点收窄调用
   /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument -- 同一联合签名问题的单点豁免 */
   const extensible = base as any
@@ -565,7 +555,7 @@ function buildOwnerExtension(
     },
   }) as AnyExtension
   /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument */
-  if (owner.option === 'heading')
+  if (owner.heading)
     return extended.configure({ levels: headingLevels })
   return extended
 }
@@ -600,7 +590,7 @@ interface BuildOptions {
   onFindToggle?: () => void
   /** 目录侧边栏开关回调（doc 模式传入；缺省不注册目录键位） */
   onTocToggle?: () => void
-  /** 标题层级（须与编辑器 StarterKit 的 heading levels 一致） */
+  /** 标题扩展启用的层级 */
   headingLevels: Level[]
   /** 整页笔记（doc 模式）编辑器；控制 standalone owner 与插入类键位的装配 */
   doc?: boolean
@@ -634,14 +624,12 @@ function buildInsertExtension(id: string, key: string): AnyExtension {
 const MD_INSERT_ACTION_IDS = ['insertTable', 'insertMath'] as const
 
 /**
- * @description 按存储 diff 生成本次编辑器装配所需的快捷键改动：
- * 仅偏离默认的 owner 扩展被接管（StarterKit 对应项关闭后放入接管版），查找替换与插入类键按需注册。
+ * @description 按存储 diff 生成格式扩展与快捷键：基础格式扩展始终注册，查找替换与插入类键按需注册。
  */
 export function buildMdShortcutExtensions(
   diff: MdShortcutDiff,
   opts: BuildOptions,
-): { starterKitDisable: Record<string, false>, extensions: AnyExtension[] } {
-  const starterKitDisable: Record<string, false> = {}
+): { extensions: AnyExtension[] } {
   const extensions: AnyExtension[] = []
   for (const owner of MD_SHORTCUT_OWNERS) {
     if (owner.standalone && !opts.doc)
@@ -652,11 +640,8 @@ export function buildMdShortcutExtensions(
       opts.headingLevels,
       owner.standalone ? opts.docVariants?.[owner.actions[0]] : undefined,
     )
-    if (!ext)
-      continue
-    if (owner.option)
-      starterKitDisable[owner.option] = false
-    extensions.push(ext)
+    if (ext)
+      extensions.push(ext)
   }
   const findAction = actionById('findReplace')
   if (
@@ -696,5 +681,5 @@ export function buildMdShortcutExtensions(
         extensions.push(buildInsertExtension(id, key))
     }
   }
-  return { starterKitDisable, extensions }
+  return { extensions }
 }

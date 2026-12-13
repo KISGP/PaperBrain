@@ -673,6 +673,7 @@ function PageView({
           <div aria-hidden="true" className="flex-none" style={{ width: gutterWidth }} />
           <AnnotationGutter
             ov={ov}
+            paperId={paperId ?? ''}
             width={gutterWidth}
             pageHeight={size.h || 800}
             focusAnnId={ov.commentComposerId ?? undefined}

@@ -8,18 +8,22 @@
 import { randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
-import { basename, extname, isAbsolute, join, relative, sep } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { collectDocumentImageReferences, collectPastedImageReferences, isImageReferenceDocument, rebaseDocumentImageReferences, resolveSourcePastedImageReference, rewriteDocumentImageReferences } from '@main/domains/attachments/markdownImageRefs'
+import { createNamedAttachment } from '@main/domains/attachments/naming'
 import { allAttachments, attachmentsByFileName, deleteAttachmentFolderRows, deleteAttachmentRow, firstPdfAttachment, getAttachment, getAttachmentByItem, getMainAttachment, insertAttachment, listAttachmentRows, paperExists, renameAttachmentFolderRows, renameAttachmentRow, switchMainAttachment } from '@main/domains/attachments/repos'
 import { type AttachmentDeps } from '@main/domains/attachments/types'
 import { type Core, type Emitter, isUnsafePathPart } from '@main/infra/core'
 import { type Json } from '@main/infra/db/client'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, attachmentsRoot, resolveFolder } from '@main/infra/paths'
-import { isTextAttachment, JSON_CANVAS_EXT } from '@shared/lib/attachmentKinds'
+import { type AttachCopyProgress } from '@shared/events'
+import { isNoteAttachment, isTextAttachment, JSON_CANVAS_EXT, type TextAttachmentKind } from '@shared/lib/attachmentKinds'
+import { buildPastedImageAttachmentPath, isPastedImageAttachmentPath, isPastedImageFileName, MAX_PASTED_IMAGE_BYTES, PASTED_IMAGE_FOLDER, pastedImageExtension, pastedImageMimeType, relativePastedImagePath } from '@shared/lib/markdownImages'
 import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
-import { type AttachmentRevealTarget, type AttachmentSource } from '@shared/types'
+import { type AttachmentCopyResult, type AttachmentRevealTarget, type AttachmentSource, type TextWriteResult } from '@shared/types'
 import { shell } from 'electron'
 import log from 'electron-log/main'
 import { type Dirent, existsSync, lstatSync, mkdirSync, readdirSync, readFile, readFileSync, realpathSync, remove, renameSync, rmSync, statSync, writeFileSync } from 'fs-extra'
@@ -27,6 +31,79 @@ import { type Dirent, existsSync, lstatSync, mkdirSync, readdirSync, readFile, r
 export type { AttachmentDeps } from '@main/domains/attachments/types'
 
 const attLog = log.scope('attachments')
+
+/**
+ * @description 列出论文中支持引用粘贴图片的已登记文档。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @returns 文档的附件相对路径。
+ */
+function listImageReferenceDocuments(core: Core, id: string): string[] {
+  return (listAttachmentRows(core.handle, id) as Array<{ fileName: string }>)
+    .map(row => row.fileName)
+    .filter(isImageReferenceDocument)
+}
+
+/**
+ * @description 逐文档读取已保存的粘贴图片引用，读取或解析失败时向调用方抛出异常。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param documentNames 待扫描的文档附件相对路径。
+ * @returns 按文档顺序产出的图片附件相对路径，不同文档间可重复。
+ */
+export function* iteratePastedImageReferences(
+  core: Core,
+  id: string,
+  documentNames: readonly string[],
+): Generator<string> {
+  for (const name of documentNames)
+    yield* collectPastedImageReferences(readText(core, id, name), name)
+}
+
+/**
+ * @description 判断已保存的文档是否引用指定图片，命中后停止读取后续文档。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param imageName 图片附件相对路径。
+ * @param documentNames 已检查打开状态的文档列表，未提供时查询当前已登记文档。
+ * @returns 是否存在引用。
+ */
+function isPastedImageReferenced(
+  core: Core,
+  id: string,
+  imageName: string,
+  documentNames = listImageReferenceDocuments(core, id),
+): boolean {
+  for (const name of iteratePastedImageReferences(core, id, documentNames)) {
+    if (name === imageName)
+      return true
+  }
+  return false
+}
+
+/**
+ * @description 丢弃未随文档发布的导入图片。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param fileNames 本次导入新建的图片附件相对路径。
+ * @remarks 仍被其他已发布文档引用时保留；行先删、文件后删，残留文件由启动修复收敛。
+ */
+function discardCreatedImages(core: Core, id: string, fileNames: string[]): void {
+  for (const fileName of new Set(fileNames)) {
+    try {
+      if (isPastedImageReferenced(core, id, fileName))
+        continue
+      const row = getAttachmentByItem(core.handle, id, fileName)
+      if (row)
+        deleteAttachmentRow(core.handle, row.id)
+      rmSync(attachmentPath(core, id, fileName), { force: true })
+      attLog.info(`导入未发布文档的图片已回收: item=${id} file=${fileName}`)
+    }
+    catch (error) {
+      attLog.warn(`导入失败后的图片回收失败: item=${id} file=${fileName}: ${String((error as Error)?.message ?? error)}`)
+    }
+  }
+}
 
 /**
  * @description 附件行补文件字节数（stat 失败时省略 size 字段）。
@@ -46,11 +123,14 @@ function entryWithSize(core: Core, id: string, e: Json): Json {
 
 /**
  * @description 该论文附件列表：附件根目录、可见子目录与带字节数的登记行。
+ * @remarks `.assets` 内的粘贴图片属于文档内部资源，不出现在通用附件清单中；其清理经 `find_unreferenced_pasted_images` 单独入口。
  */
 export function listAttachments(core: Core, id: string): Json {
   const folder = resolveFolder(core, id)
   discoverUnregisteredAttachments(core, id, folder)
-  const files = (listAttachmentRows(core.handle, id)).map(e => entryWithSize(core, id, e))
+  const files = (listAttachmentRows(core.handle, id))
+    .filter(row => !isPastedImageAttachmentPath(String(row.fileName)))
+    .map(e => entryWithSize(core, id, e))
   return {
     folder,
     files,
@@ -270,6 +350,14 @@ interface AttachmentCopyBatch {
   failures: Array<{ fileName: string, error: string }>
 }
 
+/**
+ * @description 导入 Markdown 文档引用的源图片及目标附件路径。
+ */
+interface ImportedPastedImage {
+  fileName: string
+  error?: string
+}
+
 const attachmentCopyBatches = new Map<string, AttachmentCopyBatch>()
 
 /**
@@ -285,25 +373,6 @@ export function cancelAttachmentCopy(batchId: string): Json {
   batch.cancelRequested = true
   batch.controller?.abort()
   return { ok: true, cancelled: true }
-}
-
-/**
- * @description 目标路径去重：已存在同名时追加 " (n)" 序号。
- */
-function uniqueTarget(folder: string, name: string): string {
-  const direct = join(folder, name)
-  if (!existsSync(direct))
-    return direct
-  const i = name.lastIndexOf('.')
-  const stem = i > 0
-    ? name.slice(0, i)
-    : name
-  const ext = i > 0
-    ? name.slice(i)
-    : ''
-  let n = 1
-  while (existsSync(join(folder, `${stem} (${n})${ext}`))) n++
-  return join(folder, `${stem} (${n})${ext}`)
 }
 
 /**
@@ -338,6 +407,222 @@ function ensureAttachmentDirectory(root: string, parts: string[]): string {
 }
 
 /**
+ * @description 创建并验证论文 `.assets` 目录。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @returns 普通目录的绝对路径。
+ * @remarks 论文目录与 `.assets` 均拒绝符号链接。
+ */
+function ensurePastedImageAssetsFolder(core: Core, id: string): string {
+  const folder = resolveFolder(core, id)
+  mkdirSync(folder, { recursive: true })
+  const folderStat = lstatSync(folder)
+  if (!folderStat.isDirectory() || folderStat.isSymbolicLink())
+    throw new Error('图片附件目录无效')
+
+  const assetsFolder = attachmentPath(core, id, PASTED_IMAGE_FOLDER)
+  if (!existsSync(assetsFolder))
+    mkdirSync(assetsFolder)
+  const assetsStat = lstatSync(assetsFolder)
+  if (!assetsStat.isDirectory() || assetsStat.isSymbolicLink())
+    throw new Error('图片资源目录无效')
+  return assetsFolder
+}
+
+/**
+ * @description 原子发布附件文件：写隐藏临时文件、改名为目标并登记附件行。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param temporaryName 附件目录内的隐藏临时文件名。
+ * @param fileName 目标附件相对路径。
+ * @param extension 附件扩展名。
+ * @param write 写入临时文件的动作。
+ * @returns 发布完成。
+ * @remarks 写入、改名或登记失败都会清理临时文件；改名后登记失败还会删除已发布目标。
+ */
+async function publishAttachmentFile(
+  core: Core,
+  id: string,
+  temporaryName: string,
+  fileName: string,
+  extension: string,
+  write: (temporaryPath: string) => void | Promise<void>,
+): Promise<void> {
+  const target = attachmentPath(core, id, fileName)
+  const temporary = attachmentPath(core, id, temporaryName)
+  let renamed = false
+  try {
+    await write(temporary)
+    renameSync(temporary, target)
+    renamed = true
+    insertAttachment(core.handle, id, extension, fileName)
+  }
+  catch (error) {
+    try {
+      rmSync(temporary, { force: true })
+      if (renamed)
+        rmSync(target, { force: true })
+    }
+    catch (cleanupError) {
+      attLog.warn(`附件发布失败后的残留清理失败：${fileName}：${String((cleanupError as Error)?.message ?? cleanupError)}`)
+    }
+    throw error
+  }
+}
+
+/**
+ * @description 创建透传复制流，立即报告零进度，之后每隔至少 200 毫秒报告累计字节数。
+ * @param progress 当前文件的进度事件固定字段。
+ * @param emit 附件事件发射器。
+ * @returns 计量流和实时累计字节数。
+ */
+function createAttachmentCopyMeter(
+  progress: Omit<AttachCopyProgress, 'received'>,
+  emit: Emitter,
+): { stream: Transform, readonly received: number } {
+  let received = 0
+  let lastEmit = performance.now()
+  const report = (): void => {
+    emit('attach-copy-progress', { ...progress, received })
+  }
+  const stream = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      received += chunk.length
+      const now = performance.now()
+      if (now - lastEmit >= 200) {
+        lastEmit = now
+        report()
+      }
+      callback(null, chunk)
+    },
+  })
+  report()
+  return {
+    stream,
+    get received() {
+      return received
+    },
+  }
+}
+
+/**
+ * @description 将导入文档引用的源图片复制到目标论文 `.assets` 并登记。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param sourcePath 源 `.assets` 图片绝对路径。
+ * @param signal 当前附件复制批次的取消信号。
+ * @param batchId 附件复制批次标识。
+ * @param emit 附件复制进度事件发射器。
+ * @returns 目标附件相对路径和已复制字节数。
+ * @remarks 使用新 UUID 命名；写入、发布或登记失败会移除未提交文件。
+ */
+async function copyImportedPastedImage(
+  core: Core,
+  id: string,
+  sourcePath: string,
+  signal: AbortSignal,
+  batchId: string | undefined,
+  emit: Emitter,
+): Promise<{ fileName: string, size: number }> {
+  const sourceFolder = dirname(sourcePath)
+  const sourceFolderStat = lstatSync(sourceFolder)
+  if (basename(sourceFolder) !== PASTED_IMAGE_FOLDER || !sourceFolderStat.isDirectory() || sourceFolderStat.isSymbolicLink())
+    throw new Error('源图片资源目录无效')
+  const sourceStat = lstatSync(sourcePath)
+  const extension = extname(sourcePath).slice(1).toLowerCase()
+  if (!sourceStat.isFile() || sourceStat.isSymbolicLink() || !isPastedImageFileName(basename(sourcePath)))
+    throw new Error('源图片不存在或不可读取')
+
+  const fileName = buildPastedImageAttachmentPath(randomUUID(), extension)
+  const temporaryName = `${PASTED_IMAGE_FOLDER}/.paperbrain-image-import-${randomUUID()}.tmp`
+  ensurePastedImageAssetsFolder(core, id)
+  const total = sourceStat.size
+  const meter = createAttachmentCopyMeter({ itemId: id, batchId, fileName, total }, emit)
+  await publishAttachmentFile(core, id, temporaryName, fileName, extension, async (temporary) => {
+    await pipeline(
+      createReadStream(sourcePath),
+      meter.stream,
+      createWriteStream(temporary, { flags: 'wx' }),
+      { signal },
+    )
+    if (signal.aborted || isStorageFrozen())
+      throw new Error('附件复制已取消或存储正在迁移')
+  })
+  emit('attach-copy-done', {
+    itemId: id,
+    batchId,
+    fileName,
+    size: meter.received,
+  })
+  return { fileName, size: meter.received }
+}
+
+/**
+ * @description 导入笔记或白板时复制其实际引用的 `.assets` 图片并重写目标引用。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param sourcePath 导入文档的源磁盘路径。
+ * @param targetName 文档在论文附件目录中的首选目标路径。
+ * @param content 当前复制批次中的文档内容。
+ * @param signal 当前附件复制批次的取消信号。
+ * @param batchId 附件复制批次标识。
+ * @param emit 附件复制进度事件发射器。
+ * @param copiedImages 当前批次已处理的源图片路径映射。
+ * @param createdImages 本次导入新建的图片附件相对路径（文档未发布时用于回收）。
+ * @param reportFailure 记录图片依赖缺失或无法导入的回调。
+ * @returns 带有目标图片相对路径的文档内容。
+ * @remarks 缺失图片保持原文件名并记录批次失败，不会阻止文档导入。
+ */
+async function rewriteImportedDocumentImageReferences(
+  core: Core,
+  id: string,
+  sourcePath: string,
+  targetName: string,
+  content: string,
+  signal: AbortSignal,
+  batchId: string | undefined,
+  emit: Emitter,
+  copiedImages: Map<string, ImportedPastedImage>,
+  createdImages: string[],
+  reportFailure: (fileName: string, error: string) => void,
+): Promise<string> {
+  const references = collectDocumentImageReferences(content, sourcePath)
+  const targetByHref = new Map<string, string>()
+  for (const href of new Set(references)) {
+    const source = resolveSourcePastedImageReference(href, sourcePath)
+    if (!source)
+      continue
+    let copied = copiedImages.get(source.sourcePath)
+    if (!copied) {
+      try {
+        copied = await copyImportedPastedImage(core, id, source.sourcePath, signal, batchId, emit)
+        createdImages.push(copied.fileName)
+      }
+      catch (error) {
+        if (signal.aborted || isStorageFrozen())
+          throw error
+        copied = {
+          fileName: source.attachmentPath,
+          error: '源图片不存在或无法导入',
+        }
+        attLog.warn(`导入粘贴图片失败：item=${id} source=${source.sourcePath}: ${String((error as Error)?.message ?? error)}`)
+      }
+      copiedImages.set(source.sourcePath, copied)
+    }
+    if (copied.error)
+      reportFailure(`${targetName} → ${source.attachmentPath}`, copied.error)
+    targetByHref.set(href, copied.fileName)
+  }
+
+  return rewriteDocumentImageReferences(content, sourcePath, (href) => {
+    const fileName = targetByHref.get(href)
+    return fileName
+      ? relativePastedImagePath(targetName, fileName)
+      : null
+  })
+}
+
+/**
  * @description 校验并把外部文件流式复制进附件夹：复制完成才落附件行，批次事件携带取消状态与失败摘要。
  * @param core 存储上下文。
  * @param id 论文 id。
@@ -353,12 +638,12 @@ export function attachFile(
   sources: AttachmentSource[],
   directories: string[],
   emit: Emitter,
-): Json {
+): AttachmentCopyResult {
   if (!paperExists(core.handle, id))
     throw new Error('论文不存在')
   const folder = resolveFolder(core, id)
   mkdirSync(folder, { recursive: true })
-  const skipped: Json[] = []
+  const skipped: Array<{ path: string, reason: string }> = []
   const directorySet = new Set(directories)
   const uniqueDirectories = Array.from(directorySet)
   const directoryParts = uniqueDirectories.map((directory) => {
@@ -432,6 +717,7 @@ export function attachFile(
   }
 
   const copyChain = async (): Promise<void> => {
+    const copiedImages = new Map<string, ImportedPastedImage>()
     for (let i = 0; i < jobs.length; i++) {
       if (batch?.cancelRequested)
         break
@@ -450,7 +736,8 @@ export function attachFile(
       const folders = parts.slice(0, -1)
       const sourceName = parts[parts.length - 1]
       let temporaryDirectory = ''
-      let publishedPath = ''
+      let documentPublished = false
+      const createdImages: string[] = []
       let fileName = parts.join('/')
       const controller = new AbortController()
       if (batch)
@@ -461,68 +748,76 @@ export function attachFile(
         // 附件扫描忽略点目录，避免在流式复制完成前登记文件。
         temporaryDirectory = await mkdtemp(join(destinationFolder, '.paperbrain-copy-'))
         const temporaryPath = join(temporaryDirectory, 'file')
-        let received = 0
-        let lastEmit = performance.now()
-        const meter = new Transform({
-          transform(chunk: Buffer, _encoding, callback) {
-            received += chunk.length
-            const now = performance.now()
-            if (now - lastEmit >= 200) {
-              lastEmit = now
-              emit('attach-copy-progress', {
-                itemId: id,
-                batchId,
-                fileName,
-                received,
-                total,
-              })
-            }
-            callback(null, chunk)
-          },
-        })
-        emit('attach-copy-progress', {
-          itemId: id,
-          batchId,
-          fileName,
-          received,
-          total,
-        })
-        await pipeline(createReadStream(src), meter, createWriteStream(temporaryPath), {
+        const meter = createAttachmentCopyMeter({ itemId: id, batchId, fileName, total }, emit)
+        await pipeline(createReadStream(src), meter.stream, createWriteStream(temporaryPath), {
           signal: controller.signal,
         })
         if (batch?.cancelRequested)
           continue
 
-        // 发布前再计算重名序号，覆盖复制期间新出现的同名文件这一情况。
-        const target = uniqueTarget(destinationFolder, sourceName)
-        const name = basename(target)
-        fileName = [...folders, name].join('/')
-        attachmentPath(core, id, fileName)
-        renameSync(temporaryPath, target)
-        publishedPath = target
-        insertAttachment(core.handle, id, extname(name).slice(1).toLowerCase(), fileName)
-        publishedPath = ''
+        // 重名只改变末级文件名，图片相对路径可在最终发布前计算。
+        if (isImageReferenceDocument(sourceName)) {
+          const copiedContent = readFileSync(temporaryPath, 'utf8')
+          try {
+            const rewrittenContent = await rewriteImportedDocumentImageReferences(
+              core,
+              id,
+              src,
+              fileName,
+              copiedContent,
+              controller.signal,
+              batchId,
+              emit,
+              copiedImages,
+              createdImages,
+              (missingFile, reason) => {
+                batch?.failures.push({ fileName: missingFile, error: reason })
+                emit('attach-copy-failed', {
+                  itemId: id,
+                  batchId,
+                  fileName: missingFile,
+                  error: reason,
+                })
+              },
+            )
+            if (rewrittenContent !== copiedContent)
+              writeFileSync(temporaryPath, rewrittenContent, 'utf8')
+          }
+          catch (error) {
+            if (batch?.cancelRequested || isStorageFrozen())
+              throw error
+            const reason = '文档图片引用无法解析，已保留原文导入'
+            batch?.failures.push({ fileName, error: reason })
+            attLog.warn(`导入文档图片引用解析失败：item=${id} file=${fileName}: ${String((error as Error)?.message ?? error)}`)
+            emit('attach-copy-failed', {
+              itemId: id,
+              batchId,
+              fileName,
+              error: reason,
+            })
+          }
+        }
+        if (batch?.cancelRequested) {
+          discardCreatedImages(core, id, createdImages)
+          continue
+        }
+        fileName = createNamedAttachment(core, id, fileName, { temporary: temporaryPath })
+        documentPublished = true
         emit('attach-copy-done', {
           itemId: id,
           batchId,
           fileName,
-          size: received,
+          size: meter.received,
         })
       }
       catch (e) {
         const reason = String((e as Error)?.message ?? e)
+        if (!documentPublished)
+          discardCreatedImages(core, id, createdImages)
         if (batch?.cancelRequested)
           continue
         batch?.failures.push({ fileName, error: reason })
         attLog.warn(`附件复制失败：item=${id} file=${fileName}：${reason}`)
-        if (publishedPath) {
-          try {
-            rmSync(publishedPath, { force: true })
-          }
-          catch (cleanupError) {
-            attLog.warn(`附件复制失败后的残留清理失败：${publishedPath}：${String((cleanupError as Error)?.message ?? cleanupError)}`)
-          }
-        }
         emit('attach-copy-failed', {
           itemId: id,
           batchId,
@@ -569,6 +864,70 @@ export function attachFile(
   }
 }
 
+/**
+ * @description 将剪贴板栅格图片保存并登记为论文附件。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param mimeType 剪贴板图片 MIME 类型。
+ * @param data 图片字节。
+ * @returns `.assets` 内的附件相对路径。
+ * @remarks 图片先写入隐藏临时文件，再原子发布并登记；任一步失败都会清理未提交文件。
+ */
+export async function savePastedImage(
+  core: Core,
+  id: string,
+  mimeType: string,
+  data: Uint8Array,
+): Promise<{ fileName: string }> {
+  if (!paperExists(core.handle, id))
+    throw new Error('论文不存在')
+  const extension = pastedImageExtension(mimeType)
+  if (!extension || data.byteLength === 0)
+    throw new TypeError('图片格式或内容无效')
+  if (data.byteLength > MAX_PASTED_IMAGE_BYTES)
+    throw new TypeError('图片超过允许的大小')
+
+  ensurePastedImageAssetsFolder(core, id)
+  const fileName = buildPastedImageAttachmentPath(randomUUID(), extension)
+  const temporaryName = `${PASTED_IMAGE_FOLDER}/.paperbrain-image-${randomUUID()}.tmp`
+  await publishAttachmentFile(core, id, temporaryName, fileName, extension, (temporary) => {
+    writeFileSync(temporary, data, { flag: 'wx' })
+  })
+  return { fileName }
+}
+
+/**
+ * @description 解析已登记的粘贴图片附件，供 pbimg 协议读取。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param fileName `.assets` 内的图片附件相对路径。
+ * @returns 图片绝对路径与 MIME 类型。
+ * @remarks 只允许登记的 `.assets` 粘贴栅格图片，且拒绝符号链接与非普通文件。
+ */
+export function resolvePastedImage(
+  core: Core,
+  id: string,
+  fileName: string,
+): { path: string, mimeType: string } {
+  if (!isPastedImageAttachmentPath(fileName) || !getAttachmentByItem(core.handle, id, fileName))
+    throw new Error('图片附件不存在')
+  const folder = resolveFolder(core, id)
+  const folderStat = lstatSync(folder)
+  if (!folderStat.isDirectory() || folderStat.isSymbolicLink())
+    throw new Error('图片附件目录无效')
+  const assetsStat = lstatSync(attachmentPath(core, id, PASTED_IMAGE_FOLDER))
+  if (!assetsStat.isDirectory() || assetsStat.isSymbolicLink())
+    throw new Error('图片资源目录无效')
+  const path = attachmentPath(core, id, fileName)
+  const fileStat = lstatSync(path)
+  if (!fileStat.isFile() || fileStat.isSymbolicLink())
+    throw new Error('图片附件无效')
+  const mimeType = pastedImageMimeType(extname(fileName).slice(1))
+  if (!mimeType)
+    throw new Error('图片附件格式无效')
+  return { path, mimeType }
+}
+
 /* ---------- 附件文件读取 ---------- */
 
 /**
@@ -611,36 +970,115 @@ export function readText(core: Core, id: string, name: string): string {
  * @param id 论文 id。
  * @param name 附件相对路径。
  * @param content 编辑器产出的完整文本串。
- * @returns 写入成功标志。
- * @remarks 须已登记为附件，防止写入未纳管路径。
+ * @param expectedContent Markdown 编辑器最近读取或保存的文件内容。
+ * @returns 写入成功标志；Markdown 磁盘内容已变化时返回最新内容且不写入。
+ * @remarks 须已登记为附件，防止写入未纳管路径；版本比较与写入在同一主进程调用中同步完成。
  */
-export function writeText(core: Core, id: string, name: string, content: string): Json {
+export function writeText(
+  core: Core,
+  id: string,
+  name: string,
+  content: string,
+  expectedContent?: string,
+): TextWriteResult {
   if (!isTextAttachment(name))
     throw new Error('仅支持笔记、画布和白板附件')
+  if (expectedContent !== undefined && !isNoteAttachment(name))
+    throw new TypeError('版本检查仅支持 Markdown 笔记')
   const path = attachmentPath(core, id, name)
   const row = getAttachmentByItem(core.handle, id, name)
   if (!row)
     throw new Error('附件不存在')
+  if (expectedContent !== undefined) {
+    // 磁盘文件被外部删除时按「无内容」比较，允许编辑器重新落盘而不是永久失败。
+    const latestContent = existsSync(path)
+      ? readFileSync(path, 'utf8')
+      : expectedContent
+    if (latestContent !== expectedContent)
+      return { ok: false, stale: true, latestContent }
+  }
   writeFileSync(path, content, 'utf8')
   return { ok: true }
 }
 
 /**
- * @description 新建笔记：自动命名「笔记.md」（重名追加序号）、建空文件并登记为附件。
+ * @description 单篇文档因附件路径深度变化而需更新的图片引用内容。
+ */
+interface DocumentImagePathChange {
+  oldName: string
+  newName: string
+  oldContent: string
+  newContent: string
+}
+
+/**
+ * @description 预先计算一组笔记或白板的目标 `.assets` 相对引用。
  * @param core 存储上下文。
  * @param id 论文 id。
- * @returns 实际文件名，渲染层据此直接进入阅读窗编辑。
+ * @param pathChanges 文档当前路径与目标路径。
+ * @returns 内容确实需要改写的文档清单。
  */
-export function createNote(core: Core, id: string): Json {
-  if (!paperExists(core.handle, id))
-    throw new Error('论文不存在')
-  const folder = resolveFolder(core, id)
-  mkdirSync(folder, { recursive: true })
-  const target = uniqueTarget(folder, '笔记.md')
-  const name = target.split(/[\\/]/).pop() ?? '笔记.md'
-  writeFileSync(target, '', 'utf8')
-  insertAttachment(core.handle, id, 'md', name)
-  return { ok: true, name }
+function prepareDocumentImagePathChanges(
+  core: Core,
+  id: string,
+  pathChanges: Array<{ oldName: string, newName: string }>,
+): DocumentImagePathChange[] {
+  const changes: DocumentImagePathChange[] = []
+  for (const { oldName, newName } of pathChanges) {
+    if (!isImageReferenceDocument(oldName))
+      continue
+    const oldContent = readFileSync(attachmentPath(core, id, oldName), 'utf8')
+    const newContent = rebaseDocumentImageReferences(oldContent, oldName, newName)
+    if (newContent !== oldContent) {
+      changes.push({
+        oldName,
+        newName,
+        oldContent,
+        newContent,
+      })
+    }
+  }
+  return changes
+}
+
+/**
+ * @description 写入已移动文档的新图片引用。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param changes 待写入的文档内容变更。
+ */
+function applyDocumentImagePathChanges(
+  core: Core,
+  id: string,
+  changes: DocumentImagePathChange[],
+): void {
+  for (const change of changes)
+    writeFileSync(attachmentPath(core, id, change.newName), change.newContent, 'utf8')
+}
+
+/**
+ * @description 在附件路径回滚后恢复文档原始内容。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param changes 已计算的文档内容变更。
+ * @returns 恢复失败的文档名清单；为空表示全部恢复。
+ */
+function restoreDocumentImagePathChanges(
+  core: Core,
+  id: string,
+  changes: DocumentImagePathChange[],
+): string[] {
+  const failures: string[] = []
+  for (const change of changes) {
+    try {
+      writeFileSync(attachmentPath(core, id, change.oldName), change.oldContent, 'utf8')
+    }
+    catch (error) {
+      failures.push(change.oldName)
+      attLog.error(`附件移动回滚时恢复文档失败：item=${id} file=${change.oldName}: ${String((error as Error)?.message ?? error)}`)
+    }
+  }
+  return failures
 }
 
 /**
@@ -654,54 +1092,28 @@ export const EMPTY_SCENE
  */
 export const DEFAULT_CANVAS_NAME = '画布.excalidraw'
 
-/**
- * @description 新建画布：自动命名「画布.excalidraw」（重名追加序号）、写入空 scene 并登记为附件。
- * @param core 存储上下文。
- * @param id 论文 id。
- * @returns 实际文件名，渲染层据此直接进入阅读窗编辑。
- */
-export function createCanvas(core: Core, id: string): Json {
-  if (!paperExists(core.handle, id))
-    throw new Error('论文不存在')
-  const folder = resolveFolder(core, id)
-  mkdirSync(folder, { recursive: true })
-  const target = uniqueTarget(folder, DEFAULT_CANVAS_NAME)
-  const name = target.split(/[\\/]/).pop() ?? DEFAULT_CANVAS_NAME
-  writeFileSync(target, EMPTY_SCENE, 'utf8')
-  insertAttachment(core.handle, id, 'excalidraw', name)
-  return { ok: true, name }
-}
+const TEXT_ATTACHMENT_TEMPLATES = {
+  note: { name: '笔记.md', text: '' },
+  canvas: { name: DEFAULT_CANVAS_NAME, text: EMPTY_SCENE },
+  whiteboard: {
+    name: `白板.${JSON_CANVAS_EXT}`,
+    text: `${JSON.stringify({ nodes: [], edges: [] }, null, 2)}\n`,
+  },
+} satisfies Record<TextAttachmentKind, { name: string, text: string }>
 
 /**
- * @description 新建 JSON Canvas 白板附件，并返回去重后的文件名。
+ * @description 按模板创建并登记文本附件。
  * @param core 存储上下文。
  * @param id 论文 ID。
- * @returns 实际文件名，渲染层据此直接进入阅读窗。
+ * @param kind 文本附件类型。
+ * @returns 去重后的文件名。
  */
-export function createWhiteboard(core: Core, id: string): Json {
+export function createTextAttachment(core: Core, id: string, kind: TextAttachmentKind): string {
   if (!paperExists(core.handle, id))
     throw new Error('论文不存在')
-  const folder = resolveFolder(core, id)
-  mkdirSync(folder, { recursive: true })
-  const target = uniqueTarget(folder, `白板.${JSON_CANVAS_EXT}`)
-  const name = basename(target)
-  writeFileSync(target, `${JSON.stringify({
-    nodes: [],
-    edges: [],
-  }, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' })
-  try {
-    insertAttachment(core.handle, id, JSON_CANVAS_EXT, name)
-  }
-  catch (error) {
-    try {
-      rmSync(target, { force: true })
-    }
-    catch (cleanupError) {
-      attLog.warn('清理未登记的白板附件失败', cleanupError)
-    }
-    throw error
-  }
-  return { ok: true, name }
+  mkdirSync(resolveFolder(core, id), { recursive: true })
+  const { name, text } = TEXT_ATTACHMENT_TEMPLATES[kind]
+  return createNamedAttachment(core, id, name, { text })
 }
 
 /**
@@ -863,6 +1275,17 @@ function moveEntry(core: Core, id: string, oldName: string, folderName: string):
   if (getAttachmentByItem(core.handle, id, nextName)) {
     return { error: '目标文件夹已存在同名附件记录' }
   }
+  let imageChanges: DocumentImagePathChange[]
+  try {
+    imageChanges = prepareDocumentImagePathChanges(core, id, [
+      { oldName, newName: nextName },
+    ])
+  }
+  catch (error) {
+    const message = String((error as Error)?.message ?? error)
+    attLog.warn(`移动附件前重写图片引用失败：item=${id} file=${oldName}: ${message}`)
+    return { error: `无法更新图片引用：${message}` }
+  }
   try {
     renameSync(source, destination)
   }
@@ -873,18 +1296,32 @@ function moveEntry(core: Core, id: string, oldName: string, folderName: string):
   }
   try {
     renameAttachmentRow(core.handle, row.id, nextName)
+    applyDocumentImagePathChanges(core, id, imageChanges)
   }
   catch (e) {
+    try {
+      renameAttachmentRow(core.handle, row.id, oldName)
+    }
+    catch (rollbackError) {
+      attLog.error(`附件移动失败且登记路径回滚失败: ${destination} -> ${source}: ${String((rollbackError as Error)?.message ?? rollbackError)}`)
+    }
+    let fileRollbackError = ''
     try {
       renameSync(destination, source)
     }
     catch (rollbackError) {
-      const message = String((rollbackError as Error)?.message ?? rollbackError)
-      attLog.error(`附件移动数据库失败且文件回滚失败: ${source} -> ${destination}: ${message}`)
-      return { error: `附件记录更新失败，且文件回滚失败：${message}` }
+      fileRollbackError = String((rollbackError as Error)?.message ?? rollbackError)
+      attLog.error(`附件移动数据库失败且文件回滚失败: ${source} -> ${destination}: ${fileRollbackError}`)
     }
+    const restoreFailures = restoreDocumentImagePathChanges(core, id, imageChanges)
+    const restoreNote = restoreFailures.length
+      ? `；以下文档的图片引用未能回滚，请手动检查：${restoreFailures.join('、')}`
+      : ''
+    const message = String((e as Error)?.message ?? e)
     return {
-      error: String((e as Error)?.message ?? e),
+      error: fileRollbackError
+        ? `附件记录更新失败，且文件回滚失败：${fileRollbackError}${restoreNote}`
+        : `${message}${restoreNote}`,
     }
   }
   return { ok: true, name: nextName }
@@ -1001,6 +1438,25 @@ function moveFolderEntry(
     return { error: '目标位置已存在附件记录' }
   }
 
+  const documentPaths = rows
+    .filter(row => row.fileName.startsWith(sourcePrefix))
+    .map((row) => {
+      const oldName = row.fileName
+      return {
+        oldName,
+        newName: `${nextFolder}${oldName.slice(folderName.length)}`,
+      }
+    })
+  let imageChanges: DocumentImagePathChange[]
+  try {
+    imageChanges = prepareDocumentImagePathChanges(core, id, documentPaths)
+  }
+  catch (error) {
+    const message = String((error as Error)?.message ?? error)
+    attLog.warn(`移动附件文件夹前重写图片引用失败：item=${id} folder=${folderName}: ${message}`)
+    return { error: `无法更新文件夹内的图片引用：${message}` }
+  }
+
   try {
     renameSync(source, destination)
   }
@@ -1009,20 +1465,38 @@ function moveFolderEntry(
       error: String((e as Error)?.message ?? e),
     }
   }
+  let rowsRenamed = false
   try {
     renameAttachmentFolderRows(core.handle, id, folderName, nextFolder)
+    rowsRenamed = true
+    applyDocumentImagePathChanges(core, id, imageChanges)
   }
   catch (e) {
+    if (rowsRenamed) {
+      try {
+        renameAttachmentFolderRows(core.handle, id, nextFolder, folderName)
+      }
+      catch (rollbackError) {
+        attLog.error(`移动附件文件夹失败且记录路径回滚失败: ${destination} -> ${source}: ${String((rollbackError as Error)?.message ?? rollbackError)}`)
+      }
+    }
+    let dirRollbackError = ''
     try {
       renameSync(destination, source)
     }
     catch (rollbackError) {
-      const message = String((rollbackError as Error)?.message ?? rollbackError)
-      attLog.error(`子文件夹移动后记录更新失败且目录回滚失败: ${source} -> ${destination}: ${message}`)
-      return { error: `附件记录更新失败，且目录回滚失败：${message}` }
+      dirRollbackError = String((rollbackError as Error)?.message ?? rollbackError)
+      attLog.error(`子文件夹移动后记录更新失败且目录回滚失败: ${source} -> ${destination}: ${dirRollbackError}`)
     }
+    const restoreFailures = restoreDocumentImagePathChanges(core, id, imageChanges)
+    const restoreNote = restoreFailures.length
+      ? `；以下文档的图片引用未能回滚，请手动检查：${restoreFailures.join('、')}`
+      : ''
+    const message = String((e as Error)?.message ?? e)
     return {
-      error: String((e as Error)?.message ?? e),
+      error: dirRollbackError
+        ? `附件记录更新失败，且目录回滚失败：${dirRollbackError}${restoreNote}`
+        : `${message}${restoreNote}`,
     }
   }
   return { ok: true, name: nextFolder }
@@ -1295,6 +1769,21 @@ export async function deleteAttachment(
   name: string,
   permanent: boolean,
 ): Promise<Json> {
+  if (isPastedImageAttachmentPath(name)) {
+    const documents = listImageReferenceDocuments(deps.core, id)
+    const openDocument = documents.find(fileName => deps.usage.isDocTabOpen(id, fileName))
+    if (openDocument)
+      return { error: `「${openDocument}」正在编辑，关闭后再清理图片` }
+    try {
+      if (isPastedImageReferenced(deps.core, id, name, documents))
+        return { error: '图片仍被笔记或白板引用，无法删除' }
+    }
+    catch (error) {
+      const message = String((error as Error)?.message ?? error)
+      attLog.warn(`检查粘贴图片引用失败，已阻止删除: item=${id} file=${name}: ${message}`)
+      return { error: `无法确认图片是否仍被引用：${message}` }
+    }
+  }
   const before = getAttachmentByItem(deps.core.handle, id, name) as { isMain?: boolean } | null
   const wasMain = before?.isMain === true
   const attachmentId = deps.hooks.cancelForFile(id, name)
@@ -1302,8 +1791,12 @@ export async function deleteAttachment(
     deps.trans.cancel(attachmentId)
   const result = await deleteFileEntry(deps.core, id, name, permanent)
   const ok = !result || !('error' in result)
-  if (ok && !wasMain)
-    deps.emit('attachments-changed', { paperId: id })
+  if (ok && !wasMain) {
+    deps.emit('attachments-changed', {
+      paperId: id,
+      fileNames: [name],
+    })
+  }
   if (ok && attachmentId) {
     // 本机表随删（extract_tasks/layout_page_cache 跨库无 FK 级联）
     deps.extractor.purgeAttachmentData(attachmentId)
@@ -1542,17 +2035,67 @@ export function repairAttachments(core: Core, intentionallyMissing: Set<string>)
         attLog.warn(`启动修复：孤儿文件采纳失败（保持无行状态）: item=${entry} file=${fileName}: ${String((e as Error)?.message ?? e)}`)
       }
     }
+    repairPastedImageFolder(core, entry, known)
   }
   return stillMissing
 }
 
 /**
- * @description 切换论文主附件，新主为 PDF 时补提取任务。
+ * @description 收敛 `.assets` 粘贴图片目录：清理崩溃残留的临时文件，并采纳缺行的合法图片。
+ * @param core 存储上下文。
+ * @param id 论文 id。
+ * @param known 已登记附件键集合（`item\nfile`）。
+ * @remarks `.assets` 被常规扫描跳过，残留与缺行只能在这里收敛；目录不可读时记日志跳过。
+ */
+function repairPastedImageFolder(core: Core, id: string, known: Set<string>): void {
+  const folder = attachmentPath(core, id, PASTED_IMAGE_FOLDER)
+  if (!existsSync(folder))
+    return
+  let entries: Dirent[]
+  try {
+    entries = readdirSync(folder, { withFileTypes: true })
+  }
+  catch (error) {
+    attLog.warn(`启动修复：图片资源目录读取失败: item=${id}: ${String((error as Error)?.message ?? error)}`)
+    return
+  }
+  for (const entry of entries) {
+    if (!entry.isFile())
+      continue
+    if (entry.name.startsWith('.paperbrain-image-') && entry.name.endsWith('.tmp')) {
+      try {
+        rmSync(join(folder, entry.name), { force: true })
+        attLog.info(`启动修复：清理图片临时残留: item=${id} file=${entry.name}`)
+      }
+      catch (error) {
+        attLog.warn(`启动修复：图片临时残留清理失败: item=${id} file=${entry.name}: ${String((error as Error)?.message ?? error)}`)
+      }
+      continue
+    }
+    if (!isPastedImageFileName(entry.name))
+      continue
+    const fileName = `${PASTED_IMAGE_FOLDER}/${entry.name}`
+    if (known.has(`${id}\n${fileName}`))
+      continue
+    try {
+      attachmentPath(core, id, fileName)
+      insertAttachment(core.handle, id, extname(entry.name).slice(1).toLowerCase(), fileName)
+      known.add(`${id}\n${fileName}`)
+      attLog.info(`启动修复：采纳无行粘贴图片: item=${id} file=${fileName}`)
+    }
+    catch (error) {
+      attLog.warn(`启动修复：粘贴图片采纳失败: item=${id} file=${fileName}: ${String((error as Error)?.message ?? error)}`)
+    }
+  }
+}
+
+/**
+ * @description 切换论文主附件，新主附件为 PDF 时按设置为该论文的各 PDF 补齐缺失的提取任务。
  * @param deps 附件业务依赖。
  * @param id 论文 id。
  * @param attachmentId 目标附件 id。
  * @returns 切换后的附件清单。
- * @remarks 其它 PDF 的既有提取产物保留。
+ * @remarks 切换主附件不会取消其他 PDF 的提取任务，也不会清除已有提取产物。
  */
 export function setMainAttachment(deps: AttachmentDeps, id: string, attachmentId: string): Json {
   switchMainAttachment(deps.core.handle, id, attachmentId)

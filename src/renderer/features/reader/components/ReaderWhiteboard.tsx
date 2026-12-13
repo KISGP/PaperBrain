@@ -3,8 +3,8 @@
  */
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { MarkdownCardInput } from '@renderer/components/ui/MarkdownInput'
 import Select from '@renderer/components/ui/Select'
+import { MarkdownCardInput } from '@renderer/components/widget/markdown-input'
 import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
 import { logger } from '@renderer/lib/logger'
 import { Background, BackgroundVariant, BaseEdge, type Connection, ConnectionLineType, ConnectionMode, type DefaultEdgeOptions, type Edge, type EdgeProps, type FinalConnectionState, getBezierPath, getSmoothStepPath, getStraightPath, Handle, MarkerType, type Node, NodeChangeset, type NodeProps, NodeResizer, type OnConnectStartParams, type OnEdgesChange, type OnNodeDrag, type OnNodesChange, Position, ReactFlow, ReactFlowProvider, reconnectEdge, type ResizeDragEvent, type ResizeParamsWithDirection, SelectionMode, useEdgesState, useNodesState, useReactFlow, useReactFlowStoreApi, useViewportStore, type Viewport, ViewportPortal, type XYPosition } from '@xyflow/react'
@@ -33,6 +33,7 @@ type CanvasLineType = 'curve' | 'straight' | 'orthogonal'
  */
 interface WhiteboardActions {
   paperId: string
+  fileName: string
   activeCardId: string | null
   editingId: string | null
   getText: (id: string, fallback: string) => string
@@ -1866,6 +1867,7 @@ function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>) {
               <MarkdownCardInput
                 value={actions.getText(id, data.text)}
                 paperId={actions.paperId}
+                documentName={actions.fileName}
                 editable={editing}
                 initialFocus={initialFocusRef.current ?? undefined}
                 className={`pb-whiteboard-card-editor-scroll h-full min-h-0 overflow-y-auto overscroll-contain ${editing ? 'nodrag nopan nowheel' : ''}`}
@@ -2441,7 +2443,7 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
       if (document.visibilityState === 'hidden')
         flushOnHide()
     }
-    const stopClose = window.api.on('whiteboard-close-request', ({ payload }) => {
+    const stopClose = window.api.on('doc-close-request', ({ payload }) => {
       // 线标签在失焦时提交，须等节点和连线状态更新后才能取保存快照。
       // eslint-disable-next-line react/dom-no-flush-sync
       flushSync(() => {
@@ -2449,10 +2451,10 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
           document.activeElement.blur()
       })
       void flushRef.current(true).then((saved) => {
-        window.api.emit('whiteboard-close-response', { requestId: payload.requestId, saved })
+        window.api.emit('doc-close-response', { requestId: payload.requestId, saved })
       })
     })
-    window.api.emit('whiteboard-close-ready')
+    window.api.emit('doc-close-ready')
     window.addEventListener('blur', flushOnHide)
     window.addEventListener('pagehide', flushOnHide)
     document.addEventListener('visibilitychange', flushOnVisibility)
@@ -2525,6 +2527,7 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
     <ReactFlowProvider>
       <WhiteboardCanvas
         paperId={paperId}
+        fileName={fileName}
         nodes={nodes}
         edges={edges}
         viewport={viewport}
@@ -2549,6 +2552,7 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
 
 interface WhiteboardCanvasProps {
   paperId: string
+  fileName: string
   nodes: WhiteboardNode[]
   edges: WhiteboardEdge[]
   viewport: Viewport
@@ -2768,7 +2772,7 @@ function WhiteboardResizeGuides({ guides }: { guides: ResizeDimensionGuide[] }) 
   )
 }
 
-function WhiteboardCanvas({ paperId, nodes, edges, viewport, viewportKey, setNodes, setEdges, onNodesChange, onEdgesChange, onViewportChange, changeText, commitTextDraft, getTextDraft, recordHistory, undo, redo, canUndo, canRedo }: WhiteboardCanvasProps) {
+function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportKey, setNodes, setEdges, onNodesChange, onEdgesChange, onViewportChange, changeText, commitTextDraft, getTextDraft, recordHistory, undo, redo, canUndo, canRedo }: WhiteboardCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const lastPointerPositionRef = useRef<XYPosition | null>(null)
   const { screenToFlowPosition, fitView, getNodes, getZoom } = useReactFlow<WhiteboardNode, WhiteboardEdge>()
@@ -3085,6 +3089,7 @@ function WhiteboardCanvas({ paperId, nodes, edges, viewport, viewportKey, setNod
   ])
   const actions = useMemo<WhiteboardActions>(() => ({
     paperId,
+    fileName,
     activeCardId: scrollingCardId,
     editingId,
     getText: getTextDraft,
@@ -3125,6 +3130,7 @@ function WhiteboardCanvas({ paperId, nodes, edges, viewport, viewportKey, setNod
     finishResize,
     getTextDraft,
     editingId,
+    fileName,
     paperId,
     reconnect,
     recordHistory,

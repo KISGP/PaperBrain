@@ -5,7 +5,7 @@
 import { type Deps } from '@main/app/backend'
 import { listAttachments } from '@main/domains/attachments'
 import { markLastReadAt } from '@main/domains/papers'
-import { allReaderWebContents, attachmentMenuItems, buildAttachmentMenuTree, dragEnd, dragMove, dragStart, enterSplit, exitSplit, focusedPaperTab, focusTab, getTabContextMenuState, markLatexWorkspaceReady, markWhiteboardReady, moveTabsToNewWindow, pushTabsFor, readerPageReady, reloadTab, reorderTabs, requestCloseTab, requestCloseTabs, resolveEditorCloseRequest, sendToShell, setDocClosedHook, setFocusedSlot, setPaperReadHook, setSplitRatio, shells, splitPicker, splitTabs, swapSplit } from '@main/tabs'
+import { allReaderWebContents, attachmentMenuItems, buildAttachmentMenuTree, dragEnd, dragMove, dragStart, enterSplit, exitSplit, focusedPaperTab, focusTab, getTabContextMenuState, markDocCloseReady, markLatexWorkspaceReady, moveTabsToNewWindow, pushTabsFor, readerPageReady, reloadTab, reorderTabs, requestCloseTab, requestCloseTabs, resolveEditorCloseRequest, sendToShell, setDocClosedHook, setFocusedSlot, setPaperReadHook, setSplitRatio, shells, splitPicker, splitTabs, swapSplit } from '@main/tabs'
 import { closeForDoc, markAttachReady } from '@main/windows/chatWindow'
 import { getMainWindow } from '@main/windows/mainWindow'
 import { syncWindowBackgrounds } from '@main/windows/theme'
@@ -118,11 +118,11 @@ export function installEventChannel(getDeps: () => Deps | null): void {
           pl.action === 'save' || pl.action === 'discard',
         )
         return
-      case 'whiteboard-close-response':
+      case 'doc-close-response':
         resolveEditorCloseRequest(String(pl.requestId ?? ''), _e.sender.id, pl.saved === true)
         return
-      case 'whiteboard-close-ready':
-        markWhiteboardReady(_e.sender.id)
+      case 'doc-close-ready':
+        markDocCloseReady(_e.sender.id)
         return
       case 'latex-workspace-ready':
         markLatexWorkspaceReady(_e.sender.id)

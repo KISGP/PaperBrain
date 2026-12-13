@@ -4,13 +4,14 @@
 
 import { useApp } from '@renderer/app/hooks/useApp'
 import { type DeletePrompt } from '@renderer/features/papers/components/DeleteConfirmDialog'
+import { moveOrCopyAttachment } from '@renderer/features/papers/lib/attachmentTransfer'
 import { invalidateAttachments, useAttachmentsStore } from '@renderer/features/papers/store/attachments'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { onDragDropEvent } from '@renderer/lib/ipc'
 import { saveSetting } from '@renderer/lib/settings'
 import { startPdfDownload } from '@renderer/store/pdfDownload'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
-import { opensInReader } from '@shared/lib/attachmentKinds'
+import { opensInReader, type TextAttachmentKind } from '@shared/lib/attachmentKinds'
 import { type AttachmentDropSources, type AttachmentRevealTarget, type Paper } from '@shared/types'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -69,17 +70,15 @@ export default function useAttachments(
   }, [])
 
   const createTextAttachment = useCallback(
-    async (id: string, command: 'createNote' | 'createCanvas' | 'createWhiteboard') => {
-      if (!window.api || typeof window.api[command] !== 'function' || creatingRef.current)
+    async (id: string, kind: TextAttachmentKind) => {
+      if (!window.api || creatingRef.current)
         return
       creatingRef.current = true
       try {
-        const result = await window.api[command](id)
-        if (!result?.name)
-          return
+        const name = await window.api.createTextAttachment(id, kind)
         refreshAttachments(id)
         activatePaper(id, allowMultipleExpanded)
-        await window.api.openReader(id, result.name)
+        await window.api.openReader(id, name)
       }
       catch (error) {
         toast.error(String((error as Error)?.message || error))
@@ -94,9 +93,6 @@ export default function useAttachments(
       refreshAttachments,
     ],
   )
-  const createNote = useCallback((id: string) => void createTextAttachment(id, 'createNote'), [createTextAttachment])
-  const createCanvas = useCallback((id: string) => void createTextAttachment(id, 'createCanvas'), [createTextAttachment])
-  const createWhiteboard = useCallback((id: string) => void createTextAttachment(id, 'createWhiteboard'), [createTextAttachment])
 
   /** 新建 LaTeX 项目：生成 main.tex 并在阅读窗打开工作区；在飞守卫防止重复创建 */
   const createLatexProject = useCallback(
@@ -296,7 +292,7 @@ export default function useAttachments(
     [refreshAttachments],
   )
 
-  /* ---------- 拖拽外部文件到论文行 → 加入该论文附件 ---------- */
+  /* ---------- 拖入文件先识别应用内附件，再处理外部文件 ---------- */
   useEffect(() => {
     dropIdRef.current = dropTargetId
   }, [dropTargetId])
@@ -312,32 +308,53 @@ export default function useAttachments(
 
   const handleDrop = useCallback(
     async (id: string, drop: AttachmentDropSources) => {
-      if (!window.api || typeof window.api.attachFile !== 'function') {
+      if (!window.api || typeof window.api.attachFile !== 'function' || typeof window.api.resolveAttachmentDrag !== 'function') {
         toast.error('当前环境不支持拖拽添加')
         return
       }
       try {
-        const res = await window.api.attachFile(id, drop.files, drop.directories)
-        if (res?.error) {
-          toast.error(res.error)
-          return
+        const sources = await Promise.all(drop.files.map(async (source) => {
+          const attachment = await window.api.resolveAttachmentDrag(source.sourcePath)
+          return { source, attachment }
+        }))
+        for (const { attachment } of sources) {
+          if (!attachment || attachment.paperId === id)
+            continue
+          const canContinue = await moveOrCopyAttachment({
+            sourcePaperId: attachment.paperId,
+            fileName: attachment.fileName,
+            targetPaperId: id,
+            targetFolder: '',
+          })
+          if (!canContinue)
+            return
         }
-        const n = res?.queued || 0
-        const d = res?.directoriesCreated || 0
-        const s = res?.skipped?.length || 0
-        if (n > 0 || d > 0)
-          activatePaper(id, allowMultipleExpanded)
-        if (d > 0) {
-          invalidateAttachments(id)
-          const message = n > 0
-            ? `已添加 ${n} 个附件和 ${d} 个文件夹`
-            : `已添加 ${d} 个文件夹`
-          toast.success(message)
+        const externalFiles = sources
+          .filter(({ attachment }) => !attachment)
+          .map(({ source }) => source)
+        if (externalFiles.length || drop.directories.length) {
+          const res = await window.api.attachFile(id, externalFiles, drop.directories)
+          if (res?.error) {
+            toast.error(res.error)
+            return
+          }
+          const n = res?.queued || 0
+          const d = res?.directoriesCreated || 0
+          const s = res?.skipped?.length || 0
+          if (n > 0 || d > 0)
+            activatePaper(id, allowMultipleExpanded)
+          if (d > 0) {
+            invalidateAttachments(id)
+            const message = n > 0
+              ? `已添加 ${n} 个附件和 ${d} 个文件夹`
+              : `已添加 ${d} 个文件夹`
+            toast.success(message)
+          }
+          if (s > 0)
+            toast.error(`${s} 个文件被跳过`)
+          if (n === 0 && d === 0 && s === 0)
+            toast.error('未添加任何附件')
         }
-        if (s > 0)
-          toast.error(`${s} 个文件被跳过`)
-        if (n === 0 && d === 0 && s === 0)
-          toast.error('未添加任何附件')
       }
       catch (e) {
         toast.error(String((e as Error)?.message || e))
@@ -468,9 +485,7 @@ export default function useAttachments(
     setEditing,
     setDeletePrompt,
     onFileClick,
-    createNote,
-    createCanvas,
-    createWhiteboard,
+    createTextAttachment,
     createLatexProject,
     translateFile,
     generateLayoutFile,

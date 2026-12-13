@@ -6,7 +6,7 @@
  */
 
 import { dirname } from 'node:path'
-import { createCanvas, DEFAULT_CANVAS_NAME, EMPTY_SCENE, getAttachmentByItem, insertAttachment, readText, writeText } from '@main/domains/attachments'
+import { createTextAttachment, DEFAULT_CANVAS_NAME, EMPTY_SCENE, getAttachmentByItem, insertAttachment, readText, writeText } from '@main/domains/attachments'
 import { describeScene } from '@main/domains/canvas/core/describe'
 import { expandElementsForExport } from '@main/domains/canvas/core/expandElements'
 import { type ElementInput, prepareElement, prepareElementUpdate } from '@main/domains/canvas/core/normalize'
@@ -134,8 +134,7 @@ export function createCanvasService(deps: CanvasDeps) {
       const existing = getAttachmentByItem(deps.core.handle, paperId, DEFAULT_CANVAS_NAME)
       if (existing)
         return DEFAULT_CANVAS_NAME
-      const created = createCanvas(deps.core, paperId) as { ok: boolean, name: string }
-      return created.name
+      return createTextAttachment(deps.core, paperId, 'canvas')
     }
     let path: string
     try {

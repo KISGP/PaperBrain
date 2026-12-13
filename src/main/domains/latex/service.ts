@@ -6,7 +6,7 @@ import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { stripVTControlCharacters, TextDecoder } from 'node:util'
 import { inflateRawSync } from 'node:zlib'
-import { deleteAttachmentRow, getAttachmentByItem, insertAttachment, listAttachmentRows } from '@main/domains/attachments'
+import { copyNamedAttachment, deleteAttachmentRow, getAttachmentByItem, insertAttachment, listAttachmentRows, numberedAttachmentName } from '@main/domains/attachments'
 import { querySynctexSourceHit } from '@main/domains/latex/synctex'
 import { getPaper } from '@main/domains/papers'
 import { getSettings } from '@main/domains/settings'
@@ -1078,25 +1078,6 @@ function externalFileStat(sourcePath: string): { path: string, size: number } {
 }
 
 /**
- * @description 为同批拖入的重名顶层项生成不冲突名称。
- * @param name 原始顶层名称。
- * @param directory 顶层条目是否为目录。
- * @param index 当前候选序号。
- * @returns 带有可选序号后缀的名称。
- */
-function externalImportName(name: string, directory: boolean, index: number): string {
-  if (index === 0)
-    return name
-  const extension = directory
-    ? ''
-    : extname(name)
-  const stem = extension
-    ? name.slice(0, -extension.length)
-    : name
-  return `${stem} (${index})${extension}`
-}
-
-/**
  * @description 将系统拖入的文件和目录导入 LaTeX 工作区并登记文件附件。
  * @param core 存储上下文。
  * @param paperId 条目 id。
@@ -1196,7 +1177,7 @@ export async function importWorkspaceEntries(
   for (const [rootIndex, item] of roots) {
     let candidate = item.name
     for (let suffix = 0; ; suffix++) {
-      candidate = externalImportName(item.name, item.directory, suffix)
+      candidate = numberedAttachmentName(item.name, suffix, item.directory)
       const reservationKey = pathKey(candidate)
       if (!reservedRootNames.has(reservationKey)) {
         reservedRootNames.add(reservationKey)
@@ -2182,34 +2163,11 @@ export async function savePreviewToAttachment(
   if (!st.isFile() || st.isSymbolicLink())
     throw new Error('预览 PDF 不存在，请重新编译')
   const baseName = basename(entryFile, extname(entryFile))
-  let index = 1
-  let fileName = ''
-  let target = ''
-  while (true) {
-    const leaf = index === 1
-      ? `${baseName}.pdf`
-      : `${baseName} (${index}).pdf`
-    fileName = workspaceRoot
-      ? `${workspaceRoot}/${leaf}`
-      : leaf
-    target = attachmentPath(core, paperId, fileName)
-    if (!existsSync(target) && !getAttachmentByItem(core.handle, paperId, fileName))
-      break
-    index++
-  }
+  const preferred = workspaceRoot
+    ? `${workspaceRoot}/${baseName}.pdf`
+    : `${baseName}.pdf`
   await mkdir(root, { recursive: true })
-  let created = false
-  try {
-    await writeFile(target, await readFile(source), { flag: 'wx' })
-    created = true
-    insertAttachment(core.handle, paperId, 'pdf', fileName, { isMain: false })
-  }
-  catch (e) {
-    // 只清本次创建的文件：写失败（如 EEXIST）时 target 可能属于并发保存/用户
-    if (created)
-      await rm(target, { force: true })
-    throw e
-  }
+  const fileName = await copyNamedAttachment(core, paperId, preferred, source, { isMain: false })
   return { fileName }
 }
 

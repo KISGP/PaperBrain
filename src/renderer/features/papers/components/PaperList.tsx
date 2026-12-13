@@ -16,6 +16,7 @@ import ResetSortButton from '@renderer/features/papers/components/ResetSortButto
 import TranslateRangeDialog from '@renderer/features/papers/components/TranslateRangeDialog'
 import useAttachments from '@renderer/features/papers/hooks/useAttachments'
 import { type PaperWindow, usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
+import { moveOrCopyAttachment } from '@renderer/features/papers/lib/attachmentTransfer'
 import { useGroupToggle } from '@renderer/hooks/useGroupToggle'
 import { cn } from '@renderer/lib/cn'
 import { tasksByPaper, useDownloads } from '@renderer/store/downloads'
@@ -202,9 +203,7 @@ export default function PaperList({
     setEditing,
     setDeletePrompt,
     onFileClick,
-    createNote,
-    createCanvas,
-    createWhiteboard,
+    createTextAttachment,
     createLatexProject,
     translateFile,
     generateLayoutFile,
@@ -429,29 +428,15 @@ export default function PaperList({
       targetPaperId: string,
       folderPath: string,
     ) => {
-      if (sourcePaperId !== targetPaperId) {
-        toast.error('附件只能移动到同一论文的文件夹')
+      if (sourcePaperId === targetPaperId && !folderPath)
         return
-      }
-      const parent = fileName.includes('/')
-        ? fileName.slice(0, fileName.lastIndexOf('/'))
-        : ''
-      if (parent === folderPath)
-        return
-      try {
-        const result = await window.api.moveAttachment(sourcePaperId, fileName, folderPath)
-        if (result?.error) {
-          toast.error(result.error)
-          return
-        }
-        if (result?.warning)
-          toast.error(result.warning)
-        else toast.success('附件已移动')
-        void load(sourcePaperId)
-      }
-      catch (e) {
-        toast.error(String((e as Error)?.message || e))
-      }
+      await moveOrCopyAttachment({
+        sourcePaperId,
+        fileName,
+        targetPaperId,
+        targetFolder: folderPath,
+        onMoved: () => void load(sourcePaperId),
+      })
     },
     [load],
   )
@@ -461,9 +446,7 @@ export default function PaperList({
       selId,
       onPaperClick,
       onFileClick,
-      onCreateNote: createNote,
-      onCreateCanvas: createCanvas,
-      onCreateWhiteboard: createWhiteboard,
+      onCreateTextAttachment: createTextAttachment,
       onCreateLatex: createLatexProject,
       onCreateOverleaf: setOverleafPaperId,
       onTranslateFile: openTranslatePrompt,
@@ -499,9 +482,7 @@ export default function PaperList({
       selId,
       onPaperClick,
       onFileClick,
-      createNote,
-      createCanvas,
-      createWhiteboard,
+      createTextAttachment,
       createLatexProject,
       openTranslatePrompt,
       generateLayoutFile,

@@ -1,0 +1,14 @@
+/* 基础样式与字号覆盖在同一入口加载，避免多窗口构建分块改变层叠顺序。 */
+@import "katex/dist/katex.min.css" layer(base);
+
+@layer components {
+  .math-inline .katex {
+    font-size: 1em;
+  }
+  .math-block .katex {
+    font-size: 1.02em;
+  }
+  .md-preview .katex {
+    font-size: 1.05em;
+  }
+}

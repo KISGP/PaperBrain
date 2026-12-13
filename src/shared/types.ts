@@ -334,9 +334,41 @@ export interface AttachmentSource {
 }
 
 /**
+ * @description 文本附件写入结果。
+ */
+export type TextWriteResult
+  = | { ok: true }
+    | { ok: false, stale: true, latestContent: string }
+
+/**
+ * @description 跨条目附件复制任务的即时结果。
+ */
+export interface AttachmentCopyResult {
+  /** 已排队的文件数。 */
+  queued?: number
+  /** 附件复制批次标识。 */
+  batchId?: string
+  /** 未能排队的来源与原因。 */
+  skipped?: Array<{ path: string, reason: string }>
+  /** 目标条目的附件目录。 */
+  folder?: string
+  /** 本次新建的附件目录数。 */
+  directoriesCreated?: number
+  /** 操作错误。 */
+  error?: string
+}
+
+/**
  * @description 提取图表种类，同时用作协议主机名。
  */
 export type FigureKind = 'figure' | 'table'
+
+/**
+ * @description 已解析的 `pbimg://` 资源。
+ */
+export type PbimgResource
+  = | { kind: 'attachment', paperId: string, file: string }
+    | { kind: FigureKind, paperId: string, attachmentId: string, file: string, thumb: boolean }
 
 /**
  * @description 附件登记结果（成功给 files+folder，失败给 error）。
@@ -603,6 +635,35 @@ export interface FeedItem {
  * @description 设置表（键值包；具体键语义见各设置域）。
  */
 export type Settings = Record<string, unknown>
+
+/**
+ * @description Markdown 图片粘贴的存储模式。
+ */
+export type MdImagePasteMode = 'base64' | 'attachment'
+
+/**
+ * @description Markdown 链接的网页摘要，图片使用本地数据地址。
+ */
+export interface LinkPreview {
+  /** 网页标题。 */
+  title?: string
+  /** 网页摘要。 */
+  description?: string
+  /** 预览封面。 */
+  image?: { url: string }
+}
+
+/**
+ * @description Markdown 设置中可清理的未引用粘贴图片。
+ */
+export interface UnreferencedPastedImageCandidate {
+  /** 论文 id。 */
+  paperId: string
+  /** 论文标题。 */
+  paperTitle: string
+  /** 论文附件相对路径。 */
+  fileName: string
+}
 
 /**
  * @description 界面主题设置值：浅色 / 深色 / 跟随系统。

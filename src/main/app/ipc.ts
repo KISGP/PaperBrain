@@ -4,6 +4,7 @@
 
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { type Cmd, type Deps, type Json } from '@main/app/backend'
+import { getLinkIcon, getLinkPreview } from '@main/app/linkPreview'
 import {
   inspectWelcomeDirectory,
   inspectWelcomeStorage,
@@ -146,6 +147,10 @@ export async function invokeRoute(
       }
       return null
     }
+    case 'link_preview':
+      return getLinkPreview(a.url, a.cover === true)
+    case 'link_icon':
+      return getLinkIcon(a.url)
     case 'open_external': {
       const url = String(a.url ?? '')
       if (!/^https?:\/\//i.test(url))

@@ -82,6 +82,24 @@ export async function appFetch(url: string, init?: RequestInit): Promise<Respons
 }
 
 /**
+ * @description 判断访问指定地址时是否存在生效的代理（应用级或系统代理）。
+ * @param url 目标地址。
+ * @returns 需要经代理时为 true；解析失败按无代理处理。
+ * @remarks 直连路径无法使用代理会话时，调用方据此改走 `appFetch`。
+ */
+export async function hasProxyFor(url: string): Promise<boolean> {
+  if (configuredProxy)
+    return true
+  try {
+    const rules = await netSession().resolveProxy(url)
+    return !/^DIRECT\b/i.test(rules.trim())
+  }
+  catch {
+    return false
+  }
+}
+
+/**
  * @description 代理连通性探测结果。
  */
 export interface ProxyProbe { ok: boolean, status?: number, ms?: number, error?: string }

@@ -3,8 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { basename, extname, join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-// eslint-disable-next-line paperbrain/imports-boundary -- 模块整体作为依赖注入值传递，文件内同名局部声明遮蔽无法具名化
-import * as attachments from '@main/domains/attachments'
+import { createNamedAttachment } from '@main/domains/attachments'
 import { addPaper, addTag, updatePaper, userTagIdsOf } from '@main/domains/papers'
 import { type Core, type Emitter } from '@main/infra/core'
 import { attachmentsRoot, resolveFolder } from '@main/infra/paths'
@@ -18,11 +17,10 @@ import { parseZoteroDate } from '@shared/lib/zoteroDate'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, type ZoteroConnectorBindFailure } from '@shared/zotero'
 import log from 'electron-log/main'
 import {
+  closeSync,
   createWriteStream,
-  existsSync,
   mkdirSync,
   openSync,
-  renameSync,
   rmdirSync,
   rmSync,
   writeFileSync,
@@ -934,9 +932,8 @@ export class ConnectorService {
           'webpage-snapshot',
         )
       : resolveFolder(this.core, item.paperId)
-    let target = ''
-    let temp = ''
-    let targetCreated = false
+    const temp = join(attachmentDir, `.zotero-upload-${randomUUID()}.tmp`)
+    let createdTemp = false
     let bytes = 0
     const limit = new Transform({
       transform(chunk: Buffer, _encoding, callback) {
@@ -953,23 +950,13 @@ export class ConnectorService {
     })
     try {
       mkdirSync(attachmentDir, { recursive: true })
-      target = uniqueTarget(attachmentDir, cleanName)
-      temp = join(
-        attachmentDir,
-        `.${basename(target)}-${randomUUID()}.tmp`,
-      )
-      await pipeline(request, limit, createWriteStream(temp, { flags: 'wx' }))
-      renameSync(temp, target)
-      targetCreated = true
-      const fileName = isSnapshot
-        ? `Zotero/webpage-snapshot/${basename(target)}`
-        : basename(target)
-      attachments.insertAttachment(
-        this.core.handle,
-        item.paperId,
-        extname(target).slice(1).toLowerCase(),
-        fileName,
-      )
+      const fd = openSync(temp, 'wx')
+      createdTemp = true
+      await pipeline(request, limit, createWriteStream(temp, { fd }))
+      const preferred = isSnapshot
+        ? `Zotero/webpage-snapshot/${cleanName}`
+        : cleanName
+      const fileName = createNamedAttachment(this.core, item.paperId, preferred, { temporary: temp })
       if (upload) {
         if (upload.idleTimer)
           clearTimeout(upload.idleTimer)
@@ -991,15 +978,11 @@ export class ConnectorService {
       )
       this.reply(response, 201, {
         path: fileName,
-        filename: basename(target),
+        filename: basename(fileName),
         contentType,
       })
     }
     catch (error) {
-      if (temp)
-        rmSync(temp, { force: true })
-      if (targetCreated && target)
-        rmSync(target, { force: true })
       if (trackedUpload.idleTimer)
         clearTimeout(trackedUpload.idleTimer)
       trackedUpload.idleTimer = null
@@ -1007,6 +990,10 @@ export class ConnectorService {
         `附件上传失败: paper=${item.paperId} session=${JSON.stringify(sessionId)} title=${JSON.stringify(item.title)} file=${JSON.stringify(cleanName)} received=${bytes}/${total || '?'}B elapsed=${((Date.now() - startedAt) / 1000).toFixed(1)}s: ${String((error as Error)?.message ?? error)}`,
       )
       throw error
+    }
+    finally {
+      if (createdTemp)
+        removeUploadTemp(temp)
     }
   }
 
@@ -1051,6 +1038,7 @@ export class ConnectorService {
     )
     const root = attachmentsRoot(this.core.dataDir)
     const temp = join(root, `.zotero-upload-${randomUUID()}.tmp`)
+    let createdTemp = false
     let uncommittedFile: string | undefined
     let createdFolder: string | undefined
     let bytes = 0
@@ -1069,7 +1057,7 @@ export class ConnectorService {
     try {
       mkdirSync(root, { recursive: true })
       const fd = openSync(temp, 'wx')
-      uncommittedFile = temp
+      createdTemp = true
       await pipeline(request, limit, createWriteStream(temp, { fd }))
       paperId = this.core.handle.db.transaction(() => {
         const added = addPaper(this.core, { title, url: paperUrl })
@@ -1081,15 +1069,8 @@ export class ConnectorService {
 
         const folder = resolveFolder(this.core, id)
         createdFolder = mkdirSync(folder, { recursive: true })
-        const target = uniqueTarget(folder, name)
-        renameSync(temp, target)
-        uncommittedFile = target
-        attachments.insertAttachment(
-          this.core.handle,
-          id,
-          extname(target).slice(1).toLowerCase(),
-          basename(target),
-        )
+        const fileName = createNamedAttachment(this.core, id, name, { temporary: temp })
+        uncommittedFile = join(folder, fileName)
         return id
       })
     }
@@ -1109,6 +1090,10 @@ export class ConnectorService {
         `附件上传失败: session=${JSON.stringify(sessionId)} title=${JSON.stringify(title)} file=${JSON.stringify(name)} received=${bytes}/${total || '?'}B elapsed=${((Date.now() - startedAt) / 1000).toFixed(1)}s: ${String((error as Error)?.message ?? error)}`,
       )
       throw error
+    }
+    finally {
+      if (createdTemp)
+        removeUploadTemp(temp)
     }
 
     const session = this.sessions.get(sessionId) ?? {
@@ -1202,28 +1187,16 @@ export class ConnectorService {
       = endpoint === '/connector/saveSnapshot'
         ? 'index.html'
         : 'snapshot.html'
-    const target = uniqueTarget(folder, preferredName)
-    const fileName = `Zotero/webpage-snapshot/${basename(target)}`
-    const temp = join(folder, `.${basename(target)}-${randomUUID()}.tmp`)
-    let targetCreated = false
+    const temp = join(folder, `.zotero-snapshot-${randomUUID()}.tmp`)
+    const fd = openSync(temp, 'wx')
     try {
-      writeFileSync(temp, html, 'utf8')
-      renameSync(temp, target)
-      targetCreated = true
-      if (
-        !attachments.getAttachmentByItem(
-          this.core.handle,
-          item.paperId,
-          fileName,
-        )
-      ) {
-        attachments.insertAttachment(
-          this.core.handle,
-          item.paperId,
-          'html',
-          fileName,
-        )
+      try {
+        writeFileSync(fd, html, 'utf8')
       }
+      finally {
+        closeSync(fd)
+      }
+      const fileName = createNamedAttachment(this.core, item.paperId, `Zotero/webpage-snapshot/${preferredName}`, { temporary: temp })
       this.onPaperChanged(item.paperId)
       // saveItems 声明的快照附件经本端点上传:回写完成态,否则会话进度永不收敛
       const declared = item.attachments.find(
@@ -1244,11 +1217,8 @@ export class ConnectorService {
         singleFile: endpoint === '/connector/saveSingleFile',
       })
     }
-    catch (error) {
-      rmSync(temp, { force: true })
-      if (targetCreated)
-        rmSync(target, { force: true })
-      throw error
+    finally {
+      removeUploadTemp(temp)
     }
   }
 
@@ -1369,22 +1339,14 @@ function withExtension(name: string, contentType: string): string {
 }
 
 /**
- * @description 为 Connector 上传文件选择不冲突的文件名。
- * @param folder 附件目录。
- * @param name 原始文件名。
- * @returns 未占用的绝对路径。
+ * @description 清理本次上传创建的临时文件，清理失败不改变已提交的登记结果。
+ * @param path 临时文件路径。
  */
-function uniqueTarget(folder: string, name: string): string {
-  const direct = join(folder, name)
-  if (!existsSync(direct))
-    return direct
-  const ext = extname(name)
-  const stem = ext
-    ? name.slice(0, -ext.length)
-    : name
-  let suffix = 1
-  let target: string
-  do target = join(folder, `${stem} (${suffix++})${ext}`)
-  while (existsSync(target))
-  return target
+function removeUploadTemp(path: string): void {
+  try {
+    rmSync(path, { force: true })
+  }
+  catch (error) {
+    logger.warn(`清理 Zotero 上传临时文件失败：${path}：${String(error)}`)
+  }
 }

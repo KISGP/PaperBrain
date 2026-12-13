@@ -11,6 +11,7 @@ import {
   normalizeOnnxGpuDeviceId,
   normalizeOnnxInferenceDevice,
 } from '@shared/lib/inferenceDevice'
+import { normalizeMdImagePasteMode } from '@shared/lib/markdownImages'
 
 /**
  * @description 读取设置与本机 DirectML 硬件显卡清单；无可用 GPU 时将推理模式切回 CPU。
@@ -50,7 +51,14 @@ export const commands: Record<string, Cmd> = {
     if (Object.hasOwn(settings, 'onnxGpuDeviceId')) {
       settings.onnxGpuDeviceId = normalizeOnnxGpuDeviceId(settings.onnxGpuDeviceId)
     }
+    if (Object.hasOwn(settings, 'mdImagePasteMode'))
+      settings.mdImagePasteMode = normalizeMdImagePasteMode(settings.mdImagePasteMode)
     const r = saveSettings(d.core, settings)
+    if (Object.hasOwn(settings, 'mdImagePasteMode')) {
+      d.emit('md-image-paste-mode-changed', {
+        mode: normalizeMdImagePasteMode(settings.mdImagePasteMode),
+      })
+    }
     // 期刊指标选择即时生效：撤下未选中指标的标签，并为新增指标排队补查
     if (Object.hasOwn(settings, 'easyScholarMetrics'))
       d.easyScholar.selectionChanged()

@@ -22,7 +22,7 @@ import { addedDateTextOf, dateTextOf, lastReadTextOf, shortAuthors } from '@rend
 import { usedRootFontSize } from '@renderer/lib/rootFontSize'
 import { DOWNLOAD_KIND_NOUNS, type DownloadTask } from '@renderer/store/downloads'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
-import { isNoteAttachment } from '@shared/lib/attachmentKinds'
+import { isNoteAttachment, TEXT_ATTACHMENT_KINDS, type TextAttachmentKind } from '@shared/lib/attachmentKinds'
 import { tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
 import { type AttachmentRevealTarget, type Paper, type Tag } from '@shared/types'
@@ -434,6 +434,12 @@ export type MenuPrimitives = Pick<
 
 const MENU_ITEM_CLS = menuItemCls(false)
 
+const TEXT_ATTACHMENT_MENU = {
+  note: { Icon: FilePlus, label: '新建笔记' },
+  canvas: { Icon: PencilRuler, label: '新建画布' },
+  whiteboard: { Icon: Workflow, label: '新建白板' },
+}
+
 /**
  * @description 行操作菜单条目：右键菜单与 hover「⋯」下拉共用，避免两处条目漂移。
  */
@@ -441,9 +447,7 @@ export function PaperMenuItems({
   M,
   p,
   groups,
-  onCreateNote,
-  onCreateCanvas,
-  onCreateWhiteboard,
+  onCreateTextAttachment,
   onCreateLatex,
   onCreateOverleaf,
   onToggleGroup,
@@ -456,9 +460,7 @@ export function PaperMenuItems({
   // 目标论文。
   p: Paper
   groups?: Array<{ id: string, name: string }>
-  onCreateNote?: (id: string) => void
-  onCreateCanvas?: (id: string) => void
-  onCreateWhiteboard?: (id: string) => void
+  onCreateTextAttachment?: (id: string, kind: TextAttachmentKind) => void
   onCreateLatex?: (id: string) => void
   onCreateOverleaf?: (id: string) => void
   onToggleGroup?: (p: Paper, groupId: string, joined: boolean) => void
@@ -495,30 +497,15 @@ export function PaperMenuItems({
             </Item>
           )
         : null}
-      {onCreateNote
-        ? (
-            <Item className={MENU_ITEM_CLS} onSelect={() => onCreateNote(p.id)}>
-              <FilePlus size={13} className="text-muted" />
-              新建笔记
-            </Item>
-          )
-        : null}
-      {onCreateCanvas
-        ? (
-            <Item className={MENU_ITEM_CLS} onSelect={() => onCreateCanvas(p.id)}>
-              <PencilRuler size={13} className="text-muted" />
-              新建画布
-            </Item>
-          )
-        : null}
-      {onCreateWhiteboard
-        ? (
-            <Item className={MENU_ITEM_CLS} onSelect={() => onCreateWhiteboard(p.id)}>
-              <Workflow size={13} className="text-muted" />
-              新建白板
-            </Item>
-          )
-        : null}
+      {onCreateTextAttachment && TEXT_ATTACHMENT_KINDS.map((kind) => {
+        const { Icon, label } = TEXT_ATTACHMENT_MENU[kind]
+        return (
+          <Item key={kind} className={MENU_ITEM_CLS} onSelect={() => onCreateTextAttachment(p.id, kind)}>
+            <Icon size={13} className="text-muted" />
+            {label}
+          </Item>
+        )
+      })}
       {onCreateLatex
         ? (
             <Item className={MENU_ITEM_CLS} onSelect={() => onCreateLatex(p.id)}>
@@ -621,12 +608,8 @@ export interface RowProps {
   selId: string | null
   onPaperClick: (id: string) => void
   onFileClick: (id: string, name: string) => void
-  /** 右键「新建笔记」：创建 md 附件并进阅读窗编辑（缺省 = 菜单不出该项） */
-  onCreateNote?: (id: string) => void
-  /** 右键「新建画布」：创建 excalidraw 附件并进阅读窗编辑（缺省 = 菜单不出该项） */
-  onCreateCanvas?: (id: string) => void
-  // 创建白板附件并在阅读窗打开。
-  onCreateWhiteboard?: (id: string) => void
+  // 创建文本附件并在阅读窗打开。
+  onCreateTextAttachment?: (id: string, kind: TextAttachmentKind) => void
   /** 右键「新建 LaTeX 项目」：创建默认项目并打开阅读窗工作区。 */
   onCreateLatex?: (id: string) => void
   onCreateOverleaf?: (id: string) => void
@@ -1233,9 +1216,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
     selId,
     onPaperClick,
     onFileClick,
-    onCreateNote,
-    onCreateCanvas,
-    onCreateWhiteboard,
+    onCreateTextAttachment,
     onCreateLatex,
     onCreateOverleaf,
     onTranslateFile,
@@ -1303,9 +1284,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
     const hasMoreMenu = !!(
       onToggleGroup
       || onRemoveFromGroup
-      || onCreateNote
-      || onCreateCanvas
-      || onCreateWhiteboard
+      || onCreateTextAttachment
       || onCreateLatex
       || onCreateOverleaf
       || onDeletePaper
@@ -1445,9 +1424,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
               M={ContextMenu}
               p={p}
               groups={groups}
-              onCreateNote={onCreateNote}
-              onCreateCanvas={onCreateCanvas}
-              onCreateWhiteboard={onCreateWhiteboard}
+              onCreateTextAttachment={onCreateTextAttachment}
               onCreateLatex={onCreateLatex}
               onCreateOverleaf={onCreateOverleaf}
               onToggleGroup={onToggleGroup}

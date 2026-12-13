@@ -1,7 +1,7 @@
 import { type CollisionDetection, DndContext, type DragMoveEvent, MeasuringStrategy, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { Button } from '@renderer/components/ui/Button'
-import MarkdownInput from '@renderer/components/ui/MarkdownInput'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import { MarkdownInput } from '@renderer/components/widget/markdown-input'
 import { clearCommentDraft, commentDraftOf, setCommentDraft } from '@renderer/features/annotations/commentDraftStore'
 import CardComment from '@renderer/features/annotations/components/CardComment'
 import { type PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
@@ -47,6 +47,7 @@ function GutterDropArea({ side, width, height }: { side: AnnotationCardSide, wid
 function AnnotationCard({
   annotation,
   ov,
+  paperId,
   enabled,
   focusAnnId,
   onReset,
@@ -54,6 +55,7 @@ function AnnotationCard({
 }: {
   annotation: Annotation
   ov: PageAnnotationOverlay
+  paperId: string
   enabled: boolean
   focusAnnId?: string
   onReset?: () => void
@@ -188,7 +190,7 @@ function AnnotationCard({
             <X aria-hidden="true" strokeWidth={2.4} />
           </Button>
         </div>
-        <CardComment a={annotation} onSave={saveComment} focusAnnId={focusAnnId} />
+        <CardComment a={annotation} paperId={paperId} onSave={saveComment} focusAnnId={focusAnnId} />
       </div>
       {/* 批注层容器 pointer-events-none 且页面包裹带 contain，弹窗须 portal 到 body 才可点、不被裁 */}
       <ModalPresence>
@@ -218,6 +220,8 @@ function AnnotationCard({
               </div>
               <MarkdownInput
                 value={commentDraftOf(id) ?? (annotation.comment || '')}
+                paperId={paperId}
+                imageEditing={false}
                 placeholder="添加评论…"
                 autoFocus
                 escRevert={false}
@@ -267,6 +271,7 @@ function findDropSlot(event: DragMoveEvent, snapshot: DragSnapshot, pageTop: num
 
 export default function AnnotationGutter({
   ov,
+  paperId,
   width,
   pageHeight,
   focusAnnId,
@@ -276,6 +281,7 @@ export default function AnnotationGutter({
   onDragChange,
 }: {
   ov: PageAnnotationOverlay
+  paperId: string
   width: number
   pageHeight: number
   focusAnnId?: string
@@ -394,6 +400,7 @@ export default function AnnotationGutter({
             key={annotation.id}
             annotation={annotation}
             ov={ov}
+            paperId={paperId}
             enabled={enabled}
             focusAnnId={focusAnnId}
             onReset={enabled && resetId === annotation.id

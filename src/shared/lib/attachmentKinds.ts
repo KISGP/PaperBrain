@@ -12,6 +12,10 @@ export const NOTE_EXTS = ['md', 'markdown'] as const
  */
 export const JSON_CANVAS_EXT = 'canvas'
 
+/** 可新建的文本附件类型，按菜单顺序排列。 */
+export const TEXT_ATTACHMENT_KINDS = ['note', 'canvas', 'whiteboard'] as const
+export type TextAttachmentKind = typeof TEXT_ATTACHMENT_KINDS[number]
+
 /**
  * @description 文本附件扩展名，包括笔记、画布和白板。
  */

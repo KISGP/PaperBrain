@@ -15,7 +15,7 @@ import { activeTab, DEFAULT_SPLIT_RATIO, nextTabSeq, orderAdd, orderRemove, type
 import { attachView, focusTab, getOrCreateShell, layoutShell, loadEntry, pushSplit, retireShell, setFocusedSlot } from '@main/tabs/shell'
 import { themeBackgroundColor } from '@main/windows/theme'
 import { paperDocKey } from '@shared/docKey'
-import { isWhiteboardAttachment } from '@shared/lib/attachmentKinds'
+import { isNoteAttachment, isWhiteboardAttachment } from '@shared/lib/attachmentKinds'
 import { type AttachmentRevealTarget } from '@shared/types'
 import { type BrowserWindow, type WebContents, WebContentsView } from 'electron'
 import log from 'electron-log/main'
@@ -53,7 +53,7 @@ const pendingCloseRequests = new Map<string, {
 }>()
 const closeRequestsByTab = new Map<string, Promise<boolean>>()
 const readyLatexWorkspaces = new Set<number>()
-const readyWhiteboards = new Set<number>()
+const readyCloseDocs = new Set<number>()
 const latexReadyWaiters = new Map<number, Set<() => void>>()
 
 /**
@@ -81,13 +81,13 @@ export function resolveEditorCloseRequest(
 }
 
 /**
- * @description 标记白板已挂载关闭前的保存监听器。
+ * @description 标记笔记或白板已挂载关闭前的保存监听器。
  * @param webContentsId 阅读标签的 WebContents id。
  */
-export function markWhiteboardReady(webContentsId: number): void {
+export function markDocCloseReady(webContentsId: number): void {
   for (const tab of tabs.values()) {
-    if (tab.kind === 'paper' && tab.latexWorkspace === undefined && tab.view.webContents?.id === webContentsId && isWhiteboardAttachment(tab.fileName)) {
-      readyWhiteboards.add(webContentsId)
+    if (tab.kind === 'paper' && tab.latexWorkspace === undefined && tab.view.webContents?.id === webContentsId && (isNoteAttachment(tab.fileName) || isWhiteboardAttachment(tab.fileName))) {
+      readyCloseDocs.add(webContentsId)
       return
     }
   }
@@ -172,7 +172,7 @@ async function confirmTabClose(tabId: string): Promise<boolean> {
   const isLatex = tab.latexWorkspace !== undefined
   if (!webContents || webContents.isDestroyed() || webContents.isCrashed())
     return true
-  if (!isLatex && !readyWhiteboards.has(webContents.id))
+  if (!isLatex && !readyCloseDocs.has(webContents.id))
     return true
   const focusEditor = (): void => {
     const shell = shells.get(tab.shellId)
@@ -220,7 +220,7 @@ async function confirmTabClose(tabId: string): Promise<boolean> {
       const sendRequest = (): void => {
         try {
           webContents.send('event', {
-            event: isLatex ? 'latex-close-request' : 'whiteboard-close-request',
+            event: isLatex ? 'latex-close-request' : 'doc-close-request',
             payload: { requestId },
           })
         }
@@ -293,10 +293,10 @@ export async function reloadTab(shellId: number, tabId: string): Promise<void> {
   if (!win || win.isDestroyed() || !tab || tab.shellId !== shellId || tab.view.webContents.isDestroyed())
     return
   const contents = tab.view.webContents
-  if (readyWhiteboards.has(contents.id)) {
+  if (readyCloseDocs.has(contents.id)) {
     if (!(await confirmTabClose(tabId)) || contents.isDestroyed() || tabs.get(tabId) !== tab)
       return
-    readyWhiteboards.delete(contents.id)
+    readyCloseDocs.delete(contents.id)
   }
   contents.reload()
 }
@@ -791,7 +791,7 @@ export function closeTab(tabId: string): void {
   const contents = t.view.webContents
   if (t.kind === 'paper' && contents) {
     readyLatexWorkspaces.delete(contents.id)
-    readyWhiteboards.delete(contents.id)
+    readyCloseDocs.delete(contents.id)
   }
   if (contents && !contents.isDestroyed()) {
     try {

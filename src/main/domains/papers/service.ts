@@ -4,15 +4,18 @@
  * 孤儿文件方向（文件多于行），残留由附件启动修复收敛；禁止产生「行在文件无」的死行。
  */
 
-import { defaultPdfAttachment, getAttachmentByItem } from '@main/domains/attachments'
+import { setImmediate } from 'node:timers/promises'
+import { allAttachments, defaultPdfAttachment, getAttachmentByItem, isImageReferenceDocument, iteratePastedImageReferences, resolvePastedImage } from '@main/domains/attachments'
 import { findDuplicate } from '@main/domains/papers/duplicate'
 import { autoProgressOf } from '@main/domains/papers/progress'
 import { listAnnotations } from '@main/domains/papers/repos/annotations'
-import { getPaper, getPaperBibtex, insertPaper, deletePaper as papersRepoDeletePaper, setPaperBibtex, updatePaperRow } from '@main/domains/papers/repos/papers'
+import { allPapers, getPaper, getPaperBibtex, insertPaper, deletePaper as papersRepoDeletePaper, setPaperBibtex, updatePaperRow } from '@main/domains/papers/repos/papers'
 import { type Core } from '@main/infra/core'
 import { type DbHandle, type Json, newId } from '@main/infra/db/client'
 import { resolveFolder } from '@main/infra/paths'
 import { absUrl, arxivIdFromUrl, normalizeArxivId, normalizeDoi } from '@shared/arxiv/domain'
+import { isPastedImageAttachmentPath } from '@shared/lib/markdownImages'
+import { type UnreferencedPastedImageCandidate } from '@shared/types'
 import log from 'electron-log/main'
 import { existsSync, rmSync } from 'fs-extra'
 
@@ -27,6 +30,70 @@ interface BibtexTranslator {
 }
 
 const paperLog = log.scope('papers')
+
+/**
+ * @description 查找未被已保存 Markdown 笔记或白板引用的粘贴图片附件。
+ * @param core 存储上下文。
+ * @param isDocOpen 文档占用判定：有文档正在编辑时其磁盘内容可能落后于未保存修改，该论文整体跳过。
+ * @returns 按论文归属的未引用图片候选清单。
+ * @remarks 任一笔记或白板读取失败时中止扫描，避免把无法检查的图片列为可删除项；每篇论文之间让出事件循环。
+ */
+export async function findUnreferencedPastedImages(
+  core: Core,
+  isDocOpen: (paperId: string, fileName: string) => boolean,
+): Promise<UnreferencedPastedImageCandidate[]> {
+  const attachmentsByPaper = new Map<string, Array<{ file_name: string }>>()
+  for (const attachment of allAttachments(core.handle)) {
+    const rows = attachmentsByPaper.get(attachment.item_id)
+    if (rows)
+      rows.push(attachment)
+    else
+      attachmentsByPaper.set(attachment.item_id, [attachment])
+  }
+
+  const candidates: UnreferencedPastedImageCandidate[] = []
+  const papers = allPapers(core.handle) as Array<{ id: string, title?: string | null }>
+  for (const paper of papers) {
+    const paperAttachments = attachmentsByPaper.get(paper.id) ?? []
+    const documents = paperAttachments.map(row => row.file_name).filter(isImageReferenceDocument)
+    if (documents.some(name => isDocOpen(paper.id, name))) {
+      await setImmediate()
+      continue
+    }
+
+    const imageNames = paperAttachments
+      .map(attachment => attachment.file_name)
+      .filter(isPastedImageAttachmentPath)
+      .filter((fileName) => {
+        try {
+          resolvePastedImage(core, paper.id, fileName)
+          return true
+        }
+        catch (error) {
+          paperLog.warn(`跳过无法安全读取的粘贴图片: paper=${paper.id} file=${fileName}: ${String((error as Error)?.message ?? error)}`)
+          return false
+        }
+      })
+    if (!imageNames.length) {
+      await setImmediate()
+      continue
+    }
+
+    const referenced = new Set(iteratePastedImageReferences(core, paper.id, documents))
+
+    for (const fileName of imageNames) {
+      if (!referenced.has(fileName)) {
+        candidates.push({
+          paperId: paper.id,
+          paperTitle: paper.title ?? '',
+          fileName,
+        })
+      }
+    }
+    await setImmediate()
+  }
+  return candidates
+}
 
 /* ---------- 标注读取 ---------- */
 

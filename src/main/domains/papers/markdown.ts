@@ -1,13 +1,15 @@
-import { basename, extname, join } from 'node:path'
-import { getAttachment, insertAttachment, listAttachmentRows } from '@main/domains/attachments'
+import { basename, extname } from 'node:path'
+import { createNamedAttachment, getAttachment } from '@main/domains/attachments'
 import { ensureAttachmentFormulas, ensureAttachmentResults, type FigureDeps, installedLayoutFile, listFormulasForAttachment, listReferencesForAttachment, readFiguresForMarkdown } from '@main/domains/extract'
 import { getPaper } from '@main/domains/papers/repos/papers'
 import { type Core } from '@main/infra/core'
-import { attachmentPath, resolveFolder } from '@main/infra/paths'
+import { attachmentPath } from '@main/infra/paths'
 import { LAYOUT_CLS, type LayoutBox } from '@shared/lib/layoutModel'
+import { sanitizeFootnoteLabel } from '@shared/lib/markdownFootnotes'
+import { normalizeAuthors } from '@shared/lib/paperOrder'
 import { sanitizeFileBase } from '@shared/lib/sanitize'
 import log from 'electron-log/main'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs-extra'
+import { existsSync, readFileSync } from 'fs-extra'
 
 const exportLog = log.scope('markdown-export')
 const TEXT_REGION_CLASSES = new Set<number>([
@@ -110,7 +112,7 @@ export async function exportPdfToMarkdown(
   const figureRows = readFiguresForMarkdown(core, paperId, attachmentId)
   const referenceRows = listReferencesForAttachment(core.handle, attachmentId)
   const markdown = buildMarkdown(pages, paper, attachmentId, figureRows, referenceRows)
-  const fileName = writeMarkdownAttachment(core, paperId, resolveFolder(core, paperId), attachment.file_name, markdown)
+  const fileName = writeMarkdownAttachment(core, paperId, attachment.file_name, markdown)
   exportLog.info(`导出完成 paper=${paperId} attachment=${attachmentId} file=${fileName}`)
   return { fileName }
 }
@@ -599,7 +601,7 @@ function buildMarkdown(
     if (!referencesStarted)
       outputBlocks.push('## References')
     for (const reference of referenceMap) {
-      outputBlocks.push(`[^${footnoteLabel(reference.num)}]: ${stripReferenceNumber(reference.raw)}`)
+      outputBlocks.push(`[^${sanitizeFootnoteLabel(reference.num)}]: ${stripReferenceNumber(reference.raw)}`)
     }
   }
 
@@ -648,11 +650,11 @@ function renderFigure(figure: FigureRow, attachmentId: string): string {
  * @returns 含脚注调用的段落。
  */
 function convertCitations(text: string, references: ReferenceRow[]): string {
-  const labels = new Set(references.map(reference => footnoteLabel(reference.num)))
+  const labels = new Set(references.map(reference => sanitizeFootnoteLabel(reference.num)))
   return text.replace(/\[(\d+(?:\s*[,;–—-]\s*\d+)*)\]/g, (match, contents: string) => {
     const requested = expandCitationNumbers(contents)
     const calls = requested
-      .map(footnoteLabel)
+      .map(sanitizeFootnoteLabel)
       .filter(label => labels.has(label))
       .map(label => `[^${label}]`)
     return calls.length
@@ -699,7 +701,7 @@ function uniqueReferences(rows: ReferenceRow[]): ReferenceRow[] {
     const raw = cleanText(row.raw).replace(/\s+/g, ' ').trim()
     if (!num || !raw)
       continue
-    const key = footnoteLabel(num)
+    const key = sanitizeFootnoteLabel(num)
     const existing = unique.get(key)
     if (!existing || raw.length > existing.raw.length)
       unique.set(key, { ...row, num, raw })
@@ -755,12 +757,7 @@ function matchesChartMention(text: string, figure: FigureRow): boolean {
  * @returns 作者名；无有效值时为空串。
  */
 function authorsText(value: PaperInfo['authors']): string {
-  const authors = Array.isArray(value)
-    ? value
-    : typeof value === 'string'
-      ? value.split(/[;,]/)
-      : []
-  return authors.map(author => cleanText(author).trim()).filter(Boolean).join(', ')
+  return normalizeAuthors(value).map(author => cleanText(author).trim()).filter(Boolean).join(', ')
 }
 
 /**
@@ -943,15 +940,6 @@ function median(values: number[]): number {
 }
 
 /**
- * @description 生成可用于 Markdown 脚注调用的标签。
- * @param value 原参考文献编号。
- * @returns 安全脚注标签。
- */
-function footnoteLabel(value: string): string {
-  return value.replace(/[^\w-]/g, '-') || 'note'
-}
-
-/**
  * @description 对比 PDF 行与论文元数据时移除标点、空白与大小写差异。
  * @param text 原文本。
  * @returns 归一化文本。
@@ -982,7 +970,6 @@ function escapeMarkdownEmphasis(text: string): string {
  * @description 创建并登记同目录 Markdown 附件，文件名冲突时递增编号。
  * @param core 存储上下文。
  * @param paperId 论文 id。
- * @param folder 论文附件目录。
  * @param pdfName 源 PDF 文件名。
  * @param markdown 完整 Markdown 内容。
  * @returns 新附件文件名。
@@ -990,42 +977,10 @@ function escapeMarkdownEmphasis(text: string): string {
 function writeMarkdownAttachment(
   core: Core,
   paperId: string,
-  folder: string,
   pdfName: string,
   markdown: string,
 ): string {
   const rawStem = basename(pdfName, extname(pdfName))
   const stem = sanitizeFileBase(rawStem).replace(/\.\./g, '_') || 'paper'
-  const registered = new Set(
-    (listAttachmentRows(core.handle, paperId) as Array<{ fileName: string }>).map(row => row.fileName.toLowerCase()),
-  )
-  for (let index = 0; ; index++) {
-    const fileName = `${stem}${index
-      ? ` (${index})`
-      : ''}.md`
-    const path = join(folder, fileName)
-    if (registered.has(fileName.toLowerCase()) || existsSync(path))
-      continue
-    try {
-      writeFileSync(path, markdown, { encoding: 'utf8', flag: 'wx' })
-    }
-    catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'EEXIST')
-        continue
-      throw error
-    }
-    try {
-      insertAttachment(core.handle, paperId, 'md', fileName)
-      return fileName
-    }
-    catch (error) {
-      try {
-        rmSync(path, { force: true })
-      }
-      catch (cleanupError) {
-        exportLog.warn(`Markdown 附件登记失败且文件清理失败: ${path}: ${String((cleanupError as Error)?.message ?? cleanupError)}`)
-      }
-      throw error
-    }
-  }
+  return createNamedAttachment(core, paperId, `${stem}.md`, { text: markdown })
 }

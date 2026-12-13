@@ -19,6 +19,7 @@ import {
   setAttachmentDrag,
 } from '@renderer/features/papers/components/attachmentDrag'
 import { IconBtn, Section } from '@renderer/features/papers/inspector/components/primitives'
+import { moveOrCopyAttachment } from '@renderer/features/papers/lib/attachmentTransfer'
 import { invalidateAttachments, useAttachmentsStore } from '@renderer/features/papers/store/attachments'
 import { cn } from '@renderer/lib/cn'
 import { attachmentSourcesFromDataTransfer } from '@renderer/lib/ipc'
@@ -313,29 +314,13 @@ export default function AttachmentsSection({
     fileName: string,
     targetFolder: string,
   ): Promise<void> => {
-    if (sourcePaperId !== paperId) {
-      toast.error('附件只能移动到同一论文的文件夹')
-      return
-    }
-    const parent = fileName.includes('/')
-      ? fileName.slice(0, fileName.lastIndexOf('/'))
-      : ''
-    if (parent === targetFolder)
-      return
-    try {
-      const result = await window.api.moveAttachment(paperId, fileName, targetFolder)
-      if (result?.error) {
-        toast.error(result.error)
-        return
-      }
-      if (result?.warning)
-        toast.error(result.warning)
-      else toast.success('附件已移动')
-      reload()
-    }
-    catch (e) {
-      toast.error(String((e as Error)?.message || e))
-    }
+    await moveOrCopyAttachment({
+      sourcePaperId,
+      fileName,
+      targetPaperId: paperId,
+      targetFolder,
+      onMoved: reload,
+    })
   }
 
   const onPickFiles = (e: React.ChangeEvent<HTMLInputElement>) => {

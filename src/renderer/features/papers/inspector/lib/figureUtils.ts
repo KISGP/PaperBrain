@@ -2,6 +2,7 @@
  * @description 图表标题与 pbimg:// 地址构造（缩略格/图集预览共用）。
  */
 
+import { figureResourceUrl } from '@shared/lib/pbimg'
 import { type FigureItem } from '@shared/types'
 
 /* 图表标题：标签 + 题注首行（缩略图/预览共用） */
@@ -22,11 +23,11 @@ export function figureCaption(f: FigureItem): string {
    v=<行 id>：重提取会重建结果行（新 id），用作缓存击穿键——否则同名文件复用
    Chromium 图片缓存，缩略图不更新。 */
 export function figureImageUrl(f: FigureItem, thumb: boolean): string {
-  const path
-    = `pbimg://${f.kind}/`
-      + `${encodeURIComponent(f.attachmentId)}/${encodeURIComponent(f.file)}`
-  const q = new URLSearchParams({ paper: f.paperId, kind: f.kind, v: f.id })
-  if (thumb)
-    q.set('thumb', '1')
-  return `${path}?${q.toString()}`
+  return figureResourceUrl(f.kind, f.attachmentId, f.file, {
+    paper: f.paperId,
+    v: f.id,
+    thumb: thumb
+      ? '1'
+      : undefined,
+  })
 }

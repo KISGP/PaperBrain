@@ -13,6 +13,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import toast from 'react-hot-toast'
 import '@renderer/styles/index.css'
+import '@renderer/styles/katex.css'
 
 void initUiTypography()
 void initUiTheme()

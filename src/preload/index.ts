@@ -10,6 +10,7 @@ import { type FeishuFileAction } from '@shared/cloudDocs/feishu'
 import { type CloudDocsProvider } from '@shared/cloudDocs/provider'
 import { type VenueTagChange } from '@shared/easyScholar'
 import { type ExtractModelId } from '@shared/extractModels'
+import { type TextAttachmentKind } from '@shared/lib/attachmentKinds'
 import {
   normalizeSchemePair,
   normalizeThemeSchemeRef,
@@ -27,7 +28,7 @@ import {
   type SyncRunResult,
   type WebDavConnectionInput,
 } from '@shared/sync'
-import { type AnnotationCardOrder, type AttachmentRevealTarget, type AttachmentSource } from '@shared/types'
+import { type AnnotationCardOrder, type AttachmentCopyResult, type AttachmentRevealTarget, type AttachmentSource, type TextWriteResult } from '@shared/types'
 import { type UpdaterSnapshot } from '@shared/updater'
 import { type ZoteroSelection } from '@shared/zotero'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
@@ -326,6 +327,11 @@ const api = {
     invoke('papers_query', { ...(query as Record<string, unknown>) }),
   papersLocate: (query: unknown) =>
     invoke('papers_locate', { ...(query as Record<string, unknown>) }),
+  /**
+   * @description 扫描全库已保存的笔记和白板内容，列出未引用的粘贴图片。
+   * @returns 按论文归属的候选清单。
+   */
+  findUnreferencedPastedImages: () => invoke('find_unreferenced_pasted_images'),
   paperGet: (id: string) => invoke('paper_get', { id }),
   addPaper: (payload: Record<string, unknown>) => invoke('add_paper', { payload }),
   downloadPdf: (id: string) => invoke('download_pdf', { id }),
@@ -359,6 +365,35 @@ const api = {
    */
   attachFile: (id: string, sources: AttachmentSource[], directories: string[] = []) =>
     invoke('attach_file', { id, sources, directories }),
+  /**
+   * @description 将拖动的附件复制到其他条目的附件目录。
+   * @param sourcePaperId 源条目 id。
+   * @param sourceName 源附件相对路径。
+   * @param targetPaperId 目标条目 id。
+   * @param targetFolderName 目标附件目录相对路径，空串表示根目录。
+   * @returns 复制排队结果及可选的批次标识。
+   */
+  copyAttachment: (
+    sourcePaperId: string,
+    sourceName: string,
+    targetPaperId: string,
+    targetFolderName: string,
+  ) =>
+    invoke('copy_attachment', {
+      sourcePaperId,
+      sourceName,
+      targetPaperId,
+      targetFolderName,
+    }) as Promise<AttachmentCopyResult>,
+  /**
+   * @description 保存并登记剪贴板图片。
+   * @param id 论文 id。
+   * @param mimeType 图片 MIME 类型。
+   * @param data 图片字节。
+   * @returns `.assets` 内的附件相对路径。
+   */
+  savePastedImage: (id: string, mimeType: string, data: Uint8Array) =>
+    invoke('save_pasted_image', { id, mimeType, data }),
   /**
    * @description 取消指定附件复制批次。
    * @param batchId 附件复制批次标识。
@@ -563,11 +598,9 @@ const api = {
     invoke('extract_outline', { paperId, fileName }),
   readText: (id: string, name: string) => invoke('read_text', { id, name }),
   uploadAttachmentToCloudDocs: (id: string, name: string, provider: CloudDocsProvider) => invoke('upload_attachment_to_cloud_docs', { id, name, provider }),
-  writeText: (id: string, name: string, content: string) =>
-    invoke('write_text', { id, name, content }),
-  createNote: (id: string) => invoke('create_note', { id }),
-  createCanvas: (id: string) => invoke('create_canvas', { id }),
-  createWhiteboard: (id: string) => invoke('create_whiteboard', { id }),
+  writeText: (id: string, name: string, content: string, expectedContent?: string) =>
+    invoke('write_text', { id, name, content, expectedContent }) as Promise<TextWriteResult>,
+  createTextAttachment: (id: string, kind: TextAttachmentKind) => invoke('create_text_attachment', { id, kind }),
   canvasRenderResolve: (args: { callId: string, ok: boolean, image?: { data: string, mimeType: string }, reason?: string }) =>
     invoke('canvas_render_resolve', args),
 
@@ -919,6 +952,8 @@ const api = {
    */
   openReader: (paperId?: string, fileName?: string, page?: number) =>
     invoke('open_reader', { paperId, fileName, page }),
+  linkPreview: (url: string, cover: boolean) => invoke('link_preview', { url, cover }) as Promise<import('@shared/types').LinkPreview | null>,
+  linkIcon: (url: string) => invoke('link_icon', { url }) as Promise<string | null>,
   openExternal: (url: string) => invoke('open_external', { url }),
   openLogs: () => invoke('open_logs'),
 

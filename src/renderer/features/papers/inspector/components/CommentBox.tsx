@@ -2,7 +2,7 @@
  * @description 注释：Typora 式 Markdown 所见即所得（MarkdownInput）；本地即时输入，350ms 防抖后回写。
  */
 
-import MarkdownInput from '@renderer/components/ui/MarkdownInput'
+import { MarkdownInput } from '@renderer/components/widget/markdown-input'
 import { type Paper, type PaperPatch } from '@shared/types'
 import { useRef, useState } from 'react'
 
@@ -29,6 +29,8 @@ export default function CommentBox({
   return (
     <MarkdownInput
       value={val}
+      paperId={paper.id}
+      imageEditing={false}
       placeholder="添加注释…（支持 Markdown）"
       className="rounded-md border border-chipborder bg-panel"
       contentClassName="p-2"

@@ -5,10 +5,11 @@
  */
 
 import { Button } from '@renderer/components/ui/Button'
-import MarkdownInput from '@renderer/components/ui/MarkdownInput'
 import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
+import { MarkdownInput } from '@renderer/components/widget/markdown-input'
 import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
 import { cn } from '@renderer/lib/cn'
+import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { isUiMotionReduced } from '@renderer/lib/motion'
 import { type TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
@@ -49,13 +50,19 @@ interface Props {
 export default function ReaderMarkdown({ paperId, fileName }: Props) {
   const [status, setStatus] = useState<'loading' | 'ok' | 'error'>('loading')
   const [error, setError] = useState('')
-  // 加载时的文件内容：MarkdownInput 的外部 value（Esc 还原语义即「回到上次读到的文件」）
+  // 当前磁盘版本：MarkdownInput 的外部 value（Esc 还原语义即「回到上次读到的文件」）
   const [value, setValue] = useState('')
+  const [externalRevision, setExternalRevision] = useState(0)
+  const [externalConflict, setExternalConflict] = useState<string | null>(null)
   const [sourceMode, setSourceMode] = useState(false)
-  // 最新编辑内容（flush 用，不经 state；dirty 标记是否有未落盘修改）
+  // 最新编辑内容与最近一次确认写盘的内容。
   const contentRef = useRef('')
+  const persistedContentRef = useRef('')
   const dirtyRef = useRef(false)
   const savingRef = useRef(false)
+  const diskRevisionRef = useRef(0)
+  const diskReadSequenceRef = useRef(0)
+  const externalConflictRef = useRef<string | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // 目录侧边栏（按钮簇开关；锚点随文档持续上行）
   const [tocOpen, setTocOpen] = useState(false)
@@ -97,6 +104,53 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
     [fileName],
   )
 
+  const acceptDiskContent = useCallback((markdown: string) => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    diskRevisionRef.current += 1
+    externalConflictRef.current = null
+    setExternalConflict(null)
+    persistedContentRef.current = markdown
+    dirtyRef.current = false
+    setStatus('ok')
+    if (contentRef.current === markdown)
+      return
+    contentRef.current = markdown
+    setValue(markdown)
+    setExternalRevision(revision => revision + 1)
+  }, [])
+
+  const reloadFromDisk = useCallback(() => {
+    const sequence = ++diskReadSequenceRef.current
+    void window.api
+      .readText(paperId, fileName)
+      .then((markdown) => {
+        if (sequence !== diskReadSequenceRef.current)
+          return
+        setStatus('ok')
+        if (markdown === persistedContentRef.current)
+          return
+        if (dirtyRef.current) {
+          externalConflictRef.current = markdown
+          setExternalConflict(markdown)
+          return
+        }
+        acceptDiskContent(markdown)
+      })
+      .catch((e) => {
+        if (sequence !== diskReadSequenceRef.current)
+          return
+        const msg = String((e as Error)?.message || e)
+        logger().error(`[note] 外部文件更新读取失败 ${fileName}: ${msg}`)
+        toast.error(`读取笔记更新失败：${msg}`)
+      })
+  }, [acceptDiskContent, fileName, paperId])
+
+  const reloadFromDiskRef = useRef(reloadFromDisk)
+  reloadFromDiskRef.current = reloadFromDisk
+
   // flush 与自身续延经 ref 解环（回调身份须稳定），声明在前、装配在后
   const flushRef = useRef<() => void>(() => {})
 
@@ -106,14 +160,31 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
       clearTimeout(timerRef.current)
       timerRef.current = null
     }
-    if (!dirtyRef.current || savingRef.current)
+    if (!dirtyRef.current || savingRef.current || externalConflictRef.current)
       return
     savingRef.current = true
     const markdown = contentRef.current
+    const expectedContent = persistedContentRef.current
+    const diskRevision = diskRevisionRef.current
     window.api
-      .writeText(paperId, fileName, markdown)
-      .then(() => {
-        if (contentRef.current === markdown)
+      .writeText(paperId, fileName, markdown, expectedContent)
+      .then((result) => {
+        if (!result.ok) {
+          if (diskRevisionRef.current === diskRevision) {
+            externalConflictRef.current = result.latestContent
+            setExternalConflict(result.latestContent)
+            toast.error('笔记已在其他位置更新，请选择保留哪一版')
+          }
+          else {
+            reloadFromDiskRef.current()
+          }
+          return
+        }
+        if (diskRevisionRef.current === diskRevision) {
+          persistedContentRef.current = markdown
+          diskRevisionRef.current += 1
+        }
+        if (contentRef.current === markdown && persistedContentRef.current === markdown)
           dirtyRef.current = false
       })
       .catch((e) => {
@@ -123,10 +194,10 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
       })
       .finally(() => {
         savingRef.current = false
-        if (dirtyRef.current)
+        if (dirtyRef.current && !externalConflictRef.current)
           timerRef.current = setTimeout(flushRef.current, AUTOSAVE_MS)
       })
-  }, [paperId, fileName])
+  }, [fileName, paperId])
   flushRef.current = flush
 
   /** 输入防抖写盘 */
@@ -136,28 +207,58 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
     timerRef.current = setTimeout(() => flushRef.current(), AUTOSAVE_MS)
   }, [])
 
-  // 首次加载文件全文；单标签单文件，中途不跟随外部变更（保存即写同一路径）
+  // 首次加载文件全文。
   useEffect(() => {
     let alive = true
+    const sequence = ++diskReadSequenceRef.current
     window.api
       .readText(paperId, fileName)
       .then((text) => {
-        if (!alive)
+        if (!alive || sequence !== diskReadSequenceRef.current)
           return
         contentRef.current = text
+        persistedContentRef.current = text
+        dirtyRef.current = false
         setValue(text)
         setStatus('ok')
       })
       .catch((e) => {
-        if (!alive)
+        if (!alive || sequence !== diskReadSequenceRef.current)
           return
         setError(String((e as Error)?.message || e))
         setStatus('error')
       })
     return () => {
       alive = false
+      if (diskReadSequenceRef.current === sequence)
+        diskReadSequenceRef.current += 1
     }
   }, [paperId, fileName])
+
+  useEffect(() => listen('attachments-changed', ({ payload }) => {
+    if (payload?.paperId !== paperId)
+      return
+    if (payload.fileNames?.length && !payload.fileNames.includes(fileName))
+      return
+    reloadFromDisk()
+  }), [fileName, paperId, reloadFromDisk])
+
+  // 关标签前由主进程确认：冲突未解决时拒绝关闭，避免本地稿静默丢失
+  useEffect(() => {
+    const stopClose = window.api.on('doc-close-request', ({ payload }) => {
+      const conflict = externalConflictRef.current !== null
+      if (conflict)
+        toast.error('笔记存在未解决的冲突，请先选择保留哪一版')
+      else
+        flushRef.current()
+      window.api.emit('doc-close-response', {
+        requestId: payload.requestId,
+        saved: !conflict,
+      })
+    })
+    window.api.emit('doc-close-ready')
+    return stopClose
+  }, [])
 
   // 卸载（React 侧正常拆除时）兜底 flush；关标签的真实落盘靠 blur / view 隐藏触发
   useEffect(() => () => flushRef.current(), [])
@@ -176,8 +277,14 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
     (md: string) => {
       setValue(md)
       contentRef.current = md
-      dirtyRef.current = true
-      schedule()
+      dirtyRef.current = md !== persistedContentRef.current
+      if (dirtyRef.current && !externalConflictRef.current) {
+        schedule()
+      }
+      else if (timerRef.current) {
+        clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
     },
     [schedule],
   )
@@ -186,11 +293,30 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
   const onBlur = useCallback((md: string) => {
     setValue(md)
     contentRef.current = md
-    dirtyRef.current = true
+    dirtyRef.current = md !== persistedContentRef.current
     flushRef.current()
   }, [])
 
   const onSourceBlur = useCallback(() => flushRef.current(), [])
+
+  const keepLocalVersion = useCallback(() => {
+    const latest = externalConflictRef.current
+    if (latest === null)
+      return
+    persistedContentRef.current = latest
+    diskRevisionRef.current += 1
+    externalConflictRef.current = null
+    setExternalConflict(null)
+    dirtyRef.current = contentRef.current !== latest
+    if (dirtyRef.current)
+      flushRef.current()
+  }, [])
+
+  const useDiskVersion = useCallback(() => {
+    const latest = externalConflictRef.current
+    if (latest !== null)
+      acceptDiskContent(latest)
+  }, [acceptDiskContent])
 
   // 目录侧边栏挤压式动效：与阅读窗 PDF 侧栏同一套（gsap 宽度+透明度，内容定宽不被压扁）
   useLayoutEffect(() => {
@@ -273,6 +399,13 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
         </div>
       </div>
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-panel">
+        {externalConflict !== null && (
+          <div role="alert" className="border-warning/30 bg-warning/10 flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm text-text">
+            <span className="mr-auto">笔记在其他位置已更新，你的未保存修改仍保留。</span>
+            <Button type="button" variant="ghost" size="sm" onClick={useDiskVersion}>使用磁盘版本</Button>
+            <Button type="button" size="sm" onClick={keepLocalVersion}>保留我的修改</Button>
+          </div>
+        )}
         <div
           ref={scrollRef}
           className={cn(
@@ -295,7 +428,9 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
             : (
                 <MarkdownInput
                   value={value}
+                  externalRevision={externalRevision}
                   paperId={paperId}
+                  documentName={fileName}
                   placeholder="开始编写笔记…"
                   className="min-h-full"
                   contentClassName="md-note-page mx-auto max-w-[53.75rem] px-14 py-10"

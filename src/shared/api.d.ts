@@ -10,6 +10,7 @@ import { type GoogleDocsConnection, type GoogleDocsDisconnectResult, type Google
 import { type TencentDocsEntry, type TencentDocsPage, type TencentDocsStatus } from '@shared/cloudDocs/tencentDocs'
 import { type EasyScholarStatus, type EasyScholarVenueStatus, type VenueTagChange } from '@shared/easyScholar'
 import { type ExtractModelId, type ExtractModelsStatus } from '@shared/extractModels'
+import { type TextAttachmentKind } from '@shared/lib/attachmentKinds'
 import { type OverleafAccountStatus, type OverleafBindingInfo, type OverleafExecuteDecision, type OverleafPlanFilePreview, type OverleafProjectImportResult, type OverleafProjectSummary, type OverleafSyncExecuteResult, type OverleafSyncPlan, type OverleafSyncRunSummary, type OverleafWorkspaceBinding } from '@shared/overleaf'
 import { type ReaderTabEventPayload } from '@shared/readerTabs'
 import { type SearchFilters } from '@shared/search/filters'
@@ -37,6 +38,7 @@ import {
   type Annotation,
   type AnnotationCardOrder,
   type AnnotationSegment,
+  type AttachmentCopyResult,
   type AttachmentResult,
   type AttachmentRevealTarget,
   type AttachmentSource,
@@ -69,6 +71,8 @@ import {
   type PromptPart,
   type Settings,
   type Tag,
+  type TextWriteResult,
+  type UnreferencedPastedImageCandidate,
   type WelcomeStatus,
   type WordbookEntry,
 } from '@shared/types'
@@ -217,6 +221,11 @@ export interface Api extends ZoteroApi {
   papersQuery: (query: PaperQuery) => Promise<PaperPage>
   /** 论文定位：求论文在窗口查询排序下的全局行号；不在筛选结果内时为 null */
   papersLocate: (query: PaperLocateQuery) => Promise<number | null>
+  /**
+   * @description 扫描全库已保存的 Markdown 笔记与白板，列出未被引用的粘贴图片附件。
+   * @returns 按论文归属的候选清单。
+   */
+  findUnreferencedPastedImages: () => Promise<UnreferencedPastedImageCandidate[]>
   /** 单篇论文完整行（摘要+附件）：详情面板按需取 */
   paperGet: (id: string) => Promise<PaperDetail>
   /** 检索结果或网页条目入库（判重后建条目与附件登记）；返回入库完整行、duplicate 判别或 error（列表缓存由调用方投影瘦身） */
@@ -267,14 +276,33 @@ export interface Api extends ZoteroApi {
     id: string,
     sources: AttachmentSource[],
     directories?: string[],
-  ) => Promise<{
-    queued?: number
-    batchId?: string
-    directoriesCreated?: number
-    skipped?: Array<{ path: string, reason: string }>
-    folder?: string
-    error?: string
-  }>
+  ) => Promise<AttachmentCopyResult>
+  /**
+   * @description 将拖动的附件复制到其他条目的附件目录。
+   * @param sourcePaperId 源条目 id。
+   * @param sourceName 源附件相对路径。
+   * @param targetPaperId 目标条目 id。
+   * @param targetFolderName 目标附件目录相对路径，空串表示根目录。
+   * @returns 复制排队结果及可选的批次标识。
+   */
+  copyAttachment: (
+    sourcePaperId: string,
+    sourceName: string,
+    targetPaperId: string,
+    targetFolderName: string,
+  ) => Promise<AttachmentCopyResult>
+  /**
+   * @description 将剪贴板栅格图片保存并登记到论文附件目录的 `.assets` 子目录。
+   * @param id 论文 id。
+   * @param mimeType 剪贴板图片 MIME 类型。
+   * @param data 图片字节。
+   * @returns `.assets` 内的附件相对路径。
+   */
+  savePastedImage: (
+    id: string,
+    mimeType: string,
+    data: Uint8Array,
+  ) => Promise<{ fileName: string }>
   /**
    * @description 重命名附件（保持所在目录，不覆盖同名；同步表行）。
    */
@@ -502,6 +530,10 @@ export interface Api extends ZoteroApi {
     reason?: 'no-id' | 'error'
     error?: string
   }>
+  /** 获取网页标题和摘要，可选加载封面。 */
+  linkPreview: (url: string, cover: boolean) => Promise<import('@shared/types').LinkPreview | null>
+  /** 获取站点徽标的数据地址。 */
+  linkIcon: (url: string) => Promise<string | null>
   /** 用系统默认浏览器打开外链 */
   openExternal: (url: string) => Promise<unknown>
   /**
@@ -1086,26 +1118,25 @@ export interface Api extends ZoteroApi {
   uploadAttachmentToCloudDocs: (id: string, name: string, provider: CloudDocsProvider) => Promise<CloudDocsUploadResult>
   /**
    * @description 文本附件自动保存：把编辑器内容写回附件文件。
+   * @param id 论文 id。
+   * @param name 附件相对路径。
+   * @param content 编辑器产出的文本。
+   * @param expectedContent Markdown 笔记最近读取或保存的内容；磁盘内容变化时阻止旧版本写入。
+   * @returns 写入结果；基准不匹配时包含磁盘最新内容。
    */
   writeText: (
     id: string,
     name: string,
     content: string,
-  ) => Promise<{ ok: boolean }>
+    expectedContent?: string,
+  ) => Promise<TextWriteResult>
   /**
-   * @description 新建笔记：自动命名「笔记.md」（重名追加序号）、登记为附件并返回实际文件名。
-   */
-  createNote: (id: string) => Promise<{ ok: boolean, name: string }>
-  /**
-   * @description 新建画布：自动命名「画布.excalidraw」（重名追加序号）、登记为附件并返回实际文件名。
-   */
-  createCanvas: (id: string) => Promise<{ ok: boolean, name: string }>
-  /**
-   * @description 新建 JSON Canvas 白板附件，并返回去重后的文件名。
+   * @description 按模板新建文本附件。
    * @param id 论文 ID。
-   * @returns 创建成功标志与实际文件名。
+   * @param kind 文本附件类型。
+   * @returns 去重后的文件名。
    */
-  createWhiteboard: (id: string) => Promise<{ ok: boolean, name: string }>
+  createTextAttachment: (id: string, kind: TextAttachmentKind) => Promise<string>
   /**
    * @description 画布截图渲染应答：阅读窗把 canvas-render-request 的渲染结果回填主进程（callId 结算等待）。
    */

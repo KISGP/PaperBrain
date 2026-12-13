@@ -20,6 +20,7 @@ export class AttachmentWatcher {
   private readonly emit: Emitter
   private paperIdsByFolder = new Map<string, string | null>()
   private readonly paperTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly changedFilesByPaper = new Map<string, Set<string>>()
   private readonly unknownFolderTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private closed = false
 
@@ -59,6 +60,7 @@ export class AttachmentWatcher {
     for (const timer of this.paperTimers.values()) clearTimeout(timer)
     for (const timer of this.unknownFolderTimers.values()) clearTimeout(timer)
     this.paperTimers.clear()
+    this.changedFilesByPaper.clear()
     this.unknownFolderTimers.clear()
     return this.watcher.close()
   }
@@ -80,7 +82,7 @@ export class AttachmentWatcher {
 
     const paperId = this.paperIdsByFolder.get(parts[0])
     if (typeof paperId === 'string') {
-      this.schedulePaperRefresh(paperId)
+      this.schedulePaperRefresh(paperId, parts.slice(1).join('/'))
       return
     }
     this.scheduleUnknownFolderRefresh(core, parts[0])
@@ -117,8 +119,17 @@ export class AttachmentWatcher {
   /**
    * @description 合并同一论文短时间内的多个文件系统事件。
    * @param paperId 受影响论文 id。
+   * @param fileName 附件目录内的变化路径。
    */
-  private schedulePaperRefresh(paperId: string): void {
+  private schedulePaperRefresh(paperId: string, fileName?: string): void {
+    if (fileName) {
+      let changedFiles = this.changedFilesByPaper.get(paperId)
+      if (!changedFiles) {
+        changedFiles = new Set()
+        this.changedFilesByPaper.set(paperId, changedFiles)
+      }
+      changedFiles.add(fileName)
+    }
     const previous = this.paperTimers.get(paperId)
     if (previous)
       clearTimeout(previous)
@@ -126,8 +137,14 @@ export class AttachmentWatcher {
       paperId,
       setTimeout(() => {
         this.paperTimers.delete(paperId)
-        if (!this.closed)
-          this.emit('attachments-changed', { paperId })
+        const fileNames = Array.from(this.changedFilesByPaper.get(paperId) ?? [])
+        this.changedFilesByPaper.delete(paperId)
+        if (!this.closed) {
+          const payload: { paperId: string, fileNames?: string[] } = { paperId }
+          if (fileNames.length)
+            payload.fileNames = fileNames
+          this.emit('attachments-changed', payload)
+        }
       }, 300),
     )
   }

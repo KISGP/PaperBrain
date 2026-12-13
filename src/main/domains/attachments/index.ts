@@ -3,6 +3,8 @@
  */
 
 export { commands } from './commands'
+export { isImageReferenceDocument } from '@main/domains/attachments/markdownImageRefs'
+export { copyNamedAttachment, createNamedAttachment, numberedAttachmentName } from '@main/domains/attachments/naming'
 export {
   allAttachments,
   attachmentsByFileName,
@@ -25,13 +27,12 @@ export {
   attachFile,
   type AttachmentDeps,
   attachmentPathForDrag,
-  createCanvas,
-  createNote,
-  createWhiteboard,
+  createTextAttachment,
   DEFAULT_CANVAS_NAME,
   deleteAttachment,
   deleteAttachmentFolder,
   EMPTY_SCENE,
+  iteratePastedImageReferences,
   listAttachments,
   moveAttachment,
   moveAttachmentFolder,
@@ -43,7 +44,9 @@ export {
   repairAttachments,
   replacePdf,
   resolveAttachmentDrag,
+  resolvePastedImage,
   revealAttachment,
+  savePastedImage,
   setMainAttachment,
   writeText,
 } from '@main/domains/attachments/service'

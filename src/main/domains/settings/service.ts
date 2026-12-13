@@ -12,6 +12,10 @@ import {
   normalizeOnnxInferenceDevice,
 } from '@shared/lib/inferenceDevice'
 import {
+  DEFAULT_MD_IMAGE_PASTE_MODE,
+  normalizeMdImagePasteMode,
+} from '@shared/lib/markdownImages'
+import {
   DETECT_CONCURRENCY,
   EXTRACT_CONCURRENCY,
   LATEX_OVERLEAF_AUTO_SYNC_MINUTES_DEFAULT,
@@ -79,6 +83,7 @@ export function getSettings(core: Core): Json {
     annotationColors: [],
     createAnnotationCardByDefault: true,
     mdShortcuts: {},
+    mdImagePasteMode: DEFAULT_MD_IMAGE_PASTE_MODE,
     // 提取池：区域渲染/业务提取并行工作进程数（1–4）
     extractConcurrency: EXTRACT_CONCURRENCY.def,
     // 检测池：版面检测并行工作进程数（1–4）
@@ -143,6 +148,7 @@ export function getSettings(core: Core): Json {
   merged.uiMotion = normalizeUiMotion(merged.uiMotion)
   merged.onnxInferenceDevice = normalizeOnnxInferenceDevice(merged.onnxInferenceDevice)
   merged.onnxGpuDeviceId = normalizeOnnxGpuDeviceId(merged.onnxGpuDeviceId)
+  merged.mdImagePasteMode = normalizeMdImagePasteMode(merged.mdImagePasteMode)
   return merged
 }
 

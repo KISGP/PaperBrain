@@ -5,7 +5,7 @@ import { type OverleafSyncProgress } from '@shared/overleaf'
 import { type ReaderTabIcon } from '@shared/readerTabs'
 import { type LibrarySearchProgress } from '@shared/search/local/types'
 import { type SyncProgress } from '@shared/sync'
-import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type AttachmentRevealTarget, type ChatAttachOp, type ThemeSetting, type TranslateProgress, type TranslateRun, type UiMotionSetting } from '@shared/types'
+import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type AttachmentRevealTarget, type ChatAttachOp, type MdImagePasteMode, type ThemeSetting, type TranslateProgress, type TranslateRun, type UiMotionSetting } from '@shared/types'
 import { type UpdaterSnapshot } from '@shared/updater'
 import { type ZoteroConnectorBindFailure } from '@shared/zotero'
 
@@ -22,7 +22,8 @@ export interface BackendEventPayload {
   'paper-tags-changed': { paperIds: string[] }
   /** 期刊指标批量刷新的增量写入；字典、图谱与论文窗口等批次结束由 paper-tags-changed 刷新。 */
   'paper-tags-updated': { paperIds: string[] }
-  'attachments-changed': { paperId?: string }
+  /** 附件变化；fileNames 为本次变化的附件相对路径清单。 */
+  'attachments-changed': { paperId?: string, fileNames?: string[] }
   'wordbook-changed': null
   'library-search-index-progress': LibrarySearchProgress
   'extract-stats': ExtractStats
@@ -35,6 +36,7 @@ export interface BackendEventPayload {
   'pdf-theme-changed': { value: string }
   'ann-colors-changed': { colors: AnnColor[] }
   'annotation-card-default-changed': { enabled: boolean }
+  'md-image-paste-mode-changed': { mode: MdImagePasteMode }
   'latex-overleaf-autosync-changed': { enabled: boolean, minutes: number }
 
   // ---- 存储迁移 ----
@@ -134,9 +136,9 @@ export interface ShellEventPayload {
 
   // ---- 阅读窗画布 ----
   'canvas-render-request': { callId: string, paperId: string, fileName: string }
-  'whiteboard-close-ready': undefined
-  'whiteboard-close-request': { requestId: string }
-  'whiteboard-close-response': { requestId: string, saved: boolean }
+  'doc-close-ready': undefined
+  'doc-close-request': { requestId: string }
+  'doc-close-response': { requestId: string, saved: boolean }
 
   // ---- 设置与外观 ----
   'open-settings': { section?: string }
