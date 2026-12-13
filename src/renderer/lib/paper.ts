@@ -66,6 +66,12 @@ export function dateTextOf(p: Paper | null | undefined): string {
     : '')
 }
 
+function localDateText(d: Date): string {
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}/${mm}/${dd}`
+}
+
 /**
  * @description 添加日期的显示文本：入库时间戳格式化为 2026/11/22（本地时区，仅日期）；无法解析返回空串。
  * @param p 论文行。
@@ -76,9 +82,7 @@ export function addedDateTextOf(p: Paper | null | undefined): string {
   if (ms == null)
     return ''
   const d = new Date(ms)
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}/${mm}/${dd}`
+  return localDateText(d)
 }
 
 /**
@@ -91,11 +95,9 @@ export function lastReadTextOf(p: Paper | null | undefined): string {
   if (ms == null)
     return ''
   const d = new Date(ms)
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
   const hh = String(d.getHours()).padStart(2, '0')
   const min = String(d.getMinutes()).padStart(2, '0')
-  return `${d.getFullYear()}/${mm}/${dd} ${hh}:${min}`
+  return `${localDateText(d)} ${hh}:${min}`
 }
 
 /**

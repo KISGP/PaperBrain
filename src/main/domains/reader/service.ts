@@ -4,7 +4,7 @@
  * 「恢复自动」不存快照，重算即可。标注证据不进 trace（annotations 表可现算）。
  */
 
-import { annotatedPagesOf, getPaper, getReadingTrace, normalizeTrace, saveReadingTrace, scoreAuto, updatePaper } from '@main/domains/papers'
+import { annotatedPagesOf, getPaper, getReadingTrace, normalizeTrace, saveReadingTrace, scoreAuto, updatePaperRow } from '@main/domains/papers'
 import { type Core, type Emitter } from '@main/infra/core'
 import { type Json } from '@main/infra/db/client'
 
@@ -79,7 +79,7 @@ export function reportReading(d: ReadingDeps, paperId: string, delta: Json): Jso
       : 0
     const progress = Math.max(floor, autoScore)
     if (Math.abs(progress - floor) >= 0.01) {
-      updatePaper(d.core.handle, paperId, { progress })
+      updatePaperRow(d.core.handle, paperId, { progress })
       d.emit('reading-progress-changed', { paperId, progress, progressSource: source })
     }
     return { accepted: true, progress, progressSource: source }
@@ -88,7 +88,7 @@ export function reportReading(d: ReadingDeps, paperId: string, delta: Json): Jso
     ? paper.progress
     : 0
   if (Math.abs(autoScore - prev) >= 0.01) {
-    updatePaper(d.core.handle, paperId, { progress: autoScore })
+    updatePaperRow(d.core.handle, paperId, { progress: autoScore })
     d.emit('reading-progress-changed', { paperId, progress: autoScore, progressSource: source })
   }
   return { accepted: true, progress: autoScore, progressSource: source }
@@ -103,7 +103,7 @@ export function resetReadingProgress(d: Omit<ReadingDeps, 'isReadingActive'>, pa
     throw new Error(`paper not found: ${paperId}`)
   const trace = normalizeTrace(getReadingTrace(d.core.handle, paperId))
   const progress = scoreAuto(trace, annotatedPagesOf(d.core.handle, paperId))
-  updatePaper(d.core.handle, paperId, { progress, progressSource: 'auto' })
+  updatePaperRow(d.core.handle, paperId, { progress, progressSource: 'auto' })
   d.emit('reading-progress-changed', { paperId, progress, progressSource: 'auto' })
   return getPaper(d.core.handle, paperId)!
 }

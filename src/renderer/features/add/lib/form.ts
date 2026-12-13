@@ -87,3 +87,12 @@ export function patchFromPdfMeta(meta: PdfMeta): Partial<FormState> {
       : '',
   }
 }
+
+/**
+ * @description 表单日期三段的显示文本；全空返回空字符串。
+ * @param form 表单状态。
+ * @returns 形如 2025-03-14 的日期文本。
+ */
+export function formDateText(form: Pick<FormState, 'year' | 'month' | 'day'>): string {
+  return [form.year, form.month, form.day].filter(Boolean).join('-')
+}

@@ -397,12 +397,6 @@ export interface Api extends ZoteroApi {
     pageWidth: number,
     pageHeight: number,
   ) => Promise<FormulaItem | null>
-  /**
-   * @description 手动触发或重跑该论文主 PDF 的独立公式提取任务。
-   */
-  extractFormulas: (
-    paperId: string,
-  ) => Promise<{ ok?: boolean, queued?: number }>
   /** 全部可用字体条目（预置 + 自定义） */
   fonts_list: () => Promise<{ fonts: FontEntry[] }>
   /** 打开字体文件选择对话框并导入所选字体 */
@@ -498,8 +492,6 @@ export interface Api extends ZoteroApi {
   addVenue: (name: string) => Promise<{ id: string, name: string }>
   /** 新增或移除出处的手动标签绑定，新增时按路径复用同名标签。 */
   changeVenueTag: (venueId: string, change: VenueTagChange) => Promise<{ changed: boolean }>
-  /** 图谱重算（内核重写延后；主进程返回明确提示错误） */
-  recomputeGraph: (opts: unknown) => Promise<{ ok: boolean }>
   /**
    * @description 取论文 BibTeX：库内已有直接返回；否则按 arXiv ID/DOI 经本地转换器联网获取并落库。reason=no-id 表示无标识符无法获取，error 表示联网/解析失败。
    */

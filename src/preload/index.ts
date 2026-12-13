@@ -340,7 +340,6 @@ const api = {
   deleteVenue: (id: string) => invoke('delete_venue', { id }),
   addVenue: (name: string) => invoke('add_venue', { name }),
   changeVenueTag: (venueId: string, change: VenueTagChange) => invoke('change_venue_tag', { venueId, change }),
-  recomputeGraph: (opts: unknown) => invoke('recompute_graph', { opts }),
   /** 取论文 BibTeX：库内已有直接返回，否则按 arXiv ID/DOI 联网获取并落库 */
   fetchPaperBibtex: (id: string) => invoke('fetch_paper_bibtex', { id }),
 
@@ -907,7 +906,6 @@ const api = {
     pageWidth,
     pageHeight,
   }),
-  extractFormulas: (paperId: string) => invoke('extract_formulas', { paperId }),
 
   /* 预览子视图 / 阅读窗 / 外链（主进程就地处理） */
   openPreview: async (url: string, x: number, y: number, w: number, h: number) => {

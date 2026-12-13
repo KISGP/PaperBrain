@@ -5,7 +5,7 @@ import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 // eslint-disable-next-line paperbrain/imports-boundary -- 模块整体作为依赖注入值传递，文件内同名局部声明遮蔽无法具名化
 import * as attachments from '@main/domains/attachments'
-import { addPaper, addTag, updatePaperFields, userTagIdsOf } from '@main/domains/papers'
+import { addPaper, addTag, updatePaper, userTagIdsOf } from '@main/domains/papers'
 import { type Core, type Emitter } from '@main/infra/core'
 import { attachmentsRoot, resolveFolder } from '@main/infra/paths'
 import {
@@ -849,7 +849,7 @@ export class ConnectorService {
         ids.push(tag.id)
     }
     if (ids.length !== existing.length)
-      updatePaperFields(this.core, paperId, { tags: ids })
+      updatePaper(this.core, paperId, { tags: ids })
   }
 
   /**

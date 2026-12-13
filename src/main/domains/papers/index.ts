@@ -25,7 +25,7 @@ export {
   allTags,
   getPaper,
   listPapersBrief,
-  updatePaper,
+  updatePaperRow,
   userTagIdsOf,
 } from './repos/papers'
-export { addPaper, deletePaper, fetchBibtex, paperFileAnnotations, updatePaper as updatePaperFields } from './service'
+export { addPaper, deletePaper, fetchBibtex, paperFileAnnotations, updatePaper } from './service'

@@ -8,7 +8,7 @@ import { defaultPdfAttachment, getAttachmentByItem } from '@main/domains/attachm
 import { findDuplicate } from '@main/domains/papers/duplicate'
 import { autoProgressOf } from '@main/domains/papers/progress'
 import { listAnnotations } from '@main/domains/papers/repos/annotations'
-import { getPaper, getPaperBibtex, insertPaper, deletePaper as papersRepoDeletePaper, updatePaper as papersRepoUpdatePaper, setPaperBibtex } from '@main/domains/papers/repos/papers'
+import { getPaper, getPaperBibtex, insertPaper, deletePaper as papersRepoDeletePaper, setPaperBibtex, updatePaperRow } from '@main/domains/papers/repos/papers'
 import { type Core } from '@main/infra/core'
 import { type DbHandle, type Json, newId } from '@main/infra/db/client'
 import { resolveFolder } from '@main/infra/paths'
@@ -74,7 +74,7 @@ export function updatePaper(core: Core, id: string, patch: Json): Json {
       }
     }
   }
-  const updated = papersRepoUpdatePaper(core.handle, id, patch)
+  const updated = updatePaperRow(core.handle, id, patch)
   if (!updated)
     throw new Error(`paper not found: ${id}`)
   return updated

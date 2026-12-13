@@ -1,6 +1,8 @@
-import { type DbHandle, type Json, newId, nowTs } from '@main/infra/db/client'
+import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { attachments, figures } from '@main/infra/db/drizzle'
+import { type FigureItem, type FigureKind } from '@shared/types'
 import { and, eq } from 'drizzle-orm'
+import log from 'electron-log/main'
 
 /**
  * @description 清除指定附件的图表记录，供提交事务替换结果。
@@ -20,7 +22,7 @@ export function insertFigure(
   paperId: string,
   attachmentId: string,
   page: number,
-  kind: string,
+  kind: FigureKind,
   num: number,
   caption: string,
   file: string,
@@ -44,7 +46,7 @@ export function insertFigure(
 /**
  * @description 列表带来源文件名（attachments 联接；寻址 paperId + fileName + kind + file）。
  */
-export function listFigures(handle: DbHandle, paperId: string): Json[] {
+export function listFigures(handle: DbHandle, paperId: string): FigureItem[] {
   return handle.db
     .select({
       id: figures.id,
@@ -61,7 +63,19 @@ export function listFigures(handle: DbHandle, paperId: string): Json[] {
     .where(eq(figures.paperId, paperId))
     .orderBy(attachments.createdAt, figures.page, figures.kind, figures.num)
     .all()
-    .map(r => ({ ...r, paperId, caption: r.caption ?? null }))
+    .flatMap((r) => {
+      if (r.kind !== 'figure' && r.kind !== 'table') {
+        log.warn('忽略类型无效的图表记录', r.id)
+        return []
+      }
+      const item: FigureItem = {
+        ...r,
+        kind: r.kind,
+        paperId,
+        caption: r.caption ?? null,
+      }
+      return [item]
+    })
 }
 
 /**

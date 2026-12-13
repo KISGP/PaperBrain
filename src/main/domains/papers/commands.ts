@@ -154,10 +154,6 @@ export const commands: Record<string, Cmd> = {
     return r
   },
   delete_paper: (d, a) => deletePaper(d, String(a.id)),
-  recompute_graph: () => {
-    // 图谱功能延后（内核重写后再实现）：明确报错提示
-    throw new Error('图谱重算功能延后提供（内核重写中），列表视图不受影响')
-  },
   add_paper: (d, a) => addPaper(d, (a.payload ?? {}) as Json),
   fetch_paper_bibtex: (d, a) => fetchBibtex(d.core, String(a.id), d.translatorServer),
 

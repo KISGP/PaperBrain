@@ -7,6 +7,7 @@
 import { isAbsolute, join, relative } from 'node:path'
 import { type Core, isUnsafePathPart } from '@main/infra/core'
 import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
+import { type FigureKind } from '@shared/types'
 
 /**
  * @description 附件根目录 = <dataDir>/attachments。
@@ -28,7 +29,7 @@ export function resolveFolder(core: Core, id: string): string {
  * @param kind 图表种类。
  * @returns `.figure` 或 `.table`。
  */
-export function figureKindDirName(kind: 'figure' | 'table'): string {
+export function figureKindDirName(kind: FigureKind): string {
   return `.${kind}`
 }
 
@@ -39,7 +40,7 @@ export function figureKindDirName(kind: 'figure' | 'table'): string {
  * @param file 资产文件名（可含缩略图后缀）。
  * @returns 附件目录内的相对路径（正斜杠分隔，经 attachmentPath 消费）。
  */
-export function figureAssetRelPath(kind: 'figure' | 'table', attachmentId: string, file: string): string {
+export function figureAssetRelPath(kind: FigureKind, attachmentId: string, file: string): string {
   return `${figureKindDirName(kind)}/${attachmentId}/${file}`
 }
 

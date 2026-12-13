@@ -7,7 +7,7 @@
  */
 
 import { type ExtractModelPaths, installedModels } from '@main/domains/extract/modelAssets'
-import { activeFigures, activeForAttachment, activeFormulas, cancelByPaper, cancelTask, claimById, claimNext, deleteByAttachment, deleteByPaper, maxSeq, peekNextPending, requeueOrphans, requeueTask, setPriority, settleTask, sweepOrphans } from '@main/domains/extract/repos/extractTasks'
+import { activeFigures, activeForAttachment, cancelByPaper, cancelTask, claimById, claimNext, deleteByAttachment, deleteByPaper, maxSeq, peekNextPending, requeueOrphans, requeueTask, setPriority, settleTask, sweepOrphans } from '@main/domains/extract/repos/extractTasks'
 import { deleteByAttachments } from '@main/domains/extract/repos/layoutCache'
 import { type PoolSlot, SLOT_IDLE_DESTROY_MS, SlotPoolBase } from '@main/domains/extract/slotPool'
 import { type Core } from '@main/infra/core'
@@ -17,7 +17,7 @@ import { type ExtractStats } from '@shared/events'
 import { type OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
 import { type LayoutBox } from '@shared/lib/layoutModel'
 import { clampRange, EXTRACT_CONCURRENCY } from '@shared/lib/settingsMeta'
-import { type FormulaItem, type FormulaRegionRect, type TranslateDetectResult } from '@shared/types'
+import { type FigureKind, type FormulaItem, type FormulaRegionRect, type TranslateDetectResult } from '@shared/types'
 import { type UtilityProcess } from 'electron'
 import log from 'electron-log/main'
 
@@ -102,7 +102,7 @@ const CANCEL_TIMEOUT_MS = 15_000
 export type ExtractEvent
   = | { type: 'progress', page: number, totalPages: number, figures: number, references: number }
     | { type: 'outline-progress', page: number, totalPages: number }
-    | { type: 'figure', page: number, kind: string, num: number, caption: string, file: string }
+    | { type: 'figure', page: number, kind: FigureKind, num: number, caption: string, file: string }
     | { type: 'formula', page: number, num: number, latex: string, region: FormulaRegionRect }
     | { type: 'formula-progress', page: number, totalPages: number, formulas: number }
     | { type: 'reference', page: number, num: string, raw: string }
@@ -281,10 +281,11 @@ export class ExtractorService extends SlotPoolBase<Running> {
   }
 
   /**
-   * @description 取消业务键（key = paperId\u001fattachmentId）：关联排队行置 cancelled、运行任务停止后置 cancelled；无活跃行时静默。
+   * @description 先取消指定附件的排队任务，再终止运行中的任务。无活跃任务时不执行操作。
+   * @param paperId 论文标识。
+   * @param attachmentId 附件标识。
    */
-  cancel(key: string): void {
-    const [paperId, attachmentId] = key.split('\u001F')
+  cancelForAttachment(paperId: string, attachmentId: string): void {
     const runningRows: Running[] = []
     // 先取消排队行再结算运行任务：settle 末尾会 dispatch，避免把尚未取消的排队行重新拉起
     for (const row of activeForAttachment(this.localHandle, paperId, attachmentId)) {
@@ -354,23 +355,6 @@ export class ExtractorService extends SlotPoolBase<Running> {
    */
   prioritizeFigures(paperId: string): void {
     for (const row of activeFigures(this.localHandle, paperId)) {
-      const p = this.runningByRow(row.id)
-      if (p) {
-        setPriority(this.localHandle, row.id, 50)
-        this.preemptRunning(p, { requeue: true, priority: 50 })
-      }
-      else {
-        setPriority(this.localHandle, row.id, 50)
-      }
-    }
-    this.dispatch()
-  }
-
-  /**
-   * @description 手动公式提取时提升该论文活跃任务优先级，并让运行中的低优先级任务让位。
-   */
-  prioritizeFormulas(paperId: string): void {
-    for (const row of activeFormulas(this.localHandle, paperId)) {
       const p = this.runningByRow(row.id)
       if (p) {
         setPriority(this.localHandle, row.id, 50)

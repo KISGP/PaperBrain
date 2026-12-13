@@ -16,7 +16,7 @@ import { dateTextOf } from '@renderer/lib/paper'
 import { usedRootFontSize } from '@renderer/lib/rootFontSize'
 import { DOWNLOAD_KIND_NOUNS, type DownloadTask, tasksByPaper, useDownloads } from '@renderer/store/downloads'
 import { MENU_PANEL_CLS } from '@renderer/styles/menu'
-import { authorsSummary, normalizeAuthors } from '@shared/lib/paperOrder'
+import { authorsSummary, authorsText } from '@shared/lib/paperOrder'
 import { type Paper } from '@shared/types'
 import { Pin, X } from 'lucide-react'
 import { type ComponentType, type CSSProperties, useCallback, useMemo, useState } from 'react'
@@ -276,7 +276,7 @@ function CardRow({
         </div>
         <div
           className="mt-0.5 min-h-4.5 truncate text-sm text-muted"
-          title={normalizeAuthors(p.authors).join(', ')}
+          title={authorsText(p)}
         >
           {authorsSummary(p.authors)}
         </div>

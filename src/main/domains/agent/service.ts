@@ -16,7 +16,7 @@ import { type AgentUpdate, type CanvasSource, type ChatDataSources, type FigureI
 import { type Core, type Emitter } from '@main/infra/core'
 import { type DbHandle } from '@main/infra/db/client'
 import { papers } from '@main/infra/db/drizzle'
-import { AGENT_TOOL_GROUPS, toolGroupOf } from '@shared/agent/toolGroups'
+import { AGENT_TOOL_GROUPS, toolGroupEnabledOf, toolGroupOf } from '@shared/agent/toolGroups'
 import { chatDocKey, paperDocKey } from '@shared/docKey'
 import { annColorsOf } from '@shared/lib/annColors'
 import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatMessage, type ChatSession, type PromptPart } from '@shared/types'
@@ -120,10 +120,8 @@ export class AgentService {
           const conf = this.getSettings().agentToolGroups as
             | Record<string, { enabled?: boolean }>
             | undefined
-          if (!conf)
-            return true
           const g = toolGroupOf(tool)
-          return g == null || conf[g]?.enabled !== false
+          return g == null || toolGroupEnabledOf(conf, g)
         },
         core,
       },
@@ -170,7 +168,7 @@ export class AgentService {
       | Record<string, { enabled?: boolean }>
       | undefined
     const enabledGroups = AGENT_TOOL_GROUPS.filter(
-      g => conf?.[g.id]?.enabled !== false,
+      g => toolGroupEnabledOf(conf, g.id),
     ).map(g => g.id)
     return [
       {

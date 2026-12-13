@@ -4,6 +4,7 @@
  */
 
 import { LAYOUT_CLS, type LayoutBox } from '@shared/lib/layoutModel'
+import { type FigureKind } from '@shared/types'
 /* ---------- 消费阈值与分组常量（定稿参数） ---------- */
 /**
  * @description 内容类消费置信度下限（缓存侧存全量，业务过滤在此）。
@@ -363,7 +364,7 @@ interface Rect {
  * @description 最终裁剪区域（组几何 + 题注文本与兜底标题）。
  */
 interface Region extends Rect {
-  kind: 'figure' | 'table'
+  kind: FigureKind
   captionText: string
   fallbackTitle: string
 }

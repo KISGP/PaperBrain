@@ -142,7 +142,13 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
   const pageQuery = useCallback((version: number, readVersion: number | null, page: number) => ({
     queryKey: readVersion === null
       ? ['paperPage', key, version, page]
-      : [...READING_PAPER_PAGE_KEY, key, version, readVersion, page],
+      : [
+          ...READING_PAPER_PAGE_KEY,
+          key,
+          version,
+          readVersion,
+          page,
+        ],
     queryFn: (): Promise<PaperPage> => window.api.papersQuery({
       offset: page * PAPER_PAGE_SIZE,
       limit: PAPER_PAGE_SIZE,
@@ -198,7 +204,12 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
         await Promise.all(missing.map(fetchPage))
       if (!disposed && isLatest()) {
         setState(current => isLatest() && current.key === key && current.range === range
-          ? { ...current, refresh, readingOrder, pages }
+          ? {
+              ...current,
+              refresh,
+              readingOrder,
+              pages,
+            }
           : current)
       }
     }

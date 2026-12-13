@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto'
 import { extname, join, resolve } from 'node:path'
 import { insertAttachment } from '@main/domains/attachments'
-import { addPaper, addTag, createDuplicateIndex, getPaper, updatePaperFields, userTagIdsOf } from '@main/domains/papers'
+import { addPaper, addTag, createDuplicateIndex, getPaper, updatePaper, userTagIdsOf } from '@main/domains/papers'
 import { scanZoteroInWorker } from '@main/domains/zotero/scanClient'
 import { cleanText } from '@main/domains/zotero/scanCore'
 import { type ZoteroItem } from '@main/domains/zotero/scanTypes'
@@ -202,10 +202,10 @@ export async function importZoteroSelection(
           throw new Error('Zotero 导入字段与文库合并失败')
         const patch = merged.changes[0]?.toLocal
         if (patch && Object.keys(patch).length)
-          updatePaperFields(core, paperId, patch)
+          updatePaper(core, paperId, patch)
       }
       else if (mergedTagIds.length !== existingTagIds.length) {
-        updatePaperFields(core, paperId, { tags: mergedTagIds })
+        updatePaper(core, paperId, { tags: mergedTagIds })
       }
       const folder = resolveFolder(core, paperId)
       const zoteroFolder = join(folder, 'Zotero')

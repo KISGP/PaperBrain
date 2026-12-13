@@ -10,7 +10,7 @@ import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { PaperFields } from '@renderer/features/add/components/fields'
 import QueuePanel from '@renderer/features/add/components/QueuePanel'
-import { type FormState } from '@renderer/features/add/lib/form'
+import { formDateText } from '@renderer/features/add/lib/form'
 import { useAddStore } from '@renderer/features/add/store'
 import { cn } from '@renderer/lib/cn'
 import { attachmentSourcesFromPaths } from '@renderer/lib/ipc'
@@ -51,15 +51,6 @@ const STATUS_TONE: Record<PdfRowStatus, 'faint' | 'danger' | 'none'> = {
   queued: 'faint',
   abstracting: 'faint',
   ready: 'none',
-}
-
-/**
- * @description 表单日期三段的显示文本；全空返回空字符串。
- * @param form 表单状态。
- * @returns 形如 2025-03-14 的日期文本。
- */
-function dateText(form: Pick<FormState, 'year' | 'month' | 'day'>): string {
-  return [form.year, form.month, form.day].filter(Boolean).join('-')
 }
 
 export default function PdfPanel() {
@@ -433,7 +424,7 @@ export default function PdfPanel() {
                     <br />
                     {[
                       pdfForm.venue,
-                      dateText(pdfForm),
+                      formDateText(pdfForm),
                     ].filter(Boolean).join(' · ') || '出处未填写'}
                   </div>
                 </div>

@@ -1,7 +1,7 @@
 import { type Cmd, type Deps } from '@main/app/backend'
 import { generateAnnotatedPdf } from '@main/domains/extract/annotatedPdf'
 import { repair as figuresRepair, startExtraction } from '@main/domains/extract/figures'
-import { extractAt, startExtraction as formulasStartExtraction } from '@main/domains/extract/formulas'
+import { extractAt } from '@main/domains/extract/formulas'
 import {
   assertModelDirectoryUnlocked,
   cancelModelDownload,
@@ -178,19 +178,6 @@ export const commands: Record<string, Cmd> = {
       number(a.pageWidth, '页面宽度'),
       number(a.pageHeight, '页面高度'),
     )
-  },
-  extract_formulas: (d, a) => {
-    const n = formulasStartExtraction(
-      {
-        core: d.core,
-        extractor: d.extractor,
-        detectPool: d.figDeps.detectPool,
-        taskWaiters: d.figDeps.taskWaiters,
-        files: d.files,
-      },
-      String(a.paperId),
-    )
-    return { ok: true, queued: n }
   },
   attachment_outline_get: (d, a) =>
     getForAttachment(

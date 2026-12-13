@@ -25,7 +25,7 @@ import { type Core, type Emitter, isUnsafePathPart } from '@main/infra/core'
 import { type ExtractTaskRow } from '@main/infra/db/drizzle'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, figureAssetRelPath, figureKindDirName, figureThumbName, resolveFolder } from '@main/infra/paths'
-import { type TranslateDetectResult } from '@shared/types'
+import { type FigureKind, type TranslateDetectResult } from '@shared/types'
 import log from 'electron-log/main'
 import { existsSync, lstatSync, readdirSync, renameSync, rmSync, statSync } from 'fs-extra'
 
@@ -96,14 +96,14 @@ function formulaJob(core: Core, row: ExtractTaskRow, directory: string): Record<
 /**
  * @description 正式裁剪目录（供 pbimg/图库读取，任务完成后才完整）。
  */
-function figureFinalDir(itemDir: string, kind: 'figure' | 'table', attachmentId: string): string {
+function figureFinalDir(itemDir: string, kind: FigureKind, attachmentId: string): string {
   return join(itemDir, figureKindDirName(kind), attachmentId)
 }
 
 /**
  * @description 本次运行的临时裁剪目录：同附件并发/重跑互不覆盖，完成时整体换名到正式目录。
  */
-function figureTmpDir(itemDir: string, kind: 'figure' | 'table', row: Pick<ExtractTaskRow, 'id' | 'attachmentId'>): string {
+function figureTmpDir(itemDir: string, kind: FigureKind, row: Pick<ExtractTaskRow, 'id' | 'attachmentId'>): string {
   return figureFinalDir(itemDir, kind, `${row.attachmentId ?? ''}.tmp-${row.id}`)
 }
 
@@ -881,15 +881,19 @@ export async function ensureAttachmentResults(
 }
 
 /**
- * @description 删除附件前取消其提取：活跃行置 cancelled（运行中杀进程）。
+ * @description 删除附件前取消该附件排队中和运行中的提取任务。
+ * @param deps 提取业务依赖。
+ * @param paperId 论文标识。
+ * @param fileName 附件文件名。
  * @returns 附件 id（目录键），附件不存在返回 null。
  */
 export function cancelForFile(deps: FigureDeps, paperId: string, fileName: string): string | null {
   const att = deps.files.getAttachmentByItem(paperId, fileName)
   if (!att)
     return null
-  deps.extractor.cancel(`${paperId}\u001F${String(att.id)}`)
-  return String(att.id)
+  const attachmentId = String(att.id)
+  deps.extractor.cancelForAttachment(paperId, attachmentId)
+  return attachmentId
 }
 
 /**
@@ -917,13 +921,6 @@ export function removeSourceDir(core: Core, paperId: string, attachmentId: strin
       }
     }
   }
-}
-
-/**
- * @description 切换主文件前取消旧主附件可能仍在跑/排队的提取任务（按附件键）。
- */
-export function cancelForAttachment(deps: FigureDeps, paperId: string, attachmentId: string): void {
-  deps.extractor.cancel(`${paperId}\u001F${attachmentId}`)
 }
 
 /**

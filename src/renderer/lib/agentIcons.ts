@@ -37,7 +37,7 @@ const AGENT_ICONS: Record<string, SvgIconSource> = {
   mimo: XiaomiMiMo,
   antigravity: GoogleAntigravity,
   hermes: NousresearchHermes,
-};
+}
 
 /**
  * @description 查询 agent 图标来源；无图标时返回 null。
@@ -45,5 +45,5 @@ const AGENT_ICONS: Record<string, SvgIconSource> = {
  * @returns SVG 组件或图片路径；无图标时返回 null。
  */
 export function agentIconOf(id: string): SvgIconSource | null {
-  return AGENT_ICONS[id] ?? null;
+  return AGENT_ICONS[id] ?? null
 }

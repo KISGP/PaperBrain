@@ -6,6 +6,7 @@
  */
 
 import type Database from 'better-sqlite3'
+import { setImmediate } from 'node:timers/promises'
 import { buildExcerpt } from '@main/domains/search/local/excerpt'
 import { type IndexProgressHandle } from '@main/domains/search/local/indexing'
 import { type WorkerResponse, type WorkerSearchItem } from '@main/domains/search/local/protocol'
@@ -86,7 +87,7 @@ export class LibrarySearch {
       this.progress.totalPages = total
     },
     publish: force => this.publishProgress(force),
-    yield: () => this.yieldToMain(),
+    yield: () => setImmediate(),
   }
 
   /**
@@ -343,12 +344,5 @@ export class LibrarySearch {
       type: 'progress',
       progress: this.snapshotProgress(),
     })
-  }
-
-  /**
-   * @description 让出事件循环，使扫描期间 worker 内长任务可分片执行。
-   */
-  private yieldToMain(): Promise<void> {
-    return new Promise(resolve => setImmediate(resolve))
   }
 }

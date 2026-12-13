@@ -16,7 +16,7 @@ import { GroupCaption } from '@renderer/features/settings/ui'
 import { agentIconOf } from '@renderer/lib/agentIcons'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
-import { AGENT_TOOL_GROUPS } from '@shared/agent/toolGroups'
+import { AGENT_TOOL_GROUPS, toolGroupEnabledOf } from '@shared/agent/toolGroups'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ChevronDown,
@@ -598,7 +598,7 @@ export default function AgentSettingsPanel() {
       <GroupCaption>MCP 工具扩展</GroupCaption>
       <SectionCard>
         {AGENT_TOOL_GROUPS.map((g) => {
-          const enabled = toolGroupsConf?.[g.id]?.enabled !== false
+          const enabled = toolGroupEnabledOf(toolGroupsConf, g.id)
           return (
             <div key={g.id} className="flex items-center gap-2.5 py-3">
               <div className="min-w-0 flex-1">

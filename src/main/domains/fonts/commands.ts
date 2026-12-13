@@ -13,7 +13,6 @@ export const commands: Record<string, Cmd> = {
       return { ok: true, cancelled: true, fonts: [] }
     return fontsImport(d.core, r.filePaths)
   },
-  fonts_import: (d, a) => fontsImport(d.core, (a.srcPaths ?? []) as string[]),
   fonts_delete: (d, a) => fontsDelete(d.core, String(a.id)),
   fonts_read: (d, a) => fontsRead(d.core, String(a.id)),
 }

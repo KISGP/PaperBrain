@@ -98,48 +98,6 @@ export function reusesStoredFormulas(outputs: string | null): boolean {
 }
 
 /**
- * @description 为论文的 PDF 附件创建或提升公式提取任务。
- * @param deps 公式提取依赖。
- * @param paperId 论文 id。
- * @returns 新建任务数；已有活跃任务时返回 0。
- */
-export function startExtraction(deps: FormulaDeps, paperId: string): number {
-  const attachments = deps.files.listAttachments(paperId)
-  const pdfs = attachments.filter(item => item.ext === 'pdf')
-  if (!pdfs.length)
-    throw new Error('该论文没有 PDF 附件')
-  const pending = pdfs.flatMap((pdf) => {
-    const pdfPath = attachmentPath(deps.core, paperId, pdf.fileName)
-    const latest = latestTaskForAttachment(deps.core.localHandle, pdf.id, 'formulas')
-    if (!existsSync(pdfPath) || (latest?.state === 'done' && hasFormulaOutputVersion(latest.outputs)))
-      return []
-    return [
-      { pdf, pdfPath },
-    ]
-  })
-  if (pending.length)
-    requireModels(deps.core, 'layout', 'formula')
-  let inserted = 0
-  for (const { pdf, pdfPath } of pending) {
-    if (activeFormulas(deps.core.localHandle, paperId).some(row => row.attachmentId === pdf.id))
-      continue
-    const id = insertTask(deps.core.localHandle, {
-      kind: 'formulas',
-      paperId,
-      attachmentId: pdf.id,
-      pdfPath,
-      priority: 50,
-      outputs: [FORMULA_OUTPUT_VERSION],
-    })
-    if (id)
-      inserted++
-  }
-  deps.extractor.prioritizeFormulas(paperId)
-  deps.extractor.notify()
-  return inserted
-}
-
-/**
  * @description 按阅读窗点击位置识别并保存单条展示公式。
  * @param deps 公式提取依赖。
  * @param paperId 论文 id。

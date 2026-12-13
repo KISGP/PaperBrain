@@ -70,7 +70,9 @@ export function usePaperReadingEvents(): void {
     const onBlur = (): void => usePaperWindowRev.setState({ mainWindowFocused: false })
     window.addEventListener('focus', onFocus)
     window.addEventListener('blur', onBlur)
-    usePaperWindowRev.setState({ mainWindowFocused: document.hasFocus() })
+    usePaperWindowRev.setState({
+      mainWindowFocused: document.hasFocus(),
+    })
     return () => {
       window.removeEventListener('focus', onFocus)
       window.removeEventListener('blur', onBlur)

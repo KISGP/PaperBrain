@@ -4,6 +4,7 @@
  */
 
 import { join } from 'node:path'
+import { normalizeDoiKey, normalizePaperTitle } from '@shared/lib/paperDuplicateKeys'
 import Database from 'better-sqlite3'
 import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3'
 import log from 'electron-log/main'
@@ -90,7 +91,7 @@ export function openLocalConn(dataDir: string, options: { createDir?: boolean } 
 }
 
 /**
- * @description 打开单个 SQLite 库并做统一装配：WAL、外键开启、注册 REGEXP SQL 函数。
+ * @description 打开单个 SQLite 库并做统一装配：WAL、外键开启、注册论文判重键和正则函数。
  * @param file 库文件路径（目录须已存在）。
  * @returns 数据库句柄。
  * @remarks 打开或装配失败时关闭连接后原样抛出。
@@ -100,6 +101,8 @@ export function openSqlite(file: string): DbHandle {
   try {
     raw.pragma('journal_mode = WAL')
     raw.pragma('foreign_keys = ON')
+    raw.function('doi_key', { deterministic: true }, normalizeDoiKey)
+    raw.function('paper_title_key', { deterministic: true }, normalizePaperTitle)
     // 注册 SQLite regexp：SQL 中 `值 REGEXP 模式` 走此函数（不区分大小写，非法模式返回 0）
     raw.function('regexp', { deterministic: true }, (pattern: unknown, value: unknown) => {
       if (typeof pattern !== 'string' || typeof value !== 'string')

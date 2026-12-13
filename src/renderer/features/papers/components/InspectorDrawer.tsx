@@ -443,11 +443,6 @@ export default function InspectorDrawer() {
                 <Pencil />
               </IconBtn>
               <BibtexButton key={p.id} paper={p} />
-              {!paperUrl(p) && !main
-                ? (
-                    <span className="text-xs text-faint">无可用资源</span>
-                  )
-                : null}
               <Button
                 type="button"
                 variant="ghost"

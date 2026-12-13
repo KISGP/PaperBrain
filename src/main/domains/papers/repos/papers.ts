@@ -615,7 +615,7 @@ function parseTagChange(value: unknown): PaperPatch['tagChange'] {
  * @description 论文字段 patch 合并更新并返回最新行（不存在返回 null）。
  * @remarks venue 传名字先 upsert 字典（事务外同一连接）再引用 id，空串置 NULL 清除出处；tags/groupIds 数组整体替换，tags 字典外 id 丢弃并告警、groupIds 字典外 id 抛错；tagChange 增删单条用户挂载，优先于 tags 生效，字典外 id 同样丢弃并告警；月/日有日必有月约束；挂载写路径顺带清零引用标签。
  */
-export function updatePaper(handle: DbHandle, id: string, patch: Json): Json | null {
+export function updatePaperRow(handle: DbHandle, id: string, patch: Json): Json | null {
   if ('pinned' in patch && typeof patch.pinned !== 'boolean')
     throw new Error('pinned 必须是布尔值')
   const change = parseTagChange(patch.tagChange)
@@ -705,7 +705,7 @@ export function updatePaper(handle: DbHandle, id: string, patch: Json): Json | n
         if (tx.select({ id: tags.id }).from(tags).where(eq(tags.id, change.tagId)).get())
           tx.insert(itemTags).values({ itemId: id, tagId: change.tagId }).onConflictDoNothing().run()
         else
-          log.warn(`updatePaper 丢弃不存在的标签 id: ${change.tagId}（paper=${id}）`)
+          log.warn(`updatePaperRow 丢弃不存在的标签 id: ${change.tagId}（paper=${id}）`)
       }
       else {
         const removed = tx.delete(itemTags).where(and(eq(itemTags.itemId, id), eq(itemTags.tagId, change.tagId))).run()
@@ -732,7 +732,7 @@ export function updatePaper(handle: DbHandle, id: string, patch: Json): Json | n
         wanted = requested.filter((t) => {
           if (known.has(t))
             return true
-          log.warn(`updatePaper 丢弃不存在的标签 id: ${t}（paper=${id}）`)
+          log.warn(`updatePaperRow 丢弃不存在的标签 id: ${t}（paper=${id}）`)
           return false
         })
       }

@@ -334,6 +334,11 @@ export interface AttachmentSource {
 }
 
 /**
+ * @description 提取图表种类，同时用作协议主机名。
+ */
+export type FigureKind = 'figure' | 'table'
+
+/**
  * @description 附件登记结果（成功给 files+folder，失败给 error）。
  */
 export interface AttachmentResult {
@@ -619,8 +624,7 @@ export interface FigureItem {
   pdfName: string
   attachmentId: string
   page: number
-  /** 'figure' | 'table' */
-  kind: string
+  kind: FigureKind
   num: number
   caption?: string | null
   file: string

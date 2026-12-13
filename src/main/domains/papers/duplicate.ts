@@ -1,29 +1,56 @@
-import { allPapers } from '@main/domains/papers/repos/papers'
 import { type Core } from '@main/infra/core'
 import { type DbHandle } from '@main/infra/db/client'
-import { papers } from '@main/infra/db/drizzle'
-import { normalizeDoi } from '@shared/arxiv/domain'
-import { sql } from 'drizzle-orm'
+import { items, papers } from '@main/infra/db/drizzle'
+import { normalizeDoiKey, normalizePaperTitle } from '@shared/lib/paperDuplicateKeys'
+import { and, eq, type SQL, sql } from 'drizzle-orm'
 
 /**
- * @description 标题判重键：小写化并折叠连续空白。
- * @param title 原始标题。
- * @returns 规范化标题。
+ * @description 为单篇查重和批量建索引提供相同的候选范围及排序。
+ * @param handle 数据库句柄。
+ * @param condition 单篇判重时的候选筛选条件。
+ * @returns 只选取判重所需字段的查询。
  */
-export function normalizePaperTitle(title: unknown): string {
-  return String(title ?? '').toLocaleLowerCase().replace(/\s+/g, ' ').trim()
+function candidateQuery(handle: DbHandle, condition?: SQL) {
+  return handle.db
+    .select({ id: papers.id, title: papers.title, doi: papers.doi })
+    .from(papers)
+    .innerJoin(items, eq(papers.id, items.id))
+    .where(and(eq(items.type, 'paper'), condition))
+    // 同一毫秒内新增的论文按写入顺序排列，与批量索引的追加顺序一致。
+    .orderBy(items.createdAt, sql`${items}.rowid`)
 }
 
 /**
- * @description 标题命中时的 DOI 兼容判定：任一侧无 DOI 视为兼容，双侧都有则必须一致。
- * @param doi 待匹配 DOI。
- * @param candidateDoi 候选论文 DOI。
- * @returns 兼容返回 true。
+ * @description 优先精确匹配 DOI，标题兜底时跳过双方 DOI 均有效且不同的候选。
+ * @param doi 原始 DOI。
+ * @param title 原始标题。
+ * @param byDoi 按 DOI 键取首条候选。
+ * @param byTitle 按标题键取同名候选。
+ * @returns 命中的论文及匹配来源，未命中返回 null。
  */
-function doiCompatible(doi: string | null | undefined, candidateDoi: string | null | undefined): boolean {
-  const doiKey = normalizeDoi(doi ?? '').toLowerCase()
-  const candidateKey = normalizeDoi(candidateDoi ?? '').toLowerCase()
-  return !doiKey || !candidateKey || candidateKey === doiKey
+function matchDuplicate(
+  doi: string | null | undefined,
+  title: unknown,
+  byDoi: (key: string) => DuplicateCandidate | undefined,
+  byTitle: (key: string) => DuplicateCandidate[] | undefined,
+): DuplicateMatch | null {
+  const doiKey = normalizeDoiKey(doi)
+  const exact = doiKey
+    ? byDoi(doiKey)
+    : undefined
+  if (exact)
+    return { id: exact.id, match: 'doi' }
+
+  const titleKey = normalizePaperTitle(title)
+  if (!titleKey)
+    return null
+  const candidate = byTitle(titleKey)?.find((item) => {
+    const other = normalizeDoiKey(item.doi)
+    return !doiKey || !other || other === doiKey
+  })
+  return candidate
+    ? { id: candidate.id, match: 'title' }
+    : null
 }
 
 /**
@@ -34,24 +61,12 @@ function doiCompatible(doi: string | null | undefined, candidateDoi: string | nu
  * @returns 命中论文 id；未命中返回 null。
  */
 export function findDuplicate(handle: DbHandle, doi?: string | null, title?: string | null): string | null {
-  const doiKey = normalizeDoi(doi ?? '').toLowerCase()
-  if (doiKey) {
-    const row = handle.db
-      .select({ id: papers.id })
-      .from(papers)
-      .where(sql`lower(${papers.doi}) = ${doiKey}`)
-      .limit(1)
-      .get()
-    if (row)
-      return row.id
-  }
-
-  const titleKey = normalizePaperTitle(title)
-  if (!titleKey)
-    return null
-  const rows = handle.db.select({ id: papers.id, title: papers.title, doi: papers.doi }).from(papers).all()
-  const candidate = rows.find(row => normalizePaperTitle(row.title) === titleKey && doiCompatible(doi, row.doi))
-  return candidate?.id ?? null
+  return matchDuplicate(
+    doi,
+    title,
+    key => candidateQuery(handle, sql`doi_key(${papers.doi}) = ${key}`).limit(1).get(),
+    key => candidateQuery(handle, sql`paper_title_key(${papers.title}) = ${key}`).all(),
+  )?.id ?? null
 }
 
 /**
@@ -65,7 +80,7 @@ export interface DuplicateCandidate {
   /**
    * 论文标题。
    */
-  title: string
+  title: string | null
   /**
    * 论文 DOI。
    */
@@ -96,7 +111,7 @@ export interface DuplicateMatch {
  */
 export interface DuplicateIndex {
   /**
-   * 按 DOI 优先、标题兜底匹配库内论文；语义与 findDuplicate 一致并附匹配来源。
+   * 匹配库内论文并附匹配来源。
    */
   match: (doi: string | null | undefined, title: unknown) => DuplicateMatch | null
   /**
@@ -109,32 +124,16 @@ export interface DuplicateIndex {
  * @description 索引内部状态：双桶候选与 id → 桶键反查。
  */
 interface IndexState {
-  byTitle: Map<string, DuplicateCandidate[]>
-  byDoi: Map<string, DuplicateCandidate[]>
-  keysById: Map<string, { titleKey: string, doiKey: string }>
+  byTitle: Map<string, IndexedCandidate[]>
+  byDoi: Map<string, IndexedCandidate[]>
+  byId: Map<string, IndexedCandidate>
 }
 
-/**
- * @description 把候选移出索引现有桶（无记录则跳过）。
- * @param index 索引状态。
- * @param id 候选论文 id。
- */
-function removeCandidate(index: IndexState, id: string): void {
-  const previous = index.keysById.get(id)
-  if (!previous)
-    return
-  for (const [bucket, key] of [
-    [index.byTitle, previous.titleKey],
-    [index.byDoi, previous.doiKey],
-  ] as const) {
-    if (!key)
-      continue
-    const rest = bucket.get(key)?.filter(item => item.id !== id) ?? []
-    if (rest.length)
-      bucket.set(key, rest)
-    else bucket.delete(key)
-  }
-  index.keysById.delete(id)
+interface IndexedCandidate extends DuplicateCandidate {
+  // 更新元数据时保留首次入库顺序，避免同名候选的优先级变化。
+  order: number
+  titleKey: string
+  doiKey: string
 }
 
 /**
@@ -143,19 +142,34 @@ function removeCandidate(index: IndexState, id: string): void {
  * @param candidate 候选论文。
  */
 function insertCandidate(index: IndexState, candidate: DuplicateCandidate): void {
-  const titleKey = normalizePaperTitle(candidate.title)
-  if (titleKey) {
-    const bucket = index.byTitle.get(titleKey) ?? []
-    bucket.push(candidate)
-    index.byTitle.set(titleKey, bucket)
+  const previous = index.byId.get(candidate.id)
+  const entry = {
+    ...candidate,
+    order: previous?.order ?? index.byId.size,
+    titleKey: normalizePaperTitle(candidate.title),
+    doiKey: normalizeDoiKey(candidate.doi),
   }
-  const doiKey = normalizeDoi(candidate.doi ?? '').toLowerCase()
-  if (doiKey) {
-    const bucket = index.byDoi.get(doiKey) ?? []
-    bucket.push(candidate)
-    index.byDoi.set(doiKey, bucket)
+  for (const [buckets, field] of [
+    [index.byTitle, 'titleKey'],
+    [index.byDoi, 'doiKey'],
+  ] as const) {
+    const oldKey = previous?.[field]
+    if (oldKey) {
+      const rest = buckets.get(oldKey)?.filter(item => item !== previous) ?? []
+      if (rest.length)
+        buckets.set(oldKey, rest)
+      else buckets.delete(oldKey)
+    }
+    const key = entry[field]
+    if (!key)
+      continue
+    const bucket = buckets.get(key) ?? []
+    bucket.push(entry)
+    if (previous)
+      bucket.sort((a, b) => a.order - b.order)
+    buckets.set(key, bucket)
   }
-  index.keysById.set(candidate.id, { titleKey, doiKey })
+  index.byId.set(candidate.id, entry)
 }
 
 /**
@@ -167,38 +181,17 @@ export function createDuplicateIndex(core: Core): DuplicateIndex {
   const index: IndexState = {
     byTitle: new Map(),
     byDoi: new Map(),
-    keysById: new Map(),
+    byId: new Map(),
   }
-  for (const paper of allPapers(core.handle) as Array<{
-    id: string
-    title?: string
-    doi?: string | null
-  }>) {
-    insertCandidate(index, {
-      id: paper.id,
-      title: String(paper.title ?? ''),
-      doi: paper.doi ?? null,
-    })
-  }
+  for (const paper of candidateQuery(core.handle).all())
+    insertCandidate(index, paper)
   return {
-    match: (doi, title) => {
-      const doiKey = normalizeDoi(doi ?? '').toLowerCase()
-      if (doiKey) {
-        const hit = index.byDoi.get(doiKey)?.[0]
-        if (hit)
-          return { id: hit.id, match: 'doi' }
-      }
-      const titleKey = normalizePaperTitle(title)
-      if (!titleKey)
-        return null
-      const candidate = index.byTitle.get(titleKey)?.find(item => doiCompatible(doi, item.doi))
-      return candidate
-        ? { id: candidate.id, match: 'title' }
-        : null
-    },
-    add: (candidate) => {
-      removeCandidate(index, candidate.id)
-      insertCandidate(index, candidate)
-    },
+    match: (doi, title) => matchDuplicate(
+      doi,
+      title,
+      key => index.byDoi.get(key)?.[0],
+      key => index.byTitle.get(key),
+    ),
+    add: candidate => insertCandidate(index, candidate),
   }
 }
