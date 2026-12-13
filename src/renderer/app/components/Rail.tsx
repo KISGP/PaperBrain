@@ -14,7 +14,7 @@ import { readSidebarOrder, type SidebarSectionId } from '@renderer/lib/sidebarSe
 import { type View } from '@renderer/store/store'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   BookMarked,
   ChevronDown,
@@ -206,7 +206,6 @@ function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
  * 导航按钮保留固定图标槽，展开或收起时只淡入淡出文案。
  */
 export default function Rail() {
-  const queryClient = useQueryClient()
   const {
     view,
     setView,
@@ -300,25 +299,13 @@ export default function Rail() {
       toast('至少保留一个导航项')
       return
     }
-    void saveSetting({ hiddenNav: next }).then((ok) => {
-      if (ok) {
-        void queryClient.invalidateQueries({
-          queryKey: ['config'],
-        })
-      }
-    })
-  }, [hiddenNav, navOrder, queryClient])
+    void saveSetting({ hiddenNav: next })
+  }, [hiddenNav, navOrder])
   const hideSection = useCallback((id: SidebarSectionId) => {
     void saveSetting(id === 'groups'
       ? { showGroups: false }
-      : { showTags: false }).then((ok) => {
-      if (ok) {
-        void queryClient.invalidateQueries({
-          queryKey: ['config'],
-        })
-      }
-    })
-  }, [queryClient])
+      : { showTags: false })
+  }, [])
   const hideGroupsSection = useCallback(() => hideSection('groups'), [hideSection])
   const hideTagsSection = useCallback(() => hideSection('tags'), [hideSection])
 

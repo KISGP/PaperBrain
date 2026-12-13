@@ -12,7 +12,6 @@ import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
 import { effectiveMdBinding, isRecordableKey, MD_SHORTCUT_ACTIONS, mdKeyDisplay, type MdShortcutAction, type MdShortcutDiff, normalizeMdShortcutDiff, recordedKeyFromEvent, resolveAssignments } from '@renderer/lib/mdShortcuts'
 import { saveSetting } from '@renderer/lib/settings'
-import { useQueryClient } from '@tanstack/react-query'
 import { RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -122,7 +121,6 @@ function MdShortcutRow({
  */
 export default function MdShortcutsCard() {
   const { settings } = useApp()
-  const qc = useQueryClient()
   const diff = normalizeMdShortcutDiff(settings.mdShortcuts)
   const [recordingId, setRecordingId] = useState<string | null>(null)
   const [hint, setHint] = useState<string | null>(null)
@@ -134,16 +132,13 @@ export default function MdShortcutsCard() {
   const saveDiff = useCallback(
     async (next: MdShortcutDiff, overriddenNow?: Record<string, string>) => {
       await saveSetting({ mdShortcuts: next })
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      })
       setOverridden(
         overriddenNow && Object.keys(overriddenNow).length > 0
           ? overriddenNow
           : null,
       )
     },
-    [qc],
+    [],
   )
 
   // 录制态捕获级 keydown：Esc 取消；Backspace/Delete 清除绑定；其余键归一为键串后分配

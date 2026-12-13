@@ -34,29 +34,21 @@ import Wordbook from '@renderer/features/wordbook/components/Wordbook'
 import { cn } from '@renderer/lib/cn'
 import { listen } from '@renderer/lib/ipc'
 import { isUiMotionReduced } from '@renderer/lib/motion'
-import {
-  pxToRailWidth,
-  RAIL_WIDTH_COLLAPSED,
-  RAIL_WIDTH_MAX,
-  RAIL_WIDTH_MIN,
-  railWidthToPx,
-  readRailWidth,
-  remToPx,
-} from '@renderer/lib/railWidth'
+import { pxToRailWidth, RAIL_WIDTH_COLLAPSED, remToPx } from '@renderer/lib/railWidth'
 import { onUsedRootFontSizeChange } from '@renderer/lib/rootFontSize'
 import { saveSetting } from '@renderer/lib/settings'
 import { refreshUiThemeFromSettings } from '@renderer/lib/theme'
-import { useQueryClient } from '@tanstack/react-query'
+import { normalizeRailWidth, RAIL_WIDTH } from '@shared/lib/settingsMeta'
 import gsap from 'gsap'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Cell, Grid, Gridline, useGridRef } from 'react-resizable-panels'
 
 /* 顶栏行高：rem 声明，随根字号缩放 */
-const TOP_HEIGHT = '2.75rem'
+const TOP_HEIGHT = 2.75
 
 /* 内容列最小宽度：rem 声明，随根字号缩放 */
-const CONTENT_MIN_WIDTH = '20rem'
+const CONTENT_MIN_WIDTH = 20
 
 export default function App() {
   const [bootWelcome] = useState(
@@ -77,7 +69,6 @@ export default function App() {
 
 function AppShell() {
   const { view, setView, clearPaperRows, error, settings, sideOpen } = useApp()
-  const queryClient = useQueryClient()
   /* 库级变更事件桥：主窗常驻挂载，统一失效库载荷/详情/订阅查询 */
   useServerEvents()
   usePaperReadingEvents()
@@ -127,7 +118,7 @@ function AppShell() {
   useEffect(() => {
     return onUsedRootFontSizeChange(() => setTypographyRev(n => n + 1))
   }, [])
-  const railWidth = readRailWidth(settings.railWidth)
+  const railWidth = normalizeRailWidth(settings.railWidth)
   const railWidthRef = useRef(railWidth)
   railWidthRef.current = railWidth
   const sideOpenRef = useRef(sideOpen)
@@ -152,7 +143,7 @@ function AppShell() {
         return
       }
       if (sideOpen)
-        track.resize(railWidthToPx(railWidthRef.current))
+        track.resize(remToPx(railWidthRef.current))
       else
         track.collapse()
       timer = window.setTimeout(() => {
@@ -188,7 +179,7 @@ function AppShell() {
         return
       }
       if (sideOpenRef.current) {
-        const railTarget = railWidthToPx(railWidth)
+        const railTarget = remToPx(railWidth)
         if (Math.abs(rail.getSize().inPixels - railTarget) > 0.5)
           rail.resize(railTarget)
       }
@@ -204,16 +195,10 @@ function AppShell() {
   }, [railWidth, typographyRev, gridRef])
 
   /** 用户拖拽分隔条结束后，把当前轨道宽度写回设置 */
-  const saveRailWidth = (value: string): void => {
+  const saveRailWidth = (value: number): void => {
     if (value === railWidthRef.current)
       return
-    void saveSetting({ railWidth: value }).then((ok) => {
-      if (ok) {
-        void queryClient.invalidateQueries({
-          queryKey: ['config'],
-        })
-      }
-    })
+    void saveSetting({ railWidth: value })
   }
 
   /* 论文加载失败 → toast（ref 去重，避免 StrictMode 重复弹） */
@@ -336,8 +321,8 @@ function AppShell() {
             collapsible: true,
             collapsedSize: remToPx(RAIL_WIDTH_COLLAPSED),
             defaultSize: remToPx(initialRailSizeRef.current),
-            minSize: remToPx(RAIL_WIDTH_MIN),
-            maxSize: railWidthToPx(RAIL_WIDTH_MAX),
+            minSize: remToPx(RAIL_WIDTH.min),
+            maxSize: remToPx(RAIL_WIDTH.max),
           },
           {
             id: 'content',
@@ -362,8 +347,8 @@ function AppShell() {
           if (!track)
             return
           const px = track.getSize().inPixels
-          if (px < railWidthToPx(RAIL_WIDTH_MIN)) {
-            track.resize(railWidthToPx(RAIL_WIDTH_MIN))
+          if (px < remToPx(RAIL_WIDTH.min)) {
+            track.resize(remToPx(RAIL_WIDTH.min))
             return
           }
           saveRailWidth(pxToRailWidth(px))

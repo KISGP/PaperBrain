@@ -247,16 +247,12 @@ export default function useAttachments(
       if (dontAsk) {
         // 偏好保存失败不影响本次删除（下次再问一次）
         await saveSetting({ attachmentDeleteWarn: false })
-        void qc.invalidateQueries({
-          queryKey: ['config'],
-        })
       }
       runDelete(p.id, p.name)
     })()
   }, [
     deletePrompt,
     dontAsk,
-    qc,
     runDelete,
   ])
 

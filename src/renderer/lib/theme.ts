@@ -295,31 +295,6 @@ export function useEffectiveTheme(setting: ThemeSetting): 'light' | 'dark' {
 }
 
 /**
- * @description React 侧配色方案订阅：引用或自定义配对变化都会换键，供 canvas/three 等绘制层重取令牌。
- * @returns 方案状态键（引用 + 配对）。
- */
-export function useThemeScheme(): string {
-  const [key, setKey] = useState(() => schemeKey(currentScheme, currentPair))
-  useEffect(() => {
-    const sync = () => setKey(schemeKey(currentScheme, currentPair))
-    sync()
-    const unlisten = listen('theme-scheme-changed', (e) => {
-      const ref = normalizeThemeSchemeRef(e.payload?.scheme)
-      const pair = normalizeSchemePair(e.payload?.pair)
-      const resolvedPair = isCustomSchemeRef(ref)
-        ? pair
-        : null
-      const resolvedRef = isCustomSchemeRef(ref) && !resolvedPair
-        ? DEFAULT_THEME_SCHEME
-        : ref
-      setKey(schemeKey(resolvedRef, resolvedPair))
-    })
-    return unlisten
-  }, [])
-  return key
-}
-
-/**
  * @description React 侧已解析主题订阅：跨窗同步与系统切换都会触发重渲染（canvas 场景重绘用）。
  */
 export function useResolvedTheme(): 'light' | 'dark' {

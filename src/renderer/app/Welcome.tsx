@@ -5,14 +5,15 @@ import ModalShell from '@renderer/components/ui/ModalShell'
 import Segmented from '@renderer/components/ui/Segmented'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { cn } from '@renderer/lib/cn'
-import { broadcastUiFontSize, normalizeUiFontSize, UI_FONT_SIZES } from '@renderer/lib/fonts'
+import { broadcastUiFontSize, UI_FONT_SIZES } from '@renderer/lib/fonts'
 import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
 import { broadcastUiTheme, broadcastUiThemeScheme, normalizeTheme, THEME_OPTIONS } from '@renderer/lib/theme'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { normalizeUiFontSize, type UiFontSize } from '@shared/lib/settingsMeta'
 import { normalizeThemeSchemeRef, THEME_SCHEMES, type ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import { type ThemeSetting, type WelcomeStatus } from '@shared/types'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowLeftRight, Bookmark, Check, Database, FolderOpen, LogOut, Minus, Play, Plus, RefreshCw, Square, Wrench, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -158,7 +159,6 @@ function StepDots({ active, firstLabel }: { active: 1 | 2 | 3, firstLabel: strin
  * @remarks 仅在库选定（后端可用）后挂载，写入直接走库内设置。
  */
 function AppearanceStep({ settings, onFinish }: { settings: boolean, onFinish: () => void }): React.JSX.Element {
-  const qc = useQueryClient()
   const config = useQuery({
     queryKey: ['config'],
     queryFn: () => window.api.getConfig(),
@@ -171,25 +171,19 @@ function AppearanceStep({ settings, onFinish }: { settings: boolean, onFinish: (
   const saveTheme = (v: ThemeSetting): void => {
     if (v === themeSetting)
       return
-    void saveSetting({ theme: v }).then(() => qc.invalidateQueries({
-      queryKey: ['config'],
-    }))
+    void saveSetting({ theme: v })
     void broadcastUiTheme(v)
   }
   const saveScheme = (v: ThemeSchemeRef): void => {
     if (v === schemeRef)
       return
-    void saveSetting({ themeScheme: v }).then(() => qc.invalidateQueries({
-      queryKey: ['config'],
-    }))
+    void saveSetting({ themeScheme: v })
     void broadcastUiThemeScheme(v, null)
   }
-  const saveFontSize = (n: number): void => {
+  const saveFontSize = (n: UiFontSize): void => {
     if (n === uiFontSize)
       return
-    void saveSetting({ uiFontSize: n }).then(() => qc.invalidateQueries({
-      queryKey: ['config'],
-    }))
+    void saveSetting({ uiFontSize: n })
     broadcastUiFontSize(n)
   }
 

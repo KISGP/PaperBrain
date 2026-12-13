@@ -7,36 +7,17 @@
 
 import { emit, listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
+import { normalizeUiFontSize, UI_FONT_SIZE } from '@shared/lib/settingsMeta'
 
 type SettingsLike = Record<string, unknown> | undefined | null
 
 const SYSTEM_STACK
   = '-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif'
 
-/**
- * @description 默认根字号（px）；界面字号一律 rem，改动此处按比例缩放全部界面文字。
- */
-export const DEFAULT_UI_FONT_SIZE = 16
+const fontSizeLabels = { 14: '小', 16: '标准', 18: '大', 20: '特大' } as const
 
-/**
- * @description 界面字号档位（根字号 px）：标准 16 = 现有观感；设置页与引导页共用。
- */
-export const UI_FONT_SIZES = [
-  { label: '小', value: 14 },
-  { label: '标准', value: 16 },
-  { label: '大', value: 18 },
-  { label: '特大', value: 20 },
-] as const
-
-/**
- * @description 字号设置值归一：取整、限 10–24，非法值回落默认。
- */
-export function normalizeUiFontSize(value: unknown): number {
-  const n = Math.round(Number(value))
-  return Number.isFinite(n) && n >= 10 && n <= 24
-    ? n
-    : DEFAULT_UI_FONT_SIZE
-}
+/** 设置页与引导页共用的界面字号选项。 */
+export const UI_FONT_SIZES = UI_FONT_SIZE.options.map(value => ({ label: fontSizeLabels[value], value }))
 
 /**
  * @description 应用根字号（rem 基准）；写入 html 内联样式，组件无需感知。
@@ -236,7 +217,7 @@ async function readUiSettings(): Promise<{ uiFont: string, uiFontSize: number }>
     }
   }
   catch {
-    return { uiFont: '', uiFontSize: DEFAULT_UI_FONT_SIZE }
+    return { uiFont: '', uiFontSize: UI_FONT_SIZE.def }
   }
 }
 

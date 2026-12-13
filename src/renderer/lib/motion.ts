@@ -1,21 +1,12 @@
 import { emit, listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
-import { type UiMotionSetting } from '@shared/types'
+import { normalizeUiMotion, UI_MOTION, type UiMotionSetting } from '@shared/lib/settingsMeta'
 
 const MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
-let currentSetting: UiMotionSetting = 'system'
+let currentSetting: UiMotionSetting = UI_MOTION.def
 let settingRevision = 0
 let initialized = false
-
-/**
- * @description 解析设置值；缺失或非法值回落为跟随系统。
- */
-export function normalizeUiMotion(value: unknown): UiMotionSetting {
-  return value === 'full' || value === 'reduce' || value === 'system'
-    ? value
-    : 'system'
-}
 
 /**
  * @description 按设置值更新文档根节点的有效动效模式。

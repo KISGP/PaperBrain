@@ -14,7 +14,6 @@ import ConnectorSwitch, {
   connectorLabel,
 } from '@renderer/features/zotero/components/ConnectorSwitch'
 import { saveSetting } from '@renderer/lib/settings'
-import { useQueryClient } from '@tanstack/react-query'
 import { Compass } from 'lucide-react'
 import { useState } from 'react'
 
@@ -23,7 +22,6 @@ import { useState } from 'react'
  */
 export default function GeneralPanel() {
   const { settings } = useApp()
-  const qc = useQueryClient()
   const autoPdf = !!settings.autoDownloadPdf
   const deleteWarn = settings.attachmentDeleteWarn !== false
   const minimizeToTrayOnClose = settings.minimizeToTrayOnClose === true
@@ -35,9 +33,6 @@ export default function GeneralPanel() {
     minimizeToTrayOnClose?: boolean
   }) => {
     await saveSetting(patch)
-    void qc.invalidateQueries({
-      queryKey: ['config'],
-    })
   }
 
   return (

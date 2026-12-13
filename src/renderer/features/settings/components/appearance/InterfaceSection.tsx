@@ -9,7 +9,6 @@ import Switch from '@renderer/components/ui/Switch'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { saveSetting } from '@renderer/lib/settings'
 import { useUiStore } from '@renderer/store/store'
-import { useQueryClient } from '@tanstack/react-query'
 
 /**
  * @description 列表布局档位：表格 / 卡片。
@@ -24,7 +23,6 @@ const LIST_LAYOUT_OPTIONS = [
  */
 export default function InterfaceSection() {
   const { settings } = useApp()
-  const qc = useQueryClient()
   const listLayout: 'table' | 'card'
     = settings.listLayout === 'card'
       ? 'card'
@@ -36,11 +34,7 @@ export default function InterfaceSection() {
   const saveListLayout = (v: 'table' | 'card') => {
     if (v === listLayout)
       return
-    void saveSetting({ listLayout: v }).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting({ listLayout: v })
   }
 
   const saveListMultiExpand = (v: boolean) => {
@@ -51,9 +45,6 @@ export default function InterfaceSection() {
         return
       if (!v)
         useUiStore.getState().clearPaperRows()
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      })
     })
   }
 
@@ -61,11 +52,7 @@ export default function InterfaceSection() {
   const saveRoundedPanels = (v: boolean) => {
     if (v === roundedPanels)
       return
-    void saveSetting({ roundedPanels: v }).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting({ roundedPanels: v })
   }
 
   return (

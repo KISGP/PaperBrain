@@ -237,39 +237,23 @@ export default function ExtractPanel() {
   const saveConcurrency = (n: number) => {
     if (n === concurrency)
       return
-    void saveSetting({ extractConcurrency: n }).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting({ extractConcurrency: n })
   }
   const saveDetectConcurrency = (n: number) => {
     if (n === detectConcurrency)
       return
-    void saveSetting({ detectConcurrency: n }).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting({ detectConcurrency: n })
   }
   const saveInferenceDevice = (device: OnnxInferenceDevice) => {
     if (device === inferenceDevice)
       return
-    void saveSetting({ onnxInferenceDevice: device, onnxGpuDeviceId: gpuDeviceId }).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting({ onnxInferenceDevice: device, onnxGpuDeviceId: gpuDeviceId })
   }
   const saveGpuDevice = (value: string) => {
     const deviceId = normalizeOnnxGpuDeviceId(Number(value))
     if (deviceId === gpuDeviceId)
       return
-    void saveSetting({ onnxGpuDeviceId: deviceId }).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting({ onnxGpuDeviceId: deviceId })
   }
 
   const autoFigures = settings.autoExtractFigures !== false
@@ -278,11 +262,7 @@ export default function ExtractPanel() {
     autoExtractFigures?: boolean
     autoExtractReferences?: boolean
   }) => {
-    void saveSetting(patch).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting(patch)
   }
 
   return (

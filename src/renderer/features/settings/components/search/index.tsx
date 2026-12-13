@@ -12,7 +12,6 @@ import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
 import { SEARCH_CACHE_TTL_DEF } from '@shared/lib/settingsMeta'
-import { useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -22,7 +21,6 @@ import toast from 'react-hot-toast'
  */
 export default function SearchPanel() {
   const { settings } = useApp()
-  const qc = useQueryClient()
   // 搜索缓存 TTL（分钟，0=不缓存；非法/缺省回落 5）
   const configuredCacheTtl = String(
     Number.isFinite(Number(settings.searchCacheTtl))
@@ -60,9 +58,6 @@ export default function SearchPanel() {
       return
     }
     await saveSetting({ searchCacheTtl: n })
-    void qc.invalidateQueries({
-      queryKey: ['config'],
-    })
   }
 
   const clearCache = async () => {

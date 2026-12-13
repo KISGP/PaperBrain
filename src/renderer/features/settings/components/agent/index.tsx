@@ -143,13 +143,9 @@ export default function AgentSettingsPanel() {
           ...cur,
           [id]: { ...cur[id], enabled },
         },
-      }).then(() => {
-        void qc.invalidateQueries({
-          queryKey: ['config'],
-        })
       })
     },
-    [settings, qc],
+    [settings],
   )
 
   /** 手动引擎目录落库（null = 清除恢复自动探测）；目录先经主进程布局匹配与可运行性验证 */
@@ -163,15 +159,8 @@ export default function AgentSettingsPanel() {
           ...cur,
           [id]: { ...cur[id], engineDir: dir ?? undefined },
         },
-      }).then(() => {
-        void qc.invalidateQueries({
-          queryKey: ['config'],
-        })
       })
       setVerifyErrors(m => ({ ...m, [id]: '' }))
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      })
       // 引擎目录变了，强制重探并覆盖本机缓存
       void qc.fetchQuery({
         queryKey: ['agent-list-deep'],
@@ -285,14 +274,11 @@ export default function AgentSettingsPanel() {
       void saveSetting({
         agentPresets: next.map(entry => entry.preset),
       }).then(() => {
-        void qc.invalidateQueries({
-          queryKey: ['config'],
-        })
         // 广播给已打开的聊天面板即时刷新预置消息
         window.api.emit('agent-presets-changed')
       })
     },
-    [qc],
+    [],
   )
   const editPreset = useCallback(
     (i: number, patch: Partial<AgentPreset>) => {
@@ -324,13 +310,9 @@ export default function AgentSettingsPanel() {
           ...cur,
           [id]: { ...cur[id], enabled },
         },
-      }).then(() => {
-        void qc.invalidateQueries({
-          queryKey: ['config'],
-        })
       })
     },
-    [toolGroupsConf, qc],
+    [toolGroupsConf],
   )
 
   const rows = agents.data ?? []

@@ -16,6 +16,9 @@ import {
   EXTRACT_CONCURRENCY,
   LATEX_OVERLEAF_AUTO_SYNC_MINUTES_DEFAULT,
   LATEX_PREVIEW_RETENTION_DEFAULT,
+  normalizeRailWidth,
+  normalizeUiFontSize,
+  normalizeUiMotion,
   SEARCH_CACHE_TTL_DEF,
   TRANSLATE_CACHE_TTL_DEF,
   TRANSLATE_CONCURRENCY,
@@ -68,15 +71,11 @@ export function getSettings(core: Core): Json {
     listMultiExpand: true,
     // 圆角面板：内容面板内缩成圆角卡片（默认关闭）
     roundedPanels: false,
-    // 侧栏展开宽度（rem，可在 12.5–36 之间拖动调整）
-    railWidth: '12.5rem',
     searchCacheTtl: SEARCH_CACHE_TTL_DEF,
     easyScholarMetrics: [...EASY_SCHOLAR_DEFAULT_METRICS],
     uiFont: '',
-    uiFontSize: 16,
     // 从 Google Fonts 添加的字体家族名清单（css2 直链，选中态 uiFont 存 online:<Family>）
     onlineFonts: [],
-    uiMotion: 'system',
     annotationColors: [],
     createAnnotationCardByDefault: true,
     mdShortcuts: {},
@@ -139,6 +138,9 @@ export function getSettings(core: Core): Json {
       /* 存量值损坏则用默认 */
     }
   }
+  merged.railWidth = normalizeRailWidth(merged.railWidth)
+  merged.uiFontSize = normalizeUiFontSize(merged.uiFontSize)
+  merged.uiMotion = normalizeUiMotion(merged.uiMotion)
   merged.onnxInferenceDevice = normalizeOnnxInferenceDevice(merged.onnxInferenceDevice)
   merged.onnxGpuDeviceId = normalizeOnnxGpuDeviceId(merged.onnxGpuDeviceId)
   return merged
@@ -159,6 +161,12 @@ export function saveSettings(core: Core, patch: Json): boolean {
       accountPatch[k] = v
     else devicePatch[k] = v
   }
+  if (Object.hasOwn(devicePatch, 'railWidth'))
+    devicePatch.railWidth = normalizeRailWidth(devicePatch.railWidth)
+  if (Object.hasOwn(devicePatch, 'uiFontSize'))
+    devicePatch.uiFontSize = normalizeUiFontSize(devicePatch.uiFontSize)
+  if (Object.hasOwn(devicePatch, 'uiMotion'))
+    devicePatch.uiMotion = normalizeUiMotion(devicePatch.uiMotion)
   writeSettingsRow(core.handle, ACCOUNT_ROW_KEY, accountPatch)
   writeSettingsRow(core.localHandle, DEVICE_ROW_KEY, devicePatch)
   return true

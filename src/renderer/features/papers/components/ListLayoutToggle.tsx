@@ -6,12 +6,10 @@ import type React from 'react'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { saveSetting } from '@renderer/lib/settings'
-import { useQueryClient } from '@tanstack/react-query'
 import { GalleryVertical, List } from 'lucide-react'
 
 export default function ListLayoutSwitch() {
   const { settings } = useApp()
-  const qc = useQueryClient()
   const cur: 'table' | 'card'
     = settings.listLayout === 'card'
       ? 'card'
@@ -19,13 +17,7 @@ export default function ListLayoutSwitch() {
   const pick = (v: 'table' | 'card') => {
     if (v === cur)
       return
-    void saveSetting({ listLayout: v }).then((ok) => {
-      if (ok) {
-        void qc.invalidateQueries({
-          queryKey: ['config'],
-        })
-      }
-    })
+    void saveSetting({ listLayout: v })
   }
   const btn = (v: 'table' | 'card', Icon: React.ElementType, label: string) => (
     <Button

@@ -106,11 +106,7 @@ export default function SidebarSection() {
 
   // 侧边栏设置：顺序与两个独立显示开关都即时落库并刷新配置
   const saveSidebar = (patch: Record<string, unknown>) => {
-    void saveSetting(patch).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting(patch)
   }
 
   const saveSidebarOrder = (patch: Record<string, unknown>) => {

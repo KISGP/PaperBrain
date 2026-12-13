@@ -612,7 +612,7 @@ export type ThemeSetting = 'light' | 'dark' | 'system'
 /**
  * @description 界面动效设置值：跟随系统、始终开启或减少动效。
  */
-export type UiMotionSetting = 'system' | 'full' | 'reduce'
+export type { UiMotionSetting } from '@shared/lib/settingsMeta'
 
 /**
  * @description 自动提取的论文图表（Figure/Table 截图）。

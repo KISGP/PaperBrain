@@ -9,7 +9,6 @@ import { Input } from '@renderer/components/ui/Input'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { saveSetting } from '@renderer/lib/settings'
-import { useQueryClient } from '@tanstack/react-query'
 import { Loader, PlugZap } from 'lucide-react'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
@@ -19,7 +18,6 @@ import toast from 'react-hot-toast'
  */
 export default function ProxySettings() {
   const { settings } = useApp()
-  const qc = useQueryClient()
   const settingsProxy = String(settings.proxy ?? '')
   const [proxyDraft, setProxyDraft] = useState<{
     settingsValue: string
@@ -32,9 +30,6 @@ export default function ProxySettings() {
 
   const save = async (value: string) => {
     await saveSetting({ proxy: value })
-    void qc.invalidateQueries({
-      queryKey: ['config'],
-    })
   }
 
   const test = async () => {

@@ -78,11 +78,7 @@ export default function EasyScholarSettings({ settings }: { settings: Settings }
     setMetricDraft(next)
     setMetricsSaving(true)
     try {
-      if (await saveSetting({ easyScholarMetrics: next })) {
-        await qc.invalidateQueries({
-          queryKey: ['config'],
-        })
-      }
+      await saveSetting({ easyScholarMetrics: next })
     }
     finally {
       setMetricDraft(null)

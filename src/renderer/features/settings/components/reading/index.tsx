@@ -10,14 +10,12 @@ import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { emit } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
-import { useQueryClient } from '@tanstack/react-query'
 
 /**
  * @description 阅读分类：标注颜色与高亮批注卡默认行为。
  */
 export default function ReadingSection() {
   const { settings } = useApp()
-  const qc = useQueryClient()
   const savedDefault = settings.createAnnotationCardByDefault
   const createAnnotationCardByDefault = typeof savedDefault === 'boolean'
     ? savedDefault
@@ -27,9 +25,6 @@ export default function ReadingSection() {
     const enabled = !createAnnotationCardByDefault
     if (!await saveSetting({ createAnnotationCardByDefault: enabled }))
       return
-    void qc.invalidateQueries({
-      queryKey: ['config'],
-    })
     try {
       emit('annotation-card-default-changed', { enabled })
     }

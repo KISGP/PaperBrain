@@ -30,7 +30,6 @@ import {
   type ThemeSchemeRef,
 } from '@shared/lib/themeSchemes'
 import { type ThemeSetting } from '@shared/types'
-import { useQueryClient } from '@tanstack/react-query'
 import { nanoid } from 'nanoid'
 import { useState } from 'react'
 
@@ -49,7 +48,6 @@ function nextCustomSchemeName(customs: readonly CustomThemeScheme[]): string {
  */
 export default function ThemeSection() {
   const { settings } = useApp()
-  const qc = useQueryClient()
   const themeSetting = normalizeTheme(settings.theme)
   const customSchemes = normalizeCustomSchemes(settings.themeSchemeCustom)
   const schemeRef = normalizeThemeSchemeRef(settings.themeScheme)
@@ -66,11 +64,7 @@ export default function ThemeSection() {
   const saveTheme = (v: ThemeSetting) => {
     if (v === themeSetting)
       return
-    void saveSetting({ theme: v }).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting({ theme: v })
     void broadcastUiTheme(v)
   }
 
@@ -83,11 +77,7 @@ export default function ThemeSection() {
       : null
     if (isCustomSchemeRef(v) && !pair)
       return
-    void saveSetting({ themeScheme: v }).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting({ themeScheme: v })
     void broadcastUiThemeScheme(v, pair)
   }
 
@@ -114,11 +104,7 @@ export default function ThemeSection() {
     const patch: Record<string, unknown> = { themeSchemeCustom: next }
     if (!draft.id)
       patch.themeScheme = ref
-    void saveSetting(patch).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting(patch)
     if (!draft.id || ref === themeScheme) {
       void broadcastUiThemeScheme(ref, customSchemePair(scheme))
     }
@@ -134,11 +120,7 @@ export default function ThemeSection() {
     }
     if (active)
       patch.themeScheme = DEFAULT_THEME_SCHEME
-    void saveSetting(patch).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting(patch)
     if (active)
       void broadcastUiThemeScheme(DEFAULT_THEME_SCHEME, null)
     setSchemeEditor(null)

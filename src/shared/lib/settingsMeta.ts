@@ -1,9 +1,58 @@
 /**
- * @description 数值型设置的默认值与合法区间唯一事实源：主进程读取钳制、renderer 设置页控件
+ * @description 设置默认值、合法区间与档位的唯一事实源：主进程读写、渲染层设置页控件
  * 与消费端回落全部同源，禁止各侧手抄字面量。
- * 提取池：区域渲染/业务提取并行工作进程数区间。
  */
 
+export const UI_FONT_SIZE = {
+  def: 16,
+  options: [14, 16, 18, 20],
+} as const
+
+/** 侧栏展开宽度，单位为 rem。 */
+export const RAIL_WIDTH = { def: 12.5, min: 12.5, max: 36 } as const
+
+/** 界面动效模式。 */
+export const UI_MOTION = {
+  def: 'system',
+  options: ['system', 'full', 'reduce'],
+} as const
+
+/** 界面根字号。 */
+export type UiFontSize = typeof UI_FONT_SIZE.options[number]
+
+/** 界面动效设置。 */
+export type UiMotionSetting = typeof UI_MOTION.options[number]
+
+/**
+ * @description 仅接受界面提供的数字字号档位。
+ * @param value 原始字号。
+ * @returns 合法档位或默认字号。
+ */
+export function normalizeUiFontSize(value: unknown): UiFontSize {
+  return UI_FONT_SIZE.options.find(size => size === value) ?? UI_FONT_SIZE.def
+}
+
+/**
+ * @description 限制侧栏展开宽度并保留两位小数。
+ * @param value 原始宽度，单位为 rem。
+ * @returns 规范化宽度，非有限数或非数字回落默认值。
+ */
+export function normalizeRailWidth(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value))
+    return RAIL_WIDTH.def
+  return Number(Math.min(RAIL_WIDTH.max, Math.max(RAIL_WIDTH.min, value)).toFixed(2))
+}
+
+/**
+ * @description 校验界面动效模式。
+ * @param value 原始动效设置。
+ * @returns 合法模式或默认模式。
+ */
+export function normalizeUiMotion(value: unknown): UiMotionSetting {
+  return UI_MOTION.options.find(mode => mode === value) ?? UI_MOTION.def
+}
+
+/** 提取池：区域渲染与业务提取并行工作进程数区间。 */
 export const EXTRACT_CONCURRENCY = { def: 1, min: 1, max: 4 } as const
 
 /** 检测池：版面检测并行工作进程数区间。 */

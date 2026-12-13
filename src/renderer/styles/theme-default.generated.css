@@ -21,14 +21,7 @@
   --color-accent-line: #abbdf9;
   --color-scrollbar: #cdced6;
   --color-scrollbar-hover: #b9bbc6;
-  --color-graph-active-fg: #3a5bc7;
-  --color-graph-point: #8da4ef;
-  --color-graph-point-hi: #3e63dd;
-  --color-graph-point-dim: #cdced6;
-  --color-graph-point-out: #d9d9e0;
-  --color-graph-edge: #e0e1e6;
   --color-graph-edge-hi: #cdced6;
-  --color-graph-line-hi: #8da4ef;
 }
 
 :root[data-theme="dark"] {
@@ -53,12 +46,5 @@
   --color-accent-line: #3a4f97;
   --color-scrollbar: #43484e;
   --color-scrollbar-hover: #5a6169;
-  --color-graph-active-fg: #9eb1ff;
-  --color-graph-point: #435db1;
-  --color-graph-point-hi: #3e63dd;
-  --color-graph-point-dim: #2e3135;
-  --color-graph-point-out: #272a2d;
-  --color-graph-edge: #272a2d;
   --color-graph-edge-hi: #43484e;
-  --color-graph-line-hi: #435db1;
 }

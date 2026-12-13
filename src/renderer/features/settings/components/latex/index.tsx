@@ -109,11 +109,7 @@ export default function LatexSettings() {
 
   // 保存 Overleaf 自动同步设置并跨窗广播，同步面板监听后即时调整定时；落盘成功后回读配置。
   const saveOverleafAutoSync = async (patch: { latexOverleafAutoSync?: boolean, latexOverleafAutoSyncMinutes?: number }) => {
-    if (!(await saveOverleafAutoSyncSetting(patch, autoSync)))
-      return
-    await qc.invalidateQueries({
-      queryKey: ['config'],
-    })
+    await saveOverleafAutoSyncSetting(patch, autoSync)
   }
 
   const savePath = async (key: 'latexEngineDir' | 'latexCacheDir') => {
@@ -122,9 +118,6 @@ export default function LatexSettings() {
       if (picked.canceled || !picked.path)
         return
       await saveSetting({ [key]: picked.path })
-      await qc.invalidateQueries({
-        queryKey: ['config'],
-      })
       await qc.invalidateQueries({
         queryKey: ['latex-engine-status'],
       })
@@ -555,9 +548,6 @@ export default function LatexSettings() {
               options={retentionOptions}
               onChange={(value) => {
                 void saveSetting({ latexPreviewRetentionDays: value })
-                  .then(() => qc.invalidateQueries({
-                    queryKey: ['config'],
-                  }))
                   .catch((e) => {
                     const message = String((e as Error)?.message ?? e)
                     logger().error('[latex] 保存预览保留时长失败', message)

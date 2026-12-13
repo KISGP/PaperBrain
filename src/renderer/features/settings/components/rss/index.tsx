@@ -65,9 +65,6 @@ export default function RssSources() {
       if (!ok)
         return
       void qc.invalidateQueries({
-        queryKey: ['config'],
-      })
-      void qc.invalidateQueries({
         queryKey: ['rss-feeds'],
       })
       void qc.invalidateQueries({

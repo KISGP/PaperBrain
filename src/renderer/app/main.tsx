@@ -5,10 +5,11 @@ import { initUiTypography } from '@renderer/lib/fonts'
 import { emit, listen } from '@renderer/lib/ipc'
 import { initLogger } from '@renderer/lib/logger'
 import { initUiMotion } from '@renderer/lib/motion'
+import { queryClient } from '@renderer/lib/queryClient'
 import { initUiTheme } from '@renderer/lib/theme'
 import { themedToastOptions } from '@renderer/lib/toast'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, ZOTERO_CONNECTOR_READY_EVENT, type ZoteroConnectorBindFailure } from '@shared/zotero'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import toast from 'react-hot-toast'
 import '@renderer/styles/index.css'
@@ -57,12 +58,6 @@ listen(ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, ({ payload }) => {
   )
 })
 emit(ZOTERO_CONNECTOR_READY_EVENT)
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: { refetchOnWindowFocus: false, staleTime: 30_000, retry: 0 },
-  },
-})
 
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={queryClient}>

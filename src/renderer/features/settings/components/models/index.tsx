@@ -13,7 +13,6 @@ import { DetailField, GroupCaption } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
 import { profilesOf } from '@shared/lib/translateEngines'
-import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, PlugZap, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
@@ -23,7 +22,6 @@ import toast from 'react-hot-toast'
  */
 export default function ModelSettings() {
   const { settings } = useApp()
-  const qc = useQueryClient()
   // 本地草稿：新增/编辑/删除先改草稿再落库；未设置过草稿时以设置现值渲染
   const [drafts, setDrafts] = useState<TranslateProfile[] | null>(null)
   const [testingId, setTestingId] = useState<string | null>(null)
@@ -33,9 +31,6 @@ export default function ModelSettings() {
   const persist = async (next: TranslateProfile[]) => {
     setDrafts(next)
     await saveSetting({ translateProfiles: next })
-    void qc.invalidateQueries({
-      queryKey: ['config'],
-    })
   }
 
   const edit = (id: string, patch: Partial<TranslateProfile>) => {

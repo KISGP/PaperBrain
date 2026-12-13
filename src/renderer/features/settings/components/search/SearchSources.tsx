@@ -13,13 +13,11 @@ import Switch from '@renderer/components/ui/Switch'
 import { activeSourceIds, SEARCH_SOURCES, type SearchSourceDef, type SearchSourceEnableMap, sourceAvailable, sourceEnabled, sourceUnavailableReason } from '@renderer/features/search/net/lib/sources'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
-import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, Globe } from 'lucide-react'
 import { useCallback, useState } from 'react'
 
 export default function SearchSourcesPanel() {
   const { settings } = useApp()
-  const qc = useQueryClient()
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({})
   // API Key 编辑草稿（键 = settings 键名；未编辑的键回落显示库中值，失焦清草稿）
   const [keyDrafts, setKeyDrafts] = useState<Record<string, string>>({})
@@ -32,13 +30,9 @@ export default function SearchSourcesPanel() {
           ...cur,
           [id]: { ...cur[id], enabled },
         },
-      }).then(() => {
-        void qc.invalidateQueries({
-          queryKey: ['config'],
-        })
       })
     },
-    [settings, qc],
+    [settings],
   )
 
   /** Key 落库：草稿与库中值一致则跳过；保存后清草稿回到库中值展示 */
@@ -55,13 +49,9 @@ export default function SearchSourcesPanel() {
       })
       if (value === String(settings[cred.key] ?? ''))
         return
-      void saveSetting({ [cred.key]: value }).then(() => {
-        void qc.invalidateQueries({
-          queryKey: ['config'],
-        })
-      })
+      void saveSetting({ [cred.key]: value })
     },
-    [settings, qc, keyDrafts],
+    [settings, keyDrafts],
   )
 
   const enabledIds = activeSourceIds(settings)

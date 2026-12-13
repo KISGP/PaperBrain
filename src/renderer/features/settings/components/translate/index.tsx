@@ -26,7 +26,6 @@ import {
 } from '@shared/lib/settingsMeta'
 import { COMMERCIAL_ENGINE_FIELDS, COMMERCIAL_ENGINE_HINTS, COMMERCIAL_ENGINE_OPTIONS, commercialCfgsOf, commercialRawOf, type CommercialTranslateEngine, profilesOf, TRANSLATE_ENGINE_OPTIONS, type TranslateCommercialCfgs, WORD_ENGINE_EXTRA_OPTIONS } from '@shared/lib/translateEngines'
 import { type Settings } from '@shared/types'
-import { useQueryClient } from '@tanstack/react-query'
 import AlibabaCloud from '@thesvg/react/alibaba-cloud'
 import Azure from '@thesvg/react/azure'
 import DeepL from '@thesvg/react/deepl'
@@ -97,7 +96,6 @@ const LABEL_WIDTHS: Partial<Record<CommercialTranslateEngine, string>> = { aliyu
  */
 function CommercialCards() {
   const { settings } = useApp()
-  const qc = useQueryClient()
   // 本地草稿：编辑先改草稿再落库；未设置过草稿时以设置现值渲染。
   // base 用原始读侧(不过滤齐备性):半配置条目保留在草稿表,整表回写不抹掉其他引擎填了一半的凭证
   const [drafts, setDrafts] = useState<TranslateCommercialCfgs | null>(null)
@@ -108,9 +106,6 @@ function CommercialCards() {
   const persist = async (next: TranslateCommercialCfgs) => {
     setDrafts(next)
     await saveSetting({ translateCommercial: next })
-    void qc.invalidateQueries({
-      queryKey: ['config'],
-    })
   }
 
   const edit = (engine: CommercialTranslateEngine, key: string, value: string) => {
@@ -229,7 +224,6 @@ function CommercialCards() {
  */
 export default function TranslateSettings() {
   const { settings } = useApp()
-  const qc = useQueryClient()
   const [stats, setStats] = useState<{
     cacheCount: number
     glossaryPapers: number
@@ -237,9 +231,6 @@ export default function TranslateSettings() {
 
   const save = async (patch: Partial<Settings>) => {
     await saveSetting(patch)
-    void qc.invalidateQueries({
-      queryKey: ['config'],
-    })
   }
 
   // 引擎下拉选项：「模型」页档案在前、内置免费引擎居中、凭证齐备的商业引擎在后；

@@ -15,7 +15,6 @@ import { cn } from '@renderer/lib/cn'
 import { emit } from '@renderer/lib/ipc'
 import { saveSetting } from '@renderer/lib/settings'
 import { type AnnColor, annColorsOf } from '@shared/lib/annColors'
-import { useQueryClient } from '@tanstack/react-query'
 import Sketch from '@uiw/react-color-sketch'
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -56,7 +55,6 @@ function randomPastel(): string {
 
 export default function AnnColors() {
   const { settings } = useApp()
-  const qc = useQueryClient()
   const colors = annColorsOf(settings)
   const [editing, setEditing] = useState<Editing | null>(null)
 
@@ -74,9 +72,6 @@ export default function AnnColors() {
 
   const save = async (next: AnnColor[]) => {
     const ok = await saveSetting({ annotationColors: next })
-    void qc.invalidateQueries({
-      queryKey: ['config'],
-    })
     if (!ok)
       return
     try {

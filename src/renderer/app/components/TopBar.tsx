@@ -168,12 +168,7 @@ export default function TopBar() {
     const next = effective === 'dark'
       ? 'light'
       : 'dark'
-    void saveSetting({ theme: next }).then((ok) => {
-      if (ok) {
-        void qc.invalidateQueries({
-          queryKey: ['config'],
-        })
-      }
+    void saveSetting({ theme: next }).then(() => {
       void broadcastUiTheme(next, false)
     })
   }

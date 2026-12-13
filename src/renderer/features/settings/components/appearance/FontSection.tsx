@@ -13,13 +13,13 @@ import {
   broadcastUiFont,
   broadcastUiFontSize,
   ensureOnlineFontCss,
-  normalizeUiFontSize,
   PRESET_FONTS,
   removeOnlineFontCss,
   UI_FONT_SIZES,
 } from '@renderer/lib/fonts'
 import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
+import { normalizeUiFontSize, type UiFontSize } from '@shared/lib/settingsMeta'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -44,11 +44,7 @@ export default function FontSection() {
   const [onlineDialog, setOnlineDialog] = useState(false)
   // 选中字体 = 存设置 + 跨窗广播（onPick 与导入后自动应用共用）
   const pickFont = (id: string) => {
-    void saveSetting({ uiFont: id }).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting({ uiFont: id })
     void broadcastUiFont(id)
   }
   // 在线字体校验落库：css2 验证通过写入 settings 并立即应用
@@ -61,25 +57,17 @@ export default function FontSection() {
       return result
     await saveSetting({
       onlineFonts: [...onlineFamilies, name],
-    }).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    })
     pickFont(`online:${name}`)
     return 'ok'
   }
   const uiFontSize = normalizeUiFontSize(settings.uiFontSize)
 
   // 根字号即时生效：本窗先应用并广播，库写入与配置刷新随后跟上
-  const saveUiFontSize = (size: number) => {
+  const saveUiFontSize = (size: UiFontSize) => {
     if (size === uiFontSize)
       return
-    void saveSetting({ uiFontSize: size }).then(() =>
-      void qc.invalidateQueries({
-        queryKey: ['config'],
-      }),
-    )
+    void saveSetting({ uiFontSize: size })
     broadcastUiFontSize(size)
   }
 
@@ -142,11 +130,7 @@ export default function FontSection() {
                     removeOnlineFontCss(family)
                     void saveSetting({
                       onlineFonts: onlineFamilies.filter(f => f !== family),
-                    }).then(() =>
-                      void qc.invalidateQueries({
-                        queryKey: ['config'],
-                      }),
-                    )
+                    })
                     if (String(settings.uiFont ?? '') === id)
                       pickFont('')
                     return
@@ -156,11 +140,7 @@ export default function FontSection() {
                       queryKey: ['fonts'],
                     })
                     if (r?.resetToSystem) {
-                      void saveSetting({ uiFont: '' }).then(() =>
-                        void qc.invalidateQueries({
-                          queryKey: ['config'],
-                        }),
-                      )
+                      void saveSetting({ uiFont: '' })
                       void broadcastUiFont('')
                     }
                   })

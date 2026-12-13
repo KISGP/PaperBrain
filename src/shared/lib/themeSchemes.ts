@@ -268,22 +268,8 @@ export interface ThemeSchemeTokens {
   scrollbar: string
   /** 滚动条悬停。 */
   scrollbarHover: string
-  /** 图谱选中文字。 */
-  graphActiveFg: string
-  /** 图谱点。 */
-  graphPoint: string
-  /** 图谱点高亮。 */
-  graphPointHi: string
-  /** 图谱点变暗。 */
-  graphPointDim: string
-  /** 图谱外部点。 */
-  graphPointOut: string
-  /** 图谱边。 */
-  graphEdge: string
-  /** 图谱边高亮。 */
+  /** 白板默认连线色。 */
   graphEdgeHi: string
-  /** 图谱连线高亮。 */
-  graphLineHi: string
 }
 
 /**
@@ -405,14 +391,7 @@ const CSS_VAR_BY_TOKEN: Record<keyof ThemeSchemeTokens, string> = {
   accentLine: '--color-accent-line',
   scrollbar: '--color-scrollbar',
   scrollbarHover: '--color-scrollbar-hover',
-  graphActiveFg: '--color-graph-active-fg',
-  graphPoint: '--color-graph-point',
-  graphPointHi: '--color-graph-point-hi',
-  graphPointDim: '--color-graph-point-dim',
-  graphPointOut: '--color-graph-point-out',
-  graphEdge: '--color-graph-edge',
   graphEdgeHi: '--color-graph-edge-hi',
-  graphLineHi: '--color-graph-line-hi',
 }
 
 /**
@@ -744,14 +723,7 @@ function pairTokens(pair: RadixSchemePair, mode: ThemeMode): ThemeSchemeTokens {
     accentLine: radixStep(pair.accent, mode, 7),
     scrollbar: radixStep(pair.neutral, mode, 7),
     scrollbarHover: radixStep(pair.neutral, mode, 8),
-    graphActiveFg: radixStep(pair.accent, mode, 11),
-    graphPoint: radixStep(pair.accent, mode, 8),
-    graphPointHi: radixStep(pair.accent, mode, 9),
-    graphPointDim: radixStep(pair.neutral, mode, light ? 7 : 5),
-    graphPointOut: radixStep(pair.neutral, mode, light ? 6 : 4),
-    graphEdge: radixStep(pair.neutral, mode, light ? 5 : 4),
     graphEdgeHi: radixStep(pair.neutral, mode, 7),
-    graphLineHi: radixStep(pair.accent, mode, 8),
   }
 }
 
