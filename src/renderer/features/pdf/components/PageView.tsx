@@ -41,7 +41,6 @@ function PageView({
   scale,
   priority,
   gutterWidth,
-  gutterInFlow,
   annotationsVisible,
   annotations,
   lastCreatedInk,
@@ -96,7 +95,6 @@ function PageView({
   /** 当前页优先（链接/文本层错峰加载的快通道）；横向模式传 |n-page|<=1，同屏可见页同为快通道 */
   priority?: boolean
   gutterWidth: number
-  gutterInFlow: boolean
   annotationsVisible: boolean
   annotations: Annotation[]
   /** 最近保存的笔迹标注：对应页面自动进入选中态。 */
@@ -398,7 +396,7 @@ function PageView({
   const failed = bmp?.failed
   // settled 尺寸：wrap 与批注/链接几何基准（quads 归一化坐标以此为像素基，天然与桥接后的内容对齐）
   const size = {
-    w: Math.round(pageInfo.width * scale),
+    w: pageInfo.width * scale,
     h: pageInfo.height * scale,
   }
   const hoveredRegion = hovered?.rect ?? null
@@ -486,9 +484,9 @@ function PageView({
   return (
     <div
       className="relative flex items-start"
-      // 纵向排版以纸张为对齐框，批注与连线仍使用含两侧轨道的局部坐标。
+      // 排版以纸张为对齐框，批注与连线仍使用含两侧轨道的局部坐标。
       style={{
-        marginInline: ov.showGutters && !gutterInFlow
+        marginInline: ov.showGutters
           ? -gutterWidth
           : undefined,
       }}

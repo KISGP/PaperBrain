@@ -8,7 +8,7 @@ import { type PdfRenderResult } from '@renderer/features/pdf/pdfWorker/pdfDocTyp
 import { createStore } from 'zustand/vanilla'
 
 /**
- * @description 相邻纸张的基础间距，与页面容器的 gap-3 一致。
+ * @description 相邻纸张之间固定的 CSS 像素间距。
  */
 export const PDF_PAGE_GAP = 12
 const PADY = 24
@@ -53,17 +53,7 @@ export const ANN_GUTTER_WIDTH = 200
  */
 export type ViewMode = 'vertical' | 'dual' | 'horizontal'
 
-/**
- * @description 页面排布表：纵向单栏每页一行；双栏配对成行；横向按列排（colOffsets 为页左缘 X）。
- */
-export interface PageLayout {
-  heights: number[]
-  widths: number[]
-  offsets: number[]
-  rows: Array<{ pages: number[], offset: number, height: number }>
-  colOffsets: number[]
-  contentH: number
-}
+export type PageLayout = ReturnType<typeof buildLayout>
 
 /**
  * @description 单页位图状态：PageView 按页订阅；bitmap 暂存使页短暂离开虚拟化窗口后重进免重渲染。
@@ -87,6 +77,8 @@ export interface PageBitmapState {
 export interface ViewportState {
   /** settled 容器宽（pages 容器 clientWidth；interactive 期间保持结算值） */
   containerW: number
+  /** 横向页面垂直居中的可用高度。 */
+  containerH: number
   /** 容器尺寸仍在结算，首屏保持加载状态。 */
   layoutPending: boolean
   /** settled scale */
@@ -109,6 +101,7 @@ export interface ViewportInputs {
   pageCount: number
   client: PdfDocClient | null
   annotationsVisible: boolean
+  gutterPages?: ReadonlySet<number>
 }
 
 /**
@@ -128,117 +121,139 @@ export interface PageSurfaceEls {
   textLayer: HTMLElement
 }
 
-const EMPTY_LAYOUT: PageLayout = {
-  heights: [],
-  widths: [],
-  offsets: [],
-  rows: [],
-  colOffsets: [],
-  contentH: 0,
-}
-
 /**
- * @description 页 → 所在行（双栏；纵向每页自成一行）。rows 空时回退自身一行。
+ * @description 原始尺寸只在换文档、补测或切换模式时累加。页间距和边距始终以 CSS 像素计。
  */
-function rowOfPage(n: number, rows: Array<{ pages: number[] }>): number {
-  for (let i = 0; i < rows.length; i++) {
-    if (rows[i].pages.includes(n))
-      return i
-  }
-  return Math.max(0, n - 1)
-}
-
-/**
- * @description 返回视口顶部所在的纵向行，页间距归入前一行。
- */
-function rowAtTop(rows: PageLayout['rows'], top: number): PageLayout['rows'][number] {
-  let row = rows[0]
-  for (let i = 1; i < rows.length && rows[i].offset <= top; i++)
-    row = rows[i]
-  return row
-}
-
-/**
- * @description 横向落页定位：目标页（0 基 idx）页中心对齐视口中点所需的 scrollLeft（中点判定下落页即当前页）。
- */
-function centeredScrollLeft(idx: number, colOffsets: number[], widths: number[], clientW: number): number {
-  return Math.max(0, (colOffsets[idx] ?? 0) + (widths[idx] ?? 0) / 2 - clientW / 2)
-}
-
-/**
- * @description 布局表构建（纯函数）：纵向单栏每页一行；双栏 1-2/3-4 配对（行高取较大者、行内顶对齐）。
- *  横向单行按列排，contentH 为最高页。
- */
-function buildLayout(viewMode: ViewMode, pageSizes: { w: number, h: number }[], scale: number): PageLayout {
-  const heights = pageSizes.map(s => Math.round(s.h * scale))
-  const widths = pageSizes.map(s => Math.round(s.w * scale))
-  if (viewMode === 'dual') {
-    const rows: Array<{ pages: number[], offset: number, height: number }> = []
-    let y = PADY
-    for (let i = 0; i < heights.length; i += 2) {
-      // 右页存在条件是 i+2 <= 总页数（含「第 2 页恰为最后一页」），仅末行奇数页时无右页
-      const pages = [
-        i + 1,
-        ...(i + 2 <= heights.length
-          ? [i + 2]
-          : []),
-      ]
-      const h = Math.max(...pages.map(p => heights[p - 1]))
-      rows.push({ pages, offset: y, height: h })
-      y += h + PDF_PAGE_GAP
-    }
-    const offsets = Array.from({ length: heights.length }, () => 0)
-    for (const r of rows) {
-      for (const p of r.pages) offsets[p - 1] = r.offset
-    }
-    return {
-      heights,
-      widths,
-      offsets,
-      rows,
-      colOffsets: [],
-      contentH: 0,
-    }
-  }
-  if (viewMode === 'horizontal') {
-    const colOffsets: number[] = []
-    let x = PADX
-    for (let i = 0; i < widths.length; i++) {
-      colOffsets.push(x)
-      x += widths[i] + PDF_PAGE_GAP
-    }
-    const contentH = heights.length
-      ? Math.max(...heights)
+function buildLayout(mode: ViewMode, sizes: ViewportInputs['pageSizes'], initialScale: number, gutterPages?: ReadonlySet<number>) {
+  const horizontal = mode === 'horizontal'
+  const step = mode === 'dual'
+    ? 2
+    : 1
+  const count = sizes.length
+  const groups: Array<{ pages: number[], start: number, fixed: number, height: number, width: number }> = []
+  let length = 0
+  let gutters = 0
+  let maxWidth = 0
+  let maxHeight = 0
+  for (let i = 0; i < count; i += step) {
+    const first = sizes[i]
+    const second = step === 2
+      ? sizes[i + 1]
+      : undefined
+    const height = Math.max(first.h, second?.h ?? 0)
+    const width = first.w + (second?.w ?? 0)
+    const pages = second
+      ? [i + 1, i + 2]
+      : [i + 1]
+    const gutter = horizontal && gutterPages?.has(i + 1)
+      ? ANN_GUTTER_WIDTH
       : 0
-    return {
-      heights,
-      widths,
-      offsets: [],
-      rows: [],
-      colOffsets,
-      contentH,
-    }
-  }
-  const offsets: number[] = []
-  const rows: Array<{ pages: number[], offset: number, height: number }> = []
-  let y = PADY
-  for (let i = 0; i < heights.length; i++) {
-    offsets.push(y)
-    rows.push({
-      pages: [i + 1],
-      offset: y,
-      height: heights[i],
+    groups.push({
+      pages,
+      start: length,
+      fixed: gutters + gutter,
+      height,
+      width,
     })
-    y += heights[i] + PDF_PAGE_GAP
+    gutters += 2 * gutter
+    length += horizontal ? width : height
+    maxWidth = Math.max(maxWidth, width)
+    maxHeight = Math.max(maxHeight, height)
+  }
+
+  const atScale = (scale: number) => {
+    const offset = (i: number) => (horizontal ? PADX : PADY) + groups[i].fixed + groups[i].start * scale + i * PDF_PAGE_GAP
+    const index = (page: number) => Math.floor((page - 1) / step)
+    const row = (page: number) => {
+      const i = index(page)
+      const group = groups[i]
+      return {
+        pages: group.pages,
+        offset: offset(i),
+        height: group.height * scale,
+      }
+    }
+    const width = (page: number) => sizes[page - 1].w * scale
+    const at = (point: number) => {
+      let lo = 0
+      let hi = groups.length
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >>> 1
+        if (offset(mid) <= point)
+          lo = mid
+        else hi = mid
+      }
+      return lo
+    }
+    const range = (start: number, extent: number, extra = 0) => {
+      const pages: number[] = []
+      const end = Math.min(groups.length - 1, at(start + extent) + extra)
+      for (let i = Math.max(0, at(start) - extra); i <= end; i++)
+        pages.push(...groups[i].pages)
+      return pages
+    }
+    const extent = length * scale + Math.max(0, groups.length - 1) * PDF_PAGE_GAP
+    const pair = step === 2 && count > 1
+    const widest = maxWidth * scale + (pair ? PDF_PAGE_GAP : 0)
+    const frame = (w: number, h: number, gutter: number) => {
+      const inset = horizontal
+        ? 0
+        : Math.max(0, gutter * (pair ? 2 : 1) - Math.max(0, (w - widest) / 2))
+      const contentW = horizontal
+        ? extent + gutters + 2 * PADX
+        : Math.max(w, widest) + 2 * inset
+      const contentH = (horizontal
+        ? maxHeight * scale
+        : extent) + 2 * PADY
+      const position = (page: number) => {
+        const i = index(page)
+        if (horizontal) {
+          return {
+            left: offset(i),
+            top: Math.max(PADY, (h - sizes[page - 1].h * scale) / 2),
+          }
+        }
+        const group = groups[i]
+        const paired = group.pages.length === 2
+        const paper = group.width * scale + (paired ? PDF_PAGE_GAP : 0)
+        const center = Math.max(0, (w - paper) / 2)
+        const shift = paired && paper <= w
+          ? gutter
+          : 0
+        const right = page !== group.pages[0]
+          ? width(page - 1) + PDF_PAGE_GAP + 2 * gutter
+          : 0
+        return {
+          left: inset + center - shift + right,
+          top: offset(i),
+        }
+      }
+      return { inset, contentW, contentH, position }
+    }
+    return {
+      count,
+      scale,
+      horizontal,
+      row,
+      width,
+      frame,
+      range,
+      rowAt: (point: number) => row(at(point) * step + 1),
+    }
   }
   return {
-    heights,
-    widths,
-    offsets,
-    rows,
-    colOffsets: [],
-    contentH: 0,
+    ...atScale(initialScale),
+    atScale,
   }
+}
+
+const EMPTY_LAYOUT = buildLayout('vertical', [], 1)
+
+/**
+ * @description 横向视图以目标页中心定位。
+ */
+function centeredScrollLeft(page: number, layout: PageLayout, clientW: number): number {
+  return Math.max(0, layout.row(page).offset + layout.width(page) / 2 - clientW / 2)
 }
 
 /**
@@ -251,6 +266,7 @@ export class PdfViewportEngine {
   /** 订阅源：React 经 useViewport 按切片订阅；引擎内部经 getState/setState 读写 */
   readonly store = createStore<ViewportState>(() => ({
     containerW: 0,
+    containerH: 0,
     layoutPending: false,
     scale: 1.2,
     viewMode: 'vertical',
@@ -275,7 +291,7 @@ export class PdfViewportEngine {
   private anchor: { page: number, ratio: number } = { page: 1, ratio: 0 }
   /** 换页回写抑制截止时间戳（goPage/goToPos 平滑滚动与布局恢复期间不计当前页） */
   private suppressScrollUntil = 0
-  private prevLayout: PageLayout = EMPTY_LAYOUT
+  private restoreLayout: PageLayout | null = null
   /** interactive 期间最近一次容器宽（结算值来源） */
   private lastW = 0
   private lastH = 0
@@ -306,6 +322,7 @@ export class PdfViewportEngine {
   setContainer(el: HTMLElement | null): void {
     if (this.el === el)
       return
+    this.cancelZoom()
     if (this.ro) {
       this.ro.disconnect()
       this.ro = null
@@ -331,10 +348,15 @@ export class PdfViewportEngine {
    * @remarks StrictMode 重跑 effect 时允许同一实例重新接收文档输入。
    */
   setInputs(inputs: ViewportInputs, initialView?: InitialView): void {
-    const sizesChanged = inputs.pageSizes !== this.inputs.pageSizes
+    const prev = this.inputs.gutterPages
+    const guttersChanged = this.store.getState().layout.horizontal && prev !== inputs.gutterPages
+      && (prev?.size !== inputs.gutterPages?.size || Array.from(prev ?? []).some(page => !inputs.gutterPages?.has(page)))
+    const sizesChanged = inputs.pageSizes !== this.inputs.pageSizes || guttersChanged
     const documentChanged = inputs.client !== this.inputs.client
+    if (documentChanged || initialView)
+      this.cancelZoom()
     this.inputs = inputs
-    if (!sizesChanged && !initialView) {
+    if (!sizesChanged && !initialView && !documentChanged) {
       this.scheduleRasters()
       return
     }
@@ -352,12 +374,17 @@ export class PdfViewportEngine {
     }
     if (initialView) {
       const s = this.store.getState()
-      const page = Math.min(initialView.page, inputs.pageCount)
+      const page = Math.max(1, Math.min(initialView.page, inputs.pageCount))
       this.pageRef = page
       this.anchor = { page, ratio: initialView.ratioY ?? 0 }
       const containerW = this.el?.clientWidth ?? s.containerW
       const scale = initialView.scale ?? s.scale
-      this.store.setState({ page, scale, containerW })
+      this.store.setState({
+        page,
+        scale,
+        containerW,
+        containerH: this.el?.clientHeight ?? 0,
+      })
       this.relayout()
       return
     }
@@ -392,12 +419,13 @@ export class PdfViewportEngine {
     if (layout !== retained.layout || retained.mode !== state.viewMode)
       return
     this.suppressScrollUntil = Date.now() + LAYOUT_SUPPRESS_MS
-    const idx = retained.page - 1
+    if (retained.page > layout.count)
+      return
     if (retained.mode === 'horizontal') {
-      el.scrollLeft = layout.colOffsets[idx] + retained.ratio * layout.widths[idx]
+      el.scrollLeft = layout.row(retained.page).offset + retained.ratio * layout.width(retained.page)
     }
     else {
-      const row = layout.rows[rowOfPage(retained.page, layout.rows)]
+      const row = layout.row(retained.page)
       if (row)
         el.scrollTop = row.offset + retained.ratio * row.height
     }
@@ -409,17 +437,16 @@ export class PdfViewportEngine {
   private captureMeasuredScroll(): { page: number, ratio: number, mode: ViewMode } | null {
     const el = this.el
     const { layout, viewMode } = this.store.getState()
-    if (!el || !layout.heights.length)
+    if (!el || !layout.count)
       return null
     if (viewMode === 'horizontal') {
-      const idx = this.pageRef - 1
       return {
         page: this.pageRef,
-        ratio: (el.scrollLeft - layout.colOffsets[idx]) / Math.max(1, layout.widths[idx]),
+        ratio: (el.scrollLeft - layout.row(this.pageRef).offset) / Math.max(1, layout.width(this.pageRef)),
         mode: viewMode,
       }
     }
-    const row = rowAtTop(layout.rows, el.scrollTop)
+    const row = layout.rowAt(el.scrollTop)
     return {
       page: row.pages[0],
       ratio: (el.scrollTop - row.offset) / Math.max(1, row.height),
@@ -431,12 +458,13 @@ export class PdfViewportEngine {
    * @description 设置 scale（数字或 updater，与 setState 同形）：布局即时提交，栅格按去抖窗口重排。
    */
   setScale(action: number | ((prev: number) => number)): void {
-    const cur = this.store.getState().scale
+    const cur = this.zoom?.target ?? this.store.getState().scale
+    this.cancelZoom()
     const raw = typeof action === 'function'
       ? action(cur)
       : action
     const next = Math.max(SCALE_MIN, Math.min(SCALE_MAX, +raw.toFixed(3)))
-    if (next === cur)
+    if (next === this.store.getState().scale)
       return
     this.commitScale(next)
   }
@@ -463,6 +491,7 @@ export class PdfViewportEngine {
    * @description 切换视图形态，进入横向滚动时按当前可用高度缩放一次。
    */
   setViewMode(mode: ViewMode): void {
+    this.cancelZoom()
     const s = this.store.getState()
     if (s.viewMode === mode)
       return
@@ -496,26 +525,30 @@ export class PdfViewportEngine {
    * @param behavior 首次定位使用 instant，手动导航默认平滑滚动。
    */
   goToPos(target: number, ratioY: number, verticalOffset = 80, behavior: ScrollBehavior = 'smooth'): void {
+    this.cancelZoom()
+    this.restoreLayout = null
     const el = this.el
     const t = Math.min(Math.max(1, target), this.inputs.pageCount || 1)
     this.anchor = { page: t, ratio: ratioY }
     this.setPageValue(t)
     if (!el)
       return
-    const { rows, colOffsets, widths, heights } = this.store.getState().layout
+    const { layout } = this.store.getState()
+    if (!layout.count)
+      return
     const suppressMs = behavior === 'smooth'
       ? 700
       : LAYOUT_SUPPRESS_MS
     this.suppressScrollUntil = Date.now() + suppressMs
     if (this.store.getState().viewMode === 'horizontal') {
       el.scrollTo({
-        left: centeredScrollLeft(t - 1, colOffsets, widths, el.clientWidth),
+        left: centeredScrollLeft(t, layout, el.clientWidth),
         behavior,
       })
     }
     else {
-      const row = rows[rowOfPage(t, rows)]
-      const rowH = row?.height || heights[t - 1] || 1
+      const row = layout.row(t)
+      const rowH = row.height || 1
       const y = (row?.offset ?? 0) + Math.round(ratioY * rowH)
       el.scrollTo({
         top: Math.max(0, y - verticalOffset),
@@ -531,13 +564,13 @@ export class PdfViewportEngine {
   getReadingPosition(): { page: number, ratioY: number } | null {
     const el = this.el
     const { layout, viewMode } = this.store.getState()
-    if (!el || !layout.heights.length)
+    if (!el || !layout.count)
       return null
     if (viewMode === 'horizontal')
       return { page: this.pageRef, ratioY: 0 }
 
     const top = el.scrollTop
-    const row = rowAtTop(layout.rows, top)
+    const row = layout.rowAt(top)
 
     return {
       page: row.pages[0],
@@ -590,6 +623,7 @@ export class PdfViewportEngine {
    *  setInputs/setContainer 接线复用（StrictMode 卸载-重挂模拟）；doc client 生命周期归调用方，此处不触碰。
    */
   destroy(): void {
+    this.cancelZoom()
     if (this.settleTimer)
       window.clearTimeout(this.settleTimer)
     if (this.alignTimer)
@@ -643,7 +677,9 @@ export class PdfViewportEngine {
     }
     const { viewMode, layout } = this.store.getState()
     if (viewMode === 'dual') {
-      const row = layout.rows[rowOfPage(this.pageRef, layout.rows)]
+      const row = layout.count
+        ? layout.row(this.pageRef)
+        : null
       if (row?.pages.length === 2) {
         const [left, right] = row.pages
         const width = pageSizes[left - 1].w + pageSizes[right - 1].w
@@ -658,11 +694,11 @@ export class PdfViewportEngine {
    */
   private relayout(restoreScroll = true): void {
     const s = this.store.getState()
-    const layout = buildLayout(s.viewMode, this.inputs.pageSizes, s.scale)
-    this.prevLayout = s.layout
+    const layout = buildLayout(s.viewMode, this.inputs.pageSizes, s.scale, this.inputs.gutterPages)
+    this.restoreLayout = restoreScroll && s.layout.count
+      ? layout
+      : null
     this.store.setState({ layout })
-    if (restoreScroll)
-      this.restoreScrollForLayout()
     this.recomputeVirtualization()
     this.scheduleRasters()
   }
@@ -673,10 +709,14 @@ export class PdfViewportEngine {
   private commitScale(next: number): void {
     const s = this.store.getState()
     const prev = s.scale
-    const layout = buildLayout(s.viewMode, this.inputs.pageSizes, next)
-    this.prevLayout = s.layout
+    const layout = s.layout.horizontal === (s.viewMode === 'horizontal')
+      ? {
+          ...s.layout.atScale(next),
+          atScale: s.layout.atScale,
+        }
+      : buildLayout(s.viewMode, this.inputs.pageSizes, next, this.inputs.gutterPages)
+    this.restoreLayout = this.pendingZoom ? null : layout
     this.store.setState({ scale: next, layout })
-    this.restoreScrollForLayout()
     this.recomputeVirtualization()
     this.cancelStaleRasters()
     this.applySurfaceTransforms()
@@ -687,31 +727,21 @@ export class PdfViewportEngine {
   }
 
   /**
-   * @description 布局重排后的滚动恢复：保持「当前页」不跳变，按形态恢复滚动位置（旧布局有内容且真变化才动作）。
+   * @description 等虚拟容器尺寸生效后恢复位置，避免旧滚动范围截断新坐标。
    */
   private restoreScrollForLayout(): void {
     const el = this.el
-    const prev = this.prevLayout
     const layout = this.store.getState().layout
-    if (!el || !prev.heights.length || !layout.heights.length)
+    if (!el || !layout.count)
       return
-    const changed
-      = prev.heights.length !== layout.heights.length
-        || prev.heights.some((h, i) => h !== layout.heights[i])
-        || prev.rows.length !== layout.rows.length
-        || prev.colOffsets.length !== layout.colOffsets.length
-        || prev.colOffsets.some((x, i) => x !== layout.colOffsets[i])
-    if (!changed)
-      return
-    const idx = Math.min(Math.max(0, this.pageRef - 1), layout.heights.length - 1)
+    const page = Math.min(Math.max(1, this.pageRef), layout.count)
     this.suppressScrollUntil = Date.now() + LAYOUT_SUPPRESS_MS
     if (this.store.getState().viewMode === 'horizontal') {
-      el.scrollLeft = centeredScrollLeft(idx, layout.colOffsets, layout.widths, el.clientWidth)
+      el.scrollLeft = centeredScrollLeft(page, layout, el.clientWidth)
     }
     else {
-      const row = layout.rows[rowOfPage(idx + 1, layout.rows)]
-      const ratio = this.anchor.ratio || 0
-      const target = (row?.offset ?? layout.offsets[idx]) + ratio * (row?.height ?? layout.heights[idx])
+      const row = layout.row(page)
+      const target = row.offset + this.anchor.ratio * row.height
       el.scrollTop = Math.max(0, target)
     }
   }
@@ -721,45 +751,33 @@ export class PdfViewportEngine {
   /**
    * @description 虚拟化窗口重算：可见页集合 ∪ 最近渲染页，按离当前页远近保留 BUFFER 页。
    */
-  private recomputeVirtualization(): void {
+  private recomputeVirtualization(preview: number[] = []): void {
     const s = this.store.getState()
     const n = this.inputs.pageSizes.length
     if (!n)
       return
-    const { rows } = s.layout
-    let visible: number[]
-    if (s.viewMode === 'dual' && rows.length) {
-      const r = rowOfPage(s.page, rows)
-      visible = [
-        ...rows[Math.max(0, r - 1)].pages,
-        ...rows[r].pages,
-        ...rows[Math.min(rows.length - 1, r + 1)].pages,
-      ]
-    }
-    else if (s.viewMode === 'horizontal') {
-      visible = [
-        s.page - 2,
-        s.page - 1,
-        s.page,
-        s.page + 1,
-        s.page + 2,
-      ].filter(p => p >= 1 && p <= n)
-    }
-    else {
-      visible = [s.page - 1, s.page, s.page + 1].filter(p => p >= 1 && p <= n)
-    }
+    const { layout } = s
+    if (!layout.count)
+      return
+    const el = this.el
+    const start = layout.horizontal
+      ? this.pendingZoom?.left ?? el?.scrollLeft
+      : this.pendingZoom?.top ?? el?.scrollTop
+    const size = layout.horizontal ? el?.clientWidth : el?.clientHeight
+    const visible = layout.range(start ?? 0, size ?? 0, 1)
+    const required = new Set([
+      ...visible,
+      ...preview,
+      ...this.openingPages.filter(p => p >= 1 && p <= n),
+      ...layout.row(Math.min(n, Math.max(1, s.page))).pages,
+    ])
     const prev = s.renderPages.filter(p => p >= 1 && p <= n)
-    const opening = new Set(this.openingPages)
-    const uniq = [
-      ...new Set([
-        ...visible,
-        ...prev,
-        ...opening,
-      ]),
-    ]
-    uniq.sort((a, b) => Number(opening.has(b)) - Number(opening.has(a))
-      || Math.abs(a - s.page) - Math.abs(b - s.page) || a - b)
-    const next = uniq.slice(0, Math.max(BUFFER, opening.size)).sort((a, b) => a - b)
+    for (const p of prev.sort((a, b) => Math.abs(a - s.page) - Math.abs(b - s.page))) {
+      if (required.size >= BUFFER)
+        break
+      required.add(p)
+    }
+    const next = [...required].sort((a, b) => a - b)
     const same
       = next.length === s.renderPages.length && next.every((v, i) => v === s.renderPages[i])
     if (same)
@@ -773,15 +791,16 @@ export class PdfViewportEngine {
     let dropped = false
     for (const key of Object.keys(bitmaps)) {
       const p = +key
-      if (!keep.has(p) && bitmaps[p].bitmap) {
+      if (!keep.has(p)) {
         bitmaps[p].bitmap?.close()
-        bitmaps[p] = { ...bitmaps[p], bitmap: null }
+        delete bitmaps[p]
         dropped = true
       }
     }
     if (dropped)
       this.store.setState({ bitmaps })
-    this.scheduleRasters()
+    if (!this.pendingZoom)
+      this.scheduleRasters()
   }
 
   // ---------- 内部：测量扰动与两相位结算 ----------
@@ -817,7 +836,8 @@ export class PdfViewportEngine {
   private settle(): void {
     this.phase = 'settled'
     this.commitStaged()
-    this.store.setState({ containerW: this.lastW, layoutPending: false })
+    this.store.setState({ containerW: this.lastW, containerH: this.lastH, layoutPending: false })
+    this.recomputeVirtualization()
   }
 
   /**
@@ -900,20 +920,169 @@ export class PdfViewportEngine {
       return
     this.scrollRaf = requestAnimationFrame(() => {
       this.scrollRaf = 0
+      if (this.zoom || this.pendingZoom)
+        return
+      this.recomputeVirtualization()
       if (Date.now() < this.suppressScrollUntil)
         return
       this.computeCur()
     })
   }
 
+  readonly previewScale = createStore<number | null>(() => null)
+  private zoom: { page: number, x: number, y: number, u: number, v: number, target: number } | null = null
+  private zoomFrame = 0
+  private zoomTimer = 0
+  private gutter = 0
+  private pendingZoom: { left: number, top: number } | null = null
+
+  private clearPreview(): void {
+    this.el?.querySelectorAll<HTMLElement>('[data-pdf-slot]').forEach((slot) => {
+      slot.style.transform = ''
+    })
+    this.previewScale.setState(null)
+  }
+
+  private cancelZoom(): void {
+    if (!this.zoom && !this.pendingZoom)
+      return
+    cancelAnimationFrame(this.zoomFrame)
+    window.clearTimeout(this.zoomTimer)
+    this.zoomFrame = 0
+    this.zoom = null
+    this.pendingZoom = null
+    this.clearPreview()
+  }
+
+  /**
+   * @description 页面槽位挂载后同步预览，或在新文档尺寸生效后一次性恢复指针锚点。
+   */
+  syncPageSlots(layout: PageLayout, gutter: number): void {
+    const el = this.el
+    if (!el || this.store.getState().layout !== layout)
+      return
+    this.gutter = gutter
+    if (this.restoreLayout === layout) {
+      this.restoreLayout = null
+      this.restoreScrollForLayout()
+    }
+    if (this.pendingZoom) {
+      const { left, top } = this.pendingZoom
+      this.pendingZoom = null
+      this.clearPreview()
+      el.scrollLeft = left
+      el.scrollTop = top
+      this.computeCur()
+    }
+    else if (this.zoom) {
+      this.paintZoom()
+      return
+    }
+    this.recomputeVirtualization()
+  }
+
+  private projectZoom() {
+    const el = this.el
+    const z = this.zoom
+    const { layout, containerW, containerH } = this.store.getState()
+    if (!z || !el || z.page > layout.count)
+      return
+    const target = layout.atScale(z.target)
+    const frame = target.frame(containerW, containerH, this.gutter)
+    const pos = frame.position(z.page)
+    const left = Math.max(0, Math.min(frame.contentW - el.clientWidth, pos.left + z.u * z.target - z.x))
+    const top = Math.max(0, Math.min(frame.contentH - el.clientHeight, pos.top + z.v * z.target - z.y))
+    return { frame, left, top, target }
+  }
+
+  private paintZoom = (): void => {
+    const el = this.el
+    const projection = this.projectZoom()
+    if (!el || !projection)
+      return
+    const { frame, left, top, target } = projection
+    const { layout, containerW, containerH } = this.store.getState()
+    const base = layout.frame(containerW, containerH, this.gutter)
+    const dx = el.scrollLeft - left
+    const dy = el.scrollTop - top
+    const k = target.scale / layout.scale
+    const pages = target.horizontal
+      ? target.range(left, el.clientWidth, 1)
+      : target.range(top, el.clientHeight, 1)
+    this.recomputeVirtualization(pages)
+    el.querySelectorAll<HTMLElement>('[data-pdf-slot]').forEach((slot) => {
+      const page = Number(slot.dataset.pdfSlot)
+      if (page > layout.count)
+        return
+      const from = base.position(page)
+      const to = frame.position(page)
+      slot.style.transform = `translate(${to.left - from.left + dx}px,${to.top - from.top + dy}px) scale(${k})`
+    })
+    this.previewScale.setState(target.scale)
+  }
+
+  private finishZoom = (): void => {
+    cancelAnimationFrame(this.zoomFrame)
+    this.zoomFrame = 0
+    const projection = this.projectZoom()
+    if (!projection || projection.target.scale === this.store.getState().scale) {
+      this.cancelZoom()
+      this.scheduleRasters()
+      return
+    }
+    this.zoom = null
+    this.pendingZoom = { left: projection.left, top: projection.top }
+    this.commitScale(projection.target.scale)
+  }
+
   private onWheel = (e: WheelEvent): void => {
     if (e.ctrlKey) {
       e.preventDefault()
-      this.setScale(s => (e.deltaY < 0
-        ? s * 1.1
-        : s / 1.1))
+      const el = this.el
+      const { layout, containerW, containerH } = this.store.getState()
+      if (!el || !layout.count || !e.deltaY || this.pendingZoom)
+        return
+      if (!this.zoom) {
+        const rect = el.getBoundingClientRect()
+        const x = e.clientX - rect.left
+        const y = e.clientY - rect.top
+        const px = x + el.scrollLeft
+        const py = y + el.scrollTop
+        const frame = layout.frame(containerW, containerH, this.gutter)
+        const pages = layout.rowAt(layout.horizontal ? px : py).pages
+        const page = pages[1] && px >= frame.position(pages[1]).left
+          ? pages[1]
+          : pages[0]
+        const pos = frame.position(page)
+        this.zoom = {
+          page,
+          x,
+          y,
+          u: (px - pos.left) / layout.scale,
+          v: (py - pos.top) / layout.scale,
+          target: layout.scale,
+        }
+      }
+      // 行滚轮约三行一格，像素滚轮约一百像素一格，保留触控板的小数增量。
+      const unit = e.deltaMode === 1
+        ? 100 / 3
+        : e.deltaMode === 2
+          ? 100
+          : 1
+      const delta = Math.max(-100, Math.min(100, e.deltaY * unit))
+      this.zoom.target = Math.max(SCALE_MIN, Math.min(SCALE_MAX, this.zoom.target * 1.1 ** (-delta / 100)))
+      if (!this.zoomFrame) {
+        this.zoomFrame = requestAnimationFrame(() => {
+          this.zoomFrame = 0
+          this.paintZoom()
+        })
+      }
+      window.clearTimeout(this.zoomTimer)
+      this.zoomTimer = window.setTimeout(this.finishZoom, 120)
       return
     }
+    if (this.zoom)
+      this.finishZoom()
     if (this.store.getState().viewMode !== 'horizontal')
       return
     // 滚轮即横滚：纵向滚距映射到 scrollLeft（deltaX 通道原样叠加，触控板横滑一致）
@@ -930,51 +1099,19 @@ export class PdfViewportEngine {
     const el = this.el
     if (!el)
       return
-    const { heights, offsets, rows, colOffsets } = this.store.getState().layout
-    if (this.store.getState().viewMode === 'horizontal') {
-      const n = colOffsets.length
-      if (!n)
-        return
-      const anchorX = el.scrollLeft + el.clientWidth / 2
-      let idx = 0
-      for (let i = 0; i < n; i++) {
-        if (colOffsets[i] <= anchorX)
-          idx = i
-        else break
-      }
-      const cur = idx + 1
-      this.anchor = { page: cur, ratio: 0 }
-      if (cur !== this.pageRef)
-        this.setPageValue(cur)
+    const { layout } = this.store.getState()
+    if (!layout.count)
       return
-    }
-    const n = heights.length
-    if (!n)
-      return
-    const anchorY = el.scrollTop + Math.min(el.clientHeight * 0.35, 220)
-    if (this.store.getState().viewMode === 'dual' && rows.length) {
-      let r = 0
-      for (let i = 0; i < rows.length; i++) {
-        if (rows[i].offset <= anchorY)
-          r = i
-        else break
-      }
-      const cur = rows[r].pages[0]
-      this.anchor = { page: cur, ratio: 0 }
-      if (cur !== this.pageRef)
-        this.setPageValue(cur)
-      return
-    }
-    let idx = 0
-    for (let i = 0; i < n; i++) {
-      if (offsets[i] <= anchorY)
-        idx = i
-      else break
-    }
-    const cur = idx + 1
+    const point = layout.horizontal
+      ? el.scrollLeft + el.clientWidth / 2
+      : el.scrollTop + Math.min(el.clientHeight * 0.35, 220)
+    const row = layout.rowAt(point)
+    const cur = row.pages[0]
     this.anchor = {
       page: cur,
-      ratio: Math.max(0, Math.min(1, (el.scrollTop - offsets[idx]) / (heights[idx] || 1))),
+      ratio: layout.horizontal
+        ? 0
+        : Math.max(0, Math.min(1, (el.scrollTop - row.offset) / (row.height || 1))),
     }
     if (cur !== this.pageRef)
       this.setPageValue(cur)
@@ -1086,6 +1223,8 @@ export class PdfViewportEngine {
    */
   private requestRaster(page: number): void {
     const s = this.store.getState()
+    if (!s.renderPages.includes(page) || (this.zoom && s.bitmaps[page]?.bitmap))
+      return
     const client = this.inputs.client
     if (!client)
       return
@@ -1104,16 +1243,11 @@ export class PdfViewportEngine {
         if (!res)
           return
         const current = this.store.getState()
-        if (!this.el || !current.renderPages.includes(page)) {
+        if (!this.el || scale !== current.scale || !current.renderPages.includes(page)) {
           res.bitmap.close()
           return
         }
         if (this.phase === 'interactive') {
-          // 相位门控：动画期不入 store 不上屏；途中缩放 tick 已换档的过期结果直接丢弃
-          if (scale !== current.scale) {
-            res.bitmap.close()
-            return
-          }
           this.staged = this.staged.filter((e) => {
             if (e.page !== page)
               return true
@@ -1148,6 +1282,9 @@ export class PdfViewportEngine {
           return
         if (this.inFlight.get(page) === scale)
           this.inFlight.delete(page)
+        const current = this.store.getState()
+        if (!this.el || scale !== current.scale || !current.renderPages.includes(page))
+          return
         const prev = this.store.getState().bitmaps[page]
         this.store.setState({
           bitmaps: {

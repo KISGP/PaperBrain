@@ -8,16 +8,15 @@ import { type ChatSnapshot, defaultAgentIdOf, useAgentStore } from '@renderer/fe
 import SelectionTranslationPanel from '@renderer/features/annotations/components/SelectionTranslationPanel'
 import useAnnotationCardLayouts from '@renderer/features/annotations/hooks/useAnnotationCardLayouts'
 import useAnnotations from '@renderer/features/annotations/hooks/useAnnotations'
-import { type AnnotationSpill } from '@renderer/features/annotations/lib/annotationLayout'
+import { type AnnotationSpill, firstPageOf } from '@renderer/features/annotations/lib/annotationLayout'
 import { sortAnnotationsByReadingOrder } from '@renderer/features/annotations/lib/readingOrder'
 import FindBar from '@renderer/features/pdf/components/FindBar'
-import FindHighlightLayer from '@renderer/features/pdf/components/FindHighlightLayer'
 import PageView from '@renderer/features/pdf/components/PageView'
 import { useFindSession } from '@renderer/features/pdf/hooks/useFindSession'
 import usePdfDoc from '@renderer/features/pdf/hooks/usePdfDoc'
 import { useViewport } from '@renderer/features/pdf/hooks/useViewport'
 import { useReadingEvidence } from '@renderer/features/pdf/lib/readingEvidence'
-import { ANN_GUTTER_WIDTH, PDF_PAGE_GAP, PdfViewportEngine, type ViewMode } from '@renderer/features/pdf/lib/viewportEngine'
+import { ANN_GUTTER_WIDTH, PdfViewportEngine, type ViewMode } from '@renderer/features/pdf/lib/viewportEngine'
 import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { type OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import FormulaPanel from '@renderer/features/reader/components/FormulaPanel'
@@ -427,6 +426,20 @@ export default function ReaderPdf() {
   const [opened, setOpened] = useState(false)
   const onOpened = useCallback(() => setOpened(true), [])
   const pageInfos = pagesMeta?.pages
+  const annotations = anns[active.key]
+  const gutterPages = useMemo(() => {
+    const pages = new Set<number>()
+    if (annotationsVisible) {
+      for (const annotation of annotations ?? []) {
+        if (annotation.kind === 'ink' || annotation.kind === 'text')
+          continue
+        const first = firstPageOf(annotation)
+        if (first)
+          pages.add(first)
+      }
+    }
+    return pages
+  }, [annotations, annotationsVisible])
   // 页尺寸与布局一起切换，更新前的页面仍可提供滚动锚点。
   const [displayPageInfos, setDisplayPageInfos] = useState(pageInfos)
   useEffect(() => () => engine.destroy(), [engine])
@@ -438,6 +451,7 @@ export default function ReaderPdf() {
       pageCount,
       client,
       annotationsVisible,
+      gutterPages,
     }
     if (initialPositionRef.current) {
       engine.setInputs(inputs)
@@ -468,11 +482,12 @@ export default function ReaderPdf() {
     pageCount,
     client,
     annotationsVisible,
+    gutterPages,
     docInfo.fileName,
     docInfo.paperId,
   ])
 
-  const scale = useViewport(engine, s => s.scale)
+  const containerH = useViewport(engine, s => s.containerH)
   const page = useViewport(engine, s => s.page)
   const viewMode = useViewport(engine, s => s.viewMode)
   const layout = useViewport(engine, s => s.layout)
@@ -489,7 +504,7 @@ export default function ReaderPdf() {
   )
   useLayoutEffect(() => {
     engine.applyMeasuredScroll(layout)
-    if (opened || !layout.heights.length || layout !== engine.store.getState().layout)
+    if (opened || !layout.count || layout !== engine.store.getState().layout)
       return
     if (pendingPageRef.current !== null) {
       initialPositionRef.current = { page: pendingPageRef.current }
@@ -619,28 +634,14 @@ export default function ReaderPdf() {
   /** 可见页集合（双栏=当前行左右两页；横向=与视口相交的页；单栏=当前页），阅读证据按集合累计停留 */
   const visiblePagesRef = useRef<number[]>([page])
   visiblePagesRef.current = useMemo(() => {
-    if (viewMode === 'dual') {
-      const row = layout.rows.find(r => r.pages.includes(page))
-      return row
-        ? row.pages.filter(Boolean)
-        : [page]
-    }
+    if (!layout.count)
+      return [page]
+    if (viewMode === 'dual')
+      return layout.row(page).pages
     if (viewMode === 'horizontal') {
       const el = pagesRef.current
-      const { colOffsets, widths } = layout
-      if (!el || !colOffsets.length)
-        return [page]
-      // 与视口横向范围相交的页；集合在换页或缩放时刷新。
-      const l = el.scrollLeft
-      const r = l + el.clientWidth
-      const out: number[] = []
-      for (let i = 0; i < colOffsets.length; i++) {
-        if (colOffsets[i] + widths[i] > l && colOffsets[i] < r)
-          out.push(i + 1)
-      }
-      return out.length
-        ? out
-        : [page]
+      if (el)
+        return layout.range(el.scrollLeft, el.clientWidth)
     }
     return [page]
   }, [viewMode, layout, page])
@@ -1006,30 +1007,11 @@ export default function ReaderPdf() {
   )
   const EMPTY_ANNS: Annotation[] = useMemo(() => [], [])
   const activeAnns = (pid && fname && anns[docKey]) || EMPTY_ANNS
-  const verticalGutterWidth = viewMode !== 'horizontal' && activeAnns.some(a => a.kind !== 'ink' && a.kind !== 'text')
+  const verticalGutterWidth = viewMode !== 'horizontal' && gutterPages.size
     ? gutterWidth
     : 0
-  const verticalRows = useMemo(() => layout.rows.map(({ pages }) => {
-    const paired = pages.length === 2
-    const paperWidth = pages.reduce((sum, n) => sum + layout.widths[n - 1], paired ? PDF_PAGE_GAP : 0)
-    const innerGutter = paired
-      ? 2 * verticalGutterWidth
-      : 0
-    // 双页的内侧轨道超出对齐框：居中时均分到两侧，靠起点时向右延伸。
-    const before = paperWidth <= containerW
-      ? innerGutter / 2
-      : 0
-    const centeredSpace = Math.floor(Math.max(0, containerW - paperWidth) / 2)
-    return {
-      pages,
-      gap: PDF_PAGE_GAP + innerGutter,
-      before,
-      after: innerGutter - before,
-      inset: Math.max(0, verticalGutterWidth + before - centeredSpace),
-    }
-  }), [containerW, layout, verticalGutterWidth])
-  // 预留视口左侧可滚达的批注空间，并补偿滚动位置以保持纸张对齐。
-  const gutterInset = verticalRows.reduce((max, row) => Math.max(max, row.inset), 0)
+  const frame = layout.frame(containerW, containerH, verticalGutterWidth)
+  const gutterInset = frame.inset
   const previousGutterInsetRef = useRef<number | null>(0)
   useLayoutEffect(() => {
     const el = pagesRef.current
@@ -1047,6 +1029,16 @@ export default function ReaderPdf() {
         : el.scrollLeft + gutterInset - previous
     }
   }, [gutterInset, viewMode])
+  useLayoutEffect(() => {
+    engine.syncPageSlots(layout, verticalGutterWidth)
+  }, [
+    engine,
+    layout,
+    renderPages,
+    verticalGutterWidth,
+    containerH,
+    containerW,
+  ])
   // 侧栏标注列表只列文本批注：画笔笔迹纯页面涂鸦，不进列表（页面上右键改色/删除）
   const listAnns = useMemo(
     () => sortAnnotationsByReadingOrder(activeAnns.filter(a => a.kind !== 'ink')),
@@ -1415,45 +1407,16 @@ export default function ReaderPdf() {
     })
   }
 
-  /** 单页槽位渲染（三视图同构）：未进渲染窗口显示占位，进入则挂 PageView；仅 priority 与占位附加类随形态不同 */
-  const renderPage = (n: number, priority: boolean, placeholderCls = '') => {
+  const renderPage = (n: number, priority: boolean) => {
     if (!client || !displayPageInfos)
       return null
     const i = n - 1
-    const h = layout.heights[i]
-    const w = layout.widths[i]
+
     const findHits = find.hitsByPage.get(n) ?? null
     const findActive = find.activePage === n
       ? find.activeIndexInPage
       : -1
-    if (!renderPages.includes(n)) {
-      return (
-        <div
-          key={n}
-          data-page={n}
-          className={cn(
-            'relative flex flex-none items-center justify-center bg-chipbg text-sm text-faint',
-            placeholderCls,
-          )}
-          style={
-            {
-              width: w,
-              height: h,
-              contentVisibility: 'auto',
-              containIntrinsicSize: `${w}px ${h}px`,
-            }
-          }
-        >
-          {/* 占位页命中覆盖层：worker 近似框（滚到该页挂载后由 DOM 精确化替换） */}
-          <FindHighlightLayer hits={findHits} activeIndex={findActive} size={{ w, h }} />
-          第
-          {' '}
-          {n}
-          {' '}
-          页
-        </div>
-      )
-    }
+
     const pendingLayout = cardLayouts.pending.get(`${active.key}::${n}`)
     // 纵向链式预留的上游页：单栏取上一页，双栏取同屏列上一页（行=1-2/3-4 配对）；横向单行无下游消费
     const spillFrom = viewMode === 'dual'
@@ -1466,10 +1429,9 @@ export default function ReaderPdf() {
         client={client}
         pageInfo={displayPageInfos[i]}
         pageNumber={n}
-        scale={scale}
+        scale={layout.scale}
         priority={priority}
         gutterWidth={gutterWidth}
-        gutterInFlow={viewMode === 'horizontal'}
         gutterSpillIn={viewMode === 'horizontal'
           ? null
           : gutterSpills.get(spillFrom) ?? null}
@@ -1539,30 +1501,15 @@ export default function ReaderPdf() {
         </div>
       )
     }
-    if (!client || !displayPageInfos || !layout.heights.length)
+    if (!client || !displayPageInfos || !layout.count)
       return null
-    if (viewMode === 'horizontal') {
-      // 横向滚动：页面单行排列，滚轮即横滚。
-      // safe 垂直居中：页高超出容器时回退顶对齐，纵向溢出保持滚达（普通居中会让顶部落在滚动原点外）
-      return (
-        <div className="flex h-full items-center-safe gap-3 p-6">
-          {pageSizes.map((_, i) => {
-            const n = i + 1
-            // 横向同屏两页：当前页与左右邻页都走快通道，可见页不排队
-            return renderPage(n, Math.abs(n - page) <= 1, ' h-full')
-          })}
-        </div>
-      )
-    }
     return (
-      <div className="flex w-full flex-col items-center-safe gap-3 py-6" style={{ marginLeft: gutterInset }}>
-        {verticalRows.map(({ pages, gap, before, after }) => (
-          <div
-            key={pages[0]}
-            className="flex w-max items-start"
-            style={{ columnGap: gap, marginLeft: -before, marginRight: -after }}
-          >
-            {pages.map(n => renderPage(n, n === page))}
+      <div className="relative" style={{ width: frame.contentW, height: frame.contentH }}>
+        {renderPages.map(n => (
+          <div key={n} data-pdf-slot={n} className="absolute w-max origin-top-left" style={frame.position(n)}>
+            {renderPage(n, viewMode === 'horizontal'
+              ? Math.abs(n - page) <= 1
+              : n === page)}
           </div>
         ))}
       </div>
@@ -1588,7 +1535,7 @@ export default function ReaderPdf() {
         pageCount={pageCount}
         page={page}
         goPage={goPage}
-        scale={scale}
+        engine={engine}
         setScale={setScale}
         onFitWidth={() => engine.fitWidth()}
         onFitHeight={() => engine.fitHeight()}
@@ -1712,6 +1659,7 @@ export default function ReaderPdf() {
             aria-busy={!opened && !active.error}
             className={cn('relative size-full overflow-auto', !opened && !active.error && 'invisible')}
             style={{
+              overflowAnchor: 'none',
               background: pdfGapColor(pdfTheme),
             }}
           >

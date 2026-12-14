@@ -5,6 +5,7 @@
 import type React from 'react'
 import { Button, buttonVariants } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
+import { type PdfViewportEngine } from '@renderer/features/pdf/lib/viewportEngine'
 import { cn } from '@renderer/lib/cn'
 import { PDF_THEMES, setPdfTheme, usePdfTheme } from '@renderer/lib/pdfTheme'
 import { PEN_REF_PAGE_WIDTH, penOptionsOf, type PenSettings, penWidthFromSlider, penWidthToSlider, strokeD } from '@renderer/lib/penStroke'
@@ -46,6 +47,7 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useStore } from 'zustand'
 
 const TB = buttonVariants({ variant: 'ghost', size: 'icon-sm' })
 
@@ -124,7 +126,7 @@ export default function ReaderToolbar({
   pageCount,
   page,
   goPage,
-  scale,
+  engine,
   setScale,
   onFitWidth,
   onFitHeight,
@@ -159,7 +161,7 @@ export default function ReaderToolbar({
   pageCount: number
   page: number
   goPage: (n: number) => void
-  scale: number
+  engine: PdfViewportEngine
   setScale: React.Dispatch<React.SetStateAction<number>>
   onFitWidth: () => void
   onFitHeight: () => void
@@ -962,7 +964,7 @@ export default function ReaderToolbar({
             <Minus />
           </Button>
           <span className="w-10 flex-none text-center text-sm text-muted tabular-nums">
-            {Math.round(scale * 100)}
+            <ScalePercent engine={engine} />
             %
           </span>
           <Button
@@ -1217,4 +1219,10 @@ export default function ReaderToolbar({
       </Button>
     </div>
   )
+}
+
+function ScalePercent({ engine }: { engine: PdfViewportEngine }) {
+  const preview = useStore(engine.previewScale)
+  const settled = useStore(engine.store, s => s.scale)
+  return Math.round((preview ?? settled) * 100)
 }
