@@ -619,157 +619,95 @@ export function stopRepair(deps: FigureDeps): void {
 }
 
 /**
- * @description 版面模型就绪后补建缺失的图表任务；已有图表结果的补 done 免重提取。
- * @returns 插入任务行数。
+ * @description 启动后按主键分批检查 PDF，受提取队列容量限制，关闭或重新调度时撤销余下批次。
  */
-export function repair(deps: FigureDeps): number {
+export function repair(deps: FigureDeps): void {
   stopRepair(deps)
-  const run: { timer?: NodeJS.Timeout } = {}
-  repairRuns.set(deps, run)
-  if (!installedModel(deps.core, 'layout'))
-    return 0
-  const handle = deps.core.handle
-  const s = getSettings(deps.core)
+  const { core, extractor, files } = deps
+  if (!installedModel(core, 'layout'))
+    return
+  const settings = getSettings(core)
   const desired: string[] = []
-  if (s.autoExtractFigures !== false)
+  if (settings.autoExtractFigures !== false)
     desired.push('figures')
-  if (s.autoExtractReferences !== false)
+  if (settings.autoExtractReferences !== false)
     desired.push('reference')
   if (!desired.length)
-    return 0
-  const atts = deps.files.allAttachments().filter(a => a.ext === 'pdf')
-  const taskMap = taskRowsByAttachment(deps.core.localHandle)
-  const agg = new Map<
-    string,
-    { paperId: string, fileName: string, covered: Set<string>, active: boolean, hasTaskRow: boolean }
-  >()
-  for (const a of atts) {
-    const attachmentId = String(a.id)
-    const e = {
-      paperId: String(a.item_id),
-      fileName: String(a.file_name),
-      covered: new Set<string>(),
-      active: false,
-      hasTaskRow: false,
-    }
-    for (const t of taskMap.get(attachmentId) ?? []) {
-      e.hasTaskRow = true
-      if (t.state === 'done') {
-        for (const o of parseTaskOutputs(t.outputs, t.kind)) e.covered.add(o)
-      }
-      else if (t.state === 'pending' || t.state === 'running') {
-        e.active = true
-      }
-    }
-    agg.set(attachmentId, e)
-  }
+    return
+  const run: { timer?: NodeJS.Timeout } = {}
+  repairRuns.set(deps, run)
+  let after = ''
   let inserted = 0
-  // 分批入队：一次性灌入过多同优先级 pending 会制造「多等待+单槽」的抢占压力，
-  // 按并发窗口分批插入、300ms 补泵到队空。
-  const MAX_ACTIVE = 4
-  const queue: Array<{ attachmentId: string, paperId: string, fileName: string, missing: string[] }> = []
-  for (const [attachmentId, e] of agg) {
-    if (e.active)
-      continue
-    // 缺任务行但已有图表结果（任务行被单独清理的残局）：补 done 行免重提取；
-    // 只声明图表已覆盖，参考文献仍按实际结果在下一轮补提
-    if (!e.hasTaskRow) {
-      let pdfPath: string
-      let reusable = false
-      try {
-        pdfPath = attachmentPath(deps.core, e.paperId, e.fileName)
-        const rows = listFiguresForAttachment(handle, e.paperId, attachmentId)
-        reusable = rows.length > 0
-          && !findUnavailableFigure(resolveFolder(deps.core, e.paperId), attachmentId, rows)
+  const pump = (): void => {
+    if (repairRuns.get(deps) !== run)
+      return
+    try {
+      if (isStorageFrozen()) {
+        run.timer = setTimeout(pump, 2000)
+        return
       }
-      catch (error) {
-        figLog.warn(`启动修复无法检查附件 ${attachmentId}: ${error instanceof Error
-          ? error.message
-          : String(error)}`)
-        continue
+      if (!installedModel(core, 'layout'))
+        return
+      let capacity = Math.min(2, 4 - countActiveDoc(core.localHandle))
+      if (capacity <= 0) {
+        run.timer = setTimeout(pump, 300)
+        return
       }
-      if (reusable && existsSync(pdfPath)) {
-        if (
-          insertTask(deps.core.localHandle, {
+      const batch = files.pdfRepairBatch(after, 32)
+      if (!batch.length) {
+        repairRuns.delete(deps)
+        figLog.info(`启动修复：分批补建 ${inserted} 条任务行`)
+        return
+      }
+      const tasks = taskRowsByAttachment(core.localHandle, batch.map(a => a.id))
+      const started = performance.now()
+      for (const { id: attachmentId, paperId, fileName } of batch) {
+        after = attachmentId
+        const task = tasks.get(attachmentId)
+        if (task?.active)
+          continue
+        const missing = desired.filter(output => !task?.covered.has(output))
+        if (!missing.length)
+          continue
+        try {
+          const pdfPath = attachmentPath(core, paperId, fileName)
+          if (!existsSync(pdfPath))
+            continue
+          const rows = task
+            ? []
+            : listFiguresForAttachment(core.handle, paperId, attachmentId)
+          const reusable = rows.length > 0 && !findUnavailableFigure(resolveFolder(core, paperId), attachmentId, rows)
+          if (insertTask(core.localHandle, {
             kind: 'figures',
-            paperId: e.paperId,
+            paperId,
             attachmentId,
             pdfPath,
             priority: 0,
-            outputs: ['figures'],
-            state: 'done',
-          })
-        ) {
-          inserted++
+            outputs: reusable
+              ? ['figures']
+              : missing,
+            state: reusable ? 'done' : 'pending',
+          })) {
+            inserted++
+            if (!reusable)
+              capacity--
+          }
         }
-        continue
+        catch (error) {
+          figLog.warn(`启动修复无法处理附件 ${attachmentId}`, error)
+        }
+        if (!capacity || performance.now() - started >= 8)
+          break
       }
+      extractor.notify()
+      run.timer = setTimeout(pump, capacity ? 0 : 300)
     }
-    const missing = desired.filter(o => !e.covered.has(o))
-    if (!missing.length)
-      continue
-    queue.push({
-      attachmentId,
-      paperId: e.paperId,
-      fileName: e.fileName,
-      missing,
-    })
-  }
-  if (!queue.length) {
-    deps.extractor.notify()
-    return inserted
-  }
-  const pump = (): void => {
-    if (repairRuns.get(deps) !== run || !installedModel(deps.core, 'layout'))
-      return
-    // 迁移冻结期暂停补行泵（原地重试等待解冻）：队列不丢弃——迁移失败回滚解冻后，
-    // 本批存量附件仍需补行，丢弃要等下次启动修复才收敛
-    if (isStorageFrozen()) {
-      run.timer = setTimeout(pump, 2_000)
-      return
-    }
-    let guard = 0
-    while (queue.length && guard++ < 2) {
-      if (countActiveDoc(deps.core.localHandle) >= MAX_ACTIVE)
-        break // 达并发窗口上限，等下一拍
-      const it = queue[0]
-      let pdfPath: string
-      try {
-        pdfPath = attachmentPath(deps.core, it.paperId, it.fileName)
-      }
-      catch (error) {
-        figLog.warn(`补行泵跳过非法附件路径 ${it.attachmentId}: ${error instanceof Error
-          ? error.message
-          : String(error)}`)
-        queue.shift()
-        continue
-      }
-      if (!existsSync(pdfPath)) {
-        queue.shift()
-        continue
-      }
-      const ok = insertTask(deps.core.localHandle, {
-        kind: 'figures',
-        paperId: it.paperId,
-        attachmentId: it.attachmentId,
-        pdfPath,
-        priority: 0,
-        outputs: it.missing,
-      })
-      queue.shift()
-      if (ok)
-        inserted++
-    }
-    deps.extractor.notify()
-    if (queue.length) {
-      run.timer = setTimeout(pump, 300)
-    }
-    else {
-      figLog.info(`启动修复：分批补建 ${inserted} 条任务行`)
+    catch (error) {
+      repairRuns.delete(deps)
+      figLog.error('提取启动修复失败', error)
     }
   }
-  pump()
-  return inserted
+  run.timer = setTimeout(pump, 0)
 }
 
 /**

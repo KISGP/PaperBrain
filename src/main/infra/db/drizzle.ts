@@ -61,6 +61,7 @@ export const papers = sqliteTable(
   },
   t => [
     index('idx_papers_venue').on(t.venueId),
+    index('idx_papers_pinned').on(t.pinned, t.id),
   ],
 )
 
@@ -185,6 +186,7 @@ export const formulas = sqliteTable(
   },
   t => [
     index('idx_formulas_paper').on(t.paperId),
+    index('idx_formulas_attachment_page').on(t.attachmentId, t.page),
   ],
 )
 
@@ -252,6 +254,9 @@ export const extractTasks = sqliteTable(
   },
   t => [
     index('idx_extract_tasks_state').on(t.state, t.priority, t.createdAt),
+    index('idx_extract_tasks_seq').on(t.seq),
+    index('idx_extract_tasks_paper').on(t.paperId, t.kind),
+    index('idx_extract_tasks_attachment').on(t.attachmentId, t.kind, t.seq),
   ],
 )
 
@@ -656,6 +661,9 @@ export const feedItems = sqliteTable(
     uniqueIndex('feed_items_feed_guid_unique').on(t.feedId, t.guid),
     index('idx_feed_items_feed').on(t.feedId),
     index('idx_feed_items_unread').on(t.unread),
+    index('idx_feed_items_published').on(t.publishedAt, t.fetchedAt),
+    index('idx_feed_items_feed_published').on(t.feedId, t.publishedAt, t.fetchedAt),
+    index('idx_feed_items_unread_published').on(t.unread, t.publishedAt, t.fetchedAt),
   ],
 )
 
@@ -712,6 +720,16 @@ export const serverSchemaTables: SQLiteTable[] = [...serverTables, syncConflictC
  *  两库各建同名表——server 存账号偏好行 key=account，local 存设备偏好行 key=app）。
  */
 export const localTables: SQLiteTable[] = [
+  sqliteTable('sync_baseline_records', {
+    targetId: text('target_id').notNull(),
+    recordId: text('record_id').notNull(),
+    hash: text('hash').notNull(),
+    payload: text('payload').notNull(),
+  }, t => [
+    primaryKey({
+      columns: [t.targetId, t.recordId],
+    }),
+  ]),
   extractTasks,
   layoutPageCache,
   translationCache,

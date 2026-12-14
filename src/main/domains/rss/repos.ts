@@ -1,11 +1,13 @@
 import { type ParsedFeedItem } from '@main/domains/rss/feedParser'
-import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
+import { changeStamp, type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { feedItems, feeds, papers } from '@main/infra/db/drizzle'
 import { type Feed, type FeedItem } from '@shared/types'
 import { and, desc, eq, inArray, ne, type SQL, sql } from 'drizzle-orm'
 
 type FeedRow = typeof feeds.$inferSelect
 type FeedItemRow = typeof feedItems.$inferSelect
+
+const pageCounts = new WeakMap<DbHandle, { key: string, total: number }>()
 
 /**
  * @description feeds 行 → Feed（enabled 由 0/1 还原布尔）。
@@ -253,15 +255,10 @@ export function listItems(
   // 全部视图只汇集启用源：停用的源视为已关闭，条目不再出现在阅读面
   let cond
   if (feedId == null) {
-    const enabledIds = handle.db
-      .select({ id: feeds.id })
-      .from(feeds)
-      .where(eq(feeds.enabled, 1))
-      .all()
-      .map(r => r.id)
-    if (enabledIds.length === 0)
-      return { items: [], total: 0 }
-    cond = and(ne(feedItems.status, 'ignored'), inArray(feedItems.feedId, enabledIds))
+    // 按全局发布时间索引顺序取条目，避免多个源的结果再次排序。
+    cond = and(ne(feedItems.status, 'ignored'), sql`EXISTS (
+      SELECT 1 FROM ${feeds} WHERE ${feeds.id} = ${feedItems.feedId} AND ${feeds.enabled} = 1
+    )`)
   }
   else {
     cond = and(eq(feedItems.feedId, feedId), ne(feedItems.status, 'ignored'))
@@ -269,12 +266,20 @@ export function listItems(
   cond = and(cond, visibleCond(opts?.filterRegexes ?? []))
   if (opts?.unreadOnly)
     cond = and(cond, eq(feedItems.unread, 1))
-  const totalRow = handle.db
-    .select({ n: sql<number>`count(*)` })
-    .from(feedItems)
-    .where(cond)
-    .get()
-  const total = Number(totalRow?.n ?? 0)
+  const key = JSON.stringify([
+    changeStamp(handle),
+    feedId,
+    !!opts?.unreadOnly,
+    opts?.filterRegexes ?? [],
+  ])
+  const cached = pageCounts.get(handle)
+  let total = cached?.key === key
+    ? cached.total
+    : undefined
+  if (total === undefined) {
+    total = handle.db.select({ n: sql<number>`count(*)` }).from(feedItems).where(cond).get()?.n ?? 0
+    pageCounts.set(handle, { key, total })
+  }
   if (total === 0)
     return { items: [], total: 0 }
   const rows = handle.db

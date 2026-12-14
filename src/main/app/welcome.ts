@@ -7,7 +7,7 @@ import { type WelcomeStatus } from '@shared/types'
 import Database from 'better-sqlite3'
 import { app, shell } from 'electron'
 import log from 'electron-log/main'
-import { existsSync, readdirSync, rmSync, statSync } from 'fs-extra'
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs-extra'
 
 const stLog = log.scope('storage')
 
@@ -108,20 +108,55 @@ function inspectDatabaseError(value: unknown): StorageInspection {
 }
 
 /**
+ * @description 仅复用同一文件未变化时的完整性检查结果。存在未合并日志时始终重新检查。
+ */
+function inspectionKey(file: string): string | null {
+  if (statSync(`${file}-wal`, { throwIfNoEntry: false })?.size || existsSync(`${file}-journal`))
+    return null
+  const { dev, ino, size, mtimeNs, ctimeNs } = statSync(file, { bigint: true })
+  return JSON.stringify([
+    file,
+    String(dev),
+    String(ino),
+    String(size),
+    String(mtimeNs),
+    String(ctimeNs),
+  ])
+}
+
+/**
  * @description 只读检查 SQLite 完整性与 PaperBrain 表结构。
  * @param file 数据库文件绝对路径。
+ * @param startup 已配置库启动时允许复用最近一天的检查结果，手动选库始终完整检查。
  * @returns 数据库可用、损坏或无法读取的状态。
  */
-function inspectDatabase(file: string): StorageInspection {
+function inspectDatabase(file: string, startup: boolean): StorageInspection {
   let db: Database.Database | undefined
   let result: StorageInspection = { kind: 'usable' }
   try {
+    const key = startup
+      ? inspectionKey(file)
+      : null
+    const marker = join(app.getPath('userData'), 'sqlite-quick-check')
+    let verified = false
+    if (key) {
+      try {
+        const age = Date.now() - statSync(marker).mtimeMs
+        verified = age >= 0 && age < 86_400_000 && readFileSync(marker, 'utf8') === key
+      }
+      catch (error) {
+        if (!isMissingPathError(error))
+          stLog.warn('读取完整性检查标记失败', error)
+      }
+    }
     db = new Database(file, { fileMustExist: true, readonly: true })
-    const rows = db.pragma('quick_check(1)') as Array<{ quick_check?: unknown }>
+    const rows = verified
+      ? []
+      : db.pragma('quick_check(1)') as Array<{ quick_check?: unknown }>
     const issues = rows
       .map(row => String(row.quick_check ?? ''))
       .filter(issue => issue !== 'ok')
-    if (!rows.length || issues.length) {
+    if (!verified && (!rows.length || issues.length)) {
       result = { kind: 'corrupt', detail: issues.join('\n') || 'SQLite 未返回完整性检查结果。' }
     }
     else if (
@@ -130,6 +165,14 @@ function inspectDatabase(file: string): StorageInspection {
         .get()
     ) {
       result = { kind: 'corrupt', detail: '数据库中未找到 PaperBrain 论文表。' }
+    }
+    else if (!verified && key && key === inspectionKey(file)) {
+      try {
+        writeFileSync(marker, key, 'utf8')
+      }
+      catch (error) {
+        stLog.warn('保存完整性检查标记失败', error)
+      }
     }
   }
   catch (err) {
@@ -151,7 +194,7 @@ function inspectDatabase(file: string): StorageInspection {
  * @param dir 待检查目录。
  * @returns 分类后的目录与数据库状态。
  */
-function inspectDataDir(dir: string): StorageInspection {
+function inspectDataDir(dir: string, startup = false): StorageInspection {
   try {
     if (!statSync(dir).isDirectory())
       return { kind: 'not-folder' }
@@ -188,7 +231,7 @@ function inspectDataDir(dir: string): StorageInspection {
       error: toError(err),
     }
   }
-  return inspectDatabase(databaseFile)
+  return inspectDatabase(databaseFile, startup)
 }
 
 /**
@@ -342,7 +385,7 @@ export function inspectWelcomeStorage(): WelcomeStorageResolution {
   }
 
   const dataDir = resolve(config.dataDir)
-  const state = inspectDataDir(dataDir)
+  const state = inspectDataDir(dataDir, true)
   if (state.kind !== 'usable')
     return toStartupStatus(dataDir, state, true)
   return {

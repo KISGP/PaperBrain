@@ -18,6 +18,7 @@ export {
   getMainAttachment,
   insertAttachment,
   listAttachmentRows,
+  pdfRepairBatch,
   renameAttachmentFolderRows,
   renameAttachmentRow,
   switchMainAttachment,

@@ -79,6 +79,7 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 let backend: Backend | null = null
+let startingBackend = false
 let attachmentWatcher: AttachmentWatcher | null = null
 let stopSyncScheduler: (() => void) | null = null
 let quitPreparationStarted = false
@@ -156,14 +157,15 @@ function applyMinimizeToTraySetting(enabled: boolean): void {
  * @param storage 通过存储检查的根目录。
  * @returns 初始化成功时返回 true；失败时置启动状态覆盖并返回 false。
  */
-function startApplication(storage: WelcomeStorage): boolean {
+async function startApplication(storage: WelcomeStorage): Promise<boolean> {
   if (backend)
     return true
   const backendStartedAt = performance.now()
   const dataDir = storage.dataDir
   let prepared: Backend
   try {
-    prepared = initBackend(
+    startingBackend = true
+    prepared = await initBackend(
       dataDir,
       (event, payload) => {
         if (event === ZOTERO_CONNECTOR_BIND_FAILURE_EVENT) {
@@ -231,6 +233,13 @@ function startApplication(storage: WelcomeStorage): boolean {
     return false
   }
 
+  finally {
+    startingBackend = false
+  }
+  if (quitPreparationStarted) {
+    prepared.close()
+    return false
+  }
   backend = prepared
   startupStatusOverride = null
   const { deps: currentDeps } = prepared
@@ -286,7 +295,7 @@ function startApplication(storage: WelcomeStorage): boolean {
   return true
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   initThemeProvider(() => {
     const current = getDeps()
     return current
@@ -306,6 +315,8 @@ app.whenReady().then(() => {
   })
   ipcMain.handle('invoke', async (event, cmd: string, args: Record<string, unknown>) => {
     try {
+      if (cmd === 'welcome_use_dir' && (startingBackend || quitPreparationStarted))
+        throw new Error('文库正在启动或关闭，请稍后重试。')
       if (cmd === 'welcome_get' && startupStatusOverride)
         return startupStatusOverride
       const deps = getDeps()
@@ -345,7 +356,7 @@ app.whenReady().then(() => {
           }, 1200)
           return { kind: 'starting', dataDir: storage.dataDir }
         }
-        if (startApplication(storage)) {
+        if (await startApplication(storage)) {
           return { kind: 'starting', dataDir: storage.dataDir }
         }
         return startupStatusOverride
@@ -387,7 +398,7 @@ app.whenReady().then(() => {
   const result = inspectWelcomeStorage()
   startupTimings.storage = performance.now() - storageStartedAt
   if (result.kind === 'ready') {
-    if (!startApplication(result.storage))
+    if (!await startApplication(result.storage) && !quitPreparationStarted)
       createMainWindow('welcome')
     return
   }

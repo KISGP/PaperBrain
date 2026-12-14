@@ -3,6 +3,7 @@ import { type AttachmentPathChange, reconcileAttachmentPaths } from '@main/domai
 import { applyLocalRecords, readLocalRecords, recordContentsEqual } from '@main/domains/sync/engine/records'
 import { type RecordMergePlan, type SyncSnapshot } from '@main/domains/sync/engine/types'
 import { type Core } from '@main/infra/core'
+import { changeStamp } from '@main/infra/db/client'
 import log from 'electron-log/main'
 
 const syncLog = log.scope('sync')
@@ -23,12 +24,14 @@ export function applyRecordChanges(
   const changes = new Map<string, AttachmentPathChange>()
   try {
     core.handle.raw.transaction(() => {
-      const currentRecords = readLocalRecords(core, snapshot.shapes)
-      if (
-        currentRecords.length !== plan.localBefore.size
-        || currentRecords.some(record => !recordContentsEqual(plan.localBefore.get(record.id) ?? null, record))
-      ) {
-        throw new Error('同步期间本地数据已变更，请稍后重试')
+      if (changeStamp(core.handle) !== snapshot.localStamp) {
+        const currentRecords = readLocalRecords(core, snapshot.shapes)
+        if (
+          currentRecords.length !== plan.localBefore.size
+          || currentRecords.some(record => !recordContentsEqual(plan.localBefore.get(record.id) ?? null, record))
+        ) {
+          throw new Error('同步期间本地数据已变更，请稍后重试')
+        }
       }
       reconcileAttachmentPaths(core, plan.localBefore, plan.mergedLocal, changes)
       applyLocalRecords(core, snapshot.shapes, plan.localBefore, plan.mergedLocal)

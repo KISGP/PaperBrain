@@ -1,6 +1,6 @@
 import { type DbHandle, type Json, newId, nowTs } from '@main/infra/db/client'
 import { attachments, items } from '@main/infra/db/drizzle'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, gt, inArray } from 'drizzle-orm'
 
 /**
  * @description 条目行是否存在（附件启动修复的归属校验）。
@@ -70,6 +70,18 @@ export function attachmentsByFileName(
     .select({ item_id: attachments.itemId, file_name: attachments.fileName })
     .from(attachments)
     .where(eq(attachments.fileName, fileName))
+    .all()
+}
+
+/**
+ * @description 按主键游标读取一批 PDF，修复过程中增删附件不会导致偏移量漂移。
+ */
+export function pdfRepairBatch(handle: DbHandle, after: string, limit: number) {
+  return handle.db.select({ id: attachments.id, paperId: attachments.itemId, fileName: attachments.fileName })
+    .from(attachments)
+    .where(and(gt(attachments.id, after), eq(attachments.ext, 'pdf')))
+    .orderBy(attachments.id)
+    .limit(limit)
     .all()
 }
 

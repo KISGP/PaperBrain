@@ -9,7 +9,7 @@ import { allAttachments, defaultPdfAttachment, getAttachmentByItem, isImageRefer
 import { createDuplicateIndex, type DuplicateCandidate, type DuplicateIndex, findDuplicate } from '@main/domains/papers/duplicate'
 import { autoProgressOf } from '@main/domains/papers/progress'
 import { listAnnotations } from '@main/domains/papers/repos/annotations'
-import { allPapers, getPaper, getPaperBibtex, insertPaper, deletePapers as papersRepoDeletePapers, setPaperBibtex, updatePaperRow } from '@main/domains/papers/repos/papers'
+import { getPaper, getPaperBibtex, insertPaper, paperSortRows, deletePapers as papersRepoDeletePapers, setPaperBibtex, updatePaperRow } from '@main/domains/papers/repos/papers'
 import { type Core } from '@main/infra/core'
 import { type DbHandle, type Json, newId, type Tx } from '@main/infra/db/client'
 import { bumpPapersVersion } from '@main/infra/papersVersion'
@@ -53,7 +53,7 @@ export async function findUnreferencedPastedImages(
   }
 
   const candidates: UnreferencedPastedImageCandidate[] = []
-  const papers = allPapers(core.handle) as Array<{ id: string, title?: string | null }>
+  const papers = paperSortRows(core.handle, 'title', null)
   for (const paper of papers) {
     const paperAttachments = attachmentsByPaper.get(paper.id) ?? []
     const documents = paperAttachments.map(row => row.file_name).filter(isImageReferenceDocument)

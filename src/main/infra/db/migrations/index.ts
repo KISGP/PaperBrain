@@ -1,3 +1,4 @@
+import { localV2 } from '@main/infra/db/migrations/local/v2'
 import { type MigrationStep } from '@main/infra/db/migrations/runner'
 import { serverV2 } from '@main/infra/db/migrations/server/v2'
 
@@ -16,7 +17,7 @@ export const serverMigrations: readonly MigrationStep[] = [serverV2]
 /**
  * @description 设备库按目标版本顺序登记的迁移步骤。
  */
-export const localMigrations: readonly MigrationStep[] = []
+export const localMigrations: readonly MigrationStep[] = [localV2]
 
 /**
  * @description 会话库按目标版本顺序登记的迁移步骤。

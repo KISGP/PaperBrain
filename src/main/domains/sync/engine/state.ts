@@ -1,5 +1,5 @@
 import { errorMessage, stableStringify } from '@main/domains/sync/engine/codec'
-import { isSqliteValue, recordId } from '@main/domains/sync/engine/records'
+import { decodeBaselineRecord, identityWithRow, isSqliteValue, recordId, remoteRecordHash } from '@main/domains/sync/engine/records'
 import { type ConflictFileChange, type ConflictResolutionPlan, type FileCheckpoint, type RemoteRebuildPlan, type SyncBaseline, type SyncRecord, type TableShape } from '@main/domains/sync/engine/types'
 import { type Core } from '@main/infra/core'
 import { type DbHandle } from '@main/infra/db/client'
@@ -8,6 +8,8 @@ import { SYNC_MODE_OPTIONS, SYNC_TARGET_OPTIONS, type SyncConflict, type SyncCon
 import log from 'electron-log/main'
 
 const syncLog = log.scope('sync')
+// 内容损坏时，保存新基准不能再依赖旧行的摘要跳过写入。
+const invalidBaselines = new WeakMap<DbHandle, Set<string>>()
 const SYNC_HISTORY_KEY = 'sync-history'
 const SYNC_HISTORY_LIMIT = 50
 const CONFLICT_RESOLUTION_KEY = 'sync-conflict-resolution'
@@ -145,9 +147,27 @@ export function readBaseline(core: Core, targetId: string, shapes: TableShape[])
   if (!value)
     return null
   try {
-    return parseBaseline(JSON.parse(value), shapes)
+    const meta: unknown = JSON.parse(value)
+    if (!isRecord(meta) || meta.storage !== 'rows')
+      return parseBaseline(meta, shapes)
+    const records: SyncRecord[] = []
+    const rows = core.localHandle.raw.prepare(
+      'SELECT record_id, hash, payload FROM sync_baseline_records WHERE target_id = ? ORDER BY record_id',
+    ).iterate(targetId) as Iterable<{ record_id: string, hash: string, payload: string }>
+    for (const row of rows) {
+      const record = decodeBaselineRecord(row.payload, row.hash)
+      if (record.id !== row.record_id)
+        throw new Error('共同基准记录校验失败')
+      records.push(record)
+    }
+    if (records.length !== meta.count)
+      throw new Error('共同基准记录数量不符')
+    return parseBaseline({ ...meta, records }, shapes)
   }
   catch (error) {
+    const invalid = invalidBaselines.get(core.localHandle) ?? new Set<string>()
+    invalid.add(targetId)
+    invalidBaselines.set(core.localHandle, invalid)
     syncLog.error(`本机同步共同基准损坏，按首次接入重新比较: ${errorMessage(error)}`)
     return null
   }
@@ -350,7 +370,30 @@ export function clearConflictResolutionPlan(core: Core): void {
  * @param baseline 已确认的本地基准。
  */
 export function writeBaseline(core: Core, targetId: string, baseline: SyncBaseline): void {
-  writeSetting(core, `sync-baseline:${targetId}`, JSON.stringify(baseline))
+  const { records, ...meta } = baseline
+  const raw = core.localHandle.raw
+  const invalid = invalidBaselines.get(core.localHandle)
+  const rebuild = invalid?.has(targetId)
+  raw.transaction(() => {
+    const previous = new Map(raw.prepare(
+      'SELECT record_id, hash FROM sync_baseline_records WHERE target_id = ?',
+    ).raw().all(targetId) as Array<[string, string]>)
+    const upsert = raw.prepare(`
+      INSERT INTO sync_baseline_records (target_id, record_id, hash, payload) VALUES (?, ?, ?, ?)
+      ON CONFLICT(target_id, record_id) DO UPDATE SET hash = excluded.hash, payload = excluded.payload
+    `)
+    for (const record of records) {
+      const hash = remoteRecordHash(record)
+      if (rebuild || previous.get(record.id) !== hash)
+        upsert.run(targetId, record.id, hash, stableStringify(identityWithRow(record)))
+      previous.delete(record.id)
+    }
+    const remove = raw.prepare('DELETE FROM sync_baseline_records WHERE target_id = ? AND record_id = ?')
+    for (const id of previous.keys())
+      remove.run(targetId, id)
+    writeSetting(core, `sync-baseline:${targetId}`, JSON.stringify({ ...meta, storage: 'rows', count: records.length }))
+  })()
+  invalid?.delete(targetId)
 }
 
 /**

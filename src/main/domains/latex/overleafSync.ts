@@ -5,20 +5,23 @@
  *  落盘前逐段校验路径。
  */
 
-import { createHash } from 'node:crypto'
+import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { Worker } from 'node:worker_threads'
 import { type FolderEntry, type OverleafClient, type ProjectInfo } from '@aloth/olcli'
 import { insertAttachment, listAttachmentRows } from '@main/domains/attachments'
 import { createOverleafClient } from '@main/domains/latex/overleafAuth'
+import { hashContent, isSafeRemotePart, isWindowsDeviceName } from '@main/domains/latex/overleafFiles'
 import { workspaceDirectory } from '@main/domains/latex/service'
 import { getPaper } from '@main/domains/papers'
-import { type Core, isUnsafePathPart } from '@main/infra/core'
+import { forEachConcurrent } from '@main/infra/concurrent'
+import { type Core } from '@main/infra/core'
 import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { latexOverleafBindings, latexOverleafRuns, latexOverleafSyncFiles, papers } from '@main/infra/db/drizzle'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
-import { hasReservedFileChar, sanitizeFileBase } from '@shared/lib/sanitize'
+import { sanitizeFileBase } from '@shared/lib/sanitize'
 import {
   OVERLEAF_CONFLICT_PREVIEW_MAX_BYTES,
   type OverleafBindingInfo,
@@ -35,10 +38,9 @@ import {
   type OverleafSyncRunSummary,
   type OverleafWorkspaceBinding,
 } from '@shared/overleaf'
-import AdmZip from 'adm-zip'
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import log from 'electron-log/main'
-import { closeSync, copySync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'fs-extra'
+import { closeSync, copySync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, statSync } from 'fs-extra'
 
 const syncLog = log.scope('latex-overleaf')
 
@@ -78,52 +80,6 @@ const activePlans = new Map<string, ActivePlan>()
 const planOrder: string[] = []
 const MAX_ACTIVE_PLANS = 4
 
-// 同步忽略：隐藏项、系统杂质与常见 LaTeX 编译产物；编译产物本身在独立预览目录，这里兜底手工编译残留
-const IGNORED_NAMES = new Set(['.DS_Store', 'Thumbs.db', 'desktop.ini'])
-const IGNORED_EXTENSIONS = new Set([
-  'aux',
-  'log',
-  'out',
-  'toc',
-  'lof',
-  'lot',
-  'bbl',
-  'blg',
-  'fls',
-  'fdb_latexmk',
-  'xdv',
-  'gz',
-])
-
-/**
- * @description 判断扫描条目是否命中同步忽略规则。
- */
-function isIgnoredEntry(name: string, directory: boolean): boolean {
-  if (name.startsWith('.'))
-    return true
-  if (directory)
-    return false
-  if (IGNORED_NAMES.has(name))
-    return true
-  if (name.endsWith('.synctex.gz'))
-    return true
-  return IGNORED_EXTENSIONS.has(name.split('.').pop()?.toLowerCase() ?? '')
-}
-
-/**
- * @description 校验远端提供的单段路径名（zip 条目段与上传路径段共用）。
- */
-function isSafeRemotePart(part: string): boolean {
-  return !!part && part !== '.' && part !== '..' && !hasReservedFileChar(part) && !/[. ]$/.test(part) && !isWindowsDeviceName(part)
-}
-
-/**
- * @description 判断路径片段是否为 Windows 设备名，扩展名不解除保留。
- */
-function isWindowsDeviceName(part: string): boolean {
-  return /^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³])$/i.test(part.split('.')[0].trimEnd())
-}
-
 /**
  * @description 清理本次下载产生的临时目录或尚未导入完成的工作区。
  */
@@ -137,83 +93,25 @@ function removeImportDirectory(path: string): void {
 }
 
 /**
- * @description 计算文件内容哈希（基线与对比统一用 sha1）。
+ * @description 将项目压缩包交给工作线程解压、计算两侧摘要并暂存差异文件。
+ * @remarks 未传入本地工作区时为完整导入，返回目录由调用方清理。
  */
-function hashContent(content: Buffer): string {
-  return createHash('sha1').update(content).digest('hex')
-}
-
-/**
- * @description 递归扫描目录，返回相对路径 → 内容哈希（路径正斜杠、应用忽略规则）。
- */
-function scanFilesRecursive(root: string): Record<string, string> {
-  const out: Record<string, string> = {}
-  const visit = (dir: string, prefix: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.isSymbolicLink())
-        continue
-      const rel = prefix
-        ? `${prefix}/${entry.name}`
-        : entry.name
-      const absolute = join(dir, entry.name)
-      if (entry.isDirectory()) {
-        if (!isIgnoredEntry(entry.name, true))
-          visit(absolute, rel)
-        continue
-      }
-      if (!entry.isFile() || isIgnoredEntry(entry.name, false))
-        continue
-      try {
-        out[rel] = hashContent(readFileSync(absolute))
-      }
-      catch (error) {
-        syncLog.warn(`扫描文件失败 ${rel}: ${error instanceof Error
-          ? error.message
-          : String(error)}`)
-      }
-    }
-  }
-  visit(root, '')
-  return out
-}
-
-/**
- * @description 下载远端项目 zip 并解包到临时目录，返回目录与逐文件哈希。
- * @remarks 调用方负责在用完后删除返回的临时目录。
- */
-async function snapshotRemoteProject(client: OverleafClient, projectId: string, strict = false): Promise<{ dir: string, files: Record<string, string> }> {
-  const zipBuffer = await client.downloadProject(projectId)
+async function snapshotRemoteProject(client: OverleafClient, projectId: string, root?: string) {
+  const bytes = await client.downloadProject(projectId)
   const dir = mkdtempSync(join(tmpdir(), 'paperbrain-overleaf-'))
   try {
-    const zip = new AdmZip(zipBuffer)
-    for (const entry of zip.getEntries()) {
-      if (entry.isDirectory && !strict)
-        continue
-      const name = entry.entryName.replace(/\\/g, '/')
-      const parts = (entry.isDirectory
-        ? name.replace(/\/$/, '')
-        : name).split('/')
-      if (parts.some(part => !isSafeRemotePart(part) || (strict && isUnsafePathPart(part)))) {
-        if (strict)
-          throw new Error(`Overleaf 项目包含无效的文件路径：${entry.entryName}`)
-        syncLog.warn(`远端条目路径无效，已跳过: ${entry.entryName}`)
-        continue
-      }
-      const target = join(dir, ...parts)
-      if (entry.isDirectory) {
-        mkdirSync(target, { recursive: true })
-      }
-      else {
-        mkdirSync(dirname(target), { recursive: true })
-        writeFileSync(target, entry.getData(), {
-          flag: strict ? 'wx' : 'w',
-        })
-      }
-    }
-    return {
-      dir,
-      files: scanFilesRecursive(dir),
-    }
+    const worker = new Worker(join(__dirname, 'overleafWorker.js'), {
+      workerData: { bytes, dir, root },
+      transferList: bytes.buffer instanceof ArrayBuffer && bytes.byteLength === bytes.buffer.byteLength
+        ? [bytes.buffer]
+        : [],
+    })
+    const result = await new Promise<{ files: Record<string, string>, localFiles: Record<string, string> }>((resolve, reject) => {
+      worker.once('message', resolve)
+      worker.once('error', reject)
+      worker.once('exit', code => reject(new Error(`Overleaf 快照线程退出，退出码 ${code}`)))
+    })
+    return { dir, ...result }
   }
   catch (error) {
     removeImportDirectory(dir)
@@ -494,7 +392,7 @@ export async function importOverleafProject(
       syncLog.warn(`读取 Overleaf 主文件失败 ${projectId}: ${String(error)}`)
       return undefined
     })
-  const snapshot = await snapshotRemoteProject(client, projectId, true)
+  const snapshot = await snapshotRemoteProject(client, projectId)
   try {
     const sources = Object.keys(snapshot.files).filter(path => /\.tex$/i.test(path)).sort()
     const entryFile = (rootDoc && sources.includes(rootDoc)
@@ -605,8 +503,8 @@ export async function planOverleafSync(
     sweepStaleSnapshotDirs()
     const client = await createOverleafClient(core)
     const root = workspaceDirectory(core, paperId, workspaceRoot)
-    const localFiles = scanFilesRecursive(root)
-    const snapshot = await snapshotRemoteProject(client, binding.projectId)
+    const snapshot = await snapshotRemoteProject(client, binding.projectId, root)
+    const localFiles = snapshot.localFiles
     remoteDir = snapshot.dir
     const remoteFiles = snapshot.files
     const baseline = parseBaseline(binding.baseline)
@@ -871,10 +769,10 @@ function resolveConflictAction(
 /**
  * @description 读取仍与计划一致的本地内容，路径或内容变化时拒绝执行。
  */
-function readPlannedLocalFile(root: string, path: string, plan: ActivePlan): Buffer | undefined {
+async function readPlannedLocalFile(root: string, path: string, plan: ActivePlan): Promise<Buffer | undefined> {
   const file = syncFilePath(root, path)
   const bytes = file
-    ? readFileSync(file)
+    ? await readFile(file)
     : undefined
   if ((bytes && hashContent(bytes)) !== plan.localFiles[path])
     throw new Error(`文件已变化：${path}。请重新同步。`)
@@ -893,20 +791,39 @@ async function recheckConfirmedFiles(client: OverleafClient, root: string, plan:
   if (dirtyPath)
     throw new Error(`文件有未保存更改：${dirtyPath}。请保存后重新同步。`)
 
-  const currentRemote = await snapshotRemoteProject(client, plan.projectId)
-  try {
-    for (const path of paths) {
-      readPlannedLocalFile(root, path, plan)
-      const currentRemoteFile = syncFilePath(currentRemote.dir, path)
-      if (currentRemote.files[path] !== plan.remoteFiles[path]
-        || Boolean(currentRemoteFile) !== (currentRemote.files[path] !== undefined)) {
-        throw new Error(`文件已变化：${path}。请重新同步。`)
+  // 仅复查确认路径。目录树不完整时不得把未知状态解释为远端删除。
+  const info = await client.getProjectInfo(plan.projectId)
+  const entities = new Map<string, { id: string, type: 'doc' | 'file' | 'folder' }>()
+  const visit = (folder: FolderEntry, prefix: string): void => {
+    for (const [type, entries] of [
+      ['doc', folder.docs],
+      ['file', folder.fileRefs],
+      ['folder', folder.folders],
+    ] as const) {
+      for (const entry of entries) {
+        const path = prefix + entry.name
+        if (!entry._id || !isSafeRemotePart(entry.name) || entities.has(path))
+          throw new Error('Overleaf 远端目录树无效，请重新同步。')
+        entities.set(path, { id: entry._id, type })
       }
     }
+    for (const child of folder.folders)
+      visit(child, `${prefix + child.name}/`)
   }
-  finally {
-    removeImportDirectory(currentRemote.dir)
-  }
+  if (info.rootFolder.length !== 1)
+    throw new Error('无法确认 Overleaf 远端目录，请重新同步。')
+  visit(info.rootFolder[0], '')
+  await forEachConcurrent(paths, 4, async (path) => {
+    const entity = entities.get(path)
+    const expected = plan.remoteFiles[path]
+    if (entity?.type === 'folder' || Boolean(entity) !== Boolean(expected)
+      || (entity && hashContent(await client.downloadFile(plan.projectId, entity.id, entity.type)) !== expected)) {
+      throw new Error(`文件已变化：${path}。请重新同步。`)
+    }
+  })
+  await forEachConcurrent(paths, 4, async (path) => {
+    await readPlannedLocalFile(root, path, plan)
+  })
 }
 
 /**
@@ -1039,28 +956,35 @@ async function applyOverleafPlan(
     const path = item.path
     try {
       // 每个动作落笔前复读本地侧：与计划不一致即拒绝该动作
-      const localBytes = item.action !== 'skip_unconfirmed'
-        ? readPlannedLocalFile(root, path, plan)
+      const localBytes = item.action !== 'skip_unconfirmed' && item.action !== 'download' && item.action !== 'skip_dirty'
+        ? await readPlannedLocalFile(root, path, plan)
         : undefined
       switch (item.action) {
         case 'upload': {
           emitStep(path)
-          const content = localBytes ?? readFileSync(join(root, ...path.split('/')))
+          if (!localBytes)
+            throw new Error('待上传的文件已不存在')
+          const content = localBytes
           const result = await client.uploadFile(plan.projectId, null, path, content)
           if (!result.success)
             throw new Error('远端拒绝上传')
           records.push({ path, action: 'upload', status: 'done' })
-          baseline[path] = hashContent(content)
+          baseline[path] = plan.localFiles[path]
           break
         }
         case 'download': {
           emitStep(path)
-          const content = readFileSync(join(plan.remoteDir, ...path.split('/')))
+          const content = await readFile(join(plan.remoteDir, ...path.split('/')))
+          if (hashContent(content) !== plan.remoteFiles[path])
+            throw new Error('远端暂存文件已变化，请重新同步。')
+          await readPlannedLocalFile(root, path, plan)
           const target = join(root, ...path.split('/'))
           mkdirSync(dirname(target), { recursive: true })
-          writeFileSync(target, content)
+          await writeFile(target, content, {
+            flag: plan.localFiles[path] ? 'w' : 'wx',
+          })
           records.push({ path, action: 'download', status: 'done' })
-          baseline[path] = plan.remoteFiles[path] ?? hashContent(content)
+          baseline[path] = plan.remoteFiles[path]
           break
         }
         case 'delete_remote': {

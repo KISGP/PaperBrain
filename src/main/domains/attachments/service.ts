@@ -7,7 +7,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdtemp, readdir, stat } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -15,6 +15,7 @@ import { collectDocumentImageReferences, collectPastedImageReferences, isImageRe
 import { createNamedAttachment } from '@main/domains/attachments/naming'
 import { allAttachments, attachmentsByFileName, deleteAttachmentFolderRows, deleteAttachmentRow, firstPdfAttachment, getAttachment, getAttachmentByItem, getMainAttachment, insertAttachment, listAttachmentRows, paperExists, renameAttachmentFolderRows, renameAttachmentRow, switchMainAttachment } from '@main/domains/attachments/repos'
 import { type AttachmentDeps } from '@main/domains/attachments/types'
+import { forEachConcurrent } from '@main/infra/concurrent'
 import { type Core, type Emitter, isUnsafePathPart } from '@main/infra/core'
 import { type Json } from '@main/infra/db/client'
 import { isStorageFrozen } from '@main/infra/freeze'
@@ -1974,21 +1975,72 @@ export function replacePdf(core: Core, itemId: string, fileName: string): void {
  * @remarks 须在任何 renderer 查询前调用；幂等，重复执行无副作用。启动修复期间阅读窗尚未打开，
  * 不会命中被锁定的文件。
  */
-export function repairAttachments(core: Core, intentionallyMissing: Set<string>): Set<string> {
+export async function repairAttachments(core: Core, intentionallyMissing: Set<string>): Promise<Set<string>> {
   const root = attachmentsRoot(core.dataDir)
-  const rows = allAttachments(core.handle)
-  const known = new Set(rows.map(r => `${r.item_id}\n${r.file_name}`))
+  const pending = new Map(allAttachments(core.handle).map(row => [`${row.item_id}\n${row.file_name}`, row]))
   const stillMissing = new Set<string>()
-  for (const r of rows) {
-    let present = false
+  if (!pending.size && !existsSync(root))
+    return stillMissing
+  const registered = new Set(Array.from(pending.values(), row => row.item_id))
+  const folders = await readdir(root, { withFileTypes: true })
+  const additions = new Map<string, Array<{ fileName: string, mtime: number }>>()
+  const assets = new Map<string, Dirent[]>()
+  // 目录项已能确认绝大部分登记文件存在，只有孤儿文件需要读取修改时间。
+  await forEachConcurrent(folders, 8, async (folder) => {
+    const id = folder.name
+    if (id.startsWith('.') || !folder.isDirectory())
+      return
+    const dir = join(root, id)
+    if (!registered.has(id) && !paperExists(core.handle, id)) {
+      attLog.warn(`启动修复：附件夹无对应论文行（不自动清理）: ${dir}`)
+      return
+    }
+    const visit = async (path: string, prefix: string): Promise<void> => {
+      const entries = await readdir(path, { withFileTypes: true })
+      for (const entry of entries) {
+        if (!prefix && entry.name === PASTED_IMAGE_FOLDER && entry.isDirectory()) {
+          const images = await readdir(join(path, entry.name), { withFileTypes: true }).catch((error: unknown) => {
+            attLog.warn(`启动修复：图片资源目录读取失败: item=${id}`, error)
+            return []
+          })
+          const unregistered = images.filter(image => image.isFile() && !pending.delete(`${id}\n${PASTED_IMAGE_FOLDER}/${image.name}`))
+          if (unregistered.length)
+            assets.set(id, unregistered)
+        }
+        if (entry.name.startsWith('.'))
+          continue
+        const fileName = prefix + entry.name
+        const file = join(path, entry.name)
+        if (entry.isDirectory()) {
+          await visit(file, `${fileName}/`)
+          continue
+        }
+        if (!entry.isFile() || pending.delete(`${id}\n${fileName}`))
+          continue
+        const list = additions.get(id) ?? []
+        list.push({ fileName, mtime: (await stat(file)).mtimeMs })
+        additions.set(id, list)
+      }
+    }
     try {
-      present = existsSync(attachmentPath(core, r.item_id, r.file_name))
+      await visit(dir, '')
     }
-    catch {
-      present = false
+    catch (error) {
+      attLog.warn(`附件目录扫描失败: ${dir}`, error)
     }
-    if (present)
+  })
+  for (const r of pending.values()) {
+    // 隐藏目录、大小写差异或目录扫描失败均不能作为删行依据。
+    try {
+      if (statSync(attachmentPath(core, r.item_id, r.file_name), { throwIfNoEntry: false }))
+        continue
+    }
+    catch (error) {
+      attLog.warn(`附件状态无法确认，保留登记行: ${r.id}`, error)
+      if (intentionallyMissing.has(r.id))
+        stillMissing.add(r.id)
       continue
+    }
     if (intentionallyMissing.has(r.id)) {
       stillMissing.add(r.id)
       continue
@@ -2002,39 +2054,23 @@ export function repairAttachments(core: Core, intentionallyMissing: Set<string>)
       attLog.error(`启动修复：死行清理失败（保留待下次）: item=${r.item_id} file=${r.file_name}: ${String((e as Error)?.message ?? e)}`)
     }
   }
-  let folders: string[]
-  try {
-    folders = readdirSync(root)
-  }
-  catch {
-    return stillMissing // 附件根目录不存在时仍保留缺失附件标识。
-  }
-  for (const entry of folders) {
-    if (entry.startsWith('.'))
-      continue
-    const dir = join(root, entry)
-    if (!paperExists(core.handle, entry)) {
-      attLog.warn(`启动修复：附件夹无对应论文行（不自动清理）: ${dir}`)
-      continue
-    }
-    const orphans = scanAttachmentFiles(dir)
-      .filter(({ fileName }) => !known.has(`${entry}\n${fileName}`))
-      // 按修改时间升序采纳，保证最早文件先落库并被自动设为主
-      .sort((a, b) => a.mtime - b.mtime || a.fileName.localeCompare(b.fileName))
+  for (const [entry, orphans] of additions) {
+    orphans.sort((a, b) => a.mtime - b.mtime || a.fileName.localeCompare(b.fileName))
     for (const { fileName } of orphans) {
       const ext = extname(fileName).slice(1).toLowerCase()
       try {
-        attachmentPath(core, entry, fileName)
+        if (!existsSync(attachmentPath(core, entry, fileName)))
+          continue
         insertAttachment(core.handle, entry, ext, fileName)
-        known.add(`${entry}\n${fileName}`)
         attLog.info(`启动修复：采纳无行文件为附件: item=${entry} file=${fileName}`)
       }
       catch (e) {
         attLog.warn(`启动修复：孤儿文件采纳失败（保持无行状态）: item=${entry} file=${fileName}: ${String((e as Error)?.message ?? e)}`)
       }
     }
-    repairPastedImageFolder(core, entry, known)
   }
+  for (const [id, entries] of assets)
+    repairPastedImageFolder(core, id, entries)
   return stillMissing
 }
 
@@ -2042,24 +2078,11 @@ export function repairAttachments(core: Core, intentionallyMissing: Set<string>)
  * @description 收敛 `.assets` 粘贴图片目录：清理崩溃残留的临时文件，并采纳缺行的合法图片。
  * @param core 存储上下文。
  * @param id 论文 id。
- * @param known 已登记附件键集合（`item\nfile`）。
- * @remarks `.assets` 被常规扫描跳过，残留与缺行只能在这里收敛；目录不可读时记日志跳过。
+ * @param entries 扫描时未找到登记行的文件。
  */
-function repairPastedImageFolder(core: Core, id: string, known: Set<string>): void {
+function repairPastedImageFolder(core: Core, id: string, entries: Dirent[]): void {
   const folder = attachmentPath(core, id, PASTED_IMAGE_FOLDER)
-  if (!existsSync(folder))
-    return
-  let entries: Dirent[]
-  try {
-    entries = readdirSync(folder, { withFileTypes: true })
-  }
-  catch (error) {
-    attLog.warn(`启动修复：图片资源目录读取失败: item=${id}: ${String((error as Error)?.message ?? error)}`)
-    return
-  }
   for (const entry of entries) {
-    if (!entry.isFile())
-      continue
     if (entry.name.startsWith('.paperbrain-image-') && entry.name.endsWith('.tmp')) {
       try {
         rmSync(join(folder, entry.name), { force: true })
@@ -2073,12 +2096,10 @@ function repairPastedImageFolder(core: Core, id: string, known: Set<string>): vo
     if (!isPastedImageFileName(entry.name))
       continue
     const fileName = `${PASTED_IMAGE_FOLDER}/${entry.name}`
-    if (known.has(`${id}\n${fileName}`))
-      continue
     try {
-      attachmentPath(core, id, fileName)
+      if (!existsSync(attachmentPath(core, id, fileName)))
+        continue
       insertAttachment(core.handle, id, extname(entry.name).slice(1).toLowerCase(), fileName)
-      known.add(`${id}\n${fileName}`)
       attLog.info(`启动修复：采纳无行粘贴图片: item=${id} file=${fileName}`)
     }
     catch (error) {

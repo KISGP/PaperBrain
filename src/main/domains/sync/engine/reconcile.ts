@@ -26,7 +26,7 @@ export function reconcileRecords(snapshot: SyncSnapshot, mode: SyncMode): Record
   const mergeResult = mergeServerChanges(mergeChanges)
   const remoteCurrent = createSideMap(mergeInput.identities, remoteRecords)
   const mergedLocal = createSideMap(mergeInput.identities, localRecords)
-  const desiredRemote = createSideMap(mergeInput.identities, remoteRecords)
+  const desiredRemote = new Map(remoteCurrent)
   const forceLocalIds = new Set(baseline?.forceLocalIds ?? [])
   const forcedLocalFieldIds = new Set((baseline?.forceLocalFields ?? []).map(entry => entry.recordId))
   const forcedLocalFieldKeys = new Set(
@@ -67,11 +67,9 @@ export function reconcileRecords(snapshot: SyncSnapshot, mode: SyncMode): Record
       continue
     conflicts.push(toSyncConflict(conflict, mergeInput.identities.get(conflict.recordId)))
   }
-  const nextBaseline = cloneRecords([
-    ...(mode === 'pull-only'
-      ? remoteCurrent.values()
-      : mergedLocal.values()),
-  ])
+  const nextBaseline = new Map(mode === 'pull-only'
+    ? remoteCurrent
+    : mergedLocal)
   for (const conflict of conflicts) {
     applyConflictToRecordMap(desiredRemote, conflict, 'remote')
     applyConflictToRecordMap(nextBaseline, conflict, 'base')
@@ -200,6 +198,8 @@ function buildMergeInput(
     if (!identity)
       throw new Error(`同步记录缺少稳定身份: ${recordId}`)
     identities.set(recordId, identity)
+    if (localRecord === baseRecord && remoteRecord === baseRecord)
+      continue
     changes.push({
       recordId,
       base: baseRecord?.row ?? null,
@@ -221,20 +221,10 @@ function createSideMap(
   records: SyncRecord[],
 ): Map<string, SyncRecord> {
   const values = new Map(records.map(record => [record.id, record]))
-  return new Map(
-    [...identities].map(([id, identity]) => {
-      const value = values.get(id)
-      return [
-        id,
-        {
-          ...identity,
-          row: value?.row
-            ? { ...value.row }
-            : null,
-        },
-      ]
-    }),
-  )
+  const result = new Map<string, SyncRecord>()
+  for (const [id, identity] of identities)
+    result.set(id, values.get(id) ?? { ...identity, row: null })
+  return result
 }
 
 /**

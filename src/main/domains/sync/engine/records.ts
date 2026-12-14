@@ -42,21 +42,26 @@ export function getTableShapes(core: Core): TableShape[] {
  * @param shapes 已校验的表结构。
  * @returns 按稳定标识排序的本地记录。
  */
-export function readLocalRecords(core: Core, shapes: TableShape[]): SyncRecord[] {
+export function readLocalRecords(core: Core, shapes: TableShape[], baseline: SyncRecord[] = []): SyncRecord[] {
+  const base = new Map(baseline.map(record => [record.id, record]))
   const records: SyncRecord[] = []
   for (const shape of shapes) {
     const rows = core.handle.raw
       .prepare(`SELECT * FROM ${quoteIdentifier(shape.name)}`)
-      .all() as unknown as Array<Record<string, unknown>>
+      .iterate() as Iterable<Record<string, unknown>>
     for (const rawRow of rows) {
       const row = validateRow(rawRow, shape)
       const primaryKey = shape.primaryKey.map(column => row[column])
-      records.push({
-        id: recordId(shape.name, primaryKey),
-        table: shape.name,
-        primaryKey,
-        row,
-      })
+      const id = recordId(shape.name, primaryKey)
+      const old = base.get(id)
+      records.push(old?.row && rowsEqual(old.row, row, false)
+        ? old
+        : {
+            id,
+            table: shape.name,
+            primaryKey,
+            row,
+          })
     }
   }
   return records.sort((left, right) => left.id.localeCompare(right.id))
@@ -112,41 +117,54 @@ export function applyLocalRecords(
   before: Map<string, SyncRecord>,
   after: Map<string, SyncRecord>,
 ): void {
+  const deletes = new Map<string, SyncRecord[]>()
+  const writes = new Map<string, SyncRecord[]>()
+  for (const record of before.values()) {
+    if (record.row && !after.get(record.id)?.row) {
+      const list = deletes.get(record.table) ?? []
+      list.push(record)
+      deletes.set(record.table, list)
+    }
+  }
+  for (const record of after.values()) {
+    if (record.row && !recordContentsEqual(before.get(record.id) ?? null, record)) {
+      const list = writes.get(record.table) ?? []
+      list.push(record)
+      writes.set(record.table, list)
+    }
+  }
+  if (!deletes.size && !writes.size)
+    return
   assertUniqueRows(after)
-  const deleteRows = core.handle.raw.transaction(() => {
+  core.handle.raw.transaction(() => {
     for (const shape of [...shapes].reverse()) {
-      for (const [id, previous] of before) {
-        if (previous.table !== shape.name || !previous.row)
-          continue
-        const next = after.get(id)
-        if (next?.row)
-          continue
-        const where = shape.primaryKey.map(column => `${quoteIdentifier(column)} = ?`).join(' AND ')
-        const values = shape.primaryKey.map(column => toSqliteValue(previous.row?.[column]))
-        core.handle.raw.prepare(`DELETE FROM ${quoteIdentifier(shape.name)} WHERE ${where}`).run(...values)
-      }
+      const rows = deletes.get(shape.name)
+      if (!rows)
+        continue
+      const where = shape.primaryKey.map(column => `${quoteIdentifier(column)} = ?`).join(' AND ')
+      const remove = core.handle.raw.prepare(`DELETE FROM ${quoteIdentifier(shape.name)} WHERE ${where}`)
+      for (const record of rows)
+        remove.run(...shape.primaryKey.map(column => toSqliteValue(record.row?.[column])))
     }
     for (const shape of shapes) {
-      for (const [id, next] of after) {
-        if (next.table !== shape.name || !next.row)
-          continue
-        const previous = before.get(id)
-        if (previous?.row && recordContentsEqual(previous, next))
-          continue
-        const columns = Object.keys(next.row)
-        if (columns.length !== shape.columns.length || columns.some(column => !shape.columns.includes(column))) {
+      const rows = writes.get(shape.name)
+      if (!rows)
+        continue
+      const columns = shape.columns
+      const updates = columns.filter(column => !shape.primaryKey.includes(column))
+      const conflict = updates.length
+        ? `DO UPDATE SET ${updates.map(column => `${quoteIdentifier(column)} = excluded.${quoteIdentifier(column)}`).join(', ')}`
+        : 'DO NOTHING'
+      const upsert = core.handle.raw.prepare(`INSERT INTO ${quoteIdentifier(shape.name)}
+        (${columns.map(quoteIdentifier).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})
+        ON CONFLICT (${shape.primaryKey.map(quoteIdentifier).join(', ')}) ${conflict}`)
+      for (const { row } of rows) {
+        if (!row || Object.keys(row).length !== columns.length || columns.some(column => !Object.hasOwn(row, column)))
           throw new Error(`同步记录列与当前数据库不一致: ${shape.name}`)
-        }
-        const pk = new Set(shape.primaryKey)
-        const updates = columns.filter(column => !pk.has(column))
-        const sql = updates.length
-          ? `INSERT INTO ${quoteIdentifier(shape.name)} (${columns.map(quoteIdentifier).join(', ')}) VALUES (${columns.map(() => '?').join(', ')}) ON CONFLICT (${shape.primaryKey.map(quoteIdentifier).join(', ')}) DO UPDATE SET ${updates.map(column => `${quoteIdentifier(column)} = excluded.${quoteIdentifier(column)}`).join(', ')}`
-          : `INSERT OR IGNORE INTO ${quoteIdentifier(shape.name)} (${columns.map(quoteIdentifier).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`
-        core.handle.raw.prepare(sql).run(...columns.map(column => toSqliteValue(next.row?.[column])))
+        upsert.run(...columns.map(column => toSqliteValue(row[column])))
       }
     }
-  })
-  deleteRows()
+  })()
   bumpPapersVersion()
 }
 
@@ -229,9 +247,13 @@ export function identityWithRow(record: SyncRecord): SyncRecord {
  * @returns 内容相同时为 true。
  */
 export function recordContentsEqual(left: SyncRecord | null, right: SyncRecord | null): boolean {
-  if (!left || !right)
+  if (!left || !right || left === right)
     return left === right
-  return recordHash(left) === recordHash(right)
+  if (left.id !== right.id)
+    return false
+  return left.row && right.row
+    ? rowsEqual(left.row, right.row, true)
+    : left.row === right.row
 }
 
 /**
@@ -261,15 +283,29 @@ export function recordDisplayName(record: SyncRecord): string {
 }
 
 /**
- * @description 计算记录对象的稳定内容摘要。
- * @param record 待摘要记录。
- * @returns SHA-256 十六进制摘要。
+ * @description SQLite 行只含标量，直接比较字段，避免每次比较都编码全文并计算摘要。
  */
-function recordHash(record: SyncRecord): string {
-  return hashText(stableStringify(identityWithRow({
-    ...record,
-    row: withoutUpdatedAt(record.row),
-  })))
+function rowsEqual(left: Record<string, unknown>, right: Record<string, unknown>, ignoreUpdated: boolean): boolean {
+  const keys = Object.keys(left)
+  const skip = ignoreUpdated ? 'updated_at' : ''
+  if (keys.length - Number(Object.hasOwn(left, skip)) !== Object.keys(right).length - Number(Object.hasOwn(right, skip)))
+    return false
+  return keys.every(key => key === skip || left[key] === right[key])
+}
+
+// 合并与冲突裁决均以替换记录写入，未改变的快照可以沿用已验证的摘要。
+const digests = new WeakMap<SyncRecord, string>()
+
+/**
+ * @description 基准行直接保存远端摘要所对应的规范文本，读取时校验原文并复用摘要。
+ * @remarks 记录结构和主键由基准读取方统一校验。
+ */
+export function decodeBaselineRecord(payload: string, hash: string): SyncRecord {
+  if (hashText(payload) !== hash)
+    throw new Error('共同基准摘要不符')
+  const record = JSON.parse(payload) as SyncRecord
+  digests.set(record, hash)
+  return record
 }
 
 /**
@@ -278,21 +314,12 @@ function recordHash(record: SyncRecord): string {
  * @returns SHA-256 十六进制摘要。
  */
 export function remoteRecordHash(record: SyncRecord): string {
-  return hashText(stableStringify(identityWithRow(record)))
-}
-
-/**
- * @description 删除更新时间字段以避免其单独触发同步。
- * @param row 数据库记录。
- * @returns 用于摘要的记录。
- */
-function withoutUpdatedAt(
-  row: Record<string, unknown> | null,
-): Record<string, unknown> | null {
-  if (!row)
-    return null
-  const { updated_at: _updatedAt, ...content } = row
-  return content
+  const cached = digests.get(record)
+  if (cached)
+    return cached
+  const digest = hashText(stableStringify(identityWithRow(record)))
+  digests.set(record, digest)
+  return digest
 }
 
 /**

@@ -4,6 +4,7 @@ import { isRemoteFileReference } from '@main/domains/sync/engine/files'
 import { recordId, remoteRecordHash, validateRow } from '@main/domains/sync/engine/records'
 import { type RemoteFileRef, type RemoteManifest, type RemoteManifestPointer, type RemoteRecordRef, type SyncBaseline, type SyncProgressUpdate, type SyncRecord, type TableShape } from '@main/domains/sync/engine/types'
 import { type SyncFileBackend } from '@main/domains/sync/types'
+import { forEachConcurrent } from '@main/infra/concurrent'
 import { SERVER_SCHEMA_VERSION } from '@main/infra/db/migrations'
 import { isRecord } from '@main/infra/records'
 import { type SyncMode } from '@shared/sync'
@@ -52,7 +53,7 @@ export async function readRemoteRecords(
 
   const entries = Object.entries(manifest.records)
   let completed = 0
-  for (const [id, entry] of entries) {
+  const read = async ([id, entry]: [string, RemoteRecordRef]): Promise<SyncRecord> => {
     const shape = shapeByName.get(entry.table)
     if (!shape || entry.primaryKey.length !== shape.primaryKey.length) {
       throw new Error(`远端同步清单包含未知记录: ${id}`)
@@ -60,58 +61,21 @@ export async function readRemoteRecords(
     if (recordId(entry.table, entry.primaryKey) !== id) {
       throw new Error(`远端同步清单主键校验失败: ${id}`)
     }
-    if (entry.deleted) {
-      output.set(id, {
-        id,
-        table: entry.table,
-        primaryKey: entry.primaryKey,
-        row: null,
-      })
-      completed += 1
-      report?.({
-        phase: 'reading',
-        currentItem: id,
-        completed,
-        total: entries.length,
-        bytesUp: 0,
-        bytesDown: 0,
-      })
-      continue
+    const empty = {
+      id,
+      table: entry.table,
+      primaryKey: entry.primaryKey,
+      row: null,
     }
+    if (entry.deleted)
+      return empty
     if (typeof entry.hash !== 'string')
       throw new TypeError(`远端同步清单缺少记录摘要: ${id}`)
     const base = baseById.get(id)
-    if (base?.row && remoteRecordHash(base) === entry.hash) {
-      output.set(id, base)
-      completed += 1
-      report?.({
-        phase: 'reading',
-        currentItem: id,
-        completed,
-        total: entries.length,
-        bytesUp: 0,
-        bytesDown: 0,
-      })
-      continue
-    }
-    if (mode === 'push-only' && !forcedLocalFieldIds.has(id)) {
-      output.set(id, {
-        id,
-        table: entry.table,
-        primaryKey: entry.primaryKey,
-        row: null,
-      })
-      completed += 1
-      report?.({
-        phase: 'reading',
-        currentItem: id,
-        completed,
-        total: entries.length,
-        bytesUp: 0,
-        bytesDown: 0,
-      })
-      continue
-    }
+    if (base?.row && remoteRecordHash(base) === entry.hash)
+      return base
+    if (mode === 'push-only' && !forcedLocalFieldIds.has(id))
+      return empty
     const bytes = await backend.download(`records/${entry.hash}.json`)
     const payload: unknown = JSON.parse(new TextDecoder().decode(bytes))
     if (!isRecord(payload) || payload.id !== id || payload.table !== entry.table) {
@@ -135,17 +99,21 @@ export async function readRemoteRecords(
     }
     if (remoteRecordHash(record) !== entry.hash)
       throw new Error(`远端记录摘要校验失败: ${id}`)
-    output.set(id, record)
-    completed += 1
+    return record
+  }
+  await forEachConcurrent(entries, 6, async (entry) => {
+    const record = await read(entry)
+    output.set(record.id, record)
+    completed++
     report?.({
       phase: 'reading',
-      currentItem: id,
+      currentItem: record.id,
       completed,
       total: entries.length,
       bytesUp: 0,
       bytesDown: 0,
     })
-  }
+  })
 
   for (const [id, record] of baseById) {
     if (!output.has(id))

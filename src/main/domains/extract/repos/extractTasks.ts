@@ -564,17 +564,30 @@ export function setOutputs(handle: DbHandle, id: string, outputs: string[]): voi
 }
 
 /**
- * @description 全部任务行按附件索引（启动修复聚合用）；无附件键的任务行不入索引。
+ * @description 仅汇总当前修复批次的任务状态和已覆盖产物。
  */
-export function taskRowsByAttachment(handle: DbHandle): Map<string, ExtractTaskRow[]> {
-  const map = new Map<string, ExtractTaskRow[]>()
-  for (const row of handle.db.select().from(extractTasks).all()) {
+export function taskRowsByAttachment(handle: DbHandle, ids: string[]) {
+  const map = new Map<string, { active: boolean, covered: Set<string> }>()
+  const rows = handle.db.select({
+    attachmentId: extractTasks.attachmentId,
+    state: extractTasks.state,
+    outputs: extractTasks.outputs,
+    kind: extractTasks.kind,
+  }).from(extractTasks).where(inArray(extractTasks.attachmentId, ids)).all()
+  for (const row of rows) {
     if (!row.attachmentId)
       continue
-    const list = map.get(row.attachmentId)
-    if (list)
-      list.push(row)
-    else map.set(row.attachmentId, [row])
+    const info = map.get(row.attachmentId) ?? {
+      active: false,
+      covered: new Set<string>(),
+    }
+    if (row.state === 'pending' || row.state === 'running')
+      info.active = true
+    if (row.state === 'done') {
+      for (const output of parseTaskOutputs(row.outputs, row.kind))
+        info.covered.add(output)
+    }
+    map.set(row.attachmentId, info)
   }
   return map
 }

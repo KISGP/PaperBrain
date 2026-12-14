@@ -4,6 +4,7 @@ import { clearRemoteRebuildPlan, completeRemoteRebuild, hasRemoteRebuildPlan, re
 import { type RemoteManifest, type SyncProgressUpdate, type SyncSnapshot, type TableShape } from '@main/domains/sync/engine/types'
 import { type SyncFileBackend } from '@main/domains/sync/types'
 import { type Core } from '@main/infra/core'
+import { changeStamp } from '@main/infra/db/client'
 import { SERVER_SCHEMA_VERSION } from '@main/infra/db/migrations'
 import { type SyncMode } from '@shared/sync'
 
@@ -90,9 +91,11 @@ export async function readSyncSnapshot(
   const shapes = getTableShapes(core)
   const remote = await readCompatibleRemote(core, targetId, backend, shapes, report)
   const baseline = readBaseline(core, targetId, shapes)
-  const localRecords = readLocalRecords(core, shapes)
+  const localStamp = changeStamp(core.handle)
+  const localRecords = readLocalRecords(core, shapes, baseline?.records)
   const remoteRecords = await readRemoteRecords(backend, remote.manifest, baseline, shapes, mode, report)
   return {
+    localStamp,
     shapes,
     baseline,
     remote,

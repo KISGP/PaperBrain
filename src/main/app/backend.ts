@@ -5,7 +5,7 @@
 import { performance } from 'node:perf_hooks'
 import { setFileChangeHook } from '@main/app/events'
 import { AgentService, type CanvasSource, type ChatDataSources, type FigureImageSource, type FormulaSource, openChatsConn } from '@main/domains/agent'
-import { allAttachments, type AttachmentDeps, defaultPdfAttachment, getAttachment, getAttachmentByItem, insertAttachment, listAttachmentRows, repairAttachments, replacePdf } from '@main/domains/attachments'
+import { type AttachmentDeps, defaultPdfAttachment, getAttachment, getAttachmentByItem, insertAttachment, listAttachmentRows, pdfRepairBatch, repairAttachments, replacePdf } from '@main/domains/attachments'
 import { type CanvasService, createCanvasService } from '@main/domains/canvas'
 import { type DownloadWorkflowDeps } from '@main/domains/download'
 import { activeFigures, type AttachmentFiles, cancelForFile, createPaperTextSource, createRunner, DetectPool, ExtractorService, type ExtractResult, type FigureDeps, hasFiguresTaskForPaper, listFigures, listFormulas, onAttachmentsChanged, type PageLayoutResult, removeSourceDir, repair, resolveFigureFilePath, rewritePdfPath, rewritePdfPathPrefix, startExtraction, stopRepair } from '@main/domains/extract'
@@ -121,14 +121,14 @@ export interface Backend {
  * @param onStartupTiming 启动阶段耗时回调。
  * @returns 已装配的依赖及启动、关闭入口。
  */
-export function initBackend(
+export async function initBackend(
   dataDir: string,
   emit: Emitter,
   dialog: Deps['dialog'],
   isReadingActive: Deps['isReadingActive'],
   previousDir: string | undefined,
   onStartupTiming: (phase: StartupPhase, durationMs: number) => void,
-): Backend {
+): Promise<Backend> {
   const handles: DbHandle[] = []
   const closeDatabases = (): void => {
     for (const { raw } of handles.reverse())
@@ -136,7 +136,7 @@ export function initBackend(
     handles.length = 0
   }
   try {
-    const prepared = prepareBackend(dataDir, emit, dialog, isReadingActive, previousDir, onStartupTiming, handles)
+    const prepared = await prepareBackend(dataDir, emit, dialog, isReadingActive, previousDir, onStartupTiming, handles)
     const { easyScholar, extractor, detectPool, figDeps, librarySearch } = prepared.deps
     return {
       ...prepared,
@@ -171,7 +171,7 @@ export function initBackend(
  * @returns 依赖和启动入口；调用启动入口前，各后台服务保持停用。
  * @remarks 打开的连接按顺序加入 handles，交由调用方关闭。
  */
-function prepareBackend(
+async function prepareBackend(
   dataDir: string,
   emit: Emitter,
   dialog: Deps['dialog'],
@@ -179,7 +179,7 @@ function prepareBackend(
   previousDir: string | undefined,
   onStartupTiming: (phase: StartupPhase, durationMs: number) => void,
   handles: DbHandle[],
-): Omit<Backend, 'close'> {
+): Promise<Omit<Backend, 'close'>> {
   const measureStartupPhase = <T>(phase: StartupPhase, action: () => T): T => {
     const startedAt = performance.now()
     try {
@@ -226,7 +226,7 @@ function prepareBackend(
         fileName: String(row.fileName),
         isMain: row.isMain === true,
       })),
-    allAttachments: () => allAttachments(handle),
+    pdfRepairBatch: (after, limit) => pdfRepairBatch(handle, after, limit),
     defaultPdfAttachment: (paperId) => {
       const row = defaultPdfAttachment(handle, paperId)
       return row
@@ -471,19 +471,17 @@ function prepareBackend(
     'backendAssembly',
     Math.max(0, performance.now() - backendAssemblyStartedAt - chatReconciliationMs),
   )
-  measureStartupPhase('attachmentRepair', () => {
-    try {
-      const missing = readIntentionallyMissingAttachments(core)
-      const stillMissing = repairAttachments(core, missing)
-      if (stillMissing.size !== missing.size)
-        writeIntentionallyMissingAttachments(core, stillMissing)
-    }
-    catch (e) {
-      log
-        .scope('attachments')
-        .error(`启动修复失败（跳过，残留待下次启动）: ${String((e as Error)?.message ?? e)}`)
-    }
-  })
+  const repairStarted = performance.now()
+  try {
+    const missing = readIntentionallyMissingAttachments(core)
+    const stillMissing = await repairAttachments(core, missing)
+    if (stillMissing.size !== missing.size)
+      writeIntentionallyMissingAttachments(core, stillMissing)
+  }
+  catch (error) {
+    log.scope('attachments').error('启动修复失败，残留待下次启动', error)
+  }
+  onStartupTiming('attachmentRepair', performance.now() - repairStarted)
   const queueRecoveryStartedAt = performance.now()
   extractor.recoverQueue()
   const queueRecoveryMs = performance.now() - queueRecoveryStartedAt

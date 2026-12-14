@@ -7,7 +7,7 @@
 import { join } from 'node:path'
 import { LibrarySearch } from '@main/domains/search/local/library'
 import { type WorkerRequest, type WorkerResponse } from '@main/domains/search/local/protocol'
-import Database from 'better-sqlite3'
+import { closeSqlite, type DbHandle, openLocalConn, openSqlite } from '@main/infra/db/client'
 
 // utility 进程的宿主消息端口（Electron 未在 NodeJS.Process 主类型上声明，显式收窄）
 const parentPort = (process as unknown as {
@@ -23,13 +23,15 @@ if (!dataDir) {
   process.exit(1)
 }
 
-let serverDb: Database.Database
-let localDb: Database.Database
+let serverDb: DbHandle['raw'] | undefined
+let localDb: DbHandle['raw']
 try {
-  serverDb = new Database(join(dataDir, 'server.sqlite'), { readonly: true, fileMustExist: true })
-  localDb = new Database(join(dataDir, 'local.sqlite'))
+  serverDb = openSqlite(join(dataDir, 'server.sqlite'), true).raw
+  localDb = openLocalConn(dataDir, { createDir: false }).raw
 }
 catch (error) {
+  if (serverDb)
+    closeSqlite(serverDb)
   console.error(`检索 worker 打开数据库失败: ${String((error as Error)?.message ?? error)}`)
   process.exit(1)
 }

@@ -93,13 +93,19 @@ export function openLocalConn(dataDir: string, options: { createDir?: boolean } 
 /**
  * @description 打开单个 SQLite 库并做统一装配：WAL、外键开启、注册论文判重键和正则函数。
  * @param file 库文件路径（目录须已存在）。
+ * @param readonly 只读消费者要求文件已存在，沿用写连接配置的日志模式。
  * @returns 数据库句柄。
  * @remarks 打开或装配失败时关闭连接后原样抛出。
  */
-export function openSqlite(file: string): DbHandle {
-  const raw = new Database(file)
+export function openSqlite(file: string, readonly = false): DbHandle {
+  const raw = new Database(file, { readonly, fileMustExist: readonly })
   try {
-    raw.pragma('journal_mode = WAL')
+    if (!readonly)
+      raw.pragma('journal_mode = WAL')
+    raw.pragma('synchronous = NORMAL')
+    raw.pragma('cache_size = -65536')
+    raw.pragma('mmap_size = 268435456')
+    raw.pragma('temp_store = MEMORY')
     raw.pragma('foreign_keys = ON')
     raw.function('doi_key', { deterministic: true }, normalizeDoiKey)
     raw.function('paper_title_key', { deterministic: true }, normalizePaperTitle)
@@ -124,6 +130,15 @@ export function openSqlite(file: string): DbHandle {
     closeSqlite(raw)
     throw err
   }
+}
+
+/**
+ * @description 同时检测当前连接写入和其他连接提交，仅在同一连接内比较。
+ */
+export function changeStamp(handle: DbHandle): string {
+  const own = handle.raw.prepare('SELECT total_changes()').pluck().get() as number
+  const external = handle.raw.pragma('data_version', { simple: true }) as number
+  return `${own}:${external}`
 }
 
 /**

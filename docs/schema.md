@@ -285,8 +285,14 @@ erDiagram
         INTEGER fetched_at "写入毫秒时间戳（TTL判定与清扫依据）"
     }
     settings {
-        TEXT key PK "单行 key=app"
-        TEXT value "设备偏好整包 JSON（API Key、代理、agent 引擎配置、并发项等）"
+        TEXT key PK "app 为设备偏好，sync-baseline 前缀为各目标基准元数据"
+        TEXT value "设备偏好或同步状态 JSON"
+    }
+    sync_baseline_records {
+        TEXT target_id PK "同步目标"
+        TEXT record_id PK "表名和主键生成的记录标识"
+        TEXT hash "远端格式的记录摘要"
+        TEXT payload "单条共同基准记录，含删除标记"
     }
     latex_overleaf_bindings {
         TEXT paper_id PK "复合主键之一，软引用server.sqlite papers.id"

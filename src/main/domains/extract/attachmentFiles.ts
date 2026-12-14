@@ -37,7 +37,7 @@ export interface AttachmentFiles {
   getAttachment: (attachmentId: string) => AttachmentFileRow | null
   getAttachmentByItem: (paperId: string, fileName: string) => AttachmentFileKey | null
   listAttachments: (paperId: string) => AttachmentFileEntry[]
-  allAttachments: () => AttachmentFileRow[]
+  pdfRepairBatch: (after: string, limit: number) => Array<{ id: string, paperId: string, fileName: string }>
   defaultPdfAttachment: (paperId: string) => AttachmentFileEntry | null
   insertAttachment: (
     paperId: string,

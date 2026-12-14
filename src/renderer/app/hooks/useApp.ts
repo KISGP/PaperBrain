@@ -181,11 +181,9 @@ export function useApp() {
           }
           qc.setQueryData(['paperDetail', id], updated)
           patchWindowRows(qc, id, paperToListItem(updated))
-          // 标签/来源变化会改字典与计数
-          if ('tags' in patch || 'venue' in patch)
-            reloadDict()
+          // 标签与来源写入由主进程广播统一刷新字典、图谱和窗口。
           // 排序相关字段随主进程 papersVersion 失效重排:窗口必须同步重置,否则翻页按新 id 序切片与已加载旧页错位(重复/缺行)
-          if ('pinned' in patch || 'title' in patch || 'tags' in patch || 'venue' in patch)
+          if (!('tags' in patch || 'venue' in patch || 'tagChange' in patch) && ('pinned' in patch || 'title' in patch))
             bumpPaperWindow()
         }
       }

@@ -201,6 +201,8 @@ export type SyncProgressUpdate = Omit<SyncProgress, 'runId' | 'updatedAt'>
  * @description 一轮同步读取的本地、远端和共同基准快照。
  */
 export interface SyncSnapshot {
+  /** 读取本地记录前的数据库变更标记。 */
+  localStamp: string
   shapes: TableShape[]
   baseline: SyncBaseline | null
   remote: { manifest: RemoteManifest, hash: string }

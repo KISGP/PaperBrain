@@ -22,62 +22,18 @@ import {
   venueTags,
 } from '@main/infra/db/drizzle'
 import { parseLoose, rowToPaper } from '@main/infra/db/mappers'
-import { bumpPapersVersion } from '@main/infra/papersVersion'
+import { bumpPapersVersion, papersVersion } from '@main/infra/papersVersion'
 import { isRecord } from '@main/infra/records'
 import { normalizeDoi } from '@shared/arxiv/domain'
 import { type VenueTagChange } from '@shared/easyScholar'
 import { parseTimestampMs } from '@shared/lib/paperOrder'
 import { isHexColor } from '@shared/lib/tagColor'
-import { type PaperPatch } from '@shared/types'
+import { type Paper, type PaperPatch, type PaperSortKey } from '@shared/types'
 import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import log from 'electron-log/main'
 
 // 标签子树计数向上展开的层数上限。
 const MAX_TAG_DEPTH = 64
-
-/**
- * @description 全部论文行（按条目创建时间升序），带标签/分组/venue 展示名；list 形态不含摘要与附件。
- */
-export function allPapers(handle: DbHandle): Json[] {
-  const names = venueNameMap(handle)
-  const rows = handle.db
-    .select({ paper: papers, createdAt: items.createdAt, lastReadAt: readingTrace.lastReadAt })
-    .from(papers)
-    .innerJoin(items, eq(papers.id, items.id))
-    .leftJoin(readingTrace, eq(papers.id, readingTrace.itemId))
-    .where(eq(items.type, 'paper'))
-    .orderBy(items.createdAt)
-    .all()
-  // 挂载聚合整表取回分组：查询数从逐篇 3N+1 降到常数条
-  const tagsByItem = new Map<string, string[]>()
-  for (const t of itemTagsOfAll(handle)) {
-    const arr = tagsByItem.get(t.itemId)
-    if (arr)
-      arr.push(t.tagId)
-    else tagsByItem.set(t.itemId, [t.tagId])
-  }
-  const groupsByItem = new Map<string, string[]>()
-  for (const g of itemGroupsOfAll(handle)) {
-    const arr = groupsByItem.get(g.itemId)
-    if (arr)
-      arr.push(g.groupId)
-    else groupsByItem.set(g.itemId, [g.groupId])
-  }
-  return rows.map(r =>
-    rowToPaper(
-      r.paper,
-      r.createdAt ?? null,
-      'list',
-      [],
-      tagsByItem.get(r.paper.id) ?? [],
-      groupsByItem.get(r.paper.id) ?? [],
-      r.paper.venueId
-        ? names.get(r.paper.venueId) ?? null
-        : null,
-      r.lastReadAt ?? null,
-    ),
-  )
-}
 
 /**
  * @description 分页论文精简清单（agent 工具面）：主行精简字段 + 标签/分组展示名一次成型。
@@ -106,16 +62,15 @@ export function listPapersBrief(handle: DbHandle, offset: number, limit: number)
   const page = hasMore
     ? rows.slice(0, limit)
     : rows
-  const ids = new Set(page.map(r => r.id))
+  const ids = page.map(r => r.id)
   const tagNames = new Map<string, string[]>()
-  if (ids.size) {
+  if (ids.length) {
     for (const t of handle.db
       .select({ itemId: paperTagMemberships.itemId, name: tags.name })
       .from(paperTagMemberships)
       .innerJoin(tags, eq(paperTagMemberships.tagId, tags.id))
+      .where(inArray(paperTagMemberships.itemId, ids))
       .all()) {
-      if (!ids.has(t.itemId))
-        continue
       const arr = tagNames.get(t.itemId)
       if (arr)
         arr.push(t.name)
@@ -123,14 +78,13 @@ export function listPapersBrief(handle: DbHandle, offset: number, limit: number)
     }
   }
   const groupNames = new Map<string, string[]>()
-  if (ids.size) {
+  if (ids.length) {
     for (const g of handle.db
       .select({ itemId: itemGroups.itemId, name: groups.name })
       .from(itemGroups)
       .innerJoin(groups, eq(itemGroups.groupId, groups.id))
+      .where(inArray(itemGroups.itemId, ids))
       .all()) {
-      if (!ids.has(g.itemId))
-        continue
       const arr = groupNames.get(g.itemId)
       if (arr)
         arr.push(g.name)
@@ -244,17 +198,6 @@ function itemTagsOfAll(handle: DbHandle): Array<{ itemId: string, tagId: string 
 }
 
 /**
- * @description 全部条目-分组挂载（整表，rowid 序）；allPapers 分组聚合用。
- */
-function itemGroupsOfAll(handle: DbHandle): Array<{ itemId: string, groupId: string }> {
-  return handle.db
-    .select({ itemId: itemGroups.itemId, groupId: itemGroups.groupId })
-    .from(itemGroups)
-    .orderBy(sql`rowid`)
-    .all()
-}
-
-/**
  * @description 把同一标签批量挂到给定条目（已挂的跳过）。
  * @param handle 数据库句柄。
  * @param tagId 标签 id。
@@ -282,34 +225,54 @@ export function attachTagToItems(handle: DbHandle, tagId: string, itemIds: strin
 }
 
 /**
- * @description 全库论文 id（条目创建时间降序）；text 非空时只返回题名或作者原文命中该子串的行。
- * @param handle 数据库句柄。
- * @param text 子串（大小写不敏感，% 与 _ 按字面匹配）。
- * @returns 论文 id 数组。
+ * @description 附件监听只需条目标识，无需排序或读取论文内容。
  */
-export function paperIds(handle: DbHandle, text?: string | null): string[] {
-  const q = text?.trim()
-  if (!q) {
-    return handle.db
-      .select({ id: papers.id })
-      .from(papers)
-      .innerJoin(items, eq(papers.id, items.id))
-      .where(eq(items.type, 'paper'))
-      .orderBy(desc(items.createdAt))
-      .all()
-      .map(row => row.id)
-  }
-  // instr 做字面子串匹配：用户输入里的 % 与 _ 不再当通配符，也无需转义。
-  const needle = q.toLowerCase()
-  return handle.db
-    .all<{ id: string }>(sql`
-      SELECT p.id AS id FROM papers p JOIN items i ON i.id = p.id
-      WHERE i.type = 'paper'
-        AND (instr(lower(coalesce(p.title, '')), ${needle}) > 0
-          OR instr(lower(coalesce(p.authors, '')), ${needle}) > 0)
-      ORDER BY i.created_at DESC
-    `)
+export function paperIds(handle: DbHandle): string[] {
+  return handle.db.select({ id: papers.id })
+    .from(papers)
+    .innerJoin(items, eq(papers.id, items.id))
+    .where(eq(items.type, 'paper'))
+    .all()
     .map(row => row.id)
+}
+
+/**
+ * @description 只读取指定排序列和主键，保留创建时间升序作为稳定排序的并列次序。
+ */
+export function paperSortRows(handle: DbHandle, key: PaperSortKey, text: string | null): Paper[] {
+  const needle = text?.trim().toLowerCase()
+  const query = handle.db.select({
+    id: papers.id,
+    createdAt: items.createdAt,
+    ...key === 'title' && { title: papers.title },
+    ...key === 'authors' && { authors: papers.authors },
+    ...key === 'year' && { year: papers.year, month: papers.month, day: papers.day },
+    ...key === 'venue' && { venue: venues.name },
+    ...key === 'lastReadAt' && { lastReadAt: readingTrace.lastReadAt },
+  }).from(papers).innerJoin(items, eq(papers.id, items.id))
+  if (key === 'venue')
+    query.leftJoin(venues, eq(venues.id, papers.venueId))
+  if (key === 'lastReadAt')
+    query.leftJoin(readingTrace, eq(readingTrace.itemId, papers.id))
+  const rows = query.where(and(
+    eq(items.type, 'paper'),
+    needle
+      ? sql`(instr(lower(${papers.title}), ${needle}) > 0 OR instr(lower(${papers.authors}), ${needle}) > 0)`
+      : undefined,
+  )).orderBy(items.createdAt).all() as Paper[]
+  if (key === 'authors') {
+    for (const row of rows)
+      row.authors = parseLoose(row.authors, []) as string[]
+  }
+  if (key === 'tags') {
+    const byId = new Map(rows.map(row => [row.id, row]))
+    for (const { itemId, tagId } of itemTagsOfAll(handle)) {
+      const row = byId.get(itemId)
+      if (row)
+        (row.tagIds ??= []).push(tagId)
+    }
+  }
+  return rows
 }
 
 /**
@@ -467,6 +430,8 @@ export function papersByIds(handle: DbHandle, ids: string[]): Json[] {
   return out
 }
 
+const countsByLibrary = new WeakMap<DbHandle, { version: number, counts: ReturnType<typeof membershipCounts> }>()
+
 /**
  * @description 分组与标签的成员计数：分组为直接成员数，标签为整棵子树内的去重论文数。
  * @param handle 数据库句柄。
@@ -477,6 +442,10 @@ export function membershipCounts(handle: DbHandle): {
   tagCounts: Record<string, number>
   tagDirectCounts: Record<string, number>
 } {
+  const version = papersVersion()
+  const cached = countsByLibrary.get(handle)
+  if (cached?.version === version)
+    return cached.counts
   const groupCounts: Record<string, number> = {}
   for (const r of handle.db.all<{ id: string, n: number }>(sql`
     SELECT g.group_id AS id, count(*) AS n
@@ -503,7 +472,9 @@ export function membershipCounts(handle: DbHandle): {
     tagCounts[r.id] = Number(r.n)
     tagDirectCounts[r.id] = Number(r.direct)
   }
-  return { groupCounts, tagCounts, tagDirectCounts }
+  const counts = { groupCounts, tagCounts, tagDirectCounts }
+  countsByLibrary.set(handle, { version, counts })
+  return counts
 }
 
 /**

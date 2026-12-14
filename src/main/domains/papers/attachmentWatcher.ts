@@ -1,5 +1,5 @@
 import { relative, sep } from 'node:path'
-import { allPapers } from '@main/domains/papers/repos/papers'
+import { paperIds } from '@main/domains/papers/repos/papers'
 import { type Core, type Emitter } from '@main/infra/core'
 import { attachmentsRoot } from '@main/infra/paths'
 import { sanitizeId } from '@shared/lib/sanitize'
@@ -95,10 +95,7 @@ export class AttachmentWatcher {
   private refreshPaperFolders(core: Core): void {
     try {
       const folders = new Map<string, string | null>()
-      for (const paper of allPapers(core.handle)) {
-        const id = typeof paper.id === 'string'
-          ? paper.id
-          : ''
+      for (const id of paperIds(core.handle)) {
         if (!id)
           continue
         const folder = sanitizeId(id, 'item')

@@ -21,7 +21,6 @@ export {
 export { allGroups } from './repos/groups'
 export {
   addTag,
-  allPapers,
   allTags,
   getPaper,
   listPapersBrief,
