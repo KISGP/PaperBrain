@@ -57,6 +57,8 @@ red / amber / green 固定阶，跨方案不变；PDF 白纸与批注颜色不�
 | `scrollbar` / `scrollbar-hover` | neutral7 / neutral8 |
 | `graph-edge-hi`（白板默认连线） | neutral7 |
 
+论文列表当前条目使用 `accent` 10% 浅底，并保留文字颜色。
+
 ## 语义色
 
 全局固定，不随方案变化。

@@ -57,7 +57,7 @@ export const ROW_HEIGHT = 40
 
 /* grid 列模板由列配置 store 派生（style 注入），类名只保留列无关部分 */
 const ROW_BASE
-  = 'group/row relative grid items-stretch pl-pane-label pr-3 border-b border-hairline cursor-pointer text-sm text-text hover:bg-hover'
+  = 'group/row relative grid items-stretch pl-pane-label pr-3 border-b border-hairline cursor-pointer text-sm text-text'
 
 function fmtSize(n: number | null | undefined): string {
   return fmtBytes(n)
@@ -1301,8 +1301,8 @@ export const PaperRowContent = React.memo((props: RowProps) => {
         className={cn(
           ROW_BASE,
           p.id === selId
-            ? ' bg-selected'
-            : '',
+            ? 'bg-accent/10 hover:bg-accent/10'
+            : 'hover:bg-hover',
           p.id === dropTargetId || dragOverRoot
             ? ' ring-1 ring-accent ring-inset'
             : '',
