@@ -53,7 +53,16 @@ export function rewriteDocumentImageReferences(
 
   let changed = false
   for (const node of document.nodes) {
-    if (!isRecord(node) || node.type !== 'text' || typeof node.text !== 'string')
+    if (!isRecord(node))
+      continue
+    if (node.type === 'file' && typeof node.file === 'string' && pastedImageFileNameFromPath(node.file, documentName)) {
+      const file = rewriteHref(node.file)
+      if (file !== null && file !== node.file) {
+        node.file = file
+        changed = true
+      }
+    }
+    if (node.type !== 'text' || typeof node.text !== 'string')
       continue
     const text = rewriteMarkdownImageReferences(node.text, rewriteHref, imagesOnly)
     if (text !== node.text) {
@@ -87,7 +96,7 @@ export function rebaseDocumentImageReferences(
 }
 
 /**
- * @description 收集 Markdown 笔记或白板文本卡片中的图片链接。
+ * @description 收集 Markdown 笔记、白板文本卡片和图片节点中的图片链接。
  * @param content 文档完整内容。
  * @param documentName 文档附件路径或源文件路径，用于判断文档格式。
  * @returns 按文档顺序排列的图片链接。

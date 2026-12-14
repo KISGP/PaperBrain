@@ -7,6 +7,8 @@ import Select from '@renderer/components/ui/Select'
 import { MarkdownCardInput } from '@renderer/components/widget/markdown-input'
 import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
 import { logger } from '@renderer/lib/logger'
+import { MAX_PASTED_IMAGE_BYTES, pastedImageExtension, pastedImageFileNameFromPath, relativePastedImagePath } from '@shared/lib/markdownImages'
+import { pastedImageUrl } from '@shared/lib/pbimg'
 import { Background, BackgroundVariant, BaseEdge, type Connection, ConnectionLineType, ConnectionMode, type DefaultEdgeOptions, type Edge, type EdgeProps, type FinalConnectionState, getBezierPath, getSmoothStepPath, getStraightPath, Handle, MarkerType, type Node, NodeChangeset, type NodeProps, NodeResizer, type OnConnectStartParams, type OnEdgesChange, type OnNodeDrag, type OnNodesChange, Position, ReactFlow, ReactFlowProvider, reconnectEdge, type ResizeDragEvent, type ResizeParamsWithDirection, SelectionMode, useEdgesState, useNodesState, useReactFlow, useReactFlowStoreApi, useViewportStore, type Viewport, ViewportPortal, type XYPosition } from '@xyflow/react'
 import { AlignCenterVertical, AlignEndVertical, AlignHorizontalJustifyCenter, AlignStartVertical, ArrowLeft, ArrowLeftRight, ArrowRight, BoxSelect, CornerDownRight, FilePlus2, Focus, FolderPlus, Grid3X3, Grip, Magnet, Minus, MoveRight, Palette, Plus, Redo2, Scan, Search, Spline, Square, SquareDashed, SquareSlash, Trash2, Undo2, X } from 'lucide-react'
 import { createContext, type CSSProperties, type Dispatch, type KeyboardEvent, type ReactNode, type Ref, type RefObject, type SetStateAction, use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
@@ -15,10 +17,11 @@ import toast from 'react-hot-toast'
 import '@xyflow/react/style.css'
 
 /**
- * @description JSON Canvas 文本卡片或分组在画布上的状态。
+ * @description JSON Canvas 节点在画布上的状态。
  */
 interface WhiteboardNodeData extends Record<string, unknown> {
   text: string
+  file?: string
   label: string
   color?: string
   borderStyle?: BorderStyle
@@ -51,7 +54,7 @@ interface WhiteboardActions {
 /**
  * @description 白板节点。
  */
-type WhiteboardNode = Node<WhiteboardNodeData, 'text' | 'group'>
+type WhiteboardNode = Node<WhiteboardNodeData, 'text' | 'file' | 'group'>
 
 /**
  * @description 白板连线在画布上的附加数据。
@@ -235,6 +238,16 @@ const WHITEBOARD_CLIPBOARD_ATTRIBUTE = 'data-paperbrain-whiteboard'
 const WHITEBOARD_CLIPBOARD_MAX_LENGTH = 5_000_000
 const DEFAULT_TEXT_SIZE = { width: 320, height: 190 }
 const DEFAULT_GROUP_SIZE = { width: 520, height: 360 }
+function defaultBorderStyle(node: WhiteboardNode): BorderStyle {
+  if (node.data.borderStyle)
+    return node.data.borderStyle
+  if (node.type === 'file')
+    return 'none'
+  return node.type === 'group'
+    ? 'dashed'
+    : 'solid'
+}
+
 const MIN_TEXT_WIDTH = 180
 const MIN_TEXT_HEIGHT = 100
 const DEFAULT_EDGE_OPTIONS: DefaultEdgeOptions = {
@@ -320,7 +333,7 @@ function observeCardVisibility(element: Element, onChange: (visible: boolean) =>
   }
 }
 
-const nodeTypes = { text: WhiteboardCard, group: WhiteboardGroup }
+const nodeTypes = { text: WhiteboardCard, file: WhiteboardImage, group: WhiteboardGroup }
 const edgeTypes = { default: WhiteboardEdgeView }
 const WhiteboardActionsContext = createContext<WhiteboardActions | null>(null)
 
@@ -724,7 +737,24 @@ function getNodeSize(node: WhiteboardNode) {
   }
 }
 
-function parseCanvasDocument(content: string): CanvasSnapshot {
+async function readImageSize(file: File) {
+  const url = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const { naturalWidth: width, naturalHeight: height } = image
+    if (!width || !height)
+      throw new Error('图片尺寸无效')
+    const scale = Math.min(1, 480 / width, 360 / height)
+    return { width: width * scale, height: height * scale }
+  }
+  finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+function parseCanvasDocument(content: string, documentName = ''): CanvasSnapshot {
   const parsed: unknown = JSON.parse(content)
   const document = asRecord(parsed)
   if (!document || !Array.isArray(document.nodes) || !Array.isArray(document.edges))
@@ -732,7 +762,7 @@ function parseCanvasDocument(content: string): CanvasSnapshot {
 
   const rawNodes = document.nodes.map((value) => {
     const node = asRecord(value)
-    if (!node || typeof node.id !== 'string' || !['text', 'group'].includes(String(node.type)))
+    if (!node || typeof node.id !== 'string' || !['text', 'file', 'group'].includes(String(node.type)))
       throw new TypeError('JSON Canvas 包含不支持的节点类型')
     if (!Number.isFinite(node.x) || !Number.isFinite(node.y))
       throw new TypeError('JSON Canvas 节点位置无效')
@@ -748,8 +778,11 @@ function parseCanvasDocument(content: string): CanvasSnapshot {
           ? DEFAULT_GROUP_SIZE.height
           : DEFAULT_TEXT_SIZE.height)
       : Number(node.height)
-    if (!Number.isFinite(width) || !Number.isFinite(height) || width < 80 || height < 64)
+    if (!Number.isFinite(width) || !Number.isFinite(height) || (node.type === 'file'
+      ? width <= 0 || height <= 0
+      : width < 80 || height < 64)) {
       throw new TypeError('JSON Canvas 节点尺寸无效')
+    }
     if (node.type === 'text' && typeof node.text !== 'string')
       throw new TypeError('JSON Canvas 文本卡片内容无效')
     if (node.type === 'group' && node.label !== undefined && typeof node.label !== 'string')
@@ -757,7 +790,7 @@ function parseCanvasDocument(content: string): CanvasSnapshot {
     return {
       node,
       id: node.id,
-      type: node.type as 'text' | 'group',
+      type: node.type as 'text' | 'file' | 'group',
       x: Number(node.x),
       y: Number(node.y),
       width,
@@ -772,7 +805,15 @@ function parseCanvasDocument(content: string): CanvasSnapshot {
     const color = typeof item.node.color === 'string'
       ? item.node.color
       : undefined
+    const file = item.type === 'file' && typeof item.node.file === 'string'
+      ? pastedImageFileNameFromPath(item.node.file, documentName)
+      : null
+    if (item.type === 'file' && !file)
+      throw new TypeError('JSON Canvas 图片路径无效')
     const data: WhiteboardNodeData = {
+      ...(file
+        ? { file }
+        : {}),
       text: typeof item.node.text === 'string'
         ? item.node.text
         : '',
@@ -810,7 +851,7 @@ function parseCanvasDocument(content: string): CanvasSnapshot {
       .sort((left, right) => left.width * left.height - right.width * right.height)[0]
     return {
       id: item.id,
-      type: 'text',
+      type: item.type,
       position: parent
         ? { x: item.x - parent.x, y: item.y - parent.y }
         : { x: item.x, y: item.y },
@@ -973,14 +1014,14 @@ interface HorizontalCardAlignmentSelection {
 }
 
 function getHorizontalCardAlignmentSelection(nodes: WhiteboardNode[], selectedNodes: WhiteboardNode[]): HorizontalCardAlignmentSelection | null {
-  const selectedCards = selectedNodes.filter(node => node.type === 'text')
+  const selectedCards = selectedNodes.filter(node => node.type !== 'group')
   const group = selectedNodes.length === 1 && selectedNodes[0].type === 'group'
     ? selectedNodes[0]
     : null
   const cards = selectedCards.length >= 2
     ? selectedCards
     : group
-      ? nodes.filter(node => node.type === 'text' && node.parentId === group.id)
+      ? nodes.filter(node => node.type !== 'group' && node.parentId === group.id)
       : []
   if (cards.length < 2)
     return null
@@ -1110,7 +1151,7 @@ function indexResizeTargets(nodes: WhiteboardNode[], nodeId: string): ResizeAlig
   }
   const byId = new Map(nodes.map(node => [node.id, node]))
   for (const node of nodes) {
-    if (node.id === nodeId || node.type !== 'text')
+    if (node.id === nodeId || node.type === 'group')
       continue
     const origin = getAbsolutePosition(node, byId)
     const size = getNodeSize(node)
@@ -1348,7 +1389,7 @@ function getDragPoint(event: MouseEvent | TouchEvent): XYPosition | undefined {
     return { x: point.clientX, y: point.clientY }
 }
 
-function serializeCanvasDocument(nodes: WhiteboardNode[], edges: WhiteboardEdge[], positionNodes = nodes): string {
+function serializeCanvasDocument(nodes: WhiteboardNode[], edges: WhiteboardEdge[], documentName: string, positionNodes = nodes): string {
   const byId = new Map(positionNodes.map(node => [node.id, node]))
   const canvasNodes = nodes.map((node) => {
     const position = getAbsolutePosition(node, byId)
@@ -1373,12 +1414,16 @@ function serializeCanvasDocument(nodes: WhiteboardNode[], edges: WhiteboardEdge[
         }
       : {
           id: node.id,
-          type: 'text',
+          type: node.type,
           x: position.x,
           y: position.y,
           width,
           height,
-          text: node.data.text,
+          ...(node.type === 'file'
+            ? {
+                file: relativePastedImagePath(documentName, node.data.file!),
+              }
+            : { text: node.data.text }),
           ...(color
             ? { color }
             : {}),
@@ -1455,7 +1500,7 @@ function collectClipboardNodes(nodes: WhiteboardNode[]): WhiteboardNode[] {
 function getClipboardPlainText(nodes: WhiteboardNode[]): string {
   return nodes.map(node => node.type === 'group'
     ? node.data.label
-    : node.data.text).filter(Boolean).join('\n\n')
+    : node.data.file ?? node.data.text).filter(Boolean).join('\n\n')
 }
 
 function escapeHtmlText(value: string): string {
@@ -1471,7 +1516,8 @@ function createClipboardHtml(nodes: WhiteboardNode[], edges: WhiteboardEdge[], p
   const ids = new Set(nodes.map(node => node.id))
   const payload: WhiteboardClipboardPayload = {
     version: 1,
-    document: JSON.parse(serializeCanvasDocument(nodes, edges, positionNodes)) as CanvasDocument,
+    // 剪贴板使用论文根目录，允许同一论文下不同层级的白板共享图片。
+    document: JSON.parse(serializeCanvasDocument(nodes, edges, '', positionNodes)) as CanvasDocument,
     parents: nodes.flatMap((node) => {
       if (!node.parentId || !ids.has(node.parentId))
         return []
@@ -1690,6 +1736,79 @@ function WhiteboardCardSummary() {
   )
 }
 
+function CardControls({ id, selected, hoveredSide, image = false }: { id: string, selected: boolean, hoveredSide: CanvasSide | null, image?: boolean }) {
+  const actions = use(WhiteboardActionsContext)!
+  return (
+    <>
+      <NodeResizer
+        isVisible={selected}
+        keepAspectRatio={image}
+        minWidth={image ? 1 : MIN_TEXT_WIDTH}
+        minHeight={image ? 1 : MIN_TEXT_HEIGHT}
+        color="var(--color-accent)"
+        handleClassName="pb-whiteboard-resize-handle"
+        lineClassName="pb-whiteboard-resize-line"
+        onResizeStart={(event, params) => actions.resizeStart(id, event, params)}
+        onResize={(event, params) => actions.resize(id, event, params)}
+        onResizeEnd={() => actions.resizeEnd(id)}
+      />
+      {SIDE_NAMES.map(side => (
+        <Handle
+          key={side}
+          id={side}
+          type="source"
+          position={getHandlePosition(side)}
+          className="pb-whiteboard-handle"
+          data-visible={hoveredSide === side}
+          aria-label="创建或连接卡片"
+        />
+      ))}
+    </>
+  )
+}
+
+function WhiteboardImage({ id, selected, data }: NodeProps<WhiteboardNode>) {
+  const actions = use(WhiteboardActionsContext)!
+  const [hoveredSide, setHoveredSide] = useState<CanvasSide | null>(null)
+  const [failed, setFailed] = useState(false)
+  const border = data.borderStyle ?? 'none'
+  return (
+    <div
+      className="pb-whiteboard-card relative size-full cursor-grab active:cursor-grabbing"
+      style={{
+        '--pb-whiteboard-card-border-width': '0px',
+        'outline': selected
+          ? '2px solid var(--color-accent)'
+          : `1px ${border} ${colorValue(data.color) ?? 'var(--color-hairline)'}`,
+      } as CSSProperties}
+      onPointerMove={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect()
+        const { side, distance } = getNearestCardSide(rect, event.clientX, event.clientY)
+        setHoveredSide(distance <= Math.min(24, rect.width / 5, rect.height / 5)
+          ? side
+          : null)
+      }}
+      onPointerLeave={() => setHoveredSide(null)}
+    >
+      <CardControls id={id} selected={selected} hoveredSide={hoveredSide} image />
+      {failed
+        ? <div className="grid size-full place-items-center overflow-hidden bg-panel text-xs text-muted">图片无法加载</div>
+        : (
+            <img
+              src={pastedImageUrl(actions.paperId, data.file!)}
+              alt="白板图片"
+              draggable={false}
+              className="pointer-events-none size-full object-contain select-none"
+              onError={() => {
+                logger().warn('[canvas] 图片加载失败', data.file)
+                setFailed(true)
+              }}
+            />
+          )}
+    </div>
+  )
+}
+
 function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>) {
   const actions = use(WhiteboardActionsContext)!
   const [hoveredSide, setHoveredSide] = useState<CanvasSide | null>(null)
@@ -1836,34 +1955,7 @@ function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>) {
       onPointerLeave={() => setHoveredSide(null)}
       title={selected ? '单击编辑文本' : '单击选中卡片，再次单击编辑'}
     >
-      <NodeResizer
-        isVisible={selected}
-        minWidth={MIN_TEXT_WIDTH}
-        minHeight={MIN_TEXT_HEIGHT}
-        color="var(--color-accent)"
-        handleClassName="pb-whiteboard-resize-handle"
-        lineClassName="pb-whiteboard-resize-line"
-        onResizeStart={(event, params) => actions.resizeStart(id, event, params)}
-        onResize={(event, params) => actions.resize(id, event, params)}
-        onResizeEnd={() => actions.resizeEnd(id)}
-      />
-      {SIDE_NAMES.map(side => (
-        <Handle
-          key={side}
-          id={side}
-          type="source"
-          position={side === 'left'
-            ? Position.Left
-            : side === 'right'
-              ? Position.Right
-              : side === 'top'
-                ? Position.Top
-                : Position.Bottom}
-          className="pb-whiteboard-handle"
-          data-visible={hoveredSide === side}
-          aria-label="创建或连接卡片"
-        />
-      ))}
+      <CardControls id={id} selected={selected} hoveredSide={hoveredSide} />
       {inViewport && summary && !editing
         ? <WhiteboardCardSummary />
         : (inViewport || editing) && (
@@ -2350,7 +2442,7 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
           : snapshot.nodes
         save.writing = Promise.resolve()
           .then(async () => {
-            const content = serializeCanvasDocument(serializedNodes, snapshot.edges)
+            const content = serializeCanvasDocument(serializedNodes, snapshot.edges, fileName)
             if (save.retryDelay > 0 || content !== save.content)
               await window.api.writeText(paperId, fileName, content)
             save.snapshot = snapshot
@@ -2396,10 +2488,10 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
     let active = true
     void window.api.readText(paperId, fileName)
       .then((content) => {
-        const document = parseCanvasDocument(content)
+        const document = parseCanvasDocument(content, fileName)
         if (!active)
           return
-        saveRef.current.content = serializeCanvasDocument(document.nodes, document.edges)
+        saveRef.current.content = serializeCanvasDocument(document.nodes, document.edges, fileName)
         saveRef.current.snapshot = document
         saveRef.current.draftRevision = textDraftRevisionRef.current
         nodesRef.current = document.nodes
@@ -2844,11 +2936,9 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
   }, [onNodesChange])
   const selectedNodes = nodes.filter(node => node.selected)
   const selectedEdges = edges.filter(edge => edge.selected)
-  const hasSelectedText = selectedNodes.some(node => node.type === 'text')
+  const hasSelectedCard = selectedNodes.some(node => node.type !== 'group')
   const alignmentSelection = getHorizontalCardAlignmentSelection(nodes, selectedNodes)
-  const selectedBorderStyles = selectedNodes.map(node => node.data.borderStyle ?? (node.type === 'group'
-    ? 'dashed'
-    : 'solid'))
+  const selectedBorderStyles = selectedNodes.map(defaultBorderStyle)
   const selectedBorderStyle = selectedBorderStyles.length && selectedBorderStyles.every(style => style === selectedBorderStyles[0])
     ? selectedBorderStyles[0]
     : ''
@@ -3152,10 +3242,11 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
     resizeNode,
   ])
 
-  const addTextAt = useCallback((x: number, y: number, text = '') => {
+  const addCardAt = useCallback((x: number, y: number, text: string, image?: { file: string, width: number, height: number }) => {
+    const { width, height } = image ?? DEFAULT_TEXT_SIZE
     recordHistory()
-    const position = { x: x - DEFAULT_TEXT_SIZE.width / 2, y: y - DEFAULT_TEXT_SIZE.height / 2 }
-    const group = nodes
+    const position = { x: x - width / 2, y: y - height / 2 }
+    const group = getNodes()
       .filter(node => node.type === 'group')
       .filter((node) => {
         const size = getNodeSize(node)
@@ -3165,37 +3256,75 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
     const id = crypto.randomUUID()
     const node: WhiteboardNode = {
       id,
-      type: 'text',
+      type: image ? 'file' : 'text',
       position: group
         ? { x: position.x - group.position.x, y: position.y - group.position.y }
         : position,
       ...(group
         ? { parentId: group.id }
         : {}),
-      width: DEFAULT_TEXT_SIZE.width,
-      height: DEFAULT_TEXT_SIZE.height,
-      style: DEFAULT_TEXT_SIZE,
+      width,
+      height,
+      style: { width, height },
       selected: true,
-      data: { text, label: '' },
+      data: { text, label: '', file: image?.file },
     }
     setNodes(current => [
       ...current.map(item => ({ ...item, selected: false })),
       node,
     ])
-    setEditingId(id)
+    if (image) {
+      setEdges(current => current.map(edge => edge.selected
+        ? { ...edge, selected: false }
+        : edge))
+      setActiveCardId(null)
+      setEditingEdgeId(null)
+      setSearchOpen(false)
+    }
+    setEditingId(image ? null : id)
     setContextMenu(null)
-  }, [nodes, recordHistory, setNodes])
+  }, [
+    getNodes,
+    recordHistory,
+    setEdges,
+    setNodes,
+  ])
+
+  const addTextAt = (x: number, y: number, text = '') => addCardAt(x, y, text)
+
+  const pasteImage = async (file: File, point: XYPosition) => {
+    const host = hostRef.current
+    try {
+      if (!pastedImageExtension(file.type))
+        throw new Error('不支持此图片格式')
+      if (file.size > MAX_PASTED_IMAGE_BYTES)
+        throw new Error('图片不能超过 32 MiB')
+      const size = await readImageSize(file)
+      if (!host || host !== hostRef.current)
+        return
+      const data = new Uint8Array(await file.arrayBuffer())
+      const saved = await window.api.savePastedImage(paperId, file.type, data)
+      if (host === hostRef.current)
+        addCardAt(point.x, point.y, '', { ...size, file: saved.fileName })
+    }
+    catch (error) {
+      logger().error('[canvas] 粘贴图片失败', error)
+      toast.error(error instanceof Error
+        ? error.message
+        : '粘贴图片失败')
+    }
+  }
 
   const addGroupAt = useCallback((x: number, y: number) => {
     recordHistory()
-    const selectedText = nodes.filter(node => node.type === 'text' && node.selected)
+    const selectedCards = nodes.filter(node => node.type !== 'group' && node.selected)
     const byId = new Map(nodes.map(node => [node.id, node]))
     let x0 = x - DEFAULT_GROUP_SIZE.width / 2
     let y0 = y - DEFAULT_GROUP_SIZE.height / 2
     let width = DEFAULT_GROUP_SIZE.width
     let height = DEFAULT_GROUP_SIZE.height
-    if (selectedText.length) {
-      const bounds = selectedText.map((node) => {
+    if (selectedCards.length) {
+      const bounds = selectedCards.map((node) => {
         const position = getAbsolutePosition(node, byId)
         const size = getNodeSize(node)
         return {
@@ -3219,10 +3348,10 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
       height,
       style: { width, height },
       zIndex: -1,
-      selected: selectedText.length === 0,
+      selected: selectedCards.length === 0,
       data: { text: '', label: '新分组' },
     }
-    const selectedIds = new Set(selectedText.map(node => node.id))
+    const selectedIds = new Set(selectedCards.map(node => node.id))
     const next = nodes.map((node) => {
       if (!selectedIds.has(node.id))
         return { ...node, selected: false }
@@ -3381,7 +3510,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
       dragHistoryRef.current = true
     }
     clearAlignmentDrag()
-    if (!snapToObjects || node.type !== 'text' || draggedNodes.length !== 1)
+    if (!snapToObjects || node.type === 'group' || draggedNodes.length !== 1)
       return
     const point = getDragPoint(event)
     if (!point)
@@ -3392,7 +3521,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
     const { width, height } = getNodeSize(node)
     const targets: AlignmentBounds[] = []
     for (const other of byId.values()) {
-      if (other.id === node.id || other.type !== 'text')
+      if (other.id === node.id || other.type === 'group')
         continue
       const size = getNodeSize(other)
       targets.push({
@@ -3422,7 +3551,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
     dragHistoryRef.current = false
     const drag = alignmentDragRef.current
     clearAlignmentDrag()
-    if (node.type !== 'text')
+    if (node.type === 'group')
       return
     const currentNodes = getNodes()
     const byId = new Map(currentNodes.map(item => [item.id, item]))
@@ -3607,9 +3736,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
   const updateSelectedBorderStyle = useCallback((value: string) => {
     if (!isBorderStyle(value) || !selectedNodes.length)
       return
-    if (!selectedNodes.some(node => (node.data.borderStyle ?? (node.type === 'group'
-      ? 'dashed'
-      : 'solid')) !== value)) {
+    if (!selectedNodes.some(node => defaultBorderStyle(node) !== value)) {
       return
     }
     recordHistory()
@@ -3792,7 +3919,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
     const arrowOption = EDGE_ARROW_OPTIONS.find(option => option.value === (selectedEdgeArrowMode ?? 'none')) ?? EDGE_ARROW_OPTIONS[0]
     return (
       <>
-        {hasSelectedText && <button type="button" className={WHITEBOARD_TOOL_CLASS} title="将选中卡片分组" aria-label="将选中卡片分组" onClick={groupSelection}><BoxSelect size={16} /></button>}
+        {hasSelectedCard && <button type="button" className={WHITEBOARD_TOOL_CLASS} title="将选中卡片分组" aria-label="将选中卡片分组" onClick={groupSelection}><BoxSelect size={16} /></button>}
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
             <button type="button" className={WHITEBOARD_TOOL_CLASS} title="颜色" aria-label="选择颜色">
@@ -3899,7 +4026,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
     alignmentSelection,
     alignSelectedCards,
     groupSelection,
-    hasSelectedText,
+    hasSelectedCard,
     handleDeleteSelection,
     recordHistory,
     selectedEdge,
@@ -3974,7 +4101,10 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
         catch (error) {
           logger().warn('[canvas] 无法读取白板节点剪贴板', error)
         }
-        if (snapshot) {
+        const image = !snapshot && isCanvasTarget
+          ? Array.from(event.clipboardData.files).find(file => file.type.startsWith('image/'))
+          : undefined
+        if (snapshot || image) {
           const rect = hostRef.current?.getBoundingClientRect()
           if (!rect)
             return
@@ -3983,7 +4113,11 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
             y: rect.top + rect.height / 2,
           }
           event.preventDefault()
-          pasteClipboardSnapshot(snapshot, screenToFlowPosition(pointer, { snapToGrid: false }))
+          const point = screenToFlowPosition(pointer, { snapToGrid: false })
+          if (snapshot)
+            pasteClipboardSnapshot(snapshot, point)
+          else if (image)
+            void pasteImage(image, point)
           return
         }
 
