@@ -1,6 +1,6 @@
 /**
  * @description agent 独立聊天窗：停靠面板的弹出承载（frameless 自绘窗控，关闭语义 = 收回停靠面板）。
- * 会话在主进程按 agentId::docKey 绑定、agent-update 全窗口广播，窗口切换不影响会话；
+ * 会话在主进程按文档绑定，流式更新同步到对应阅读标签和独立聊天窗；
  * 消息流快照在弹出/收回时于两个渲染层间迁移，活跃承载方出快照。
  */
 
@@ -39,13 +39,17 @@ export function peekSnapshot(docKey: string): unknown {
 /**
  * @description 向承载该文档的阅读标签定向发事件（广播通道 "event" 与 preload 解析格式一致）。
  */
-function sendToReader(docKey: string, event: string, payload: unknown): void {
+function sendToReader(docKey: string, event: string, payload: unknown): boolean {
+  let delivered = false
   for (const t of tabRegistry.values()) {
     if (t.kind !== 'paper' || paperDocKey(t.paperId, t.fileName) !== docKey)
       continue
-    if (!t.view.webContents.isDestroyed())
+    if (!t.view.webContents.isDestroyed()) {
       t.view.webContents.send('event', { event, payload })
+      delivered = true
+    }
   }
+  return delivered
 }
 
 /**
@@ -57,7 +61,7 @@ export function isUndocked(docKey: string): boolean {
 }
 
 /**
- * @description 将单次权限请求或结算事件路由给该会话当前的聊天承载窗。
+ * @description 流式更新同步到同一文档的所有视图，权限请求仅交给当前聊天承载窗。
  * @param docKey 会话绑定键。
  * @param event 事件名称。
  * @param payload 事件载荷。
@@ -65,6 +69,13 @@ export function isUndocked(docKey: string): boolean {
  */
 export function deliverAgentEvent(docKey: string, event: string, payload: unknown): boolean {
   const win = windows.get(docKey)
+  if (event === 'agent-update') {
+    const delivered = sendToReader(docKey, event, payload)
+    if (!win || win.isDestroyed())
+      return delivered
+    win.webContents.send('event', { event, payload })
+    return true
+  }
   if (win && !win.isDestroyed()) {
     win.webContents.send('event', { event, payload })
     if (event === 'agent-permission-resolved')

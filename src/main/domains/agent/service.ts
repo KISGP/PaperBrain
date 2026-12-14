@@ -25,8 +25,6 @@ import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput,
 export type { AgentInfo, AgentTestResult, AgentUpdate, AnnotateResolve } from '@main/domains/agent/types'
 
 // codex 内核把会话级警告（恢复会话时模型与录制时不一致）作为 agent_message 塞进对话流，
-// 与模型输出共用一条消息通道；按开头特征识别后改判为 system 行。
-// codex 内核把会话级警告（恢复会话时模型与录制时不一致）作为 agent_message 塞进对话流，
 // 与模型输出共用一条消息通道；警告可能被流式拆块或与正文同块，按缓冲前缀判定后分段转发。
 const KERNEL_WARNING_PREFIX = 'Warning: This session was recorded with model '
 /** 警告段长度上限:超过视为警告已结束,缓冲整体按警告收尾,防止正文长流被无限吞并。 */
@@ -69,6 +67,7 @@ export class AgentService {
   private loadingSessions = new Set<string>()
   /** codex 会话警告流缓冲：sessionId → 待判定/待定界文本（警告拆块或与正文同块时分段转发） */
   private warningBuffers = new Map<string, WarningBuffer>()
+  private pendingText = new Map<string, { update: AgentUpdate, timer: NodeJS.Timeout, docKey: string }>()
   /** 权限请求标识 → 发起请求时的会话窗口路由键。 */
   private permissionDocKeys = new Map<string, string>()
   private idleTimer: NodeJS.Timeout | null = null
@@ -293,7 +292,8 @@ export class AgentService {
    */
   deleteChatsForPaper(paperId: string): { deleted: number } {
     const deleted = deletePaperChatSessions(this.chatsHandle, paperId)
-    for (const session of this.store.dropByPaperId(paperId)) this.pool.cancelPermissionRequests(session.id)
+    for (const session of this.store.dropByPaperId(paperId))
+      this.releaseSession(session)
     return { deleted }
   }
 
@@ -594,16 +594,16 @@ export class AgentService {
       )) as {
         stopReason?: string
       }
-      this.emit('agent-update', { sessionId, kind: 'done', stopReason: res?.stopReason } satisfies AgentUpdate)
+      this.sendUpdate(s, { sessionId, kind: 'done', stopReason: res?.stopReason })
     }
     catch (err) {
-      this.emit('agent-update', {
+      this.sendUpdate(s, {
         sessionId,
         kind: 'error',
         message: err instanceof Error
           ? err.message
           : String(err),
-      } satisfies AgentUpdate)
+      })
       throw err
     }
     finally {
@@ -629,6 +629,57 @@ export class AgentService {
   }
 
   /**
+   * @description 先发送已合并的文本，再结算尚未定界的警告或短回复。
+   */
+  private flushText(session: Session): void {
+    const { id: sessionId, docKey } = session
+    const pending = this.pendingText.get(sessionId)
+    if (pending) {
+      clearTimeout(pending.timer)
+      this.pendingText.delete(sessionId)
+      this.emit('agent-update', { ...pending.update, docKey: pending.docKey })
+    }
+    const buffer = this.warningBuffers.get(sessionId)
+    if (buffer) {
+      this.warningBuffers.delete(sessionId)
+      this.emit('agent-update', {
+        sessionId,
+        docKey,
+        kind: buffer.mode === 'warning'
+          ? 'system'
+          : 'chunk',
+        text: buffer.text,
+      })
+    }
+  }
+
+  /**
+   * @description 同一会话的连续正文或思考按固定时间窗合并，切段和终态立即按序发送。
+   */
+  private sendUpdate(session: Session, update: AgentUpdate): void {
+    const { sessionId, kind } = update
+    const { docKey } = session
+    if (kind === 'chunk' || kind === 'thought') {
+      if (!update.text)
+        return
+      const pending = this.pendingText.get(sessionId)
+      if (pending && pending.update.kind === kind && pending.docKey === docKey) {
+        pending.update.text += update.text
+        return
+      }
+      this.flushText(session)
+      const timer = setTimeout(() => {
+        this.pendingText.delete(sessionId)
+        this.emit('agent-update', { ...update, docKey })
+      }, 40)
+      this.pendingText.set(sessionId, { update, timer, docKey })
+      return
+    }
+    this.flushText(session)
+    this.emit('agent-update', { ...update, docKey })
+  }
+
+  /**
    * @description session/update → agent-update 事件（渲染层面板按 sessionId 过滤消费；
    *   session/load 历史回放期间丢弃，库内持久化消息为展示唯一来源）。
    */
@@ -639,16 +690,10 @@ export class AgentService {
     const session = this.store.get(sessionId)
     if (this.loadingSessions.has(sessionId) && kind !== 'current_mode_update' && kind !== 'config_option_update')
       return
-    // 非 chunk 的 update 到达说明警告流已结束:冲出未定界缓冲
-    if (kind !== 'agent_message_chunk') {
-      const pending = this.warningBuffers.get(sessionId)
-      if (pending) {
-        this.warningBuffers.delete(sessionId)
-        this.emit('agent-update', pending.mode === 'warning'
-          ? { sessionId, kind: 'system', text: pending.text }
-          : { sessionId, kind: 'chunk', text: pending.text })
-      }
-    }
+    if (!session)
+      return
+    if (kind !== 'agent_message_chunk' && this.warningBuffers.has(sessionId))
+      this.flushText(session)
     let out: AgentUpdate | null = null
     if (kind === 'current_mode_update') {
       const currentModeId = String(u.currentModeId ?? '')
@@ -674,12 +719,12 @@ export class AgentService {
         buffer = { text: '', mode: 'pending' }
       buffer.text += text
       if (buffer.mode === 'pending') {
-        if (buffer.text.length < KERNEL_WARNING_PREFIX.length) {
+        if (buffer.text.length < KERNEL_WARNING_PREFIX.length && KERNEL_WARNING_PREFIX.startsWith(buffer.text)) {
           this.warningBuffers.set(sessionId, buffer)
         }
         else if (buffer.text.startsWith(KERNEL_WARNING_PREFIX)) {
           buffer.mode = 'warning'
-          this.forwardWarningBuffer(sessionId, buffer)
+          this.forwardWarningBuffer(session, buffer)
         }
         else {
           this.warningBuffers.delete(sessionId)
@@ -687,7 +732,7 @@ export class AgentService {
         }
       }
       else {
-        this.forwardWarningBuffer(sessionId, buffer)
+        this.forwardWarningBuffer(session, buffer)
       }
     }
     else if (kind === 'agent_thought_chunk') {
@@ -723,13 +768,14 @@ export class AgentService {
         this.toolTitles.delete(key)
     }
     if (out)
-      this.emit('agent-update', out)
+      this.sendUpdate(session, out)
   }
 
   /**
    * @description 定界并转发已判定为警告的缓冲:段落界(空行)或长度上限前为警告段(system),其余正文回 chunk。
    */
-  private forwardWarningBuffer(sessionId: string, buffer: WarningBuffer): void {
+  private forwardWarningBuffer(session: Session, buffer: WarningBuffer): void {
+    const sessionId = session.id
     const boundary = buffer.text.indexOf('\n\n')
     if (boundary < 0 && buffer.text.length < KERNEL_WARNING_MAX) {
       this.warningBuffers.set(sessionId, buffer)
@@ -742,9 +788,9 @@ export class AgentService {
       ? buffer.text.slice(boundary)
       : ''
     this.warningBuffers.delete(sessionId)
-    this.emit('agent-update', { sessionId, kind: 'system', text: warning })
+    this.sendUpdate(session, { sessionId, kind: 'system', text: warning })
     if (rest)
-      this.emit('agent-update', { sessionId, kind: 'chunk', text: rest })
+      this.sendUpdate(session, { sessionId, kind: 'chunk', text: rest })
   }
 
   /**
@@ -758,6 +804,7 @@ export class AgentService {
       svcLog.warn(`权限请求对应会话不存在 sessionId=${request.sessionId} requestId=${request.requestId}`)
       return false
     }
+    this.flushText(session)
     session.pendingPermissions.push(request)
     this.permissionDocKeys.set(request.requestId, session.docKey)
     this.emit('agent-permission-request', { ...request, docKey: session.docKey })
@@ -794,7 +841,8 @@ export class AgentService {
    * @param docKey 论文会话或全局聊天会话的绑定键。
    */
   private dropDocSessions(docKey: string): void {
-    for (const session of this.store.handleDocClosed(docKey)) this.pool.cancelPermissionRequests(session.id)
+    for (const session of this.store.handleDocClosed(docKey))
+      this.releaseSession(session)
   }
 
   /**
@@ -802,9 +850,16 @@ export class AgentService {
    * @param chatId 聊天会话 id。
    */
   private dropChatSession(chatId: string): void {
-    for (const session of this.store.dropChatSession(chatId)) {
-      this.pool.cancelPermissionRequests(session.id)
-    }
+    for (const session of this.store.dropChatSession(chatId))
+      this.releaseSession(session)
+  }
+
+  /**
+   * @description 会话弃置时结算残余文本并释放定时器和权限请求。
+   */
+  private releaseSession(session: Session): void {
+    this.flushText(session)
+    this.pool.cancelPermissionRequests(session.id)
   }
 
   /**
@@ -818,10 +873,8 @@ export class AgentService {
    * @description 应用退出：杀全部适配器进程树并关闭管道桥。
    */
   dispose(): void {
-    if (this.idleTimer)
-      clearTimeout(this.idleTimer)
     this.bridge.close()
-    this.pool.killAll()
+    this.endProcesses()
   }
 
   /**
@@ -829,6 +882,10 @@ export class AgentService {
    *  会话已随阅读标签关闭弃置，下次打开面板按需重建适配器。
    */
   endProcesses(): void {
+    for (const { timer } of this.pendingText.values())
+      clearTimeout(timer)
+    this.pendingText.clear()
+    this.warningBuffers.clear()
     if (this.idleTimer)
       clearTimeout(this.idleTimer)
     this.pool.killAll()

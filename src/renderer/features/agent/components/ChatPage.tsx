@@ -37,6 +37,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
+import { useShallow } from 'zustand/react/shallow'
 
 const ICON_BTN
   = 'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-text disabled:cursor-default disabled:opacity-40 [-webkit-app-region:no-drag]'
@@ -264,11 +265,29 @@ export default function ChatPage() {
   const { setSelId, setView, settings } = useApp()
   const sessions = useChatStore(s => s.sessions)
   const sessionsLoaded = useChatStore(s => s.sessionsLoaded)
-  const convs = useChatStore(s => s.convs)
   const activeId = useChatStore(s => s.activeId)
+  // 流式文本由消息区独立订阅，页面只关心空态切换和输入区状态。
+  const conv = useChatStore(useShallow((s) => {
+    const current = s.activeId ? s.convs[s.activeId] : undefined
+    if (!current)
+      return undefined
+    return {
+      empty: current.msgs.length === 0,
+      busy: current.busy,
+      agentId: current.agentId,
+      configOptions: current.configOptions,
+      modes: current.modes,
+      connecting: current.connecting,
+      connectError: current.connectError,
+      contextRebuilt: current.contextRebuilt,
+      permission: current.permissionRequests[0],
+    }
+  }))
+  const openedId = useChatStore(s => s.activeId == null
+    ? s.sessions.find(session => s.convs[session.id]?.opened)?.id
+    : undefined)
   const generatingId = useChatStore(s => s.generatingId)
   const sidebarOpen = useChatStore(s => s.sidebarOpen)
-  const cardStates = useChatStore(s => s.cardStates)
 
   const [agents, setAgents] = useState<AgentEntry[]>([])
   const [input, setInput] = useState('')
@@ -311,17 +330,9 @@ export default function ChatPage() {
 
   // 内存中已打开的会话：回页直接恢复选中（不触发 ACP 重建）
   useEffect(() => {
-    if (activeId != null || !sessionsLoaded)
-      return
-    const opened = sessions.find(s => convs[s.id]?.opened)
-    if (opened)
-      void useChatStore.getState().selectSession(opened.id)
-  }, [
-    sessionsLoaded,
-    sessions,
-    convs,
-    activeId,
-  ])
+    if (sessionsLoaded && openedId)
+      void useChatStore.getState().selectSession(openedId)
+  }, [sessionsLoaded, openedId])
 
   // 离开聊天页：脏会话落库 + 空闲会话弃置（生成中的保持注册，事件继续回填落库）
   useEffect(() => {
@@ -346,17 +357,13 @@ export default function ChatPage() {
     return () => window.clearTimeout(t)
   }, [clipping, sidebarOpen])
 
-  const conv = activeId != null
-    ? convs[activeId]
-    : undefined
   const session = activeId != null
     ? sessions.find(s => s.id === activeId)
     : undefined
-  const msgs = conv?.msgs ?? []
   const busy = conv?.busy ?? false
   const modelOption = (conv?.configOptions ?? []).find(c => c.category === 'model')
   const modeOption = (conv?.configOptions ?? []).find(c => c.category === 'mode')
-  const permissionRequest = conv?.permissionRequests[0]
+  const permissionRequest = conv?.permission
   const generatingElsewhere = generatingId != null && generatingId !== activeId
   const generatingSession = generatingId != null
     ? sessions.find(s => s.id === generatingId)
@@ -467,7 +474,7 @@ export default function ChatPage() {
   }
 
   // 输入块（空态居中 / 有消息贴底两处复用同一元素对象）
-  const inputEl = (
+  const inputEl = useMemo(() => (
     <>
       {permissionRequest && (
         <PermissionPrompt
@@ -515,7 +522,7 @@ export default function ChatPage() {
           void useChatStore.getState().selectSession(activeId)
         }}
         onAgentChange={
-          msgs.length === 0
+          conv?.empty
             ? (id) => {
                 if (activeId)
                   void useChatStore.getState().setAgent(activeId, id)
@@ -539,7 +546,20 @@ export default function ChatPage() {
         }}
       />
     </>
-  )
+  ), [
+    activeId,
+    busy,
+    conv,
+    generatingElsewhere,
+    handleAddImages,
+    imageDrafts,
+    input,
+    modeOption,
+    modelOption,
+    permissionRequest,
+    submitFromInput,
+    usableAgents,
+  ])
 
   // 单飞提示条（其他会话生成中）
   const generatingBanner = generatingElsewhere && generatingSession
@@ -703,7 +723,7 @@ export default function ChatPage() {
                   </div>
                 )}
 
-                {msgs.length === 0
+                {conv.empty
                   ? (
                 /* 空态：选择器+输入框组合居中，无问候语 */
                       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-6">
@@ -715,7 +735,7 @@ export default function ChatPage() {
                       <>
                         {/* 消息流 */}
                         <ConversationHost>
-                          <ChatMessages msgs={msgs} busy={busy} cardStates={cardStates} onAddCard={handleAddCard} onLocate={handleLocate} />
+                          <ChatMessages chatId={activeId} busy={busy} onAddCard={handleAddCard} onLocate={handleLocate} />
                         </ConversationHost>
 
                         {/* 单飞提示：其他会话生成中，输入禁用并提供跳转与停止 */}

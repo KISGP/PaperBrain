@@ -267,6 +267,8 @@ export interface ExtractStats { count: number, wastedMs: number }
  * @description agent 流式更新事件载荷（kind 判别：chunk/system/thought/tool/status/mode/config/done/error）。
  */
 export interface AgentUpdatePayload {
+  /** 会话绑定的论文文档或全局聊天键。 */
+  docKey: string
   sessionId: string
   kind: 'chunk' | 'thought' | 'tool' | 'status' | 'done' | 'error' | 'mode' | 'config' | 'system'
   text?: string

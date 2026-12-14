@@ -172,7 +172,7 @@ function startApplication(storage: WelcomeStorage): boolean {
             broadcast('event', { event, payload }, win)
           return
         }
-        if (event === 'agent-permission-request' || event === 'agent-permission-resolved') {
+        if (event === 'agent-update' || event === 'agent-permission-request' || event === 'agent-permission-resolved') {
           const docKey = String((payload as { docKey?: unknown } | null)?.docKey ?? '')
           if (isChatDocKey(docKey)) {
             const win = getMainWindow()
@@ -181,6 +181,8 @@ function startApplication(storage: WelcomeStorage): boolean {
             return
           }
           if (docKey && deliverAgentEvent(docKey, event, payload))
+            return
+          if (event === 'agent-update')
             return
         }
         broadcastBackendEvent(event, payload)

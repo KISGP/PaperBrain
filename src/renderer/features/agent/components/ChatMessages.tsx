@@ -10,8 +10,8 @@ import { Message, MessageContent } from '@renderer/features/agent/components/ai/
 import { Response } from '@renderer/features/agent/components/ai/response'
 import { parseSearchCards, SearchCards } from '@renderer/features/agent/components/SearchCards'
 import { type AgentMsg } from '@renderer/features/agent/store'
-import { type ChatCardItem, type ChatCardState } from '@renderer/features/agent/store/chat'
-import { memo } from 'react'
+import { type ChatCardItem, useChatStore } from '@renderer/features/agent/store/chat'
+import { memo, useCallback } from 'react'
 
 const PROSE_CLS
   = 'select-text text-base leading-relaxed text-text '
@@ -39,19 +39,30 @@ type RenderItem
 /**
  * @description 消息流渲染体：连续 thought/tool 聚合为 ChainOfThought 过程块，其余单条渲染。
  */
-function ChatMessagesInner({
+function MessageList({
   msgs,
   busy,
-  cardStates,
   onAddCard,
   onLocate,
-}: {
+}: MessageActions & {
   msgs: AgentMsg[]
   busy: boolean
-  cardStates: Record<string, ChatCardState>
-  onAddCard: (card: ChatCardItem, key: string) => void
-  onLocate: (paperId: string) => void
 }) {
+  const cardStates = useChatStore(s => s.cardStates)
+  const renderToolBody = useCallback((m: AgentMsg) => {
+    const cards = searchCardsOf(m)
+    if (!cards?.results.length)
+      return null
+    return (
+      <SearchCards
+        cards={cards.results}
+        msgId={m.id}
+        cardStates={cardStates}
+        onAdd={onAddCard}
+        onLocate={onLocate}
+      />
+    )
+  }, [cardStates, onAddCard, onLocate])
   const items: RenderItem[] = []
   let i = 0
   while (i < msgs.length) {
@@ -97,20 +108,7 @@ function ChatMessagesInner({
               items={it.items}
               active={it.active}
               keepOpen={it.keepOpen}
-              renderToolBody={(m) => {
-                const cards = searchCardsOf(m)
-                if (!cards || cards.results.length === 0)
-                  return null
-                return (
-                  <SearchCards
-                    cards={cards.results}
-                    msgId={m.id}
-                    cardStates={cardStates}
-                    onAdd={onAddCard}
-                    onLocate={onLocate}
-                  />
-                )
-              }}
+              renderToolBody={renderToolBody}
             />
           )
         }
@@ -164,6 +162,32 @@ function ChatMessagesInner({
         )
       })}
       {waiting && <GeneratingLine />}
+    </>
+  )
+}
+
+interface MessageActions {
+  onAddCard: (card: ChatCardItem, key: string) => void
+  onLocate: (paperId: string) => void
+}
+
+const History = memo(MessageList, (prev, next) =>
+  prev.busy === next.busy
+  && prev.onAddCard === next.onAddCard
+  && prev.onLocate === next.onLocate
+  && prev.msgs.length === next.msgs.length
+  && prev.msgs.every((msg, i) => msg === next.msgs[i]))
+
+function ChatMessagesInner({ chatId, busy, ...actions }: MessageActions & { chatId: string, busy: boolean }) {
+  // 按用户消息划分轮次，工具回填修改历史消息时仍能刷新对应内容。
+  const msgs = useChatStore(s => s.convs[chatId]?.msgs)
+  if (!msgs)
+    return null
+  const start = Math.max(0, msgs.findLastIndex(m => m.role === 'user'))
+  return (
+    <>
+      <History msgs={msgs.slice(0, start)} busy={false} {...actions} />
+      <MessageList msgs={msgs.slice(start)} busy={busy} {...actions} />
     </>
   )
 }

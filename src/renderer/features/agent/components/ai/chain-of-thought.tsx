@@ -19,7 +19,7 @@ import {
 import { type AgentMsg } from '@renderer/features/agent/store'
 import { cn } from '@renderer/lib/cn'
 import { Brain, CheckCircle2, Loader, Wrench, XCircle } from 'lucide-react'
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { Streamdown } from 'streamdown'
 
 /**
@@ -61,7 +61,7 @@ function StatusIcon({ status }: { status?: 'running' | 'error' }) {
 }
 
 /** 思考步骤：标题行 + 折叠体（Streamdown 渲染思考流），结束显示耗时。 */
-function ThoughtStep({ msg, running }: { msg: AgentMsg, running: boolean }) {
+const ThoughtStep = memo(({ msg, running }: { msg: AgentMsg, running: boolean }) => {
   const [open, setOpen] = useState<boolean | undefined>(undefined)
   const line = (
     <TraceLine status={running ? 'running' : undefined}>
@@ -91,17 +91,17 @@ function ThoughtStep({ msg, running }: { msg: AgentMsg, running: boolean }) {
       </TraceCollapsibleContent>
     </TraceCollapsible>
   )
-}
+})
 
 /** 工具步骤：TraceLine（状态图标 + Wrench）+ 折叠体（输出块 / 宿主自定义体如搜索卡片）。 */
-function ToolStep({
+const ToolStep = memo(({
   msg,
   renderToolBody,
 }: {
   msg: AgentMsg
   running: boolean
   renderToolBody?: (m: AgentMsg) => React.ReactNode
-}) {
+}) => {
   const info = toolInfo(msg.text)
   const status: 'running' | 'error' | undefined
     = info.status === 'running'
@@ -169,7 +169,7 @@ function ToolStep({
       </TraceCollapsibleContent>
     </TraceCollapsible>
   )
-}
+})
 
 /**
  * @description 生成等待行：首事件到达前的忙碌占位（shimmer 标题，复用 Trace 运行态样式）。

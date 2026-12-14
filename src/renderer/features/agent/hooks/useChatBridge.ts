@@ -7,7 +7,7 @@ import { useChatStore } from '@renderer/features/agent/store/chat'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 
 /**
- * @description 订阅 agent-update（主进程已全窗广播，主窗直接消费；无匹配会话的事件忽略）。
+ * @description 消费主进程定向投递的全局聊天更新，忽略未匹配的会话。
  */
 export function useChatBridge(): void {
   useIpcEvents(() => {
