@@ -7,6 +7,29 @@ import { type PageAnnotationOverlay } from '@renderer/features/annotations/hooks
 import { hexToRgba, underlinePath } from '@renderer/lib/pageGeometry'
 import { DEFAULT_PEN_STROKE, DEFAULT_PEN_WIDTH, inkStrokeD } from '@renderer/lib/penStroke'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
+import { type AnnotationSegment } from '@shared/types'
+import { useMemo } from 'react'
+
+function InkPath({ segments, pageNumber, width, height, color, className, pathKey }: {
+  segments?: AnnotationSegment[] | null
+  pageNumber: number
+  width: number
+  height: number
+  color?: string
+  className?: string
+  pathKey: string
+}) {
+  // 合成一条路径，重叠处只填充一次。改色和定位闪烁沿用已有轮廓。
+  const d = useMemo(() => segments
+    ?.filter(s => s.page === pageNumber && s.points?.length)
+    .flatMap(s => s.points!.map(stroke =>
+      inkStrokeD(stroke, s.width ?? DEFAULT_PEN_WIDTH, width, height, s.pen ?? DEFAULT_PEN_STROKE, true),
+    ))
+    .join(''), [segments, pageNumber, width, height])
+  if (!d)
+    return null
+  return <path key={pathKey} className={className} d={d} fillRule="nonzero" fill={color || DEFAULT_ANN_COLOR} />
+}
 
 /**
  * @description size：页面当前渲染尺寸（归一化 quads → 像素路径）；pageNumber：本页页码（ink 段过滤用）；flashId/flashKey：跳转定位闪烁提示。
@@ -49,35 +72,19 @@ export default function HighlightLayer({
             const flashKey2 = a.id + (flashing
               ? `-f${flashKey ?? 0}`
               : '')
-            // 画笔：每段各笔画按段内笔型快照确定性重放轮廓，全部合成一条 path（重叠处只按一次填充）。
             if (a.kind === 'ink') {
-              const segments = ov.inkMovePreview?.id === a.id
-                ? ov.inkMovePreview.segments
-                : a.segments ?? []
-              const d = segments
-                .filter(s => s.page === pageNumber && s.points?.length)
-                .flatMap(s =>
-                  s.points!.map(stroke =>
-                    inkStrokeD(
-                      stroke,
-                      s.width ?? DEFAULT_PEN_WIDTH,
-                      sw,
-                      sh,
-                      s.pen ?? DEFAULT_PEN_STROKE,
-                      true,
-                    ),
-                  ),
-                )
-                .join('')
-              if (!d)
-                return null
               return (
-                <path
-                  key={flashKey2}
+                <InkPath
+                  key={a.id}
+                  pathKey={flashKey2}
+                  segments={ov.inkMovePreview?.id === a.id
+                    ? ov.inkMovePreview.segments
+                    : a.segments}
+                  pageNumber={pageNumber}
+                  width={sw}
+                  height={sh}
                   className={flashCls}
-                  d={d}
-                  fillRule="nonzero"
-                  fill={a.color || DEFAULT_ANN_COLOR}
+                  color={a.color}
                 />
               )
             }

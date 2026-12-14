@@ -320,6 +320,11 @@ export default function ReaderPdf() {
     deleteAnnotations,
   } = useAnnotations(active)
   const cardLayouts = useAnnotationCardLayouts(active)
+  const { save } = cardLayouts
+  const onSaveAnnotationCardOrder = useCallback(
+    (...args: Parameters<typeof save>) => void save(...args),
+    [save],
+  )
   // 各页 gutter 溢出深度登记：下一页排布消费上一页条目作链式预留，跨页卡与本页首卡不再叠压
   const [gutterSpills, setGutterSpills] = useState<Map<number, AnnotationSpill>>(() => new Map())
   const onGutterSpillChange = useCallback((page: number, spill: AnnotationSpill | null) => {
@@ -1007,6 +1012,20 @@ export default function ReaderPdf() {
   )
   const EMPTY_ANNS: Annotation[] = useMemo(() => [], [])
   const activeAnns = (pid && fname && anns[docKey]) || EMPTY_ANNS
+  const annotationsByPage = useMemo(() => {
+    const pages = new Map<number, Annotation[]>()
+    for (const annotation of activeAnns) {
+      // 跨页批注保留完整几何，同页多个片段只绘制一次。
+      for (const { page } of annotation.segments ?? []) {
+        const group = pages.get(page)
+        if (!group)
+          pages.set(page, [annotation])
+        else if (group.at(-1) !== annotation)
+          group.push(annotation)
+      }
+    }
+    return pages
+  }, [activeAnns])
   const verticalGutterWidth = viewMode !== 'horizontal' && gutterPages.size
     ? gutterWidth
     : 0
@@ -1089,7 +1108,7 @@ export default function ReaderPdf() {
     },
     [setAgentPanelOpen],
   )
-  const onFormulaAtClick = useCallback(
+  const pickFormulaAt = useCallback(
     async (target: {
       page: number
       x: number
@@ -1153,7 +1172,15 @@ export default function ReaderPdf() {
       pid,
     ],
   )
-  // 按页取文本层表面：批注 DOM 精确定位用（页面容器 data-page 标记内找 .textLayer；未渲染返回 null 走回退）
+  const onFormulaAtClick = useCallback(
+    (target: Parameters<typeof pickFormulaAt>[0]) => void pickFormulaAt(target),
+    [pickFormulaAt],
+  )
+  const onFigurePreview = useCallback(
+    (target: ChatAttachTarget) => void openImagePreview(target),
+    [openImagePreview],
+  )
+  // 在已渲染页的文本层中定位批注，未渲染时返回 null。
   const getPageSurface = useCallback((page: number) => {
     const root = pagesRef.current
     if (!root)
@@ -1437,7 +1464,7 @@ export default function ReaderPdf() {
           : gutterSpills.get(spillFrom) ?? null}
         onGutterSpillChange={onGutterSpillChange}
         annotationsVisible={annotationsVisible}
-        annotations={activeAnns}
+        annotations={annotationsByPage.get(n) ?? EMPTY_ANNS}
         lastCreatedInk={lastCreatedInk}
         onInkAutoSelected={onInkAutoSelectedCb}
         onOpeningCardLayout={notifyCardLayout}
@@ -1448,7 +1475,7 @@ export default function ReaderPdf() {
         annotationCardDragging={cardDragPage !== null}
         annotationCardDragOwnsPointer={cardDragOwnsPointerRef}
         onAnnotationCardDragChange={onAnnotationCardDragChange}
-        onSaveAnnotationCardOrder={(...args) => void cardLayouts.save(...args)}
+        onSaveAnnotationCardOrder={onSaveAnnotationCardOrder}
         annMode={annMode}
         createAnnotationCardByDefault={createAnnotationCardByDefault}
         lastColor={lastColor}
@@ -1468,11 +1495,11 @@ export default function ReaderPdf() {
         onTranslateSelection={onTranslateSelection}
         onSelectionChange={onSelectionChange}
         onFormulaClick={onFormulaClick}
-        onFormulaAtClick={target => void onFormulaAtClick(target)}
+        onFormulaAtClick={onFormulaAtClick}
         formulaPickEnabled={formulaPickActive}
         attachHitEnabled={attachHitActive}
         imagePreviewEnabled={imagePreviewActive}
-        onFigurePreview={t => void openImagePreview(t)}
+        onFigurePreview={onFigurePreview}
         paperId={docInfo.paperId}
         fileName={docInfo.fileName}
         findHits={findHits}
