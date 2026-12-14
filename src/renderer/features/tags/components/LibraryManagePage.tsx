@@ -3,6 +3,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { Chip } from '@renderer/components/ui/Chip'
 import { Input } from '@renderer/components/ui/Input'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { buildTagRows, ensureTagChain, resolveTagPath } from '@renderer/features/papers/lib/tagPicker'
@@ -534,291 +535,293 @@ export default function LibraryManagePage() {
         <span className="text-md font-semibold text-text">库管理</span>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-        {/* 出处区块 */}
-        <section>
-          <div className="sticky top-0 z-10 -mx-5 flex items-center gap-2 bg-panel px-5 py-2">
-            <h2 className="text-md font-semibold text-text">出处（期刊/会议）</h2>
-            {venueFilter.trim()
-              ? (
-                  <span className="flex-none text-sm text-faint">
-                    {venueRows.length}
-                    {' '}
-                    /
-                    {' '}
-                    {venues.length}
-                  </span>
-                )
-              : null}
-            <div className="min-w-4 flex-1" />
-            {venueBatch && chosenVenues.length > 0
-              ? (
-                  <>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      onClick={() => setVenueMergeOpen(true)}
-                    >
-                      <FolderInput strokeWidth={1.75} />
-                      并入
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      className="text-danger-text hover:text-danger-text"
-                      onClick={() => setVenueDelConfirm(true)}
-                    >
-                      <Trash2 strokeWidth={1.75} />
-                      {`删除所选（${chosenVenues.length}）`}
-                    </Button>
-                  </>
-                )
-              : null}
-            <Button
-              variant="ghost"
-              type="button"
-              className={cn(venueBatch && 'border border-accent-line bg-selected')}
-              onClick={switchVenueBatch}
-            >
-              <MousePointerClick strokeWidth={1.75} />
-              {venueBatch ? '退出批量' : '批量选择'}
-            </Button>
-            <Input
-              value={venueFilter}
-              onChange={e => setVenueFilter(e.target.value)}
-              aria-label="筛选出处"
-              spellCheck={false}
-              placeholder="筛选出处…"
-              className="w-56 text-sm"
-            />
-          </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            {venueRows.length === 0
-              ? (
-                  <div className="py-4 text-sm text-faint">
-                    {venues.length === 0
-                      ? '库内还没有出处'
-                      : '无匹配出处'}
-                  </div>
-                )
-              : chipBatches(venueRows, flashId, v => v.id, (v) => {
-                  const picked = venueBatch && venueSel.has(v.id)
-                  return (
-                    <Chip
-                      key={v.id}
-                      data-chip-id={v.id}
-                      title={`${v.count ?? 0} 篇 · ${v.name}`}
-                      selected={picked}
-                      dimmed={venueBatch && !picked}
-                      aria-pressed={venueBatch
-                        ? picked
-                        : undefined}
-                      className={cn('max-w-88', flashId === v.id && 'ring-2 ring-accent-line')}
-                      onClick={() => (venueBatch
-                        ? toggleVenueChip(v.id)
-                        : setEditingVenue(v))}
-                    >
-                      <span className="min-w-0 truncate">
-                        {v.name}
-                        <span className="ml-1.5 text-xs text-faint">
-                          {(v.count ?? 0).toString()}
-                        </span>
-                      </span>
-                    </Chip>
+      <ScrollPane className="min-h-0 flex-1">
+        <div className="px-5 pb-4">
+          {/* 出处区块 */}
+          <section>
+            <div className="sticky top-0 z-10 -mx-5 flex items-center gap-2 bg-panel px-5 py-2">
+              <h2 className="text-md font-semibold text-text">出处（期刊/会议）</h2>
+              {venueFilter.trim()
+                ? (
+                    <span className="flex-none text-sm text-faint">
+                      {venueRows.length}
+                      {' '}
+                      /
+                      {' '}
+                      {venues.length}
+                    </span>
                   )
-                })}
-            {/* 墙尾「+ 新建出处」胶囊：点击原地变输入框，Enter/失焦提交、Esc 取消，不经弹窗 */}
-            {!venueBatch && (venueAdding
-              ? (
-                  <Input
-                    size="inline"
-                    value={venueDraft}
-                    onChange={e => setVenueDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter')
-                        void commitVenueNew()
-                      if (e.key === 'Escape') {
-                        setVenueAdding(false)
-                        setVenueDraft('')
-                      }
-                    }}
-                    onBlur={() => {
-                      if (creating)
-                        return
-                      if (venueDraft.trim())
-                        void commitVenueNew()
-                      else setVenueAdding(false)
-                    }}
-                    autoFocus
-                    aria-label="新建出处"
-                    spellCheck={false}
-                    placeholder="新出处名"
-                    className="h-pane-label w-44 rounded-full border-accent-line px-3 py-0 text-sm"
-                  />
-                )
-              : (
-                  <Chip className="gap-1" onClick={() => setVenueAdding(true)}>
-                    <Plus />
-                    新建出处
-                  </Chip>
-                ))}
-          </div>
-        </section>
+                : null}
+              <div className="min-w-4 flex-1" />
+              {venueBatch && chosenVenues.length > 0
+                ? (
+                    <>
+                      <Button
+                        variant="ghost"
+                        type="button"
+                        onClick={() => setVenueMergeOpen(true)}
+                      >
+                        <FolderInput strokeWidth={1.75} />
+                        并入
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        type="button"
+                        className="text-danger-text hover:text-danger-text"
+                        onClick={() => setVenueDelConfirm(true)}
+                      >
+                        <Trash2 strokeWidth={1.75} />
+                        {`删除所选（${chosenVenues.length}）`}
+                      </Button>
+                    </>
+                  )
+                : null}
+              <Button
+                variant="ghost"
+                type="button"
+                className={cn(venueBatch && 'border border-accent-line bg-selected')}
+                onClick={switchVenueBatch}
+              >
+                <MousePointerClick strokeWidth={1.75} />
+                {venueBatch ? '退出批量' : '批量选择'}
+              </Button>
+              <Input
+                value={venueFilter}
+                onChange={e => setVenueFilter(e.target.value)}
+                aria-label="筛选出处"
+                spellCheck={false}
+                placeholder="筛选出处…"
+                className="w-56 text-sm"
+              />
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {venueRows.length === 0
+                ? (
+                    <div className="py-4 text-sm text-faint">
+                      {venues.length === 0
+                        ? '库内还没有出处'
+                        : '无匹配出处'}
+                    </div>
+                  )
+                : chipBatches(venueRows, flashId, v => v.id, (v) => {
+                    const picked = venueBatch && venueSel.has(v.id)
+                    return (
+                      <Chip
+                        key={v.id}
+                        data-chip-id={v.id}
+                        title={`${v.count ?? 0} 篇 · ${v.name}`}
+                        selected={picked}
+                        dimmed={venueBatch && !picked}
+                        aria-pressed={venueBatch
+                          ? picked
+                          : undefined}
+                        className={cn('max-w-88', flashId === v.id && 'ring-2 ring-accent-line')}
+                        onClick={() => (venueBatch
+                          ? toggleVenueChip(v.id)
+                          : setEditingVenue(v))}
+                      >
+                        <span className="min-w-0 truncate">
+                          {v.name}
+                          <span className="ml-1.5 text-xs text-faint">
+                            {(v.count ?? 0).toString()}
+                          </span>
+                        </span>
+                      </Chip>
+                    )
+                  })}
+              {/* 墙尾「+ 新建出处」胶囊：点击原地变输入框，Enter/失焦提交、Esc 取消，不经弹窗 */}
+              {!venueBatch && (venueAdding
+                ? (
+                    <Input
+                      size="inline"
+                      value={venueDraft}
+                      onChange={e => setVenueDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter')
+                          void commitVenueNew()
+                        if (e.key === 'Escape') {
+                          setVenueAdding(false)
+                          setVenueDraft('')
+                        }
+                      }}
+                      onBlur={() => {
+                        if (creating)
+                          return
+                        if (venueDraft.trim())
+                          void commitVenueNew()
+                        else setVenueAdding(false)
+                      }}
+                      autoFocus
+                      aria-label="新建出处"
+                      spellCheck={false}
+                      placeholder="新出处名"
+                      className="h-pane-label w-44 rounded-full border-accent-line px-3 py-0 text-sm"
+                    />
+                  )
+                : (
+                    <Chip className="gap-1" onClick={() => setVenueAdding(true)}>
+                      <Plus />
+                      新建出处
+                    </Chip>
+                  ))}
+            </div>
+          </section>
 
-        {/* 标签区块 */}
-        <section className="mt-8">
-          <div className="sticky top-0 z-10 -mx-5 flex items-center gap-2 bg-panel px-5 py-2">
-            <h2 className="text-md font-semibold text-text">标签</h2>
-            {tagFilter.trim()
-              ? (
-                  <span className="flex-none text-sm text-faint">
-                    {tagRows.length}
-                    {' '}
-                    /
-                    {' '}
-                    {tags.length}
-                  </span>
-                )
-              : null}
-            <div className="min-w-4 flex-1" />
-            {batch
-              ? (
-                  <>
-                    <Button variant="ghost" type="button" onClick={selectAllFiltered}>
-                      <ListChecks strokeWidth={1.75} />
-                      全选
-                    </Button>
-                    <Button variant="ghost" type="button" onClick={invertFiltered}>
-                      <Contrast strokeWidth={1.75} />
-                      反选
-                    </Button>
-                  </>
-                )
-              : null}
-            {batch && chosenTags.length > 0
-              ? (
-                  <>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      onClick={() => setTagBatchAction('tag-move')}
-                    >
-                      <FolderInput strokeWidth={1.75} />
-                      归类
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      className="text-danger-text hover:text-danger-text"
-                      onClick={requestDeleteSelected}
-                    >
-                      <Trash2 strokeWidth={1.75} />
-                      {`删除所选（${chosenTags.length}）`}
-                    </Button>
-                  </>
-                )
-              : null}
-            <Button
-              variant="ghost"
-              type="button"
-              className={cn(batch && 'border border-accent-line bg-selected')}
-              onClick={switchBatch}
-            >
-              <MousePointerClick strokeWidth={1.75} />
-              {batch ? '退出批量' : '批量选择'}
-            </Button>
-            <Input
-              value={tagFilter}
-              onChange={e => setTagFilter(e.target.value)}
-              aria-label="筛选标签"
-              spellCheck={false}
-              placeholder="筛选标签…"
-              className="w-56 text-sm"
-            />
-          </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            {tagRows.length === 0
-              ? (
-                  <div className="py-4 text-sm text-faint">
-                    {tags.length === 0
-                      ? '库内还没有标签'
-                      : '无匹配标签'}
-                  </div>
-                )
-              : chipBatches(tagRows, flashId, r => r.tag.id, (r, index) => {
-                  const picked = batch && tagSel.has(r.tag.id)
-                  const count = tagCounts[r.tag.id] ?? 0
-                  // 未进批量选中态的胶囊带标签色淡彩底；批量选中恢复标准选中样式（accent 描边+选中底）
-                  const face = picked
-                    ? undefined
-                    : tagChipFace(effectiveTagColor(r.tag, tagIndex))
-                  return (
-                    <Chip
-                      key={r.tag.id}
-                      data-chip-id={r.tag.id}
-                      title={`${count} 篇 · ${r.path}`}
-                      selected={picked}
-                      dimmed={batch && !picked}
-                      aria-pressed={batch
-                        ? picked
-                        : undefined}
-                      style={face}
-                      className={cn(
-                        'max-w-88',
-                        !picked && 'border-transparent',
-                        flashId === r.tag.id && 'ring-2 ring-accent-line',
-                      )}
-                      onClick={e => (batch
-                        ? toggleTagChip(r.tag.id, index, e.shiftKey)
-                        : setEditingTag(r.tag))}
-                    >
-                      <span className="min-w-0 truncate">
-                        {r.path}
-                        <span className="ml-1.5 text-xs text-faint">
-                          {count}
-                        </span>
-                      </span>
-                    </Chip>
+          {/* 标签区块 */}
+          <section className="mt-8">
+            <div className="sticky top-0 z-10 -mx-5 flex items-center gap-2 bg-panel px-5 py-2">
+              <h2 className="text-md font-semibold text-text">标签</h2>
+              {tagFilter.trim()
+                ? (
+                    <span className="flex-none text-sm text-faint">
+                      {tagRows.length}
+                      {' '}
+                      /
+                      {' '}
+                      {tags.length}
+                    </span>
                   )
-                })}
-            {/* 墙尾「+ 新建」胶囊：点击原地变输入框，Enter/失焦提交、Esc 取消，不经弹窗 */}
-            {!batch && (adding
-              ? (
-                  <Input
-                    size="inline"
-                    value={tagDraft}
-                    onChange={e => setTagDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter')
-                        void commitNewTag()
-                      if (e.key === 'Escape') {
-                        setAdding(false)
-                        setTagDraft('')
-                      }
-                    }}
-                    onBlur={() => {
-                      if (creating)
-                        return
-                      if (tagDraft.trim())
-                        void commitNewTag()
-                      else setAdding(false)
-                    }}
-                    autoFocus
-                    aria-label="新建标签"
-                    spellCheck={false}
-                    placeholder="新标签名，支持 a/b"
-                    className="h-pane-label w-44 rounded-full border-accent-line px-3 py-0 text-sm"
-                  />
-                )
-              : (
-                  <Chip className="gap-1" onClick={() => setAdding(true)}>
-                    <Plus />
-                    新建标签
-                  </Chip>
-                ))}
-          </div>
-        </section>
-      </div>
+                : null}
+              <div className="min-w-4 flex-1" />
+              {batch
+                ? (
+                    <>
+                      <Button variant="ghost" type="button" onClick={selectAllFiltered}>
+                        <ListChecks strokeWidth={1.75} />
+                        全选
+                      </Button>
+                      <Button variant="ghost" type="button" onClick={invertFiltered}>
+                        <Contrast strokeWidth={1.75} />
+                        反选
+                      </Button>
+                    </>
+                  )
+                : null}
+              {batch && chosenTags.length > 0
+                ? (
+                    <>
+                      <Button
+                        variant="ghost"
+                        type="button"
+                        onClick={() => setTagBatchAction('tag-move')}
+                      >
+                        <FolderInput strokeWidth={1.75} />
+                        归类
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        type="button"
+                        className="text-danger-text hover:text-danger-text"
+                        onClick={requestDeleteSelected}
+                      >
+                        <Trash2 strokeWidth={1.75} />
+                        {`删除所选（${chosenTags.length}）`}
+                      </Button>
+                    </>
+                  )
+                : null}
+              <Button
+                variant="ghost"
+                type="button"
+                className={cn(batch && 'border border-accent-line bg-selected')}
+                onClick={switchBatch}
+              >
+                <MousePointerClick strokeWidth={1.75} />
+                {batch ? '退出批量' : '批量选择'}
+              </Button>
+              <Input
+                value={tagFilter}
+                onChange={e => setTagFilter(e.target.value)}
+                aria-label="筛选标签"
+                spellCheck={false}
+                placeholder="筛选标签…"
+                className="w-56 text-sm"
+              />
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {tagRows.length === 0
+                ? (
+                    <div className="py-4 text-sm text-faint">
+                      {tags.length === 0
+                        ? '库内还没有标签'
+                        : '无匹配标签'}
+                    </div>
+                  )
+                : chipBatches(tagRows, flashId, r => r.tag.id, (r, index) => {
+                    const picked = batch && tagSel.has(r.tag.id)
+                    const count = tagCounts[r.tag.id] ?? 0
+                    // 未进批量选中态的胶囊带标签色淡彩底；批量选中恢复标准选中样式（accent 描边+选中底）
+                    const face = picked
+                      ? undefined
+                      : tagChipFace(effectiveTagColor(r.tag, tagIndex))
+                    return (
+                      <Chip
+                        key={r.tag.id}
+                        data-chip-id={r.tag.id}
+                        title={`${count} 篇 · ${r.path}`}
+                        selected={picked}
+                        dimmed={batch && !picked}
+                        aria-pressed={batch
+                          ? picked
+                          : undefined}
+                        style={face}
+                        className={cn(
+                          'max-w-88',
+                          !picked && 'border-transparent',
+                          flashId === r.tag.id && 'ring-2 ring-accent-line',
+                        )}
+                        onClick={e => (batch
+                          ? toggleTagChip(r.tag.id, index, e.shiftKey)
+                          : setEditingTag(r.tag))}
+                      >
+                        <span className="min-w-0 truncate">
+                          {r.path}
+                          <span className="ml-1.5 text-xs text-faint">
+                            {count}
+                          </span>
+                        </span>
+                      </Chip>
+                    )
+                  })}
+              {/* 墙尾「+ 新建」胶囊：点击原地变输入框，Enter/失焦提交、Esc 取消，不经弹窗 */}
+              {!batch && (adding
+                ? (
+                    <Input
+                      size="inline"
+                      value={tagDraft}
+                      onChange={e => setTagDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter')
+                          void commitNewTag()
+                        if (e.key === 'Escape') {
+                          setAdding(false)
+                          setTagDraft('')
+                        }
+                      }}
+                      onBlur={() => {
+                        if (creating)
+                          return
+                        if (tagDraft.trim())
+                          void commitNewTag()
+                        else setAdding(false)
+                      }}
+                      autoFocus
+                      aria-label="新建标签"
+                      spellCheck={false}
+                      placeholder="新标签名，支持 a/b"
+                      className="h-pane-label w-44 rounded-full border-accent-line px-3 py-0 text-sm"
+                    />
+                  )
+                : (
+                    <Chip className="gap-1" onClick={() => setAdding(true)}>
+                      <Plus />
+                      新建标签
+                    </Chip>
+                  ))}
+            </div>
+          </section>
+        </div>
+      </ScrollPane>
 
       <ModalPresence>
         {editingVenue
