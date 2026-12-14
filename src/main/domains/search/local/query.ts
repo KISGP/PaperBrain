@@ -4,7 +4,7 @@
  */
 
 import type Database from 'better-sqlite3'
-import { ANNOTATION_SEP, FTS_TABLE } from '@main/domains/search/local/schema'
+import { ANNOTATION_SEP, FTS_TABLE, ROWS_TABLE, SHORT_TABLE } from '@main/domains/search/local/schema'
 
 /** 单次查询的最大论文页长。 */
 export const PAGE_SIZE_MAX = 50
@@ -152,7 +152,7 @@ export function readPage(localDb: Database.Database, variants: string, termCount
   return localDb.prepare<[string, number, number, number, number], FtsHit>(
     `WITH variants AS (
        SELECT json_extract(value, '$.index') AS term_index, json_extract(value, '$.text') AS text,
-              json_extract(value, '$.phrase') AS phrase, json_extract(value, '$.cost') AS cost
+              json_extract(value, '$.gram') AS gram, json_extract(value, '$.phrase') AS phrase, json_extract(value, '$.cost') AS cost
        FROM json_each(?)
      ), hits AS MATERIALIZED (
        SELECT v.term_index, v.text, v.cost, f.rowid AS row_id, f.paper_id, f.source_kind
@@ -160,8 +160,8 @@ export function readPage(localDb: Database.Database, variants: string, termCount
        WHERE v.phrase IS NOT NULL AND f.body MATCH v.phrase
        UNION ALL
        SELECT v.term_index, v.text, v.cost, f.rowid, f.paper_id, f.source_kind
-       FROM variants v CROSS JOIN ${FTS_TABLE} f
-       WHERE v.phrase IS NULL AND instr(lower(f.body), lower(v.text)) > 0
+       FROM variants v CROSS JOIN ${SHORT_TABLE} g CROSS JOIN ${ROWS_TABLE} f
+       WHERE v.phrase IS NULL AND ${SHORT_TABLE} MATCH v.gram AND f.id = g.rowid
      ), best_terms AS MATERIALIZED (
        SELECT paper_id, term_index, MIN(cost) AS cost FROM hits GROUP BY paper_id, term_index
      ), qualified AS (

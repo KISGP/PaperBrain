@@ -191,6 +191,8 @@ export async function translate(
   if (!src)
     return { ok: false, error: '内容为空' }
   const cutoff = cacheCutoff(Number(settings.translateCacheTtl))
+  if (cutoff !== null)
+    cachePurgeExpired(cacheHandle, cutoff)
   const word = detectSingleWord(src)
   const choice = word ? settings.wordTranslateEngine : settings.sentenceTranslateEngine
   try {
@@ -296,10 +298,6 @@ export class TranslateService {
     this.deps = deps
     // LLM/管线内部失败经此出口落日志（不接线则批失败完全静默，排障无据）
     setLlmLogger(msg => trLog.warn(msg))
-    // 启动清扫：过期缓存条目物理删除（0=永久时跳过）
-    const cutoff = cacheCutoff(Number(deps.getSettings().translateCacheTtl))
-    if (cutoff !== null)
-      cachePurgeExpired(deps.core.localHandle, cutoff)
   }
 
   /**
@@ -349,6 +347,8 @@ export class TranslateService {
     this.llmSlots.tune(clampRange(s.translateConcurrency, TRANSLATE_CONCURRENCY))
     requireModels(core, 'layout')
     const cacheCutoffMs = cacheCutoff(Number(s.translateCacheTtl))
+    if (cacheCutoffMs !== null)
+      cachePurgeExpired(this.deps.core.localHandle, cacheCutoffMs)
     const att = getAttachment(core.handle, attachmentId)
     if (!att)
       throw new Error('附件不存在')

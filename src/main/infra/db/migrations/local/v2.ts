@@ -7,6 +7,8 @@ export const localV2: MigrationStep = {
   version: 2,
   description: '增加提取任务索引与逐行同步基准',
   up: raw => raw.exec(`
+    CREATE INDEX idx_search_cache_fetched_at ON search_cache(fetched_at);
+    CREATE INDEX idx_translation_cache_created_at ON translation_cache(created_at);
     CREATE INDEX idx_extract_tasks_seq ON extract_tasks(seq);
     CREATE INDEX idx_extract_tasks_paper ON extract_tasks(paper_id, kind);
     CREATE INDEX idx_extract_tasks_attachment ON extract_tasks(attachment_id, kind, seq);

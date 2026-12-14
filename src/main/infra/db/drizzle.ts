@@ -80,6 +80,7 @@ export const attachments = sqliteTable(
     deleted: integer('deleted').notNull().default(0),
   },
   t => [
+    index('idx_attachments_file_name').on(t.fileName),
     index('idx_attachments_item').on(t.itemId),
   ],
 )
@@ -485,6 +486,7 @@ export const translationCache = sqliteTable(
     createdAt: text('created_at'),
   },
   t => [
+    index('idx_translation_cache_created_at').on(t.createdAt),
     uniqueIndex('translation_cache_key').on(t.engine, t.params, t.src),
   ],
 )
@@ -525,6 +527,7 @@ export const searchCache = sqliteTable(
     fetchedAt: integer('fetched_at').notNull(),
   },
   t => [
+    index('idx_search_cache_fetched_at').on(t.fetchedAt),
     primaryKey({
       columns: [
         t.source,

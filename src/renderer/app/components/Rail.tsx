@@ -460,12 +460,15 @@ export default function Rail() {
       </div>
 
       {/* 进度任务区（下载+翻译统一）：有任务时出现在分组区下（展开态折叠列表 / 收起态由 Badge 承担） */}
-      <RailProgressSection
-        sideOpen={sideOpen}
-        collapsed={railProgressCollapsed}
-        onToggleCollapsed={toggleRailProgressCollapsed}
-        allowMultipleExpanded={settings.listMultiExpand !== false}
-      />
+      {sideOpen
+        ? (
+            <RailProgressSection
+              collapsed={railProgressCollapsed}
+              onToggleCollapsed={toggleRailProgressCollapsed}
+              allowMultipleExpanded={settings.listMultiExpand !== false}
+            />
+          )
+        : null}
 
       <div className="mx-3 mb-1.5 flex-none border-t border-hairline" />
 

@@ -617,18 +617,16 @@ function TaskRow({
  * @remarks 无任务时不渲染；折叠为会话级 UI 态（useUiStore.railProgressCollapsed）。
  */
 export function RailProgressSection({
-  sideOpen,
   collapsed,
   onToggleCollapsed,
   allowMultipleExpanded,
 }: {
-  sideOpen: boolean
   collapsed: boolean
   onToggleCollapsed: () => void
   allowMultipleExpanded: boolean
 }) {
   const rows = useProgressRows()
-  if (rows.length === 0 || !sideOpen)
+  if (rows.length === 0)
     return null
   return (
     <div

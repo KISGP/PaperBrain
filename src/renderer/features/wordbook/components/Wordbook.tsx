@@ -6,6 +6,7 @@ import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import { SearchField } from '@renderer/components/ui/SearchField'
+import { VirtualRows } from '@renderer/components/widget/VirtualRows'
 import { addWordbookEntry } from '@renderer/features/wordbook/lib/addEntry'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { cn } from '@renderer/lib/cn'
@@ -203,84 +204,86 @@ export default function Wordbook() {
             )
           : (
               <ul className="flex flex-col">
-                {filtered.map(it => (
-                  <li
-                    key={it.id}
-                    className="group my-0.75 grid grid-cols-[minmax(0,1fr)_1.5rem] items-start gap-2 rounded-md border border-hairline bg-panel-soft px-2.5 py-1.75 transition-colors hover:border-chipborder hover:bg-hover"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-base font-semibold wrap-break-word text-text select-text">
-                        {it.text}
-                      </div>
-                      {editId === it.id
-                        ? (
-                            <Input
-                              size="inline"
-                              autoFocus
-                              value={editMeaning}
-                              onChange={e => setEditMeaning(e.target.value)}
-                              className="mt-1"
-                              onBlur={() => {
-                                if (skipMeaningBlurSaveRef.current) {
-                                  skipMeaningBlurSaveRef.current = false
-                                  return
-                                }
-                                void saveMeaning(it.id)
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter')
-                                  e.currentTarget.blur()
-                                if (e.key === 'Escape') {
-                                  skipMeaningBlurSaveRef.current = true
-                                  e.currentTarget.blur()
-                                  setEditId(null)
-                                  setEditMeaning('')
-                                }
-                              }}
-                            />
-                          )
-                        : (
-                            <Button
-                              variant="ghost"
-                              type="button"
-                              onClick={(event) => {
-                                const selection = window.getSelection()
-                                if (
-                                  selection
-                                  && !selection.isCollapsed
-                                  && (event.currentTarget.contains(selection.anchorNode)
-                                    || event.currentTarget.contains(selection.focusNode))
-                                ) {
-                                  return
-                                }
-                                setEditId(it.id)
-                                setEditMeaning(it.meaning)
-                              }}
-                              className="mt-0.5 block w-full cursor-text p-0 text-left text-sm leading-[1.55] wrap-break-word whitespace-normal"
-                            >
-                              {it.meaning
-                                ? (
-                                    <span className="select-text">{it.meaning}</span>
-                                  )
-                                : (
-                                    <span className="text-faint">（无释义，点击添加）</span>
-                                  )}
-                            </Button>
-                          )}
-                    </div>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      size="icon-xs"
-                      className="mt-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                      onClick={() => void del(it.id)}
-                      aria-label="删除"
-                      title="删除"
+                <VirtualRows items={filtered} rowHeight={76} keep={it => editId === it.id}>
+                  {it => (
+                    <li
+                      key={it.id}
+                      className="group my-0.75 grid grid-cols-[minmax(0,1fr)_1.5rem] items-start gap-2 rounded-md border border-hairline bg-panel-soft px-2.5 py-1.75 transition-colors hover:border-chipborder hover:bg-hover"
                     >
-                      <Trash2 />
-                    </Button>
-                  </li>
-                ))}
+                      <div className="min-w-0">
+                        <div className="text-base font-semibold wrap-break-word text-text select-text">
+                          {it.text}
+                        </div>
+                        {editId === it.id
+                          ? (
+                              <Input
+                                size="inline"
+                                autoFocus
+                                value={editMeaning}
+                                onChange={e => setEditMeaning(e.target.value)}
+                                className="mt-1"
+                                onBlur={() => {
+                                  if (skipMeaningBlurSaveRef.current) {
+                                    skipMeaningBlurSaveRef.current = false
+                                    return
+                                  }
+                                  void saveMeaning(it.id)
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter')
+                                    e.currentTarget.blur()
+                                  if (e.key === 'Escape') {
+                                    skipMeaningBlurSaveRef.current = true
+                                    e.currentTarget.blur()
+                                    setEditId(null)
+                                    setEditMeaning('')
+                                  }
+                                }}
+                              />
+                            )
+                          : (
+                              <Button
+                                variant="ghost"
+                                type="button"
+                                onClick={(event) => {
+                                  const selection = window.getSelection()
+                                  if (
+                                    selection
+                                    && !selection.isCollapsed
+                                    && (event.currentTarget.contains(selection.anchorNode)
+                                      || event.currentTarget.contains(selection.focusNode))
+                                  ) {
+                                    return
+                                  }
+                                  setEditId(it.id)
+                                  setEditMeaning(it.meaning)
+                                }}
+                                className="mt-0.5 block w-full cursor-text p-0 text-left text-sm leading-[1.55] wrap-break-word whitespace-normal"
+                              >
+                                {it.meaning
+                                  ? (
+                                      <span className="select-text">{it.meaning}</span>
+                                    )
+                                  : (
+                                      <span className="text-faint">（无释义，点击添加）</span>
+                                    )}
+                              </Button>
+                            )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        type="button"
+                        size="icon-xs"
+                        className="mt-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                        onClick={() => void del(it.id)}
+                        aria-label="删除"
+                        title="删除"
+                      >
+                        <Trash2 />
+                      </Button>
+                    </li>
+                  )}
+                </VirtualRows>
               </ul>
             )}
       </div>

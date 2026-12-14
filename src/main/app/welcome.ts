@@ -108,19 +108,17 @@ function inspectDatabaseError(value: unknown): StorageInspection {
 }
 
 /**
- * @description 仅复用同一文件未变化时的完整性检查结果。存在未合并日志时始终重新检查。
+ * @description 仅按文件身份复用一天内的检查结果，普通写入和 WAL 检查点不改变文件身份。
  */
 function inspectionKey(file: string): string | null {
-  if (statSync(`${file}-wal`, { throwIfNoEntry: false })?.size || existsSync(`${file}-journal`))
+  if (existsSync(`${file}-journal`))
     return null
-  const { dev, ino, size, mtimeNs, ctimeNs } = statSync(file, { bigint: true })
+  const { dev, ino, birthtimeNs } = statSync(file, { bigint: true })
   return JSON.stringify([
     file,
     String(dev),
     String(ino),
-    String(size),
-    String(mtimeNs),
-    String(ctimeNs),
+    String(birthtimeNs),
   ])
 }
 

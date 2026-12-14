@@ -5,7 +5,43 @@ export const ROWS_TABLE = 'library_search_rows'
 export const FILES_TABLE = 'library_search_files'
 export const VOCAB_TABLE = 'library_search_vocab'
 export const META_TABLE = 'library_search_meta'
-export const INDEX_FORMAT_VERSION = '2'
+export const INDEX_FORMAT_VERSION = '3'
+export const SHORT_TABLE = 'library_search_short'
+export const SPELL_TABLE = 'library_search_spell'
+
+/**
+ * @description 以码点编码精确子串，沿用 SQLite lower 对 ASCII 的折叠规则，标点也可检索。
+ */
+export function gramToken(value: string): string {
+  return Array.from(value, codeToken).join('x')
+}
+
+/**
+ * @description 将单个字符编码成不含分隔符的十六进制词项。
+ */
+function codeToken(char: string): string {
+  const code = char.codePointAt(0)!
+  return (code >= 65 && code <= 90
+    ? code + 32
+    : code).toString(16)
+}
+
+/**
+ * @description 同一行的重复子串只写入一次，拼写索引只需二元组。
+ */
+function grams(body: string, singles: boolean): string {
+  const tokens = new Set<string>()
+  let previous = ''
+  for (const char of body) {
+    const token = codeToken(char)
+    if (singles)
+      tokens.add(token)
+    if (previous)
+      tokens.add(`${previous}x${token}`)
+    previous = token
+  }
+  return [...tokens].join(' ')
+}
 
 /** 批注分段分隔符，摘录时还原为空格。 */
 export const ANNOTATION_SEP = '\u001F'
@@ -17,16 +53,19 @@ export const ANNOTATION_SEP = '\u001F'
  * @returns 是否尚未完成初次建库。
  */
 export function createSchema(db: Database.Database, rebuild = false): boolean {
+  db.function('library_grams', { deterministic: true }, (body: string, singles: number) => grams(body, Boolean(singles)))
   db.function('library_words', { deterministic: true }, (body: string) =>
     JSON.stringify(Array.from(new Set(body.toLowerCase().match(/\b[a-z]{4,32}\b/g)))))
   return db.transaction(() => {
     db.exec(`CREATE TABLE IF NOT EXISTS ${META_TABLE} (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID`)
     const version = db.prepare(`SELECT value FROM ${META_TABLE} WHERE key = 'index_format'`).pluck().get()
     const complete = db.prepare(
-      'SELECT count(*) FROM sqlite_schema WHERE type = ? AND name IN (?, ?, ?, ?)',
-    ).pluck().get('table', ROWS_TABLE, FTS_TABLE, FILES_TABLE, VOCAB_TABLE) === 4
+      'SELECT count(*) FROM sqlite_schema WHERE type = ? AND name IN (?, ?, ?, ?, ?, ?)',
+    ).pluck().get('table', ROWS_TABLE, FTS_TABLE, FILES_TABLE, VOCAB_TABLE, SHORT_TABLE, SPELL_TABLE) === 6
     if (rebuild || version !== INDEX_FORMAT_VERSION || !complete) {
       db.exec(`
+        DROP TABLE IF EXISTS ${SHORT_TABLE};
+        DROP TABLE IF EXISTS ${SPELL_TABLE};
         DROP TABLE IF EXISTS ${FTS_TABLE};
         DROP TABLE IF EXISTS ${ROWS_TABLE};
         DROP TABLE IF EXISTS ${FILES_TABLE};
@@ -53,17 +92,30 @@ export function createSchema(db: Database.Database, rebuild = false): boolean {
       );
       CREATE INDEX IF NOT EXISTS library_files_paper ON ${FILES_TABLE}(paper_id);
       CREATE TABLE IF NOT EXISTS ${VOCAB_TABLE} (
-        word TEXT PRIMARY KEY, freq INTEGER NOT NULL
-      ) WITHOUT ROWID;
-      CREATE INDEX IF NOT EXISTS library_vocab_length ON ${VOCAB_TABLE}(length(word), freq DESC, word);
+        id INTEGER PRIMARY KEY, word TEXT UNIQUE NOT NULL, freq INTEGER NOT NULL
+      );
+      CREATE VIRTUAL TABLE IF NOT EXISTS ${SHORT_TABLE} USING fts5(
+        grams, content='', contentless_delete=1, detail=none
+      );
+      CREATE VIRTUAL TABLE IF NOT EXISTS ${SPELL_TABLE} USING fts5(
+        grams, content='', contentless_delete=1, detail=none
+      );
+      CREATE TEMP TRIGGER IF NOT EXISTS library_spell_insert AFTER INSERT ON ${VOCAB_TABLE} BEGIN
+        INSERT INTO ${SPELL_TABLE}(rowid, grams) VALUES (NEW.rowid, library_grams(NEW.word, 0));
+      END;
+      CREATE TEMP TRIGGER IF NOT EXISTS library_spell_delete AFTER DELETE ON ${VOCAB_TABLE} BEGIN
+        DELETE FROM ${SPELL_TABLE} WHERE rowid = OLD.rowid;
+      END;
       CREATE INDEX IF NOT EXISTS library_vocab_empty ON ${VOCAB_TABLE}(freq) WHERE freq = 0;
       CREATE TEMP TRIGGER IF NOT EXISTS library_insert AFTER INSERT ON ${ROWS_TABLE} BEGIN
+        INSERT INTO ${SHORT_TABLE}(rowid, grams) VALUES (NEW.id, library_grams(NEW.body, 1));
         INSERT INTO ${FTS_TABLE}(rowid, body) VALUES (NEW.id, NEW.body);
         INSERT INTO ${VOCAB_TABLE}(word, freq)
           SELECT value, 1 FROM json_each(library_words(NEW.body)) WHERE true
           ON CONFLICT(word) DO UPDATE SET freq = freq + 1;
       END;
       CREATE TEMP TRIGGER IF NOT EXISTS library_delete AFTER DELETE ON ${ROWS_TABLE} BEGIN
+        DELETE FROM ${SHORT_TABLE} WHERE rowid = OLD.id;
         INSERT INTO ${FTS_TABLE}(${FTS_TABLE}, rowid, body) VALUES ('delete', OLD.id, OLD.body);
         UPDATE ${VOCAB_TABLE} SET freq = freq - 1 WHERE word IN (SELECT value FROM json_each(library_words(OLD.body)));
         DELETE FROM ${VOCAB_TABLE} WHERE freq = 0;

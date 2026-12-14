@@ -11,9 +11,10 @@ import { addPaper, addTag, createDuplicateIndex, getPaper, updatePaper, userTagI
 import { scanZoteroInWorker } from '@main/domains/zotero/scanClient'
 import { cleanText } from '@main/domains/zotero/scanCore'
 import { type ZoteroBatch, type ZoteroItem } from '@main/domains/zotero/scanTypes'
+import { forEachConcurrent } from '@main/infra/concurrent'
 import { type Core } from '@main/infra/core'
 import { mergeServerChanges } from '@main/infra/merge/merge'
-import { attachmentPath, resolveFolder } from '@main/infra/paths'
+import { attachmentPath } from '@main/infra/paths'
 import { normalizeDoi } from '@shared/arxiv/domain'
 import { sanitizeFileBase } from '@shared/lib/sanitize'
 import { ZOTERO_MERGE_FIELDS, type ZoteroImportResult, type ZoteroScanResult, type ZoteroSelection } from '@shared/zotero'
@@ -167,144 +168,164 @@ export async function importZoteroSelection(
   const selected = selections.filter(selection =>
     byId.has(String(selection.id)),
   )
-  for (let index = 0; index < selected.length; index++) {
-    const selection = selected[index]
-    const page = byId.get(String(selection.id))!
-    if (page !== currentPage) {
-      rows = new Map((await unpack(scan.batches[page])).map(item => [item.id, item]))
-      currentPage = page
-    }
-    const item = rows.get(String(selection.id))
-    if (!item) {
-      result.failed++
-      result.errors.push('扫描结果中找不到所选文献')
-      continue
-    }
+  const writeEntry = core.handle.raw.transaction((item: ZoteroItem, selection: ZoteroSelection) => {
     const doi = normalizeDoi(cleanText(item.metadata.doi)) || null
     const duplicateId = selection.asNew
       ? null
       : (duplicateIndex.match(doi, item.metadata.title)?.id ?? null)
     let paperId = duplicateId ?? ''
-    let created = false
-    try {
-      if (!paperId) {
-        const added = addPaper(core, {
-          ...item.metadata,
-          arxiv_id: item.metadata.arxivId,
-        }, selection.asNew)
-        if (added && typeof added === 'object' && 'paper' in added) {
-          paperId = String(
-            (added as { paper?: { id?: string } }).paper?.id ?? '',
-          )
-          created = Boolean(paperId)
-        }
-        else if (added && typeof added === 'object' && 'paperId' in added) {
-          paperId = String((added as { paperId?: string }).paperId ?? '')
+    if (!paperId) {
+      const added = addPaper(core, {
+        ...item.metadata,
+        arxiv_id: item.metadata.arxivId,
+      }, selection.asNew)
+      if (added && typeof added === 'object' && 'paper' in added) {
+        paperId = String(
+          (added as { paper?: { id?: string } }).paper?.id ?? '',
+        )
+      }
+      else if (added && typeof added === 'object' && 'paperId' in added) {
+        paperId = String((added as { paperId?: string }).paperId ?? '')
+      }
+    }
+    if (!paperId)
+      throw new Error('创建论文失败')
+    const paper = getPaper(core.handle, paperId)
+    if (!paper)
+      throw new Error('目标论文不存在')
+    const existingTagIds = userTagIdsOf(core.handle, paperId)
+    const mergedTagIds = [...existingTagIds]
+    for (const tagName of item.tags) {
+      const tag = addTag(core.handle, tagName) as { id?: string }
+      if (tag.id && !mergedTagIds.includes(tag.id))
+        mergedTagIds.push(tag.id)
+    }
+    if (duplicateId) {
+      const incoming: Record<string, unknown> = {}
+      for (const field of ZOTERO_MERGE_FIELDS) {
+        if (
+          selection.fields?.[field] === 'zotero'
+          && item.metadata[field] != null
+        ) {
+          incoming[field] = item.metadata[field]
         }
       }
-      if (!paperId)
-        throw new Error('创建论文失败')
-      const paper = getPaper(core.handle, paperId)
-      if (!paper)
-        throw new Error('目标论文不存在')
-      const existingTagIds = userTagIdsOf(core.handle, paperId)
-      const mergedTagIds = [...existingTagIds]
-      for (const tagName of item.tags) {
-        const tag = addTag(core.handle, tagName) as { id?: string }
-        if (tag.id && !mergedTagIds.includes(tag.id))
-          mergedTagIds.push(tag.id)
+      const base = { ...paper, tags: existingTagIds }
+      const remote = {
+        ...base,
+        ...incoming,
+        tags: mergedTagIds,
       }
-      if (duplicateId) {
-        const incoming: Record<string, unknown> = {}
-        for (const field of ZOTERO_MERGE_FIELDS) {
-          if (
-            selection.fields?.[field] === 'zotero'
-            && item.metadata[field] != null
-          ) {
-            incoming[field] = item.metadata[field]
-          }
-        }
-        const base = { ...paper, tags: existingTagIds }
-        const remote = {
-          ...base,
-          ...incoming,
-          tags: mergedTagIds,
-        }
-        const merged = mergeServerChanges([
-          {
-            recordId: paperId,
-            base,
-            local: base,
-            remote,
-          },
-        ])
-        if (merged.conflicts.length)
-          throw new Error('Zotero 导入字段与文库合并失败')
-        const patch = merged.changes[0]?.toLocal
-        if (patch && Object.keys(patch).length)
-          updatePaper(core, paperId, patch)
+      const merged = mergeServerChanges([
+        {
+          recordId: paperId,
+          base,
+          local: base,
+          remote,
+        },
+      ])
+      if (merged.conflicts.length)
+        throw new Error('Zotero 导入字段与文库合并失败')
+      const patch = merged.changes[0]?.toLocal
+      if (patch && Object.keys(patch).length)
+        updatePaper(core, paperId, patch)
+    }
+    else if (mergedTagIds.length !== existingTagIds.length) {
+      updatePaper(core, paperId, { tags: mergedTagIds })
+    }
+    return { paperId, duplicateId }
+  })
+
+  const copyFiles = async (paperId: string, item: ZoteroItem, selection: ZoteroSelection) => {
+    const allowedFiles = new Map(item.files.map(file => [file.path, file]))
+    for (const selectedPath of selection.files ?? []) {
+      const source = allowedFiles.get(selectedPath)
+      if (!source) {
+        result.failed++
+        result.errors.push(`${item.metadata.title}: 附件选择无效`)
+        continue
       }
-      else if (mergedTagIds.length !== existingTagIds.length) {
-        updatePaper(core, paperId, { tags: mergedTagIds })
+      try {
+        if (!existsSync(source.source) || !lstatSync(source.source).isFile())
+          throw new Error('源文件不可用')
+        const parts = source.path.split(/[\\/]/).map(safeFilePart)
+        if (parts.includes('..'))
+          throw new Error('附件路径非法')
+        const name = `Zotero/${parts.join('/')}`
+        mkdirSync(dirname(attachmentPath(core, paperId, name)), { recursive: true })
+        await copyNamedAttachment(core, paperId, name, source.source)
+        result.files++
       }
-      const folder = resolveFolder(core, paperId)
-      const zoteroFolder = join(folder, 'Zotero')
-      mkdirSync(zoteroFolder, { recursive: true })
-      const allowedFiles = new Map(item.files.map(file => [file.path, file]))
-      for (const selectedPath of selection.files ?? []) {
-        const source = allowedFiles.get(selectedPath)
-        if (!source) {
-          result.failed++
-          result.errors.push(`${item.metadata.title}: 附件选择无效`)
-          continue
-        }
-        try {
-          if (!existsSync(source.source) || !lstatSync(source.source).isFile())
-            throw new Error('源文件不可用')
-          const parts = source.path.split(/[\\/]/).map(safeFilePart)
-          if (parts.includes('..'))
-            throw new Error('附件路径非法')
-          const name = `Zotero/${parts.join('/')}`
-          mkdirSync(dirname(attachmentPath(core, paperId, name)), { recursive: true })
-          await copyNamedAttachment(core, paperId, name, source.source)
-          result.files++
-        }
-        catch (error) {
-          result.failed++
-          result.errors.push(
-            `${item.metadata.title} · ${selectedPath}: ${String((error as Error)?.message ?? error)}`,
-          )
-        }
+      catch (error) {
+        result.failed++
+        result.errors.push(
+          `${item.metadata.title} · ${selectedPath}: ${String((error as Error)?.message ?? error)}`,
+        )
       }
-      if (duplicateId) {
-        result.merged++
+    }
+  }
+
+  const importedIds = new Set<string>()
+  for (let start = 0; start < selected.length; start += 32) {
+    const batch: Array<{ item: ZoteroItem, selection: ZoteroSelection }> = []
+    for (const selection of selected.slice(start, start + 32)) {
+      const page = byId.get(String(selection.id))!
+      if (page !== currentPage) {
+        rows = new Map((await unpack(scan.batches[page])).map(item => [item.id, item]))
+        currentPage = page
+      }
+      const item = rows.get(String(selection.id))
+      if (item) {
+        batch.push({ item, selection })
       }
       else {
-        result.imported++
+        result.failed++
+        result.errors.push('扫描结果中找不到所选文献')
       }
-      const indexed = getPaper(core.handle, paperId) as
-        | { id: string, title?: string, doi?: string | null }
-        | null
-      if (indexed) {
-        duplicateIndex.add({
-          id: paperId,
-          title: String(indexed.title ?? ''),
-          doi: indexed.doi ?? null,
-        })
+    }
+    // 同一篇论文的附件按选择顺序分配名称，跨论文并行复制。事务内不等待文件操作。
+    const copies = new Map<string, typeof batch>()
+    core.handle.raw.transaction(() => {
+      for (const { item, selection } of batch) {
+        try {
+          const { paperId, duplicateId } = writeEntry(item, selection)
+          if (duplicateId) {
+            result.merged++
+          }
+          else {
+            result.imported++
+          }
+          const indexed = getPaper(core.handle, paperId) as
+            | { id: string, title?: string, doi?: string | null }
+            | null
+          if (indexed) {
+            duplicateIndex.add({
+              id: paperId,
+              title: String(indexed.title ?? ''),
+              doi: indexed.doi ?? null,
+            })
+          }
+          importedIds.add(paperId)
+          const group = copies.get(paperId) ?? []
+          group.push({ item, selection })
+          copies.set(paperId, group)
+        }
+        catch (error) {
+          if (!core.handle.raw.inTransaction)
+            throw error
+          result.failed++
+          result.errors.push(`${item.metadata.title}: ${String((error as Error)?.message ?? error)}`)
+        }
       }
-      if (!result.paperIds.includes(paperId))
-        result.paperIds.push(paperId)
-    }
-    catch (error) {
-      result.failed++
-      result.errors.push(
-        `${item.metadata.title}: ${String((error as Error)?.message ?? error)}`,
-      )
-      if (created && !result.paperIds.includes(paperId))
-        result.paperIds.push(paperId)
-    }
-    onProgress(index + 1, selected.length, String(item.metadata.title))
+    })()
+    await forEachConcurrent([...copies], 4, async ([paperId, entries]) => {
+      for (const { item, selection } of entries)
+        await copyFiles(paperId, item, selection)
+    })
+    onProgress(Math.min(start + 32, selected.length), selected.length, String(batch.at(-1)?.item.metadata.title ?? ''))
+    await new Promise<void>(resolveBatch => setImmediate(resolveBatch))
   }
+  result.paperIds = [...importedIds]
   clearTimeout(scan.expiry)
   scans.delete(scanId)
   return result

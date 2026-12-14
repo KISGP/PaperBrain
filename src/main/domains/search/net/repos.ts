@@ -100,11 +100,17 @@ export function cacheSet(
     .run()
 }
 
+const nextPurge = new WeakMap<DbHandle, number>()
+
 /**
- * @description 物理清扫过期缓存条目（应用启动后首次检索时执行一次；读取侧只判过期不删除）。
+ * @description 按库在访问时每小时至多清扫一次过期缓存。
  */
 export function cachePurgeExpired(handle: DbHandle, cutoffMs: number): void {
+  const now = Date.now()
+  if (now < (nextPurge.get(handle) ?? 0))
+    return
   handle.db.delete(searchCache).where(lt(searchCache.fetchedAt, cutoffMs)).run()
+  nextPurge.set(handle, now + 3_600_000)
 }
 
 /**

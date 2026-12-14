@@ -1,16 +1,15 @@
 /**
  * @description 本地拼写候选（纯 TypeScript，无平台扩展依赖）：词频词表 + 长度分档截断编辑距离。
- * 按词长索引读取当前候选，避免扫描正文或在内存中保留失效词频。
+ * 按不相交二元组索引读取当前候选，避免扫描正文或在内存中保留失效词频。
  * 查询按词长分档给 typo 预算（<5 字母不候选，5-8 字母至多 1 次编辑，9 字母以上至多 2 次），
  * 候选按编辑距离、词频排序取至多三个，沿用原词序号参与检索并按纠错代价参与论文排序。
  */
 
 import type Database from 'better-sqlite3'
-import { VOCAB_TABLE } from '@main/domains/search/local/schema'
+import { gramToken, SPELL_TABLE, VOCAB_TABLE } from '@main/domains/search/local/schema'
 
 const WORD_LENGTH = /^[a-z]{4,32}$/
 const CANDIDATE_LIMIT = 3
-const BUCKET_LIMIT = 24_000
 
 /**
  * @description 拼写候选及其编辑代价。
@@ -18,7 +17,7 @@ const BUCKET_LIMIT = 24_000
 export interface Candidate { word: string, distance: number }
 
 /**
- * @description 按长度分桶的词频词表拼写候选器。
+ * @description 按二元组召回的词频词表拼写候选器。
  */
 export class TypoSuggest {
   /**
@@ -40,18 +39,20 @@ export class TypoSuggest {
       ? 2
       : 1
     const hits: Array<Candidate & { freq: number }> = []
-    const read = this.db.prepare<[number, number], { word: string, freq: number }>(
-      `SELECT word, freq FROM ${VOCAB_TABLE} WHERE length(word) = ? ORDER BY freq DESC, word LIMIT ?`,
+    // 每次编辑至多破坏一个不相交的二元组，预算内至少保留一个。
+    const match = Array.from({ length: maxDistance + 1 }, (_, i) =>
+      gramToken(lower.slice(i * 2, i * 2 + 2))).join(' OR ')
+    const read = this.db.prepare<[string, number, number], { word: string, freq: number }>(
+      `SELECT word, freq FROM ${SPELL_TABLE} g CROSS JOIN ${VOCAB_TABLE} v
+       WHERE ${SPELL_TABLE} MATCH ? AND v.rowid = g.rowid AND length(word) BETWEEN ? AND ?`,
     )
-    for (let length = lower.length - maxDistance; length <= lower.length + maxDistance; length++) {
-      for (const { word, freq } of read.iterate(length, BUCKET_LIMIT)) {
-        if (word === lower)
-          continue
-        const distance = boundedLevenshtein(lower, word, maxDistance)
-        if (distance == null)
-          continue
-        hits.push({ word, distance, freq })
-      }
+    for (const { word, freq } of read.iterate(match, lower.length - maxDistance, lower.length + maxDistance)) {
+      if (word === lower)
+        continue
+      const distance = boundedLevenshtein(lower, word, maxDistance)
+      if (distance == null)
+        continue
+      hits.push({ word, distance, freq })
     }
     hits.sort((a, b) => a.distance - b.distance || b.freq - a.freq || (a.word < b.word
       ? -1

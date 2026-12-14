@@ -26,11 +26,6 @@ function isTimeoutAbort(e: unknown): boolean {
 }
 
 /**
- * @description 过期清扫已执行标记：应用启动后首次启用缓存的检索时清扫一次，进程内不重复。
- */
-let cachePurged = false
-
-/**
  * @description 执行一次单源检索：校验源启用态（settings.searchSources，缺省视为启用）与筛选合法性，
  *   按设置装配 API Key，20s 整页超时；settings.searchCacheTtl>0 时走 TTL 结果缓存
  *   （同源同词同筛选同游标同页长在 TTL 内命中秒回，失败/超时不缓存、空页缓存）。
@@ -66,7 +61,7 @@ export async function runSearch(
       throw new Error('当前搜索源不支持所选筛选条件')
     }
   }
-  // TTL 缓存（0=禁用）；首次启用时清扫过期条目（阈值按当前 TTL）
+  // TTL 缓存（0=禁用）；按当前 TTL 判定过期，按库限频清扫。
   const ttlMin = Math.round(Number(settings.searchCacheTtl))
   const ttlMs = Number.isFinite(ttlMin) && ttlMin > 0
     ? ttlMin * 60_000
@@ -74,10 +69,7 @@ export async function runSearch(
   const cutoff = Date.now() - ttlMs
   let key: SearchCacheKey | null = null
   if (ttlMs > 0) {
-    if (!cachePurged) {
-      cachePurgeExpired(core.localHandle, cutoff)
-      cachePurged = true
-    }
+    cachePurgeExpired(core.localHandle, cutoff)
     key = {
       source: srcId,
       query,

@@ -3,36 +3,59 @@ import { figureResourceUrl, parsePbimgUrl, pastedImageUrl } from '@shared/lib/pb
 import { type JSONContent } from '@tiptap/core'
 import { type Editor } from '@tiptap/react'
 
-/**
- * @description 文档是否含图片节点：无图片时按普通序列化走，避免每次击键都复制整棵 JSON。
- * @param editor 目标编辑器。
- * @returns 存在图片节点时为 true。
- */
-function documentContainsImage(editor: Editor): boolean {
-  let found = false
-  editor.state.doc.descendants((node) => {
-    if (found)
-      return false
-    if (node.type.name === 'image')
-      found = true
-    return !found
-  })
-  return found
+interface BlockOutput {
+  json: JSONContent
+  text: string
+  previous?: JSONContent
+  index: number
 }
 
+const outputs = new WeakMap<Editor, {
+  paperId: string
+  documentName: string
+  blocks: WeakMap<object, BlockOutput>
+}>()
+
 /**
- * @description 导出 Markdown，并还原当前论文的图片相对路径。
+ * @description 按 ProseMirror 不可变顶层节点复用序列化结果。连续空段依赖前一节点，图片依赖文档路径。
  */
 export function currentMarkdown(editor: Editor, paperId = '', documentName = ''): string {
   const markdown = editor.markdown
-  if (!markdown || !documentContainsImage(editor))
+  if (!markdown)
     return editor.getMarkdown()
-
-  const content = mapImageSources(
-    editor.getJSON(),
-    src => markdownImageSourceFromEditor(src, paperId, documentName),
-  )
-  return markdown.serialize(content)
+  let cache = outputs.get(editor)
+  if (!cache || cache.paperId !== paperId || cache.documentName !== documentName) {
+    cache = {
+      paperId,
+      documentName,
+      blocks: new WeakMap(),
+    }
+    outputs.set(editor, cache)
+  }
+  const { blocks } = cache
+  const content: JSONContent[] = []
+  const parent = { type: 'doc', content }
+  const parts: string[] = []
+  editor.state.doc.forEach((node, _offset, index) => {
+    const previous = content[index - 1]
+    const saved = blocks.get(node)
+    const json = saved?.json ?? mapImageSources(
+      node.toJSON() as JSONContent,
+      src => markdownImageSourceFromEditor(src, paperId, documentName),
+    )
+    content.push(json)
+    if (saved && saved.previous === previous && saved.index === index) {
+      parts.push(saved.text)
+      return
+    }
+    const text = markdown.renderNodes(json, parent, '', index)
+    blocks.set(node, { json, text, previous, index })
+    parts.push(text)
+  })
+  // 与 Document 的段间分隔及 MarkdownManager 的空文档规则保持一致。
+  return parts.some(part => part.replaceAll('&nbsp;', '').replaceAll('\u00A0', '').trim())
+    ? parts.join('\n\n')
+    : ''
 }
 
 /**

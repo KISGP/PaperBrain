@@ -7,6 +7,7 @@ export const serverV2: MigrationStep = {
   version: 2,
   description: '保存出处查询失败记录、论文最后阅读时间和本机检索队列，补齐论文、公式和订阅索引',
   up: raw => raw.exec(`
+    CREATE INDEX idx_attachments_file_name ON attachments(file_name);
     CREATE TABLE venue_easyscholar_failures(
       id text PRIMARY KEY,
       venue_id text NOT NULL,

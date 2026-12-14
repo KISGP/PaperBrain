@@ -10,6 +10,7 @@ import Tabs from '@renderer/components/ui/Tabs'
 import { CloudDocActionsMenu, CloudDocsToolbar } from '@renderer/components/widget/CloudDocsActions'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import { VirtualRows } from '@renderer/components/widget/VirtualRows'
 import FeishuFolderPicker from '@renderer/features/cloud-docs/feishu/FeishuFolderPicker'
 import FeishuWiki from '@renderer/features/cloud-docs/feishu/FeishuWiki'
 import InfiniteListStates from '@renderer/features/cloud-docs/InfiniteListStates'
@@ -56,16 +57,8 @@ async function loadFolderPage(folder: string | undefined, pageParam: string | un
   return window.api.feishuList(folder, pageParam)
 }
 
-function FeishuTreeItem({
-  file,
-  path,
-  selectedPath,
-  busy,
-  drag,
-  onSelectFolder,
-  onOpenDocument,
-  onAction,
-}: {
+interface TreeProps {
+  expansion: { tokens: Set<string>, toggle: (token: string, open: boolean) => void }
   file: FeishuFile
   path: FeishuFile[]
   selectedPath: FeishuFile[]
@@ -74,26 +67,60 @@ function FeishuTreeItem({
   onSelectFolder: (path: FeishuFile[]) => void
   onOpenDocument: (file: FeishuFile) => void
   onAction: (file: FeishuFile, action: FileActionName) => void
-}) {
-  const isFolder = file.type === 'folder'
-  const canOpen = file.type === 'doc' || file.type === 'docx'
-  const canMove = isFeishuMovableFileType(file.type)
-  const canDrag = Boolean(drag) && canMove && !busy
-  const selected = isFolder && selectedPath.at(-1)?.token === file.token
-  const dropHighlighted = isFolder && drag?.targetKey === file.token
-  const [expanded, setExpanded] = useState(() => isFolder && selectedPath.some(item => item.token === file.token))
+}
+
+function FolderChildren(props: TreeProps) {
+  const { file, path, expansion, drag } = props
   const children = useInfiniteQuery({
     queryKey: cloudDocsQueryKeys.feishu.folder(file.token),
     queryFn: ({ pageParam }) => loadFolderPage(file.token, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: last => last.nextPage,
-    enabled: isFolder && expanded,
     retry: false,
   })
   const childFiles = (children.data?.pages.flatMap(page => page.files) ?? [])
     .filter(item => item.type !== 'bitable')
 
   useQueryErrorToast(children)
+
+  return (
+    <ul className="ml-3.5 space-y-0.5 border-l border-hairline pl-2">
+      <InfiniteListStates
+        query={children}
+        hasItems={childFiles.length > 0}
+        loadingText="正在读取文件夹…"
+        emptyText="此文件夹为空"
+        as="li"
+      >
+        <VirtualRows items={childFiles} rowHeight={34} keep={child => expansion.tokens.has(child.token) || drag?.sourceToken === child.token}>
+          {item => (
+            <FeishuTreeItem key={item.token} {...props} file={item} path={[...path, file]} />
+          )}
+        </VirtualRows>
+      </InfiniteListStates>
+    </ul>
+  )
+}
+
+function FeishuTreeItem(props: TreeProps) {
+  const {
+    expansion,
+    file,
+    path,
+    selectedPath,
+    busy,
+    drag,
+    onSelectFolder,
+    onOpenDocument,
+    onAction,
+  } = props
+  const isFolder = file.type === 'folder'
+  const canOpen = file.type === 'doc' || file.type === 'docx'
+  const canMove = isFeishuMovableFileType(file.type)
+  const canDrag = Boolean(drag) && canMove && !busy
+  const selected = isFolder && selectedPath.at(-1)?.token === file.token
+  const dropHighlighted = isFolder && drag?.targetKey === file.token
+  const expanded = expansion.tokens.has(file.token)
 
   function startAction(action: FileActionName) {
     onAction(file, action)
@@ -194,7 +221,7 @@ function FeishuTreeItem({
               open={expanded}
               disabled={busy}
               onOpenChange={(open) => {
-                setExpanded(open)
+                expansion.toggle(file.token, open)
                 if (open)
                   onSelectFolder([...path, file])
                 else if (selectedPath.some(item => item.token === file.token))
@@ -203,29 +230,9 @@ function FeishuTreeItem({
             >
               {row}
               <CollapsibleContent>
-                <ul className="ml-3.5 space-y-0.5 border-l border-hairline pl-2">
-                  <InfiniteListStates
-                    query={children}
-                    hasItems={childFiles.length > 0}
-                    loadingText="正在读取文件夹…"
-                    emptyText="此文件夹为空"
-                    as="li"
-                  >
-                    {childFiles.map(item => (
-                      <FeishuTreeItem
-                        key={item.token}
-                        file={item}
-                        path={[...path, file]}
-                        selectedPath={selectedPath}
-                        busy={busy}
-                        drag={drag}
-                        onSelectFolder={onSelectFolder}
-                        onOpenDocument={onOpenDocument}
-                        onAction={onAction}
-                      />
-                    ))}
-                  </InfiniteListStates>
-                </ul>
+                {expanded
+                  ? <FolderChildren {...props} />
+                  : null}
               </CollapsibleContent>
             </Collapsible>
           )
@@ -244,6 +251,20 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
     queryFn: () => window.api.feishuStatus(),
     retry: false,
   })
+  const [tokens, setTokens] = useState(() => new Set<string>())
+  const expansion = {
+    tokens,
+    toggle(token: string, open: boolean) {
+      setTokens((before) => {
+        const next = new Set(before)
+        if (open)
+          next.add(token)
+        else
+          next.delete(token)
+        return next
+      })
+    },
+  }
   const [path, setPath] = useState<FeishuFile[]>([])
   const [section, setSection] = useState<'docs' | 'wiki'>('docs')
   const [searchText, setSearchText] = useState('')
@@ -666,35 +687,38 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                             emptyText="此目录为空。"
                           >
                             <ul aria-label={searchQuery ? '飞书搜索结果' : '飞书云空间文件树'} className="space-y-0.5">
-                              {files.map(item => (
-                                <FeishuTreeItem
-                                  key={item.token}
-                                  file={item}
-                                  path={[]}
-                                  selectedPath={path}
-                                  busy={treeBusy}
-                                  drag={searchQuery ? undefined : treeDrag}
-                                  onSelectFolder={(nextPath) => {
-                                    setPath(nextPath)
-                                    setSearchQuery('')
-                                    setSearchText('')
-                                    setShowFolderForm(false)
-                                    create.reset()
-                                  }}
-                                  onOpenDocument={(file) => {
-                                    openDocument.reset()
-                                    openDocument.mutate(file)
-                                  }}
-                                  onAction={(file, action) => {
-                                    setActionName(action === 'copy'
-                                      ? `${file.name} - 副本`
-                                      : file.name)
-                                    setDestinationChosen(false)
-                                    setFileAction({ file, action })
-                                    manage.reset()
-                                  }}
-                                />
-                              ))}
+                              <VirtualRows items={files} rowHeight={34} keep={item => tokens.has(item.token) || dragSourceToken === item.token}>
+                                {item => (
+                                  <FeishuTreeItem
+                                    expansion={expansion}
+                                    key={item.token}
+                                    file={item}
+                                    path={[]}
+                                    selectedPath={path}
+                                    busy={treeBusy}
+                                    drag={searchQuery ? undefined : treeDrag}
+                                    onSelectFolder={(nextPath) => {
+                                      setPath(nextPath)
+                                      setSearchQuery('')
+                                      setSearchText('')
+                                      setShowFolderForm(false)
+                                      create.reset()
+                                    }}
+                                    onOpenDocument={(file) => {
+                                      openDocument.reset()
+                                      openDocument.mutate(file)
+                                    }}
+                                    onAction={(file, action) => {
+                                      setActionName(action === 'copy'
+                                        ? `${file.name} - 副本`
+                                        : file.name)
+                                      setDestinationChosen(false)
+                                      setFileAction({ file, action })
+                                      manage.reset()
+                                    }}
+                                  />
+                                )}
+                              </VirtualRows>
                             </ul>
                           </InfiniteListStates>
                           {!searchQuery

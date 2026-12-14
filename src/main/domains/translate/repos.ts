@@ -39,11 +39,17 @@ export function cacheGetMany(handle: DbHandle, key: CacheKey, sources: string[],
   return new Map(rows.map(row => [row.src, row.tgt]))
 }
 
+const nextPurge = new WeakMap<DbHandle, number>()
+
 /**
- * @description 物理清扫过期缓存条目（应用启动时执行一次；读取侧只判过期不删除）。
+ * @description 按库在访问时每小时至多清扫一次过期缓存。
  */
 export function cachePurgeExpired(handle: DbHandle, cutoffMs: number): void {
+  const now = Date.now()
+  if (now < (nextPurge.get(handle) ?? 0))
+    return
   handle.db.delete(translationCache).where(lt(translationCache.createdAt, String(cutoffMs))).run()
+  nextPurge.set(handle, now + 3_600_000)
 }
 
 /**

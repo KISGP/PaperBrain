@@ -183,6 +183,25 @@ function normalizeText(value: string): string {
     .trim()
 }
 
+const statements = new WeakMap<Database.Database, Map<string, Database.Statement>>()
+
+/**
+ * @description 只缓存当前连接上的固定索引语句，连接释放后一起回收。
+ */
+function statement(db: Database.Database, sql: string): Database.Statement {
+  let cache = statements.get(db)
+  if (!cache) {
+    cache = new Map()
+    statements.set(db, cache)
+  }
+  let prepared = cache.get(sql)
+  if (!prepared) {
+    prepared = db.prepare(sql)
+    cache.set(sql, prepared)
+  }
+  return prepared
+}
+
 /**
  * @description 替换单篇论文的结构化文字索引。
  * @param serverDb 主库只读连接（题录/标签/批注等源数据）。
@@ -191,10 +210,8 @@ function normalizeText(value: string): string {
  */
 export function indexMetadata(serverDb: Database.Database, localDb: Database.Database, paper: PaperRow): void {
   const deleteKinds = METADATA_KINDS.map(() => '?').join(', ')
-  const insert = localDb.prepare(
-    `INSERT INTO ${ROWS_TABLE} (paper_id, source_kind, source_id, file_name, page, body)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  )
+  const insert = statement(localDb, `INSERT INTO ${ROWS_TABLE} (paper_id, source_kind, source_id, file_name, page, body)
+     VALUES (?, ?, ?, ?, ?, ?)`)
   const rows: Array<[string, string | null, string | null, number | null, string]> = []
   const add = (kind: string, sourceId: string | null, fileName: string | null, page: number | null, body: unknown): void => {
     const text = typeof body === 'string'
@@ -220,27 +237,19 @@ export function indexMetadata(serverDb: Database.Database, localDb: Database.Dat
   ].filter(Boolean).join(' '))
   add('venue', null, null, null, paper.venue)
 
-  const attachmentRows = serverDb.prepare(
-    'SELECT id, file_name FROM attachments WHERE item_id = ? AND deleted = 0',
-  ).all(paper.id) as Array<{ id: string, file_name: string }>
+  const attachmentRows = statement(serverDb, 'SELECT id, file_name FROM attachments WHERE item_id = ? AND deleted = 0').all(paper.id) as Array<{ id: string, file_name: string }>
   for (const row of attachmentRows) add('attachment_name', row.id, row.file_name, null, row.file_name)
 
-  const tagRows = serverDb.prepare(
-    `SELECT t.id, t.name FROM effective_paper_tag_memberships it INNER JOIN tags t ON t.id = it.tag_id
-     WHERE it.item_id = ? AND t.deleted = 0`,
-  ).all(paper.id) as Array<{ id: string, name: string }>
+  const tagRows = statement(serverDb, `SELECT t.id, t.name FROM effective_paper_tag_memberships it INNER JOIN tags t ON t.id = it.tag_id
+     WHERE it.item_id = ? AND t.deleted = 0`).all(paper.id) as Array<{ id: string, name: string }>
   for (const row of tagRows) add('tag', row.id, null, null, row.name)
-  const groupRows = serverDb.prepare(
-    `SELECT g.id, g.name FROM item_groups ig INNER JOIN groups g ON g.id = ig.group_id
-     WHERE ig.item_id = ? AND ig.deleted = 0 AND g.deleted = 0`,
-  ).all(paper.id) as Array<{ id: string, name: string }>
+  const groupRows = statement(serverDb, `SELECT g.id, g.name FROM item_groups ig INNER JOIN groups g ON g.id = ig.group_id
+     WHERE ig.item_id = ? AND ig.deleted = 0 AND g.deleted = 0`).all(paper.id) as Array<{ id: string, name: string }>
   for (const row of groupRows) add('group', row.id, null, null, row.name)
 
-  const annotations = serverDb.prepare(
-    `SELECT a.id, a.page, a.comment, a.segments, att.id AS attachment_id, att.file_name
+  const annotations = statement(serverDb, `SELECT a.id, a.page, a.comment, a.segments, att.id AS attachment_id, att.file_name
      FROM annotations a INNER JOIN attachments att ON att.id = a.attachment_id
-     WHERE att.item_id = ? AND a.deleted = 0 AND att.deleted = 0`,
-  ).all(paper.id) as Array<{ id: string, page: number, comment: string | null, segments: string | null, attachment_id: string, file_name: string }>
+     WHERE att.item_id = ? AND a.deleted = 0 AND att.deleted = 0`).all(paper.id) as Array<{ id: string, page: number, comment: string | null, segments: string | null, attachment_id: string, file_name: string }>
   for (const row of annotations) {
     // 结构化入库：首段恒为评注位（可为空串），其后是摘录段；查询端去重只取摘录段比对。
     add('annotation', row.attachment_id, row.file_name, row.page, [
@@ -249,39 +258,29 @@ export function indexMetadata(serverDb: Database.Database, localDb: Database.Dat
     ].join(ANNOTATION_SEP))
   }
 
-  const figures = serverDb.prepare(
-    `SELECT f.id, f.page, f.caption, att.id AS attachment_id, att.file_name
+  const figures = statement(serverDb, `SELECT f.id, f.page, f.caption, att.id AS attachment_id, att.file_name
      FROM figures f INNER JOIN attachments att ON att.id = f.attachment_id
-     WHERE f.paper_id = ? AND f.deleted = 0 AND att.deleted = 0`,
-  ).all(paper.id) as Array<{ id: string, page: number, caption: string | null, attachment_id: string, file_name: string }>
+     WHERE f.paper_id = ? AND f.deleted = 0 AND att.deleted = 0`).all(paper.id) as Array<{ id: string, page: number, caption: string | null, attachment_id: string, file_name: string }>
   for (const row of figures) add('figure', row.attachment_id, row.file_name, row.page, row.caption)
 
-  const formulas = serverDb.prepare(
-    `SELECT f.id, f.page, f.latex, att.id AS attachment_id, att.file_name
+  const formulas = statement(serverDb, `SELECT f.id, f.page, f.latex, att.id AS attachment_id, att.file_name
      FROM formulas f INNER JOIN attachments att ON att.id = f.attachment_id
-     WHERE f.paper_id = ? AND f.deleted = 0 AND att.deleted = 0`,
-  ).all(paper.id) as Array<{ id: string, page: number, latex: string, attachment_id: string, file_name: string }>
+     WHERE f.paper_id = ? AND f.deleted = 0 AND att.deleted = 0`).all(paper.id) as Array<{ id: string, page: number, latex: string, attachment_id: string, file_name: string }>
   for (const row of formulas) add('formula', row.attachment_id, row.file_name, row.page, row.latex)
 
-  const references = serverDb.prepare(
-    `SELECT r.id, r.page, r.raw, att.id AS attachment_id, att.file_name
+  const references = statement(serverDb, `SELECT r.id, r.page, r.raw, att.id AS attachment_id, att.file_name
      FROM paper_refs r INNER JOIN attachments att ON att.id = r.attachment_id
-     WHERE r.paper_id = ? AND r.deleted = 0 AND att.deleted = 0`,
-  ).all(paper.id) as Array<{ id: string, page: number, raw: string, attachment_id: string, file_name: string }>
+     WHERE r.paper_id = ? AND r.deleted = 0 AND att.deleted = 0`).all(paper.id) as Array<{ id: string, page: number, raw: string, attachment_id: string, file_name: string }>
   for (const row of references) add('reference', row.attachment_id, row.file_name, row.page, row.raw)
 
-  const outlines = serverDb.prepare(
-    `SELECT o.nodes, att.id AS attachment_id, att.file_name
+  const outlines = statement(serverDb, `SELECT o.nodes, att.id AS attachment_id, att.file_name
      FROM attachment_outlines o INNER JOIN attachments att ON att.id = o.attachment_id
-     WHERE att.item_id = ? AND o.deleted = 0 AND att.deleted = 0`,
-  ).all(paper.id) as Array<{ nodes: string, attachment_id: string, file_name: string }>
+     WHERE att.item_id = ? AND o.deleted = 0 AND att.deleted = 0`).all(paper.id) as Array<{ nodes: string, attachment_id: string, file_name: string }>
   for (const row of outlines) add('outline', row.attachment_id, row.file_name, null, textFields(row.nodes, ['title', 'text', 'label']))
 
   // 同页可能有多条完全相同的批注，按出现次数匹配，避免修改标题时重写其余正文和词频。
-  const previous = localDb.prepare(
-    `SELECT id, source_kind, source_id, file_name, page, body FROM ${ROWS_TABLE}
-     WHERE paper_id = ? AND source_kind IN (${deleteKinds})`,
-  ).raw().all(paper.id, ...METADATA_KINDS) as Array<[number, ...typeof rows[number]]>
+  const previous = statement(localDb, `SELECT id, source_kind, source_id, file_name, page, body FROM ${ROWS_TABLE}
+     WHERE paper_id = ? AND source_kind IN (${deleteKinds})`).raw().all(paper.id, ...METADATA_KINDS) as Array<[number, ...typeof rows[number]]>
   const remaining = new Map<string, number[]>()
   for (const [id, ...row] of previous) {
     const key = JSON.stringify(row)
@@ -292,7 +291,7 @@ export function indexMetadata(serverDb: Database.Database, localDb: Database.Dat
       remaining.set(key, [id])
   }
   const added = rows.filter(row => remaining.get(JSON.stringify(row))?.pop() == null)
-  const remove = localDb.prepare(`DELETE FROM ${ROWS_TABLE} WHERE id = ?`)
+  const remove = statement(localDb, `DELETE FROM ${ROWS_TABLE} WHERE id = ?`)
   localDb.transaction(() => {
     for (const ids of remaining.values()) {
       for (const id of ids)
@@ -315,10 +314,8 @@ function insertText(localDb: Database.Database, attachment: AttachmentRow, kind:
   const text = normalizeText(body)
   if (!text)
     return
-  localDb.prepare(
-    `INSERT INTO ${ROWS_TABLE} (paper_id, source_kind, source_id, file_name, page, body)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(attachment.paper_id, kind, attachment.id, attachment.file_name, page, text)
+  statement(localDb, `INSERT INTO ${ROWS_TABLE} (paper_id, source_kind, source_id, file_name, page, body)
+     VALUES (?, ?, ?, ?, ?, ?)`).run(attachment.paper_id, kind, attachment.id, attachment.file_name, page, text)
 }
 
 /**
@@ -327,9 +324,7 @@ function insertText(localDb: Database.Database, attachment: AttachmentRow, kind:
  * @param attachmentId 附件 id。
  */
 function deleteAttachmentRows(localDb: Database.Database, attachmentId: string): void {
-  localDb.prepare(
-    `DELETE FROM ${ROWS_TABLE} WHERE source_id = ? AND source_kind IN ('pdf', 'attachment')`,
-  ).run(attachmentId)
+  statement(localDb, `DELETE FROM ${ROWS_TABLE} WHERE source_id = ? AND source_kind IN ('pdf', 'attachment')`).run(attachmentId)
 }
 
 /**
@@ -343,11 +338,9 @@ function deleteAttachmentRows(localDb: Database.Database, attachmentId: string):
 function recordFileFailure(localDb: Database.Database, attachment: AttachmentRow, size: number, mtime: number, error: string): void {
   localDb.transaction(() => {
     deleteAttachmentRows(localDb, attachment.id)
-    localDb.prepare(
-      `INSERT OR REPLACE INTO ${FILES_TABLE}
+    statement(localDb, `INSERT OR REPLACE INTO ${FILES_TABLE}
        (attachment_id, paper_id, file_name, file_size, file_mtime, state, error)
-       VALUES (?, ?, ?, ?, ?, 'failed', ?)`,
-    ).run(attachment.id, attachment.paper_id, attachment.file_name, size, mtime, error)
+       VALUES (?, ?, ?, ?, ?, 'failed', ?)`).run(attachment.id, attachment.paper_id, attachment.file_name, size, mtime, error)
   })()
 }
 
@@ -361,11 +354,9 @@ function recordFileFailure(localDb: Database.Database, attachment: AttachmentRow
  * @param total 总页数。
  */
 function recordPartialPages(localDb: Database.Database, attachment: AttachmentRow, size: number, mtime: number, page: number, total: number): void {
-  localDb.prepare(
-    `INSERT OR REPLACE INTO ${FILES_TABLE}
+  statement(localDb, `INSERT OR REPLACE INTO ${FILES_TABLE}
      (attachment_id, paper_id, file_name, file_size, file_mtime, state, error, indexed_pages, total_pages)
-     VALUES (?, ?, ?, ?, ?, 'partial', NULL, ?, ?)`,
-  ).run(attachment.id, attachment.paper_id, attachment.file_name, size, mtime, page, total)
+     VALUES (?, ?, ?, ?, ?, 'partial', NULL, ?, ?)`).run(attachment.id, attachment.paper_id, attachment.file_name, size, mtime, page, total)
 }
 
 /**
@@ -392,19 +383,21 @@ async function indexPdf(
   const bytes = await readFile(filePath)
   const { total: pageCount, pages } = await extractPdfPages(bytes, resumePage ?? 1)
   let refsMode = false
-  for (const { page: pageNumber, text } of pages) {
-    const kept = referencesGate(text, refsMode)
-    refsMode = kept.inRefs
-    localDb.transaction(() => {
+  const writePages = localDb.transaction((batch: typeof pages) => {
+    for (const { page, text } of batch) {
+      const kept = referencesGate(text, refsMode)
+      refsMode = kept.inRefs
       if (kept.text)
-        insertText(localDb, attachment, 'pdf', pageNumber, kept.text)
-      recordPartialPages(localDb, attachment, size, mtimeMs, pageNumber, pageCount)
-    })()
-    progress.page(pageNumber, pageCount)
-    if (pageNumber % 8 === 0 || pageNumber === pageCount) {
-      progress.publish()
-      await progress.yield()
+        insertText(localDb, attachment, 'pdf', page, kept.text)
     }
+    recordPartialPages(localDb, attachment, size, mtimeMs, batch[batch.length - 1].page, pageCount)
+  })
+  for (let i = 0; i < pages.length; i += 8) {
+    const batch = pages.slice(i, i + 8)
+    writePages(batch)
+    progress.page(batch[batch.length - 1].page, pageCount)
+    progress.publish()
+    await progress.yield()
   }
   return pageCount
 }
@@ -450,10 +443,7 @@ export async function indexAttachment(
     recordFileFailure(localDb, attachment, fileInfo.size, fileInfo.mtimeMs, message)
     return { error: message }
   }
-  const previous = localDb
-    .prepare(
-      `SELECT paper_id, file_name, file_size, file_mtime, state, indexed_pages, total_pages FROM ${FILES_TABLE} WHERE attachment_id = ?`,
-    )
+  const previous = statement(localDb, `SELECT paper_id, file_name, file_size, file_mtime, state, indexed_pages, total_pages FROM ${FILES_TABLE} WHERE attachment_id = ?`)
     .get(attachment.id) as FileState | undefined
   const unchanged
     = previous != null
@@ -483,11 +473,9 @@ export async function indexAttachment(
         fileInfo.mtimeMs,
         progress,
       )
-      localDb.prepare(
-        `INSERT OR REPLACE INTO ${FILES_TABLE}
+      statement(localDb, `INSERT OR REPLACE INTO ${FILES_TABLE}
          (attachment_id, paper_id, file_name, file_size, file_mtime, state, error, indexed_pages, total_pages)
-         VALUES (?, ?, ?, ?, ?, 'indexed', NULL, ?, ?)`,
-      ).run(attachment.id, attachment.paper_id, attachment.file_name, fileInfo.size, fileInfo.mtimeMs, pageCount, pageCount)
+         VALUES (?, ?, ?, ?, ?, 'indexed', NULL, ?, ?)`).run(attachment.id, attachment.paper_id, attachment.file_name, fileInfo.size, fileInfo.mtimeMs, pageCount, pageCount)
     }
     else {
       const raw = await readFile(filePath, 'utf8')
@@ -503,11 +491,9 @@ export async function indexAttachment(
       localDb.transaction(() => {
         deleteAttachmentRows(localDb, attachment.id)
         insertText(localDb, attachment, 'attachment', null, body)
-        localDb.prepare(
-          `INSERT OR REPLACE INTO ${FILES_TABLE}
+        statement(localDb, `INSERT OR REPLACE INTO ${FILES_TABLE}
            (attachment_id, paper_id, file_name, file_size, file_mtime, state, error, indexed_pages, total_pages)
-           VALUES (?, ?, ?, ?, ?, 'indexed', NULL, NULL, NULL)`,
-        ).run(attachment.id, attachment.paper_id, attachment.file_name, fileInfo.size, fileInfo.mtimeMs)
+           VALUES (?, ?, ?, ?, ?, 'indexed', NULL, NULL, NULL)`).run(attachment.id, attachment.paper_id, attachment.file_name, fileInfo.size, fileInfo.mtimeMs)
       })()
     }
     return {}
@@ -529,8 +515,8 @@ export async function indexAttachment(
  */
 export function deletePaperIndex(localDb: Database.Database, paperId: string): void {
   localDb.transaction(() => {
-    localDb.prepare(`DELETE FROM ${ROWS_TABLE} WHERE paper_id = ?`).run(paperId)
-    localDb.prepare(`DELETE FROM ${FILES_TABLE} WHERE paper_id = ?`).run(paperId)
+    statement(localDb, `DELETE FROM ${ROWS_TABLE} WHERE paper_id = ?`).run(paperId)
+    statement(localDb, `DELETE FROM ${FILES_TABLE} WHERE paper_id = ?`).run(paperId)
   })()
 }
 
@@ -542,6 +528,6 @@ export function deletePaperIndex(localDb: Database.Database, paperId: string): v
 export function deleteAttachmentIndex(localDb: Database.Database, attachmentId: string): void {
   localDb.transaction(() => {
     deleteAttachmentRows(localDb, attachmentId)
-    localDb.prepare(`DELETE FROM ${FILES_TABLE} WHERE attachment_id = ?`).run(attachmentId)
+    statement(localDb, `DELETE FROM ${FILES_TABLE} WHERE attachment_id = ?`).run(attachmentId)
   })()
 }

@@ -724,9 +724,9 @@ async function performSync(core: Core, emit?: Emitter): Promise<SyncRunResult> {
     bytesDown: 0,
     updatedAt: Date.now(),
   }
-  let lastJournalWrite = 0
+  let lastJournalWrite = progress.updatedAt
   let lastProgressEmit = 0
-  let persistedPhase: SyncProgress['phase'] | null = null
+  let persistedPhase: SyncProgress['phase'] = progress.phase
   let emittedPhase: SyncProgress['phase'] | null = null
   const report = (update: SyncProgressUpdate) => {
     progress = {
@@ -736,7 +736,7 @@ async function performSync(core: Core, emit?: Emitter): Promise<SyncRunResult> {
     }
     currentSyncProgress = progress
     const phaseChanged = persistedPhase !== progress.phase
-    if (phaseChanged || progress.completed === progress.total || progress.updatedAt - lastJournalWrite >= 250) {
+    if (phaseChanged || progress.updatedAt - lastJournalWrite >= 5000) {
       writeSyncJournal(core, target.targetId, { status: 'running', progress, error: null })
       lastJournalWrite = progress.updatedAt
       persistedPhase = progress.phase

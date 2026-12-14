@@ -12,7 +12,7 @@ import { type IndexProgressHandle } from '@main/domains/search/local/indexing'
 import { type IndexChange, type WorkerResponse, type WorkerSearchItem } from '@main/domains/search/local/protocol'
 import { DEFAULT_PAGE_SIZE, type Evidence, type FtsHit, ftsPhrase, isDuplicateEvidence, MATCH_LINES_MAX, matchedTermsOf, PAGE_SIZE_MAX, readPage } from '@main/domains/search/local/query'
 import { scanScope } from '@main/domains/search/local/scanning'
-import { ANNOTATION_SEP, createSchema } from '@main/domains/search/local/schema'
+import { ANNOTATION_SEP, createSchema, gramToken } from '@main/domains/search/local/schema'
 import { TypoSuggest } from '@main/domains/search/local/typosuggest'
 import { type LibrarySearchMatch, type LibrarySearchProgress } from '@shared/search/local/types'
 
@@ -139,12 +139,18 @@ export class LibrarySearch {
           text: word,
           cost: Math.max(1, distance),
         })),
-    ]).map(variant => ({
-      ...variant,
-      phrase: [...variant.text].length >= 3
-        ? ftsPhrase(variant.text)
-        : null,
-    }))
+    ]).map((variant) => {
+      const short = [...variant.text].length < 3
+      return {
+        ...variant,
+        gram: short
+          ? gramToken(variant.text)
+          : null,
+        phrase: short
+          ? null
+          : ftsPhrase(variant.text),
+      }
+    })
     const rows = readPage(this.localDb, JSON.stringify(variants), terms.length, safeLimit + 1, offset)
     const hits = new Map<string, FtsHit[]>()
     for (const row of rows) {
