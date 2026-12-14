@@ -17,6 +17,7 @@ import TranslateRangeDialog from '@renderer/features/papers/components/Translate
 import useAttachments from '@renderer/features/papers/hooks/useAttachments'
 import { type PaperWindow, usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import { moveOrCopyAttachment } from '@renderer/features/papers/lib/attachmentTransfer'
+import { useListColumnsStore } from '@renderer/features/papers/store/listColumns'
 import { useGroupToggle } from '@renderer/hooks/useGroupToggle'
 import { cn } from '@renderer/lib/cn'
 import { tasksByPaper, useDownloads } from '@renderer/store/downloads'
@@ -54,22 +55,23 @@ function PaperJumpController({
   isCard: boolean
   tableRef: RefObject<PaperTableHandle | null>
 }) {
+  const { loading, paperIndexes, isOrderCurrent } = win
   const paperJump = useUiStore(s => s.paperJump)
   const clearPaperJump = useUiStore(s => s.clearPaperJump)
   useEffect(() => {
-    if (!paperJump || win.loading || !viewport)
+    if (!paperJump || loading || !viewport)
       return
     if (isCard) {
       // 卡片布局无表格滚动目标：跳转语义降级为仅选中，直接消费。
       clearPaperJump()
       return
     }
-    if (!win.isOrderCurrent())
+    if (!isOrderCurrent())
       return
     let cancelled = false
     const { id } = paperJump
     void (async () => {
-      let index = win.paperIndexes.get(id)
+      let index = paperIndexes.get(id)
       if (index === undefined) {
         try {
           const located = await window.api.papersLocate({
@@ -85,7 +87,7 @@ function PaperJumpController({
           /* 定位失败按未定位处理：选中已生效，仅不滚动 */
         }
       }
-      if (cancelled || !win.isOrderCurrent())
+      if (cancelled || !isOrderCurrent())
         return
       clearPaperJump()
       if (index !== undefined)
@@ -96,9 +98,9 @@ function PaperJumpController({
     }
   }, [
     paperJump,
-    win.loading,
-    win.paperIndexes,
-    win.isOrderCurrent,
+    loading,
+    paperIndexes,
+    isOrderCurrent,
     viewport,
     isCard,
     sortKey,
@@ -129,18 +131,10 @@ export default function PaperList({
   toolbarEnd?: React.ReactNode
   showTotal?: boolean
 }) {
-  const {
-    tags,
-    groups,
-    selId,
-    setSelId,
-    deletePaper,
-    bulkDelete,
-    settings,
-    sortKey,
-    sortDir,
-    patchPaper,
-  } = useApp()
+  const selId = useUiStore(state => state.selId)
+  const sortKey = useListColumnsStore(state => state.sortKey)
+  const sortDir = useListColumnsStore(state => state.sortDir)
+  const { tags, groups, setSelId, deletePaper, bulkDelete, settings, patchPaper } = useApp()
   const togglePinnedPaper = useCallback(
     (paper: Paper) => {
       void patchPaper(paper.id, { pinned: !paper.pinned })

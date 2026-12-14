@@ -24,7 +24,7 @@ import { filtersKey, filtersSummary, hasActiveFilters, type SearchFilters } from
 import { type SearchSourceId } from '@shared/search/net/sources'
 import gsap from 'gsap'
 import { ChevronDown, Layers, Loader, RefreshCw, Search as SearchIcon, SlidersHorizontal } from 'lucide-react'
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 interface SourceOpt {
   id: SearchSourceId | 'all'
@@ -60,18 +60,26 @@ function SourceMark({ opt, size = 18 }: { opt: SourceOpt, size?: number }) {
 export default function NetSearch({ tabs }: { tabs: ReactNode }) {
   const { settings } = useApp()
   // 结果与搜索状态全部常驻 store（切视图卸载不丢，「恢复」零请求）；preview 为本地 UI 态
-  const store = useSearchStore()
-  const { q, started, sel, filters, history, queryIds, querySort } = store
-  const { advancedOpen: advOpen, setAdvancedOpen } = store
+  const store = useSearchStore.getState()
+  const q = useSearchStore(state => state.q)
+  const started = useSearchStore(state => state.started)
+  const sel = useSearchStore(state => state.sel)
+  const filters = useSearchStore(state => state.filters)
+  const history = useSearchStore(state => state.history)
+  const queryIds = useSearchStore(state => state.queryIds)
+  const querySort = useSearchStore(state => state.querySort)
+  const sources = useSearchStore(state => state.sources)
+  const advOpen = useSearchStore(state => state.advancedOpen)
+  const { setAdvancedOpen } = store
   const layoutAtTop = started || advOpen
   const [preview, setPreview] = useState<MergedSearchItem | null>(null)
   const searchLayoutRef = useRef<HTMLDivElement | null>(null)
   const prevTopRef = useRef<number | null>(null)
 
   // 启用且可用的源（注册表顺序；设置页开关即时生效于此）
-  const enabledDefs = SEARCH_SOURCES.filter(
+  const enabledDefs = useMemo(() => SEARCH_SOURCES.filter(
     d => sourceAvailable(d, settings) && sourceEnabled(settings, d.id),
-  )
+  ), [settings])
   const enabledIds = enabledDefs.map(d => d.id)
   // 选中源被禁用后回落「全部」；会话态 sel 保持原值，重新启用后自动恢复
   const effSel = sel === 'all' || enabledIds.includes(sel)
@@ -180,17 +188,109 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
     }
   }
 
-  const view: ResultView = resultView({
+  const view: ResultView = useMemo(() => resultView({
     sel: effSel,
     enabledDefs,
     queryIds,
     querySort,
-    sources: store.sources,
-  })
+    sources,
+  }), [
+    effSel,
+    enabledDefs,
+    queryIds,
+    querySort,
+    sources,
+  ])
   const { viewIds, list, loading, anyMore, sourceError, sortNote } = view
   const loadMore = () => store.loadMore(viewIds)
   const showSkeleton = loading && list.length === 0
   const showBadge = effSel === 'all'
+  const resultRows = useMemo(() => list.map((it) => {
+    const abs = it.abstract || ''
+    const citeText
+      = typeof it.cited_by === 'number'
+        ? `被引 ${it.cited_by}${
+          showBadge && it.__citationSource
+            ? `（${SOURCE_LABEL[it.__citationSource] ?? it.__citationSource}）`
+            : ''}`
+        : ''
+    const citeTitle
+      = Object.keys(it.__citations).length > 1
+        ? Object.entries(it.__citations)
+            .map(([s, n]) => `${SOURCE_LABEL[s] ?? s} ${n}`)
+            .join('；')
+        : undefined
+    return (
+      <li
+        className="group relative rounded-md border-t border-hairline first:border-t-0 hover:bg-hover active:bg-active"
+        key={it.__key}
+      >
+        <div
+          className="flex w-full cursor-pointer flex-col gap-1 rounded-md border-0 bg-transparent p-2.5 text-left font-pb hover:bg-transparent active:bg-transparent"
+          role="button"
+          tabIndex={0}
+          onClick={() => setPreview(it)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              setPreview(it)
+            }
+          }}
+          title={it.url || it.doi || it.title}
+        >
+          <span className="flex items-start gap-2">
+            <span className="min-w-0 flex-1 text-md leading-[1.4] text-text">
+              <MathText text={it.title} />
+            </span>
+            {showBadge
+              ? (
+                  <span className="mt-px flex flex-none items-center gap-1">
+                    <span
+                      className={cn(
+                        'inline-flex h-4.5 items-center rounded px-1.5 text-xs leading-none font-medium ',
+                        SOURCE_BADGE_CLS[it.__source] || '',
+                      )}
+                    >
+                      {SOURCE_LABEL[it.__source] ?? it.__source}
+                    </span>
+                    {it.__sources.length > 1
+                      ? (
+                          <span
+                            className="inline-flex h-4.5 items-center rounded bg-[#f0eeea] px-[0.3rem] text-xs leading-none font-medium text-muted"
+                            title={it.__sources
+                              .map(s => SOURCE_LABEL[s] ?? s)
+                              .join('、')}
+                          >
+                            +
+                            {it.__sources.length - 1}
+                          </span>
+                        )
+                      : null}
+                  </span>
+                )
+              : null}
+          </span>
+          <span
+            className="text-sm leading-[1.4] text-muted"
+            title={citeTitle}
+          >
+            {[
+              authorsSummary(it.authors),
+              it.venue,
+              it.year,
+              citeText,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        </div>
+
+        {abs
+          ? <SearchAbstract text={abs} />
+          : null}
+      </li>
+    )
+  }), [list, showBadge])
   // 单源模式切到未参与本轮检索的源（能力过滤掉或搜索时未启用）
   const sourceSkipped
     = started && effSel !== 'all' && !queryIds.includes(effSel)
@@ -381,92 +481,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                             {list.length
                               ? (
                                   <ul className="m-0 list-none p-0">
-                                    {list.map((it) => {
-                                      const abs = it.abstract || ''
-                                      const citeText
-                                        = typeof it.cited_by === 'number'
-                                          ? `被引 ${it.cited_by}${
-                                            showBadge && it.__citationSource
-                                              ? `（${SOURCE_LABEL[it.__citationSource] ?? it.__citationSource}）`
-                                              : ''}`
-                                          : ''
-                                      const citeTitle
-                                        = Object.keys(it.__citations).length > 1
-                                          ? Object.entries(it.__citations)
-                                              .map(([s, n]) => `${SOURCE_LABEL[s] ?? s} ${n}`)
-                                              .join('；')
-                                          : undefined
-                                      return (
-                                        <li
-                                          className="group relative rounded-md border-t border-hairline first:border-t-0 hover:bg-hover active:bg-active"
-                                          key={it.__key}
-                                        >
-                                          <div
-                                            className="flex w-full cursor-pointer flex-col gap-1 rounded-md border-0 bg-transparent p-2.5 text-left font-pb hover:bg-transparent active:bg-transparent"
-                                            role="button"
-                                            tabIndex={0}
-                                            onClick={() => setPreview(it)}
-                                            onKeyDown={(e) => {
-                                              if (e.key === 'Enter' || e.key === ' ') {
-                                                e.preventDefault()
-                                                setPreview(it)
-                                              }
-                                            }}
-                                            title={it.url || it.doi || it.title}
-                                          >
-                                            <span className="flex items-start gap-2">
-                                              <span className="min-w-0 flex-1 text-md leading-[1.4] text-text">
-                                                <MathText text={it.title} />
-                                              </span>
-                                              {showBadge
-                                                ? (
-                                                    <span className="mt-px flex flex-none items-center gap-1">
-                                                      <span
-                                                        className={cn(
-                                                          'inline-flex h-4.5 items-center rounded px-1.5 text-xs leading-none font-medium ',
-                                                          SOURCE_BADGE_CLS[it.__source] || '',
-                                                        )}
-                                                      >
-                                                        {SOURCE_LABEL[it.__source] ?? it.__source}
-                                                      </span>
-                                                      {it.__sources.length > 1
-                                                        ? (
-                                                            <span
-                                                              className="inline-flex h-4.5 items-center rounded bg-[#f0eeea] px-[0.3rem] text-xs leading-none font-medium text-muted"
-                                                              title={it.__sources
-                                                                .map(s => SOURCE_LABEL[s] ?? s)
-                                                                .join('、')}
-                                                            >
-                                                              +
-                                                              {it.__sources.length - 1}
-                                                            </span>
-                                                          )
-                                                        : null}
-                                                    </span>
-                                                  )
-                                                : null}
-                                            </span>
-                                            <span
-                                              className="text-sm leading-[1.4] text-muted"
-                                              title={citeTitle}
-                                            >
-                                              {[
-                                                authorsSummary(it.authors),
-                                                it.venue,
-                                                it.year,
-                                                citeText,
-                                              ]
-                                                .filter(Boolean)
-                                                .join(' · ')}
-                                            </span>
-                                          </div>
-
-                                          {abs
-                                            ? <SearchAbstract text={abs} />
-                                            : null}
-                                        </li>
-                                      )
-                                    })}
+                                    {resultRows}
                                   </ul>
                                 )
                               : (

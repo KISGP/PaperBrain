@@ -33,26 +33,26 @@ export default function TagEditor({
   const inputRef = useRef<HTMLInputElement>(null)
   /** 标签索引：chips 全路径显示用（一次构建，避免逐标签重建） */
   const tagIndex = React.useMemo(() => buildTagIndex(tags), [tags])
-  const attached = paper.tagIds ?? []
-  const attachedSet = new Set(attached)
+  const attached = React.useMemo(() => paper.tagIds ?? [], [paper.tagIds])
+  const attachedSet = React.useMemo(() => new Set(attached), [attached])
   const editableSet = new Set(paper.editableTagIds ?? [])
   const trimmed = query.trim()
   // 无输入 = 树形浏览（已挂标签降级为结构祖先行）；有输入 = 按路径包含过滤的扁平候选
-  const treeRows = buildTagRows(tags, attachedSet)
-  const filteredRows = trimmed
+  const treeRows = React.useMemo(() => buildTagRows(tags, attachedSet), [tags, attachedSet])
+  const filteredRows = React.useMemo(() => trimmed
     ? treeRows.filter(r => !r.structural && r.path.toLowerCase().includes(trimmed.toLowerCase()))
-    : treeRows
+    : treeRows, [treeRows, trimmed])
   // 新建行仅在路径串在字典中不存在时出现（已存在的路径由候选行承接，防重名建签）
-  const showNew = trimmed !== '' && !resolveTagPath(tags, trimmed)
+  const showNew = React.useMemo(() => trimmed !== '' && !resolveTagPath(tags, trimmed), [tags, trimmed])
   // 浮层可激活行（新建行置顶；结构行只展示不可激活，键盘导航只在可激活行间走）
-  const menuRows: Array<{ kind: 'new' } | { kind: 'row', row: TagRow }> = [
+  const menuRows = React.useMemo<Array<{ kind: 'new' } | { kind: 'row', row: TagRow }>>(() => [
     ...(showNew
       ? [
           { kind: 'new' as const },
         ]
       : []),
     ...filteredRows.filter(r => !r.structural).map(row => ({ kind: 'row' as const, row })),
-  ]
+  ], [filteredRows, showNew])
   const highlightIndex = menuRows.length === 0
     ? -1
     : Math.min(highlight, menuRows.length - 1)

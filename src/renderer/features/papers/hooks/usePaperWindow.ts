@@ -78,7 +78,7 @@ interface PagesState {
 function pagesForRange(range: PageRange | null): number[] {
   const pages = [0]
   if (range) {
-    for (let page = Math.max(1, range.first); page <= range.last; page++)
+    for (let page = Math.max(1, range.first - PREFETCH_PAGES); page <= range.last; page++)
       pages.push(page)
   }
   return pages
@@ -140,6 +140,7 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
       && (state.readingOrder === null || state.readingOrder === current.readingOrder)
   }, [rev, state.refresh, state.readingOrder])
   const pageQuery = useCallback((version: number, readVersion: number | null, page: number) => ({
+    gcTime: 5000,
     queryKey: readVersion === null
       ? ['paperPage', key, version, page]
       : [
@@ -292,16 +293,10 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
       const { refresh, readingOrder } = usePaperWindowRev.getState()
       if (prev.refresh !== refresh || (prev.readingOrder !== null && prev.readingOrder !== readingOrder))
         return { ...prev, range }
-      const missing = pagesForRange(range).filter(page => !prev.pages.includes(page))
       return {
         ...prev,
         range,
-        pages: missing.length
-          ? [
-              ...prev.pages,
-              ...missing,
-            ].sort((a, b) => a - b)
-          : prev.pages,
+        pages: pagesForRange(range),
       }
     })
   }, [])

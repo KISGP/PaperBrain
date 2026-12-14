@@ -35,10 +35,13 @@ import { commands as zoteroCommands } from '@main/domains/zotero'
 import { openLatexTab, openTab } from '@main/tabs'
 import { completeDock, deliverAttach, isUndocked, peekSnapshot, requestDock, undock } from '@main/windows/chatWindow'
 import { closePreview, openPreview, resizePreview } from '@main/windows/preview'
+import { type ChatPart, ChatParts } from '@shared/chatSnapshot'
 import { isTextAttachment } from '@shared/lib/attachmentKinds'
 import { app, dialog, nativeImage, shell, type WebContents } from 'electron'
 import log from 'electron-log/main'
 import { existsSync, mkdirSync } from 'fs-extra'
+
+const chatUploads = new WeakMap<WebContents, ChatParts>()
 
 /**
  * @description 业务命令总表：cmd → 域 handler。
@@ -220,11 +223,19 @@ export async function invokeRoute(
     case 'close_preview':
       closePreview()
       return null
-    case 'agent_chat_undock': {
+    case 'agent_chat_undock':
+    case 'agent_chat_return': {
       const docKey = String(a.docKey ?? '')
       if (!docKey)
         throw new Error('docKey 必填')
-      undock(docKey, String(a.title ?? ''), a.snapshot ?? null)
+      const uploads = chatUploads.get(sender) ?? new ChatParts()
+      chatUploads.set(sender, uploads)
+      const parts = uploads.accept(a.part as ChatPart)
+      if (parts) {
+        if (cmd === 'agent_chat_return')
+          completeDock(docKey, parts)
+        else undock(docKey, String(a.title ?? ''), parts)
+      }
       return null
     }
     case 'agent_chat_dock': {
@@ -232,13 +243,6 @@ export async function invokeRoute(
       if (!docKey)
         throw new Error('docKey 必填')
       requestDock(docKey)
-      return null
-    }
-    case 'agent_chat_return': {
-      const docKey = String(a.docKey ?? '')
-      if (!docKey)
-        throw new Error('docKey 必填')
-      completeDock(docKey, a.snapshot ?? null)
       return null
     }
     case 'agent_chat_state':
@@ -253,7 +257,7 @@ export async function invokeRoute(
       const docKey = String(a.docKey ?? '')
       if (!docKey)
         throw new Error('docKey 必填')
-      return peekSnapshot(docKey)
+      return peekSnapshot(docKey, Number(a.index))
     }
     default: {
       const h = domainHandlers[cmd]

@@ -45,6 +45,7 @@ export default function ChatApp() {
   }, [docKey])
 
   // 收回请求（标题栏按钮 / 停靠面板开关同走此链）：本窗出快照交主进程转发阅读窗
+  const returningRef = useRef(false)
   const dockBackRef = useRef<() => void>(() => {})
   dockBackRef.current = () => {
     // 快照尚未接管完成时忽略（避免空快照覆盖阅读窗侧的消息流）
@@ -53,8 +54,13 @@ export default function ChatApp() {
     if (!active || !st.convs[active])
       return
     const snapshot = st.exportSnapshot(docKey, pages)
-    if (snapshot)
-      void window.api.agentChatReturn({ docKey, snapshot })
+    if (snapshot && !returningRef.current) {
+      returningRef.current = true
+      void window.api.agentChatReturn({ docKey, snapshot }).catch((error) => {
+        returningRef.current = false
+        logger().error('收回聊天快照失败', error)
+      })
+    }
   }
   useEffect(() => {
     if (!docKey)

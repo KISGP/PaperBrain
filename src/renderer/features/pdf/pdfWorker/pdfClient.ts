@@ -89,7 +89,6 @@ export class PdfDocClient {
    */
   anchorPages(): Promise<{
     pages: string[]
-    anchors: Array<{ id: string, page: number, text: string, quads: AnnotationSegment['quads'] }>
   }> {
     return this.api.anchorPages()
   }

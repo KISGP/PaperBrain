@@ -11,7 +11,7 @@ import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
 import { type CLOUD_DOCS_NAV, readHiddenNav, readSidebarNavOrder, SIDEBAR_NAV, type SidebarNavId, sidebarNavIdForView } from '@renderer/lib/sidebarNav'
 import { readSidebarOrder, type SidebarSectionId } from '@renderer/lib/sidebarSections'
-import { type View } from '@renderer/store/store'
+import { useUiStore, type View } from '@renderer/store/store'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
 import { useQuery } from '@tanstack/react-query'
@@ -206,27 +206,12 @@ function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
  * 导航按钮保留固定图标槽，展开或收起时只淡入淡出文案。
  */
 export default function Rail() {
-  const {
-    view,
-    setView,
-    settings,
-    toggleSettings,
-    sideOpen,
-    setSideOpen,
-    groups,
-    groupCounts: groupCountRecord,
-    activeGroupId,
-    openGroup,
-    addGroup,
-    renameGroup,
-    deleteGroup,
-    reorderGroups,
-    previewGroupsOrder,
-    groupsCollapsed,
-    toggleGroupsCollapsed,
-    railProgressCollapsed,
-    toggleRailProgressCollapsed,
-  } = useApp()
+  const view = useUiStore(state => state.view)
+  const sideOpen = useUiStore(state => state.sideOpen)
+  const activeGroupId = useUiStore(state => state.activeGroupId)
+  const groupsCollapsed = useUiStore(state => state.groupsCollapsed)
+  const railProgressCollapsed = useUiStore(state => state.railProgressCollapsed)
+  const { setView, settings, toggleSettings, setSideOpen, groups, groupCounts: groupCountRecord, openGroup, addGroup, renameGroup, deleteGroup, reorderGroups, previewGroupsOrder, toggleGroupsCollapsed, toggleRailProgressCollapsed } = useApp()
   const cloudDocsId = useId()
   const [cloudDocsOpen, setCloudDocsOpen] = useState(true)
   const showCloudDocs = sideOpen && cloudDocsOpen

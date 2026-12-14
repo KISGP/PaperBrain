@@ -118,16 +118,34 @@ async function getText(n: number): Promise<TextContentLike> {
 }
 
 /**
- * @description 全文档每页文本字符数（阅读进度评分的文本量加权；首遍逐页 getTextContent，之后命中缓存）。
+ * @description 全文档每页文本字符数（阅读进度评分的文本量加权；未缓存的页流式计数，不保留文字和样式）。
  */
 async function textStats(): Promise<{ totalPages: number, pageChars: number[] }> {
   const pageChars: number[] = []
   for (let i = 1; i <= docRef.numPages; i++) {
-    const tc = await getText(i)
+    const hit = textCache.get(i)
     let n = 0
-    for (const it of (tc.items || []) as Array<{ str?: string }>) {
-      if (typeof it.str === 'string')
-        n += it.str.length
+    if (hit) {
+      for (const item of hit.items as Array<{ str?: string }>)
+        n += item.str?.length ?? 0
+    }
+    else {
+      const stream = (await getPage(i)).streamTextContent() as ReadableStream<{ items: Array<{ str?: string }> }>
+      const reader = stream.getReader()
+      try {
+        for (;;) {
+          const { value, done } = await reader.read()
+          if (done)
+            break
+          for (const item of value.items) {
+            if (typeof item.str === 'string')
+              n += item.str.length
+          }
+        }
+      }
+      finally {
+        reader.releaseLock()
+      }
     }
     pageChars.push(n)
   }

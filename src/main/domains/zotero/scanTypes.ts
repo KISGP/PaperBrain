@@ -20,3 +20,12 @@ export interface ZoteroItem {
   tags: string[]
   files: ZoteroFile[]
 }
+
+/**
+ * @description 扫描进程分批压缩条目，主进程仅按需展开当前批。
+ */
+export interface ZoteroBatch {
+  ids: string[]
+  data: Uint8Array
+  attachments: number
+}

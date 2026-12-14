@@ -21,6 +21,7 @@ import { type GraphLayout, useGraphPrefsStore } from '@renderer/features/graph/s
 import { logger } from '@renderer/lib/logger'
 import { isUiMotionReduced } from '@renderer/lib/motion'
 import { useResolvedTheme } from '@renderer/lib/theme'
+import { useUiStore } from '@renderer/store/store'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { useQuery } from '@tanstack/react-query'
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type Simulation, type SimulationLinkDatum } from 'd3-force'
@@ -130,7 +131,8 @@ function SettingsSwitchRow({ label, checked, onToggle }: { label: string, checke
  * @description 图谱视图：全库论文与标签的力导向网络。
  */
 export default function GraphView() {
-  const { tags, setSelId, setInspectorOpen, graphSettingsOpen, setGraphSettingsOpen, loaded } = useApp()
+  const graphSettingsOpen = useUiStore(state => state.graphSettingsOpen)
+  const { tags, setSelId, setInspectorOpen, setGraphSettingsOpen, loaded } = useApp()
   const {
     layout: layoutMode,
     showTags,
@@ -230,6 +232,11 @@ export default function GraphView() {
   const animRef = useRef<Map<string, FadeTween>>(new Map())
   const fadeRafRef = useRef(0)
   const stepFadesRef = useRef<() => void>(() => {})
+  const [spacing, setSpacing] = useState(ringSpacing)
+  useEffect(() => {
+    const timer = setTimeout(setSpacing, 150, ringSpacing)
+    return () => clearTimeout(timer)
+  }, [ringSpacing])
   const [failed, setFailed] = useState(false)
   /** 标签聚焦：非空时图内只显示该标签及其论文（点击标签节点进入，点空白/再点同标签退出） */
   const [tagFocus, setTagFocus] = useState<string | null>(null)
@@ -271,8 +278,9 @@ export default function GraphView() {
         sn.vy = 0
       }
       if (graph.hasNode(sn.id)) {
-        graph.setNodeAttribute(sn.id, 'x', sn.x)
-        graph.setNodeAttribute(sn.id, 'y', sn.y)
+        const attrs = graph.getNodeAttributes(sn.id)
+        if (attrs.x !== sn.x || attrs.y !== sn.y)
+          graph.mergeNodeAttributes(sn.id, { x: sn.x, y: sn.y })
       }
     }
   }
@@ -856,7 +864,7 @@ export default function GraphView() {
       showTags,
       hideOrphans,
       tagFocus,
-      nodeSize,
+      nodeSize: useGraphPrefsStore.getState().nodeSize,
     })
     const pinned = new Map<string, { x: number, y: number }>()
     if (graph.order > 0) {
@@ -887,6 +895,7 @@ export default function GraphView() {
     adjacencyRef.current = nodeAdjacency(graph)
     // 连线样式与弯度落在边显示属性上：path 按名选路径（straight/curved），curvature 供贝塞尔控制点偏移；
     // 属性写入触发 sigma 自动刷新，样式与参数改动实时生效
+    const { edgeStyle, edgeCurvature, edgeWidth } = useGraphPrefsStore.getState()
     const edgePathName = edgeStyle === 'curve'
       ? 'curved'
       : 'straight'
@@ -932,10 +941,10 @@ export default function GraphView() {
     prevLayoutRef.current = layoutMode
     let frameRChanged = false
     if (layoutMode === 'ring') {
-      ringPosRef.current = computeRingLayout(desired.papers, ringSpacing)
-      const ringLimit = ringInnerRadius(desired.papers.length, ringSpacing)
+      ringPosRef.current = computeRingLayout(desired.papers, spacing)
+      const ringLimit = ringInnerRadius(desired.papers.length, spacing)
       ringLimitRef.current = ringLimit
-      const frameR = ringRadius(desired.papers.length, ringSpacing)
+      const frameR = ringRadius(desired.papers.length, spacing)
       // 环半径变化=可见集变化：触发标签自由重收敛（见下方复热分支）
       frameRChanged = ringRadiusRef.current !== frameR
       ringRadiusRef.current = frameR
@@ -1038,11 +1047,7 @@ export default function GraphView() {
     hideOrphans,
     layoutMode,
     tagFocus,
-    nodeSize,
-    edgeStyle,
-    edgeCurvature,
-    ringSpacing,
-    edgeWidth,
+    spacing,
     loaded,
     resolveColors,
     reheat,
@@ -1064,24 +1069,31 @@ export default function GraphView() {
     sigmaRef.current?.setSetting('labelDensity', labelDensity)
   }, [labelDensity])
 
-  /* 标签文字/悬停显隐/连线粗细透明度经 reducer 生效：触碰全部节点与边属性强制 sigma 重算显示数据，再全量刷新 */
   useEffect(() => {
     const graph = graphRef.current
     if (!graph)
       return
-    graph.forEachNode((id) => {
-      graph.setNodeAttribute(id, 'labelSize', labelSize)
-    })
-    graph.forEachEdge((edge) => {
-      graph.setEdgeAttribute(edge, 'size', edgeWidth)
-    })
+    graph.updateEachNodeAttributes((_id, attrs) => ({ ...attrs, size: nodeSize, labelSize }))
+  }, [nodeSize, labelSize])
+
+  useEffect(() => {
+    const graph = graphRef.current
+    if (!graph)
+      return
+    const path = edgeStyle === 'curve'
+      ? 'curved'
+      : 'straight'
+    graph.updateEachEdgeAttributes((_id, attrs) => ({
+      ...attrs,
+      path,
+      curvature: edgeCurvature,
+      size: edgeWidth,
+    }))
+  }, [edgeStyle, edgeCurvature, edgeWidth])
+
+  useEffect(() => {
     sigmaRef.current?.refresh()
-  }, [
-    labelSize,
-    hoverOnlyLabels,
-    edgeWidth,
-    edgeDim,
-  ])
+  }, [hoverOnlyLabels, edgeDim])
 
   /* 离开图谱页时收起设置弹窗（弹窗仅服务图谱页） */
   useEffect(() => () => setGraphSettingsOpen(false), [setGraphSettingsOpen])

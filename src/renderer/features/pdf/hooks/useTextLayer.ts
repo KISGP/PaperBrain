@@ -8,7 +8,7 @@ import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { type PageInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { logger } from '@renderer/lib/logger'
 import { TextLayer } from 'pdfjs-dist'
-import { type RefObject, useCallback, useEffect, useRef } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
 /**
  * @description 重建档位阈值：settled scale 相对构建档位的偏差超过该值才重建（其余纯 transform 桥接）。
@@ -23,7 +23,10 @@ const textLayerSelectionEnds = new Map<HTMLDivElement, HTMLDivElement>()
 let textLayerSelectionAbortController: AbortController | null = null
 
 function resetTextLayerSelection(end: HTMLDivElement, textLayer: HTMLDivElement): void {
-  textLayer.append(end)
+  if (!textLayer.classList.contains('selecting') && !end.style.width && !end.style.height && end.parentNode === textLayer)
+    return
+  if (textLayer.lastChild !== end)
+    textLayer.append(end)
   end.style.width = ''
   end.style.height = ''
   textLayer.classList.remove('selecting')
@@ -62,7 +65,8 @@ function enableTextLayerSelectionListener(): void {
   }, { signal })
   document.addEventListener('selectionchange', () => {
     const selection = document.getSelection()
-    if (!selection || selection.rangeCount === 0) {
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+      previousRange = null
       resetAll()
       return
     }
@@ -243,9 +247,6 @@ export default function useTextLayer(opts: {
   /** priority 镜像：经 ref 读取，翻页变化不引发重建 */
   const priorityRef = useRef(priority)
   priorityRef.current = priority
-  /** settled scale 镜像：lifecycle 构建读取最新值而不进依赖 */
-  const scaleRef = useRef(scale)
-  scaleRef.current = scale
 
   useEffect(() => {
     pumpTextLayerBuildQueue()
@@ -357,9 +358,18 @@ export default function useTextLayer(opts: {
     ],
   )
 
-  // 挂载/页切换/页几何变化：重建文本层；卸载顶掉在途构建
+  const [visible, setVisible] = useState(false)
   useEffect(() => {
-    build(scaleRef.current)
+    const element = textLayerRef.current
+    if (!element)
+      return
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
+    observer.observe(element.parentElement ?? element)
+    return () => observer.disconnect()
+  }, [textLayerRef])
+
+  // 保留已构建的文本层，避免跨页选区因滚动丢失。
+  useEffect(() => {
     return () => {
       disposeRef.current?.()
       disposeRef.current = null
@@ -369,9 +379,11 @@ export default function useTextLayer(opts: {
 
   // 跨档重建：settled scale 相对构建档位偏差超阈值才重建
   useEffect(() => {
+    if (priority === false && !visible)
+      return
     const built = buildScaleRef.current
     if (built > 0 && Math.abs(scale / built - 1) <= REBUILD_RATIO)
       return
     build(scale)
-  }, [build, scale])
+  }, [build, scale, priority, visible])
 }

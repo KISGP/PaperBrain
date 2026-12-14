@@ -3,7 +3,7 @@
  */
 
 import { join } from 'node:path'
-import { type ZoteroItem } from '@main/domains/zotero/scanTypes'
+import { type ZoteroBatch } from '@main/domains/zotero/scanTypes'
 import { utilityProcess } from 'electron'
 
 /** 扫描整体超时：大库四表读取通常数秒，超时视为异常并回收 worker。 */
@@ -15,8 +15,9 @@ const SCAN_TIMEOUT_MS = 120_000
  * @returns 扫描条目列表。
  * @remarks 同步 SQLite 全表读取与附件目录枚举移出主进程，避免大库扫描冻结窗口；worker 侧抛错转 reject。
  */
-export function scanZoteroInWorker(directory: string): Promise<ZoteroItem[]> {
+export function scanZoteroInWorker(directory: string): Promise<ZoteroBatch[]> {
   return new Promise((resolve, reject) => {
+    const batches: ZoteroBatch[] = []
     let settled = false
     const child = utilityProcess.fork(join(__dirname, 'zoteroScanWorker.js'), [], {
       serviceName: 'zotero-scan-worker',
@@ -40,9 +41,11 @@ export function scanZoteroInWorker(directory: string): Promise<ZoteroItem[]> {
       fn()
     }
     child.on('message', (msg: unknown) => {
-      const m = msg as { type?: string, items?: ZoteroItem[], message?: string }
-      if (m?.type === 'result')
-        finish(() => resolve(m.items ?? []))
+      const m = msg as { type?: string, batch?: ZoteroBatch, message?: string }
+      if (m?.type === 'batch' && m.batch)
+        batches.push(m.batch)
+      else if (m?.type === 'result')
+        finish(() => resolve(batches))
       else if (m?.type === 'error')
         finish(() => reject(new Error(m.message || 'Zotero 扫描失败')))
     })

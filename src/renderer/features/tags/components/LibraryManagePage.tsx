@@ -14,8 +14,57 @@ import { effectiveTagColor, isHexColor, TAG_COLOR_SWATCHES, tagChipFace } from '
 import { type Tag, type Venue } from '@shared/types'
 import Sketch from '@uiw/react-color-sketch'
 import { Check, Contrast, ExternalLink, FolderInput, ListChecks, MousePointerClick, Pipette, Plus, Trash2, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
+
+function ChipBatch({ active, children }: { active: boolean, children: () => ReactNode }) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const heightRef = useRef(320)
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host)
+      return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (host.childElementCount && entry.boundingClientRect.height)
+        heightRef.current = entry.boundingClientRect.height
+      setVisible(entry.isIntersecting)
+    }, { rootMargin: '600px' })
+    observer.observe(host)
+    return () => observer.disconnect()
+  }, [])
+  const mount = active || visible || focused
+  return (
+    <div
+      ref={hostRef}
+      className="flex w-full flex-wrap items-center gap-2"
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={() => setFocused(false)}
+      style={mount
+        ? undefined
+        : { height: heightRef.current }}
+    >
+      {mount && children()}
+    </div>
+  )
+}
+
+function chipBatches<T>(rows: T[], active: string | null, id: (row: T) => string, render: (row: T, index: number) => ReactNode) {
+  if (rows.length <= 128)
+    return rows.map(render)
+  return Array.from({
+    length: Math.ceil(rows.length / 64),
+  }, (_, i) => {
+    const start = i * 64
+    const slice = rows.slice(start, start + 64)
+    return (
+      <ChipBatch key={id(slice[0])} active={Boolean(active && slice.some(row => id(row) === active))}>
+        {() => slice.map((row, index) => render(row, start + index))}
+      </ChipBatch>
+    )
+  })
+}
 
 /**
  * @description 标签改名目标解析结果：与主进程 renameTag 的路径语义一一对应，供对话框实时提示与按钮门控。
@@ -73,22 +122,22 @@ export default function LibraryManagePage() {
   /** 批量模式下勾选的出处（同样过滤陈旧 id） */
   const chosenVenues = useMemo(() => venues.filter(v => venueSel.has(v.id)), [venues, venueSel])
 
+  const sortedVenues = useMemo(() => [...venues].sort((a, b) =>
+    (b.count ?? 0) - (a.count ?? 0) || a.name.localeCompare(b.name)), [venues])
   const venueRows = useMemo(() => {
     const key = venueFilter.trim().toLowerCase()
-    const list = key
-      ? venues.filter(v => v.name.toLowerCase().includes(key))
-      : venues
-    return [...list].sort((a, b) =>
-      (b.count ?? 0) - (a.count ?? 0) || a.name.localeCompare(b.name))
-  }, [venues, venueFilter])
+    return key
+      ? sortedVenues.filter(v => v.name.toLowerCase().includes(key))
+      : sortedVenues
+  }, [sortedVenues, venueFilter])
 
+  const all = useMemo(() => buildTagRows(tags), [tags])
   const tagRows = useMemo(() => {
-    const all = buildTagRows(tags)
     const key = tagFilter.trim().toLowerCase()
     return key
       ? all.filter(r => r.path.toLowerCase().includes(key))
       : all
-  }, [tags, tagFilter])
+  }, [all, tagFilter])
 
   /** 标签索引（胶囊取有效色与路径解析共用） */
   const tagIndex = useMemo(() => buildTagIndex(tags), [tags])
@@ -552,7 +601,7 @@ export default function LibraryManagePage() {
                       : '无匹配出处'}
                   </div>
                 )
-              : venueRows.map((v) => {
+              : chipBatches(venueRows, flashId, v => v.id, (v) => {
                   const picked = venueBatch && venueSel.has(v.id)
                   return (
                     <Chip
@@ -696,7 +745,7 @@ export default function LibraryManagePage() {
                       : '无匹配标签'}
                   </div>
                 )
-              : tagRows.map((r, index) => {
+              : chipBatches(tagRows, flashId, r => r.tag.id, (r, index) => {
                   const picked = batch && tagSel.has(r.tag.id)
                   const count = tagCounts[r.tag.id] ?? 0
                   // 未进批量选中态的胶囊带标签色淡彩底；批量选中恢复标准选中样式（accent 描边+选中底）

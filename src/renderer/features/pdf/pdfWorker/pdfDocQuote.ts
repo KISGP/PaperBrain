@@ -6,7 +6,7 @@
 import { splitSentences } from '@renderer/features/pdf/lib/pdfSentenceSplit'
 import { alignKeywordSpan, findOccurrences, isDehyphenJoin, separatorBetween } from '@renderer/features/pdf/pdfWorker/pdfAnchorMatch'
 import { type FindMatch } from '@renderer/features/pdf/pdfWorker/pdfDocApi'
-import { docRef, getPage, type TextItemLike } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
+import { docRef, getPage, PdfPageCache, type TextItemLike } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
 import { type AnnotationSegment } from '@shared/types'
 import * as pdfjsLib from 'pdfjs-dist'
 
@@ -121,8 +121,8 @@ async function buildFlow(pageNum: number): Promise<PageFlow> {
   return { norm, map, items, start, counts }
 }
 
-/** 页文本流缓存（构建含 getTextContent 解析，逐页只算一次；换文档由 init 清空） */
-const flowCache = new Map<number, Promise<PageFlow>>()
+/** 页文本流缓存（构建含 getTextContent 解析，按最近访问保留；换文档由 init 清空） */
+const flowCache = new PdfPageCache<Promise<PageFlow>>()
 
 /**
  * @description 取页文本流（带缓存；构建失败自动逐出缓存条目允许重试）。
@@ -133,7 +133,8 @@ function flowOf(pageNum: number): Promise<PageFlow> {
     return hit
   const p = buildFlow(pageNum)
   p.catch(() => {
-    flowCache.delete(pageNum)
+    if (flowCache.get(pageNum) === p)
+      flowCache.delete(pageNum)
   })
   flowCache.set(pageNum, p)
   return p
@@ -335,15 +336,13 @@ export async function locateKeyword(
 }
 
 /**
- * @description 构建全文档「带句子锚点 id 的逐页文本」与锚点表（id→页/句文本/归一化 quads）。
+ * @description 构建全文档「带句子锚点 id 的逐页文本」。
  * @remarks 每页按文本流切句，id 形如 p{页}s{句序}（页内从 1 起）；与 get_page_text 注入同源。
  */
 export async function buildAnchoredPages(): Promise<{
   pages: string[]
-  anchors: Array<{ id: string, page: number, text: string, quads: AnnotationSegment['quads'] }>
 }> {
   const pages: string[] = []
-  const anchors: Array<{ id: string, page: number, text: string, quads: AnnotationSegment['quads'] }> = []
   const total = docRef.doc ? docRef.numPages : 0
   for (let page = 1; page <= total; page++) {
     const flow = await flowOf(page)
@@ -353,14 +352,11 @@ export async function buildAnchoredPages(): Promise<{
       const { from, to } = segs[i]
       const text = flow.norm.slice(from, to + 1)
       const id = `p${page}s${i + 1}`
-      const itemIdxs = itemIdxsInCharRange(flow.map, from, to)
-      const seg = segmentFromItems(page, flow, itemIdxs)
-      anchors.push({ id, page, text, quads: seg.quads })
       lines.push(`〔${id}〕${text}`)
     }
     pages.push(lines.join('\n'))
   }
-  return { pages, anchors }
+  return { pages }
 }
 
 /**

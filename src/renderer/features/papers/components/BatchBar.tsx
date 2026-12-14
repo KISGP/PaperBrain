@@ -32,6 +32,9 @@ export default function BatchBar({
   const { tags, groups, bulkAddTag, bulkAddGroup } = useApp()
   const [menu, setMenu] = useState<'tag' | 'group' | null>(null)
   /** 标签索引（菜单行色点取有效色用） */
+  const tagRows = useMemo(() => menu === 'tag'
+    ? buildTagRows(tags)
+    : [], [menu, tags])
   const tagIndex = useMemo(() => buildTagIndex(tags), [tags])
   const [applying, setApplying] = useState(false)
   const busy = applying || deleting
@@ -154,7 +157,7 @@ export default function BatchBar({
                     {tags.length > 0
                       ? (
                           <div className="mb-1 max-h-[14rem] overflow-y-auto">
-                            {buildTagRows(tags).map(row => (
+                            {tagRows.map(row => (
                               <Button
                                 variant="ghost"
                                 size="sm"

@@ -7,6 +7,7 @@ import { Bubble, BubbleContent } from '@renderer/features/agent/components/ai/bu
 import { ChainOfThought, GeneratingLine, toolInfo } from '@renderer/features/agent/components/ai/chain-of-thought'
 import { CopyReplyButton } from '@renderer/features/agent/components/ai/copy-reply-button'
 import { Message, MessageContent } from '@renderer/features/agent/components/ai/message'
+import { MessageScrollerItem } from '@renderer/features/agent/components/ai/message-scroller'
 import { Response } from '@renderer/features/agent/components/ai/response'
 import { parseSearchCards, SearchCards } from '@renderer/features/agent/components/SearchCards'
 import { type AgentMsg } from '@renderer/features/agent/store'
@@ -98,69 +99,74 @@ function MessageList({
   const lastMsg = msgs[msgs.length - 1]
   const waiting = busy && (msgs.length === 0 || lastMsg.role === 'user')
 
+  const renderItem = (it: RenderItem) => {
+    if (it.group) {
+      return (
+        <ChainOfThought
+          key={it.key}
+          items={it.items}
+          active={it.active}
+          keepOpen={it.keepOpen}
+          renderToolBody={renderToolBody}
+        />
+      )
+    }
+    const m = it.msg
+    const isLast = it.idx === msgs.length - 1
+    if (m.role === 'user') {
+      return (
+        <Message key={m.id} align="end">
+          <MessageContent>
+            <Bubble align="end" variant="muted" className="whitespace-pre-wrap">
+              <BubbleContent className="select-text">{m.text}</BubbleContent>
+            </Bubble>
+          </MessageContent>
+        </Message>
+      )
+    }
+    if (m.role === 'assistant') {
+      return (
+        <Message key={m.id}>
+          <MessageContent className="group relative">
+            <Response className={PROSE_CLS}>{m.text}</Response>
+            {busy && isLast && (
+              <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-accent align-text-bottom" />
+            )}
+            <CopyReplyButton text={m.text} />
+          </MessageContent>
+        </Message>
+      )
+    }
+    if (m.role === 'error') {
+      return (
+        <div
+          key={m.id}
+          className="self-stretch rounded-lg border border-danger/40 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap text-danger-text select-text"
+        >
+          {m.text}
+        </div>
+      )
+    }
+    if (m.role === 'system') {
+      return (
+        <div key={m.id} className="self-center rounded-md border border-hairline px-3 py-1.5 text-xs text-faint">
+          {m.text}
+        </div>
+      )
+    }
+    return (
+      <div key={m.id} className="flex items-center gap-1.5 text-xs text-faint">
+        {m.text}
+      </div>
+    )
+  }
   return (
     <>
-      {items.map((it) => {
-        if (it.group) {
-          return (
-            <ChainOfThought
-              key={it.key}
-              items={it.items}
-              active={it.active}
-              keepOpen={it.keepOpen}
-              renderToolBody={renderToolBody}
-            />
-          )
-        }
-        const m = it.msg
-        const isLast = it.idx === msgs.length - 1
-        if (m.role === 'user') {
-          return (
-            <Message key={m.id} align="end">
-              <MessageContent>
-                <Bubble align="end" variant="muted" className="whitespace-pre-wrap">
-                  <BubbleContent className="select-text">{m.text}</BubbleContent>
-                </Bubble>
-              </MessageContent>
-            </Message>
-          )
-        }
-        if (m.role === 'assistant') {
-          return (
-            <Message key={m.id}>
-              <MessageContent className="group relative">
-                <Response className={PROSE_CLS}>{m.text}</Response>
-                {busy && isLast && (
-                  <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-accent align-text-bottom" />
-                )}
-                <CopyReplyButton text={m.text} />
-              </MessageContent>
-            </Message>
-          )
-        }
-        if (m.role === 'error') {
-          return (
-            <div
-              key={m.id}
-              className="self-stretch rounded-lg border border-danger/40 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap text-danger-text select-text"
-            >
-              {m.text}
-            </div>
-          )
-        }
-        if (m.role === 'system') {
-          return (
-            <div key={m.id} className="self-center rounded-md border border-hairline px-3 py-1.5 text-xs text-faint">
-              {m.text}
-            </div>
-          )
-        }
-        return (
-          <div key={m.id} className="flex items-center gap-1.5 text-xs text-faint">
-            {m.text}
-          </div>
-        )
-      })}
+      {items.map(it => (
+        <MessageScrollerItem key={it.key} className="flex flex-col">
+          {renderItem(it)}
+        </MessageScrollerItem>
+      ))}
       {waiting && <GeneratingLine />}
     </>
   )

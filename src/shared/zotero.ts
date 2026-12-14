@@ -53,6 +53,8 @@ export const ZOTERO_MERGE_FIELDS = [
  * @description Zotero 文库扫描结果与可选附件。
  */
 export interface ZoteroScanResult {
+  /** 扫描结果的总批数。 */
+  batchCount: number
   scanId: string
   directory: string
   attachmentCount: number
@@ -125,6 +127,8 @@ export interface ZoteroApi {
    * @returns 扫描令牌及文献摘要。
    */
   zoteroScan: (directory: string) => Promise<ZoteroScanResult>
+  /** 读取指定批次的文献。 */
+  zoteroScanPage: (scanId: string, page: number) => Promise<ZoteroScanResult['papers']>
   /**
    * @description 导入已扫描文献、选择的附件与重复字段决策。
    * @param scanId 扫描令牌。

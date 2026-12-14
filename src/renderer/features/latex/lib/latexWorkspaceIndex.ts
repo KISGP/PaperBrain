@@ -80,7 +80,7 @@ export function updateLatexFileIndex(fileName: string, content: string, analysis
     return
   }
   if (!fileAnalysis)
-    fileAnalysis = analyzeLatex(content)
+    fileAnalysis = analyzeLatex(content, message => logger().error(message))
   analysisCache.set(fileName, fileAnalysis)
   fileEntries.set(fileName, {
     labels: fileName.toLowerCase().endsWith('.tex')

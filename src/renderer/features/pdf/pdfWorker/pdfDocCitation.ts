@@ -2,15 +2,15 @@
  * @description 引用定位域：文本项/行缓存、热点编号提取、文末向前匹配、dest 解析。
  */
 
-import { docRef, getPage, type PdfDoc, type PdfPage, type TextItemLike } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
+import { docRef, getPage, type PdfDoc, type PdfPage, PdfPageCache, type TextItemLike } from '@renderer/features/pdf/pdfWorker/pdfDocCtx'
 import { type CitationResult } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import * as pdfjsLib from 'pdfjs-dist'
 
 /**
  * @description 引用定位缓存（页对象 → 文本项/行；文档级编号 → 目标）。
  */
-export const itemCache = new Map<PdfPage, Promise<VPItem[]>>()
-export const rowCache = new Map<PdfPage, Promise<PageRow[]>>()
+export const itemCache = new PdfPageCache<Promise<VPItem[]>, PdfPage>()
+export const rowCache = new PdfPageCache<Promise<PageRow[]>, PdfPage>()
 export const citationTargetCache = new Map<string, { page: number, ratioY: number } | null>()
 
 /* ---------- dest / 引用定位 ---------- */
@@ -90,7 +90,10 @@ function pageItems(page: PdfPage): Promise<VPItem[]> {
     }
     return out
   })()
-  p.catch(() => itemCache.delete(page))
+  p.catch(() => {
+    if (itemCache.get(page) === p)
+      itemCache.delete(page)
+  })
   itemCache.set(page, p)
   return p
 }
@@ -131,7 +134,10 @@ function pageRows(page: PdfPage): Promise<PageRow[]> {
     }
     return rows
   })()
-  p.catch(() => rowCache.delete(page))
+  p.catch(() => {
+    if (rowCache.get(page) === p)
+      rowCache.delete(page)
+  })
   rowCache.set(page, p)
   return p
 }

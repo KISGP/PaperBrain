@@ -44,6 +44,7 @@ export function useReadingEvidence(opts: {
     let ticks = 0
     let statsBusy = false
     let activeSeconds = 0
+    let readingTicks = 0
 
     // 批量冲刷：被门控拒绝（非活跃标签/失焦）时本批增量直接丢弃，不回灌
     const flush = () => {
@@ -77,15 +78,17 @@ export function useReadingEvidence(opts: {
         return
       // 采集门：可见 + 持焦点（后台标签的 view、失焦窗口不累计）；可见页集合逐页累计
       if (document.visibilityState === 'visible' && document.hasFocus()) {
-        if (visiblePagesRef.current.some(p => p >= 1))
+        if (visiblePagesRef.current.some(p => p >= 1)) {
           activeSeconds += TICK_MS / 1000
+          readingTicks++
+        }
         for (const p of visiblePagesRef.current) {
           if (p >= 1)
             dwellRef.current.set(p, (dwellRef.current.get(p) ?? 0) + TICK_MS / 1000)
         }
       }
-      // 文本量：文档就绪后取一次（worker 线程全页遍历，走 text 缓存）
-      if (client && !docSentRef.current && docRef.current === null && !statsBusy) {
+      // 累计有效阅读后再统计全文，避免快速切换文档触发全页提取。
+      if (client && readingTicks >= 5 && document.hasFocus() && !docSentRef.current && docRef.current === null && !statsBusy) {
         statsBusy = true
         client
           .textStats()

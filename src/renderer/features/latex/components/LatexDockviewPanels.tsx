@@ -315,7 +315,7 @@ export function LatexFilesPanel() {
 export function LatexBottomDockPanel() {
   const context = useLatexWorkspace()
   const compileState = useLatexCompileView(state => state.compileState)
-  const compileLog = useLatexCompileView(state => state.compileLog)
+  const hasLog = useLatexCompileView(state => Boolean(state.compileLog))
   const needsSetup = useLatexCompileView(state => state.needsSetup)
   const bottomTab = context.bottomTab
   const statusLabel = {
@@ -371,7 +371,7 @@ export function LatexBottomDockPanel() {
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  disabled={!compileLog}
+                  disabled={!hasLog}
                   onClick={context.onCopyLog}
                   aria-label="复制编译输出"
                   title="复制编译输出"
@@ -382,7 +382,7 @@ export function LatexBottomDockPanel() {
             )
           : null}
       </div>
-      {bottomTab === 'output'
+      {!context.outputCollapsed && bottomTab === 'output'
         ? <LatexCompileOutputBody needsSetup={needsSetup} />
         : null}
       <div className={cn(bottomTab === 'overleaf'

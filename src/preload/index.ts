@@ -6,6 +6,7 @@
 
 import { type Api } from '@shared/api.d'
 import { type AuthorizationReply, CANCELLED_ERROR_CODE, CancelledError, isCancelledError } from '@shared/cancelledError'
+import { CHAT_PART_SIZE, type ChatPart, ChatParts } from '@shared/chatSnapshot'
 import { type FeishuFileAction } from '@shared/cloudDocs/feishu'
 import { type CloudDocsProvider } from '@shared/cloudDocs/provider'
 import { type VenueTagChange } from '@shared/easyScholar'
@@ -131,6 +132,51 @@ type EventCallback = (e: { payload: unknown }) => void
  */
 const eventSubs = new Map<string, Set<{ cb: EventCallback }>>()
 
+const returnedChats = new ChatParts()
+
+/**
+ * @description 保持窗口 API 的快照语义，限制单次跨进程克隆量。
+ */
+async function sendChatSnapshot(cmd: string, { snapshot, ...args }: { docKey: string, title?: string, snapshot: unknown }): Promise<null> {
+  const json = JSON.stringify(snapshot)
+  if (!json)
+    throw new Error('聊天快照为空')
+  const id = crypto.randomUUID()
+  let index = 0
+  for (let start = 0; start < json.length;) {
+    let end = Math.min(start + CHAT_PART_SIZE, json.length)
+    if (end < json.length && json.charCodeAt(end - 1) >= 0xD800 && json.charCodeAt(end - 1) <= 0xDBFF)
+      end--
+    const part: ChatPart = {
+      id,
+      index,
+      data: json.slice(start, end),
+      last: end === json.length,
+    }
+    await invoke(cmd, { ...args, part })
+    index++
+    start = end
+  }
+  return null
+}
+
+/**
+ * @description 顺序拉取同一文档的快照，缺片时拒绝接管。
+ */
+async function readChatSnapshot(docKey: string): Promise<unknown> {
+  const parts: string[] = []
+  for (;;) {
+    const part = await invoke('agent_chat_snapshot_get', { docKey, index: parts.length }) as ChatPart | null
+    if (!part && !parts.length)
+      return null
+    if (!part || part.id !== docKey || part.index !== parts.length)
+      throw new Error('聊天快照传输中断')
+    parts.push(part.data)
+    if (part.last)
+      return JSON.parse(parts.join(''))
+  }
+}
+
 // 事件通道只保留一个监听器，业务订阅按事件名在表内分发；派发前快照，订阅增删不影响本轮。
 ipcRenderer.on('event', (_e: unknown, m: unknown) => {
   const env = m as { event?: unknown, payload?: unknown } | null
@@ -139,6 +185,16 @@ ipcRenderer.on('event', (_e: unknown, m: unknown) => {
   const set = eventSubs.get(env.event)
   if (!set || set.size === 0)
     return
+  if (env.event === 'agent-chat-return') {
+    const { docKey, part } = env.payload as { docKey: string, part: ChatPart }
+    const parts = returnedChats.accept(part)
+    if (!parts)
+      return
+    env.payload = {
+      docKey,
+      snapshot: JSON.parse(parts.join('')) as unknown,
+    }
+  }
   for (const entry of [...set]) entry.cb({ payload: env.payload })
 })
 
@@ -295,6 +351,13 @@ const api = {
    * @description 查询包含数据库的标准 Zotero 数据目录。
    */
   zoteroDefaultDirectory: () => invoke('zotero_default_directory'),
+  /**
+   * @description 读取已扫描文献的指定批次。
+   * @param scanId 扫描令牌。
+   * @param page 从零开始的批次号。
+   * @returns 本批文献。
+   */
+  zoteroScanPage: (scanId: string, page: number) => invoke('zotero_scan_page', { scanId, page }),
   /**
    * @description 只读扫描 Zotero 数据目录。
    * @param directory Zotero 数据目录。
@@ -655,12 +718,12 @@ const api = {
 
   /* agent 独立聊天窗 */
   agentChatUndock: (args: { docKey: string, title: string, snapshot: unknown }) =>
-    invoke('agent_chat_undock', args),
+    sendChatSnapshot('agent_chat_undock', args),
   agentChatDock: (docKey: string) => invoke('agent_chat_dock', { docKey }),
   agentChatReturn: (args: { docKey: string, snapshot: unknown }) =>
-    invoke('agent_chat_return', args),
+    sendChatSnapshot('agent_chat_return', args),
   agentChatState: (docKey: string) => invoke('agent_chat_state', { docKey }),
-  agentChatSnapshotGet: (docKey: string) => invoke('agent_chat_snapshot_get', { docKey }),
+  agentChatSnapshotGet: readChatSnapshot,
   /* 「添加到聊天」op 路由：undocked 转发独立窗（routed=true），否则生产端本地应用 */
   chatAttachRoute: (args: { docKey: string, op: unknown }) =>
     invoke('chat_attach_route', args),

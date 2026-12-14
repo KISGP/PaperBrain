@@ -64,7 +64,6 @@ export interface PdfDocApi {
    */
   anchorPages: () => Promise<{
     pages: string[]
-    anchors: Array<{ id: string, page: number, text: string, quads: AnnotationSegment['quads'] }>
   }>
   /** 按句子锚点 id + 关键词，在该句内定位关键词子片段（词边界对齐），返回高亮 quads */
   locateKeyword: (

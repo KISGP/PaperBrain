@@ -27,7 +27,7 @@ import {
   mainAttachmentOf,
   paperUrl,
 } from '@renderer/lib/paper'
-import { isPaperView } from '@renderer/store/store'
+import { isPaperView, useUiStore } from '@renderer/store/store'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { opensInReader } from '@shared/lib/attachmentKinds'
 import { authorsText } from '@shared/lib/paperOrder'
@@ -74,17 +74,10 @@ function readInspectorWidth(): number {
 }
 
 export default function InspectorDrawer() {
-  const {
-    selId,
-    tags,
-    venues,
-    setSelId,
-    patchPaper,
-    deletePaper,
-    view,
-    inspectorOpen,
-    setInspectorOpen,
-  } = useApp()
+  const selId = useUiStore(state => state.selId)
+  const view = useUiStore(state => state.view)
+  const inspectorOpen = useUiStore(state => state.inspectorOpen)
+  const { tags, venues, setSelId, patchPaper, deletePaper, setInspectorOpen } = useApp()
   const qc = useQueryClient()
   const elRef = useRef<HTMLElement | null>(null)
   const [initialPanelWidth] = useState(readInspectorWidth)

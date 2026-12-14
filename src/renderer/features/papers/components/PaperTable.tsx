@@ -96,7 +96,7 @@ export default function PaperTable({
     if (previous?.key === queryKey && previous.start === start && previous.end === end)
       return
     lastRangeRef.current = { key: queryKey, start, end }
-    ensureRange((start - 2) * PAPER_PAGE_SIZE, (end + 1) * PAPER_PAGE_SIZE)
+    ensureRange(start * PAPER_PAGE_SIZE, end * PAPER_PAGE_SIZE)
   }, [ensureRange, model, queryKey, viewport])
 
   const schedule = useCallback(function schedule() {

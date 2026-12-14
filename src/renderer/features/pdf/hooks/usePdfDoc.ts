@@ -38,7 +38,18 @@ export default function usePdfDoc() {
           measured = pages
           if (alive) {
             setPagesMeta(prev => (prev
-              ? { ...prev, pages, measuredPages: null }
+              ? {
+                  ...prev,
+                  pages: pages.map((page, index) => {
+                    const old = prev.pages[index]
+                    return old && old.width === page.width && old.height === page.height && old.rotation === page.rotation
+                      && old.rawDims.pageX === page.rawDims.pageX && old.rawDims.pageY === page.rawDims.pageY
+                      && old.rawDims.pageWidth === page.rawDims.pageWidth && old.rawDims.pageHeight === page.rawDims.pageHeight
+                      ? old
+                      : page
+                  }),
+                  measuredPages: null,
+                }
               : prev))
           }
         })

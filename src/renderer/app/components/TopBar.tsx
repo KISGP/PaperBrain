@@ -10,7 +10,7 @@ import {
   normalizeTheme,
   useEffectiveTheme,
 } from '@renderer/lib/theme'
-import { isPaperView } from '@renderer/store/store'
+import { isPaperView, useUiStore } from '@renderer/store/store'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
 import { Copy, Minus, PanelRight, RefreshCw, Settings, Square, X } from 'lucide-react'
@@ -138,7 +138,9 @@ function ThemeMorphIcon({ dark }: { dark: boolean }) {
  * @description 在内容区右上角显示主题、详情栏与窗口控件。
  */
 export default function TopBar() {
-  const { settings, view, inspectorOpen, setInspectorOpen, setGraphSettingsOpen } = useApp()
+  const view = useUiStore(state => state.view)
+  const inspectorOpen = useUiStore(state => state.inspectorOpen)
+  const { settings, setInspectorOpen, setGraphSettingsOpen } = useApp()
   const qc = useQueryClient()
   const syncConfiguration = useQuery({
     queryKey: ['sync-configuration'],

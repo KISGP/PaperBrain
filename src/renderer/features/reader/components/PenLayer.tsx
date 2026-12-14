@@ -178,20 +178,31 @@ export default function PenLayer({
       return null
     }
 
-    /** 单帧：全部条目按当前页面矩形回投视口像素并按各自快照重算轮廓，直写各 path 的 d */
+    const drawn = new WeakMap<SVGPathElement, string>()
     const draw = () => {
-      const pageEls = new Map<number, HTMLElement>()
-      for (const el of container.querySelectorAll<HTMLElement>('[data-page]')) {
-        pageEls.set(Number(el.dataset.page), el)
-      }
+      const rects = new Map<number, DOMRect>()
       for (const e of entriesRef.current) {
         const el = pathElsRef.current.get(e.key)
-        const pageEl = pageEls.get(e.page)
-        if (!el || !pageEl)
+        if (!el)
           continue
-        const rect = pageEl.getBoundingClientRect()
-        if (rect.width <= 0 || rect.height <= 0)
+        let rect = rects.get(e.page)
+        if (!rect) {
+          rect = pageElOf(e.page)?.getBoundingClientRect()
+          if (!rect || rect.width <= 0 || rect.height <= 0)
+            continue
+          rects.set(e.page, rect)
+        }
+        const geometry = [
+          rect.left,
+          rect.top,
+          rect.width,
+          rect.height,
+          e.pts.length,
+          e.finished,
+        ].join(',')
+        if (drawn.get(el) === geometry)
           continue
+        drawn.set(el, geometry)
         // 实时层是 fixed 全视口 SVG（视口坐标系）：归一化先回投页内像素，再加页面矩形的视口偏移；
         // 与落库渲染（HighlightLayer 页内坐标）同源，落库交接位置不变
         const d = strokeD(

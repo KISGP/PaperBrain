@@ -535,7 +535,8 @@ function FloatingSelectionToolbar({ hostRef, nodeIds, anchor, edgePath, companio
   const toolbarRef = useRef<HTMLDivElement>(null)
   const [toolbarSize, setToolbarSize] = useState({ width: 0, height: 0 })
   const [hostSize, setHostSize] = useState({ width: 0, height: 0 })
-  const [, refreshPlacement] = useReducer((version: number) => version + 1, 0)
+  const { nodesStore } = useReactFlowStoreApi<WhiteboardNode, WhiteboardEdge>()
+  const [placementVersion, refreshPlacement] = useReducer((version: number) => version + 1, 0)
   const isEdgeToolbar = edgePath !== undefined
   const bounds = nodeIds?.length
     ? getNodesBounds(nodeIds)
@@ -560,37 +561,40 @@ function FloatingSelectionToolbar({ hostRef, nodeIds, anchor, edgePath, companio
         : { width: rect.width, height: rect.height })
     }
     updateSize()
-    const observer = new ResizeObserver(updateSize)
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      if (!frame) {
+        frame = requestAnimationFrame(() => {
+          frame = 0
+          updateSize()
+        })
+      }
+    })
     observer.observe(element)
     observer.observe(host)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
   }, [hostRef])
 
   useEffect(() => {
-    const host = hostRef.current
-    const nodeLayer = host?.querySelector('.react-flow__nodes')
-    if (!isEdgeToolbar || !nodeLayer)
+    if (!isEdgeToolbar)
       return
     let frame = 0
-    const observer = new MutationObserver(() => {
-      if (frame)
-        return
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        refreshPlacement()
-      })
-    })
-    observer.observe(nodeLayer, {
-      attributes: true,
-      attributeFilter: ['style'],
-      subtree: true,
+    const unsubscribe = nodesStore.subscribe(() => {
+      if (!frame) {
+        frame = requestAnimationFrame(() => {
+          frame = 0
+          refreshPlacement()
+        })
+      }
     })
     return () => {
-      observer.disconnect()
-      if (frame)
-        cancelAnimationFrame(frame)
+      unsubscribe()
+      cancelAnimationFrame(frame)
     }
-  }, [hostRef, isEdgeToolbar, refreshPlacement])
+  }, [nodesStore, isEdgeToolbar])
 
   const host = hostRef.current
   const topPoint = bounds
@@ -599,20 +603,29 @@ function FloatingSelectionToolbar({ hostRef, nodeIds, anchor, edgePath, companio
   const bottomPoint = bounds
     ? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height }
     : anchor
-  const edgeNodeRects = host && isEdgeToolbar
-    ? (() => {
-        const hostRect = host.getBoundingClientRect()
-        return Array.from(host.querySelectorAll<HTMLElement>('.react-flow__node')).map((node) => {
-          const rect = node.getBoundingClientRect()
-          return {
-            left: rect.left - hostRect.left,
-            top: rect.top - hostRect.top,
-            right: rect.right - hostRect.left,
-            bottom: rect.bottom - hostRect.top,
-          }
-        })
-      })()
-    : []
+  const edgeNodeRects = useMemo(() => {
+    if (!isEdgeToolbar)
+      return []
+    return Array.from(nodesStore.getState().nodeLookup.values()).filter(node => !node.hidden).map((node) => {
+      const { x, y } = node.internals.positionAbsolute
+      const left = x * zoom + viewportX
+      const top = y * zoom + viewportY
+      return {
+        left,
+        top,
+        right: left + (node.measured.width ?? node.width ?? 0) * zoom,
+        bottom: top + (node.measured.height ?? node.height ?? 0) * zoom,
+      }
+    })
+    // eslint-disable-next-line react/exhaustive-deps -- 节点表原地更新，由订阅版本触发重算。
+  }, [
+    isEdgeToolbar,
+    nodesStore,
+    placementVersion,
+    viewportX,
+    viewportY,
+    zoom,
+  ])
   const edgePosition = anchor && edgePath
     ? getEdgeToolbarPosition({
         anchor,

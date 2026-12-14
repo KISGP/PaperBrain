@@ -4,11 +4,13 @@
  * 消息流快照在弹出/收回时于两个渲染层间迁移，活跃承载方出快照。
  */
 
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { activeTab, loadEntry, tabs as tabRegistry } from '@main/tabs'
 import { resolveIcon } from '@main/windows/appIcon'
 import { themeBackgroundColor } from '@main/windows/theme'
 import { bindMaximizedBroadcast } from '@main/windows/windowState'
+import { type ChatPart } from '@shared/chatSnapshot'
 import { paperDocKey } from '@shared/docKey'
 import { BrowserWindow } from 'electron'
 
@@ -20,7 +22,7 @@ const windows = new Map<string, BrowserWindow>()
 /**
  * @description docKey → 待接管快照（undock 时写入，弹出窗经 IPC 拉取；窗关闭/收回完成即清理）。
  */
-const pendingSnapshots = new Map<string, unknown>()
+const pendingSnapshots = new Map<string, string[]>()
 
 /**
  * @description 「添加到聊天」在窗未就绪时的待投递队列（渲染层挂载后经 ready 事件触发 flush）。
@@ -32,8 +34,23 @@ const attachReady = new Set<string>()
 /**
  * @description 取该文档的待接管快照（弹出聊天窗挂载时拉取；拉取式规避「订阅晚于事件到达」的时序竞态）。
  */
-export function peekSnapshot(docKey: string): unknown {
-  return pendingSnapshots.get(docKey) ?? null
+export function peekSnapshot(docKey: string, index: number): ChatPart | null {
+  const parts = pendingSnapshots.get(docKey)
+  if (!parts || !Number.isSafeInteger(index) || index < 0 || index >= parts.length)
+    return null
+  // 允许挂载期间并发读取，接管后释放主进程副本。
+  if (index === parts.length - 1) {
+    setTimeout(() => {
+      if (pendingSnapshots.get(docKey) === parts)
+        pendingSnapshots.delete(docKey)
+    }, 5000).unref()
+  }
+  return {
+    id: docKey,
+    index,
+    data: parts[index],
+    last: index === parts.length - 1,
+  }
 }
 
 /**
@@ -98,7 +115,7 @@ export function deliverAgentEvent(docKey: string, event: string, payload: unknow
  * @param title 标题栏文案（附件文件名去扩展名）。
  * @param snapshot 停靠面板导出的会话快照（conv + 全文锚点页文本）。
  */
-export function undock(docKey: string, title: string, snapshot: unknown): void {
+export function undock(docKey: string, title: string, snapshot: string[]): void {
   const existing = windows.get(docKey)
   if (existing && !existing.isDestroyed()) {
     if (!existing.isVisible())
@@ -214,9 +231,18 @@ export function markAttachReady(docKey: string): void {
  * @description 收回完成：把聊天窗导出的快照转发给承载该文档的阅读标签，然后关闭聊天窗。
  * @remarks 标签已全部关闭（转发无目标）时只关窗；该路径的会话弃置由标签关闭钩子负责。
  */
-export function completeDock(docKey: string, snapshot: unknown): void {
+export function completeDock(docKey: string, snapshot: string[]): void {
   pendingSnapshots.delete(docKey)
-  sendToReader(docKey, 'agent-chat-return', { docKey, snapshot })
+  const id = randomUUID()
+  snapshot.forEach((data, index) => {
+    const part: ChatPart = {
+      id,
+      data,
+      index,
+      last: index === snapshot.length - 1,
+    }
+    sendToReader(docKey, 'agent-chat-return', { docKey, part })
+  })
   const win = windows.get(docKey)
   if (win && !win.isDestroyed())
     win.close()

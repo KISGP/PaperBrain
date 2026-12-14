@@ -44,16 +44,12 @@ export default function PaperRowsView({
   const isCard = settings.listLayout === 'card'
   const tagIndex = useMemo(() => buildTagIndex(tags), [tags])
 
-  const rows = useMemo<RowItem[]>(() => {
-    const arr: RowItem[] = []
-    for (let i = 0; i < total; i++) {
-      const p = paperAt(i)
-      arr.push(p
-        ? { type: 'paper', p, open: false }
-        : { type: 'skeleton' })
-    }
-    return arr
-  }, [total, paperAt])
+  const rowAt = (index: number): RowItem => {
+    const p = paperAt(index)
+    return p
+      ? { type: 'paper', p, open: false }
+      : { type: 'skeleton' }
+  }
 
   if (win.total === 0) {
     return (
@@ -75,7 +71,7 @@ export default function PaperRowsView({
   }
 
   const data = {
-    rows,
+    rowAt,
     selId,
     onPaperClick,
     groups: groups.map(g => ({ id: g.id, name: g.name })),
@@ -104,7 +100,7 @@ export default function PaperRowsView({
         <ListAny
           scrollElement={scrollElement}
           rowComponent={Row}
-          rowCount={rows.length}
+          rowCount={total}
           rowHeight={ROW_HEIGHT}
           rowProps={data}
           defaultHeight={600}

@@ -1,4 +1,3 @@
-import { logger } from '@renderer/lib/logger'
 import { latexParser } from 'latex-utensils'
 
 /**
@@ -729,9 +728,10 @@ function analysisFromScan(text: string): LatexAnalysis {
 /**
  * @description 解析并提取单文件 LaTeX 文本的结构、引用与配对诊断；解析失败时降级为正则扫描，不抛出。
  * @param text 文件全文。
+ * @param report 解析异常的日志回调。
  * @returns 分析结果；ok=false 表示降级扫描（编辑中间态常见）。
  */
-export function analyzeLatex(text: string): LatexAnalysis {
+export function analyzeLatex(text: string, report: (message: string) => void): LatexAnalysis {
   try {
     return analysisFromAst(text)
   }
@@ -740,13 +740,13 @@ export function analyzeLatex(text: string): LatexAnalysis {
     const name = (error as Error)?.name ?? ''
     const hasLocation = Boolean((error as { location?: unknown }).location)
     if (!hasLocation && name !== 'TimeoutError') {
-      logger().error(`[latex] 分析器异常，已降级扫描: ${String((error as Error)?.message ?? error)}`)
+      report(`[latex] 分析器异常，已降级扫描: ${String((error as Error)?.message ?? error)}`)
     }
     try {
       return analysisFromScan(text)
     }
     catch (scanError) {
-      logger().error(`[latex] 降级扫描失败: ${String((scanError as Error)?.message ?? scanError)}`)
+      report(`[latex] 降级扫描失败: ${String((scanError as Error)?.message ?? scanError)}`)
       return emptyAnalysis()
     }
   }

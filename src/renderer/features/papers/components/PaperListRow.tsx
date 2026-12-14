@@ -1491,12 +1491,9 @@ export const PaperRowContent = React.memo((props: RowProps) => {
   )
 })
 
-export function Row({ index, rows, ...props }: Omit<RowProps, 'row'> & {
+export function Row({ index, rowAt, ...props }: Omit<RowProps, 'row'> & {
   index: number
-  rows: RowItem[]
+  rowAt: (index: number) => RowItem
 }) {
-  const row = rows[index]
-  return row
-    ? <PaperRowContent {...props} row={row} />
-    : <div style={props.style} />
+  return <PaperRowContent {...props} row={rowAt(index)} />
 }

@@ -3,7 +3,6 @@
  */
 
 import { READING_PAPER_PAGE_KEY } from '@renderer/features/papers/hooks/usePaperWindow'
-import { useListColumnsStore } from '@renderer/features/papers/store/listColumns'
 import { bumpPaperPatch, bumpPaperWindow, usePaperWindowRev } from '@renderer/features/papers/store/windowRev'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { paperToListItem } from '@renderer/lib/paper'
@@ -97,10 +96,10 @@ export function usePaperReadingEvents(): void {
 
 /**
  * @description 应用级数据门面 hook：字典查询、窗口刷新与论文/分组/标签动作的统一入口。
- * @returns 字典数据、UI 状态与动作集合。
+ * @returns 字典数据、配置和稳定动作，界面状态由调用方按字段订阅。
  */
 export function useApp() {
-  const ui = useUiStore()
+  const ui = useUiStore.getState()
   const qc = useQueryClient()
 
   const dictQuery = useQuery({
@@ -139,15 +138,11 @@ export function useApp() {
     [dict],
   )
 
-  const settings: Settings = (configQuery.data as Settings) || {}
+  const settings = useMemo<Settings>(() => configQuery.data ?? {}, [configQuery.data])
   const loaded = dictQuery.isFetched || dictQuery.isError
   const error = dictQuery.error
     ? `加载失败：${String((dictQuery.error)?.message ?? dictQuery.error)}`
     : ''
-
-  /* 列表排序状态：与列序/显隐同属列配置 store（表头气泡设置） */
-  const sortKey = useListColumnsStore(s => s.sortKey)
-  const sortDir = useListColumnsStore(s => s.sortDir)
 
   /** 刷新字典与图谱载荷（标签/分组/来源/计数与论文挂接同源变化） */
   const reloadDict = useCallback(() => {
@@ -423,20 +418,20 @@ export function useApp() {
         toast.error(`删除论文失败：${String((e as Error)?.message ?? e)}`)
         return false
       }
-      ui.deactivatePaper(id)
+      useUiStore.getState().deactivatePaper(id)
       return true
     },
-    [ui],
+    [],
   )
 
   /** 按筛选范围批量删除（排除 id 生效）；返回实际删除条数 */
   const bulkDelete = useCallback(
     async (spec: BulkPaperSpec): Promise<number> => {
       const r = await window.api.bulkDelete(spec)
-      ui.clearPaperRows()
+      useUiStore.getState().clearPaperRows()
       return r.deleted
     },
-    [ui],
+    [],
   )
 
   const addPaper = useCallback(
@@ -451,7 +446,7 @@ export function useApp() {
         if (!paper)
           return { error: '入库失败' }
         qc.setQueryData(['paperDetail', paper.id], paper)
-        ui.setSelId(paper.id)
+        useUiStore.getState().setSelId(paper.id)
         return { paper }
       }
       catch (e) {
@@ -460,10 +455,10 @@ export function useApp() {
         }
       }
     },
-    [ui, qc],
+    [qc],
   )
 
-  return {
+  return useMemo(() => ({
     tags,
     groups,
     venues,
@@ -474,33 +469,19 @@ export function useApp() {
     settings,
     loaded,
     error,
-    selId: ui.selId,
     setSelId: ui.setSelId,
     clearPaperRows: ui.clearPaperRows,
-    sortKey,
-    sortDir,
-    view: ui.view,
     setView: ui.setView,
     toggleSettings: ui.toggleSettings,
-    popOpen: ui.popOpen,
     setPopOpen: ui.setPopOpen,
-    sideOpen: ui.sideOpen,
     setSideOpen: ui.setSideOpen,
-    inspectorOpen: ui.inspectorOpen,
     setInspectorOpen: ui.setInspectorOpen,
-    graphSettingsOpen: ui.graphSettingsOpen,
     setGraphSettingsOpen: ui.setGraphSettingsOpen,
-    groupsCollapsed: ui.groupsCollapsed,
     toggleGroupsCollapsed: ui.toggleGroupsCollapsed,
-    tagsCollapsed: ui.tagsCollapsed,
     toggleTagsCollapsed: ui.toggleTagsCollapsed,
-    tagExpanded: ui.tagExpanded,
     toggleTagExpanded: ui.toggleTagExpanded,
-    railProgressCollapsed: ui.railProgressCollapsed,
     toggleRailProgressCollapsed: ui.toggleRailProgressCollapsed,
-    activeGroupId: ui.activeGroupId,
     openGroup: ui.openGroup,
-    activeTagId: ui.activeTagId,
     openTag: ui.openTag,
     // 动作
     patchPaper,
@@ -526,5 +507,53 @@ export function useApp() {
     previewTagsOrder,
     reload,
     reloadDict,
-  }
+  }), [
+    tags,
+    groups,
+    venues,
+    groupCounts,
+    tagCounts,
+    tagDirectCounts,
+    inheritedTagIds,
+    settings,
+    loaded,
+    error,
+    ui.setSelId,
+    ui.clearPaperRows,
+    ui.setView,
+    ui.toggleSettings,
+    ui.setPopOpen,
+    ui.setSideOpen,
+    ui.setInspectorOpen,
+    ui.setGraphSettingsOpen,
+    ui.toggleGroupsCollapsed,
+    ui.toggleTagsCollapsed,
+    ui.toggleTagExpanded,
+    ui.toggleRailProgressCollapsed,
+    ui.openGroup,
+    ui.openTag,
+    patchPaper,
+    deletePaper,
+    bulkDelete,
+    addPaper,
+    addGroup,
+    renameGroup,
+    deleteGroup,
+    addToGroup,
+    removeFromGroup,
+    bulkAddGroup,
+    bulkAddTag,
+    renameVenue,
+    deleteVenue,
+    addVenue,
+    reorderGroups,
+    previewGroupsOrder,
+    reorderTags,
+    renameTag,
+    deleteTag,
+    setTagColor,
+    previewTagsOrder,
+    reload,
+    reloadDict,
+  ])
 }

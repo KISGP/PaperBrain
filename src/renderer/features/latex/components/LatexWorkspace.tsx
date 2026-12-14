@@ -10,7 +10,7 @@ import { LatexAssetPreviewPanel, LatexBottomDockPanel, type LatexBottomTab, type
 import { disposeLatexEditorModel } from '@renderer/features/latex/components/LatexEditor'
 import LatexOutline from '@renderer/features/latex/components/LatexOutline'
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
-import { analyzeLatex, buildOutlineTree, type OutlineEntry } from '@renderer/features/latex/lib/latexAnalysis'
+import { analyzeLatex, buildOutlineTree, type LatexAnalysis, type OutlineEntry } from '@renderer/features/latex/lib/latexAnalysis'
 import { applyLatexAnalysisMarkers } from '@renderer/features/latex/lib/latexMarkers'
 import { getWorkspaceBibKeyRefs, getWorkspaceLabelRefs, removeLatexFileIndex, setLatexWorkspaceContext, setLatexWorkspaceFiles, updateLatexFileIndex } from '@renderer/features/latex/lib/latexWorkspaceIndex'
 import { createOverleafSyncRunStore } from '@renderer/features/latex/lib/overleafSyncRun'
@@ -408,7 +408,9 @@ export default function LatexWorkspace({
   const [activeFile, setActiveFile] = useState('')
   const loading = !workspaceLoadMatches || workspaceLoad.loading
   const setLoading = useCallback((nextLoading: boolean): void => {
-    setWorkspaceLoad(current => ({ ...current, loading: nextLoading }))
+    setWorkspaceLoad(current => current.loading === nextLoading
+      ? current
+      : { ...current, loading: nextLoading })
   }, [])
   const [loadError, setLoadError] = useState('')
   const [autoCompile, setAutoCompile] = useState(true)
@@ -458,6 +460,8 @@ export default function LatexWorkspace({
   const skipImagesRef = useRef(false)
   const mainEntryEnabledRef = useRef(true)
   const mainEntryFileRef = useRef(DEFAULT_MAIN_ENTRY_FILE)
+  const compileTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const editVersionRef = useRef<symbol | null>(null)
   const timerRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const analysisTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
@@ -482,33 +486,48 @@ export default function LatexWorkspace({
     }
     return store
   }, [documentStores])
+  const collapsedRef = useRef(outputCollapsed)
+  collapsedRef.current = outputCollapsed
   const updateCompileLog = useCallback((compileLog: string): void => {
-    compileViewStore.setState({
-      compileLog,
-      logLines: parseCompileLog(compileLog, fileTreeRef.current, paperId, workspaceRoot),
-    })
+    const previous = compileViewStore.getState()
+    const reuse = previous.logLines.length > 0 && compileLog.startsWith(previous.compileLog)
+    const start = reuse
+      ? previous.compileLog.lastIndexOf('\n') + 1
+      : 0
+    const logLines = collapsedRef.current
+      ? []
+      : [
+          ...(reuse
+            ? previous.logLines.slice(0, -1)
+            : []),
+          ...parseCompileLog(compileLog.slice(start), fileTreeRef.current, paperId, workspaceRoot),
+        ]
+    compileViewStore.setState({ compileLog, logLines })
   }, [compileViewStore, paperId, workspaceRoot])
   useEffect(() => {
+    if (outputCollapsed)
+      return
     const compileLog = compileViewStore.getState().compileLog
     compileViewStore.setState({
       logLines: parseCompileLog(compileLog, files, paperId, workspaceRoot),
     })
   }, [
     compileViewStore,
+    outputCollapsed,
     files,
     paperId,
     workspaceRoot,
   ])
 
   // LaTeX 分析管线：解析文件 → 更新索引 → 刷新当前文件大纲 → 写入诊断标记。
-  const runLatexAnalysis = useCallback((fileName: string, text: string): void => {
+  const runLatexAnalysis = useCallback((fileName: string, text: string, parsed?: LatexAnalysis): void => {
     if (!ANALYSIS_FILE_RE.test(fileName))
       return
     if (fileName.toLowerCase().endsWith('.bib')) {
       updateLatexFileIndex(fileName, text)
       return
     }
-    const analysis = analyzeLatex(text)
+    const analysis = parsed ?? analyzeLatex(text, message => logger().error(message))
     updateLatexFileIndex(fileName, text, analysis)
     if (activeFileRef.current === fileName)
       setOutlineRoots(buildOutlineTree(text, analysis))
@@ -516,6 +535,40 @@ export default function LatexWorkspace({
     const bibKeys = new Set(getWorkspaceBibKeyRefs().map(ref => ref.entry.key))
     applyLatexAnalysisMarkers(fileName, text, analysis, labelKeys, bibKeys)
   }, [])
+
+  const analysisWorkerRef = useRef<Worker | null>(null)
+  const pendingAnalysisRef = useRef(new Map<string, { text: string, version: number }>())
+  const analysisVersionRef = useRef(0)
+  useEffect(() => {
+    const pending = pendingAnalysisRef.current
+    const worker = new Worker(new URL('../lib/latexAnalysisWorker.ts', import.meta.url), { type: 'module' })
+    analysisWorkerRef.current = worker
+    worker.onmessage = ({ data }: MessageEvent<{ fileName: string, version: number, analysis: LatexAnalysis, errors: string[] }>) => {
+      for (const message of data.errors)
+        logger().error(message)
+      const job = pending.get(data.fileName)
+      if (job?.version !== data.version)
+        return
+      pending.delete(data.fileName)
+      if (documentsRef.current[data.fileName]?.content === job.text)
+        runLatexAnalysis(data.fileName, job.text, data.analysis)
+    }
+    worker.onerror = (error) => {
+      logger().error('[latex] 后台解析失败', error.message)
+      analysisWorkerRef.current = null
+      worker.terminate()
+      for (const [name, job] of pending) {
+        if (documentsRef.current[name]?.content === job.text)
+          runLatexAnalysis(name, job.text)
+      }
+      pending.clear()
+    }
+    return () => {
+      worker.terminate()
+      analysisWorkerRef.current = null
+      pending.clear()
+    }
+  }, [paperId, workspaceRoot, runLatexAnalysis])
 
   const scheduleLatexAnalysis = useCallback((fileName: string, text: string): void => {
     if (!ANALYSIS_FILE_RE.test(fileName))
@@ -526,7 +579,16 @@ export default function LatexWorkspace({
       clearTimeout(existing)
     timers.set(fileName, setTimeout(() => {
       timers.delete(fileName)
-      runLatexAnalysis(fileName, text)
+      if (documentsRef.current[fileName]?.content !== text)
+        return
+      const worker = analysisWorkerRef.current
+      if (!worker || fileName.toLowerCase().endsWith('.bib')) {
+        runLatexAnalysis(fileName, text)
+        return
+      }
+      const version = ++analysisVersionRef.current
+      pendingAnalysisRef.current.set(fileName, { text, version })
+      worker.postMessage({ fileName, text, version })
     }, ANALYSIS_DEBOUNCE_MS))
   }, [runLatexAnalysis])
 
@@ -943,6 +1005,8 @@ export default function LatexWorkspace({
     async (entryFile: string): Promise<LatexCompileResult | null> => {
       if (!entryFile)
         return null
+      clearTimeout(compileTimerRef.current)
+      editVersionRef.current = null
       const sequence = ++compileSequenceRef.current
       compileViewStore.setState({
         needsSetup: false,
@@ -966,12 +1030,14 @@ export default function LatexWorkspace({
           return result
         }
         const compileLog = result.log ?? ''
-        const logLines = parseCompileLog(
-          compileLog,
-          fileTreeRef.current,
-          paperId,
-          workspaceRoot,
-        )
+        const logLines = collapsedRef.current
+          ? []
+          : parseCompileLog(
+              compileLog,
+              fileTreeRef.current,
+              paperId,
+              workspaceRoot,
+            )
         if (result.pdfName) {
           compileViewStore.setState(state => ({
             compileLog,
@@ -993,7 +1059,9 @@ export default function LatexWorkspace({
         logger().error(`[latex] 编译失败 ${entryFile}: ${message}`)
         compileViewStore.setState({
           compileLog: message,
-          logLines: parseCompileLog(message, fileTreeRef.current, paperId, workspaceRoot),
+          logLines: collapsedRef.current
+            ? []
+            : parseCompileLog(message, fileTreeRef.current, paperId, workspaceRoot),
           compileState: 'error',
         })
         return { ok: false, log: message }
@@ -1027,15 +1095,19 @@ export default function LatexWorkspace({
     resolveCompileEntry,
   ])
 
-  const saveAfterEdit = useCallback(async (fileName: string, text: string) => {
+  const saveAfterEdit = useCallback(async (fileName: string, text: string, version: symbol) => {
     const saved = await persist(fileName, text)
     if (
       saved
+      && version === editVersionRef.current
       && autoCompileReadyRef.current
       && autoCompileRef.current
       && fileName.toLowerCase().endsWith('.tex')
     ) {
-      await compileFile(resolveCompileEntry(fileName))
+      compileTimerRef.current = setTimeout(() => {
+        if (version === editVersionRef.current && autoCompileRef.current && autoSaveRef.current)
+          void compileFile(resolveCompileEntry(fileName))
+      }, 1200)
     }
   }, [compileFile, persist, resolveCompileEntry])
 
@@ -1278,20 +1350,27 @@ export default function LatexWorkspace({
 
   const refreshWorkspaceFiles = useCallback(async (): Promise<LatexWorkspaceEntry[]> => {
     const next = await window.api.latexWorkspaceFiles(paperId, workspaceRoot)
+    fileTreeRef.current = next
     setFiles(next)
     return next
   }, [paperId, workspaceRoot])
 
   // 外部新增/改名/删除文件后刷新树并重建索引（附件目允许用户自由组织）
   useEffect(() => {
-    const off = window.api.on('attachments-changed', () => void refreshWorkspaceFiles().then(() => scanWorkspaceIndex()))
+    const off = window.api.on('attachments-changed', ({ payload }) => {
+      if (!payload?.paperId || payload.paperId === paperId) {
+        void refreshWorkspaceFiles().then(() => scanWorkspaceIndex()).catch((error: unknown) => {
+          logger().error('[latex] 刷新附件索引失败', error)
+        })
+      }
+    })
     const onFocus = (): void => void refreshWorkspaceFiles()
     window.addEventListener('focus', onFocus)
     return () => {
       off()
       window.removeEventListener('focus', onFocus)
     }
-  }, [refreshWorkspaceFiles, scanWorkspaceIndex])
+  }, [paperId, refreshWorkspaceFiles, scanWorkspaceIndex])
 
   const closeFileTab = useCallback(async (fileName: string): Promise<boolean> => {
     if (!(await prepareFileForTransition(fileName)))
@@ -1850,6 +1929,7 @@ export default function LatexWorkspace({
       .then((tree) => {
         if (!alive)
           return
+        fileTreeRef.current = tree
         setFiles(tree)
         void scanWorkspaceIndex()
         const hasSourceFile = tree.some(entry => entry.path === initialFile && entry.editable)
@@ -1879,6 +1959,8 @@ export default function LatexWorkspace({
       })
     return () => {
       alive = false
+      editVersionRef.current = null
+      clearTimeout(compileTimerRef.current)
       compileSequenceRef.current++
       for (const timer of timers.values()) clearTimeout(timer)
       timers.clear()
@@ -1961,6 +2043,9 @@ export default function LatexWorkspace({
   ])
 
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let pending = ''
+    let sequence = -1
     const offCompile = window.api.on('latex-compile-output', (event) => {
       const item = event.payload
       if (
@@ -1970,9 +2055,18 @@ export default function LatexWorkspace({
       ) {
         return
       }
-      updateCompileLog(
-        `${compileViewStore.getState().compileLog}${item.text}`.slice(-MAX_LOG_LENGTH),
-      )
+      if (sequence !== compileSequenceRef.current) {
+        pending = ''
+        sequence = compileSequenceRef.current
+      }
+      pending = (pending + item.text).slice(-MAX_LOG_LENGTH)
+      timer ??= setTimeout(() => {
+        timer = undefined
+        const current = compileViewStore.getState()
+        if (sequence === compileSequenceRef.current && current.compileState === 'compiling')
+          updateCompileLog((current.compileLog + pending).slice(-MAX_LOG_LENGTH))
+        pending = ''
+      }, 100)
     })
     const onVisibilityChange = () => {
       if (autoSaveRef.current && document.visibilityState === 'hidden')
@@ -1980,6 +2074,7 @@ export default function LatexWorkspace({
     }
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
+      clearTimeout(timer)
       offCompile()
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
@@ -2068,12 +2163,15 @@ export default function LatexWorkspace({
       error: '',
     }))
     clearSaveTimer(fileName)
+    const version = Symbol(fileName)
+    if (fileName.toLowerCase().endsWith('.tex'))
+      editVersionRef.current = version
     scheduleLatexAnalysis(fileName, next)
     if (!autoSaveRef.current)
       return
     timerRef.current.set(fileName, setTimeout(() => {
       timerRef.current.delete(fileName)
-      void saveAfterEdit(fileName, next)
+      void saveAfterEdit(fileName, next, version)
     }, AUTOSAVE_MS))
   }, [
     clearSaveTimer,
@@ -2171,7 +2269,20 @@ export default function LatexWorkspace({
       setOutputCollapsed(editorGrid.getTrackById('row', 'output').isCollapsed())
   }, [editorGridRef, workspaceGridRef])
 
-  const panelContext = {
+  const actions = {
+    createWorkspaceEntry,
+    renameWorkspaceEntry,
+    copyWorkspaceEntry,
+    pasteWorkspaceEntry,
+    moveWorkspaceEntry,
+    importWorkspaceEntries,
+    navigateToDiagnostic,
+  }
+  const actionsRef = useRef(actions)
+  useLayoutEffect(() => {
+    actionsRef.current = actions
+  })
+  const panelContext = useMemo(() => ({
     paperId,
     workspaceRoot,
     files,
@@ -2190,13 +2301,13 @@ export default function LatexWorkspace({
     onSelect: (fileName: string) => { void selectFile(fileName) },
     onChange,
     onCursorOffset: (offset: number) => { outlineCursorStore.setState({ offset }) },
-    onCreate: createWorkspaceEntry,
-    onRename: renameWorkspaceEntry,
-    onCopy: copyWorkspaceEntry,
-    onPaste: (directory: string) => { void pasteWorkspaceEntry(directory) },
+    onCreate: (...args: Parameters<typeof createWorkspaceEntry>) => actionsRef.current.createWorkspaceEntry(...args),
+    onRename: (...args: Parameters<typeof renameWorkspaceEntry>) => actionsRef.current.renameWorkspaceEntry(...args),
+    onCopy: (path: string) => actionsRef.current.copyWorkspaceEntry(path),
+    onPaste: (directory: string) => { void actionsRef.current.pasteWorkspaceEntry(directory) },
     onDelete: (path: string, directory: boolean) => setDeleteTarget({ path, directory }),
-    onMove: (sourcePath: string, targetDirectory: string) => { void moveWorkspaceEntry(sourcePath, targetDirectory) },
-    onImport: (entries: LatexImportEntry[], targetDirectory: string) => { void importWorkspaceEntries(entries, targetDirectory) },
+    onMove: (sourcePath: string, targetDirectory: string) => { void actionsRef.current.moveWorkspaceEntry(sourcePath, targetDirectory) },
+    onImport: (entries: LatexImportEntry[], targetDirectory: string) => { void actionsRef.current.importWorkspaceEntries(entries, targetDirectory) },
     onReveal: (entryPath: string) => {
       void window.api.latexWorkspaceReveal(paperId, workspaceRoot, entryPath)
         .then((result) => {
@@ -2208,12 +2319,35 @@ export default function LatexWorkspace({
     onCopyLog: () => {
       void copyText(compileViewStore.getState().compileLog, '编译输出')
     },
-    onNavigate: (entry: LatexCompileLogLine) => { void navigateToDiagnostic(entry) },
+    onNavigate: (entry: LatexCompileLogLine) => { void actionsRef.current.navigateToDiagnostic(entry) },
     onSynctexEdit: (point: PdfPreviewSynctexPoint) => { void handleSynctexEdit(point) },
     onOpenAppSettings: () => emit('open-settings', { section: 'latex' }),
     onToggleOutput: toggleOutputPanel,
     onOpenSettings: () => setSettingsOpen(true),
-  }
+  }), [
+    paperId,
+    workspaceRoot,
+    files,
+    activeFile,
+    getDocumentStore,
+    navigationTarget,
+    fileClipboardPath,
+    fileOperationBusy,
+    pendingImport,
+    assetPreviewRevision,
+    outputCollapsed,
+    bottomTab,
+    getDirtyFilePaths,
+    overleafSyncRunStore,
+    reloadCleanDocuments,
+    selectFile,
+    onChange,
+    outlineCursorStore,
+    compileViewStore,
+    handleSynctexEdit,
+    toggleOutputPanel,
+    copyText,
+  ])
   const activeTab = openTabs.find(tab => tab.fileName === activeFile) ?? null
 
   return (

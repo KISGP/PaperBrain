@@ -148,10 +148,18 @@ export function syncGraph(
     })
   }
   const leavingSet = new Set(leaving)
+  const links = new Map(desired.papers.map(p => [
+    p.id,
+    new Set(p.tagIds),
+  ]))
   for (const e of graph.edges()) {
     const [s, t] = graph.extremities(e)
-    if (!leavingSet.has(s) && !leavingSet.has(t))
+    if (leavingSet.has(s) || leavingSet.has(t))
+      continue
+    if (!links.get(s)?.has(t) && !links.get(t)?.has(s))
       graph.dropEdge(e)
+    else if (graph.getEdgeAttribute(e, 'color') !== colors.edge)
+      graph.setEdgeAttribute(e, 'color', colors.edge)
   }
 
   const added: string[] = []

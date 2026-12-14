@@ -1,7 +1,7 @@
 import { type OutlineEntry } from '@renderer/features/latex/lib/latexAnalysis'
 import { cn } from '@renderer/lib/cn'
 import { ChevronRight, Image, Sigma, Table2, Tag } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import { type StoreApi } from 'zustand/vanilla'
 
@@ -11,19 +11,19 @@ import { type StoreApi } from 'zustand/vanilla'
 export type LatexOutlineCursorStore = StoreApi<{ offset: number }>
 
 /**
- * @description 找出光标所处章节（offset ≤ 光标偏移的最后一个章节）。
+ * @description 按文档顺序建立章节索引。
  */
-function findActiveSectionOffset(entries: OutlineEntry[], cursorOffset: number): number | null {
-  let active: number | null = null
+function sectionOffsets(entries: OutlineEntry[]): number[] {
+  const offsets: number[] = []
   const visit = (list: OutlineEntry[]): void => {
     for (const entry of list) {
-      if (entry.kind === 'section' && entry.offset <= cursorOffset)
-        active = entry.offset
+      if (entry.kind === 'section')
+        offsets.push(entry.offset)
       visit(entry.children)
     }
   }
   visit(entries)
-  return active
+  return offsets.sort((a, b) => a - b)
 }
 
 function KindIcon({ entry }: { entry: OutlineEntry }) {
@@ -149,10 +149,20 @@ export default function LatexOutline({
   cursorStore: LatexOutlineCursorStore
   onJump: (entry: OutlineEntry) => void
 }) {
-  const cursorOffset = useStore(cursorStore, state => state.offset)
+  const offsets = useMemo(() => sectionOffsets(entries), [entries])
+  const activeOffset = useStore(cursorStore, (state) => {
+    let low = 0
+    let high = offsets.length
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (offsets[mid] <= state.offset)
+        low = mid + 1
+      else high = mid
+    }
+    return offsets[low - 1] ?? null
+  })
   const [collapsedSet, setCollapsedSet] = useState(() => new Set<number>())
   const containerRef = useRef<HTMLDivElement | null>(null)
-  const activeOffset = findActiveSectionOffset(entries, cursorOffset)
   const lastAutoScrolledRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -162,7 +172,7 @@ export default function LatexOutline({
     containerRef.current
       ?.querySelector<HTMLElement>(`[data-offset="${activeOffset}"]`)
       ?.scrollIntoView({ block: 'nearest' })
-  }, [activeOffset, cursorOffset])
+  }, [activeOffset])
 
   if (entries.length === 0) {
     return (

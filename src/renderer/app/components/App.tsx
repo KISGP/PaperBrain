@@ -28,6 +28,7 @@ import { pxToRailWidth, RAIL_WIDTH_COLLAPSED, remToPx } from '@renderer/lib/rail
 import { onUsedRootFontSizeChange } from '@renderer/lib/rootFontSize'
 import { saveSetting } from '@renderer/lib/settings'
 import { refreshUiThemeFromSettings } from '@renderer/lib/theme'
+import { useUiStore } from '@renderer/store/store'
 import { normalizeRailWidth, RAIL_WIDTH } from '@shared/lib/settingsMeta'
 import gsap from 'gsap'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
@@ -72,7 +73,9 @@ export default function App() {
 }
 
 function AppShell() {
-  const { view, setView, clearPaperRows, error, settings, sideOpen } = useApp()
+  const view = useUiStore(state => state.view)
+  const sideOpen = useUiStore(state => state.sideOpen)
+  const { setView, clearPaperRows, error, settings } = useApp()
   /* 库级变更事件桥：主窗常驻挂载，统一失效库载荷/详情/订阅查询 */
   useServerEvents()
   usePaperReadingEvents()

@@ -11,7 +11,7 @@ import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 /**
@@ -44,19 +44,20 @@ export default function AddMembersPicker({
     dir: 'asc',
     filter: { excludeGroupId: groupId, text: text || null },
   })
-  const { total, paperAt } = win
+  const { total, paperAt, queryKey, ensureRange } = win
 
   /** 候选行（骨架行占位，保持滚动位置与补页区间一致） */
-  const candidates = useMemo(() => {
-    const out: Array<{ key: string, paper: ReturnType<typeof paperAt> }> = []
-    for (let i = 0; i < total; i++) {
-      out.push({
-        key: `i${i}`,
-        paper: paperAt(i),
-      })
-    }
-    return out
-  }, [total, paperAt])
+  const [scroll, setScroll] = useState({ key: queryKey, offset: 0 })
+  const offset = scroll.key === queryKey
+    ? scroll.offset
+    : 0
+  useEffect(() => {
+    if (scrollRef.current)
+      scrollRef.current.scrollTop = 0
+    ensureRange(0, 20)
+  }, [queryKey, ensureRange])
+  const start = Math.max(0, Math.min(offset, total - 12) - 4)
+  const end = Math.min(total, start + 24)
 
   /** 勾/取消一篇候选（不提交，确认时批量进组） */
   const togglePick = (id: string): void => {
@@ -124,6 +125,7 @@ export default function AddMembersPicker({
           const el = e.currentTarget
           const first = Math.floor(el.scrollTop / CANDIDATE_ROW_PX)
           const last = Math.ceil((el.scrollTop + el.clientHeight) / CANDIDATE_ROW_PX)
+          setScroll({ key: queryKey, offset: first })
           win.ensureRange(first, last)
         }}
       >
@@ -136,31 +138,36 @@ export default function AddMembersPicker({
               </div>
             )
           : (
-              candidates.map(({ key, paper }) =>
-                paper
-                  ? (
-                      <label
-                        key={key}
-                        className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 text-base text-text select-none hover:bg-hover"
-                      >
-                        <Checkbox checked={picked.has(paper.id)} onChange={() => togglePick(paper.id)} />
-                        <span className="min-w-0 flex-1 truncate" title={paper.title}>
-                          {paper.title}
-                        </span>
-                        <span className="flex-none text-xs text-faint tabular-nums">
-                          {paper.year || ''}
-                        </span>
-                      </label>
-                    )
-                  : (
-                      <div key={key} aria-hidden className="px-1 py-1.5">
-                        <div
-                          className="animate-pulse rounded bg-chipbg/60"
-                          style={{ height: CANDIDATE_ROW_PX - 12 }}
-                        />
-                      </div>
-                    ),
-              )
+              <div style={{ paddingTop: start * CANDIDATE_ROW_PX, paddingBottom: (total - end) * CANDIDATE_ROW_PX }}>
+                {Array.from({ length: end - start }, (_, i) => {
+                  const key = start + i
+                  const paper = paperAt(key)
+                  return paper
+                    ? (
+                        <label
+                          key={key}
+                          style={{ height: CANDIDATE_ROW_PX }}
+                          className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 text-base text-text select-none hover:bg-hover"
+                        >
+                          <Checkbox checked={picked.has(paper.id)} onChange={() => togglePick(paper.id)} />
+                          <span className="min-w-0 flex-1 truncate" title={paper.title}>
+                            {paper.title}
+                          </span>
+                          <span className="flex-none text-xs text-faint tabular-nums">
+                            {paper.year || ''}
+                          </span>
+                        </label>
+                      )
+                    : (
+                        <div key={key} aria-hidden className="px-1 py-1.5">
+                          <div
+                            className="animate-pulse rounded bg-chipbg/60"
+                            style={{ height: CANDIDATE_ROW_PX - 12 }}
+                          />
+                        </div>
+                      )
+                })}
+              </div>
             )}
       </div>
 

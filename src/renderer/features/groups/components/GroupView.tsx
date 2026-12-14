@@ -9,6 +9,7 @@ import { ModalPresence } from '@renderer/components/ui/ModalShell'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import AddMembersPicker from '@renderer/features/groups/components/AddMembersPicker'
 import PaperList from '@renderer/features/papers/components/PaperList'
+import { useUiStore } from '@renderer/store/store'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { type Paper } from '@shared/types'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
@@ -16,15 +17,8 @@ import { useCallback, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 export default function GroupView() {
-  const {
-    groups,
-    groupCounts,
-    clearPaperRows,
-    activeGroupId,
-    renameGroup,
-    deleteGroup,
-    removeFromGroup,
-  } = useApp()
+  const activeGroupId = useUiStore(state => state.activeGroupId)
+  const { groups, groupCounts, clearPaperRows, renameGroup, deleteGroup, removeFromGroup } = useApp()
   const group = groups.find(g => g.id === activeGroupId) ?? null
   const groupCount = group
     ? (groupCounts[group.id] ?? 0)

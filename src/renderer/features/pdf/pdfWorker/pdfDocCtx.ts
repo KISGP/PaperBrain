@@ -45,9 +45,29 @@ export const docRef: {
   outlineCache: undefined,
 }
 
-export const pageCache = new Map<number, PdfPage>()
-export const textCache = new Map<number, TextContentLike>()
-export const linksCache = new Map<number, LinkInfo[]>()
+/**
+ * @description 按最近访问顺序保留有限页，避免全文扫描长期持有解析结果。
+ */
+export class PdfPageCache<T, K = number> extends Map<K, T> {
+  override get(page: K): T | undefined {
+    const value = super.get(page)
+    if (value !== undefined)
+      this.set(page, value)
+    return value
+  }
+
+  override set(page: K, value: T): this {
+    this.delete(page)
+    super.set(page, value)
+    if (this.size > 24)
+      this.delete(this.keys().next().value!)
+    return this
+  }
+}
+
+export const pageCache = new PdfPageCache<PdfPage>()
+export const textCache = new PdfPageCache<TextContentLike>()
+export const linksCache = new PdfPageCache<LinkInfo[]>()
 
 /**
  * @description pdf.js 内部临时 canvas（透明组/图案）工厂：Worker 里只能用 OffscreenCanvas。

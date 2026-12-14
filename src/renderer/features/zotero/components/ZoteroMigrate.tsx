@@ -24,7 +24,7 @@ import {
   RefreshCw,
   RotateCcw,
 } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 type ZoteroScan = Awaited<ReturnType<typeof window.api.zoteroScan>>
@@ -114,6 +114,7 @@ function isEmptyValue(value: unknown): boolean {
 
 export default function ZoteroMigrate() {
   const [directory, setDirectory] = useState('')
+  const [firstRow, setFirstRow] = useState(0)
   const [scan, setScan] = useState<ZoteroScan | null>(null)
   const [selectedPapers, setSelectedPapers] = useState<Set<string>>(() => new Set())
   const [selectedFiles, setSelectedFiles] = useState<
@@ -177,8 +178,7 @@ export default function ZoteroMigrate() {
     [selectedFiles],
   )
   const buildTree = (paper: ZoteroPaper) => toTree(paper.attachments)
-  const focused
-    = scan?.papers.find(paper => paper.id === focusedId) ?? scan?.papers[0] ?? null
+  const focused = useMemo(() => scan?.papers.find(paper => paper.id === focusedId) ?? scan?.papers[0] ?? null, [scan, focusedId])
   const focusedDuplicate = focused?.duplicate ?? null
   const mergeDiffFields
     = focused && focusedDuplicate
@@ -187,14 +187,14 @@ export default function ZoteroMigrate() {
             !sameValue(focused.metadata[field], focusedDuplicate.fields[field]),
         )
       : []
-  const duplicateCount = scan
+  const duplicateCount = useMemo(() => scan
     ? scan.papers.filter(paper => paper.duplicate).length
-    : 0
-  const choiceOf = (paper: ZoteroPaper): boolean =>
+    : 0, [scan])
+  const choiceOf = useCallback((paper: ZoteroPaper): boolean =>
     choiceOverrides[paper.id]
     ?? (paper.duplicate?.match === 'doi'
       ? false
-      : defaultAsNew)
+      : defaultAsNew), [choiceOverrides, defaultAsNew])
   const choiceIsOverridden = (paper: ZoteroPaper): boolean =>
     choiceOverrides[paper.id] !== undefined
     && choiceOverrides[paper.id]
@@ -213,13 +213,13 @@ export default function ZoteroMigrate() {
       ? 'zotero'
       : 'library'
   }
-  const plannedNew = scan
+  const plannedNew = useMemo(() => scan
     ? scan.papers.filter(
       paper =>
         selectedPapers.has(paper.id)
         && (!paper.duplicate || choiceOf(paper)),
     ).length
-    : 0
+    : 0, [scan, selectedPapers, choiceOf])
   const plannedMerged = selectedPapers.size - plannedNew
 
   const pickDirectory = async (): Promise<void> => {
@@ -246,6 +246,9 @@ export default function ZoteroMigrate() {
     setSummary(null)
     try {
       const result = await window.api.zoteroScan(directory)
+      for (let page = 1; page < result.batchCount; page++)
+        result.papers.push(...await window.api.zoteroScanPage(result.scanId, page))
+      setFirstRow(0)
       setScan(result)
       const preselected = result.papers.filter(paper => !paper.duplicate)
       setSelectedPapers(new Set(preselected.map(paper => paper.id)))
@@ -575,64 +578,71 @@ export default function ZoteroMigrate() {
                       : '全选文献'}
                   </Button>
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto">
-                  {scan.papers.map((paper) => {
-                    const fileCount = selectedFiles[paper.id]?.size ?? 0
-                    const isFocused = focused?.id === paper.id
-                    return (
-                      <div
-                        key={paper.id}
-                        className={cn(
-                          'flex min-h-13 cursor-pointer items-center gap-2.5 border-b border-hairline px-3.5 py-2 transition-colors last:border-b-0',
-                          isFocused ? 'bg-blue-soft' : 'hover:bg-hover',
-                        )}
-                        onClick={() => setFocusedId(paper.id)}
-                      >
-                        <Checkbox
-                          checked={selectedPapers.has(paper.id)}
-                          onChange={checked => togglePaper(paper, checked)}
-                          aria-label={`选择文献 ${paper.metadata.title}`}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-auto min-w-0 flex-1 flex-col items-stretch justify-start gap-0 rounded-none px-0 text-left hover:bg-transparent"
+                <div
+                  key={scan.scanId}
+                  className="min-h-0 flex-1 overflow-y-auto"
+                  onScroll={event => setFirstRow(Math.max(0, Math.floor(event.currentTarget.scrollTop / 64) - 6))}
+                >
+                  <div style={{ paddingTop: firstRow * 64, paddingBottom: Math.max(0, scan.papers.length - firstRow - 96) * 64 }}>
+                    {scan.papers.slice(firstRow, firstRow + 96).map((paper) => {
+                      const fileCount = selectedFiles[paper.id]?.size ?? 0
+                      const isFocused = focused?.id === paper.id
+                      return (
+                        <div
+                          key={paper.id}
+                          style={{ height: 64 }}
+                          className={cn(
+                            'flex cursor-pointer items-center gap-2.5 border-b border-hairline px-3.5 py-2 transition-colors last:border-b-0',
+                            isFocused ? 'bg-blue-soft' : 'hover:bg-hover',
+                          )}
                           onClick={() => setFocusedId(paper.id)}
                         >
-                          <span
-                            className="block truncate text-sm font-medium text-text"
-                            title={paper.metadata.title}
+                          <Checkbox
+                            checked={selectedPapers.has(paper.id)}
+                            onChange={checked => togglePaper(paper, checked)}
+                            aria-label={`选择文献 ${paper.metadata.title}`}
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-auto min-w-0 flex-1 flex-col items-stretch justify-start gap-0 rounded-none px-0 text-left hover:bg-transparent"
+                            onClick={() => setFocusedId(paper.id)}
                           >
-                            {paper.metadata.title}
+                            <span
+                              className="block truncate text-sm font-medium text-text"
+                              title={paper.metadata.title}
+                            >
+                              {paper.metadata.title}
+                            </span>
+                            <span className="mt-0.5 block truncate text-xs text-faint">
+                              {[
+                                authorsSummary(paper.metadata.authors),
+                                paper.metadata.year,
+                                paper.metadata.venue,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          </Button>
+                          {paper.duplicate
+                            ? (
+                                <span className="flex-none rounded-full border border-want/30 px-2 py-0.5 text-xs text-want-text">
+                                  已在库
+                                </span>
+                              )
+                            : null}
+                          <span className="flex-none text-xs text-muted">
+                            {fileCount}
+                            /
+                            {paper.attachments.length}
+                            {' '}
+                            个附件
                           </span>
-                          <span className="mt-0.5 block truncate text-xs text-faint">
-                            {[
-                              authorsSummary(paper.metadata.authors),
-                              paper.metadata.year,
-                              paper.metadata.venue,
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                        </Button>
-                        {paper.duplicate
-                          ? (
-                              <span className="flex-none rounded-full border border-want/30 px-2 py-0.5 text-xs text-want-text">
-                                已在库
-                              </span>
-                            )
-                          : null}
-                        <span className="flex-none text-xs text-muted">
-                          {fileCount}
-                          /
-                          {paper.attachments.length}
-                          {' '}
-                          个附件
-                        </span>
-                      </div>
-                    )
-                  })}
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
               </>
             )

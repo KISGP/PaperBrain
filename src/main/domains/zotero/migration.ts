@@ -4,11 +4,13 @@
 
 import { randomUUID } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
+import { promisify } from 'node:util'
+import { inflate } from 'node:zlib'
 import { copyNamedAttachment } from '@main/domains/attachments'
 import { addPaper, addTag, createDuplicateIndex, getPaper, updatePaper, userTagIdsOf } from '@main/domains/papers'
 import { scanZoteroInWorker } from '@main/domains/zotero/scanClient'
 import { cleanText } from '@main/domains/zotero/scanCore'
-import { type ZoteroItem } from '@main/domains/zotero/scanTypes'
+import { type ZoteroBatch, type ZoteroItem } from '@main/domains/zotero/scanTypes'
 import { type Core } from '@main/infra/core'
 import { mergeServerChanges } from '@main/infra/merge/merge'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
@@ -21,7 +23,21 @@ import {
   mkdirSync,
 } from 'fs-extra'
 
-interface Scan { root: string, items: ZoteroItem[], createdAt: number }
+interface Scan {
+  root: string
+  batches: ZoteroBatch[]
+  duplicateIndex?: ReturnType<typeof createDuplicateIndex>
+  expiry: NodeJS.Timeout
+}
+
+const decompress = promisify(inflate)
+
+/**
+ * @description 从扫描进程产生的压缩批次还原条目。
+ */
+async function unpack(batch: ZoteroBatch): Promise<ZoteroItem[]> {
+  return JSON.parse((await decompress(batch.data)).toString()) as ZoteroItem[]
+}
 
 const scans = new Map<string, Scan>()
 
@@ -53,50 +69,65 @@ export async function scanZoteroDirectory(
   const sourcePath = join(root, 'zotero.sqlite')
   if (!existsSync(sourcePath) || !lstatSync(sourcePath).isFile())
     throw new Error('所选目录中没有 zotero.sqlite')
-  const duplicateIndex = createDuplicateIndex(core)
-  const items = await scanZoteroInWorker(root)
+  const batches = await scanZoteroInWorker(root)
   const scanId = randomUUID()
-  // 同目录旧扫描被新扫描取代即释放(全量条目在内存,滞留无意义);其余目录的孤儿按 60 分钟上限兜底
   for (const [id, scan] of scans) {
-    if (resolve(scan.root) === root || Date.now() - scan.createdAt > 60 * 60 * 1000)
+    if (scan.root === root) {
+      clearTimeout(scan.expiry)
       scans.delete(id)
+    }
   }
-  scans.set(scanId, {
-    root,
-    items,
-    createdAt: Date.now(),
-  })
+  const expiry = setTimeout(() => scans.delete(scanId), 60 * 60 * 1000)
+  expiry.unref()
+  scans.set(scanId, { root, batches, expiry })
   return {
     scanId,
     directory: root,
-    papers: items.map((item) => {
-      const doi = normalizeDoi(cleanText(item.metadata.doi)) || null
-      const matched = duplicateIndex.match(doi, item.metadata.title)
-      const duplicate = matched
-        ? (getPaper(core.handle, matched.id))
-        : null
-      return {
-        id: item.id,
-        itemType: item.itemType,
-        metadata: item.metadata,
-        tags: item.tags,
-        attachments: item.files.map(({ path, size }) => ({ path, size })),
-        duplicate: matched && duplicate
-          ? {
-              id: matched.id,
-              title: typeof duplicate.title === 'string'
-                ? duplicate.title
-                : null,
-              match: matched.match,
-              fields: Object.fromEntries(
-                ZOTERO_MERGE_FIELDS.map(field => [field, duplicate[field] ?? null]),
-              ),
-            }
-          : null,
-      }
-    }),
-    attachmentCount: items.reduce((sum, item) => sum + item.files.length, 0),
+    batchCount: batches.length,
+    attachmentCount: batches.reduce((sum, batch) => sum + batch.attachments, 0),
+    papers: batches.length
+      ? await readZoteroPage(core, scanId, 0)
+      : [],
   }
+}
+
+/**
+ * @description 分批匹配重复项，扫描源路径仅保留在主进程。
+ */
+export async function readZoteroPage(core: Core, scanId: string, page: number): Promise<ZoteroScanResult['papers']> {
+  const scan = scans.get(scanId)
+  if (!scan || !Number.isInteger(page) || !scan.batches[page])
+    throw new Error('扫描结果已过期或批次无效')
+  const items = await unpack(scan.batches[page])
+  const duplicateIndex = scan.duplicateIndex ??= createDuplicateIndex(core)
+  if (page === scan.batches.length - 1)
+    scan.duplicateIndex = undefined
+  return items.map((item) => {
+    const doi = normalizeDoi(cleanText(item.metadata.doi)) || null
+    const matched = duplicateIndex.match(doi, item.metadata.title)
+    const duplicate = matched
+      ? (getPaper(core.handle, matched.id))
+      : null
+    return {
+      id: item.id,
+      itemType: item.itemType,
+      metadata: item.metadata,
+      tags: item.tags,
+      attachments: item.files.map(({ path, size }) => ({ path, size })),
+      duplicate: matched && duplicate
+        ? {
+            id: matched.id,
+            title: typeof duplicate.title === 'string'
+              ? duplicate.title
+              : null,
+            match: matched.match,
+            fields: Object.fromEntries(
+              ZOTERO_MERGE_FIELDS.map(field => [field, duplicate[field] ?? null]),
+            ),
+          }
+        : null,
+    }
+  })
 }
 
 /**
@@ -116,7 +147,13 @@ export async function importZoteroSelection(
   const scan = scans.get(scanId)
   if (!scan)
     throw new Error('扫描结果已过期，请重新扫描 Zotero 目录')
-  const byId = new Map(scan.items.map(item => [item.id, item]))
+  const byId = new Map<string, number>()
+  scan.batches.forEach((batch, page) => {
+    for (const id of batch.ids)
+      byId.set(id, page)
+  })
+  let currentPage = -1
+  let rows = new Map<string, ZoteroItem>()
   const duplicateIndex = createDuplicateIndex(core)
   const result = {
     imported: 0,
@@ -132,7 +169,12 @@ export async function importZoteroSelection(
   )
   for (let index = 0; index < selected.length; index++) {
     const selection = selected[index]
-    const item = byId.get(String(selection.id))
+    const page = byId.get(String(selection.id))!
+    if (page !== currentPage) {
+      rows = new Map((await unpack(scan.batches[page])).map(item => [item.id, item]))
+      currentPage = page
+    }
+    const item = rows.get(String(selection.id))
     if (!item) {
       result.failed++
       result.errors.push('扫描结果中找不到所选文献')
@@ -263,6 +305,7 @@ export async function importZoteroSelection(
     }
     onProgress(index + 1, selected.length, String(item.metadata.title))
   }
+  clearTimeout(scan.expiry)
   scans.delete(scanId)
   return result
 }

@@ -10,6 +10,7 @@ import { useApp } from '@renderer/app/hooks/useApp'
 import { useRailRowHeight } from '@renderer/app/hooks/useRailRowHeight'
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
+import { useUiStore } from '@renderer/store/store'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { derivedTagColor, effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
@@ -874,20 +875,11 @@ function CompactRootList({
  * @description 标签区块：支持隐藏区块；展开态显示树形列表，收起态显示顶级标签圆片。
  */
 export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, onHide: () => void }) {
-  const {
-    tags,
-    tagCounts,
-    view,
-    activeTagId,
-    openTag,
-    setSideOpen,
-    tagsCollapsed,
-    toggleTagsCollapsed,
-    tagExpanded,
-    toggleTagExpanded,
-    reorderTags,
-    previewTagsOrder,
-  } = useApp()
+  const view = useUiStore(state => state.view)
+  const activeTagId = useUiStore(state => state.activeTagId)
+  const tagsCollapsed = useUiStore(state => state.tagsCollapsed)
+  const tagExpanded = useUiStore(state => state.tagExpanded)
+  const { tags, tagCounts, openTag, setSideOpen, toggleTagsCollapsed, toggleTagExpanded, reorderTags, previewTagsOrder } = useApp()
 
   const { roots, children } = useMemo(() => tagChildrenIndex(tags), [tags])
   const counts = useMemo(() => new Map(Object.entries(tagCounts)), [tagCounts])

@@ -6,20 +6,19 @@ import { useApp } from '@renderer/app/hooks/useApp'
 import PaperRowsView from '@renderer/features/papers/components/PaperRowsView'
 import ResetSortButton from '@renderer/features/papers/components/ResetSortButton'
 import { usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
+import { useListColumnsStore } from '@renderer/features/papers/store/listColumns'
 import { useGroupToggle } from '@renderer/hooks/useGroupToggle'
+import { useUiStore } from '@renderer/store/store'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor } from '@shared/lib/tagColor'
 import { useCallback, useMemo } from 'react'
 
 export default function TagView() {
-  const {
-    tags,
-    sortKey,
-    sortDir,
-    selId,
-    setSelId,
-    activeTagId,
-  } = useApp()
+  const sortKey = useListColumnsStore(state => state.sortKey)
+  const sortDir = useListColumnsStore(state => state.sortDir)
+  const selId = useUiStore(state => state.selId)
+  const activeTagId = useUiStore(state => state.activeTagId)
+  const { tags, setSelId } = useApp()
   const toggleGroup = useGroupToggle()
   const tag = tags.find(t => t.id === activeTagId) ?? null
   const tagIndex = useMemo(() => buildTagIndex(tags), [tags])

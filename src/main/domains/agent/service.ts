@@ -997,18 +997,46 @@ function contentBlocksOf(
  */
 function normalizeToolOutput(content: unknown, rawOutput: unknown): AgentToolOutput[] {
   const blocks: AgentToolOutput[] = []
+  let remainingText = 128 * 1024
+  let remainingImage = 2 * 1024 * 1024
+  let omitted = false
+  const append = (block: AgentToolOutput): void => {
+    if (blocks.length >= 64) {
+      omitted = true
+      return
+    }
+    if (block.type === 'image') {
+      if (block.data.length > remainingImage || block.mimeType.length > 128) {
+        omitted = true
+        return
+      }
+      remainingImage -= block.data.length
+      blocks.push(block)
+      return
+    }
+    const text = block.text.slice(0, remainingText)
+    remainingText -= text.length
+    if (text)
+      blocks.push({ type: 'text', text })
+    omitted ||= text.length < block.text.length
+  }
+  const finish = (): AgentToolOutput[] => {
+    if (omitted)
+      blocks.push({ type: 'text', text: '部分工具输出超过显示上限，已省略。' })
+    return blocks
+  }
   const pushBlock = (b: unknown): void => {
     if (!b || typeof b !== 'object')
       return
     const o = b as Record<string, unknown>
     if (o.type === 'text' && typeof o.text === 'string' && o.text.trim()) {
-      blocks.push({ type: 'text', text: o.text })
+      append({ type: 'text', text: o.text })
     }
     else if (o.type === 'image' && typeof o.data === 'string' && typeof o.mimeType === 'string') {
-      blocks.push({ type: 'image', data: o.data, mimeType: o.mimeType })
+      append({ type: 'image', data: o.data, mimeType: o.mimeType })
     }
     else if (o.type === 'resource_link' && typeof o.uri === 'string') {
-      blocks.push({ type: 'text', text: `↗ ${String(o.name ?? o.uri)}` })
+      append({ type: 'text', text: `↗ ${String(o.name ?? o.uri)}` })
     }
   }
   if (Array.isArray(content)) {
@@ -1020,7 +1048,7 @@ function normalizeToolOutput(content: unknown, rawOutput: unknown): AgentToolOut
   }
   if (Array.isArray(rawOutput)) {
     for (const b of rawOutput) pushBlock(b)
-    return blocks
+    return finish()
   }
   if (rawOutput && typeof rawOutput === 'object') {
     const o = rawOutput as Record<string, unknown>
@@ -1031,16 +1059,16 @@ function normalizeToolOutput(content: unknown, rawOutput: unknown): AgentToolOut
       for (const b of (o.result as Record<string, unknown>).content as unknown[]) pushBlock(b)
     }
     if (o.error != null) {
-      blocks.push({ type: 'text', text: `error: ${typeof o.error === 'string'
+      append({ type: 'text', text: `error: ${typeof o.error === 'string'
         ? o.error
         : JSON.stringify(o.error)}` })
     }
     else if (!('result' in o) && blocks.length === 0) {
-      blocks.push({
+      append({
         type: 'text',
         text: JSON.stringify(rawOutput),
       })
     }
   }
-  return blocks
+  return finish()
 }
