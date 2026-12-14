@@ -49,12 +49,16 @@ async function getRawModule(): Promise<PdfiumRawModule> {
  *  破损码点剥除，CR/LF 归一为单个换行。
  * @param bytes PDF 文件字节。
  * @param startPage 起始页（1 起；断点续传时自中断页继续）。
- * @returns 总页数与自 startPage 起的各页文本。
+ * @param endPage 结束页（含），默认读至末页。
+ * @param cached 已缓存的页码。
+ * @returns 总页数与区间内未缓存的页文本。
  * @remarks 竖排/旋转文本的间隙判据不可靠，只可能多插空格，不影响索引与召回。
  */
 export async function extractPdfPages(
   bytes: Uint8Array,
   startPage = 1,
+  endPage = Infinity,
+  cached?: { has: (page: number) => boolean },
 ): Promise<{ total: number, pages: Array<{ page: number, text: string }> }> {
   const P = await getRawModule()
   const docPtr = P._malloc(bytes.length)
@@ -69,7 +73,9 @@ export async function extractPdfPages(
     const pages: Array<{ page: number, text: string }> = []
     const box = P._malloc(32)
     try {
-      for (let page = from; page <= total; page += 1) {
+      for (let page = from; page <= Math.min(total, endPage); page += 1) {
+        if (cached?.has(page))
+          continue
         pages.push({
           page,
           text: extractPageText(P, doc, page - 1, box),

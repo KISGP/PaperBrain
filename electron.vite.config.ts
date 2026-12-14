@@ -111,6 +111,11 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: r('./src/main/app/main.ts'),
+          markdownWorker: r('./src/main/domains/papers/markdownWorker.ts'),
+          textWorker: r('./src/main/domains/extract/textWorker.ts'),
+          cropWorker: r('./src/main/domains/extract/cropWorker.ts'),
+          canvasWorker: r('./src/main/domains/canvas/canvasWorker.ts'),
+          synctexWorker: r('./src/main/domains/latex/synctex.ts'),
           extractWorker: r('./src/main/domains/extract/pipeline/worker.ts'),
           detectWorker: r('./src/main/domains/extract/pipeline/detectWorker.ts'),
           annotatedPdfWorker: r('./src/main/domains/extract/pipeline/annotatedPdfWorker.ts'),

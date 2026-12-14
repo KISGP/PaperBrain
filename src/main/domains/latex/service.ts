@@ -5,15 +5,15 @@ import { createInterface } from 'node:readline'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { stripVTControlCharacters, TextDecoder } from 'node:util'
-import { inflateRawSync } from 'node:zlib'
 import { copyNamedAttachment, deleteAttachmentRow, getAttachmentByItem, insertAttachment, listAttachmentRows, numberedAttachmentName } from '@main/domains/attachments'
-import { querySynctexSourceHit } from '@main/domains/latex/synctex'
+import { type SynctexJob, type SynctexQueryOutcome } from '@main/domains/latex/synctex'
 import { getPaper } from '@main/domains/papers'
 import { getSettings } from '@main/domains/settings'
 import { type Core, type Emitter } from '@main/infra/core'
 import { latexOverleafBindings } from '@main/infra/db/drizzle'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { appFetch } from '@main/infra/proxy'
+import { serialWorker } from '@main/infra/serialWorker'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
 import { LATEX_PREVIEW_RETENTION_DAYS, LATEX_PREVIEW_RETENTION_DEFAULT } from '@shared/lib/settingsMeta'
@@ -30,7 +30,9 @@ import { and, desc, eq, inArray } from 'drizzle-orm'
 import { app, session, shell } from 'electron'
 import log from 'electron-log/main'
 import { access, constants, copy, createReadStream, createWriteStream, type Dirent, existsSync, lstatSync, mkdir, mkdirSync, mkdtemp, readdirSync, readFile, remove, rename, renameSync, rm, rmdirSync, rmSync, writeFile, writeFileSync } from 'fs-extra'
+import { extractExecutable } from './tectonicArchive'
 
+const querySynctex = serialWorker<SynctexJob, SynctexQueryOutcome>(join(__dirname, 'synctexWorker.js'))
 const latexLog = log.scope('latex')
 const SOURCE_EXTENSIONS = new Set([
   'tex',
@@ -408,11 +410,16 @@ export async function installEngine(
       throw new Error(`下载 Tectonic 失败（HTTP ${response.status}）`)
     const total = Number(response.headers.get('content-length')) || 0
     let received = 0
+    let lastProgress = -Infinity
     armStallTimer()
     const meter = new Transform({
       transform(chunk: Buffer, _encoding, callback) {
         received += chunk.length
-        emit('latex-engine-progress', { phase: 'download', received, total })
+        const now = performance.now()
+        if (now - lastProgress >= 100) {
+          emit('latex-engine-progress', { phase: 'download', received, total })
+          lastProgress = now
+        }
         armStallTimer()
         callback(null, chunk)
       },
@@ -426,9 +433,9 @@ export async function installEngine(
     if (stallTimer)
       clearTimeout(stallTimer)
     stallTimer = null
-    const bytes = await readFile(archivePath)
-    const executable = extractExecutable(bytes)
-    await writeFile(stagedPath, executable)
+    emit('latex-engine-progress', { phase: 'download', received, total })
+    await extractExecutable(archivePath, stagedPath, controller.signal)
+    controller.signal.throwIfAborted()
     const installedVersion = await readVersion(stagedPath)
     if (!installedVersion.includes(version))
       throw new Error(`下载的 Tectonic 版本不匹配：${installedVersion}`)
@@ -493,63 +500,6 @@ export function cancelEngineInstall(): { ok: true, cancelled: boolean } {
     return { ok: true, cancelled: false }
   activeEngineInstall.abort()
   return { ok: true, cancelled: true }
-}
-
-/**
- * @description 从 Release ZIP 中取出唯一的 `tectonic.exe` 文件。
- * @param archive ZIP 文件字节。
- * @returns 可执行文件字节。
- * @remarks 只解析 ZIP 中央目录，不展开归档中的其他文件。
- */
-function extractExecutable(archive: Buffer): Buffer {
-  let eocd = -1
-  const scanStart = Math.max(0, archive.length - 65_557)
-  for (let offset = archive.length - 22; offset >= scanStart; offset--) {
-    if (archive.readUInt32LE(offset) === 0x06054B50) {
-      eocd = offset
-      break
-    }
-  }
-  if (eocd < 0)
-    throw new Error('Tectonic 下载文件不是有效 ZIP')
-  const entries = archive.readUInt16LE(eocd + 10)
-  let offset = archive.readUInt32LE(eocd + 16)
-  let result: Buffer | null = null
-  for (let index = 0; index < entries; index++) {
-    if (archive.readUInt32LE(offset) !== 0x02014B50)
-      throw new Error('Tectonic ZIP 目录损坏')
-    const method = archive.readUInt16LE(offset + 10)
-    const compressedSize = archive.readUInt32LE(offset + 20)
-    const uncompressedSize = archive.readUInt32LE(offset + 24)
-    const nameLength = archive.readUInt16LE(offset + 28)
-    const extraLength = archive.readUInt16LE(offset + 30)
-    const commentLength = archive.readUInt16LE(offset + 32)
-    const localOffset = archive.readUInt32LE(offset + 42)
-    const name = archive.toString('utf8', offset + 46, offset + 46 + nameLength).replaceAll('\\', '/')
-    if (name.split('/').at(-1) === 'tectonic.exe') {
-      if (result)
-        throw new Error('Tectonic ZIP 中包含多个可执行文件')
-      if (archive.readUInt32LE(localOffset) !== 0x04034B50)
-        throw new Error('Tectonic ZIP 文件头损坏')
-      const localNameLength = archive.readUInt16LE(localOffset + 26)
-      const localExtraLength = archive.readUInt16LE(localOffset + 28)
-      const dataOffset = localOffset + 30 + localNameLength + localExtraLength
-      const compressed = archive.subarray(dataOffset, dataOffset + compressedSize)
-      if (compressed.length !== compressedSize)
-        throw new Error('Tectonic ZIP 内容不完整')
-      if (method === 0)
-        result = Buffer.from(compressed)
-      else if (method === 8)
-        result = inflateRawSync(compressed)
-      else throw new Error(`Tectonic ZIP 使用不支持的压缩方式：${method}`)
-      if (result.length !== uncompressedSize)
-        throw new Error('Tectonic 可执行文件大小不匹配')
-    }
-    offset += 46 + nameLength + extraLength + commentLength
-  }
-  if (!result)
-    throw new Error('Tectonic ZIP 中找不到 tectonic.exe')
-  return result
 }
 
 /**
@@ -2083,27 +2033,25 @@ export async function synctexEdit(
   if (extname(entryFile).toLowerCase() !== '.tex')
     throw new Error('编译入口必须是 .tex 文件')
   workspaceFile(root, entryFile)
-  let data: Buffer
+  let outcome: SynctexQueryOutcome
   try {
-    data = await readFile(previewSynctexPath(paperId, workspaceRoot, entryFile))
-  }
-  catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT')
-      return { status: 'missing' }
-    throw e
-  }
-  let outcome: ReturnType<typeof querySynctexSourceHit>
-  try {
-    outcome = querySynctexSourceHit(data, pageNumber, x, y)
+    outcome = await querySynctex({
+      path: previewSynctexPath(paperId, workspaceRoot, entryFile),
+      pageNumber,
+      x,
+      y,
+    })
   }
   catch (e) {
     latexLog.warn(`解析 synctex 数据失败：${entryFile}: ${String((e as Error)?.message ?? e)}`)
     return { status: 'missing' }
   }
+  if (outcome.missing)
+    return { status: 'missing' }
   const hit = outcome.hit
   if (!hit)
     return { status: 'unmapped' }
-  const rawPath = outcome.inputPaths.get(hit.tag)
+  const rawPath = outcome.rawPath
   if (!rawPath) {
     latexLog.warn(`synctex 标签缺少 Input 记录：tag=${hit.tag} entry=${entryFile}`)
     return { status: 'unmapped' }

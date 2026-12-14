@@ -855,7 +855,7 @@ export interface FontEntry {
  */
 export interface PaperTextSource {
   /**
-   * @description 读取论文主 PDF 附件的正文文本（pdfium 提取，整册页文本按文件缓存）。
+   * @description 读取论文主 PDF 附件的正文文本（pdfium 提取，按需提取并缓存区间页文本）。
    * @param paperId 论文（条目）id。
    * @param fromPage 起始页码（1 起）。
    * @param toPage 结束页码（含；越界自动钳到总页数）。

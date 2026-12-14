@@ -76,15 +76,15 @@ export interface CanvasRenderResult {
  */
 export interface CanvasSource {
   /** 画布结构摘要（元素清单/连接关系） */
-  describe: (paperId: string, name?: string) => string
+  describe: (paperId: string, name?: string) => Promise<string>
   /** 批量元素操作，返回结果摘要文本 */
-  apply: (paperId: string, name: string | undefined, ops: CanvasApplyOps) => string
+  apply: (paperId: string, name: string | undefined, ops: CanvasApplyOps) => Promise<string>
   /** 按 id 取元素属性 JSON */
-  get: (paperId: string, name: string | undefined, id: string) => string
+  get: (paperId: string, name: string | undefined, id: string) => Promise<string>
   /** 按类型/区域筛选元素，返回摘要 JSON */
-  query: (paperId: string, name: string | undefined, filter: { type?: string, bbox?: number[] }) => string
+  query: (paperId: string, name: string | undefined, filter: { type?: string, bbox?: number[] }) => Promise<string>
   /** 复制元素（右下偏移，箭头绑定断开），返回副本 id 清单 */
-  duplicate: (paperId: string, name: string | undefined, ids: string[]) => string
+  duplicate: (paperId: string, name: string | undefined, ids: string[]) => Promise<string>
   /** 渲染 PNG（阅读窗往返；标签未开自动打开） */
   screenshot: (paperId: string, name: string | undefined) => Promise<CanvasRenderResult>
 }

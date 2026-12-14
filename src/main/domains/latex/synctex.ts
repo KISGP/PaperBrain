@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
+import { fileVersion } from '@main/infra/fileVersion'
+import { serveWorker } from '@main/infra/serialWorker'
 
 /** 1bp 对应的 TeX 缩放点数（1pt = 72/72.27bp，1pt = 65536sp）。 */
 const SP_PER_BP = 65536 * 72.27 / 72
@@ -18,14 +21,11 @@ export interface SynctexSourceHit {
   column: number
 }
 
-/**
- * @description 反查的完整结果：命中位置与 Input 标签到源文件路径的映射。
- */
+export interface SynctexJob { path: string, pageNumber: number, x: number, y: number }
 export interface SynctexQueryOutcome {
-  /** 包含查询点的最小目标对应位置；没有任何目标包含时为 null。 */
   hit: SynctexSourceHit | null
-  /** preamble Input 记录建立的标签 → 文件路径映射。 */
-  inputPaths: Map<number, string>
+  rawPath?: string
+  missing?: boolean
 }
 
 // 解析后的页内判定目标：bp 坐标、y 轴向下；列号只有盒记录可能携带，其余为 0。
@@ -49,30 +49,21 @@ const KERN_RECORD = /^k(\d+),(\d+)(?:,(\d+(?:\.\d+)?))?:(-?\d+(?:\.\d+)?),(=|-?\
 // 点位记录 `x`（字符）、`g`（空隙）、`$`（数学）：`tag,line[,column]:h,v`。
 const POINT_RECORD = /^[xg$](\d+),(\d+)(?:,(\d+(?:\.\d+)?))?:(-?\d+(?:\.\d+)?),(=|-?\d+(?:\.\d+)?)/
 const SHEET_START = /^\{(\d+)$/
-const SHEET_END = /^\}(\d+)$/
+const SHEET_END = /^\}\d+$/
 const INPUT_RECORD = /^Input:(\d+):(.*)$/
 
 /**
- * @description 解析一页 synctex 内容并换算全部判定目标。
- * @param data synctex.gz 文件字节。
- * @param pageNumber 一基页码。
- * @returns Input 路径映射与页内目标（bp 坐标，y 轴向下）；坐标损坏时抛错。
- * @remarks 盒与 rule 的垂直矩形为 `[v−height, v+depth]`（y 轴向下、v 为基线，height
- *   向上延伸）；点位与字距以 POINT_TOLERANCE_BP 半径矩形参与判定；v 压缩写法 `=`
- *   沿用上一个完整点；页扫描到目标页 `}` 结束即停。
+ * @description 每个编译版本只解压一次，按页建立坐标索引，压缩纵坐标仅在本页继承。
  */
-function collectSynctexPageTargets(
-  data: Buffer,
-  pageNumber: number,
-): { inputPaths: Map<number, string>, records: ParsedSynctexTarget[] } {
+function indexSynctex(data: Buffer) {
   const text = gunzipSync(data).toString('utf8')
   const inputPaths = new Map<number, string>()
-  const records: ParsedSynctexTarget[] = []
+  const pages = new Map<number, ParsedSynctexTarget[]>()
+  let records: ParsedSynctexTarget[] | undefined
   let unit = 1
   let magnification = 1000
   let xOffsetBp = 0
   let yOffsetBp = 0
-  let currentSheet = 0
   let lastFullV: number | null = null
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim()
@@ -80,15 +71,14 @@ function collectSynctexPageTargets(
       continue
     const sheetStart = SHEET_START.exec(line)
     if (sheetStart) {
-      currentSheet = Number(sheetStart[1])
+      records = []
+      pages.set(Number(sheetStart[1]), records)
+      lastFullV = null
       continue
     }
     const sheetEnd = SHEET_END.exec(line)
     if (sheetEnd) {
-      // 目标页结束即可停止：synctex 按页顺序写出，后续页与本页无关
-      if (Number(sheetEnd[1]) === pageNumber)
-        break
-      currentSheet = Number(sheetEnd[1])
+      records = undefined
       continue
     }
     const inputMatch = INPUT_RECORD.exec(line)
@@ -114,7 +104,7 @@ function collectSynctexPageTargets(
     }
     if (line.startsWith('Postamble'))
       break
-    if (currentSheet !== pageNumber || line.startsWith('!'))
+    if (!records || line.startsWith('!'))
       continue
     const factor = unit > 0 && magnification > 0
       ? (unit * magnification) / 1000
@@ -211,26 +201,29 @@ function collectSynctexPageTargets(
       })
     }
   }
-  return { inputPaths, records }
+  return { inputPaths, pages }
 }
 
-/**
- * @description 反查 PDF 页面上的一个点对应的源码位置。
- * @param data synctex.gz 文件字节。
- * @param pageNumber 一基页码。
- * @param x 页面左上原点的横坐标（PDF bp）。
- * @param y 页面左上原点的纵坐标（PDF bp）。
- * @returns 命中位置与 Input 路径映射；坐标损坏时抛错。
- * @remarks 参与判定的目标见 collectSynctexPageTargets；取面积最小的包含目标作为最深
- *   命中，点位面积小故优先于行盒，表达「点比行更精确」的层级。
- */
-export function querySynctexSourceHit(
-  data: Buffer,
-  pageNumber: number,
-  x: number,
-  y: number,
-): SynctexQueryOutcome {
-  const { inputPaths, records } = collectSynctexPageTargets(data, pageNumber)
+let cached: { path: string, version: string, index: ReturnType<typeof indexSynctex> } | undefined
+
+serveWorker(({ path, pageNumber, x, y }: SynctexJob): SynctexQueryOutcome => {
+  let version: string
+  try {
+    version = fileVersion(path)
+  }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      return { hit: null, missing: true }
+    throw error
+  }
+  if (cached?.path !== path || cached.version !== version) {
+    cached = {
+      path,
+      version,
+      index: indexSynctex(readFileSync(path)),
+    }
+  }
+  const records = cached.index.pages.get(pageNumber) ?? []
   let best: { record: ParsedSynctexTarget, area: number } | null = null
   for (const record of records) {
     if (
@@ -253,6 +246,8 @@ export function querySynctexSourceHit(
           column: best.record.column,
         }
       : null,
-    inputPaths,
+    rawPath: best
+      ? cached.index.inputPaths.get(best.record.tag)
+      : undefined,
   }
-}
+})

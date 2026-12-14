@@ -237,7 +237,7 @@ export class McpBridge {
           throw new Error('会话未关联')
         result = {
           ok: true,
-          text: this.deps.canvas.describe(session.paperId, optName(args)),
+          text: await this.deps.canvas.describe(session.paperId, optName(args)),
         }
       }
       else if (tool === 'canvas_apply') {
@@ -245,7 +245,7 @@ export class McpBridge {
           throw new Error('会话未关联')
         result = {
           ok: true,
-          text: this.deps.canvas.apply(session.paperId, optName(args), (opsOf(args) ?? {})),
+          text: await this.deps.canvas.apply(session.paperId, optName(args), (opsOf(args) ?? {})),
         }
       }
       else if (tool === 'canvas_get') {
@@ -253,7 +253,7 @@ export class McpBridge {
           throw new Error('会话未关联')
         result = {
           ok: true,
-          text: this.deps.canvas.get(session.paperId, optName(args), String(args.id ?? '')),
+          text: await this.deps.canvas.get(session.paperId, optName(args), String(args.id ?? '')),
         }
       }
       else if (tool === 'canvas_query') {
@@ -264,7 +264,7 @@ export class McpBridge {
           : undefined
         result = {
           ok: true,
-          text: this.deps.canvas.query(session.paperId, optName(args), {
+          text: await this.deps.canvas.query(session.paperId, optName(args), {
             type: args.type
               ? String(args.type)
               : undefined,
@@ -284,7 +284,7 @@ export class McpBridge {
           throw new Error('ids 必须为非空字符串数组')
         result = {
           ok: true,
-          text: this.deps.canvas.duplicate(session.paperId, optName(args), ids),
+          text: await this.deps.canvas.duplicate(session.paperId, optName(args), ids),
         }
       }
       else if (tool === 'canvas_screenshot') {
