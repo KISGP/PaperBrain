@@ -6,13 +6,14 @@
 import { Button } from '@renderer/components/ui/Button'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { SearchField } from '@renderer/components/ui/SearchField'
+import { Spinner } from '@renderer/components/ui/Spinner'
+import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import AboutCard from '@renderer/features/settings/components/about'
 import AdvancedPanel from '@renderer/features/settings/components/advanced'
 import AgentSettingsPanel from '@renderer/features/settings/components/agent'
 import AppearancePanel from '@renderer/features/settings/components/appearance'
 import CloudDocsSettings from '@renderer/features/settings/components/cloud-docs'
-import EditorSection from '@renderer/features/settings/components/editor'
 import ExtractPanel from '@renderer/features/settings/components/extract'
 import GeneralPanel from '@renderer/features/settings/components/general'
 import LatexSettings from '@renderer/features/settings/components/latex'
@@ -44,7 +45,9 @@ import {
   SlidersHorizontal,
   Wrench,
 } from 'lucide-react'
-import { type ComponentType, useEffect, useRef, useState } from 'react'
+import { type ComponentType, lazy, Suspense, useEffect, useRef, useState } from 'react'
+
+const EditorSection = lazy(() => import('@renderer/features/settings/components/editor'))
 
 /**
  * @description 设置分类，数组顺序决定目录展示顺序。
@@ -493,9 +496,11 @@ export default function Settings({
         <ScrollPane viewportRef={scrollRef} className="min-w-0 flex-1">
           <div className="px-8 py-16">
             <div className="mx-auto w-full max-w-150">
-              <div>
-                <SectionPanel />
-              </div>
+              <ErrorBoundary key={section}>
+                <Suspense fallback={<Spinner className="mx-auto" />}>
+                  <SectionPanel />
+                </Suspense>
+              </ErrorBoundary>
             </div>
           </div>
         </ScrollPane>

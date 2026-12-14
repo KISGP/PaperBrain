@@ -5,10 +5,10 @@ import MathText from '@renderer/components/ui/MathText'
 import { ModalPresence } from '@renderer/components/ui/ModalShell'
 import { Spinner } from '@renderer/components/ui/Spinner'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
+import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
 import AbstractSection from '@renderer/features/papers/inspector/components/AbstractSection'
 import AttachmentsSection from '@renderer/features/papers/inspector/components/AttachmentsSection'
 import BibtexButton from '@renderer/features/papers/inspector/components/BibtexButton'
-import CommentBox from '@renderer/features/papers/inspector/components/CommentBox'
 import EditPaperDialog from '@renderer/features/papers/inspector/components/EditPaperDialog'
 import FiguresSection from '@renderer/features/papers/inspector/components/FiguresSection'
 import GroupEditor from '@renderer/features/papers/inspector/components/GroupEditor'
@@ -43,6 +43,8 @@ import {
   Trash2,
 } from 'lucide-react'
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -52,6 +54,8 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
+
+const CommentBox = lazy(() => import('@renderer/features/papers/inspector/components/CommentBox'))
 
 /* 抽屉宽度：可拖拽调整，限制上下限，localStorage 持久化 */
 const INSPECTOR_MIN = 280
@@ -488,7 +492,11 @@ export default function InspectorDrawer() {
             collapsed={commentsCollapsed}
             onToggle={() => setCommentsCollapsed(v => !v)}
           >
-            <CommentBox paper={p} onPatch={(id, patch) => void patchPaper(id, patch)} />
+            <ErrorBoundary>
+              <Suspense fallback={<Spinner className="m-2" />}>
+                <CommentBox paper={p} onPatch={(id, patch) => void patchPaper(id, patch)} />
+              </Suspense>
+            </ErrorBoundary>
           </Section>
 
           <FiguresSection

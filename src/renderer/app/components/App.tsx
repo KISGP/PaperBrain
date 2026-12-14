@@ -1,36 +1,26 @@
 import type React from 'react'
 import Rail from '@renderer/app/components/Rail'
-import SearchPage from '@renderer/app/components/SearchPage'
 import { TitlebarControlsProvider } from '@renderer/app/components/TitlebarControls'
 import TopBar from '@renderer/app/components/TopBar'
 import { useApp, usePaperReadingEvents } from '@renderer/app/hooks/useApp'
 import { useProjectProgressEvents } from '@renderer/app/hooks/useProjectProgressEvents'
 import { useServerEvents } from '@renderer/app/hooks/useServerEvents'
 import Welcome from '@renderer/app/Welcome'
-import Add from '@renderer/features/add/components/Add'
-import ChatPage from '@renderer/features/agent/components/ChatPage'
+import { Spinner } from '@renderer/components/ui/Spinner'
+import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
 import { useChatBridge } from '@renderer/features/agent/hooks/useChatBridge'
-import FeishuDocs from '@renderer/features/cloud-docs/feishu/FeishuDocs'
-import GoogleDocsPage from '@renderer/features/cloud-docs/google-docs/GoogleDocsPage'
-import TencentDocsPage from '@renderer/features/cloud-docs/tencent-docs/TencentDocsPage'
 import { useModelDownloadEvents } from '@renderer/features/extract/hooks/useModelDownloadEvents'
-import GraphView from '@renderer/features/graph/components/GraphView'
-import GroupView from '@renderer/features/groups/components/GroupView'
 import { useLatexEngineEvents } from '@renderer/features/latex/hooks/useLatexEngineEvents'
 import InspectorDrawer from '@renderer/features/papers/components/InspectorDrawer'
 import PaperList from '@renderer/features/papers/components/PaperList'
 import { useAttachmentEvents } from '@renderer/features/papers/hooks/useAttachmentEvents'
 import { useDownloadEvents } from '@renderer/features/papers/hooks/useDownloadEvents'
 import { useFigureEvents } from '@renderer/features/papers/hooks/useFigureEvents'
-import RssView from '@renderer/features/rss/components/RssView'
 import { useRssEvents } from '@renderer/features/rss/hooks/useRssEvents'
 import { useRssAutoRefresh } from '@renderer/features/rss/useRssAutoRefresh'
 import { useLocalSearchIndexEvents } from '@renderer/features/search/local/hooks/useLocalSearchEvents'
-import Settings, { type SettingsSectionRequest } from '@renderer/features/settings/components/Settings'
-import LibraryManagePage from '@renderer/features/tags/components/LibraryManagePage'
-import TagView from '@renderer/features/tags/components/TagView'
+import { type SettingsSectionRequest } from '@renderer/features/settings/components/Settings'
 import { useTranslateEvents } from '@renderer/features/translate/hooks/useTranslateEvents'
-import Wordbook from '@renderer/features/wordbook/components/Wordbook'
 import { cn } from '@renderer/lib/cn'
 import { listen } from '@renderer/lib/ipc'
 import { isUiMotionReduced } from '@renderer/lib/motion'
@@ -40,9 +30,23 @@ import { saveSetting } from '@renderer/lib/settings'
 import { refreshUiThemeFromSettings } from '@renderer/lib/theme'
 import { normalizeRailWidth, RAIL_WIDTH } from '@shared/lib/settingsMeta'
 import gsap from 'gsap'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Cell, Grid, Gridline, useGridRef } from 'react-resizable-panels'
+
+const SearchPage = lazy(() => import('@renderer/app/components/SearchPage'))
+const Add = lazy(() => import('@renderer/features/add/components/Add'))
+const ChatPage = lazy(() => import('@renderer/features/agent/components/ChatPage'))
+const FeishuDocs = lazy(() => import('@renderer/features/cloud-docs/feishu/FeishuDocs'))
+const GoogleDocsPage = lazy(() => import('@renderer/features/cloud-docs/google-docs/GoogleDocsPage'))
+const TencentDocsPage = lazy(() => import('@renderer/features/cloud-docs/tencent-docs/TencentDocsPage'))
+const GraphView = lazy(() => import('@renderer/features/graph/components/GraphView'))
+const GroupView = lazy(() => import('@renderer/features/groups/components/GroupView'))
+const RssView = lazy(() => import('@renderer/features/rss/components/RssView'))
+const Settings = lazy(() => import('@renderer/features/settings/components/Settings'))
+const LibraryManagePage = lazy(() => import('@renderer/features/tags/components/LibraryManagePage'))
+const TagView = lazy(() => import('@renderer/features/tags/components/TagView'))
+const Wordbook = lazy(() => import('@renderer/features/wordbook/components/Wordbook'))
 
 /* 顶栏行高：rem 声明，随根字号缩放 */
 const TOP_HEIGHT = 2.75
@@ -233,64 +237,47 @@ function AppShell() {
   const rounded = settings.roundedPanels === true
   const contentInset = rounded ? '0.375rem' : '0px'
 
+  const renderView = () => {
+    switch (view) {
+      case 'graph':
+        return <GraphView />
+      case 'settings':
+        return <Settings request={settingsRequest} onRequestHandled={clearSettingsRequest} />
+      case 'manage':
+        return <LibraryManagePage />
+      case 'add':
+        return <Add />
+      case 'group':
+        return <GroupView />
+      case 'tag':
+        return <TagView />
+      case 'words':
+        return <Wordbook />
+      case 'chat':
+        return <ChatPage />
+      case 'search':
+        return <SearchPage />
+      case 'rss':
+        return <RssView />
+      case 'feishu-docs':
+        return <FeishuDocs openSettings={() => openCloudDocsSettings('feishu-docs')} />
+      case 'tencent-docs':
+        return <TencentDocsPage openSettings={() => openCloudDocsSettings('tencent-docs')} />
+      case 'google-docs':
+        return <GoogleDocsPage openSettings={() => openCloudDocsSettings('google-docs')} />
+      default:
+        return <PaperList onBackground={clearPaperRows} />
+    }
+  }
+
   const stage = (
     <main className="relative flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden bg-panel">
       <div className="relative min-h-0 flex-1 bg-panel" ref={stageRef}>
-        {view === 'graph'
-          ? (
-              <GraphView />
-            )
-          : view === 'settings'
-            ? (
-                <Settings request={settingsRequest} onRequestHandled={clearSettingsRequest} />
-              )
-            : view === 'manage'
-              ? (
-                  <LibraryManagePage />
-                )
-              : view === 'add'
-                ? (
-                    <Add />
-                  )
-                : view === 'group'
-                  ? (
-                      <GroupView />
-                    )
-                  : view === 'tag'
-                    ? (
-                        <TagView />
-                      )
-                    : view === 'words'
-                      ? (
-                          <Wordbook />
-                        )
-                      : view === 'chat'
-                        ? (
-                            <ChatPage />
-                          )
-                        : view === 'search'
-                          ? (
-                              <SearchPage />
-                            )
-                          : view === 'rss'
-                            ? (
-                                <RssView />
-                              )
-                            : view === 'feishu-docs'
-                              ? (
-                                  <FeishuDocs openSettings={() => openCloudDocsSettings('feishu-docs')} />
-                                )
-                              : view === 'tencent-docs'
-                                ? (
-                                    <TencentDocsPage openSettings={() => openCloudDocsSettings('tencent-docs')} />
-                                  )
-                                : view === 'google-docs'
-                                  ? (
-                                      <GoogleDocsPage openSettings={() => openCloudDocsSettings('google-docs')} />
-                                    )
-                                  : (
-                                      <PaperList onBackground={clearPaperRows} />
-                                    )}
+        <ErrorBoundary key={view}>
+          <Suspense fallback={<div className="grid h-full place-items-center"><Spinner /></div>}>
+            {renderView()}
+          </Suspense>
+        </ErrorBoundary>
       </div>
       <InspectorDrawer />
     </main>

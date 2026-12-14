@@ -160,6 +160,25 @@ export default defineConfig({
       outDir: 'out/renderer',
       emptyOutDir: true,
       rollupOptions: {
+        output: {
+          // 只归并显式匹配的包，避免共享依赖将编辑器或图谱反向带进入口。
+          onlyExplicitManualChunks: true,
+          manualChunks(id) {
+            // 从聊天渲染组件划分 Markdown 管线，避免拆开 Streamdown 和它的插件产生循环依赖。
+            if (/\/features\/agent\/components\/ai\/(?:response|chain-of-thought|streamdownShared)\.tsx?$/.test(id))
+              return 'markdown'
+            const pkg = id.split('/node_modules/').at(-1)
+            if (!pkg || pkg === id || id.startsWith('\0'))
+              return
+            if (/^(?:sigma|graphology|d3-force)\//.test(pkg))
+              return 'graph'
+            if (/^(?:@tiptap|prosemirror-[^/]+)\//.test(pkg))
+              return 'tiptap'
+            // 保留 Mermaid 按图型动态加载的子模块。
+            if (pkg.startsWith('@streamdown/mermaid/') || pkg === 'mermaid/dist/mermaid.core.mjs')
+              return 'mermaid-core'
+          },
+        },
         input: {
           index: r('./src/renderer/index.html'),
           tabs: r('./src/renderer/tabs.html'),

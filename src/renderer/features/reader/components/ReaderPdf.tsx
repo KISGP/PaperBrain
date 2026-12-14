@@ -1,6 +1,6 @@
 import type React from 'react'
 import Tabs from '@renderer/components/ui/Tabs'
-import AgentPanel from '@renderer/features/agent/components/AgentPanel'
+import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
 import { useAgentBridge } from '@renderer/features/agent/hooks/useAgentBridge'
 import { emitChatAttach } from '@renderer/features/agent/lib/attachOps'
 import { collectAnchoredPages } from '@renderer/features/agent/lib/pdfText'
@@ -19,7 +19,6 @@ import { useReadingEvidence } from '@renderer/features/pdf/lib/readingEvidence'
 import { ANN_GUTTER_WIDTH, PdfViewportEngine, type ViewMode } from '@renderer/features/pdf/lib/viewportEngine'
 import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { type OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
-import FormulaPanel from '@renderer/features/reader/components/FormulaPanel'
 import LaserPointer from '@renderer/features/reader/components/LaserPointer'
 import PenLayer from '@renderer/features/reader/components/PenLayer'
 import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
@@ -47,6 +46,8 @@ import {
 } from '@shared/types'
 import { FileWarning } from 'lucide-react'
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -56,6 +57,25 @@ import {
 } from 'react'
 import toast from 'react-hot-toast'
 import Zmage from 'react-zmage'
+
+const AgentPanel = lazy(() => import('@renderer/features/agent/components/AgentPanel'))
+const FormulaPanel = lazy(() => import('@renderer/features/reader/components/FormulaPanel'))
+
+// 首次展开后保留面板实例，收起或切换标签时保留输入和滚动位置。
+function RightPanelContent({ active, children }: { active: boolean, children: React.ReactNode }) {
+  const [opened, setOpened] = useState(active)
+  if (active && !opened)
+    setOpened(true)
+  if (!opened)
+    return null
+  return (
+    <ErrorBoundary>
+      <Suspense fallback={<ReaderLoading label="正在加载面板…" />}>
+        {children}
+      </Suspense>
+    </ErrorBoundary>
+  )
+}
 
 interface ActiveDoc {
   key: string
@@ -1762,24 +1782,28 @@ export default function ReaderPdf() {
             </div>
             <div className="min-h-0 flex-1">
               <div className="h-full" hidden={rightPanelTab !== 'agent'}>
-                <AgentPanel
-                  chatId={agentChatId}
-                  paperId={docInfo.paperId}
-                  fileName={docInfo.fileName}
-                  pagesProvider={collectPages}
-                  onUndock={onAgentUndock}
-                />
+                <RightPanelContent active={agentPanelOpen && rightPanelTab === 'agent'}>
+                  <AgentPanel
+                    chatId={agentChatId}
+                    paperId={docInfo.paperId}
+                    fileName={docInfo.fileName}
+                    pagesProvider={collectPages}
+                    onUndock={onAgentUndock}
+                  />
+                </RightPanelContent>
               </div>
               <div className="h-full" hidden={rightPanelTab !== 'formula'}>
-                <FormulaPanel
-                  latex={formulaEditorLatex}
-                  onLatexChange={setFormulaEditorLatex}
-                  formulaCount={formulaItems.length}
-                  locatedCount={
-                    formulaItems.filter(formula => formula.region).length
-                  }
-                  isMainPdf={isMainPdf}
-                />
+                <RightPanelContent active={agentPanelOpen && rightPanelTab === 'formula'}>
+                  <FormulaPanel
+                    latex={formulaEditorLatex}
+                    onLatexChange={setFormulaEditorLatex}
+                    formulaCount={formulaItems.length}
+                    locatedCount={
+                      formulaItems.filter(formula => formula.region).length
+                    }
+                    isMainPdf={isMainPdf}
+                  />
+                </RightPanelContent>
               </div>
             </div>
           </div>

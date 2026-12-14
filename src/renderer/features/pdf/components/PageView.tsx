@@ -1,4 +1,4 @@
-import AnnotationGutter from '@renderer/features/annotations/components/AnnotationGutter'
+import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
 import HighlightLayer from '@renderer/features/annotations/components/HighlightLayer'
 import PageContextMenu from '@renderer/features/annotations/components/PageContextMenu'
 import PageOverlayControls from '@renderer/features/annotations/components/PageOverlayControls'
@@ -19,7 +19,9 @@ import { type Rect } from '@renderer/lib/pageGeometry'
 import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@renderer/lib/pdfTheme'
 import { type AnnColor } from '@shared/lib/annColors'
 import { type Annotation, type AnnotationCardOrder, type AnnotationKind, type AnnotationSegment, type AttachRegion, type ChatAttachTarget, type FormulaItem } from '@shared/types'
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+
+const AnnotationGutter = lazy(() => import('@renderer/features/annotations/components/AnnotationGutter'))
 
 /* ---- 命中工具注册（提取范围由工具自定，登记在本工具消费策略的宿主文件） ---- */
 // 公式点击识别：公式区域（消费策略=点击开面板/按需识别+手型，见 handleWrapClick 与光标 effect）
@@ -476,7 +478,10 @@ function PageView({
     pageNumber,
     setActiveAnnotationId,
   ])
-  useLayoutEffect(() => onOpeningCardLayout?.(), [onOpeningCardLayout, ov.cardsReady])
+  // 批注栏加载失败时，首屏仍可在位图就绪后打开。
+  const [gutterFailed, setGutterFailed] = useState(false)
+  const cardsReady = gutterFailed || ov.cardsReady
+  useLayoutEffect(() => onOpeningCardLayout?.(), [onOpeningCardLayout, cardsReady])
   // 页卸载即清除登记：虚拟化滚出窗口的页不再向下游供陈旧预留
   useEffect(() => () => onGutterSpillChange(pageNumber, null), [onGutterSpillChange, pageNumber])
   const linkOccurrences = new Map<string, number>()
@@ -498,7 +503,7 @@ function PageView({
       <div
         ref={wrapRef}
         data-page={pageNumber}
-        data-cards-ready={ov.cardsReady}
+        data-cards-ready={cardsReady}
         style={{
           width: size.w || 600,
           height: size.h || 800,
@@ -669,17 +674,21 @@ function PageView({
       {ov.showGutters && (
         <>
           <div aria-hidden="true" className="flex-none" style={{ width: gutterWidth }} />
-          <AnnotationGutter
-            ov={ov}
-            paperId={paperId ?? ''}
-            width={gutterWidth}
-            pageHeight={size.h || 800}
-            focusAnnId={ov.commentComposerId ?? undefined}
-            manual={annotationCardOrder}
-            enabled={annotationCardDragEnabled}
-            onDragChange={onCardDragChange}
-            onSave={(expected, order) => onSaveAnnotationCardOrder(pageNumber, expected, order)}
-          />
+          <ErrorBoundary onError={() => setGutterFailed(true)}>
+            <Suspense fallback={null}>
+              <AnnotationGutter
+                ov={ov}
+                paperId={paperId ?? ''}
+                width={gutterWidth}
+                pageHeight={size.h || 800}
+                focusAnnId={ov.commentComposerId ?? undefined}
+                manual={annotationCardOrder}
+                enabled={annotationCardDragEnabled}
+                onDragChange={onCardDragChange}
+                onSave={(expected, order) => onSaveAnnotationCardOrder(pageNumber, expected, order)}
+              />
+            </Suspense>
+          </ErrorBoundary>
         </>
       )}
 

@@ -7,7 +7,7 @@ import { logger } from '@renderer/lib/logger'
 import { RefreshCw } from 'lucide-react'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 
-interface ErrorBoundaryProps { children: ReactNode }
+interface ErrorBoundaryProps { children: ReactNode, onError?: () => void }
 interface ErrorBoundaryState { error: Error | null }
 
 export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -19,6 +19,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     logger().error('[ui] 组件加载失败:', error.message, info.componentStack ?? '')
+    this.props.onError?.()
   }
 
   render(): ReactNode {
