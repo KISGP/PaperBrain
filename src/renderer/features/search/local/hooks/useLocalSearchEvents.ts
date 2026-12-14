@@ -29,18 +29,18 @@ export function useLocalSearchIndexEvents(): void {
 }
 
 /**
- * @description 检索页挂载期间监听文库变更（题录/附件写路径）：登记索引刷新并在有查询时重发当前检索。
+ * @description 检索页挂载期间监听文库变更（题录/附件写路径）：在有查询时重发当前检索。
  */
 export function useLocalSearchLibraryEvents(): void {
   useEffect(() => {
     const refresh = (): void => {
       const store = useLocalSearchStore.getState()
-      void store.refreshIndex()
       if (store.query)
         void store.search(store.query)
     }
     const stopServer = listen('server-changed', refresh)
     const stopAttachments = listen('attachments-changed', refresh)
+    void useLocalSearchStore.getState().refreshIndex()
     refresh()
     return () => {
       stopServer()

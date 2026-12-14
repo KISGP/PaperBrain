@@ -187,6 +187,8 @@ const SECTION_KEYWORDS: Record<SectionId, string[]> = {
     '硬件加速',
   ],
   'search': [
+    '本地全文索引',
+    '重建索引',
     '搜索缓存',
     '缓存时长',
     '搜索源',

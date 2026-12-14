@@ -63,13 +63,31 @@ parentPort.on('message', (e) => {
       return
     }
     case 'refresh':
-      parentPort.postMessage({
-        type: 'refresh:ok',
-        reqId: msg.reqId,
-        progress: search.refresh(),
-      })
+      try {
+        parentPort.postMessage({
+          type: 'refresh:ok',
+          reqId: msg.reqId,
+          progress: search.refresh(msg.rebuild),
+        })
+      }
+      catch (error) {
+        const message = error instanceof Error
+          ? error.message
+          : String(error)
+        parentPort.postMessage({
+          type: 'refresh:ok',
+          reqId: msg.reqId,
+          progress: {
+            indexing: false,
+            total: 0,
+            completed: 0,
+            failed: 0,
+            error: message,
+          },
+        })
+      }
       return
     case 'dirty':
-      search.markDirty(msg.paperIds)
+      search.markDirty()
   }
 })

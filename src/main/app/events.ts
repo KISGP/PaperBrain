@@ -16,35 +16,24 @@ import log from 'electron-log/main'
 
 const pickerLog = log.scope('tab-attachments-picker')
 
-/**
- * @description 库变更事件 → 本地文库置脏的单点钩子（后端装配时接 Deps 置脏端口）。
- */
-let libraryDirtyHook: ((paperIds?: string[]) => void) | null = null
+type FileChangeHook = (paperId: string, fileNames?: string[]) => void
+let fileChangeHook: FileChangeHook | null = null
 
 /**
- * @description 接线本地文库置脏钩子。
- * @param fn 置脏实现，传入 null 解除接线。
+ * @description 接入附件内容变更通知。数据库变更由主库事务直接登记。
  */
-export function setLibraryDirtyHook(fn: ((paperIds?: string[]) => void) | null): void {
-  libraryDirtyHook = fn
+export function setFileChangeHook(fn: FileChangeHook | null): void {
+  fileChangeHook = fn
 }
 
 /**
- * @description 广播主进程业务事件，并将文库变更交给本地全文索引处理。
+ * @description 广播主进程业务事件，附件磁盘变化另行通知检索服务。
  */
 export function broadcastBackendEvent(event: string, payload: unknown): void {
-  if (event === 'server-changed') {
-    libraryDirtyHook?.()
-  }
-  else if (event === 'paper-tags-changed' || event === 'paper-tags-updated') {
-    const ids = (payload as { paperIds: string[] }).paperIds
-    libraryDirtyHook?.(ids)
-  }
-  else if (event === 'attachments-changed') {
-    const id = (payload as { paperId?: unknown } | null)?.paperId
-    libraryDirtyHook?.(typeof id === 'string' && id
-      ? [id]
-      : undefined)
+  if (event === 'attachments-changed') {
+    const change = payload as { paperId?: string, fileNames?: string[] } | null
+    if (change?.paperId)
+      fileChangeHook?.(change.paperId, change.fileNames)
   }
   broadcast('event', { event, payload })
 }

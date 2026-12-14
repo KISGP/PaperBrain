@@ -53,8 +53,6 @@ export interface FigureDeps {
   emit: Emitter
   taskWaiters: Map<string, Array<(result: ExtractResult) => void>>
   files: AttachmentFiles
-  /** 提取产物落库后置脏本地全文索引（图表/公式/参考文献/大纲均进索引）。 */
-  markLibraryDirty: (paperIds?: string[]) => void
 }
 
 /**
@@ -297,11 +295,11 @@ function discardFigureDirs(itemDir: string, row: ExtractTaskRow): void {
  * @description 为任务引擎提供载荷、页框、产物提交、结算通知和检测结果回调。
  */
 export function createRunner(
-  deps: Pick<FigureDeps, 'core' | 'detectPool' | 'emit' | 'taskWaiters' | 'markLibraryDirty'>,
+  deps: Pick<FigureDeps, 'core' | 'detectPool' | 'emit' | 'taskWaiters'>,
   onAbstract: (rowId: string, result: PageLayoutResult) => void,
   onTranslateDetect: (rowId: string, result: TranslateDetectResult) => void,
 ): RowRunner {
-  const { core, detectPool, emit, taskWaiters, markLibraryDirty } = deps
+  const { core, detectPool, emit, taskWaiters } = deps
   const figureRuns = new WeakMap<ExtractTaskRow, FigureRun>()
   const formulaAtRows = new Map<string, string>()
   return {
@@ -342,7 +340,6 @@ export function createRunner(
         else {
           clearFormulasFor(core.handle, row.paperId, row.attachmentId)
         }
-        markLibraryDirty([row.paperId])
       }
     },
     onEvent(row, ev) {
@@ -454,9 +451,6 @@ export function createRunner(
           }
         }
         emit('formulas-idle', { paperId })
-        markLibraryDirty(paperId
-          ? [paperId]
-          : undefined)
         resolveTaskWaiters(taskWaiters, row.id, r)
         return
       }
@@ -502,9 +496,6 @@ export function createRunner(
         if (r.type === 'done') {
           figLog.info(`extract done ${paperId} :: ${pdfName} figures=${r.count}`)
           emit('figures-extracted', { paperId, pdfName, count: r.count })
-          markLibraryDirty(paperId
-            ? [paperId]
-            : undefined)
         }
         else {
           try {

@@ -28,7 +28,19 @@ export interface SearchRequestPayload { type: 'search', query: string, cursor: s
 /**
  * @description 刷新请求载荷。
  */
-export interface RefreshRequestPayload { type: 'refresh' }
+export interface RefreshRequestPayload { type: 'refresh', rebuild: boolean }
+
+/**
+ * @description 待索引任务，空附件编号代表元数据。
+ */
+export interface IndexChange {
+  /** 论文编号。 */
+  paper_id: string
+  /** 附件编号。 */
+  attachment_id: string
+  /** 本次变更的确认凭据。 */
+  revision: string
+}
 
 /**
  * @description 主进程 → worker 消息。
@@ -36,7 +48,7 @@ export interface RefreshRequestPayload { type: 'refresh' }
 export type WorkerRequest
   = | (SearchRequestPayload & { reqId: number })
     | (RefreshRequestPayload & { reqId: number })
-    | { type: 'dirty', paperIds?: string[] }
+    | { type: 'dirty' }
 
 /**
  * @description worker → 主进程消息。
@@ -53,4 +65,5 @@ export type WorkerResponse
   | { type: 'search:err', reqId: number, message: string }
   | { type: 'refresh:ok', reqId: number, progress: LibrarySearchProgress }
   | { type: 'progress', progress: LibrarySearchProgress }
+  | { type: 'indexed', changes: IndexChange[] }
   | { type: 'scan:failed', message: string }

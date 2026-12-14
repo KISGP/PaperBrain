@@ -580,9 +580,10 @@ export interface Api extends ZoteroApi {
   ) => Promise<LibrarySearchResult>
   /**
    * @description 请求刷新本机论文库的全文索引。
+   * @param rebuild 主动重建时传入 true，重新提取附件文字。
    * @returns 当前索引进度。
    */
-  refreshLibrarySearch: () => Promise<LibrarySearchProgress>
+  refreshLibrarySearch: (rebuild?: boolean) => Promise<LibrarySearchProgress>
   /** 搜索缓存条数（设置页清理区展示）。 */
   searchCacheCount: () => Promise<number>
   /** 清空搜索缓存（设置页清理按钮）。 */

@@ -7,9 +7,9 @@ import { type Cmd } from '@main/app/backend'
 import { addPaper } from '@main/app/workflows/addPaper'
 import { deletePaper } from '@main/app/workflows/deletePaper'
 import { exportMarkdown } from '@main/app/workflows/exportMarkdown'
-import { getAttachment, getAttachmentByItem } from '@main/domains/attachments'
+import { getAttachmentByItem } from '@main/domains/attachments'
 import { locatePaper, normalizePaperLocate, normalizePaperQuery, queryPaperPage, resolveBulkIds } from '@main/domains/papers/query'
-import { deleteAnnotation, getAnnotation, insertAnnotation, listAnnotationCardLayouts, parseAnnotationCardOrder, saveAnnotationCardLayout, updateAnnotation } from '@main/domains/papers/repos/annotations'
+import { deleteAnnotation, insertAnnotation, listAnnotationCardLayouts, parseAnnotationCardOrder, saveAnnotationCardLayout, updateAnnotation } from '@main/domains/papers/repos/annotations'
 import { inheritedTagIds } from '@main/domains/papers/repos/easyScholar'
 import { addToGroup, allGroups, deleteGroup, insertGroup, removeFromGroup, renameGroup, reorderGroups } from '@main/domains/papers/repos/groups'
 import { addTag, allTags, attachTagToItems, changeVenueTag, deleteTags, getPaper, graphPapers, membershipCounts, renameTag, reorderTags, setTagColor } from '@main/domains/papers/repos/papers'
@@ -116,9 +116,6 @@ export const commands: Record<string, Cmd> = {
   },
   rename_venue: (d, a) => {
     const r = renameVenue(d.core.handle, String(a.id), String(a.name ?? ''))
-    // 出处名影响引用论文的展示与全文索引内容：置脏受影响论文；字典变更随 server-changed 广播
-    if (r.referrerIds.length)
-      d.markLibraryDirty(r.referrerIds)
     d.emit('server-changed', null)
     return { merged: r.merged, moved: r.referrerIds.length }
   },
@@ -147,12 +144,7 @@ export const commands: Record<string, Cmd> = {
           String(a.id),
         ],
       })
-      return r
     }
-    // 题录/注释/成员等字段都进本地全文索引，任意 patch 均置脏该论文
-    d.markLibraryDirty([
-      String(a.id),
-    ])
     return r
   },
   delete_paper: (d, a) => deletePaper(d, String(a.id)),
@@ -179,12 +171,10 @@ export const commands: Record<string, Cmd> = {
         : null
     if (!att)
       throw new Error('附件不存在，标注无法锚定文件')
-    const r = insertAnnotation(d.core.handle, {
+    return insertAnnotation(d.core.handle, {
       ...payload,
       attachmentId: att.id,
     })
-    d.markLibraryDirty([paperId])
-    return r
   },
   update_annotation: (d, a) => {
     const r = updateAnnotation(
@@ -194,22 +184,9 @@ export const commands: Record<string, Cmd> = {
     )
     if (!r)
       throw new Error('annotation not found')
-    // 标注文本进本地全文索引：经附件行反查论文 id 置脏
-    const att = getAttachment(d.core.handle, String((r as { attachmentId?: unknown }).attachmentId ?? ''))
-    if (att)
-      d.markLibraryDirty([att.item_id])
     return r
   },
-  delete_annotation: (d, a) => {
-    const ann = getAnnotation(d.core.handle, String(a.id))
-    const r = deleteAnnotation(d.core.handle, String(a.id))
-    if (r && ann) {
-      const att = getAttachment(d.core.handle, String(ann.attachmentId ?? ''))
-      if (att)
-        d.markLibraryDirty([att.item_id])
-    }
-    return r
-  },
+  delete_annotation: (d, a) => deleteAnnotation(d.core.handle, String(a.id)),
   list_annotation_card_layouts: (d, a) => {
     const att = getAttachmentByItem(d.core.handle, String(a.paperId ?? ''), String(a.fileName ?? ''))
     return att?.ext === 'pdf'
@@ -257,17 +234,11 @@ export const commands: Record<string, Cmd> = {
   },
   rename_tag: (d, a) => {
     const r = renameTag(d.core.handle, String(a.id), String(a.name ?? ''))
-    // 标签名影响挂载论文的展示与全文索引内容：置脏受影响论文；字典变更随 server-changed 广播
-    if (r.itemIds.length)
-      d.markLibraryDirty(r.itemIds)
     d.emit('server-changed', null)
     return { merged: r.merged, moved: r.itemIds.length }
   },
   delete_tags: (d, a) => {
     const r = deleteTags(d.core.handle, (a.ids ?? []) as string[])
-    // 摘除式删除改变论文标签：置脏受影响论文；字典变更广播
-    if (r.itemIds.length)
-      d.markLibraryDirty(r.itemIds)
     d.emit('server-changed', null)
     return { removed: r.removed, affected: r.itemIds.length }
   },

@@ -6,13 +6,14 @@ import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { NumberInput } from '@renderer/components/ui/NumberInput'
 import SectionCard from '@renderer/components/ui/SectionCard'
+import { useLocalSearchStore } from '@renderer/features/search/local/store'
 import EasyScholarSettings from '@renderer/features/settings/components/search/EasyScholarSettings'
 import SearchSourcesPanel from '@renderer/features/settings/components/search/SearchSources'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
 import { SEARCH_CACHE_TTL_DEF } from '@shared/lib/settingsMeta'
-import { Trash2 } from 'lucide-react'
+import { RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 
@@ -21,6 +22,26 @@ import toast from 'react-hot-toast'
  */
 export default function SearchPanel() {
   const { settings } = useApp()
+  const indexing = useLocalSearchStore(state => state.progress.indexing)
+  const [requesting, setRequesting] = useState(false)
+  const rebuildIndex = async () => {
+    if (indexing || requesting)
+      return
+    setRequesting(true)
+    try {
+      const progress = await window.api.refreshLibrarySearch(true)
+      if (progress.error)
+        toast.error(progress.error)
+      else
+        useLocalSearchStore.getState().setProgress(progress)
+    }
+    catch (error) {
+      toast.error(`重建索引失败：${String(error)}`)
+    }
+    finally {
+      setRequesting(false)
+    }
+  }
   // 搜索缓存 TTL（分钟，0=不缓存；非法/缺省回落 5）
   const configuredCacheTtl = String(
     Number.isFinite(Number(settings.searchCacheTtl))
@@ -80,6 +101,21 @@ export default function SearchPanel() {
 
   return (
     <>
+      <GroupCaption>本地文库</GroupCaption>
+      <SectionCard>
+        <SettingRow
+          label="本地全文索引"
+          description="搜索结果缺失时，可重新索引全部论文和附件。重建期间只能搜到已处理的内容。"
+          control={(
+            <Button variant="ghost" type="button" disabled={indexing || requesting} onClick={() => void rebuildIndex()}>
+              <RefreshCw />
+              {indexing || requesting
+                ? '索引中…'
+                : '重建索引'}
+            </Button>
+          )}
+        />
+      </SectionCard>
       <GroupCaption>缓存</GroupCaption>
       <SectionCard>
         <SettingRow

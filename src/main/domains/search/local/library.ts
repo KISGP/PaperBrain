@@ -9,7 +9,7 @@ import type Database from 'better-sqlite3'
 import { setImmediate } from 'node:timers/promises'
 import { buildExcerpt } from '@main/domains/search/local/excerpt'
 import { type IndexProgressHandle } from '@main/domains/search/local/indexing'
-import { type WorkerResponse, type WorkerSearchItem } from '@main/domains/search/local/protocol'
+import { type IndexChange, type WorkerResponse, type WorkerSearchItem } from '@main/domains/search/local/protocol'
 import { DEFAULT_PAGE_SIZE, type Evidence, type FtsHit, ftsPhrase, isDuplicateEvidence, MATCH_LINES_MAX, matchedTermsOf, PAGE_SIZE_MAX, readPage } from '@main/domains/search/local/query'
 import { scanScope } from '@main/domains/search/local/scanning'
 import { ANNOTATION_SEP, createSchema } from '@main/domains/search/local/schema'
@@ -30,12 +30,13 @@ export class LibrarySearch {
   private ready = false
   private suggest: TypoSuggest | undefined
   private scanRunning = false
-  private scanFinished = false
+  private bootstrap = false
+  private checkFiles = true
+  private retryFiles = false
+  private pending = true
+  private attempted = new Set<string>()
   private failStreak = 0
   private blocked = false
-  /** 增量脏集：已定位受影响论文的写路径逐篇登记；无参置脏（字典/批量/同步）置全库标记。 */
-  private dirtyIds = new Set<string>()
-  private dirtyAll = false
   private lastProgressAt = 0
   private lastProgressCompleted = -1
   private progress: LibrarySearchProgress = {
@@ -91,21 +92,11 @@ export class LibrarySearch {
   }
 
   /**
-   * @description 登记文库变更：指定论文走增量脏集，无参为全库重扫。
-   * @param paperIds 受影响论文 id；缺省视为全库变更。
-   * @remarks 扫描期间的变更合并到下一轮；连续失败被阻断时只登记变更。
+   * @description 通知进程消费主库变更，扫描中的通知合并到下一轮。
    */
-  markDirty(paperIds?: string[]): void {
-    if (paperIds == null) {
-      this.dirtyAll = true
-    }
-    else {
-      for (const id of paperIds) {
-        if (id)
-          this.dirtyIds.add(id)
-      }
-    }
-    if (!this.blocked)
+  markDirty(): void {
+    this.pending = true
+    if (this.ready && !this.blocked)
       this.kickScan()
   }
 
@@ -213,11 +204,23 @@ export class LibrarySearch {
 
   /**
    * @description 请求刷新元数据与附件索引，并立即返回当前进度。
+   * @param rebuild 仅在用户明确请求时重建派生索引。
    * @returns 当前索引进度。
    * @remarks 刷新是显式意愿，不受连续失败阻断；扫描成功即解除阻断。
    */
-  refresh(): LibrarySearchProgress {
-    this.ensureSchema()
+  refresh(rebuild = false): LibrarySearchProgress {
+    if (this.scanRunning)
+      return this.snapshotProgress()
+    const retry = !!(this.progress.failed || this.progress.error)
+    if (retry)
+      this.ready = false
+    this.ensureSchema(rebuild)
+    if (rebuild || retry) {
+      this.pending = true
+      this.checkFiles = this.checkFiles || rebuild || this.bootstrap
+      this.retryFiles = retry
+      this.attempted.clear()
+    }
     this.kickScan()
     return this.snapshotProgress()
   }
@@ -225,41 +228,28 @@ export class LibrarySearch {
   /**
    * @description 建立本地 FTS 表、附件版本表（含断页进度）与拼写词表。
    */
-  private ensureSchema(): void {
-    if (this.ready)
+  private ensureSchema(rebuild = false): void {
+    if (this.ready && !rebuild)
       return
-    createSchema(this.localDb)
+    this.bootstrap = createSchema(this.localDb, rebuild)
     this.suggest = new TypoSuggest(this.localDb)
     this.ready = true
-  }
-
-  /**
-   * @description 是否还有尚未纳入扫描的文库变更。
-   */
-  private get hasDirtyChanges(): boolean {
-    return this.dirtyAll || this.dirtyIds.size > 0
   }
 
   /**
    * @description 启动一次索引刷新，并在结束后处理期间累积的变更。
    */
   private kickScan(): void {
-    if (this.scanRunning || (this.scanFinished && !this.hasDirtyChanges))
+    if (this.scanRunning || !this.pending)
       return
+    this.pending = false
     this.scanRunning = true
-    this.progress = {
-      indexing: true,
-      total: 0,
-      completed: 0,
-      failed: 0,
-    }
-    this.publishProgress(true)
     void this.runScan()
       .catch((error: unknown) => {
         const message = error instanceof Error
           ? error.message
           : String(error)
-        this.scanFinished = false
+        this.pending = true
         this.failStreak += 1
         if (this.failStreak >= FAIL_STREAK_MAX)
           this.blocked = true
@@ -269,31 +259,36 @@ export class LibrarySearch {
       })
       .finally(() => {
         this.scanRunning = false
-        if (!this.blocked && this.hasDirtyChanges)
+        if (!this.blocked && this.pending)
           this.kickScan()
       })
   }
 
   /**
-   * @description 首次建索引、全库变更或上一轮扫描异常退出时全量扫描，否则只重建脏集论文。
+   * @description 按版本去重，避免确认消息尚未送达或单个坏文件导致重复处理。
    */
   private async runScan(): Promise<void> {
-    const full = !this.scanFinished || this.dirtyAll
-    this.dirtyAll = false
-    const ids = full
-      ? undefined
-      : [...this.dirtyIds]
-    this.dirtyIds.clear()
-    await scanScope(
-      {
-        serverDb: this.serverDb,
-        localDb: this.localDb,
-        dataDir: this.dataDir,
-        progress: this.progressHandle,
-        rebuildVocab: () => this.suggest?.rebuild() ?? Promise.resolve(),
-      },
-      ids,
-    )
+    const rows = this.serverDb.prepare<[], IndexChange>(
+      'SELECT paper_id, attachment_id, revision FROM library_search_pending',
+    ).all()
+    const changes = rows.filter(row => !this.attempted.has(row.revision))
+    if (!changes.length && !this.checkFiles && !this.retryFiles && !this.bootstrap)
+      return
+    const indexed = await scanScope({
+      serverDb: this.serverDb,
+      localDb: this.localDb,
+      dataDir: this.dataDir,
+      progress: this.progressHandle,
+      bootstrap: this.bootstrap,
+      checkFiles: this.checkFiles,
+      retryFiles: this.retryFiles,
+    }, changes)
+    this.attempted = new Set(rows.map(row => row.revision))
+    this.retryFiles = false
+    this.checkFiles = false
+    this.bootstrap = false
+    if (indexed.length)
+      this.post({ type: 'indexed', changes: indexed })
     this.failStreak = 0
     this.blocked = false
     this.finishScan()
@@ -310,7 +305,6 @@ export class LibrarySearch {
       currentPage: undefined,
       totalPages: undefined,
     }
-    this.scanFinished = true
     this.publishProgress(true)
   }
 

@@ -14,5 +14,5 @@ export const commands: Record<string, Cmd> = {
       Number(a.limit ?? DEFAULT_PAGE_SIZE),
     ),
 
-  search_library_refresh: d => d.librarySearch.refresh(),
+  search_library_refresh: (d, a) => d.librarySearch.refresh(a.rebuild === true),
 }

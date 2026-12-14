@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { queueDownloadedFiles } from '@main/domains/search/local'
 import { applyRecordChanges } from '@main/domains/sync/engine/apply'
 import { MANIFEST_VERSION } from '@main/domains/sync/engine/constants'
 import { getFileAssets, inspectLocalFiles, prepareFileSync, removeUnreferencedLocalAssets } from '@main/domains/sync/engine/files'
@@ -461,6 +462,13 @@ async function runSyncAttempt(
     resumeExistingObjects,
     onHistoryItem,
   )
+  if (fileTransfer.downloadedFiles) {
+    const downloaded = filePlan.assets.filter(({ key, table }) => {
+      const choice = filePlan.choices.get(key)
+      return table === 'attachments' && choice?.source === 'remote' && choice.hash !== filePlan.localFiles.get(key)?.hash
+    })
+    queueDownloadedFiles(core.handle.raw, downloaded.map(asset => asset.key))
+  }
   report({
     phase: 'publishing',
     currentItem: null,

@@ -4,3 +4,4 @@
 
 export { LibrarySearchClient } from './client'
 export { commands } from './commands'
+export { queueDownloadedFiles } from './pending'

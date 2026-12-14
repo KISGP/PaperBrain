@@ -193,7 +193,6 @@ export const commands: Record<string, Cmd> = {
         extractor: d.extractor,
         waiters: d.outlineWaiters,
         files: d.files,
-        markLibraryDirty: d.markLibraryDirty,
       },
       String(a.paperId ?? ''),
       String(a.fileName ?? ''),

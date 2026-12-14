@@ -811,7 +811,7 @@ const api = {
   /**
    * @description 请求刷新本机论文库全文索引。
    */
-  refreshLibrarySearch: () => invoke('search_library_refresh'),
+  refreshLibrarySearch: (rebuild = false) => invoke('search_library_refresh', { rebuild }),
   searchCacheCount: () => invoke('search_cache_count'),
   searchCacheClear: () => invoke('search_cache_clear'),
   /**

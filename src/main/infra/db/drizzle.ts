@@ -691,10 +691,21 @@ export const serverTables: SQLiteTable[] = [
   feedItems,
 ]
 
+// 队列只供本机消费，不能加入同步表集合。删除后仍需凭原编号清理索引。
+const librarySearchPending = sqliteTable('library_search_pending', {
+  paperId: text('paper_id').notNull(),
+  attachmentId: text('attachment_id').notNull(),
+  revision: text('revision').notNull(),
+}, t => [
+  primaryKey({
+    columns: [t.paperId, t.attachmentId],
+  }),
+])
+
 /**
  * @description 文库数据库建表集合，包含设备侧内部标记。
  */
-export const serverSchemaTables: SQLiteTable[] = [...serverTables, syncConflictCommit]
+export const serverSchemaTables: SQLiteTable[] = [...serverTables, syncConflictCommit, librarySearchPending]
 
 /**
  * @description 设备域表集合（local.sqlite，永不离开本机；settings 表对象与 server 集合共用，

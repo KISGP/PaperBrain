@@ -17,8 +17,6 @@ export interface OutlineDeps {
   extractor: ExtractorService
   waiters: Map<string, (result: TranslateDetectResult) => void>
   files: AttachmentFiles
-  /** 大纲落库后置脏本地全文索引（大纲标题进索引）。 */
-  markLibraryDirty: (paperIds?: string[]) => void
 }
 
 /**
@@ -127,6 +125,5 @@ export async function extractForAttachment(
   if (!nodes.length)
     throw new Error('未识别到可用标题')
   put(core.handle, attachmentId, nodes)
-  deps.markLibraryDirty([paperId])
   return nodes
 }

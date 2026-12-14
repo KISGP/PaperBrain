@@ -3,7 +3,7 @@
  */
 
 import { performance } from 'node:perf_hooks'
-import { setLibraryDirtyHook } from '@main/app/events'
+import { setFileChangeHook } from '@main/app/events'
 import { AgentService, type CanvasSource, type ChatDataSources, type FigureImageSource, type FormulaSource, openChatsConn } from '@main/domains/agent'
 import { allAttachments, type AttachmentDeps, defaultPdfAttachment, getAttachment, getAttachmentByItem, insertAttachment, listAttachmentRows, repairAttachments, replacePdf } from '@main/domains/attachments'
 import { type CanvasService, createCanvasService } from '@main/domains/canvas'
@@ -98,11 +98,6 @@ export interface Deps {
   attachmentDeps: AttachmentDeps
   /** 本地文库检索服务（检索 worker 的主进程 RPC 门面）。 */
   librarySearch: LibrarySearchClient
-  /**
-   * 本地文库置脏端口：索引内容写路径通知检索 worker 重扫描。
-   * @param paperIds 受影响论文 id；缺省视为全库变更。
-   */
-  markLibraryDirty: (paperIds?: string[]) => void
 }
 
 /**
@@ -146,7 +141,7 @@ export function initBackend(
     return {
       ...prepared,
       close: () => {
-        setLibraryDirtyHook(null)
+        setFileChangeHook(null)
         stopRepair(figDeps)
         for (const stop of [
           () => easyScholar.close(),
@@ -194,15 +189,21 @@ function prepareBackend(
       onStartupTiming(phase, performance.now() - startedAt)
     }
   }
-  const { handle, localHandle } = measureStartupPhase('sqliteSchema', () => {
+  const { handle, localHandle, librarySearch } = measureStartupPhase('sqliteSchema', () => {
     const server = openServerConn(dataDir)
     handles.push(server)
     ensureSchema(server, serverSchemaTables, serverMigrations, SERVER_SCHEMA_VERSION, extraSchemaSql)
     const local = openLocalConn(dataDir)
     handles.push(local)
     ensureSchema(local, localTables, localMigrations, LOCAL_SCHEMA_VERSION)
+    const librarySearch = new LibrarySearchClient(
+      dataDir,
+      server.raw,
+      emit,
+      id => getPaper(server, id) as PaperDetail | null,
+    )
     recoverConflictResolutionOnStartup({ dataDir, handle: server, localHandle: local })
-    return { handle: server, localHandle: local }
+    return { handle: server, localHandle: local, librarySearch }
   })
   const backendAssemblyStartedAt = performance.now()
   // 迁移后首次启动：队列里的绝对 PDF 路径指向前一位置，统一改写到新根（重启修复）
@@ -253,13 +254,6 @@ function prepareBackend(
     emit,
     getSettings: () => getSettings(core),
   })
-  // 本地文库检索（检索 worker 门面）：置脏端口与事件置脏钩子共走同一实例
-  const librarySearch = new LibrarySearchClient(
-    dataDir,
-    emit,
-    id => getPaper(handle, id) as PaperDetail | null,
-  )
-  const markLibraryDirty = (paperIds?: string[]): void => librarySearch.markDirty(paperIds)
 
   const runner = createRunner(
     {
@@ -267,7 +261,6 @@ function prepareBackend(
       detectPool,
       emit,
       taskWaiters: extractionWaiters,
-      markLibraryDirty,
     },
     (rowId, result) => {
       const resolve = abstractWaiters.get(rowId)
@@ -325,7 +318,6 @@ function prepareBackend(
     emit,
     taskWaiters: extractionWaiters,
     files: attachmentFiles,
-    markLibraryDirty,
   }
   // 附件业务的端口实现（标签占用、提取副作用、提取任务路径改写）
   const attachmentDeps: AttachmentDeps = {
@@ -474,7 +466,6 @@ function prepareBackend(
     download,
     attachmentDeps,
     librarySearch,
-    markLibraryDirty,
   }
   onStartupTiming(
     'backendAssembly',
@@ -500,7 +491,7 @@ function prepareBackend(
     deps,
     start: () => {
       initCache(dataDir)
-      setLibraryDirtyHook(deps.markLibraryDirty)
+      setFileChangeHook((id, names) => deps.librarySearch.filesChanged(id, names))
       void setAppProxy(String(settings.proxy ?? '')).catch((error) => {
         log.scope('proxy').error('应用级代理设置失败', error)
       }).then(() => deps.easyScholar.start()).catch(error => log.scope('easy-scholar').warn('无法启动期刊刷新。', error))

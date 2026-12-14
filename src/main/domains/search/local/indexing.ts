@@ -5,7 +5,7 @@
 
 import type Database from 'better-sqlite3'
 import { readFile, stat } from 'node:fs/promises'
-import { ANNOTATION_SEP, FILES_TABLE, FTS_TABLE } from '@main/domains/search/local/schema'
+import { ANNOTATION_SEP, FILES_TABLE, ROWS_TABLE } from '@main/domains/search/local/schema'
 import { attachmentPathIn } from '@main/infra/paths'
 import { extractPdfPages } from '@main/infra/pdfiumText'
 import { JSON_CANVAS_EXT } from '@shared/lib/attachmentKinds'
@@ -91,6 +91,8 @@ export interface AttachmentRow {
 }
 
 interface FileState {
+  file_name: string
+  paper_id: string
   file_size: number
   file_mtime: number
   state: string
@@ -189,10 +191,8 @@ function normalizeText(value: string): string {
  */
 export function indexMetadata(serverDb: Database.Database, localDb: Database.Database, paper: PaperRow): void {
   const deleteKinds = METADATA_KINDS.map(() => '?').join(', ')
-  localDb.prepare(`DELETE FROM ${FTS_TABLE} WHERE paper_id = ? AND source_kind IN (${deleteKinds})`)
-    .run(paper.id, ...METADATA_KINDS)
   const insert = localDb.prepare(
-    `INSERT INTO ${FTS_TABLE} (paper_id, source_kind, source_id, file_name, page, body)
+    `INSERT INTO ${ROWS_TABLE} (paper_id, source_kind, source_id, file_name, page, body)
      VALUES (?, ?, ?, ?, ?, ?)`,
   )
   const rows: Array<[string, string | null, string | null, number | null, string]> = []
@@ -277,12 +277,30 @@ export function indexMetadata(serverDb: Database.Database, localDb: Database.Dat
   ).all(paper.id) as Array<{ nodes: string, attachment_id: string, file_name: string }>
   for (const row of outlines) add('outline', row.attachment_id, row.file_name, null, textFields(row.nodes, ['title', 'text', 'label']))
 
-  const write = localDb.transaction(() => {
-    for (const [kind, sourceId, fileName, page, body] of rows) {
-      insert.run(paper.id, kind, sourceId, fileName, page, body)
+  // 同页可能有多条完全相同的批注，按出现次数匹配，避免修改标题时重写其余正文和词频。
+  const previous = localDb.prepare(
+    `SELECT id, source_kind, source_id, file_name, page, body FROM ${ROWS_TABLE}
+     WHERE paper_id = ? AND source_kind IN (${deleteKinds})`,
+  ).raw().all(paper.id, ...METADATA_KINDS) as Array<[number, ...typeof rows[number]]>
+  const remaining = new Map<string, number[]>()
+  for (const [id, ...row] of previous) {
+    const key = JSON.stringify(row)
+    const ids = remaining.get(key)
+    if (ids)
+      ids.push(id)
+    else
+      remaining.set(key, [id])
+  }
+  const added = rows.filter(row => remaining.get(JSON.stringify(row))?.pop() == null)
+  const remove = localDb.prepare(`DELETE FROM ${ROWS_TABLE} WHERE id = ?`)
+  localDb.transaction(() => {
+    for (const ids of remaining.values()) {
+      for (const id of ids)
+        remove.run(id)
     }
-  })
-  write()
+    for (const row of added)
+      insert.run(paper.id, ...row)
+  })()
 }
 
 /**
@@ -298,7 +316,7 @@ function insertText(localDb: Database.Database, attachment: AttachmentRow, kind:
   if (!text)
     return
   localDb.prepare(
-    `INSERT INTO ${FTS_TABLE} (paper_id, source_kind, source_id, file_name, page, body)
+    `INSERT INTO ${ROWS_TABLE} (paper_id, source_kind, source_id, file_name, page, body)
      VALUES (?, ?, ?, ?, ?, ?)`,
   ).run(attachment.paper_id, kind, attachment.id, attachment.file_name, page, text)
 }
@@ -310,7 +328,7 @@ function insertText(localDb: Database.Database, attachment: AttachmentRow, kind:
  */
 function deleteAttachmentRows(localDb: Database.Database, attachmentId: string): void {
   localDb.prepare(
-    `DELETE FROM ${FTS_TABLE} WHERE source_id = ? AND source_kind IN ('pdf', 'attachment')`,
+    `DELETE FROM ${ROWS_TABLE} WHERE source_id = ? AND source_kind IN ('pdf', 'attachment')`,
   ).run(attachmentId)
 }
 
@@ -323,12 +341,14 @@ function deleteAttachmentRows(localDb: Database.Database, attachmentId: string):
  * @param error 错误消息。
  */
 function recordFileFailure(localDb: Database.Database, attachment: AttachmentRow, size: number, mtime: number, error: string): void {
-  deleteAttachmentRows(localDb, attachment.id)
-  localDb.prepare(
-    `INSERT OR REPLACE INTO ${FILES_TABLE}
-     (attachment_id, paper_id, file_name, file_size, file_mtime, state, error)
-     VALUES (?, ?, ?, ?, ?, 'failed', ?)`,
-  ).run(attachment.id, attachment.paper_id, attachment.file_name, size, mtime, error)
+  localDb.transaction(() => {
+    deleteAttachmentRows(localDb, attachment.id)
+    localDb.prepare(
+      `INSERT OR REPLACE INTO ${FILES_TABLE}
+       (attachment_id, paper_id, file_name, file_size, file_mtime, state, error)
+       VALUES (?, ?, ?, ?, ?, 'failed', ?)`,
+    ).run(attachment.id, attachment.paper_id, attachment.file_name, size, mtime, error)
+  })()
 }
 
 /**
@@ -375,10 +395,12 @@ async function indexPdf(
   for (const { page: pageNumber, text } of pages) {
     const kept = referencesGate(text, refsMode)
     refsMode = kept.inRefs
-    if (kept.text)
-      insertText(localDb, attachment, 'pdf', pageNumber, kept.text)
+    localDb.transaction(() => {
+      if (kept.text)
+        insertText(localDb, attachment, 'pdf', pageNumber, kept.text)
+      recordPartialPages(localDb, attachment, size, mtimeMs, pageNumber, pageCount)
+    })()
     progress.page(pageNumber, pageCount)
-    recordPartialPages(localDb, attachment, size, mtimeMs, pageNumber, pageCount)
     if (pageNumber % 8 === 0 || pageNumber === pageCount) {
       progress.publish()
       await progress.yield()
@@ -430,11 +452,13 @@ export async function indexAttachment(
   }
   const previous = localDb
     .prepare(
-      `SELECT file_size, file_mtime, state, indexed_pages, total_pages FROM ${FILES_TABLE} WHERE attachment_id = ?`,
+      `SELECT paper_id, file_name, file_size, file_mtime, state, indexed_pages, total_pages FROM ${FILES_TABLE} WHERE attachment_id = ?`,
     )
     .get(attachment.id) as FileState | undefined
   const unchanged
     = previous != null
+      && previous.file_name === attachment.file_name
+      && previous.paper_id === attachment.paper_id
       && previous.file_size === fileInfo.size
       && previous.file_mtime === fileInfo.mtimeMs
   if (previous?.state === 'indexed' && unchanged)
@@ -444,12 +468,12 @@ export async function indexAttachment(
     = previous?.state === 'partial' && unchanged
       ? (previous.indexed_pages ?? 0) + 1
       : null
-  if (resumePage == null)
-    deleteAttachmentRows(localDb, attachment.id)
   progress.currentFile(attachment.file_name)
   try {
     const ext = attachment.ext.toLowerCase()
     if (ext === 'pdf') {
+      if (resumePage == null)
+        deleteAttachmentIndex(localDb, attachment.id)
       const pageCount = await indexPdf(
         localDb,
         attachment,
@@ -476,12 +500,15 @@ export async function indexAttachment(
             'description',
           ])
         : raw
-      insertText(localDb, attachment, 'attachment', null, body)
-      localDb.prepare(
-        `INSERT OR REPLACE INTO ${FILES_TABLE}
-         (attachment_id, paper_id, file_name, file_size, file_mtime, state, error, indexed_pages, total_pages)
-         VALUES (?, ?, ?, ?, ?, 'indexed', NULL, NULL, NULL)`,
-      ).run(attachment.id, attachment.paper_id, attachment.file_name, fileInfo.size, fileInfo.mtimeMs)
+      localDb.transaction(() => {
+        deleteAttachmentRows(localDb, attachment.id)
+        insertText(localDb, attachment, 'attachment', null, body)
+        localDb.prepare(
+          `INSERT OR REPLACE INTO ${FILES_TABLE}
+           (attachment_id, paper_id, file_name, file_size, file_mtime, state, error, indexed_pages, total_pages)
+           VALUES (?, ?, ?, ?, ?, 'indexed', NULL, NULL, NULL)`,
+        ).run(attachment.id, attachment.paper_id, attachment.file_name, fileInfo.size, fileInfo.mtimeMs)
+      })()
     }
     return {}
   }
@@ -501,8 +528,10 @@ export async function indexAttachment(
  * @param paperId 论文 id。
  */
 export function deletePaperIndex(localDb: Database.Database, paperId: string): void {
-  localDb.prepare(`DELETE FROM ${FTS_TABLE} WHERE paper_id = ?`).run(paperId)
-  localDb.prepare(`DELETE FROM ${FILES_TABLE} WHERE paper_id = ?`).run(paperId)
+  localDb.transaction(() => {
+    localDb.prepare(`DELETE FROM ${ROWS_TABLE} WHERE paper_id = ?`).run(paperId)
+    localDb.prepare(`DELETE FROM ${FILES_TABLE} WHERE paper_id = ?`).run(paperId)
+  })()
 }
 
 /**
@@ -511,6 +540,8 @@ export function deletePaperIndex(localDb: Database.Database, paperId: string): v
  * @param attachmentId 附件 id。
  */
 export function deleteAttachmentIndex(localDb: Database.Database, attachmentId: string): void {
-  deleteAttachmentRows(localDb, attachmentId)
-  localDb.prepare(`DELETE FROM ${FILES_TABLE} WHERE attachment_id = ?`).run(attachmentId)
+  localDb.transaction(() => {
+    deleteAttachmentRows(localDb, attachmentId)
+    localDb.prepare(`DELETE FROM ${FILES_TABLE} WHERE attachment_id = ?`).run(attachmentId)
+  })()
 }
