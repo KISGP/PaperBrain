@@ -3,6 +3,7 @@
  */
 
 import { useApp } from '@renderer/app/hooks/useApp'
+import { Badge } from '@renderer/components/ui/Badge'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import { ModalPresence } from '@renderer/components/ui/ModalShell'
@@ -12,9 +13,58 @@ import PaperList from '@renderer/features/papers/components/PaperList'
 import { useUiStore } from '@renderer/store/store'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { type Paper } from '@shared/types'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { useCallback, useRef, useState } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
+import { useCallback, useState } from 'react'
 import toast from 'react-hot-toast'
+
+function GroupNameInput({ name, onRename }: { name: string, onRename: (name: string) => Promise<string> }) {
+  const [saved, setSaved] = useState(name)
+  const [draft, setDraft] = useState(name)
+  const [saving, setSaving] = useState(false)
+
+  const commit = async (value: string) => {
+    const trimmed = value.trim()
+    if (!trimmed || trimmed === saved) {
+      setDraft(saved)
+      return
+    }
+    setSaving(true)
+    setDraft(trimmed)
+    try {
+      const updated = await onRename(trimmed)
+      setSaved(updated)
+      setDraft(updated)
+    }
+    catch (e) {
+      setDraft(saved)
+      toast.error(String((e as Error)?.message || e))
+    }
+    finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Input
+      size="prop"
+      aria-label="分组名称"
+      className="-ml-2 field-sizing-content w-auto min-w-0 truncate text-md font-semibold [-webkit-app-region:no-drag] focus:text-clip"
+      value={draft}
+      disabled={saving}
+      onChange={e => setDraft(e.target.value)}
+      onBlur={e => void commit(e.currentTarget.value)}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing || (e.key !== 'Enter' && e.key !== 'Escape'))
+          return
+        e.preventDefault()
+        e.stopPropagation()
+        if (e.key === 'Escape')
+          e.currentTarget.value = saved
+        e.currentTarget.blur()
+      }}
+    />
+  )
+}
 
 export default function GroupView() {
   const activeGroupId = useUiStore(state => state.activeGroupId)
@@ -24,11 +74,8 @@ export default function GroupView() {
     ? (groupCounts[group.id] ?? 0)
     : 0
 
-  const [renaming, setRenaming] = useState(false)
-  const [name, setName] = useState('')
   const [confirmDel, setConfirmDel] = useState(false)
   const [adding, setAdding] = useState(false)
-  const inputRef = useRef<HTMLInputElement | null>(null)
 
   /** 行内「移出分组」：失败 toast，论文本体不动 */
   const onRemoveFromGroup = useCallback(
@@ -41,33 +88,6 @@ export default function GroupView() {
     },
     [group, removeFromGroup],
   )
-
-  /** 提交重命名：空名视为取消；重名冲突 toast 后保留编辑态由用户改 */
-  const commitRename = async (): Promise<void> => {
-    if (!group)
-      return
-    const trimmed = name.trim()
-    setRenaming(false)
-    if (!trimmed || trimmed === group.name)
-      return
-    try {
-      await renameGroup(group.id, trimmed)
-    }
-    catch (e) {
-      toast.error(String((e as Error)?.message || e))
-    }
-  }
-
-  const startRename = useCallback(() => {
-    if (!group)
-      return
-    setName(group.name)
-    setRenaming(true)
-    // 输入框挂载后聚焦并全选，便于整体替换
-    requestAnimationFrame(() => {
-      inputRef.current?.select()
-    })
-  }, [group])
 
   /** 确认删除分组：成员论文保留在库中；成功后 useApp 会退回列表视图 */
   const confirmDelete = async (): Promise<void> => {
@@ -94,16 +114,6 @@ export default function GroupView() {
         onClick={() => setAdding(true)}
       >
         <Plus />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        title="重命名"
-        aria-label="重命名"
-        onClick={startRename}
-      >
-        <Pencil />
       </Button>
       <Button
         type="button"
@@ -140,40 +150,18 @@ export default function GroupView() {
             label: '添加到此分组',
             onClick: () => setAdding(true),
           }}
-          toolbarStart={
-            renaming
-              ? (
-                  <Input
-                    ref={inputRef}
-                    size="inline"
-                    className="min-w-0 flex-1 [-webkit-app-region:no-drag]"
-                    value={name}
-                    autoFocus
-                    onChange={e => setName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        void commitRename()
-                      }
-                      else if (e.key === 'Escape') {
-                        e.preventDefault()
-                        setRenaming(false)
-                      }
-                    }}
-                    onBlur={() => void commitRename()}
-                  />
-                )
-              : (
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <span className="min-w-0 truncate text-md font-semibold text-text">
-                      {group.name}
-                    </span>
-                    <span className="flex-none text-sm text-faint tabular-nums">
-                      {groupCount}
-                    </span>
-                  </div>
-                )
-          }
+          toolbarStart={(
+            <div className="flex min-w-0 flex-1 items-center">
+              <GroupNameInput
+                key={group.name}
+                name={group.name}
+                onRename={async name => (await renameGroup(group.id, name)).name}
+              />
+              <Badge variant="secondary" className="tabular-nums">
+                {groupCount}
+              </Badge>
+            </div>
+          )}
           toolbarEnd={groupActions}
           showTotal={false}
         />
