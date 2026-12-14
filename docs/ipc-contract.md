@@ -83,6 +83,8 @@ LaTeX 工作区关闭确认先通过 `latex-workspace-ready` 标记关闭监听�
 
 网络检索由 `src/main/domains/search/net/commands.ts` 注册。`search_papers` 查询单个网络来源，`search_cache_count` 和 `search_cache_clear` 管理网络响应缓存。
 
+论文域的 `bulk_add` 接收 `{ payloads }`，按输入顺序返回 `BulkAddResult[]`，逐行标记新增、重复或失败。`bulk_delete` 统一确认关闭阅读标签，按 `{ spec }` 删除并返回 `{ deleted }`。单篇及批量增删在主库提交且有实际变化后广播一次 `papers-changed`，载荷为 `{ added, deleted, venueChanged }`。渲染层按删除标识移除详情、刷新相关订阅条目，统一刷新字典、图谱及可视页。
+
 论文域注册 `easy_scholar_status`、`easy_scholar_get_key`、`easy_scholar_set_key`、`easy_scholar_venue_status` 和 `easy_scholar_refresh`。密钥只保存于设备库，空字符串移除密钥；`easy_scholar_get_key` 返回密钥明文，供设置页回填输入框。刷新命令把指定出处加入后台队列，省略出处标识时加入文库引用的全部出处。保存 `easyScholarMetrics` 后立即撤下未选中指标的标签，并为缺少新增指标值的出处排队补查。标签变化分两档广播：单个出处写入后立即发 `paper-tags-updated`（载荷为受影响的 `paperIds`），只失效论文详情；请求循环不再前进时（队列排空、退避等待或同步期间）把本批累积的论文合成一次 `paper-tags-changed`，刷新文库标签、图谱、论文窗口与本地索引。
 
 LaTeX 环境命令由 `src/main/domains/latex/commands.ts` 注册：`latex_engine_status`、`latex_engine_install`、`latex_engine_cancel`、`latex_project_create`、`latex_workspace_files`、`latex_workspace_create`、`latex_workspace_rename`、`latex_workspace_copy`、`latex_workspace_move`、`latex_workspace_import`、`latex_workspace_delete`、`latex_workspace_asset_read` 等；`latex_workspace_asset_read` 只读取当前工作区内受支持的图片或 PDF，并拒绝越界路径与软链接；`latex_compile` 的 `skipImages` 控制普通图片占位预览，PDF 页面导入仍正常编译，引擎或引擎/宏包目录未配置时返回 `needsSetup` 由渲染层引导到 设置 → LaTeX；工作区文件操作限制在当前工作区，拒绝软链接，系统拖入的普通文件和文件夹会复制到工作区并保留目录结构，目标同名文件先返回冲突清单，再由渲染层选择统一覆盖或跳过，同名文件夹会合并；内部拖动会移动条目；`attach-copy-*` 复用附件复制进度事件，删除会永久清理磁盘文件和附件记录；`latex-engine-progress` 广播安装开始、下载字节数及完成、失败或取消状态。

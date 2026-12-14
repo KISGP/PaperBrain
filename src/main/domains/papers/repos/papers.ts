@@ -187,11 +187,13 @@ export function getPaper(handle: DbHandle, id: string): Json | null {
  * @description 读取论文 BibTeX 文本。
  * @param handle 数据库句柄。
  * @param id 论文 id。
- * @returns BibTeX 文本；尚未获取时为 null。
+ * @returns 已缓存的引用和补抓所需的 DOI、URL；论文不存在时为 undefined。
  */
-export function getPaperBibtex(handle: DbHandle, id: string): string | null {
-  const r = handle.db.select({ bibtex: papers.bibtex }).from(papers).where(eq(papers.id, id)).get()
-  return r?.bibtex ?? null
+export function getPaperBibtex(handle: DbHandle, id: string) {
+  return handle.db.select({ bibtex: papers.bibtex, doi: papers.doi, url: papers.url })
+    .from(papers)
+    .where(eq(papers.id, id))
+    .get()
 }
 
 /**
@@ -540,9 +542,9 @@ export function tagMemberIds(handle: DbHandle, tagIds: string[]): string[] {
 }
 
 /**
- * @description 新建条目：items + papers 两行同事务（父行先行）；venue 传名字先 upsert 字典再引用；返回落库后的完整对象。
+ * @description 在调用方事务内登记出处、条目和论文，版本由调用方在提交后更新。
  */
-export function insertPaper(handle: DbHandle, p: Json): Json {
+export function insertPaper(handle: DbHandle, tx: Tx, p: Json): void {
   const id = String(p.id ?? '')
   if (!id)
     throw new Error('paper id 为空')
@@ -550,33 +552,29 @@ export function insertPaper(handle: DbHandle, p: Json): Json {
   const venueId = typeof p.venue === 'string'
     ? ensureVenue(handle, p.venue)
     : null
-  handle.db.transaction((tx) => {
-    tx.insert(items)
-      .values({ id, type: 'paper', createdAt: created })
-      .run()
-    tx.insert(papers)
-      .values({
-        id,
-        title: (p.title as string) ?? null,
-        authors: JSON.stringify(p.authors ?? []),
-        year: (p.year as number) ?? null,
-        month: (p.month as number) ?? null,
-        day: (p.day as number) ?? null,
-        venueId,
-        abstract: (p.abstract as string) ?? null,
-        doi: (p.doi as string) ?? null,
-        volume: (p.volume as string) ?? null,
-        issue: (p.issue as string) ?? null,
-        pages: (p.pages as string) ?? null,
-        url: (p.url as string) ?? null,
-        comment: (p.comment as string) ?? null,
-        bibtex: (p.bibtex as string) ?? null,
-        progress: Number(p.progress) || 0,
-      })
-      .run()
-  })
-  bumpPapersVersion()
-  return getPaper(handle, id)!
+  tx.insert(items)
+    .values({ id, type: 'paper', createdAt: created })
+    .run()
+  tx.insert(papers)
+    .values({
+      id,
+      title: (p.title as string) ?? null,
+      authors: JSON.stringify(p.authors ?? []),
+      year: (p.year as number) ?? null,
+      month: (p.month as number) ?? null,
+      day: (p.day as number) ?? null,
+      venueId,
+      abstract: (p.abstract as string) ?? null,
+      doi: (p.doi as string) ?? null,
+      volume: (p.volume as string) ?? null,
+      issue: (p.issue as string) ?? null,
+      pages: (p.pages as string) ?? null,
+      url: (p.url as string) ?? null,
+      comment: (p.comment as string) ?? null,
+      bibtex: (p.bibtex as string) ?? null,
+      progress: Number(p.progress) || 0,
+    })
+    .run()
 }
 
 /**
@@ -785,16 +783,23 @@ export function updatePaperRow(handle: DbHandle, id: string, patch: Json): Json 
  * @description 级联删除条目：items 行删除经 ON DELETE CASCADE 连带 papers/attachments/annotations/figures/paper_refs/reading_trace/item_tags/item_groups 各表行。
  * @remarks 删除顺带清零引用标签（仅被该条目引用的标签随删）；extract_tasks/layout_page_cache/paper_glossary 在本机库，跨库无 FK，由删论文命令编排层清理。
  */
-export function deletePaper(handle: DbHandle, id: string): boolean {
+export function deletePapers(handle: DbHandle, ids: string[]): string[] {
   const gone = handle.db.transaction((tx) => {
-    const removed = tx.delete(papers).where(eq(papers.id, id)).run().changes > 0
-    tx.delete(items).where(eq(items.id, id)).run()
-    // 条目删除顺带清零引用标签（仅被该条目引用的标签随删）
-    if (removed)
+    const deleted: string[] = []
+    // 分段限制单条 SQL 的绑定参数数量，整批仍共用一次提交。
+    for (let i = 0; i < ids.length; i += 500) {
+      const rows = tx.delete(papers).where(inArray(papers.id, ids.slice(i, i + 500))).returning({ id: papers.id }).all()
+      if (!rows.length)
+        continue
+      const removed = rows.map(row => row.id)
+      tx.delete(items).where(inArray(items.id, removed)).run()
+      deleted.push(...removed)
+    }
+    if (deleted.length)
       pruneZeroRefTags(tx)
-    return removed
+    return deleted
   })
-  if (gone)
+  if (gone.length)
     bumpPapersVersion()
   return gone
 }

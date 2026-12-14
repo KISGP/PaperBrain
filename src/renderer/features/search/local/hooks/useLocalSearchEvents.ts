@@ -39,11 +39,13 @@ export function useLocalSearchLibraryEvents(): void {
         void store.search(store.query)
     }
     const stopServer = listen('server-changed', refresh)
+    const stopPapers = listen('papers-changed', refresh)
     const stopAttachments = listen('attachments-changed', refresh)
     void useLocalSearchStore.getState().refreshIndex()
     refresh()
     return () => {
       stopServer()
+      stopPapers()
       stopAttachments()
     }
   }, [])

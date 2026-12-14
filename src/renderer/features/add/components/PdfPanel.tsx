@@ -124,7 +124,7 @@ export default function PdfPanel() {
   }, [addPaper, settings, qc])
 
   /**
-   * @description 全部入库：逐行 add_paper（后端查重，命中标记「已在库」跳过）→ 挂附件 → 成功行即时移除。
+   * @description 全部入库：一次提交题录，按行处理结果，成功项继续挂载附件。
    *  失败行保留可重试；提交前等待可识别摘要落定。
    */
   const submitAll = useCallback(async () => {
@@ -135,39 +135,46 @@ export default function PdfPanel() {
     if (!targets.length)
       return
     st.setSubmitting(true)
-    await st.drainAbstracts(targets.map(t => t.id))
-    let ok = 0
-    for (const row of targets) {
-      // 逐行提交前复核行仍在队列：drainAbstracts 等待期用户可移除，快照里的行不能照单全收
-      if (!useAddStore.getState().rows.some(r => r.id === row.id))
-        continue
-      const res = await addPaper(paperPatchOf(row.form))
-      if (res.duplicate) {
-        useAddStore.getState().patchRow(row.id, { dup: true })
-        continue
-      }
-      if (res.error || !res.paper) {
-        useAddStore.getState().patchRow(row.id, { submitError: res.error ?? '入库失败' })
-        continue
-      }
-      try {
-        const att = await window.api.attachFile(res.paper.id, attachmentSourcesFromPaths([row.path]))
-        if (att.skipped?.length) {
-          toast.error(`《${row.form.title.trim()}》PDF 未挂载：${att.skipped[0]?.reason ?? '未知原因'}`)
+    try {
+      const ids = new Set(targets.map(row => row.id))
+      await st.drainAbstracts([...ids])
+      // 等待期间允许删除和编辑，提交时重新读取摘要和表单。
+      const batch = useAddStore.getState().rows.filter(row =>
+        ids.has(row.id) && row.status === 'ready' && !row.dup && row.form.title.trim(),
+      )
+      if (!batch.length)
+        return
+      const results = await window.api.bulkAdd(batch.map(row => paperPatchOf(row.form)))
+      st.applyResults(new Map(batch.map((row, index) => [row.id, results[index]])))
+      let ok = 0
+      for (const [index, result] of results.entries()) {
+        if (result.status !== 'added')
+          continue
+        ok += 1
+        const row = batch[index]
+        try {
+          const att = await window.api.attachFile(result.paperId, attachmentSourcesFromPaths([row.path]))
+          if (att.error)
+            throw new Error(att.error)
+          if (att.skipped?.length)
+            toast.error(`《${row.form.title.trim()}》PDF 未挂载：${att.skipped[0]?.reason ?? '未知原因'}`)
+        }
+        catch (e) {
+          toast.error(`《${row.form.title.trim()}》附件挂载失败，可稍后在 Inspector 拖拽补挂：${String((e as Error)?.message ?? e)}`)
         }
       }
-      catch (e) {
-        toast.error(
-          `《${row.form.title.trim()}》附件挂载失败，可稍后在 Inspector 拖拽补挂：${String((e as Error)?.message ?? e)}`,
-        )
-      }
-      useAddStore.getState().dropRow(row.id)
-      ok += 1
+      if (ok > 0)
+        toast.success(`已入库 ${ok} 篇`)
     }
-    if (ok > 0)
-      toast.success(`已入库 ${ok} 篇`)
-    useAddStore.getState().setSubmitting(false)
-  }, [addPaper])
+    catch (error) {
+      toast.error(`批量入库失败：${error instanceof Error
+        ? error.message
+        : String(error)}`)
+    }
+    finally {
+      st.setSubmitting(false)
+    }
+  }, [])
 
   const dragHandlers = {
     onDragEnter: (e: React.DragEvent) => {

@@ -4,8 +4,8 @@
  */
 
 import { type Cmd } from '@main/app/backend'
-import { addPaper } from '@main/app/workflows/addPaper'
-import { deletePaper } from '@main/app/workflows/deletePaper'
+import { addPaper, bulkAdd } from '@main/app/workflows/addPaper'
+import { deletePapers } from '@main/app/workflows/deletePaper'
 import { exportMarkdown } from '@main/app/workflows/exportMarkdown'
 import { getAttachmentByItem } from '@main/domains/attachments'
 import { locatePaper, normalizePaperLocate, normalizePaperQuery, queryPaperPage, resolveBulkIds } from '@main/domains/papers/query'
@@ -86,12 +86,13 @@ export const commands: Record<string, Cmd> = {
   bulk_delete: async (d, a) => {
     const spec = (a.spec ?? {}) as BulkPaperSpec
     const ids = resolveBulkIds(d.core.handle, spec)
-    let deleted = 0
-    for (const id of ids) {
-      if (await deletePaper(d, id))
-        deleted += 1
-    }
-    return { deleted }
+    return { deleted: await deletePapers(d, ids) }
+  },
+  bulk_add: (d, a) => {
+    const rows = a.payloads
+    if (!Array.isArray(rows) || !rows.every(isRecord))
+      throw new Error('批量入库参数无效。')
+    return bulkAdd(d, rows)
   },
   bulk_add_group: (d, a) => {
     const ids = resolveBulkIds(d.core.handle, (a.spec ?? {}))
@@ -147,7 +148,9 @@ export const commands: Record<string, Cmd> = {
     }
     return r
   },
-  delete_paper: (d, a) => deletePaper(d, String(a.id)),
+  delete_paper: async (d, a) => (await deletePapers(d, [
+    String(a.id),
+  ])) > 0,
   add_paper: (d, a) => addPaper(d, (a.payload ?? {}) as Json),
   fetch_paper_bibtex: (d, a) => fetchBibtex(d.core, String(a.id), d.translatorServer),
 

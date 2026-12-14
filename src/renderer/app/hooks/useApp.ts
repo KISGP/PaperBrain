@@ -425,30 +425,20 @@ export function useApp() {
         toast.error(`删除论文失败：${String((e as Error)?.message ?? e)}`)
         return false
       }
-      qc.removeQueries({
-        queryKey: ['paperDetail', id],
-      })
-      reloadDict()
-      bumpPaperWindow()
       ui.deactivatePaper(id)
       return true
     },
-    [qc, reloadDict, ui],
+    [ui],
   )
 
   /** 按筛选范围批量删除（排除 id 生效）；返回实际删除条数 */
   const bulkDelete = useCallback(
     async (spec: BulkPaperSpec): Promise<number> => {
       const r = await window.api.bulkDelete(spec)
-      qc.removeQueries({
-        queryKey: ['paperDetail'],
-      })
-      reloadDict()
-      bumpPaperWindow()
       ui.clearPaperRows()
       return r.deleted
     },
-    [qc, reloadDict, ui],
+    [ui],
   )
 
   const addPaper = useCallback(
@@ -463,8 +453,6 @@ export function useApp() {
         if (!paper)
           return { error: '入库失败' }
         qc.setQueryData(['paperDetail', paper.id], paper)
-        reloadDict()
-        bumpPaperWindow()
         ui.setSelId(paper.id)
         return { paper }
       }
@@ -474,7 +462,7 @@ export function useApp() {
         }
       }
     },
-    [ui, qc, reloadDict],
+    [ui, qc],
   )
 
   return {

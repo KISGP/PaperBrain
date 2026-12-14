@@ -43,6 +43,7 @@ import {
   type AttachmentRevealTarget,
   type AttachmentSource,
   type AttachRegion,
+  type BulkAddResult,
   type BulkPaperSpec,
   type ChatMessage,
   type ChatSession,
@@ -228,7 +229,9 @@ export interface Api extends ZoteroApi {
   findUnreferencedPastedImages: () => Promise<UnreferencedPastedImageCandidate[]>
   /** 单篇论文完整行（摘要+附件）：详情面板按需取 */
   paperGet: (id: string) => Promise<PaperDetail>
-  /** 检索结果或网页条目入库（判重后建条目与附件登记）；返回入库完整行、duplicate 判别或 error（列表缓存由调用方投影瘦身） */
+  /** 批量写入题录，按输入顺序返回逐行结果。 */
+  bulkAdd: (payloads: Record<string, unknown>[]) => Promise<BulkAddResult[]>
+  /** 单篇入库，成功时返回完整详情。 */
   addPaper: (
     payload: Record<string, unknown>,
   ) => Promise<{ paper?: PaperDetail, error?: string, duplicate?: boolean, paperId?: string }>

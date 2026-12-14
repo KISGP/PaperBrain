@@ -6,7 +6,7 @@
 
 import { EMPTY_FORM, type FormState, mergeEmpty, patchFromMeta, patchFromPdfMeta } from '@renderer/features/add/lib/form'
 import { extractPdfMeta } from '@renderer/features/add/lib/pdfMeta'
-import { type CaptureAttachment } from '@shared/types'
+import { type BulkAddResult, type CaptureAttachment } from '@shared/types'
 import toast from 'react-hot-toast'
 import { create } from 'zustand'
 
@@ -142,10 +142,8 @@ interface AddStore {
   removeRow: (id: string) => void
   /** 重新提取失败行（重新入队并回到 queued） */
   retryRow: (id: string) => void
-  /** 队列行标记更新（提交编排用：dup / submitError） */
-  patchRow: (id: string, patch: Partial<QueueRow>) => void
-  /** 移除队列行（提交成功后调用；不撤任务——任务已被泵消费） */
-  dropRow: (id: string) => void
+  /** 一次更新整批结果，保留失败、重复和未参与提交的行。 */
+  applyResults: (results: Map<string, BulkAddResult>) => void
   /** 等待指定行的摘要识别落定（提交前不丢可识别的摘要；泵保证每个任务必有终态） */
   drainAbstracts: (ids: string[]) => Promise<void>
 }
@@ -388,18 +386,26 @@ export const useAddStore = create<AddStore>((set, get) => ({
     }))
     void pumpMeta()
   },
-  patchRow: (id, patch) =>
+  applyResults: (results) => {
+    for (const [id, result] of results) {
+      if (result.status === 'added')
+        metaFiles.delete(id)
+    }
     set(st => ({
-      rows: st.rows.map(r => (r.id === id
-        ? {
-            ...r,
-            ...patch,
-          }
-        : r)),
-    })),
-  dropRow: id => set(st => ({
-    rows: st.rows.filter(r => r.id !== id),
-  })),
+      rows: st.rows.flatMap((row): QueueRow[] => {
+        const result = results.get(row.id)
+        if (!result)
+          return [row]
+        if (result.status === 'added')
+          return []
+        return [
+          result.status === 'duplicate'
+            ? { ...row, dup: true, submitError: undefined }
+            : { ...row, submitError: result.error },
+        ]
+      }),
+    }))
+  },
   drainAbstracts: async (ids) => {
     for (;;) {
       const pending = get().rows.some(r => ids.includes(r.id) && r.abstractBusy)

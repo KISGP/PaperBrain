@@ -832,14 +832,14 @@ export async function closeShellTabs(shellId: number): Promise<boolean> {
 }
 
 /**
- * @description 关闭某论文的全部标签；遇到未保存源码时等待渲染层确认。
- * @param paperId 论文条目 id。
+ * @description 统一确认并关闭所选论文的全部标签；遇到未保存源码时等待渲染层确认。
+ * @param paperIds 论文条目集合。
  * @returns 全部关闭时返回标签数；用户取消时返回 null。
  */
-export async function closeTabsForPaper(paperId: string): Promise<number | null> {
+export async function closeTabsForPapers(paperIds: Set<string>): Promise<number | null> {
   const ids = [
     ...tabs.values(),
-  ].filter(x => x.kind === 'paper' && x.paperId === paperId).map(x => x.id)
+  ].filter(x => x.kind === 'paper' && paperIds.has(x.paperId)).map(x => x.id)
   if (!(await requestCloseTabs(ids)))
     return null
   return ids.length

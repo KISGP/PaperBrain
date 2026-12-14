@@ -333,6 +333,7 @@ const api = {
    */
   findUnreferencedPastedImages: () => invoke('find_unreferenced_pasted_images'),
   paperGet: (id: string) => invoke('paper_get', { id }),
+  bulkAdd: (payloads: Record<string, unknown>[]) => invoke('bulk_add', { payloads }),
   addPaper: (payload: Record<string, unknown>) => invoke('add_paper', { payload }),
   downloadPdf: (id: string) => invoke('download_pdf', { id }),
   downloadPdfFromUrl: (id: string, url: string) => invoke('download_pdf_from_url', { id, url }),

@@ -6,16 +6,17 @@
 
 import { setImmediate } from 'node:timers/promises'
 import { allAttachments, defaultPdfAttachment, getAttachmentByItem, isImageReferenceDocument, iteratePastedImageReferences, resolvePastedImage } from '@main/domains/attachments'
-import { findDuplicate } from '@main/domains/papers/duplicate'
+import { createDuplicateIndex, type DuplicateCandidate, type DuplicateIndex, findDuplicate } from '@main/domains/papers/duplicate'
 import { autoProgressOf } from '@main/domains/papers/progress'
 import { listAnnotations } from '@main/domains/papers/repos/annotations'
-import { allPapers, getPaper, getPaperBibtex, insertPaper, deletePaper as papersRepoDeletePaper, setPaperBibtex, updatePaperRow } from '@main/domains/papers/repos/papers'
+import { allPapers, getPaper, getPaperBibtex, insertPaper, deletePapers as papersRepoDeletePapers, setPaperBibtex, updatePaperRow } from '@main/domains/papers/repos/papers'
 import { type Core } from '@main/infra/core'
-import { type DbHandle, type Json, newId } from '@main/infra/db/client'
+import { type DbHandle, type Json, newId, type Tx } from '@main/infra/db/client'
+import { bumpPapersVersion } from '@main/infra/papersVersion'
 import { resolveFolder } from '@main/infra/paths'
 import { absUrl, arxivIdFromUrl, normalizeArxivId, normalizeDoi } from '@shared/arxiv/domain'
 import { isPastedImageAttachmentPath } from '@shared/lib/markdownImages'
-import { type UnreferencedPastedImageCandidate } from '@shared/types'
+import { type BulkAddResult, type UnreferencedPastedImageCandidate } from '@shared/types'
 import log from 'electron-log/main'
 import { existsSync, rmSync } from 'fs-extra'
 
@@ -152,10 +153,16 @@ export function updatePaper(core: Core, id: string, patch: Json): Json {
  * @remarks 目录删除失败（文件被外部程序占用等）不抛出：行已按删除意图落库，残留目录属
  *  孤儿文件方向（良性），记日志交启动修复记录；调用方（渲染层删除入口）应先关闭该论文的阅读标签。
  */
-export function deletePaper(core: Core, id: string): boolean {
-  const folder = resolveFolder(core, id)
-  const ok = papersRepoDeletePaper(core.handle, id)
-  if (ok && existsSync(folder)) {
+export function deletePapers(core: Core, ids: string[]): string[] {
+  const folders = new Map(ids.map(id => [
+    id,
+    resolveFolder(core, id),
+  ]))
+  const gone = papersRepoDeletePapers(core.handle, ids)
+  for (const id of gone) {
+    const folder = folders.get(id)!
+    if (!existsSync(folder))
+      continue
     try {
       rmSync(folder, { recursive: true, force: true })
     }
@@ -163,7 +170,7 @@ export function deletePaper(core: Core, id: string): boolean {
       paperLog.warn(`论文附件夹删除失败（残留孤儿目录，可手动删除）: ${folder}: ${String((e as Error)?.message ?? e)}`)
     }
   }
-  return ok
+  return gone
 }
 
 /* ---------- 搜索结果入库 ---------- */
@@ -194,6 +201,52 @@ function clampMetaStr(v: unknown, max: number): string | null {
  *  authors 收敛为字符串数组（≤50 条、每条 ≤300 字符）。
  */
 export function addPaper(core: Core, payload: Json, allowDuplicate = false): Json {
+  const result = core.handle.db.transaction(tx => writePaper(core, tx, payload, allowDuplicate))
+  if (result.status === 'duplicate')
+    return { duplicate: true, paperId: result.paperId }
+  bumpPapersVersion()
+  return {
+    paper: getPaper(core.handle, result.paperId),
+  }
+}
+
+/**
+ * @description 同批前序写入参与查重，单行失败回滚到保存点，提交失败则整批回滚。
+ */
+export function addPapers(core: Core, payloads: Json[]): BulkAddResult[] {
+  if (!payloads.length)
+    return []
+  const index = createDuplicateIndex(core)
+  const results = core.handle.db.transaction(tx => payloads.map((payload): BulkAddResult => {
+    let result: ReturnType<typeof writePaper>
+    try {
+      result = tx.transaction(row => writePaper(core, row, payload, false, index))
+    }
+    catch (error) {
+      if (!core.handle.raw.inTransaction)
+        throw error
+      return {
+        status: 'error',
+        error: error instanceof Error
+          ? error.message
+          : String(error),
+      }
+    }
+    if (result.status === 'added')
+      index.add(result.candidate)
+    return { status: result.status, paperId: result.paperId }
+  }))
+  if (results.some(row => row.status === 'added'))
+    bumpPapersVersion()
+  return results
+}
+
+/**
+ * @description 在当前事务中查重并写入一篇题录。
+ */
+function writePaper(core: Core, tx: Tx, payload: Json, allowDuplicate: boolean, index?: DuplicateIndex):
+  | { status: 'added', paperId: string, candidate: DuplicateCandidate }
+  | { status: 'duplicate', paperId: string } {
   const title = clampMetaStr(payload.title, 500) ?? ''
   const arxivId = typeof payload.arxiv_id === 'string'
     ? normalizeArxivId(payload.arxiv_id)
@@ -207,9 +260,11 @@ export function addPaper(core: Core, payload: Json, allowDuplicate = false): Jso
 
   const existing = allowDuplicate
     ? null
-    : findDuplicate(core.handle, doiNorm, title)
+    : index
+      ? index.match(doiNorm, title)?.id
+      : findDuplicate(core.handle, doiNorm, title)
   if (existing)
-    return { duplicate: true, paperId: existing }
+    return { status: 'duplicate', paperId: existing }
 
   const authors = Array.isArray(payload.authors)
     ? (payload.authors as unknown[])
@@ -222,8 +277,9 @@ export function addPaper(core: Core, payload: Json, allowDuplicate = false): Jso
         .slice(0, 50)
     : []
 
-  const saved = insertPaper(core.handle, {
-    id: newId(),
+  const id = newId()
+  insertPaper(core.handle, tx, {
+    id,
     title,
     authors,
     year: payload.year ?? null,
@@ -240,7 +296,11 @@ export function addPaper(core: Core, payload: Json, allowDuplicate = false): Jso
     progress: 0,
     createdAt: Date.now(),
   })
-  return { paper: saved }
+  return {
+    status: 'added',
+    paperId: id,
+    candidate: { id, title, doi: doiNorm },
+  }
 }
 
 /* ---------- BibTeX 引用（联网获取 + 落库） ---------- */
@@ -263,12 +323,11 @@ export async function fetchBibtex(
   id: string,
   translator: BibtexTranslator,
 ): Promise<{ bibtex: string | null, reason?: 'no-id' | 'error', error?: string }> {
-  const cached = getPaperBibtex(core.handle, id)
-  if (cached)
-    return { bibtex: cached }
-  const paper = getPaper(core.handle, id)
+  const paper = getPaperBibtex(core.handle, id)
   if (!paper)
     throw new Error('论文不存在')
+  if (paper.bibtex)
+    return { bibtex: paper.bibtex }
   const doi = typeof paper.doi === 'string' && paper.doi
     ? paper.doi
     : null

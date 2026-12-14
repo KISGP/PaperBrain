@@ -266,6 +266,12 @@ export interface PaperLocateQuery {
   paperId: string
 }
 
+/** 批量入库按提交顺序返回每行结果。 */
+export type BulkAddResult
+  = | { status: 'added', paperId: string }
+    | { status: 'duplicate', paperId: string }
+    | { status: 'error', error: string }
+
 /**
  * @description 批量操作选中的论文范围：显式 id 列表，或筛选条件 + 排除 id（前端无需持有全库 id）。
  */

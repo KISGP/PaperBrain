@@ -1,7 +1,7 @@
 import { bumpPaperWindow, refreshPaperWindow } from '@renderer/features/papers/store/windowRev'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
-import { useQueryClient } from '@tanstack/react-query'
+import { type InfiniteData, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
 /**
@@ -23,6 +23,18 @@ export function useServerEvents(): void {
         predicate: ({ queryKey }) => affected.has(String(queryKey[1])),
       })
     }
+    const refreshLibrary = (): void => {
+      void queryClient.invalidateQueries({
+        queryKey: ['dict'],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['graph'],
+      })
+      void queryClient.cancelQueries({
+        queryKey: ['paperPage'],
+      })
+      refreshPaperWindow()
+    }
     try {
       // 期刊指标批量刷新的增量写入：详情即时生效；字典、图谱与论文窗口留给批次结束的 paper-tags-changed
       unlistens.push(
@@ -35,18 +47,33 @@ export function useServerEvents(): void {
           })
         }),
         listen('paper-tags-changed', ({ payload }) => {
-          void queryClient.invalidateQueries({
-            queryKey: ['dict'],
-          })
-          void queryClient.invalidateQueries({
-            queryKey: ['graph'],
-          })
           invalidateDetails(payload.paperIds)
-          // 结束上个版本在途取数，避免把新排序下的页写进当前显示版本。
-          void queryClient.cancelQueries({
-            queryKey: ['paperPage'],
-          })
-          refreshPaperWindow()
+          refreshLibrary()
+        }),
+        listen('papers-changed', ({ payload }) => {
+          if (payload.venueChanged) {
+            void queryClient.invalidateQueries({
+              queryKey: ['easyScholar', 'venue'],
+            })
+          }
+          if (payload.deleted.length) {
+            const deleted = new Set(payload.deleted)
+            queryClient.removeQueries({
+              queryKey: ['paperDetail'],
+              predicate: ({ queryKey }) => deleted.has(String(queryKey[1])),
+            })
+            // 已入库订阅条目在论文删除后回退至收件箱。
+            void queryClient.invalidateQueries({
+              queryKey: ['rss-items'],
+              predicate: ({ state }) => {
+                const data = state.data as InfiniteData<Awaited<ReturnType<typeof window.api.rssListItems>>> | undefined
+                return state.fetchStatus === 'fetching' || Boolean(data?.pages.some(page =>
+                  page.items.some(item => item.paperId && deleted.has(item.paperId)),
+                ))
+              },
+            })
+          }
+          refreshLibrary()
         }),
         listen('server-changed', () => {
           void queryClient.invalidateQueries({

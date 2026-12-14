@@ -16,6 +16,8 @@ import { type ZoteroConnectorBindFailure } from '@shared/zotero'
 export interface BackendEventPayload {
   // ---- 库与字典 ----
   'server-changed': null
+  /** 主库已提交的论文增删，每批一次。 */
+  'papers-changed': { added: string[], deleted: string[], venueChanged: boolean }
   /** 创建标签字典项，不涉及论文挂载。 */
   'tag-dictionary-changed': null
   /** 论文的用户标签或出处继承标签变化。 */
