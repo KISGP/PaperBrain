@@ -218,6 +218,10 @@ export default function PaperList({
     },
     [],
   )
+  const revealPaperFolder = useCallback(
+    (paperId: string) => revealAttachment(paperId, '', 'directory'),
+    [revealAttachment],
+  )
   useEffect(() => {
     const previous = previouslyExpandedRef.current
     previouslyExpandedRef.current = expandedIds
@@ -462,6 +466,7 @@ export default function PaperList({
       onDeleteAttachmentFolder: (paperId: string, path: string) =>
         setFolderDeletePrompt({ paperId, path }),
       onRefreshAttachments: load,
+      onRevealPaperFolder: revealPaperFolder,
       onMoveAttachment: moveAttachment,
       groups: groups.map(g => ({ id: g.id, name: g.name })),
       onToggleGroup: handleToggleGroup,
@@ -496,6 +501,7 @@ export default function PaperList({
       renameAttachmentFolder,
       setFolderDeletePrompt,
       load,
+      revealPaperFolder,
       moveAttachment,
       groups,
       handleToggleGroup,
@@ -681,6 +687,7 @@ export default function PaperList({
                   onCreateLatex={createLatexProject}
                   onCreateOverleaf={setOverleafPaperId}
                   onRefreshAttachments={load}
+                  onRevealPaperFolder={revealPaperFolder}
                   selectMode={selectMode}
                   isSelected={selectMode ? isRowSelected : undefined}
                   onToggleSelect={toggleSelect}

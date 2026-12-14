@@ -12,6 +12,7 @@ import { useUiStore } from '@renderer/store/store'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor } from '@shared/lib/tagColor'
 import { useCallback, useMemo } from 'react'
+import toast from 'react-hot-toast'
 
 export default function TagView() {
   const sortKey = useListColumnsStore(state => state.sortKey)
@@ -33,6 +34,17 @@ export default function TagView() {
   })
 
   const onPaperClick = useCallback((id: string) => setSelId(id), [setSelId])
+  const revealPaperFolder = useCallback((paperId: string) => {
+    if (!window.api || typeof window.api.revealAttachment !== 'function')
+      return
+    window.api
+      .revealAttachment(paperId, '', 'directory')
+      .then((res) => {
+        if (res && 'error' in res && res.error)
+          toast.error(res.error)
+      })
+      .catch((error: unknown) => toast.error(String((error as Error)?.message || error)))
+  }, [])
 
   if (!tag) {
     return (
@@ -73,6 +85,7 @@ export default function TagView() {
           selId={selId}
           onPaperClick={onPaperClick}
           onToggleGroup={toggleGroup}
+          onRevealPaperFolder={revealPaperFolder}
           emptyText="此标签还没有论文"
         />
       </div>

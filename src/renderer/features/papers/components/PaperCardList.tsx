@@ -69,6 +69,8 @@ export interface PaperCardListProps {
   onCreateOverleaf?: (id: string) => void
   // 论文行右键刷新附件目录。
   onRefreshAttachments?: (id: string) => void | Promise<void>
+  // 在资源管理器中打开论文附件根目录。
+  onRevealPaperFolder?: (id: string) => void
   /** 多选模式（父级统一控制；缺省不显示复选框） */
   selectMode?: boolean
   /** 行选中判定（父级持有选择态） */
@@ -174,6 +176,7 @@ interface CardRowData {
   onCreateLatex?: (id: string) => void
   onCreateOverleaf?: (id: string) => void
   onRefreshAttachments?: (id: string) => void | Promise<void>
+  onRevealPaperFolder?: (id: string) => void
   selectMode: boolean
   isSelected?: (id: string) => boolean
   onToggleSelect?: (id: string) => void
@@ -213,6 +216,7 @@ function CardRow({
   onCreateLatex,
   onCreateOverleaf,
   onRefreshAttachments,
+  onRevealPaperFolder,
   selectMode,
   isSelected,
   onToggleSelect,
@@ -316,6 +320,7 @@ function CardRow({
                     onCreateLatex={onCreateLatex}
                     onCreateOverleaf={onCreateOverleaf}
                     onRefreshAttachments={onRefreshAttachments}
+                    onRevealPaperFolder={onRevealPaperFolder}
                   />
                 </ContextMenu.Content>
               </ContextMenu.Portal>
@@ -346,6 +351,7 @@ export default function PaperCardList({
   onCreateLatex,
   onCreateOverleaf,
   onRefreshAttachments,
+  onRevealPaperFolder,
   selectMode = false,
   isSelected,
   onToggleSelect,
@@ -369,7 +375,7 @@ export default function PaperCardList({
   })
 
   const hasMenu = !!(groups.length || onRemoveFromGroup || onDeletePaper || onTogglePin || onCreateLatex || onCreateOverleaf)
-  const hasContextMenu = hasMenu || !!onRefreshAttachments
+  const hasContextMenu = hasMenu || !!onRefreshAttachments || !!onRevealPaperFolder
 
   const rowProps = useMemo<CardRowData>(
     () => ({
@@ -386,6 +392,7 @@ export default function PaperCardList({
       onCreateLatex,
       onCreateOverleaf,
       onRefreshAttachments,
+      onRevealPaperFolder,
       selectMode,
       isSelected,
       onToggleSelect,
@@ -406,6 +413,7 @@ export default function PaperCardList({
       onCreateLatex,
       onCreateOverleaf,
       onRefreshAttachments,
+      onRevealPaperFolder,
       selectMode,
       isSelected,
       onToggleSelect,

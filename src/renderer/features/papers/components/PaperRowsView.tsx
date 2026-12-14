@@ -27,6 +27,7 @@ export default function PaperRowsView({
   onPaperClick,
   onToggleGroup,
   onRemoveFromGroup,
+  onRevealPaperFolder,
   emptyText,
   emptyAction,
 }: {
@@ -35,6 +36,8 @@ export default function PaperRowsView({
   onPaperClick: (id: string) => void
   onToggleGroup: (paper: Paper, groupId: string, joined: boolean) => void
   onRemoveFromGroup?: (p: Paper) => void
+  // 在资源管理器中打开论文附件根目录。
+  onRevealPaperFolder: (id: string) => void
   emptyText: string
   emptyAction?: { label: string, onClick: () => void }
 }) {
@@ -77,6 +80,7 @@ export default function PaperRowsView({
     groups: groups.map(g => ({ id: g.id, name: g.name })),
     onToggleGroup,
     onRemoveFromGroup,
+    onRevealPaperFolder,
     tagIndex,
   }
 
@@ -91,6 +95,7 @@ export default function PaperRowsView({
         groups={groups.map(g => ({ id: g.id, name: g.name }))}
         onToggleGroup={onToggleGroup}
         onRemoveFromGroup={onRemoveFromGroup}
+        onRevealPaperFolder={onRevealPaperFolder}
       />
     )
   }

@@ -454,6 +454,7 @@ export function PaperMenuItems({
   onRemoveFromGroup,
   onDeletePaper,
   onRefreshAttachments,
+  onRevealPaperFolder,
   onTogglePin,
 }: {
   M: MenuPrimitives
@@ -467,6 +468,7 @@ export function PaperMenuItems({
   onRemoveFromGroup?: (p: Paper) => void
   onDeletePaper?: (p: Paper) => void
   onRefreshAttachments?: (id: string) => void | Promise<void>
+  onRevealPaperFolder?: (id: string) => void
   onTogglePin?: (p: Paper) => void
 }) {
   const {
@@ -486,6 +488,14 @@ export function PaperMenuItems({
             <Item className={MENU_ITEM_CLS} onSelect={() => void onRefreshAttachments(p.id)}>
               <RefreshCw size={13} className="text-muted" />
               刷新附件
+            </Item>
+          )
+        : null}
+      {onRevealPaperFolder
+        ? (
+            <Item className={MENU_ITEM_CLS} onSelect={() => onRevealPaperFolder(p.id)}>
+              <FolderOpen size={13} className="text-muted" />
+              资源管理器打开
             </Item>
           )
         : null}
@@ -660,6 +670,8 @@ export interface RowProps {
   onTogglePin?: (p: Paper) => void
   // 论文行右键菜单刷新附件目录。
   onRefreshAttachments?: (id: string) => void | Promise<void>
+  // 在资源管理器中打开论文附件根目录。
+  onRevealPaperFolder?: (id: string) => void
   // 移动文件行到目标论文的附件文件夹。
   onMoveAttachment: (
     sourcePaperId: string,
@@ -1243,6 +1255,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
     onDeletePaper,
     onTogglePin,
     onRefreshAttachments,
+    onRevealPaperFolder,
     onMoveAttachment,
     isSelected,
     onToggleSelect,
@@ -1290,7 +1303,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
       || onDeletePaper
       || onTogglePin
     )
-    const hasContextMenu = hasMoreMenu || !!onRefreshAttachments
+    const hasContextMenu = hasMoreMenu || !!onRefreshAttachments || !!onRevealPaperFolder
     const body = (
       <div
         {...(ariaAttributes || {})}
@@ -1432,6 +1445,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
               onDeletePaper={onDeletePaper}
               onTogglePin={onTogglePin}
               onRefreshAttachments={onRefreshAttachments}
+              onRevealPaperFolder={onRevealPaperFolder}
             />
           </ContextMenu.Content>
         </ContextMenu.Portal>
