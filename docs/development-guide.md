@@ -78,7 +78,7 @@ src/
 │       ├── search/              # 检索大域（net / local 两子域，commands.ts 各子域一份）
 │       │   ├── net/             # 网络论文检索（sources/ 六源（含 pubmedXml.ts XML 解析）+ registry.ts 注册表 + index.ts 门面 + run.ts 查询 + repos.ts 缓存 + http.ts 出站封装 + queryTerms.ts 条件组装 + commands.ts）
 │       │   └── local/           # 本地文库全文检索（worker.ts 检索进程 + library.ts 编排 + schema/indexing/scanning/query 四件 + excerpt.ts 摘录 + typosuggest.ts 拼写候选 + client.ts 主进程 RPC 门面 + protocol.ts + commands.ts）
-│       ├── translate/           # 翻译编排（service.ts + pipeline/{llm,engines,skipMerge,terms,backfill,blocks,formula} + semaphore 动态并发闸 + repos + commands.ts + index.ts 门面）
+│       ├── translate/           # 翻译编排（service.ts 批量查缓存与调度翻译，backfill.ts 串行调度 pipeline/backfillWorker.ts 工作线程生成译文 PDF，原子替换后登记附件）
 │       ├── canvas/              # 画布编排（service.ts + core/{normalize,expandElements,describe} + types + commands；agent 画图工具后端）
 │       ├── fonts/               # 自定义字体（service.ts + commands.ts）
 │       ├── rss/                 # RSS 订阅（service.ts + fetcher + filter + repos + commands）

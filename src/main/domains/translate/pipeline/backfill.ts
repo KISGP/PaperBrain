@@ -4,10 +4,9 @@
  * 词形字符不可断行）；溢出容忍 0——缩放到地板仍装不下整块保原文。
  */
 
-import { setImmediate } from 'node:timers/promises'
+import { readFileSync } from 'node:fs'
 import fontkit from '@pdf-lib/fontkit'
 import { type TranslateBlockData, type TranslatePageData } from '@shared/types'
-import { readFileSync } from 'fs-extra'
 import { PDFDocument, type PDFFont, type PDFPage, rgb } from 'pdf-lib'
 
 const FONT_PATH = `${process.env.WINDIR ?? 'C:\\Windows'}\\Fonts\\Deng.ttf`
@@ -313,25 +312,27 @@ function fillBlock(
  *   subset-font/harfbuzzjs 纯 JS）→ 逐块遮盖回填 → 序列化字节。
  * @param srcBytes 原 PDF 字节。
  * @param pages 检测块数据（block.zh 已含还原后的译文）。
- * @param usedChars 回填实际绘制的全部字符（子集依据，缺字符会渲染为 .notdef）。
- * @param signal 中止译文回填的信号。
  * @returns 译文 PDF 字节。
  * @remarks 没有可回填字符时直接返回原 PDF 字节。
  */
 export async function buildTranslatedPdf(
   srcBytes: Uint8Array,
   pages: TranslatePageData[],
-  usedChars: Set<string>,
-  signal: AbortSignal,
 ): Promise<Uint8Array> {
-  signal.throwIfAborted()
+  const usedChars = new Set<string>()
+  for (const page of pages) {
+    for (const block of page.blocks) {
+      if (!block.skip && !block.merged && block.zh) {
+        for (const ch of block.zh) usedChars.add(ch)
+      }
+    }
+  }
   if (usedChars.size === 0)
     return srcBytes
   const { default: subsetFont } = await import('subset-font')
   const doc = await PDFDocument.load(srcBytes, { ignoreEncryption: true })
   doc.registerFontkit(fontkit)
   const outPages = doc.getPages()
-  signal.throwIfAborted()
   let font: PDFFont
   try {
     const fontBytes = readFileSync(FONT_PATH)
@@ -346,8 +347,6 @@ export async function buildTranslatedPdf(
   }
   const measureCache = new Map<string, number>()
   for (let pi = 0; pi < pages.length; pi++) {
-    // 页间让出主进程以接收取消请求。
-    await setImmediate(undefined, { signal })
     const pg = pages[pi]
     const siblings: Box[] = pg.blocks.map(b => ({
       x1: b.x1,

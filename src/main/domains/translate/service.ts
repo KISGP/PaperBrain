@@ -4,20 +4,20 @@
  * 标题链为静态原文快照故各页零顺序依赖）→ 占位还原 → 等线即时子集回填 → 译文 PDF 挂附件。
  */
 
-import { join } from 'node:path'
+import { setImmediate } from 'node:timers/promises'
 import { getAttachment, getAttachmentByItem, insertAttachment } from '@main/domains/attachments'
 import { encodeTranslatePageRanges, type ExtractorService, hasLatestPartialTranslateDetect, insertTask, requireModels } from '@main/domains/extract'
-import { buildTranslatedPdf } from '@main/domains/translate/pipeline/backfill'
+import { backfillPdf } from '@main/domains/translate/backfill'
 import { datamuseLookup, detectSingleWord, dictionaryLookup, INDEX_CFG, resolveTranslateChoice, translateByEngine, type TranslateEngine, youdaoLookup } from '@main/domains/translate/pipeline/engines'
 import { restorePlaceholders, setLlmLogger, TRANSLATE_PROMPT_VER, type TranslateLlmConfig, type TranslateLlmItem } from '@main/domains/translate/pipeline/llm'
 import { applySkipRules, mergeSlivers } from '@main/domains/translate/pipeline/skipMerge'
 import { buildGlossary, glossaryBlockFor } from '@main/domains/translate/pipeline/terms'
-import { cacheGet, cachePurgeExpired, cacheSet, glossaryDeleteByPaper, glossaryList, glossaryReplace } from '@main/domains/translate/repos'
+import { cacheGet, cacheGetMany, cachePurgeExpired, cacheSet, glossaryDeleteByPaper, glossaryList, glossaryReplace } from '@main/domains/translate/repos'
 import { DynamicSemaphore } from '@main/domains/translate/semaphore'
 import { type Core, type Emitter } from '@main/infra/core'
 import { type DbHandle } from '@main/infra/db/client'
 import { isStorageFrozen } from '@main/infra/freeze'
-import { attachmentPath, resolveFolder } from '@main/infra/paths'
+import { attachmentPath } from '@main/infra/paths'
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
 import { clampRange, TRANSLATE_CACHE_TTL_DEF, TRANSLATE_CONCURRENCY } from '@shared/lib/settingsMeta'
 import { isCommercialTranslateEngine, isWordEngineExtra, type TranslateCommercialCfgs } from '@shared/lib/translateEngines'
@@ -31,7 +31,6 @@ import {
   type TranslateStage,
 } from '@shared/types'
 import log from 'electron-log/main'
-import { readFileSync, writeFileSync } from 'fs-extra'
 
 const trLog = log.scope('translate')
 
@@ -491,14 +490,16 @@ export class TranslateService {
 
       // 2. 跳过规则 + 碎块并段（逐页），按阅读序铺平可翻译块
       const translatable: TranslateBlockData[] = []
-      pages.forEach((pg, pi) => {
+      for (const [pi, pg] of pages.entries()) {
+        if (pi % 8 === 0)
+          await setImmediate(undefined, { signal })
         applySkipRules(pg.blocks, pi)
         mergeSlivers(pg.blocks)
         for (const b of pg.blocks.sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1)) {
           if (!b.skip && !b.merged)
             translatable.push(b)
         }
-      })
+      }
 
       // 3. 术语表：LLM 批翻译类引擎（openai-compat / index-translate）挖/复用；
       //    谷歌/必应与商业引擎无术语机制，保持空表
@@ -553,48 +554,48 @@ export class TranslateService {
       const total = translatable.length
       this.emitProgress(job, 'translate', 0, total)
       let done = 0
-      const docTitle
-        = pages
-          .flatMap(page => page.blocks)
-          .find(b => b.cls === LAYOUT_CLS.docTitle && !b.skip && !b.merged)
-          ?.text ?? null
-      // 4a. 上下文快照：标题链用原文按阅读序静态推进（标题块自身用推进前最近标题），
-      //     与逐页串行版的逐块上下文完全一致；各页翻译因此零顺序依赖，可并发
-      const ctxByBlock = new Map<TranslateBlockData, string>()
-      {
-        let recentTitle: string | null = null
-        for (const pg of pages) {
-          const blocks = pg.blocks
-            .filter(b => !b.skip && !b.merged)
-            .sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1)
-          for (const b of blocks) {
-            ctxByBlock.set(b, ctxFor(b, docTitle, recentTitle))
-            if (b.cls === LAYOUT_CLS.docTitle || b.cls === LAYOUT_CLS.paragraphTitle)
-              recentTitle = b.text
-          }
-        }
-      }
-      // 4b. 页任务：缓存命中直接结算；miss 打包一页一批请求，经全局并发闸限流后发出
-      let failedPages = 0
-      const runPage = async (pi: number): Promise<void> => {
-        signal.throwIfAborted()
-        const pageBlocks = pages[pi].blocks
-          .filter(b => !b.skip && !b.merged)
-          .sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1)
-        if (!pageBlocks.length)
+      let lastProgress = performance.now()
+      const report = () => {
+        const now = performance.now()
+        if (done !== total && now - lastProgress < 100)
           return
-        const misses: Array<{ b: TranslateBlockData, ctx: string }> = []
-        for (const b of pageBlocks) {
-          const hit = cacheGet(core.localHandle, ckey, b.text, cacheCutoffMs)
+        this.emitProgress(job, 'translate', done, total)
+        lastProgress = now
+      }
+      // 按阅读序推进原文标题链，包括缓存命中的标题。仅为未命中块构造上下文。
+      const docTitle = translatable.find(b => b.cls === LAYOUT_CLS.docTitle)?.text ?? null
+      let recentTitle: string | null = null
+      const ctxByBlock = new Map<TranslateBlockData, string>()
+      const batchSize = 128
+      for (let offset = 0; offset < total; offset += batchSize) {
+        await setImmediate(undefined, { signal })
+        const batch = translatable.slice(offset, offset + batchSize)
+        const sources = Array.from(new Set(batch.map(b => b.text)))
+        const hits = cacheGetMany(core.localHandle, ckey, sources, cacheCutoffMs)
+        const before = done
+        for (const b of batch) {
+          const hit = hits.get(b.text)
           if (hit) {
-            b.zh = hit
+            b.zh = restorePlaceholders(hit, b.spans)
             done++
           }
           else {
-            misses.push({ b, ctx: ctxByBlock.get(b) ?? '' })
+            ctxByBlock.set(b, ctxFor(b, docTitle, recentTitle))
           }
+          if (b.cls === LAYOUT_CLS.docTitle || b.cls === LAYOUT_CLS.paragraphTitle)
+            recentTitle = b.text
         }
-        this.emitProgress(job, 'translate', done, total)
+        if (done > before)
+          report()
+      }
+      let failedPages = 0
+      const runPage = async (pi: number): Promise<void> => {
+        const misses: Array<{ b: TranslateBlockData, ctx: string }> = []
+        for (const b of pages[pi].blocks) {
+          const ctx = ctxByBlock.get(b)
+          if (ctx !== undefined)
+            misses.push({ b, ctx })
+        }
         if (!misses.length)
           return
         const glossaryMd = glossaryBlockFor(
@@ -637,10 +638,21 @@ export class TranslateService {
           })
         }
         done += misses.length
-        this.emitProgress(job, 'translate', done, total)
+        report()
       }
-      // 各页都退出写入路径并归还并发额度后才能发出终态。
-      const settledPages = await Promise.allSettled(pages.map((_, pi) => runPage(pi)))
+      // 页任务按需领取，避免一次性创建整册的请求和取消监听。
+      let nextPage = 0
+      const runPages = async () => {
+        let processed = 0
+        while (nextPage < pages.length) {
+          signal.throwIfAborted()
+          await runPage(nextPage++)
+          if (++processed % 8 === 0)
+            await setImmediate(undefined, { signal })
+        }
+      }
+      const count = Math.min(TRANSLATE_CONCURRENCY.max, ctxByBlock.size, pages.length)
+      const settledPages = await Promise.allSettled(Array.from({ length: count }, runPages))
       signal.throwIfAborted()
       const failedPage = settledPages.find(result => result.status === 'rejected')
       if (failedPage)
@@ -648,15 +660,7 @@ export class TranslateService {
 
       // 5. 回填（等线即时子集）+ 落附件（同名覆盖，行已存在则复用）
       this.emitProgress(job, 'fill', 0, 0)
-      const usedChars = new Set<string>()
-      for (const b of translatable) {
-        if (b.zh) {
-          for (const ch of b.zh) usedChars.add(ch)
-        }
-      }
-      const bytes = await buildTranslatedPdf(readFileSync(pdfPath), pages, usedChars, signal)
-      signal.throwIfAborted()
-      writeFileSync(join(resolveFolder(core, job.paperId), job.zhName), bytes)
+      await backfillPdf(pdfPath, attachmentPath(core, paperId, job.zhName), pages, signal)
       const existing = getAttachmentByItem(core.handle, job.paperId, job.zhName)
       if (!existing)
         insertAttachment(core.handle, job.paperId, 'pdf', job.zhName)

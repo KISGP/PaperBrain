@@ -5,7 +5,7 @@
 
 import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { paperGlossary, translationCache } from '@main/infra/db/drizzle'
-import { and, count, eq, gte, lt, type SQL } from 'drizzle-orm'
+import { and, count, eq, gte, inArray, lt, type SQL } from 'drizzle-orm'
 
 export interface CacheKey { engine: string, params: string }
 
@@ -17,19 +17,26 @@ export interface CacheKey { engine: string, params: string }
  * @param cutoffMs 过期判定截止毫秒时间戳（createdAt 文本毫秒串可直接比较）；null=不判过期。
  */
 export function cacheGet(handle: DbHandle, key: CacheKey, src: string, cutoffMs: number | null): string | null {
+  return cacheGetMany(handle, key, [src], cutoffMs).get(src) ?? null
+}
+
+/**
+ * @description 按同一引擎、参数快照和有效期批量读取一组原文对应的译文。
+ */
+export function cacheGetMany(handle: DbHandle, key: CacheKey, sources: string[], cutoffMs: number | null): Map<string, string> {
   const conds: SQL<unknown>[] = [
     eq(translationCache.engine, key.engine),
     eq(translationCache.params, key.params),
-    eq(translationCache.src, src),
+    inArray(translationCache.src, sources),
   ]
   if (cutoffMs !== null)
     conds.push(gte(translationCache.createdAt, String(cutoffMs)))
-  const row = handle.db
-    .select({ tgt: translationCache.tgt })
+  const rows = handle.db
+    .select({ src: translationCache.src, tgt: translationCache.tgt })
     .from(translationCache)
     .where(and(...conds))
-    .get()
-  return row ? row.tgt : null
+    .all()
+  return new Map(rows.map(row => [row.src, row.tgt]))
 }
 
 /**
