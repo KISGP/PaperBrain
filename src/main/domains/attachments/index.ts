@@ -3,6 +3,7 @@
  */
 
 export { commands } from './commands'
+export { purgeCover, scheduleCoverCleanup, stopCoverCleanup } from './coverCache'
 export { isImageReferenceDocument } from '@main/domains/attachments/markdownImageRefs'
 export { copyNamedAttachment, createNamedAttachment, numberedAttachmentName } from '@main/domains/attachments/naming'
 export {

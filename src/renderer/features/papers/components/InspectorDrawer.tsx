@@ -15,6 +15,7 @@ import GroupEditor from '@renderer/features/papers/inspector/components/GroupEdi
 import { IconBtn, Section } from '@renderer/features/papers/inspector/components/primitives'
 import ProgressRing from '@renderer/features/papers/inspector/components/ProgressRing'
 import TagEditor from '@renderer/features/papers/inspector/components/TagEditor'
+import { openDefaultAttachment } from '@renderer/features/papers/lib/openDefaultAttachment'
 import {
   invalidateAttachments,
   useAttachmentsStore,
@@ -23,13 +24,11 @@ import { cn } from '@renderer/lib/cn'
 import { isUiMotionReduced } from '@renderer/lib/motion'
 import {
   dateTextOf,
-  defaultPdfOf,
-  mainAttachmentOf,
+  defaultAttachmentOf,
   paperUrl,
 } from '@renderer/lib/paper'
 import { isPaperView, useUiStore } from '@renderer/store/store'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
-import { opensInReader } from '@shared/lib/attachmentKinds'
 import { authorsText } from '@shared/lib/paperOrder'
 import { type PaperDetail, type PaperPage } from '@shared/types'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -308,12 +307,12 @@ export default function InspectorDrawer() {
   const detailQuery = useQuery({
     queryKey: ['paperDetail', selId],
     queryFn: () => window.api.paperGet(selId!),
-    enabled: !!selId,
+    enabled: open && !!selId,
   })
   const detail = detailQuery.data
   /* 首帧用窗口缓存里的列表行垫底（点击行必在已加载区段），详情到达后以详情行为准 */
   const p = useMemo<PaperDetail | null>(() => {
-    if (!selId)
+    if (!selId || (!open && !showFloating && !editOpen && !confirmDel))
       return null
     if (detail && detail.id === selId)
       return detail
@@ -325,7 +324,15 @@ export default function InspectorDrawer() {
         return hit
     }
     return null
-  }, [qc, selId, detail])
+  }, [
+    qc,
+    selId,
+    detail,
+    open,
+    showFloating,
+    editOpen,
+    confirmDel,
+  ])
   /* 摘要来自详情行；其余字段仍用列表行（阅读进度等事件只打在列表缓存上，保持即时） */
   const detailAbstract
     = detail && p && detail.id === p.id
@@ -345,11 +352,9 @@ export default function InspectorDrawer() {
         : (p.attachments ?? [])
     return { ...p, attachments: files as PaperDetail['attachments'] }
   }, [p, attachFiles])
-  const main = pDetail
-    ? (mainAttachmentOf(pDetail) ?? defaultPdfOf(pDetail))
-    : null
-  /* 选中论文即拉附件缓存（store 单点，供主文件判定与附件区） */
-  const attachmentPaperId = p?.id
+  const main = defaultAttachmentOf(pDetail?.attachments ?? [])
+  // 隐藏的详情栏不扫描附件目录，重新展开时再同步。
+  const attachmentPaperId = open ? p?.id : undefined
   useEffect(() => {
     if (attachmentPaperId)
       invalidateAttachments(attachmentPaperId)
@@ -409,15 +414,7 @@ export default function InspectorDrawer() {
                     <>
                       <IconBtn
                         title="打开"
-                        onClick={() => {
-                          const n = main.fileName
-                          const open = opensInReader(n)
-                            ? window.api.openReader(p.id, n)
-                            : window.api.openAttachment(p.id, n)
-                          open.catch(e =>
-                            toast.error(String((e as Error)?.message ?? e)),
-                          )
-                        }}
+                        onClick={() => void openDefaultAttachment(p.id, main)}
                       >
                         <FileText />
                       </IconBtn>

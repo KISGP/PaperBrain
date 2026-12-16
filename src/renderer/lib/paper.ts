@@ -3,7 +3,7 @@
  */
 
 import { normalizeAuthors, parseTimestampMs } from '@shared/lib/paperOrder'
-import { type AttachmentMeta, type Paper, type PaperDetail } from '@shared/types'
+import { type AttachmentFile, type Paper, type PaperDetail } from '@shared/types'
 
 /**
  * @description 完整行（写命令返回，含摘要与附件）投影为列表行形态：剥掉两个重字段，
@@ -101,29 +101,17 @@ export function lastReadTextOf(p: Paper | null | undefined): string {
 }
 
 /**
- * @description 该论文的主附件（任意 ext）；无主返回 null（供「默认打开」按主类型选择）。
- *  @param p 完整行（附件挂载在详情形态上；列表行不含附件）。
- * @returns 主附件或 null。
+ * @description 默认打开任意类型的主附件，未指定时选取最早登记的 PDF。
+ * @param files 附件清单，登记时间缺失时沿用清单顺序。
+ * @returns 可打开的附件，无匹配时返回 null。
  */
-export function mainAttachmentOf(p: PaperDetail | null | undefined): AttachmentMeta | null {
-  return (p?.attachments ?? []).find(a => a.isMain === true) ?? null
-}
-
-/**
- * @description 缺省 PDF：主文件为 PDF 时优先取它，否则回退 ext='pdf' 的最早附件（打开阅读器等需 PDF 场景）。
- * @param p 完整行。
- * @returns PDF 附件或 null。
- */
-export function defaultPdfOf(p: PaperDetail | null | undefined): AttachmentMeta | null {
-  const atts = p?.attachments ?? []
-  const mainPdf = atts.find(a => a.isMain === true && a.ext === 'pdf')
-  if (!mainPdf) {
-    const pdfs = atts.filter(a => a.ext === 'pdf')
-    if (!pdfs.length)
-      return null
-    return pdfs.reduce((a, b) => (a.createdAt <= b.createdAt
-      ? a
-      : b))
+export function defaultAttachmentOf(files: readonly AttachmentFile[]): AttachmentFile | null {
+  let pdf: AttachmentFile | null = null
+  for (const file of files) {
+    if (file.isMain)
+      return file
+    if (file.ext === 'pdf' && (!pdf || (file.createdAt && pdf.createdAt && file.createdAt < pdf.createdAt)))
+      pdf = file
   }
-  return mainPdf
+  return pdf
 }

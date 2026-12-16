@@ -9,7 +9,7 @@ import { type AttachEntry } from '@renderer/features/papers/components/PaperList
 import { create } from 'zustand'
 
 // 同一论文的并发读取合并；读取期间发生的变更合并为一次后续重读。
-const pendingLoads = new Map<string, boolean>()
+const pendingLoads = new Map<string, { done: Promise<void>, invalidated: boolean }>()
 
 interface AttachmentsState {
   /** 论文 id → 附件清单态（列表行与详情附件区同源） */
@@ -21,12 +21,17 @@ interface AttachmentsState {
 export const useAttachmentsStore = create<AttachmentsState>((set, get) => ({
   byId: {},
   load: async (id, invalidated = false) => {
-    if (pendingLoads.has(id)) {
+    const pending = pendingLoads.get(id)
+    if (pending) {
       if (invalidated)
-        pendingLoads.set(id, true)
-      return
+        pending.invalidated = true
+      return pending.done
     }
-    pendingLoads.set(id, false)
+    let finish!: () => void
+    const done = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    pendingLoads.set(id, { done, invalidated: false })
     const cached = get().byId[id]?.status === 'ok'
     if (!cached) {
       set(s => ({
@@ -81,10 +86,15 @@ export const useAttachmentsStore = create<AttachmentsState>((set, get) => ({
       }
     }
     finally {
-      const invalidatedWhileLoading = pendingLoads.get(id)
+      const invalidatedWhileLoading = pendingLoads.get(id)?.invalidated
       pendingLoads.delete(id)
-      if (invalidatedWhileLoading)
-        void get().load(id)
+      try {
+        if (invalidatedWhileLoading)
+          await get().load(id)
+      }
+      finally {
+        finish()
+      }
     }
   },
 }))

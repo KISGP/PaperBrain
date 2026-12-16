@@ -1,5 +1,5 @@
 /**
- * @description 论文行视图装配（分组/标签等子集视图共用）：窗口行构造、卡片/表格双形态切换、空态与
+ * @description 论文行视图装配（分组/标签等子集视图共用）：窗口行构造、列表布局切换、空态与
  * react-window 装配一份实现——子集视图不再各持一份拷贝。
  */
 
@@ -10,6 +10,7 @@ import ListPane from '@renderer/features/papers/components/ListPane'
 import PaperCardList from '@renderer/features/papers/components/PaperCardList'
 import { Row, ROW_HEIGHT, type RowItem } from '@renderer/features/papers/components/PaperListRow'
 import { type PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
+import { listLayoutOf } from '@renderer/features/papers/lib/listLayout'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { type Paper } from '@shared/types'
 import { useMemo } from 'react'
@@ -19,7 +20,7 @@ import { List } from 'react-window'
 const ListAny = List as unknown as React.ComponentType<Record<string, unknown>>
 
 /**
- * @description 论文子集视图主体：卡片/表格双形态 + 空态；行菜单动作由调用方注入。
+ * @description 论文子集视图主体：布局切换 + 空态；行菜单动作由调用方注入。
  */
 export default function PaperRowsView({
   win,
@@ -43,8 +44,10 @@ export default function PaperRowsView({
 }) {
   const { tags, groups, settings } = useApp()
   const { total, paperAt } = win
-  /** 列表布局：card=卡片，其他（默认）走表格 */
-  const isCard = settings.listLayout === 'card'
+  const layout = listLayoutOf(settings.listLayout)
+  const grid = layout === 'grid'
+    ? win
+    : undefined
   const tagIndex = useMemo(() => buildTagIndex(tags), [tags])
 
   const rowAt = (index: number): RowItem => {
@@ -84,15 +87,16 @@ export default function PaperRowsView({
     tagIndex,
   }
 
-  if (isCard) {
+  if (layout !== 'table') {
     return (
       <PaperCardList
+        grid={grid}
         total={win.total}
         paperAt={win.paperAt}
         ensureRange={win.ensureRange}
         selId={selId}
         onPaperClick={onPaperClick}
-        groups={groups.map(g => ({ id: g.id, name: g.name }))}
+        groups={groups}
         onToggleGroup={onToggleGroup}
         onRemoveFromGroup={onRemoveFromGroup}
         onRevealPaperFolder={onRevealPaperFolder}

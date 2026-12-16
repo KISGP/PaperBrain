@@ -9,11 +9,12 @@ import { Input } from '@renderer/components/ui/Input'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
+import { SettingRow } from '@renderer/features/settings/ui'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { logger } from '@renderer/lib/logger'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { type StorageMigrationProgress } from '@shared/events'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, FolderOpen, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -53,6 +54,42 @@ function formatBytes(n: number): string {
   return `${v >= 10 || i === 0
     ? Math.round(v)
     : v.toFixed(1)} ${units[i]}`
+}
+
+function CoverCacheRow() {
+  const size = useQuery({
+    queryKey: ['cover-cache-size'],
+    queryFn: () => window.api.coverCacheSize(),
+    refetchOnMount: 'always',
+    retry: false,
+  })
+  const clear = useMutation({
+    mutationFn: () => window.api.clearCoverCache(),
+    onSuccess: () => {
+      toast.success('论文封面缓存已清除')
+      void size.refetch()
+    },
+    onError: error => toast.error(`清除封面缓存失败：${error.message}`),
+  })
+  return (
+    <SettingRow
+      label="论文封面缓存"
+      control={(
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-muted">
+            {size.isError
+              ? '读取失败'
+              : size.data === undefined
+                ? '读取中…'
+                : formatBytes(size.data)}
+          </span>
+          <Button variant="ghost" type="button" size="sm" disabled={clear.isPending || size.isFetching} onClick={() => clear.mutate()}>
+            {clear.isPending ? '清除中…' : '清除缓存'}
+          </Button>
+        </div>
+      )}
+    />
+  )
 }
 
 export default function StorageLocationCard() {
@@ -283,6 +320,7 @@ export default function StorageLocationCard() {
             </Button>
           </div>
         </div>
+        <CoverCacheRow />
       </SectionCard>
 
       <ModalPresence>

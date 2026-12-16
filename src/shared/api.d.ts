@@ -39,6 +39,7 @@ import {
   type AnnotationCardOrder,
   type AnnotationSegment,
   type AttachmentCopyResult,
+  type AttachmentFile,
   type AttachmentResult,
   type AttachmentRevealTarget,
   type AttachmentSource,
@@ -547,6 +548,16 @@ export interface Api extends ZoteroApi {
   openLogs: () => Promise<unknown>
   /** 该论文附件登记列表 */
   listAttachments: (id: string) => Promise<AttachmentResult>
+  /** 查询主附件或最早登记的 PDF。 */
+  defaultAttachment: (id: string) => Promise<AttachmentFile | null>
+  /** 一次读取默认 PDF 元数据及匹配的磁盘封面。 */
+  readCoverCache: (id: string) => Promise<{ pdf: AttachmentFile | null, epoch: number | null, bytes: Uint8Array | null }>
+  /** 写入仍与源文件匹配的 WebP 封面。 */
+  writeCoverCache: (id: string, version: string, epoch: number, bytes: Uint8Array) => Promise<void>
+  /** 本地封面占用字节数。 */
+  coverCacheSize: () => Promise<number>
+  /** 清空本地封面。 */
+  clearCoverCache: () => Promise<void>
   /** 用系统默认程序打开附件相对路径 */
   openAttachment: (id: string, name: string) => Promise<unknown>
   /**

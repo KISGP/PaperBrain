@@ -11,9 +11,10 @@ import { mkdtemp, readdir, stat } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { purgeCover } from '@main/domains/attachments/coverCache'
 import { collectDocumentImageReferences, collectPastedImageReferences, isImageReferenceDocument, rebaseDocumentImageReferences, resolveSourcePastedImageReference, rewriteDocumentImageReferences } from '@main/domains/attachments/markdownImageRefs'
 import { createNamedAttachment } from '@main/domains/attachments/naming'
-import { allAttachments, attachmentsByFileName, deleteAttachmentFolderRows, deleteAttachmentRow, firstPdfAttachment, getAttachment, getAttachmentByItem, getMainAttachment, insertAttachment, listAttachmentRows, paperExists, renameAttachmentFolderRows, renameAttachmentRow, switchMainAttachment } from '@main/domains/attachments/repos'
+import { allAttachments, attachmentsByFileName, defaultPdfAttachment, deleteAttachmentFolderRows, deleteAttachmentRow, firstPdfAttachment, getAttachment, getAttachmentByItem, getMainAttachment, insertAttachment, listAttachmentRows, paperExists, renameAttachmentFolderRows, renameAttachmentRow, switchMainAttachment } from '@main/domains/attachments/repos'
 import { type AttachmentDeps } from '@main/domains/attachments/types'
 import { forEachConcurrent } from '@main/infra/concurrent'
 import { type Core, type Emitter, isUnsafePathPart } from '@main/infra/core'
@@ -22,6 +23,7 @@ import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, attachmentsRoot, resolveFolder } from '@main/infra/paths'
 import { type AttachCopyProgress } from '@shared/events'
 import { isNoteAttachment, isTextAttachment, JSON_CANVAS_EXT, type TextAttachmentKind } from '@shared/lib/attachmentKinds'
+import { coverVersion } from '@shared/lib/coverVersion'
 import { buildPastedImageAttachmentPath, isPastedImageAttachmentPath, isPastedImageFileName, MAX_PASTED_IMAGE_BYTES, PASTED_IMAGE_FOLDER, pastedImageExtension, pastedImageMimeType, relativePastedImagePath } from '@shared/lib/markdownImages'
 import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
 import { type AttachmentCopyResult, type AttachmentRevealTarget, type AttachmentSource, type TextWriteResult } from '@shared/types'
@@ -107,19 +109,43 @@ function discardCreatedImages(core: Core, id: string, fileNames: string[]): void
 }
 
 /**
- * @description 附件行补文件字节数（stat 失败时省略 size 字段）。
+ * @description 附件行补文件字节数和修改时间，文件不可用时保留登记信息。
  */
 function entryWithSize(core: Core, id: string, e: Json): Json {
-  let size: number | undefined
   try {
-    size = statSync(attachmentPath(core, id, String(e.fileName))).size
+    const { size, mtimeMs } = statSync(attachmentPath(core, id, String(e.fileName)))
+    return { ...e, size, mtimeMs }
   }
   catch {
-    size = undefined
+    return e
   }
-  return size === undefined
-    ? e
-    : { ...e, size }
+}
+
+/**
+ * @description 双击优先读取已登记的主附件或最早 PDF，无可打开记录时再发现外部新增文件。
+ */
+export function defaultFile(core: Core, id: string): Json | null {
+  const existing = getMainAttachment(core.handle, id) ?? firstPdfAttachment(core.handle, id)
+  if (existing || !paperExists(core.handle, id))
+    return existing
+  discoverUnregisteredAttachments(core, id, resolveFolder(core, id))
+  return getMainAttachment(core.handle, id) ?? firstPdfAttachment(core.handle, id)
+}
+
+/**
+ * @description 仅读取已登记的默认 PDF 信息，网格浏览时避免扫描和登记目录文件。
+ * @param core 存储上下文。
+ * @param id 论文标识。
+ * @returns 主 PDF 或最早登记的 PDF，无 PDF 时返回 null。
+ */
+export function coverPdf(core: Core, id: string): (Json & { id: string }) | null {
+  const pdf = defaultPdfAttachment(core.handle, id)
+  return pdf
+    ? {
+        ...entryWithSize(core, id, pdf),
+        id: String(pdf.id),
+      }
+    : null
 }
 
 /**
@@ -1699,6 +1725,10 @@ export async function deleteAttachmentFolder(
     deps.extractor.purgeAttachmentData(row.id)
     deps.hooks.removeSourceDir(deps.core, id, row.id)
   }
+  const remainingPdf = coverPdf(deps.core, id)
+  purgeCover(id, remainingPdf
+    ? coverVersion(remainingPdf)
+    : undefined)
   deps.emit('figures-removed', { paperId: id })
   deps.emit('attachments-changed', { paperId: id })
   if (wasMain) {
@@ -1821,7 +1851,13 @@ export async function deleteAttachment(
     deps.trans.cancel(attachmentId)
   const result = await deleteFileEntry(deps.core, id, name, permanent)
   const ok = !result || !('error' in result)
-  if (ok && !wasMain) {
+  if (ok && name.toLowerCase().endsWith('.pdf')) {
+    const remainingPdf = coverPdf(deps.core, id)
+    purgeCover(id, remainingPdf
+      ? coverVersion(remainingPdf)
+      : undefined)
+  }
+  if (ok) {
     deps.emit('attachments-changed', {
       paperId: id,
       fileNames: [name],

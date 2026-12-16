@@ -16,6 +16,8 @@ import { type ZoteroConnectorBindFailure } from '@shared/zotero'
 export interface BackendEventPayload {
   // ---- 库与字典 ----
   'server-changed': null
+  /** 本机封面磁盘缓存已清除。 */
+  'cover-cache-cleared': null
   /** 主库已提交的论文增删，每批一次。 */
   'papers-changed': { added: string[], deleted: string[], venueChanged: boolean }
   /** 创建标签字典项，不涉及论文挂载。 */

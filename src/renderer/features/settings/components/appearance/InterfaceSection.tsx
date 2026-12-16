@@ -6,32 +6,22 @@ import { useApp } from '@renderer/app/hooks/useApp'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import Segmented from '@renderer/components/ui/Segmented'
 import Switch from '@renderer/components/ui/Switch'
+import { LIST_LAYOUT_OPTIONS, type ListLayout, listLayoutOf } from '@renderer/features/papers/lib/listLayout'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { saveSetting } from '@renderer/lib/settings'
 import { useUiStore } from '@renderer/store/store'
-
-/**
- * @description 列表布局档位：表格 / 卡片。
- */
-const LIST_LAYOUT_OPTIONS = [
-  { label: '表格', value: 'table' },
-  { label: '卡片', value: 'card' },
-] as const
 
 /**
  * @description 外观界面块：圆角面板、同时展开附件列表与列表布局。
  */
 export default function InterfaceSection() {
   const { settings } = useApp()
-  const listLayout: 'table' | 'card'
-    = settings.listLayout === 'card'
-      ? 'card'
-      : 'table'
+  const listLayout = listLayoutOf(settings.listLayout)
   const listMultiExpand = settings.listMultiExpand !== false
   const roundedPanels = settings.roundedPanels === true
 
   // 列表布局：即时落库并刷新配置
-  const saveListLayout = (v: 'table' | 'card') => {
+  const saveListLayout = (v: ListLayout) => {
     if (v === listLayout)
       return
     void saveSetting({ listLayout: v })

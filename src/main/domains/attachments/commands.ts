@@ -7,9 +7,11 @@ import { randomUUID } from 'node:crypto'
 import { type Cmd } from '@main/app/backend'
 import { attachFiles, copyAttachment } from '@main/app/workflows/attachFiles'
 import { uploadAttachmentToCloudDocs } from '@main/app/workflows/uploadAttachmentToCloudDocs'
-import { cancelAttachmentCopy, createTextAttachment, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, resolveAttachmentDrag, revealAttachment, savePastedImage, setMainAttachment, writeText } from '@main/domains/attachments/service'
+import { coverStorage, readCover, writeCover } from '@main/domains/attachments/coverCache'
+import { cancelAttachmentCopy, coverPdf, createTextAttachment, defaultFile, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, resolveAttachmentDrag, revealAttachment, savePastedImage, setMainAttachment, writeText } from '@main/domains/attachments/service'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
 import { TEXT_ATTACHMENT_KINDS } from '@shared/lib/attachmentKinds'
+import { coverVersion } from '@shared/lib/coverVersion'
 import { type AttachmentSource } from '@shared/types'
 import log from 'electron-log/main'
 
@@ -72,6 +74,44 @@ function parseImageBytes(value: unknown): Uint8Array {
  * @description 附件域 IPC 命令表。
  */
 export const commands: Record<string, Cmd> = {
+  default_attachment: (d, a) => {
+    if (typeof a.id !== 'string' || !a.id)
+      throw new TypeError('论文标识无效')
+    return defaultFile(d.core, a.id)
+  },
+  cover_cache_read: async (d, a) => {
+    if (typeof a.id !== 'string' || !a.id)
+      throw new TypeError('论文标识无效')
+    const pdf = coverPdf(d.core, a.id)
+    if (!pdf)
+      return { pdf, epoch: null, bytes: null }
+    try {
+      const cached = await readCover(a.id, coverVersion(pdf))
+      return { pdf, ...cached }
+    }
+    catch (error) {
+      log.scope('cover-cache').warn('磁盘缓存不可用，直接渲染首页', error)
+      return { pdf, epoch: null, bytes: null }
+    }
+  },
+  cover_cache_write: (d, a) => {
+    const { id, version, epoch, bytes } = a
+    if (typeof id !== 'string' || !id || typeof version !== 'string' || !version
+      || typeof epoch !== 'number' || !Number.isSafeInteger(epoch) || !(bytes instanceof Uint8Array)) {
+      throw new TypeError('封面写入参数无效')
+    }
+    return writeCover(id, version, epoch, bytes, () => {
+      const pdf = coverPdf(d.core, id)
+      return pdf
+        ? coverVersion(pdf)
+        : null
+    })
+  },
+  cover_cache_size: () => coverStorage(false),
+  cover_cache_clear: async (d) => {
+    await coverStorage(true)
+    d.emit('cover-cache-cleared', null)
+  },
   list_attachments: (d, a) => listAttachments(d.core, String(a.id)),
   resolve_attachment_drag: (d, a) => resolveAttachmentDrag(d.core, String(a.path ?? '')),
   attach_file: (d, a) => attachFiles(

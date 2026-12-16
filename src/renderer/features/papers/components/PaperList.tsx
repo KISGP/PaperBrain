@@ -17,6 +17,7 @@ import TranslateRangeDialog from '@renderer/features/papers/components/Translate
 import useAttachments from '@renderer/features/papers/hooks/useAttachments'
 import { type PaperWindow, usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import { moveOrCopyAttachment } from '@renderer/features/papers/lib/attachmentTransfer'
+import { listLayoutOf } from '@renderer/features/papers/lib/listLayout'
 import { useListColumnsStore } from '@renderer/features/papers/store/listColumns'
 import { useGroupToggle } from '@renderer/hooks/useGroupToggle'
 import { cn } from '@renderer/lib/cn'
@@ -138,8 +139,10 @@ export default function PaperList({
   const win = usePaperWindow({ sort: sortKey, dir: sortDir, filter })
   /** 标签索引：标签列路径与排序取值一次构建复用 */
   const tagIndex = useMemo(() => buildTagIndex(tags), [tags])
-  /** 列表布局：card=卡片，其他（默认）走表格 */
-  const isCard = settings.listLayout === 'card'
+  const layout = listLayoutOf(settings.listLayout)
+  const grid = layout === 'grid'
+    ? win
+    : undefined
   const toggleGroup = useGroupToggle()
   const tasks = useDownloads(s => s.tasks)
   const cancelDownload = useDownloads(s => s.cancel)
@@ -237,11 +240,11 @@ export default function PaperList({
   const onCardClick = useCallback(
     (id: string) => {
       setEditing(null)
-      setSelId(selId === id
+      setSelId(useUiStore.getState().selId === id
         ? null
         : id)
     },
-    [setSelId, selId, setEditing],
+    [setSelId, setEditing],
   )
 
   /** 切换单篇选中态（多选批量用）；全选模式下记入排除集合 */
@@ -664,7 +667,7 @@ export default function PaperList({
                   : null}
               </div>
             )
-          : isCard
+          : layout !== 'table'
             ? (
                 <>
                   <PaperJumpController
@@ -676,6 +679,7 @@ export default function PaperList({
                     tableRef={listRef}
                   />
                   <PaperCardList
+                    grid={grid}
                     viewportRef={setCardViewport}
                     listRef={listRef}
                     key={`${sortKey ?? 'none'}:${sortDir}`}
@@ -684,7 +688,7 @@ export default function PaperList({
                     ensureRange={win.ensureRange}
                     selId={selId}
                     onPaperClick={onCardClick}
-                    groups={groups.map(g => ({ id: g.id, name: g.name }))}
+                    groups={groups}
                     onToggleGroup={handleToggleGroup}
                     onRemoveFromGroup={onRemoveFromGroup ? handleRemoveFromGroup : undefined}
                     onDeletePaper={setDelPrompt}

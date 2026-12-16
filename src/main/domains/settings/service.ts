@@ -69,7 +69,7 @@ export function getSettings(core: Core): Json {
     showSyncButton: false,
     zoteroConnectorEnabled: true,
     attachmentDeleteWarn: true,
-    // 论文列表布局：table（表格）/ card（卡片）
+    // 论文列表布局：表格、卡片、网格。
     listLayout: 'table',
     // 论文列表允许同时展开多篇附件。
     listMultiExpand: true,

@@ -39,7 +39,9 @@ Google Docs 域注册 `google_docs_status`、`google_docs_set_client_id`、`goog
 
 主窗订阅 `zotero-connector-bind-failure` 后通过 `emit` 发送 `zotero-connector-ready`，主进程向主窗补发当前的监听失败状态。服务初次监听失败或停止重试时定向发送错误码、地址、端口和重试状态；恢复监听或关闭服务时以 `null` 清除提示。
 
-附件命令由 `src/main/domains/attachments/commands.ts` 注册：`attach_file`、`copy_attachment`、`save_pasted_image`、`cancel_attachment_copy`、`list_attachments`、`resolve_attachment_drag`、`read_pdf`、`read_text`、`upload_attachment_to_cloud_docs`、`write_text`、`create_text_attachment`、`open_attachment`、`rename_attachment`、`move_attachment`、`rename_attachment_folder`、`delete_attachment_folder`、`delete_attachment`、`reveal_attachment`、`set_main_attachment`；下载命令由 `src/main/domains/download/commands.ts` 注册：`download_pdf`、`download_pdf_from_url`、`cancel_download`。
+附件命令由 `src/main/domains/attachments/commands.ts` 注册：`attach_file`、`copy_attachment`、`save_pasted_image`、`cancel_attachment_copy`、`list_attachments`、`default_attachment`、`resolve_attachment_drag`、`read_pdf`、`read_text`、`upload_attachment_to_cloud_docs`、`write_text`、`create_text_attachment`、`open_attachment`、`rename_attachment`、`move_attachment`、`rename_attachment_folder`、`delete_attachment_folder`、`delete_attachment`、`reveal_attachment`、`set_main_attachment`；下载命令由 `src/main/domains/download/commands.ts` 注册：`download_pdf`、`download_pdf_from_url`、`cancel_download`。
+
+`default_attachment` 优先查询已登记的主附件或最早的 PDF，找不到时才扫描目录。`cover_cache_read` 接收论文标识，一次返回默认 PDF 元数据、匹配的 WebP 字节和清除代次。无 PDF 或磁盘不可用时，字节和代次均为 null。`cover_cache_write` 接收相同标识、版本、清除代次和 WebP 字节，过期写入直接跳过。`cover_cache_size` 返回本地封面缓存字节数。`cover_cache_clear` 清空缓存并广播 `cover-cache-cleared`（载荷 null），各窗口释放内存位图。缓存位于 `userData/thumbnails`，不参与同步或论文库迁移。
 
 `create_text_attachment` 接收 `{ id, kind }`，其中 `kind` 为 `note`、`canvas` 或 `whiteboard`。主进程校验类型后按模板创建并登记附件，成功时直接返回去重后的文件名字符串。
 

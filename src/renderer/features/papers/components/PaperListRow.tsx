@@ -25,7 +25,7 @@ import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/style
 import { isNoteAttachment, TEXT_ATTACHMENT_KINDS, type TextAttachmentKind } from '@shared/lib/attachmentKinds'
 import { tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
-import { type AttachmentRevealTarget, type Paper, type Tag } from '@shared/types'
+import { type AttachmentFile, type AttachmentRevealTarget, type Paper, type Tag } from '@shared/types'
 import Overleaf from '@thesvg/react/overleaf'
 import {
   Check,
@@ -72,13 +72,7 @@ function progressColor(pr?: number | null): string {
 
 export interface AttachEntry {
   status: 'loading' | 'ok' | 'err'
-  files: Array<{
-    id: string
-    ext: string
-    fileName: string
-    size?: number
-    isMain?: boolean
-  }>
+  files: AttachmentFile[]
   directories: string[]
   folder: string
   error?: string

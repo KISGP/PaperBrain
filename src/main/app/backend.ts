@@ -5,7 +5,7 @@
 import { performance } from 'node:perf_hooks'
 import { setFileChangeHook } from '@main/app/events'
 import { AgentService, type CanvasSource, type ChatDataSources, type FigureImageSource, type FormulaSource, openChatsConn } from '@main/domains/agent'
-import { type AttachmentDeps, defaultPdfAttachment, getAttachment, getAttachmentByItem, insertAttachment, listAttachmentRows, pdfRepairBatch, repairAttachments, replacePdf } from '@main/domains/attachments'
+import { type AttachmentDeps, defaultPdfAttachment, getAttachment, getAttachmentByItem, insertAttachment, listAttachmentRows, pdfRepairBatch, repairAttachments, replacePdf, scheduleCoverCleanup, stopCoverCleanup } from '@main/domains/attachments'
 import { type CanvasService, createCanvasService } from '@main/domains/canvas'
 import { type DownloadWorkflowDeps } from '@main/domains/download'
 import { activeFigures, type AttachmentFiles, cancelForFile, createPaperTextSource, createRunner, DetectPool, ExtractorService, type ExtractResult, type FigureDeps, hasFiguresTaskForPaper, listFigures, listFormulas, onAttachmentsChanged, type PageLayoutResult, removeSourceDir, repair, resolveFigureFilePath, rewritePdfPath, rewritePdfPathPrefix, startExtraction, stopRepair } from '@main/domains/extract'
@@ -142,6 +142,7 @@ export async function initBackend(
       ...prepared,
       close: () => {
         setFileChangeHook(null)
+        stopCoverCleanup()
         stopRepair(figDeps)
         for (const stop of [
           () => easyScholar.close(),
@@ -489,6 +490,7 @@ async function prepareBackend(
     deps,
     start: () => {
       initCache(dataDir)
+      scheduleCoverCleanup(core)
       setFileChangeHook((id, names) => deps.librarySearch.filesChanged(id, names))
       void setAppProxy(String(settings.proxy ?? '')).catch((error) => {
         log.scope('proxy').error('应用级代理设置失败', error)

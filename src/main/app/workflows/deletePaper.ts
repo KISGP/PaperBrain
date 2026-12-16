@@ -2,7 +2,7 @@
  * @description 删除论文编排：阅读标签关闭确认 → 在途任务取消 → 条目删除 → 本机数据与聊天清理 → 字典事件。
  */
 
-import { attachmentsOf } from '@main/domains/attachments'
+import { attachmentsOf, purgeCover } from '@main/domains/attachments'
 import { deletePapers as removePapers } from '@main/domains/papers'
 import { type Core, type Emitter } from '@main/infra/core'
 import { closeTabsForPapers } from '@main/tabs'
@@ -56,6 +56,7 @@ export async function deletePapers(deps: DeletePaperDeps, ids: string[]): Promis
   logger.info(`论文记录删除完成: count=${deleted.length}`)
   // 主库已提交，单项清理失败不能阻断其余清理或使界面误判删除失败。
   for (const id of deleted) {
+    purgeCover(id)
     for (const clean of [
       () => deps.extractor.purgePaperData(id, attachments.get(id)!),
       () => deps.trans.purgeGlossary(id),

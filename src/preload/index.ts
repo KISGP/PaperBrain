@@ -420,6 +420,12 @@ const api = {
 
   /* 附件 */
   listAttachments: (id: string) => invoke('list_attachments', { id }),
+  defaultAttachment: (id: string) => invoke('default_attachment', { id }),
+  readCoverCache: (id: string) => invoke('cover_cache_read', { id }),
+  writeCoverCache: (id: string, version: string, epoch: number, bytes: Uint8Array) =>
+    invoke('cover_cache_write', { id, version, epoch, bytes }),
+  coverCacheSize: () => invoke('cover_cache_size'),
+  clearCoverCache: () => invoke('cover_cache_clear'),
   openAttachment: (id: string, name: string) => invoke('open_attachment', { id, name }),
   startAttachmentDrag: async (paperId: string, fileName: string, previewDataUrl: string) => {
     await invoke('start_attachment_drag', { paperId, fileName, previewDataUrl })

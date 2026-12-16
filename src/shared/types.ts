@@ -327,6 +327,8 @@ export interface AttachmentFile {
   fileName: string
   createdAt?: string
   size?: number
+  /** 文件最后修改时间，单位为毫秒。 */
+  mtimeMs?: number
   /** 是否该论文的主文件 */
   isMain?: boolean
 }
