@@ -7,7 +7,7 @@ import { type Cmd } from '@main/app/backend'
 import { addPaper, bulkAdd } from '@main/app/workflows/addPaper'
 import { deletePapers } from '@main/app/workflows/deletePaper'
 import { exportMarkdown } from '@main/app/workflows/exportMarkdown'
-import { getAttachmentByItem } from '@main/domains/attachments'
+import { getAttachmentByItem, readablePaperPdf } from '@main/domains/attachments'
 import { locatePaper, normalizePaperLocate, normalizePaperQuery, queryPaperPage, resolveBulkIds } from '@main/domains/papers/query'
 import { deleteAnnotation, insertAnnotation, listAnnotationCardLayouts, parseAnnotationCardOrder, saveAnnotationCardLayout, updateAnnotation } from '@main/domains/papers/repos/annotations'
 import { inheritedTagIds } from '@main/domains/papers/repos/easyScholar'
@@ -19,6 +19,8 @@ import { isSyncRunning } from '@main/domains/sync'
 import { type Json } from '@main/infra/db/client'
 import { isRecord } from '@main/infra/records'
 import { type VenueTagChange } from '@shared/easyScholar'
+import { normalizeAuthors } from '@shared/lib/paperOrder'
+import { isPaperReferenceId } from '@shared/lib/paperReference'
 import { type BulkPaperSpec } from '@shared/types'
 
 /**
@@ -132,6 +134,26 @@ export const commands: Record<string, Cmd> = {
     if (!r)
       throw new Error('论文不存在')
     return r
+  },
+  paper_reference_info: (d, a) => {
+    if (!isPaperReferenceId(a.id))
+      throw new Error('论文标识无效')
+    const paper = getPaper(d.core.handle, a.id)
+    if (!paper)
+      throw new Error('论文不存在')
+    return {
+      title: typeof paper.title === 'string'
+        ? paper.title
+        : '',
+      authors: normalizeAuthors(paper.authors),
+      year: typeof paper.year === 'number' && Number.isFinite(paper.year)
+        ? paper.year
+        : null,
+      venue: typeof paper.venue === 'string' && paper.venue.trim()
+        ? paper.venue.trim()
+        : null,
+      pdfFileName: readablePaperPdf(d.core, a.id),
+    }
   },
   update_paper: (d, a) => {
     const r = updatePaper(d.core, String(a.id), (a.patch ?? {}) as Json)

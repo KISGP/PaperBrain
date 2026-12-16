@@ -237,6 +237,8 @@ export interface PaperFilter {
  * @description 论文窗口查询：主进程按筛选条件排序后返回 [offset, offset+limit) 区段。
  */
 export interface PaperQuery {
+  /** 阅读窗 @ 候选按最近活动排序，匹配标题时忽略空白。 */
+  referenceSearch?: boolean
   offset: number
   limit: number
   /** 排序列；null = 入库时间原序。 */

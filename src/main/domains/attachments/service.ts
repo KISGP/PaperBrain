@@ -148,6 +148,13 @@ export function listAttachments(core: Core, id: string): Json {
  * @remarks 拒绝缺失附件、符号链接及附件根目录外的路径。
  */
 export function attachmentPathForDrag(core: Core, id: string, fileName: string): string {
+  return existingAttachmentPath(core, id, fileName)
+}
+
+/**
+ * @description 校验已登记附件及其磁盘路径，拒绝符号链接与越界路径。
+ */
+function existingAttachmentPath(core: Core, id: string, fileName: string): string {
   if (!getAttachmentByItem(core.handle, id, fileName))
     throw new Error('附件不存在或尚未登记')
 
@@ -155,19 +162,19 @@ export function attachmentPathForDrag(core: Core, id: string, fileName: string):
   let current = resolveFolder(core, id)
   const itemStat = lstatSync(current)
   if (!itemStat.isDirectory() || itemStat.isSymbolicLink())
-    throw new Error('附件目录不可拖动')
+    throw new Error('附件目录无效')
 
   const parts = fileName.split('/')
   for (const part of parts.slice(0, -1)) {
     current = join(current, part)
     const directoryStat = lstatSync(current)
     if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink())
-      throw new Error('附件目录不可拖动')
+      throw new Error('附件目录无效')
   }
 
   const fileStat = lstatSync(path)
   if (!fileStat.isFile() || fileStat.isSymbolicLink())
-    throw new Error('附件文件不可拖动')
+    throw new Error('附件文件无效')
 
   const root = realpathSync(attachmentsRoot(core.dataDir))
   const resolvedPath = realpathSync(path)
@@ -175,6 +182,29 @@ export function attachmentPathForDrag(core: Core, id: string, fileName: string):
   if (rootRelativePath === '..' || rootRelativePath.startsWith(`..${sep}`) || isAbsolute(rootRelativePath))
     throw new Error('附件路径越界')
   return resolvedPath
+}
+
+/**
+ * @description 查找论文当前可读取的 PDF，优先选择主附件。
+ * @param core 存储上下文。
+ * @param id 论文标识。
+ * @returns 没有可用 PDF 时返回 null。
+ */
+export function readablePaperPdf(core: Core, id: string): string | null {
+  const files = listAttachmentRows(core.handle, id)
+    .filter(row => typeof row.ext === 'string' && row.ext.toLowerCase() === 'pdf' && typeof row.fileName === 'string')
+    .sort((a, b) => Number(b.isMain) - Number(a.isMain))
+  for (const file of files) {
+    const name = String(file.fileName)
+    try {
+      existingAttachmentPath(core, id, name)
+      return name
+    }
+    catch (error) {
+      attLog.warn(`论文 PDF 附件不可用：item=${id} file=${name}`, error)
+    }
+  }
+  return null
 }
 
 /**

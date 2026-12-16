@@ -396,6 +396,11 @@ const api = {
    */
   findUnreferencedPastedImages: () => invoke('find_unreferenced_pasted_images'),
   paperGet: (id: string) => invoke('paper_get', { id }),
+  /**
+   * @description 读取论文引用卡片及可用 PDF 信息。
+   * @param id 目标论文标识。
+   */
+  paperReferenceInfo: (id: string) => invoke('paper_reference_info', { id }),
   bulkAdd: (payloads: Record<string, unknown>[]) => invoke('bulk_add', { payloads }),
   addPaper: (payload: Record<string, unknown>) => invoke('add_paper', { payload }),
   downloadPdf: (id: string) => invoke('download_pdf', { id }),
@@ -1016,6 +1021,11 @@ const api = {
    */
   openReader: (paperId?: string, fileName?: string, page?: number) =>
     invoke('open_reader', { paperId, fileName, page }),
+  /**
+   * @description 在主窗口的论文列表中定位条目。
+   * @param paperId 目标论文标识。
+   */
+  showPaperInLibrary: (paperId: string) => invoke('show_paper_in_library', { paperId }),
   linkPreview: (url: string, cover: boolean) => invoke('link_preview', { url, cover }) as Promise<import('@shared/types').LinkPreview | null>,
   linkIcon: (url: string) => invoke('link_icon', { url }) as Promise<string | null>,
   openExternal: (url: string) => invoke('open_external', { url }),

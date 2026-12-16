@@ -5,6 +5,7 @@ import { handleFootnoteClick } from '@renderer/components/widget/markdown-input/
 import { clipboardHasImage, handlePastedImage, installBrokenImagePlaceholders } from '@renderer/components/widget/markdown-input/images'
 import { FloatingToolbar, ToolbarRow } from '@renderer/components/widget/markdown-input/MarkdownToolbar'
 import { normalizeInitialMathSelection } from '@renderer/components/widget/markdown-input/math'
+import { PaperReferenceEditor } from '@renderer/components/widget/markdown-input/PaperReferenceEditor'
 import { TableContextMenu, type TableMenuState } from '@renderer/components/widget/markdown-input/TableContextMenu'
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
@@ -47,6 +48,8 @@ interface Props {
   escRevert?: boolean
   /** 整页文档编辑模式（笔记）：格式栏（行内样式/颜色/高亮/上下标/插入面板）+ 表格右键浮层 + 查找替换；非 md 原生结构以 HTML 持久化 */
   doc?: boolean
+  /** 在阅读窗笔记中启用本地论文引用。 */
+  paperReferences?: boolean
   /** 目录侧边栏展开态（按钮簇的目录开关是外控按钮，本体由调用方渲染） */
   tocOpen?: boolean
   /** 目录侧边栏开关（doc 模式传入） */
@@ -73,6 +76,7 @@ function MarkdownInputCore({
   avoidInitialMathSourceEdit,
   escRevert,
   doc,
+  paperReferences,
   tocOpen,
   onToggleToc,
   onTocChange,
@@ -369,7 +373,13 @@ function MarkdownInputCore({
             </div>
           )
         : null}
-      <EditorContent editor={editor} className={className} onClickCapture={handleFootnoteClick} />
+      {paperReferences
+        ? (
+            <PaperReferenceEditor editor={editor}>
+              <EditorContent editor={editor} className={className} onClickCapture={handleFootnoteClick} />
+            </PaperReferenceEditor>
+          )
+        : <EditorContent editor={editor} className={className} onClickCapture={handleFootnoteClick} />}
       {doc && editor && !pinned
         ? (
             <FloatingToolbar

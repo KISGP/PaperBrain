@@ -15,6 +15,10 @@
 3. `src/shared/api.d.ts` 类型
 4. renderer 调用方
 
+阅读窗笔记的 `@` 候选调用 `papers_query` 时传入 `referenceSearch: true` 和 `sort: null`，匹配标题时忽略空白和大小写。作者匹配和普通列表查询规则不变。
+
+阅读窗笔记通过 `paperReferenceInfo(id)`（`paper_reference_info`）读取论文标题、作者、年份、期刊或会议名称和当前可用的 PDF 附件路径。没有可用 PDF 时路径为 `null`。卡片通过 `showPaperInLibrary(id)`（`show_paper_in_library`）聚焦主窗，主窗收到定向的 `paper-library-reveal` 事件后选中并滚动到该条目。
+
 Markdown 通过 `linkIcon(url)`（`link_icon`）按站点获取徽标，通过 `linkPreview(url, cover)`（`link_preview`）获取标题、摘要及可选封面。主进程仅请求公开 HTTP(S) 地址，图片以数据地址返回；站点图标无法直取且域名解析到公网地址时，会向 DuckDuckGo 请求对应域名的图标。网页信息获取失败返回 `null`，封面缺失时仍返回文字信息。
 
 `change_venue_tag` 以 `venueId` 和 `change` 新增或解除用户绑定。新增传 `{ action: 'add', path }`，按 `a/b` 路径逐级复用或创建标签，并在同一事务中绑定末级标签。解除传 `{ action: 'remove', tagId }`。返回 `{ changed }`，有写入时广播 `paper-tags-changed`。`easy_scholar_venue_status` 返回有效标签 ID（`tagIds`）及其中的手动关联 ID（`manualTagIds`）。

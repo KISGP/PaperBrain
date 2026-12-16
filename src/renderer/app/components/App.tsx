@@ -121,6 +121,12 @@ function AppShell() {
       setView('settings')
     })
   }, [setView])
+  useEffect(() => listen('paper-library-reveal', ({ payload }) => {
+    const ui = useUiStore.getState()
+    ui.setView('list')
+    ui.setSelId(payload.paperId)
+    ui.requestPaperJump(payload.paperId)
+  }), [])
   /* 根字号使用值变化（应用字号设置、系统文字缩放）→ 递增版本号；轨道尺寸是 JS 换算的 px，须主动重算 */
   useEffect(() => {
     return onUsedRootFontSizeChange(() => setTypographyRev(n => n + 1))

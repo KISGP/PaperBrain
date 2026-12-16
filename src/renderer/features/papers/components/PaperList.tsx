@@ -20,6 +20,7 @@ import { moveOrCopyAttachment } from '@renderer/features/papers/lib/attachmentTr
 import { useListColumnsStore } from '@renderer/features/papers/store/listColumns'
 import { useGroupToggle } from '@renderer/hooks/useGroupToggle'
 import { cn } from '@renderer/lib/cn'
+import { logger } from '@renderer/lib/logger'
 import { tasksByPaper, useDownloads } from '@renderer/store/downloads'
 import { useUiStore } from '@renderer/store/store'
 import { buildTagIndex } from '@shared/lib/paperOrder'
@@ -44,7 +45,6 @@ function PaperJumpController({
   sortKey,
   sortDir,
   filter,
-  isCard,
   tableRef,
 }: {
   viewport: HTMLDivElement | null
@@ -52,7 +52,6 @@ function PaperJumpController({
   sortKey: PaperSortKey | null
   sortDir: PaperSortDir
   filter: PaperFilter | null
-  isCard: boolean
   tableRef: RefObject<PaperTableHandle | null>
 }) {
   const { loading, paperIndexes, isOrderCurrent } = win
@@ -61,11 +60,6 @@ function PaperJumpController({
   useEffect(() => {
     if (!paperJump || loading || !viewport)
       return
-    if (isCard) {
-      // 卡片布局无表格滚动目标：跳转语义降级为仅选中，直接消费。
-      clearPaperJump()
-      return
-    }
     if (!isOrderCurrent())
       return
     let cancelled = false
@@ -83,8 +77,8 @@ function PaperJumpController({
           if (!cancelled && located !== null)
             index = located
         }
-        catch {
-          /* 定位失败按未定位处理：选中已生效，仅不滚动 */
+        catch (error) {
+          logger().warn('[paper-list] 定位论文失败', error)
         }
       }
       if (cancelled || !isOrderCurrent())
@@ -102,7 +96,6 @@ function PaperJumpController({
     paperIndexes,
     isOrderCurrent,
     viewport,
-    isCard,
     sortKey,
     sortDir,
     filter,
@@ -161,6 +154,7 @@ export default function PaperList({
   const allowMultipleExpanded = settings.listMultiExpand !== false
   const previouslyExpandedRef = useRef<ReadonlySet<string>>(new Set())
   const listRef = useRef<PaperTableHandle>(null)
+  const [cardViewport, setCardViewport] = useState<HTMLDivElement | null>(null)
   /** 多选集合（逐行勾选；批量操作用，视图内临时态） */
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   /** 全选模式下的排除集合（按当前查询范围全选，逐行取消即记入排除） */
@@ -672,26 +666,38 @@ export default function PaperList({
             )
           : isCard
             ? (
-                <PaperCardList
-                  key={`${sortKey ?? 'none'}:${sortDir}`}
-                  total={win.total}
-                  paperAt={win.paperAt}
-                  ensureRange={win.ensureRange}
-                  selId={selId}
-                  onPaperClick={onCardClick}
-                  groups={groups.map(g => ({ id: g.id, name: g.name }))}
-                  onToggleGroup={handleToggleGroup}
-                  onRemoveFromGroup={onRemoveFromGroup ? handleRemoveFromGroup : undefined}
-                  onDeletePaper={setDelPrompt}
-                  onTogglePin={togglePinnedPaper}
-                  onCreateLatex={createLatexProject}
-                  onCreateOverleaf={setOverleafPaperId}
-                  onRefreshAttachments={load}
-                  onRevealPaperFolder={revealPaperFolder}
-                  selectMode={selectMode}
-                  isSelected={selectMode ? isRowSelected : undefined}
-                  onToggleSelect={toggleSelect}
-                />
+                <>
+                  <PaperJumpController
+                    viewport={cardViewport}
+                    win={win}
+                    sortKey={sortKey}
+                    sortDir={sortDir}
+                    filter={filter}
+                    tableRef={listRef}
+                  />
+                  <PaperCardList
+                    viewportRef={setCardViewport}
+                    listRef={listRef}
+                    key={`${sortKey ?? 'none'}:${sortDir}`}
+                    total={win.total}
+                    paperAt={win.paperAt}
+                    ensureRange={win.ensureRange}
+                    selId={selId}
+                    onPaperClick={onCardClick}
+                    groups={groups.map(g => ({ id: g.id, name: g.name }))}
+                    onToggleGroup={handleToggleGroup}
+                    onRemoveFromGroup={onRemoveFromGroup ? handleRemoveFromGroup : undefined}
+                    onDeletePaper={setDelPrompt}
+                    onTogglePin={togglePinnedPaper}
+                    onCreateLatex={createLatexProject}
+                    onCreateOverleaf={setOverleafPaperId}
+                    onRefreshAttachments={load}
+                    onRevealPaperFolder={revealPaperFolder}
+                    selectMode={selectMode}
+                    isSelected={selectMode ? isRowSelected : undefined}
+                    onToggleSelect={toggleSelect}
+                  />
+                </>
               )
             : (
                 <ListPane>
@@ -703,7 +709,6 @@ export default function PaperList({
                         sortKey={sortKey}
                         sortDir={sortDir}
                         filter={filter}
-                        isCard={isCard}
                         tableRef={listRef}
                       />
                       <PaperTable

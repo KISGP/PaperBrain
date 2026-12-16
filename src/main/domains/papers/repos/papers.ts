@@ -275,14 +275,48 @@ export function paperSortRows(handle: DbHandle, key: PaperSortKey, text: string 
   return rows
 }
 
+const activityOrder = new WeakMap<DbHandle, { version: number, ids: string[] }>()
+
 /**
  * @description 全库论文 id 按最近活动时间降序；活动时间并列时按条目创建时间降序。
  * @param handle 数据库句柄。
  * @param text 子串（大小写不敏感，% 与 _ 按字面匹配）。
+ * @param referenceSearch 论文引用候选匹配标题时忽略空白。
  * @returns 按添加或最后阅读活动排列的论文 id 数组。
  */
-export function paperIdsByActivity(handle: DbHandle, text?: string | null): string[] {
-  const rows = paperActivityRows(handle, text)
+export function paperIdsByActivity(handle: DbHandle, text?: string | null, referenceSearch = false): string[] {
+  const version = papersVersion()
+  let order = activityOrder.get(handle)
+  if (order?.version !== version) {
+    order = {
+      version,
+      ids: sortedActivityIds(handle),
+    }
+    activityOrder.set(handle, order)
+  }
+  const needle = text?.trim().toLowerCase()
+  if (!needle)
+    return order.ids
+  const titleMatch = referenceSearch
+    ? sql`instr(replace(paper_title_key(${papers.title}), ' ', ''), paper_title_key(${text})) > 0`
+    : sql`instr(lower(${papers.title}), ${needle}) > 0`
+  const matches = handle.db.select({ id: papers.id }).from(papers).where(sql`${titleMatch} OR instr(lower(${papers.authors}), ${needle}) > 0`).all()
+  const ids = new Set(matches.map(row => row.id))
+  return order.ids.filter(id => ids.has(id))
+}
+
+/**
+ * @description 同一文库版本的不同搜索词复用活动顺序，避免每次输入都排序。
+ */
+function sortedActivityIds(handle: DbHandle): string[] {
+  const rows = handle.db
+    .select({ id: papers.id, createdAt: items.createdAt, lastReadAt: readingTrace.lastReadAt })
+    .from(papers)
+    .innerJoin(items, eq(papers.id, items.id))
+    .leftJoin(readingTrace, eq(papers.id, readingTrace.itemId))
+    .where(eq(items.type, 'paper'))
+    .orderBy(desc(items.createdAt))
+    .all()
   rows.sort((a, b) => {
     const aCreatedAt = parseTimestampMs(a.createdAt)
     const bCreatedAt = parseTimestampMs(b.createdAt)
@@ -314,41 +348,6 @@ export function paperIdsByActivity(handle: DbHandle, text?: string | null): stri
     return bCreatedAt - aCreatedAt
   })
   return rows.map(row => row.id)
-}
-
-/**
- * @description 读取论文 id、添加时间和最后阅读时间，并按添加时间降序返回。
- * @param handle 数据库句柄。
- * @param text 子串（大小写不敏感，% 与 _ 按字面匹配）。
- * @returns 生成论文默认顺序所需的轻量行。
- */
-function paperActivityRows(
-  handle: DbHandle,
-  text?: string | null,
-): Array<{ id: string, createdAt: string | null, lastReadAt: string | null }> {
-  const q = text?.trim()
-  if (!q) {
-    return handle.db
-      .select({ id: papers.id, createdAt: items.createdAt, lastReadAt: readingTrace.lastReadAt })
-      .from(papers)
-      .innerJoin(items, eq(papers.id, items.id))
-      .leftJoin(readingTrace, eq(papers.id, readingTrace.itemId))
-      .where(eq(items.type, 'paper'))
-      .orderBy(desc(items.createdAt))
-      .all()
-  }
-  // instr 做字面子串匹配：用户输入里的 % 与 _ 不再当通配符，也无需转义。
-  const needle = q.toLowerCase()
-  return handle.db
-    .all<{ id: string, createdAt: string | null, lastReadAt: string | null }>(sql`
-      SELECT p.id AS id, i.created_at AS createdAt, rt.last_read_at AS lastReadAt
-      FROM papers p JOIN items i ON i.id = p.id
-      LEFT JOIN reading_trace rt ON rt.item_id = p.id
-      WHERE i.type = 'paper'
-        AND (instr(lower(coalesce(p.title, '')), ${needle}) > 0
-          OR instr(lower(coalesce(p.authors, '')), ${needle}) > 0)
-      ORDER BY i.created_at DESC
-    `)
 }
 
 /**

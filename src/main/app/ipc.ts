@@ -34,9 +34,11 @@ import { commands as wordbookCommands } from '@main/domains/wordbook'
 import { commands as zoteroCommands } from '@main/domains/zotero'
 import { openLatexTab, openTab } from '@main/tabs'
 import { completeDock, deliverAttach, isUndocked, peekSnapshot, requestDock, undock } from '@main/windows/chatWindow'
+import { showMainWindow } from '@main/windows/mainWindow'
 import { closePreview, openPreview, resizePreview } from '@main/windows/preview'
 import { type ChatPart, ChatParts } from '@shared/chatSnapshot'
 import { isTextAttachment } from '@shared/lib/attachmentKinds'
+import { isPaperReferenceId } from '@shared/lib/paperReference'
 import { app, dialog, nativeImage, shell, type WebContents } from 'electron'
 import log from 'electron-log/main'
 import { existsSync, mkdirSync } from 'fs-extra'
@@ -172,6 +174,19 @@ export async function invokeRoute(
       const err = await shell.openPath(dir)
       if (err)
         throw new Error(err)
+      return null
+    }
+    case 'show_paper_in_library': {
+      if (!isPaperReferenceId(a.paperId))
+        throw new Error('论文标识无效')
+      const deps = getDeps()
+      if (!deps || !getPaper(deps.core.handle, a.paperId))
+        throw new Error('论文不存在')
+      const win = showMainWindow()
+      win.webContents.send('event', {
+        event: 'paper-library-reveal',
+        payload: { paperId: a.paperId },
+      })
       return null
     }
     case 'open_reader': {

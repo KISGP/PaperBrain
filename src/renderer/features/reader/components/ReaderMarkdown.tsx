@@ -435,6 +435,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
                   className="min-h-full"
                   contentClassName="md-note-page mx-auto max-w-[53.75rem] px-14 py-10"
                   doc
+                  paperReferences
                   autoFocus
                   tocOpen={tocOpen}
                   onToggleToc={() => setTocOpen(v => !v)}

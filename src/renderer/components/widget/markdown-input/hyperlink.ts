@@ -1,6 +1,7 @@
 import { attachTooltip, createHyperlinkPopover, editHyperlinkPopover, Hyperlink, type PreviewHyperlinkOptions, previewHyperlinkPopover } from '@docs.plus/extension-hyperlink'
 import { isMediaUrl } from '@docs.plus/extension-hypermultimedia'
 import { logger } from '@renderer/lib/logger'
+import { paperIdFromReference } from '@shared/lib/paperReference'
 import { type Editor } from '@tiptap/react'
 import { ExternalLink } from 'lucide-react'
 import { createElement } from 'react'
@@ -86,7 +87,17 @@ function previewHyperlinkWithBrowser(options: PreviewHyperlinkOptions): HTMLElem
  * @description 配置链接预览、粘贴标题和外部导航。
  */
 export function createMarkdownHyperlink(getEditor: () => Editor | null) {
-  return Hyperlink.configure({
+  return Hyperlink.extend({
+    parseMarkdown(token, helpers) {
+      if (typeof token.href !== 'string' || !paperIdFromReference(token.href))
+        return this.parent!(token, helpers)
+      // 题名中的美元符号属于原文，公式节点再次序列化时会丢失链接标记。
+      const tokens = (token.tokens ?? []).map(child => child.type === 'math_inline'
+        ? { type: 'text', raw: child.raw, text: child.raw }
+        : child)
+      return this.parent!({ ...token, tokens }, helpers)
+    },
+  }).configure({
     linkIcon,
     hovercard: {
       siteIcon: linkIcon,

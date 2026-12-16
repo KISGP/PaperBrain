@@ -38,6 +38,7 @@ export {
   moveAttachment,
   moveAttachmentFolder,
   openAttachment,
+  readablePaperPdf,
   readPdf,
   readText,
   renameAttachment,

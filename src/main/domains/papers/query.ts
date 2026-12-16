@@ -85,7 +85,13 @@ function filterPredicate(
  */
 export function resolveIds(handle: DbHandle, query: PaperQuery): string[] {
   const filter = normalizeFilter(query.filter)
-  const key = JSON.stringify([query.sort, query.dir, filter])
+  const referenceSearch = !query.sort && !!filter.text && query.referenceSearch === true
+  const key = JSON.stringify([
+    query.sort,
+    query.dir,
+    filter,
+    referenceSearch,
+  ])
   const version = papersVersion()
   const hit = orderCache.get(key)
   if (hit && hit.version === version)
@@ -101,7 +107,7 @@ export function resolveIds(handle: DbHandle, query: PaperQuery): string[] {
     ids = sortPapers(rows, query.sort, query.dir, index).map(r => r.id)
   }
   else {
-    ids = paperIdsByActivity(handle, filter.text).filter(keep)
+    ids = paperIdsByActivity(handle, filter.text, referenceSearch).filter(keep)
   }
   const pinnedIds = new Set(pinnedPaperIds(handle))
   if (pinnedIds.size) {
@@ -221,6 +227,7 @@ export function normalizePaperQuery(args: Json): PaperQuery {
     : null
   return {
     offset: Number(args.offset) || 0,
+    referenceSearch: args.referenceSearch === true,
     limit: Number(args.limit) || 200,
     sort: sortKeys.includes(sortRaw)
       ? (sortRaw as PaperQuery['sort'])

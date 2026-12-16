@@ -229,6 +229,8 @@ export interface Api extends ZoteroApi {
   findUnreferencedPastedImages: () => Promise<UnreferencedPastedImageCandidate[]>
   /** 单篇论文完整行（摘要+附件）：详情面板按需取 */
   paperGet: (id: string) => Promise<PaperDetail>
+  /** 读取论文引用卡片及可用 PDF 信息。 */
+  paperReferenceInfo: (id: string) => Promise<import('@shared/lib/paperReference').PaperReferenceInfo>
   /** 批量写入题录，按输入顺序返回逐行结果。 */
   bulkAdd: (payloads: Record<string, unknown>[]) => Promise<BulkAddResult[]>
   /** 单篇入库，成功时返回完整详情。 */
@@ -764,6 +766,8 @@ export interface Api extends ZoteroApi {
     fileName?: string,
     page?: number,
   ) => Promise<unknown>
+  /** 在主窗口的论文列表中定位条目。 */
+  showPaperInLibrary: (paperId: string) => Promise<unknown>
   /**
    * @description 读取附件原始字节（ArrayBuffer），供阅读窗 pdf.js 使用；name 为附件夹内相对路径。
    */

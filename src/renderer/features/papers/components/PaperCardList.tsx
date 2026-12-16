@@ -11,6 +11,7 @@ import Checkbox from '@renderer/components/ui/Checkbox'
 import MathText from '@renderer/components/ui/MathText'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { PaperMenuItems } from '@renderer/features/papers/components/PaperListRow'
+import { type PaperTableHandle } from '@renderer/features/papers/components/PaperTable'
 import { cn } from '@renderer/lib/cn'
 import { dateTextOf } from '@renderer/lib/paper'
 import { usedRootFontSize } from '@renderer/lib/rootFontSize'
@@ -19,9 +20,9 @@ import { MENU_PANEL_CLS } from '@renderer/styles/menu'
 import { authorsSummary, authorsText } from '@shared/lib/paperOrder'
 import { type Paper } from '@shared/types'
 import { Pin, X } from 'lucide-react'
-import { type ComponentType, type CSSProperties, useCallback, useMemo, useState } from 'react'
+import { type ComponentType, type CSSProperties, type Ref, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { List, useDynamicRowHeight } from 'react-window'
+import { List, type ListImperativeAPI, useDynamicRowHeight } from 'react-window'
 
 /**
  * @description react-window v2 的 List 泛型较重，按运行时用法透传（与项目其余列表一致）。
@@ -44,6 +45,10 @@ const CARD_GAP = 1
 const OVERSCAN = 6
 
 export interface PaperCardListProps {
+  /** 列表滚动容器就绪时通知定位控制器。 */
+  viewportRef?: (element: HTMLDivElement | null) => void
+  /** 论文定位使用的滚动接口。 */
+  listRef?: Ref<PaperTableHandle>
   /** 筛选后的全库总数（滚动条与行数按它撑开） */
   total: number
   /** 取某索引的论文行；尚未加载返回 null（该行渲染骨架） */
@@ -338,6 +343,8 @@ function CardRow({
  * @remarks 行按需挂载（react-window 动态行高 + 覆盖式滚动容器）；选中态与多选集合由父级持有，离屏行不渲染。
  */
 export default function PaperCardList({
+  viewportRef,
+  listRef,
   total,
   paperAt,
   ensureRange,
@@ -366,6 +373,32 @@ export default function PaperCardList({
   }, [cancelCopy])
   /** 覆盖式滚动容器的 Viewport：react-window 以它为滚动元素测量可视区 */
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
+  const virtualListRef = useRef<ListImperativeAPI>(null)
+  const focusPaperRef = useRef<string | undefined>(undefined)
+  const handleViewport = useCallback((element: HTMLDivElement | null) => {
+    setViewport(element)
+    viewportRef?.(element)
+  }, [viewportRef])
+  const focusRow = useCallback(() => {
+    const id = focusPaperRef.current
+    if (!viewport || !id)
+      return
+    const row = viewport.querySelector<HTMLElement>(`[data-paper-id="${CSS.escape(id)}"]`)
+    if (row) {
+      focusPaperRef.current = undefined
+      row.focus({ preventScroll: true })
+    }
+  }, [viewport])
+  useImperativeHandle(listRef, () => ({
+    scrollToPaper(index, _align, focusId) {
+      if (!virtualListRef.current || index < 0 || index >= total)
+        return
+      focusPaperRef.current = focusId
+      virtualListRef.current.scrollToRow({ index, align: 'smart', behavior: 'instant' })
+      focusRow()
+    },
+  }), [focusRow, total])
+  useLayoutEffect(focusRow)
   /** 根字号使用值：行高估算与测量缓存都以它为基准 */
   const rootFontSize = usedRootFontSize()
 
@@ -424,12 +457,13 @@ export default function PaperCardList({
 
   return (
     <div className="absolute inset-0 flex flex-col">
-      <ScrollPane className="min-h-0 flex-1" viewportRef={setViewport}>
+      <ScrollPane className="min-h-0 flex-1" viewportRef={handleViewport}>
         {/* 内缩在 List 根节点之外：绝对定位行以 List 根的 padding 边为基准，padding 必须落在祖先上 */}
         <div className="p-2">
           {viewport
             ? (
                 <ListAny
+                  listRef={virtualListRef}
                   scrollElement={viewport}
                   rowComponent={CardRow}
                   rowCount={total}
@@ -437,8 +471,10 @@ export default function PaperCardList({
                   rowProps={rowProps}
                   defaultHeight={600}
                   overscanCount={OVERSCAN}
-                  onRowsRendered={(visible: { startIndex: number, stopIndex: number }) =>
-                    ensureRange(visible.startIndex, visible.stopIndex)}
+                  onRowsRendered={(visible: { startIndex: number, stopIndex: number }) => {
+                    ensureRange(visible.startIndex, visible.stopIndex)
+                    focusRow()
+                  }}
                 />
               )
             : null}

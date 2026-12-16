@@ -144,6 +144,8 @@ export interface ShellEventPayload {
 
   // ---- 设置与外观 ----
   'open-settings': { section?: string }
+  /** 主窗口收到的论文列表定位请求。 */
+  'paper-library-reveal': { paperId: string }
   'ui-motion-changed': { setting: UiMotionSetting }
   'annotation-card-layout-changed': { paperId: string, fileName: string }
 
