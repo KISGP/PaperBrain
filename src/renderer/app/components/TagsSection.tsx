@@ -926,7 +926,7 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
     <div
       className={cn(
         'relative flex flex-col gap-0.5 px-2',
-        tagsCollapsed ? 'flex-none' : 'min-h-0 flex-1',
+        tagsCollapsed ? 'flex-none' : 'max-h-max min-h-0 flex-1',
       )}
       aria-label="标签"
     >
@@ -950,7 +950,7 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
                 </Button>
               )
             : (
-                <div className="flex h-6.5 items-center">
+                <div className="flex h-6.5 flex-none items-center">
                   <Button
                     type="button"
                     variant="ghost"

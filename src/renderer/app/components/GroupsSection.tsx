@@ -859,13 +859,13 @@ export default function GroupsSection({
     <section
       className={cn(
         'relative flex flex-col gap-0.5 px-2',
-        groupsCollapsed ? 'flex-none' : 'min-h-0 flex-1',
+        groupsCollapsed ? 'flex-none' : 'max-h-max min-h-0 flex-1',
       )}
       aria-label="分组"
     >
       <ContextMenu.Root>
         <ContextMenu.Trigger asChild>
-          <div className="flex h-6.5 items-center justify-between">
+          <div className={cn('flex flex-none items-center justify-between', sideOpen ? 'h-6.5' : 'h-8.5')}>
             <div className={cn('flex min-w-0 items-center gap-0.5', !sideOpen && 'hidden')}>
               <Button
                 type="button"
@@ -966,7 +966,7 @@ export default function GroupsSection({
             >
               <div
                 ref={setScrollElement}
-                className="no-scrollbar h-full min-h-0 flex-1 overflow-y-auto"
+                className="no-scrollbar min-h-0 flex-auto overflow-y-auto"
                 aria-label="分组列表"
                 tabIndex={0}
                 onKeyDown={handleViewportKeyDown}

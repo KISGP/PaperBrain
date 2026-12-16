@@ -428,8 +428,8 @@ export default function Rail() {
 
       <div className="mx-3 my-1.5 flex-none border-t border-hairline" />
 
-      {/* 侧边栏区块：固定高度区域按显示区块等分；只显示一个时占满，各自内部滚动 */}
-      <div className="flex min-h-0 flex-1 flex-col">
+      {/* 两区块按内容高度封顶，长列表平分剩余空间并各自滚动。 */}
+      <div className="flex min-h-0 flex-1 flex-col gap-1.5">
         {visibleSections.map(id => (
           <React.Fragment key={id}>
             {id === 'groups'
