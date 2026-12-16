@@ -23,12 +23,17 @@ import {
   normalizeRailWidth,
   normalizeUiFontSize,
   normalizeUiMotion,
+  normalizeWordbookLayout,
   SEARCH_CACHE_TTL_DEF,
   TRANSLATE_CACHE_TTL_DEF,
   TRANSLATE_CONCURRENCY,
+  WORDBOOK_LAYOUT,
 } from '@shared/lib/settingsMeta'
 import { SEARCH_API_KEY_SETTINGS } from '@shared/search/net/keys'
 import { eq } from 'drizzle-orm'
+import log from 'electron-log/main'
+
+const settingsLog = log.scope('settings')
 
 /**
  * @description 账号偏好键清单（settings 拆行的唯一事实源）：随 server.sqlite 同步；清单外的键一律设备侧。
@@ -71,6 +76,7 @@ export function getSettings(core: Core): Json {
     attachmentDeleteWarn: true,
     // 论文列表布局：表格、卡片、网格。
     listLayout: 'table',
+    wordbookLayout: WORDBOOK_LAYOUT.def,
     // 论文列表允许同时展开多篇附件。
     listMultiExpand: true,
     // 圆角面板：内容面板内缩成圆角卡片（默认关闭）
@@ -146,6 +152,11 @@ export function getSettings(core: Core): Json {
   merged.railWidth = normalizeRailWidth(merged.railWidth)
   merged.uiFontSize = normalizeUiFontSize(merged.uiFontSize)
   merged.uiMotion = normalizeUiMotion(merged.uiMotion)
+  const wordbookLayout = normalizeWordbookLayout(merged.wordbookLayout)
+  if (wordbookLayout !== merged.wordbookLayout) {
+    settingsLog.warn('词句收藏布局无效，已回退为单列。')
+    merged.wordbookLayout = wordbookLayout
+  }
   merged.onnxInferenceDevice = normalizeOnnxInferenceDevice(merged.onnxInferenceDevice)
   merged.onnxGpuDeviceId = normalizeOnnxGpuDeviceId(merged.onnxGpuDeviceId)
   merged.mdImagePasteMode = normalizeMdImagePasteMode(merged.mdImagePasteMode)
@@ -173,6 +184,8 @@ export function saveSettings(core: Core, patch: Json): boolean {
     devicePatch.uiFontSize = normalizeUiFontSize(devicePatch.uiFontSize)
   if (Object.hasOwn(devicePatch, 'uiMotion'))
     devicePatch.uiMotion = normalizeUiMotion(devicePatch.uiMotion)
+  if (Object.hasOwn(devicePatch, 'wordbookLayout'))
+    devicePatch.wordbookLayout = normalizeWordbookLayout(devicePatch.wordbookLayout)
   writeSettingsRow(core.handle, ACCOUNT_ROW_KEY, accountPatch)
   writeSettingsRow(core.localHandle, DEVICE_ROW_KEY, devicePatch)
   return true

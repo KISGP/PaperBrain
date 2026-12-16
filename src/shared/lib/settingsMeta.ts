@@ -17,6 +17,27 @@ export const UI_MOTION = {
   options: ['system', 'full', 'reduce'],
 } as const
 
+/** 词句收藏布局，独立于论文列表。 */
+export const WORDBOOK_LAYOUT = {
+  def: 'list',
+  options: [
+    { value: 'list', label: '单列' },
+    { value: 'grid', label: '网格' },
+  ],
+} as const
+
+/** 词句收藏布局。 */
+export type WordbookLayout = typeof WORDBOOK_LAYOUT.options[number]['value']
+
+/**
+ * @description 解析词句收藏布局，旧配置缺省使用单列。
+ * @param value 原始布局设置。
+ * @returns 支持的布局或默认布局。
+ */
+export function normalizeWordbookLayout(value: unknown): WordbookLayout {
+  return WORDBOOK_LAYOUT.options.find(option => option.value === value)?.value ?? WORDBOOK_LAYOUT.def
+}
+
 /** 界面根字号。 */
 export type UiFontSize = typeof UI_FONT_SIZE.options[number]
 
