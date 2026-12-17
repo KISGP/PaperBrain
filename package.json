@@ -16,7 +16,7 @@
     "package:win64": "npm run build && electron-builder --win nsis --x64 --publish never",
     "start": "electron .",
     "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
-    "lint": "eslint . --cache",
+    "lint": "eslint . --cache && node --test .github/scripts/imports.test.mjs",
     "lint:fix": "eslint . --fix",
     "db:check": "npm run build && electron . --db-check"
   },

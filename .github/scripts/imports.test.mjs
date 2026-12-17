@@ -3,7 +3,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ESLint } from 'eslint'
 
-const eslint = new ESLint()
+const eslint = new ESLint({
+  overrideConfig: {
+    languageOptions: {
+      // 测试复用真实文件路径，避免 CI 单次运行模式从磁盘读取语法树。
+      parserOptions: { disallowAutomaticSingleRunInference: true },
+    },
+  },
+})
 const filePath = 'src/main/app/ipc.ts'
 
 test('跨域导入和转出必须经过门面', async () => {
