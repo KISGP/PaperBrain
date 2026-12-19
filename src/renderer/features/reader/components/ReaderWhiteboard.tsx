@@ -6,6 +6,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import Select from '@renderer/components/ui/Select'
 import { MarkdownCardInput } from '@renderer/components/widget/markdown-input'
 import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
+import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { MAX_PASTED_IMAGE_BYTES, pastedImageExtension, pastedImageFileNameFromPath, relativePastedImagePath } from '@shared/lib/markdownImages'
 import { pastedImageUrl } from '@shared/lib/pbimg'
@@ -1894,7 +1895,12 @@ function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>) {
   return (
     <div
       ref={cardRef}
-      className={`pb-whiteboard-card relative box-border size-full cursor-grab rounded-xl border border-hairline bg-panel text-text active:cursor-grabbing data-[border-style=dashed]:border-dashed data-[border-style=none]:border-solid data-[border-style=solid]:border-solid ${cardShadowClass}`}
+      className={cn(
+        'pb-whiteboard-card relative box-border size-full rounded-xl border border-hairline bg-panel text-text',
+        'data-[border-style=dashed]:border-dashed data-[border-style=none]:border-solid data-[border-style=solid]:border-solid',
+        editing ? 'cursor-text' : 'cursor-grab active:cursor-grabbing',
+        cardShadowClass,
+      )}
       data-active={active}
       data-border-style={borderStyle}
       style={tintStyle}
