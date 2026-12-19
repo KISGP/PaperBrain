@@ -48,6 +48,10 @@ interface Props {
   escRevert?: boolean
   /** 整页文档编辑模式（笔记）：格式栏（行内样式/颜色/高亮/上下标/插入面板）+ 表格右键浮层 + 查找替换；非 md 原生结构以 HTML 持久化 */
   doc?: boolean
+  /** 是否显示文档格式栏和查找工具，默认显示。 */
+  showDocumentTools?: boolean
+  /** 内容加载完成后通知宿主，供布局变化时恢复编辑焦点。 */
+  onEditorReady?: (editor: Editor) => void
   /** 在阅读窗笔记中启用本地论文引用。 */
   paperReferences?: boolean
   /** 目录侧边栏展开态（按钮簇的目录开关是外控按钮，本体由调用方渲染） */
@@ -76,6 +80,8 @@ function MarkdownInputCore({
   avoidInitialMathSourceEdit,
   escRevert,
   doc,
+  showDocumentTools = true,
+  onEditorReady,
   paperReferences,
   tocOpen,
   onToggleToc,
@@ -94,6 +100,8 @@ function MarkdownInputCore({
   }
   // 查找面板开关（工具栏查找钮与查找快捷键共用；关闭清搜索并回焦编辑器）
   const [findOpen, setFindOpen] = useState(false)
+  if (!showDocumentTools && findOpen)
+    setFindOpen(false)
   const [tableMenu, setTableMenu] = useState<TableMenuState | null>(null)
   /**
    * 每渲染同步的「最新闭包/开态」集合：编辑器创建时绑定的扩展闭包统一经此读现值——
@@ -109,6 +117,7 @@ function MarkdownInputCore({
     imageEditing: boolean
     paperId?: string
     documentName?: string
+    showDocumentTools: boolean
   }>({
     onTocChange,
     findOpen: false,
@@ -119,10 +128,15 @@ function MarkdownInputCore({
     imageEditing,
     paperId,
     documentName,
+    showDocumentTools,
   })
   latestRef.current.onTocChange = onTocChange
   latestRef.current.findOpen = findOpen
-  latestRef.current.onTocToggle = () => onToggleToc?.()
+  latestRef.current.onTocToggle = () => {
+    if (showDocumentTools)
+      onToggleToc?.()
+  }
+  latestRef.current.showDocumentTools = showDocumentTools
   latestRef.current.tableMenuOpen = tableMenu !== null
   latestRef.current.imagePasteMode = mdImagePasteMode
   latestRef.current.imageEditing = imageEditing
@@ -151,6 +165,7 @@ function MarkdownInputCore({
     content: '',
     onCreate: ({ editor }) => {
       setMarkdownContent(editor, value || '', paperId ?? '', documentName ?? '')
+      onEditorReady?.(editor)
     },
     onMount: ({ editor }) => {
       if (avoidInitialMathSourceEdit)
@@ -273,6 +288,11 @@ function MarkdownInputCore({
           setTableMenu(null)
           return true
         }
+        if (escRevert === false && latestRef.current.findOpen) {
+          editor?.commands.clearSearch()
+          setFindOpen(false)
+          return true
+        }
         // escRevert=false 时 Esc 不消费不还原，交宿主按关闭语义处理
         if (escRevert === false)
           return false
@@ -301,6 +321,8 @@ function MarkdownInputCore({
   }, [editor])
   // editor 定义后同步 toggleFind 闭包(使用 editor 命令;早于任何交互执行)
   latestRef.current.toggleFind = () => {
+    if (!latestRef.current.showDocumentTools)
+      return
     if (latestRef.current.findOpen) {
       setFindOpen(false)
       editor?.commands.clearSearch()
@@ -310,6 +332,11 @@ function MarkdownInputCore({
       setFindOpen(true)
     }
   }
+
+  useEffect(() => {
+    if (doc && !showDocumentTools)
+      editor?.commands.clearSearch()
+  }, [doc, editor, showDocumentTools])
 
   useEffect(() => {
     if (editor && autoFocus) {
@@ -345,7 +372,7 @@ function MarkdownInputCore({
   return (
     <>
       {/* 常驻工具栏：吸顶随滚动，h-10 与目录头部同高保持横线对齐（选字浮条在常驻态停用） */}
-      {doc && editor && pinned
+      {doc && showDocumentTools && editor && pinned
         ? (
             <div className="sticky top-0 z-20 h-10 border-b border-hairline bg-panel">
               <div className="mx-auto flex size-full max-w-215 items-center justify-center px-14">
@@ -364,7 +391,7 @@ function MarkdownInputCore({
           )
         : null}
       {/* 查找替换浮条：零高 sticky 包裹层（贴顶跟随、不占流不推正文），钉住时贴工具栏下方；须在正文之前才始终吸顶 */}
-      {doc && editor && findOpen
+      {doc && showDocumentTools && editor && findOpen
         ? (
             <div className={cn('sticky z-30 h-0', pinned ? 'top-10' : 'top-0')}>
               <div className="mx-auto flex w-full max-w-215 justify-end px-14 pt-2">
@@ -380,7 +407,7 @@ function MarkdownInputCore({
             </PaperReferenceEditor>
           )
         : <EditorContent editor={editor} className={className} onClickCapture={handleFootnoteClick} />}
-      {doc && editor && !pinned
+      {doc && showDocumentTools && editor && !pinned
         ? (
             <FloatingToolbar
               editor={editor}

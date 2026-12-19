@@ -1,14 +1,18 @@
 import { currentMarkdown, setMarkdownContent } from '@renderer/components/widget/markdown-input/content'
 import { createMarkdownEditorExtensions } from '@renderer/components/widget/markdown-input/extensions'
 import { handleFootnoteClick } from '@renderer/components/widget/markdown-input/hyperlink'
-import { handlePastedImage, installBrokenImagePlaceholders, type MarkdownImageContext } from '@renderer/components/widget/markdown-input/images'
+import { installBrokenImagePlaceholders, type MarkdownImageContext } from '@renderer/components/widget/markdown-input/images'
+import { MarkdownInput } from '@renderer/components/widget/markdown-input/MarkdownInput'
 import { installCardImageControls } from '@renderer/lib/markdownImageControls'
 import { useMdImagePasteMode } from '@renderer/lib/mdImagePaste'
+import { type TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
 import { type Editor, EditorContent, useEditor } from '@tiptap/react'
-import { useEffect, useMemo, useRef } from 'react'
+import { Minimize2 } from 'lucide-react'
+import { type KeyboardEvent, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 /**
- * @description 白板卡片使用的轻量 Markdown 编辑器属性。
+ * @description 白板卡片的 Markdown 内容与放大布局。
  */
 interface MarkdownCardInputProps {
   value: string
@@ -16,28 +20,15 @@ interface MarkdownCardInputProps {
   documentName: string
   editable: boolean
   initialFocus?: { clientX: number, clientY: number, scrollTop: number }
+  expanded?: boolean
+  overlayHost?: RefObject<HTMLDivElement | null>
+  onCollapse?: () => void
   onChange: (markdown: string) => void
   className?: string
   contentClassName?: string
 }
 
-/**
- * @description 为白板卡片创建常驻的 Markdown 编辑器，并按需切换只读状态。
- * @param props 卡片内容、论文附件路径、编辑状态与初始光标位置。
- */
-export function MarkdownCardInput({
-  value,
-  paperId,
-  documentName,
-  editable,
-  initialFocus,
-  onChange,
-  className,
-  contentClassName,
-}: MarkdownCardInputProps) {
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const onChangeRef = useRef(onChange)
-  const editableRef = useRef(editable)
+function MarkdownCardPreview({ value, paperId, documentName, className, contentClassName }: MarkdownCardInputProps) {
   const imagePasteMode = useMdImagePasteMode()
   const imageContextRef = useRef<MarkdownImageContext>({
     imagePasteMode,
@@ -51,9 +42,6 @@ export function MarkdownCardInput({
     documentName,
     imageEditing: true,
   }
-  const focusRequestRef = useRef<typeof initialFocus>(null)
-  onChangeRef.current = onChange
-  editableRef.current = editable
   const editorRef = useRef<Editor | null>(null)
   const extensions = useMemo(() => createMarkdownEditorExtensions({
     mode: 'card',
@@ -70,76 +58,189 @@ export function MarkdownCardInput({
         class: `md-preview outline-none ${contentClassName ?? ''}`,
         spellcheck: 'false',
       },
-      handlePaste: (_view, event) => {
-        if (!editableRef.current)
-          return false
-        const currentEditor = editorRef.current
-        return currentEditor
-          ? handlePastedImage(currentEditor, event, {
-              ...imageContextRef.current,
-              isStillEditable: () => editableRef.current,
-            })
-          : false
-      },
-    },
-    onUpdate: ({ editor }) => {
-      const context = imageContextRef.current
-      onChangeRef.current(currentMarkdown(editor, context.paperId ?? '', context.documentName ?? ''))
     },
   }, [])
   editorRef.current = editor
 
   useEffect(() => {
-    const root = scrollRef.current
-    if (root && editable)
-      return installCardImageControls(root)
-  }, [editable, imagePasteMode])
-
-  useEffect(() => {
-    if (!editor)
-      return
-    return installBrokenImagePlaceholders(editor, () => imageContextRef.current)
+    if (editor)
+      return installBrokenImagePlaceholders(editor, () => imageContextRef.current)
   }, [editor])
 
   useEffect(() => {
-    if (!editor)
-      return
-    editor.setEditable(editable, false)
-    if (!editable) {
-      focusRequestRef.current = null
-      return
-    }
-    if (!initialFocus || focusRequestRef.current === initialFocus)
-      return
-    if (scrollRef.current)
-      scrollRef.current.scrollTop = initialFocus.scrollTop
-    const position = editor.view.posAtCoords({
-      left: initialFocus.clientX,
-      top: initialFocus.clientY,
-    })
-    if (position)
-      editor.commands.setTextSelection(position.pos)
-    editor.commands.focus()
-    focusRequestRef.current = initialFocus
-  }, [editable, editor, initialFocus])
-
-  useEffect(() => {
-    if (!editor || editable)
-      return
-    const next = value || ''
-    if (currentMarkdown(editor, paperId, documentName).trim() !== next.trim())
-      setMarkdownContent(editor, next, paperId, documentName)
-  }, [
-    editable,
-    editor,
-    value,
-    paperId,
-    documentName,
-  ])
+    if (editor && currentMarkdown(editor, paperId, documentName).trim() !== value.trim())
+      setMarkdownContent(editor, value, paperId, documentName)
+  }, [editor, value, paperId, documentName])
 
   return (
-    <div ref={scrollRef} className={className}>
+    <div className={className}>
       <EditorContent editor={editor} className="min-h-full" onClickCapture={handleFootnoteClick} />
     </div>
   )
+}
+
+function EditableMarkdownCard({
+  value,
+  paperId,
+  documentName,
+  initialFocus,
+  expanded = false,
+  overlayHost,
+  onCollapse,
+  onChange,
+  className,
+  contentClassName,
+}: MarkdownCardInputProps) {
+  const inlineRef = useRef<HTMLDivElement>(null)
+  const expandedRef = useRef<HTMLDivElement>(null)
+  const editorRef = useRef<Editor | null>(null)
+  const expandedStateRef = useRef(expanded)
+  expandedStateRef.current = expanded
+  const [tocOpen, setTocOpen] = useState(false)
+  const [toc, setToc] = useState<TableOfContentDataItem[]>([])
+  // 编辑器始终挂载在同一容器，移动容器可保留选区和编辑历史。
+  const [editorHost] = useState(() => document.createElement('div'))
+
+  useLayoutEffect(() => {
+    const target = expanded ? expandedRef.current : inlineRef.current
+    if (!target)
+      return
+    target.appendChild(editorHost)
+    const cleanup = expanded
+      ? undefined
+      : installCardImageControls(target)
+    editorRef.current?.view.focus()
+    return cleanup
+  }, [editorHost, expanded])
+
+  useEffect(() => () => editorHost.remove(), [editorHost])
+
+  const handleEditorReady = useCallback((editor: Editor) => {
+    editorRef.current = editor
+    if (initialFocus && !expandedStateRef.current) {
+      if (inlineRef.current)
+        inlineRef.current.scrollTop = initialFocus.scrollTop
+      const position = editor.view.posAtCoords({ left: initialFocus.clientX, top: initialFocus.clientY })
+      if (position)
+        editor.commands.setTextSelection(position.pos)
+      editor.commands.focus(undefined, { scrollIntoView: false })
+    }
+    else {
+      editor.commands.focus('end')
+    }
+  }, [initialFocus])
+
+  const jumpToHeading = (index: number) => {
+    const container = expandedRef.current
+    if (!container)
+      return
+    const headings = Array.from(container.querySelectorAll('h1, h2, h3')).filter(heading => !!heading.textContent)
+    const heading = headings[index]
+    if (heading)
+      container.scrollTop += heading.getBoundingClientRect().top - container.getBoundingClientRect().top
+  }
+
+  const handleExpandedKeyDown = (event: KeyboardEvent) => {
+    if (!expanded || event.key !== 'Escape' || event.nativeEvent.isComposing)
+      return
+    event.stopPropagation()
+    if (!event.defaultPrevented) {
+      event.preventDefault()
+      onCollapse?.()
+    }
+  }
+
+  return (
+    <>
+      <div ref={inlineRef} className={expanded ? 'hidden' : className} />
+      {expanded && overlayHost?.current && createPortal(
+        <div
+          role="region"
+          aria-label="放大卡片编辑区"
+          className="absolute inset-0 z-30 flex min-h-0 flex-col bg-panel text-text"
+          onKeyDown={handleExpandedKeyDown}
+          onPointerDown={event => event.stopPropagation()}
+          onClick={event => event.stopPropagation()}
+        >
+          <div className="flex h-10 flex-none items-center justify-between border-b border-hairline px-3">
+            <span className="text-sm text-muted">卡片编辑</span>
+            <button
+              type="button"
+              title="收起编辑区（Esc）"
+              aria-label="收起编辑区"
+              className="grid size-8 cursor-pointer place-items-center rounded-md text-muted hover:bg-hover hover:text-text"
+              onMouseDown={event => event.preventDefault()}
+              onClick={onCollapse}
+            >
+              <Minimize2 size={16} />
+            </button>
+          </div>
+          <div className="flex min-h-0 flex-1">
+            {tocOpen && (
+              <aside className="flex w-60 flex-none flex-col border-r border-hairline">
+                <div className="flex h-10 flex-none items-center border-b border-hairline px-3 text-sm text-faint">目录</div>
+                <div className="min-h-0 flex-1 overflow-y-auto py-1">
+                  {toc.length
+                    ? toc.map((item, index) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="block w-full cursor-pointer truncate py-1 pr-3 text-left text-sm text-text hover:bg-hover"
+                          style={{ paddingLeft: 12 + (Math.min(item.originalLevel, 3) - 1) * 14 }}
+                          onClick={() => jumpToHeading(index)}
+                        >
+                          {item.textContent || '（无题）'}
+                        </button>
+                      ))
+                    : <div className="px-3 py-2 text-sm text-faint">暂无标题</div>}
+                </div>
+              </aside>
+            )}
+            <div ref={expandedRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto" />
+          </div>
+        </div>,
+        overlayHost.current,
+      )}
+      {createPortal(
+        <div
+          className="min-h-full"
+          onKeyDown={handleExpandedKeyDown}
+          onPointerDown={expanded
+            ? event => event.stopPropagation()
+            : undefined}
+          onClick={expanded
+            ? event => event.stopPropagation()
+            : undefined}
+        >
+          <MarkdownInput
+            value={value}
+            paperId={paperId}
+            documentName={documentName}
+            doc
+            paperReferences
+            escRevert={false}
+            showDocumentTools={expanded}
+            className="min-h-full"
+            contentClassName={expanded ? 'md-note-page mx-auto max-w-[53.75rem] px-14 py-10' : contentClassName}
+            tocOpen={tocOpen}
+            onToggleToc={() => setTocOpen(open => !open)}
+            onTocChange={setToc}
+            onEditorReady={handleEditorReady}
+            onChange={onChange}
+          />
+        </div>,
+        editorHost,
+      )}
+    </>
+  )
+}
+
+/**
+ * @description 在卡片内和放大布局中编辑同一份 Markdown，预览时使用轻量编辑器。
+ * @param props 卡片内容、附件路径与布局状态。
+ */
+export function MarkdownCardInput(props: MarkdownCardInputProps) {
+  return props.editable
+    ? <EditableMarkdownCard {...props} />
+    : <MarkdownCardPreview {...props} />
 }

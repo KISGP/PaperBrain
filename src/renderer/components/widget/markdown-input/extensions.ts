@@ -128,19 +128,80 @@ const DocSuperscript = Superscript.extend({
 
 /**
  * @description doc 模式的 details 序列化规则：官方无规则会丢结构，落盘为。
- * <details><summary>…</summary>正文</details>（解析侧经 details/summary parseHTML 规则往返）；
+ * <details><summary>…</summary>正文</details>；
  * 正文取自 detailsContent 子节点的块级内容，open 态随 persist 配置进 md 文件。
  */
 const DocDetails = Details.extend({
+  // HTML 块会在空行处被 Markdown 分词器截断，整体读取后再解析正文。
+  markdownTokenizer: {
+    name: 'details',
+    level: 'block',
+    start: src => src.search(/^ {0,3}<details(?=[\s>])/im),
+    tokenize: (src, _tokens, lexer) => {
+      const opening = /^ {0,3}<details(?=[\s>])([^>]*)>/i.exec(src)
+      if (!opening)
+        return undefined
+      // 围栏长度用于匹配对应的结束围栏。
+      // eslint-disable-next-line regexp/optimal-quantifier-concatenation -- 需要保留完整围栏长度。
+      const tags = /^[ \t]{0,3}(\x60{3,}|~{3,})[^\n]*|\x60+[^\n\x60]*\x60+|<\/?details(?=[\s>])[^>]*>/gim
+      tags.lastIndex = opening[0].length
+      let depth = 1
+      let fence = ''
+      for (let tag = tags.exec(src); tag; tag = tags.exec(src)) {
+        if (tag[1]) {
+          if (!fence)
+            fence = tag[1]
+          else if (tag[1][0] === fence[0] && tag[1].length >= fence.length && tag[0].trim() === tag[1])
+            fence = ''
+          continue
+        }
+        if (fence || tag[0].startsWith('\x60'))
+          continue
+        depth += /^<\//.test(tag[0])
+          ? -1
+          : 1
+        if (depth)
+          continue
+        const inner = src.slice(opening[0].length, tag.index)
+        const summary = /^\s*<summary(?:\s[^>]*)?>([\s\S]*?)<\/summary\s*>/i.exec(inner)
+        if (!summary)
+          return undefined
+        const body = inner.slice(summary[0].length)
+          .replace(/^(?:[ \t]*\r?\n)+/, '')
+          .replace(/(?:\r?\n[ \t]*)+$/, '')
+        const tokens = body
+          ? lexer.blockTokens(body)
+          : []
+        return {
+          type: 'details',
+          raw: src.slice(0, tags.lastIndex),
+          open: /(?:^|\s)open(?:\s|=|$)/i.test(opening[1]),
+          summaryTokens: lexer.inlineTokens(summary[1]),
+          tokens,
+        }
+      }
+      return undefined
+    },
+  },
+  parseMarkdown: (token, h) => {
+    const body = h.parseBlockChildren?.(token.tokens ?? []) ?? h.parseChildren(token.tokens ?? [])
+    const summaryTokens = token.summaryTokens as MarkdownToken[] | undefined
+    if (!body.length)
+      body.push(h.createNode('paragraph'))
+    return h.createNode('details', { open: !!token.open }, [
+      h.createNode('detailsSummary', {}, h.parseInline(summaryTokens ?? [])),
+      h.createNode('detailsContent', {}, body),
+    ])
+  },
   renderMarkdown: (node, h) => {
     const children = node.content ?? []
     const summary = children.find(c => c.type === 'detailsSummary')
     const content = children.find(c => c.type === 'detailsContent')
-    const summaryMd = summary
-      ? h.renderChildren(summary)
+    const summaryMd = summary?.content?.length
+      ? h.renderChildren(summary.content)
       : ''
     const bodyMd = content?.content?.length
-      ? h.renderChildren(content.content)
+      ? h.renderChildren(content.content, '\n\n')
       : ''
     const open = node.attrs?.open ? ' open' : ''
     return `<details${open}>\n<summary>${summaryMd}</summary>${bodyMd
@@ -320,8 +381,8 @@ export function createMarkdownEditorExtensions(options: MarkdownEditorOptions): 
   const card = options.mode === 'card'
   const shortcuts = buildMdShortcutExtensions(options.mdDiff ?? EMPTY_MD_SHORTCUT_DIFF, {
     headingLevels: HEADING_LEVELS,
-    doc,
-    docVariants: card ? undefined : DOC_MD_VARIANTS,
+    doc: doc || card,
+    docVariants: DOC_MD_VARIANTS,
     onFindToggle: doc ? options.onFindToggle : undefined,
     onTocToggle: doc ? options.onTocToggle : undefined,
   })
@@ -346,16 +407,24 @@ export function createMarkdownEditorExtensions(options: MarkdownEditorOptions): 
   )
   if (doc || card)
     extensions.push(TableKit)
-  if (doc) {
-    // 高亮与上下标由快捷键扩展注册，文档变体负责序列化。
+  if (doc || card) {
+    // 卡片与文档共用格式规则，避免卡片重新编辑时丢失样式。
     extensions.push(
       DocTextStyle,
       Color,
       BackgroundColor,
+    )
+  }
+  if (doc) {
+    extensions.push(
       TableOfContents.configure({
         onUpdate: data => options.onTocChange?.(data),
       }),
       FindAndReplace.configure({ searchDebounceMs: 200 }),
+    )
+  }
+  if (doc || card) {
+    extensions.push(
       DocDetails.configure({
         persist: true,
         renderToggleButton: ({ element, isOpen }) => {

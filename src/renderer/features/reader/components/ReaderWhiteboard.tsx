@@ -10,7 +10,7 @@ import { logger } from '@renderer/lib/logger'
 import { MAX_PASTED_IMAGE_BYTES, pastedImageExtension, pastedImageFileNameFromPath, relativePastedImagePath } from '@shared/lib/markdownImages'
 import { pastedImageUrl } from '@shared/lib/pbimg'
 import { Background, BackgroundVariant, BaseEdge, type Connection, ConnectionLineType, ConnectionMode, type DefaultEdgeOptions, type Edge, type EdgeProps, type FinalConnectionState, getBezierPath, getSmoothStepPath, getStraightPath, Handle, MarkerType, type Node, NodeChangeset, type NodeProps, NodeResizer, type OnConnectStartParams, type OnEdgesChange, type OnNodeDrag, type OnNodesChange, Position, ReactFlow, ReactFlowProvider, reconnectEdge, type ResizeDragEvent, type ResizeParamsWithDirection, SelectionMode, useEdgesState, useNodesState, useReactFlow, useReactFlowStoreApi, useViewportStore, type Viewport, ViewportPortal, type XYPosition } from '@xyflow/react'
-import { AlignCenterVertical, AlignEndVertical, AlignHorizontalJustifyCenter, AlignStartVertical, ArrowLeft, ArrowLeftRight, ArrowRight, BoxSelect, CornerDownRight, FilePlus2, Focus, FolderPlus, Grid3X3, Grip, Magnet, Minus, MoveRight, Palette, Plus, Redo2, Scan, Search, Spline, Square, SquareDashed, SquareSlash, Trash2, Undo2, X } from 'lucide-react'
+import { AlignCenterVertical, AlignEndVertical, AlignHorizontalJustifyCenter, AlignStartVertical, ArrowLeft, ArrowLeftRight, ArrowRight, BoxSelect, CornerDownRight, FilePlus2, Focus, FolderPlus, Grid3X3, Grip, Magnet, Maximize2, Minus, MoveRight, Palette, Plus, Redo2, Scan, Search, Spline, Square, SquareDashed, SquareSlash, Trash2, Undo2, X } from 'lucide-react'
 import { createContext, type CSSProperties, type Dispatch, type KeyboardEvent, type ReactNode, type Ref, type RefObject, type SetStateAction, use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import toast from 'react-hot-toast'
@@ -39,8 +39,11 @@ interface WhiteboardActions {
   fileName: string
   activeCardId: string | null
   editingId: string | null
+  expandedCardId: string | null
+  editorOverlayHost: RefObject<HTMLDivElement | null>
   getText: (id: string, fallback: string) => string
   beginEdit: (id: string) => void
+  collapseCard: (id: string) => void
   deleteGroup: (id: string) => void
   changeText: (id: string, text: string) => void
   changeLabel: (id: string, label: string) => void
@@ -1821,6 +1824,9 @@ function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>) {
   const [inViewport, setInViewport] = useState(actions.editingId === null)
   const active = actions.activeCardId === id
   const editing = actions.editingId === id
+  const expanded = actions.expandedCardId === id
+  const expandedRef = useRef(expanded)
+  expandedRef.current = expanded
   const summary = useViewportStore(state => state.transform[2] <= CARD_SUMMARY_MAX_ZOOM)
   const tint = colorValue(data.color)
   const borderStyle = data.borderStyle ?? 'solid'
@@ -1893,7 +1899,7 @@ function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>) {
       data-border-style={borderStyle}
       style={tintStyle}
       onPointerDown={(event) => {
-        if (!event.isPrimary || event.button !== 0)
+        if (expanded || !event.isPrimary || event.button !== 0)
           return
         pointerCleanupRef.current?.()
         pointerStartRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
@@ -1925,6 +1931,8 @@ function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>) {
         window.addEventListener('pointercancel', stopTracking, true)
       }}
       onClick={(event) => {
+        if (expanded)
+          return
         const dragged = pointerMovedRef.current
         pointerMovedRef.current = false
         if (!selected || editing || dragged)
@@ -1963,10 +1971,18 @@ function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>) {
               ref={scrollRef}
               className={`h-full min-h-0 overflow-hidden ${editing ? 'nodrag nopan nowheel' : ''}`}
               onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) {
+                const container = event.currentTarget
+                const next = event.relatedTarget
+                if (expanded || container.contains(next))
+                  return
+                if (next instanceof Element && next.closest('[data-whiteboard-expand-card]')?.getAttribute('data-whiteboard-expand-card') === id)
+                  return
+                queueMicrotask(() => {
+                  if (expandedRef.current || container.contains(document.activeElement))
+                    return
                   initialFocusRef.current = null
                   actions.endEdit(id)
-                }
+                })
               }}
             >
               <MarkdownCardInput
@@ -1974,6 +1990,9 @@ function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>) {
                 paperId={actions.paperId}
                 documentName={actions.fileName}
                 editable={editing}
+                expanded={expanded}
+                overlayHost={actions.editorOverlayHost}
+                onCollapse={() => actions.collapseCard(id)}
                 initialFocus={initialFocusRef.current ?? undefined}
                 className={`pb-whiteboard-card-editor-scroll h-full min-h-0 overflow-y-auto overscroll-contain ${editing ? 'nodrag nopan nowheel' : ''}`}
                 contentClassName={`min-h-full px-4 py-3 text-sm leading-6 ${WHITEBOARD_MARKDOWN_CLASS}`}
@@ -2884,6 +2903,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
   const { edgesStore } = useReactFlowStoreApi<WhiteboardNode, WhiteboardEdge>()
   const [activeCardId, setActiveCardId] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [expandedCardId, setExpandedCardId] = useState<string | null>(null)
   const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -2936,6 +2956,9 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
   }, [onNodesChange])
   const selectedNodes = nodes.filter(node => node.selected)
   const selectedEdges = edges.filter(edge => edge.selected)
+  const expandableCardId = selectedNodes.length === 1 && selectedNodes[0].type === 'text' && !selectedEdges.length
+    ? selectedNodes[0].id
+    : null
   const hasSelectedCard = selectedNodes.some(node => node.type !== 'group')
   const alignmentSelection = getHorizontalCardAlignmentSelection(nodes, selectedNodes)
   const selectedBorderStyles = selectedNodes.map(defaultBorderStyle)
@@ -3190,19 +3213,39 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
     setEdges,
     setNodes,
   ])
+  const expandCard = useCallback((id: string) => {
+    if (editingId !== id) {
+      if (editingId)
+        commitTextDraft(editingId)
+      recordHistory()
+    }
+    setActiveCardId(id)
+    setEditingId(id)
+    setExpandedCardId(id)
+  }, [commitTextDraft, editingId, recordHistory])
+  const collapseCard = useCallback((id: string) => {
+    setExpandedCardId(current => current === id
+      ? null
+      : current)
+  }, [])
   const actions = useMemo<WhiteboardActions>(() => ({
     paperId,
     fileName,
     activeCardId: scrollingCardId,
     editingId,
+    expandedCardId,
+    editorOverlayHost: hostRef,
     getText: getTextDraft,
     beginEdit: (id: string) => {
+      if (editingId === id)
+        return
       if (editingId && editingId !== id)
         commitTextDraft(editingId)
       recordHistory()
       setActiveCardId(id)
       setEditingId(id)
     },
+    collapseCard,
     deleteGroup,
     changeText,
     changeLabel: (id: string, label: string) => {
@@ -3228,11 +3271,13 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
   }), [
     changeText,
     commitTextDraft,
+    collapseCard,
     beginResize,
     deleteGroup,
     finishResize,
     getTextDraft,
     editingId,
+    expandedCardId,
     fileName,
     paperId,
     reconnect,
@@ -3636,6 +3681,8 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
   ])
 
   const handleKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
+    if (expandedCardId)
+      return
     const target = event.target
     if (target instanceof Element && target.closest('input, textarea, [contenteditable="true"]'))
       return
@@ -3666,6 +3713,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
       setEdges(current => current.map(edge => ({ ...edge, selected: false })))
     }
   }, [
+    expandedCardId,
     handleDeleteSelection,
     redo,
     setEdges,
@@ -3819,6 +3867,8 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
   ])
 
   useEffect(() => {
+    if (expandedCardId)
+      return
     const openSearch = (event: globalThis.KeyboardEvent) => {
       if (event.isComposing || !event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f')
         return
@@ -3830,7 +3880,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
     }
     window.addEventListener('keydown', openSearch)
     return () => window.removeEventListener('keydown', openSearch)
-  }, [])
+  }, [expandedCardId])
 
   const closeSearch = () => {
     setSearchOpen(false)
@@ -3920,6 +3970,19 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
     return (
       <>
         {hasSelectedCard && <button type="button" className={WHITEBOARD_TOOL_CLASS} title="将选中卡片分组" aria-label="将选中卡片分组" onClick={groupSelection}><BoxSelect size={16} /></button>}
+        {expandableCardId && (
+          <button
+            type="button"
+            className={WHITEBOARD_TOOL_CLASS}
+            title="放大卡片编辑区"
+            aria-label="放大卡片编辑区"
+            data-whiteboard-expand-card={expandableCardId}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => expandCard(expandableCardId)}
+          >
+            <Maximize2 size={16} />
+          </button>
+        )}
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
             <button type="button" className={WHITEBOARD_TOOL_CLASS} title="颜色" aria-label="选择颜色">
@@ -4023,6 +4086,8 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
     )
   }, [
     editingEdgeId,
+    expandableCardId,
+    expandCard,
     alignmentSelection,
     alignSelectedCards,
     groupSelection,
@@ -4053,8 +4118,10 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
     <div
       ref={hostRef}
       tabIndex={0}
-      className="pb-whiteboard relative h-full min-h-0 min-w-0 overflow-hidden bg-win outline-none"
+      className="pb-whiteboard relative isolate h-full min-h-0 min-w-0 overflow-hidden bg-win outline-none"
       onKeyDownCapture={(event) => {
+        if (expandedCardId)
+          return
         if (event.key === 'Escape' && !event.nativeEvent.isComposing && !searchOpen)
           setActiveCardId(null)
       }}
@@ -4069,6 +4136,8 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
         lastPointerPositionRef.current = null
       }}
       onCopy={(event) => {
+        if (expandedCardId)
+          return
         const target = event.target
         const isEditableTarget = target instanceof Element
           && target.closest('input, textarea, [contenteditable="true"], [role="textbox"]')
@@ -4084,6 +4153,8 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
         event.preventDefault()
       }}
       onPaste={(event) => {
+        if (expandedCardId)
+          return
         const target = event.target
         const isEditableTarget = target instanceof Element
           && target.closest('input, textarea, [contenteditable="true"], [role="textbox"]')
