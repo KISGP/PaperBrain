@@ -91,6 +91,20 @@ export default function useAnnotationOverlay(opts: {
     onDelete,
   } = opts
   const cardElementsRef = useRef(new Map<string, HTMLDivElement>())
+  const cardObserverRef = useRef<ResizeObserver | null>(null)
+  const registerCard = useCallback((id: string, element: HTMLDivElement | null) => {
+    const previous = cardElementsRef.current.get(id)
+    if (previous === element)
+      return
+    if (previous) {
+      cardObserverRef.current?.unobserve(previous)
+      cardElementsRef.current.delete(id)
+    }
+    if (element) {
+      cardElementsRef.current.set(id, element)
+      cardObserverRef.current?.observe(element, { box: 'border-box' })
+    }
+  }, [])
 
   const [selBar, setSelBar] = useState<SelBar | null>(null)
   const [commentComposerId, setCommentComposerId] = useState<string | null>(null)
@@ -359,8 +373,12 @@ export default function useAnnotationOverlay(opts: {
     if (!showGutters)
       return
     const ro = new ResizeObserver(measureCardHeights)
+    cardObserverRef.current = ro
     for (const el of cardElementsRef.current.values()) ro.observe(el, { box: 'border-box' })
-    return () => ro.disconnect()
+    return () => {
+      ro.disconnect()
+      cardObserverRef.current = null
+    }
   }, [
     showGutters,
     cardAnns,
@@ -427,7 +445,7 @@ export default function useAnnotationOverlay(opts: {
     inkMovePreview,
     setInkMovePreview,
     cardDragging,
-    cardRefs: cardElementsRef,
+    registerCard,
     cardAnns,
     cardLayout,
     dragQuads,

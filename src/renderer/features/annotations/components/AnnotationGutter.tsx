@@ -63,15 +63,13 @@ function AnnotationCard({
 }) {
   const id = annotation.id
   const [expanded, setExpanded] = useState(false)
-  const { cardRefs, cardLayout, activeId, setActiveId, cardDragging, cardW, saveComment, onDelete } = ov
+  const { registerCard, cardLayout, activeId, setActiveId, cardDragging, cardW, saveComment, onDelete } = ov
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, isDragging, transform } = useDraggable({ id, disabled: !enabled })
   const suspendHover = cardDragging || isDragging
   const setRef = useCallback((element: HTMLDivElement | null) => {
     setNodeRef(element)
-    if (element)
-      cardRefs.current.set(id, element)
-    else cardRefs.current.delete(id)
-  }, [cardRefs, id, setNodeRef])
+    registerCard(id, element)
+  }, [registerCard, id, setNodeRef])
   const position = cardLayout.positions.get(id)
   // 全屏编辑：草稿存域级 store 而非本卡 ref——宿主卡被页面虚拟化卸载(窗口 resize 换页)后重开不丢稿。
   // hook 须在 early return 之前调用（position 缺失分支跳过 hook 会破坏调用顺序一致性）。
