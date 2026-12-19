@@ -221,6 +221,8 @@ export interface Api extends ZoteroApi {
   graphLoad: () => Promise<GraphPayload>
   /** 论文窗口查询：筛选 + 排序后的区段行与总数（全库排序在主进程完成） */
   papersQuery: (query: PaperQuery) => Promise<PaperPage>
+  /** 按最后阅读时间倒序读取最近访问的论文。 */
+  papersRecent: (limit: number) => Promise<Paper[]>
   /** 论文定位：求论文在窗口查询排序下的全局行号；不在筛选结果内时为 null */
   papersLocate: (query: PaperLocateQuery) => Promise<number | null>
   /**

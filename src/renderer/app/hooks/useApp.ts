@@ -86,6 +86,9 @@ export function usePaperReadingEvents(): void {
     window.api.on('reading-last-read-changed', ({ payload }) => {
       if (!payload?.paperId || !payload.lastReadAt)
         return
+      void qc.invalidateQueries({
+        queryKey: ['recentPapers'],
+      })
       // 主进程已使排序缓存失效，结束旧版本的在途请求再更新缓存字段。
       void qc.cancelQueries({ queryKey: READING_PAPER_PAGE_KEY })
       usePaperWindowRev.setState(s => ({ readingOrder: s.readingOrder + 1 }))
@@ -167,6 +170,9 @@ export function useApp() {
       try {
         const updated = await window.api.updatePaper(id, patch)
         if (updated && updated.id) {
+          void qc.invalidateQueries({
+            queryKey: ['recentPapers'],
+          })
           // 写命令返回完整行：详情缓存直存，窗口缓存投影成列表行（剥摘要/附件重字段）
           if (patch.tagChange) {
             void qc.cancelQueries({
@@ -479,6 +485,7 @@ export function useApp() {
     setGraphSettingsOpen: ui.setGraphSettingsOpen,
     toggleGroupsCollapsed: ui.toggleGroupsCollapsed,
     toggleTagsCollapsed: ui.toggleTagsCollapsed,
+    toggleRecentCollapsed: ui.toggleRecentCollapsed,
     toggleTagExpanded: ui.toggleTagExpanded,
     toggleRailProgressCollapsed: ui.toggleRailProgressCollapsed,
     openGroup: ui.openGroup,
@@ -528,6 +535,7 @@ export function useApp() {
     ui.setGraphSettingsOpen,
     ui.toggleGroupsCollapsed,
     ui.toggleTagsCollapsed,
+    ui.toggleRecentCollapsed,
     ui.toggleTagExpanded,
     ui.toggleRailProgressCollapsed,
     ui.openGroup,

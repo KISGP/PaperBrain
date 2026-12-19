@@ -12,7 +12,7 @@ import { locatePaper, normalizePaperLocate, normalizePaperQuery, queryPaperPage,
 import { deleteAnnotation, insertAnnotation, listAnnotationCardLayouts, parseAnnotationCardOrder, saveAnnotationCardLayout, updateAnnotation } from '@main/domains/papers/repos/annotations'
 import { inheritedTagIds } from '@main/domains/papers/repos/easyScholar'
 import { addToGroup, allGroups, deleteGroup, insertGroup, removeFromGroup, renameGroup, reorderGroups } from '@main/domains/papers/repos/groups'
-import { addTag, allTags, attachTagToItems, changeVenueTag, deleteTags, getPaper, graphPapers, membershipCounts, renameTag, reorderTags, setTagColor } from '@main/domains/papers/repos/papers'
+import { addTag, allTags, attachTagToItems, changeVenueTag, deleteTags, getPaper, graphPapers, membershipCounts, recentReadPapers, renameTag, reorderTags, setTagColor } from '@main/domains/papers/repos/papers'
 import { allVenues, deleteVenue, ensureVenue, renameVenue } from '@main/domains/papers/repos/venues'
 import { fetchBibtex, findUnreferencedPastedImages, paperFileAnnotations, updatePaper } from '@main/domains/papers/service'
 import { isSyncRunning } from '@main/domains/sync'
@@ -21,6 +21,7 @@ import { isRecord } from '@main/infra/records'
 import { type VenueTagChange } from '@shared/easyScholar'
 import { normalizeAuthors } from '@shared/lib/paperOrder'
 import { isPaperReferenceId } from '@shared/lib/paperReference'
+import { SIDEBAR_RECENT_LIMIT } from '@shared/lib/settingsMeta'
 import { type BulkPaperSpec } from '@shared/types'
 
 /**
@@ -84,6 +85,14 @@ export const commands: Record<string, Cmd> = {
     papers: graphPapers(d.core.handle),
   }),
   papers_query: (d, a) => queryPaperPage(d.core.handle, normalizePaperQuery(a)),
+  papers_recent: (d, a) => {
+    const limit = a.limit
+    if (typeof limit !== 'number' || !Number.isInteger(limit)
+      || limit < SIDEBAR_RECENT_LIMIT.min || limit > SIDEBAR_RECENT_LIMIT.max) {
+      throw new TypeError('最近访问条数无效。')
+    }
+    return recentReadPapers(d.core.handle, limit)
+  },
   papers_locate: (d, a) => locatePaper(d.core.handle, normalizePaperLocate(a)),
   bulk_delete: async (d, a) => {
     const spec = (a.spec ?? {}) as BulkPaperSpec

@@ -29,7 +29,7 @@ import { type VenueTagChange } from '@shared/easyScholar'
 import { parseTimestampMs } from '@shared/lib/paperOrder'
 import { isHexColor } from '@shared/lib/tagColor'
 import { type Paper, type PaperPatch, type PaperSortKey } from '@shared/types'
-import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import log from 'electron-log/main'
 
 // 标签子树计数向上展开的层数上限。
@@ -427,6 +427,29 @@ export function papersByIds(handle: DbHandle, ids: string[]): Json[] {
     )
   }
   return out
+}
+
+/**
+ * @description 按最后阅读时间倒序读取最近访问的论文，并保留列表行所需的标签、分组与出处字段。
+ * @param handle 数据库句柄。
+ * @param limit 返回条数上限。
+ * @returns 最近阅读的论文列表。
+ */
+export function recentReadPapers(handle: DbHandle, limit: number): Paper[] {
+  const ids = handle.db
+    .select({ id: papers.id })
+    .from(papers)
+    .innerJoin(items, eq(papers.id, items.id))
+    .innerJoin(readingTrace, eq(readingTrace.itemId, papers.id))
+    .where(and(
+      eq(items.type, 'paper'),
+      isNotNull(readingTrace.lastReadAt),
+    ))
+    .orderBy(desc(readingTrace.lastReadAt), desc(items.createdAt), desc(papers.id))
+    .limit(limit)
+    .all()
+    .map(row => row.id)
+  return papersByIds(handle, ids) as unknown as Paper[]
 }
 
 const countsByLibrary = new WeakMap<DbHandle, { version: number, counts: ReturnType<typeof membershipCounts> }>()

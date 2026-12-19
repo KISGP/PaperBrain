@@ -388,6 +388,7 @@ const api = {
   graphLoad: () => invoke('graph_load'),
   papersQuery: (query: unknown) =>
     invoke('papers_query', { ...(query as Record<string, unknown>) }),
+  papersRecent: (limit: number) => invoke('papers_recent', { limit }),
   papersLocate: (query: unknown) =>
     invoke('papers_locate', { ...(query as Record<string, unknown>) }),
   /**

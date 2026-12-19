@@ -21,10 +21,12 @@ import {
   LATEX_OVERLEAF_AUTO_SYNC_MINUTES_DEFAULT,
   LATEX_PREVIEW_RETENTION_DEFAULT,
   normalizeRailWidth,
+  normalizeSidebarRecentLimit,
   normalizeUiFontSize,
   normalizeUiMotion,
   normalizeWordbookLayout,
   SEARCH_CACHE_TTL_DEF,
+  SIDEBAR_RECENT_LIMIT,
   TRANSLATE_CACHE_TTL_DEF,
   TRANSLATE_CONCURRENCY,
   WORDBOOK_LAYOUT,
@@ -79,6 +81,8 @@ export function getSettings(core: Core): Json {
     wordbookLayout: WORDBOOK_LAYOUT.def,
     // 论文列表允许同时展开多篇附件。
     listMultiExpand: true,
+    // 侧边栏最近访问条数上限。
+    sidebarRecentLimit: SIDEBAR_RECENT_LIMIT.def,
     // 圆角面板：内容面板内缩成圆角卡片（默认关闭）
     roundedPanels: false,
     searchCacheTtl: SEARCH_CACHE_TTL_DEF,
@@ -150,6 +154,10 @@ export function getSettings(core: Core): Json {
     }
   }
   merged.railWidth = normalizeRailWidth(merged.railWidth)
+  const sidebarRecentLimit = normalizeSidebarRecentLimit(merged.sidebarRecentLimit)
+  if (sidebarRecentLimit !== merged.sidebarRecentLimit)
+    settingsLog.warn('侧栏最近访问条数无效，已回退到默认值或合法范围。')
+  merged.sidebarRecentLimit = sidebarRecentLimit
   merged.uiFontSize = normalizeUiFontSize(merged.uiFontSize)
   merged.uiMotion = normalizeUiMotion(merged.uiMotion)
   const wordbookLayout = normalizeWordbookLayout(merged.wordbookLayout)
@@ -180,6 +188,12 @@ export function saveSettings(core: Core, patch: Json): boolean {
   }
   if (Object.hasOwn(devicePatch, 'railWidth'))
     devicePatch.railWidth = normalizeRailWidth(devicePatch.railWidth)
+  if (Object.hasOwn(devicePatch, 'sidebarRecentLimit')) {
+    const sidebarRecentLimit = normalizeSidebarRecentLimit(devicePatch.sidebarRecentLimit)
+    if (sidebarRecentLimit !== devicePatch.sidebarRecentLimit)
+      settingsLog.warn('收到无效的侧栏最近访问条数，已回退到默认值或合法范围。')
+    devicePatch.sidebarRecentLimit = sidebarRecentLimit
+  }
   if (Object.hasOwn(devicePatch, 'uiFontSize'))
     devicePatch.uiFontSize = normalizeUiFontSize(devicePatch.uiFontSize)
   if (Object.hasOwn(devicePatch, 'uiMotion'))

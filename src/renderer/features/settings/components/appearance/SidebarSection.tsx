@@ -12,15 +12,18 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useApp } from '@renderer/app/hooks/useApp'
+import { NumberInput } from '@renderer/components/ui/NumberInput'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import Switch from '@renderer/components/ui/Switch'
-import { GroupCaption } from '@renderer/features/settings/ui'
+import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
 import { readHiddenNav, readSidebarNavOrder, SIDEBAR_NAV, type SidebarNavId } from '@renderer/lib/sidebarNav'
 import { readSidebarOrder, SIDEBAR_SECTIONS, type SidebarSectionId } from '@renderer/lib/sidebarSections'
+import { normalizeSidebarRecentLimit, SIDEBAR_RECENT_LIMIT } from '@shared/lib/settingsMeta'
 import { useQueryClient } from '@tanstack/react-query'
 import { GripVertical } from 'lucide-react'
+import { useState } from 'react'
 import toast from 'react-hot-toast'
 
 /**
@@ -85,6 +88,47 @@ function SidebarSectionRow({
 }
 
 /**
+ * @description 最近访问条数输入框，失焦或按回车时保存合法值。
+ */
+function RecentLimitInput({
+  value,
+  onCommit,
+}: {
+  value: number
+  onCommit: (value: number) => Promise<boolean>
+}) {
+  const [draft, setDraft] = useState(String(value))
+
+  const commit = async (input: HTMLInputElement): Promise<void> => {
+    const raw = input.value
+    const parsed = Number(raw)
+    const next = raw.trim() && Number.isFinite(parsed)
+      ? normalizeSidebarRecentLimit(parsed)
+      : value
+    setDraft(String(next))
+    if (next !== value && !await onCommit(next))
+      setDraft(String(value))
+  }
+
+  return (
+    <NumberInput
+      aria-label="最近访问条数"
+      min={SIDEBAR_RECENT_LIMIT.min}
+      max={SIDEBAR_RECENT_LIMIT.max}
+      step={1}
+      value={draft}
+      onChange={event => setDraft(event.currentTarget.value)}
+      onBlur={event => void commit(event.currentTarget)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter')
+          event.currentTarget.blur()
+      }}
+      className="w-36"
+    />
+  )
+}
+
+/**
  * @description 外观侧边栏块：导航项与内容区块的拖拽排序与显示开关。
  */
 export default function SidebarSection() {
@@ -93,6 +137,8 @@ export default function SidebarSection() {
   const sidebarOrder = readSidebarOrder(settings.sidebarOrder)
   const showGroups = settings.showGroups !== false
   const showTags = settings.showTags !== false
+  const showRecent = settings.showRecent !== false
+  const recentPaperLimit = normalizeSidebarRecentLimit(settings.sidebarRecentLimit)
   const navOrder = readSidebarNavOrder(settings.sidebarNavOrder)
   const hiddenNav = readHiddenNav(settings.hiddenNav)
   const sidebarSensors = useSensors(
@@ -216,25 +262,42 @@ export default function SidebarSection() {
                   const meta = SIDEBAR_SECTIONS.find(s => s.id === id)
                   const show = id === 'groups'
                     ? showGroups
-                    : showTags
+                    : id === 'tags'
+                      ? showTags
+                      : showRecent
                   return (
                     <SidebarSectionRow
                       key={id}
                       id={id}
                       label={meta?.label ?? id}
                       show={show}
-                      onToggle={v =>
-                        saveSidebar(
-                          id === 'groups'
-                            ? { showGroups: v }
-                            : { showTags: v },
-                        )}
+                      onToggle={v => saveSidebar(
+                        id === 'groups'
+                          ? { showGroups: v }
+                          : id === 'tags'
+                            ? { showTags: v }
+                            : { showRecent: v },
+                      )}
                     />
                   )
                 })}
               </div>
             </SortableContext>
           </DndContext>
+
+          <div className="mt-4 border-t border-hairline pt-1">
+            <SettingRow
+              label="最近访问条数"
+              description={`侧边栏最多显示的最近访问论文数量（${SIDEBAR_RECENT_LIMIT.min}–${SIDEBAR_RECENT_LIMIT.max}）。`}
+              control={(
+                <RecentLimitInput
+                  key={recentPaperLimit}
+                  value={recentPaperLimit}
+                  onCommit={value => saveSetting({ sidebarRecentLimit: value })}
+                />
+              )}
+            />
+          </div>
         </div>
       </SectionCard>
     </>

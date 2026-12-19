@@ -1,6 +1,7 @@
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import GroupsSection from '@renderer/app/components/GroupsSection'
 import { RailProgressBadge, RailProgressSection } from '@renderer/app/components/RailProgress'
+import RecentSection from '@renderer/app/components/RecentSection'
 import TagsSection from '@renderer/app/components/TagsSection'
 import { useApp } from '@renderer/app/hooks/useApp'
 import BrandIcon from '@renderer/components/ui/BrandIcon'
@@ -14,6 +15,7 @@ import { readSidebarOrder, type SidebarSectionId } from '@renderer/lib/sidebarSe
 import { useUiStore, type View } from '@renderer/store/store'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
+import { normalizeSidebarRecentLimit } from '@shared/lib/settingsMeta'
 import { useQuery } from '@tanstack/react-query'
 import {
   BookMarked,
@@ -219,8 +221,11 @@ export default function Rail() {
   const visibleSections = readSidebarOrder(settings.sidebarOrder).filter(id =>
     id === 'groups'
       ? settings.showGroups !== false
-      : settings.showTags !== false,
+      : id === 'tags'
+        ? settings.showTags !== false
+        : settings.showRecent !== false,
   )
+  const recentLimit = normalizeSidebarRecentLimit(settings.sidebarRecentLimit)
   const navOrder = useMemo(
     () => readSidebarNavOrder(settings.sidebarNavOrder),
     [settings.sidebarNavOrder],
@@ -289,10 +294,13 @@ export default function Rail() {
   const hideSection = useCallback((id: SidebarSectionId) => {
     void saveSetting(id === 'groups'
       ? { showGroups: false }
-      : { showTags: false })
+      : id === 'tags'
+        ? { showTags: false }
+        : { showRecent: false })
   }, [])
   const hideGroupsSection = useCallback(() => hideSection('groups'), [hideSection])
   const hideTagsSection = useCallback(() => hideSection('tags'), [hideSection])
+  const hideRecentSection = useCallback(() => hideSection('recent'), [hideSection])
 
   return (
     <aside
@@ -428,7 +436,7 @@ export default function Rail() {
 
       <div className="mx-3 my-1.5 flex-none border-t border-hairline" />
 
-      {/* 两区块按内容高度封顶，长列表平分剩余空间并各自滚动。 */}
+      {/* 侧栏内容区块按内容高度封顶，长列表平分剩余空间并各自滚动。 */}
       <div className="flex min-h-0 flex-1 flex-col gap-1.5">
         {visibleSections.map(id => (
           <React.Fragment key={id}>
@@ -452,9 +460,17 @@ export default function Rail() {
                     previewGroupsOrder={previewGroupsOrder}
                   />
                 )
-              : (
-                  <TagsSection sideOpen={sideOpen} onHide={hideTagsSection} />
-                )}
+              : id === 'tags'
+                ? (
+                    <TagsSection sideOpen={sideOpen} onHide={hideTagsSection} />
+                  )
+                : (
+                    <RecentSection
+                      sideOpen={sideOpen}
+                      limit={recentLimit}
+                      onHide={hideRecentSection}
+                    />
+                  )}
           </React.Fragment>
         ))}
       </div>

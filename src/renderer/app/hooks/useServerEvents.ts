@@ -28,6 +28,9 @@ export function useServerEvents(): void {
         queryKey: ['dict'],
       })
       void queryClient.invalidateQueries({
+        queryKey: ['recentPapers'],
+      })
+      void queryClient.invalidateQueries({
         queryKey: ['graph'],
       })
       void queryClient.cancelQueries({
@@ -94,6 +97,9 @@ export function useServerEvents(): void {
           })
           void queryClient.invalidateQueries({
             queryKey: ['rss-items'],
+          })
+          void queryClient.invalidateQueries({
+            queryKey: ['recentPapers'],
           })
         }),
       )

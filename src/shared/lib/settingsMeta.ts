@@ -11,6 +11,9 @@ export const UI_FONT_SIZE = {
 /** 侧栏展开宽度，单位为 rem。 */
 export const RAIL_WIDTH = { def: 12.5, min: 12.5, max: 36 } as const
 
+/** 侧边栏最近访问条数上限。 */
+export const SIDEBAR_RECENT_LIMIT = { def: 5, min: 1, max: 50 } as const
+
 /** 界面动效模式。 */
 export const UI_MOTION = {
   def: 'system',
@@ -62,6 +65,17 @@ export function normalizeRailWidth(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value))
     return RAIL_WIDTH.def
   return Number(Math.min(RAIL_WIDTH.max, Math.max(RAIL_WIDTH.min, value)).toFixed(2))
+}
+
+/**
+ * @description 限制侧栏最近访问条数并取整，无效值回落默认值。
+ * @param value 原始条数设置。
+ * @returns 合法的最近访问条数。
+ */
+export function normalizeSidebarRecentLimit(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value))
+    return SIDEBAR_RECENT_LIMIT.def
+  return Math.min(SIDEBAR_RECENT_LIMIT.max, Math.max(SIDEBAR_RECENT_LIMIT.min, Math.trunc(value)))
 }
 
 /**

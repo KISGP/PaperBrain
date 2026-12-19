@@ -87,6 +87,8 @@ export interface UiState {
   activeTagId: string | null
   /** 标签区块是否整体收起（rail 内，仅 UI 态，不落库） */
   tagsCollapsed: boolean
+  /** 最近访问区块是否整体收起（rail 内，仅 UI 态，不落库） */
+  recentCollapsed: boolean
   /** 标签树已展开的节点 id 集合（会话内记忆，重启回到只显示顶级） */
   tagExpanded: Set<string>
   /** 待消费的论文跳转请求（检索页点论文→列表定位；seq 递增使同论文连续跳转也触发）。 */
@@ -110,6 +112,7 @@ export interface UiState {
   setGraphSettingsOpen: (v: boolean) => void
   toggleGroupsCollapsed: () => void
   toggleTagsCollapsed: () => void
+  toggleRecentCollapsed: () => void
   /** 切换标签树单个节点的展开态 */
   toggleTagExpanded: (tagId: string) => void
   toggleRailProgressCollapsed: () => void
@@ -151,6 +154,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   activeGroupId: null,
   activeTagId: null,
   tagsCollapsed: false,
+  recentCollapsed: false,
   tagExpanded: new Set<string>(),
 
   setSelId: v => set({ selId: v }),
@@ -227,6 +231,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     }),
   toggleGroupsCollapsed: () => set(s => ({ groupsCollapsed: !s.groupsCollapsed })),
   toggleTagsCollapsed: () => set(s => ({ tagsCollapsed: !s.tagsCollapsed })),
+  toggleRecentCollapsed: () => set(s => ({ recentCollapsed: !s.recentCollapsed })),
   toggleTagExpanded: tagId =>
     set((s) => {
       const next = new Set(s.tagExpanded)
