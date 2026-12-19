@@ -84,7 +84,6 @@ function MdShortcutRow({
                     onClick={onRestore}
                   >
                     <RotateCcw />
-                    恢复默认
                   </Button>
                 )
               : null}
