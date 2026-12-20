@@ -4,6 +4,7 @@ import { Input } from '@renderer/components/ui/Input'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
 import Segmented from '@renderer/components/ui/Segmented'
 import Switch from '@renderer/components/ui/Switch'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@renderer/components/ui/Tooltip'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { LatexAssetPreviewPanel, LatexBottomDockPanel, type LatexBottomTab, type LatexCompileLogLine, LatexCompileViewContext, type LatexCompileViewState, type LatexCompileViewStore, type LatexDocumentState, type LatexDocumentStateStore, LatexFilesPanel, LatexPreviewPanel, LatexSourcePanel, LatexWorkspaceContext, LatexWorkspaceHeaderActions, LatexWorkspaceTab, type LatexWorkspaceTabItem } from '@renderer/features/latex/components/LatexDockviewPanels'
@@ -37,10 +38,13 @@ import {
 import {
   ChevronLeft,
   ChevronRight,
+  Files,
+  ListTree,
   LoaderCircle,
   Play,
   RefreshCw,
   Save,
+  Search,
   Square,
   X,
 } from 'lucide-react'
@@ -59,6 +63,11 @@ const ANALYSIS_DEBOUNCE_MS = 250
 const ANALYSIS_FILE_RE = /\.(?:tex|bib|sty|cls|bst)$/i
 // 主编译入口设置默认值，与 main 侧 getSettings 的合并默认保持一致。
 const DEFAULT_MAIN_ENTRY_FILE = 'main.tex'
+const SIDEBAR_VIEWS = [
+  { mode: 'files', label: '文件', icon: Files },
+  { mode: 'outline', label: '大纲', icon: ListTree },
+  { mode: 'search', label: '搜索', icon: Search },
+] as const
 // Overleaf 自动同步间隔档位选项（分钟），档位清单同源 settingsMeta。
 const AUTO_SYNC_MINUTE_OPTIONS = LATEX_OVERLEAF_AUTO_SYNC_MINUTES.map(minutes => ({
   label: String(minutes),
@@ -650,6 +659,7 @@ export default function LatexWorkspace({
   const settingsTitleId = useId()
   const dirtyPromptTitleId = useId()
   const importPromptTitleId = useId()
+  const sidebarContentId = useId()
 
   useEffect(() => {
     let active = true
@@ -2433,10 +2443,6 @@ export default function LatexWorkspace({
     void window.api.latexCompileCancel(paperId, workspaceRoot)
   }
 
-  const toggleFilesPanel = useCallback(() => {
-    toggleGridTrack(workspaceGridRef.current, 'column', 'files', setFilesCollapsed)
-  }, [workspaceGridRef])
-
   const openWorkspaceSearch = useCallback(() => {
     const track = workspaceGridRef.current?.getTrackById('column', 'files')
     if (track?.isCollapsed()) {
@@ -2446,6 +2452,23 @@ export default function LatexWorkspace({
     setFilesPanelMode('search')
     setSearchFocusRequest(value => value + 1)
   }, [workspaceGridRef])
+
+  const selectSidebarView = (view: typeof filesPanelMode) => {
+    if (!filesCollapsed && filesPanelMode === view) {
+      toggleGridTrack(workspaceGridRef.current, 'column', 'files', setFilesCollapsed)
+      return
+    }
+    if (view === 'search') {
+      openWorkspaceSearch()
+      return
+    }
+    const track = workspaceGridRef.current?.getTrackById('column', 'files')
+    if (track?.isCollapsed()) {
+      track.expand()
+      setFilesCollapsed(false)
+    }
+    setFilesPanelMode(view)
+  }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -2626,7 +2649,7 @@ export default function LatexWorkspace({
               {
                 id: 'files',
                 defaultSize: '20%',
-                minSize: 150,
+                minSize: 190,
                 collapsedSize: 44,
                 collapsible: true,
               },
@@ -2648,88 +2671,79 @@ export default function LatexWorkspace({
             className="h-full min-h-0 min-w-0 overflow-hidden"
           >
             <Cell row={0} column={0} className="min-h-0 min-w-0 overflow-hidden">
-              <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-hairline bg-panel">
-                {filesCollapsed
-                  ? (
-                      <div className="flex h-full justify-center pt-1">
-                        <Button type="button" variant="ghost" size="icon-sm" onClick={toggleFilesPanel} aria-label="展开文件树" title="展开文件树">
-                          <ChevronRight />
-                        </Button>
-                      </div>
-                    )
-                  : (
-                      <>
-                        <div className="flex h-9 flex-none items-center justify-between border-b border-hairline bg-panel-soft px-2 text-sm text-muted">
-                          <div className="flex items-center gap-0.5">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className={cn('h-6 px-2 text-xs', filesPanelMode === 'files'
-                                ? 'bg-accent/10 text-accent'
-                                : 'text-muted')}
-                              onClick={() => setFilesPanelMode('files')}
-                            >
-                              文件
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className={cn('h-6 px-2 text-xs', filesPanelMode === 'outline'
-                                ? 'bg-accent/10 text-accent'
-                                : 'text-muted')}
-                              onClick={() => setFilesPanelMode('outline')}
-                            >
-                              大纲
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className={cn('h-6 px-2 text-xs', filesPanelMode === 'search'
-                                ? 'bg-accent/10 text-accent'
-                                : 'text-muted')}
-                              onClick={openWorkspaceSearch}
-                              title="搜索工作区源码（Ctrl+Shift+F）"
-                            >
-                              搜索
-                            </Button>
-                          </div>
-                          <Button type="button" variant="ghost" size="icon-xs" onClick={toggleFilesPanel} aria-label="折叠文件树" title="折叠文件树">
-                            <ChevronLeft />
-                          </Button>
-                        </div>
-                        <div className="min-h-0 flex-1 overflow-hidden">
-                          {filesPanelMode === 'outline'
-                            ? (
-                                <LatexOutline
-                                  entries={outlineRoots}
-                                  cursorStore={outlineCursorStore}
-                                  onJump={handleOutlineJump}
-                                />
-                              )
-                            : filesPanelMode === 'files'
-                              ? <LatexFilesPanel />
-                              : null}
-                          <div className={cn('h-full', filesPanelMode !== 'search' && 'hidden')}>
-                            <LatexWorkspaceSearch
-                              visible={filesPanelMode === 'search'}
-                              focusRequest={searchFocusRequest}
-                              revision={searchRevision}
-                              fileNames={searchFileNames}
-                              readFile={readSearchFile}
-                              getBuffer={getSearchBuffer}
-                              onNavigate={(fileName, match) => { void navigateSearchMatch(fileName, match) }}
-                              onReplace={runSearchReplace}
-                              onUndo={undoSearchReplace}
-                              canUndo={searchUndo?.workspace === searchWorkspaceRef.current && searchUndo.changes.length > 0}
-                              busy={searchBusy}
-                            />
-                          </div>
-                        </div>
-                      </>
+              <div className="flex h-full min-h-0 min-w-0 overflow-hidden rounded-lg border border-hairline bg-panel">
+                <TooltipProvider>
+                  <nav
+                    aria-label="LaTeX 侧栏"
+                    className={cn(
+                      'flex w-10 flex-none flex-col items-center gap-1 border-r border-hairline bg-panel-soft pt-1.5',
+                      filesCollapsed && 'w-full border-r-0',
                     )}
+                  >
+                    {SIDEBAR_VIEWS.map(({ mode, label, icon: Icon }) => {
+                      const active = !filesCollapsed && filesPanelMode === mode
+                      return (
+                        <Tooltip key={mode}>
+                          <TooltipTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={label}
+                              aria-pressed={active}
+                              aria-controls={sidebarContentId}
+                              className={cn(
+                                'relative',
+                                active && 'bg-accent/10 text-accent before:absolute before:inset-y-1.5 before:-left-1 before:w-0.5 before:rounded-full before:bg-accent',
+                              )}
+                              onClick={() => selectSidebarView(mode)}
+                            >
+                              <Icon aria-hidden="true" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent side="right">
+                            {mode === 'search'
+                              ? '搜索（Ctrl+Shift+F）'
+                              : label}
+                          </TooltipContent>
+                        </Tooltip>
+                      )
+                    })}
+                  </nav>
+                </TooltipProvider>
+                <div
+                  id={sidebarContentId}
+                  className={cn('flex min-w-0 flex-1 flex-col overflow-hidden', filesCollapsed && 'hidden')}
+                >
+                  <div className="min-h-0 flex-1 overflow-hidden">
+                    {filesPanelMode === 'outline'
+                      ? (
+                          <LatexOutline
+                            entries={outlineRoots}
+                            cursorStore={outlineCursorStore}
+                            onJump={handleOutlineJump}
+                          />
+                        )
+                      : filesPanelMode === 'files'
+                        ? <LatexFilesPanel />
+                        : null}
+                    <div className={cn('h-full', filesPanelMode !== 'search' && 'hidden')}>
+                      <LatexWorkspaceSearch
+                        visible={!filesCollapsed && filesPanelMode === 'search'}
+                        focusRequest={searchFocusRequest}
+                        revision={searchRevision}
+                        fileNames={searchFileNames}
+                        readFile={readSearchFile}
+                        getBuffer={getSearchBuffer}
+                        onNavigate={(fileName, match) => { void navigateSearchMatch(fileName, match) }}
+                        onReplace={runSearchReplace}
+                        onUndo={undoSearchReplace}
+                        canUndo={searchUndo?.workspace === searchWorkspaceRef.current && searchUndo.changes.length > 0}
+                        busy={searchBusy}
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
             </Cell>
             <Gridline
