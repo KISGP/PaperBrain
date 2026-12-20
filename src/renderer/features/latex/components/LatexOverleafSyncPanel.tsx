@@ -296,6 +296,7 @@ export default function LatexOverleafSyncPanel({
   getDirtyFilePaths,
   syncRunStore,
   onLocalChanged,
+  onOpenPanel,
   onOpenSettings,
 }: {
   paperId: LatexWorkspaceContextValue['paperId']
@@ -303,6 +304,7 @@ export default function LatexOverleafSyncPanel({
   getDirtyFilePaths: LatexWorkspaceContextValue['getDirtyFilePaths']
   syncRunStore: LatexWorkspaceContextValue['overleafSyncRunStore']
   onLocalChanged: LatexWorkspaceContextValue['reloadCleanDocuments']
+  onOpenPanel: LatexWorkspaceContextValue['onOpenOverleafPanel']
   onOpenSettings: LatexWorkspaceContextValue['onOpenSettings']
 }) {
   const [account, setAccount] = useState<OverleafAccountStatus | null>(null)
@@ -467,12 +469,6 @@ export default function LatexOverleafSyncPanel({
       updatePhase('idle')
       return
     }
-    if (!accountResult.value.connected) {
-      if (!auto)
-        toast.error('请先在「设置 → LaTeX」连接 Overleaf 账号')
-      updatePhase('idle')
-      return
-    }
     if (bindingResult.status === 'rejected') {
       if (!auto)
         toast.error(`绑定状态读取失败：${String((bindingResult.reason as Error)?.message ?? bindingResult.reason)}`)
@@ -481,10 +477,16 @@ export default function LatexOverleafSyncPanel({
     }
     if (!bindingResult.value.bound) {
       if (!auto) {
-        toast.error('请先绑定 Overleaf 项目')
-        if (projects === null && !projectsLoading)
+        onOpenPanel()
+        if (accountResult.value.connected && projects === null && !projectsLoading)
           void loadProjects()
       }
+      updatePhase('idle')
+      return
+    }
+    if (!accountResult.value.connected) {
+      if (!auto)
+        toast.error('请先在「设置 → LaTeX」连接 Overleaf 账号')
       updatePhase('idle')
       return
     }
@@ -529,6 +531,7 @@ export default function LatexOverleafSyncPanel({
     projects,
     projectsLoading,
     loadProjects,
+    onOpenPanel,
     paperId,
     workspaceRoot,
     refreshAccount,

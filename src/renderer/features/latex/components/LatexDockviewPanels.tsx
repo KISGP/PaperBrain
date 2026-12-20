@@ -114,6 +114,8 @@ export interface LatexWorkspaceContextValue {
   bottomTab: LatexBottomTab
   // 切换底部 dock 标签。
   onBottomTabChange: (tab: LatexBottomTab) => void
+  // 展开底部区域并显示 Overleaf 同步页签。
+  onOpenOverleafPanel: () => void
   // 编辑器有未保存缓冲的工作区相对路径清单（同步计划据此整条跳过）。
   getDirtyFilePaths: () => string[]
   // 工作区的 Overleaf 同步运行状态：触发序号与流程阶段，顶栏同步入口与同步面板共用。
@@ -395,6 +397,7 @@ export function LatexBottomDockPanel() {
           getDirtyFilePaths={context.getDirtyFilePaths}
           syncRunStore={context.overleafSyncRunStore}
           onLocalChanged={context.reloadCleanDocuments}
+          onOpenPanel={context.onOpenOverleafPanel}
           onOpenSettings={context.onOpenSettings}
         />
       </div>

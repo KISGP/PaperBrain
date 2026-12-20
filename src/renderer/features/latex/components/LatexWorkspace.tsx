@@ -2236,7 +2236,16 @@ export default function LatexWorkspace({
     toggleGridTrack(editorGridRef.current, 'row', 'output', setOutputCollapsed)
   }, [editorGridRef])
 
-  // 顶栏同步入口：仅投递一次同步触发信号；同步在后台推进，结果经 toast 反馈，不切换底部页签。
+  const openOverleafPanel = useCallback(() => {
+    setBottomTab('overleaf')
+    const track = editorGridRef.current?.getTrackById('row', 'output')
+    if (track?.isCollapsed())
+      track.expand()
+    if (track)
+      setOutputCollapsed(track.isCollapsed())
+  }, [editorGridRef])
+
+  // 顶栏同步入口仅投递手动同步信号，面板按绑定状态决定是否展开。
   const triggerOverleafSync = useCallback(() => {
     overleafSyncRunStore.setState(state => ({ runToken: state.runToken + 1 }))
   }, [overleafSyncRunStore])
@@ -2295,6 +2304,7 @@ export default function LatexWorkspace({
     outputCollapsed,
     bottomTab,
     onBottomTabChange: setBottomTab,
+    onOpenOverleafPanel: openOverleafPanel,
     getDirtyFilePaths,
     overleafSyncRunStore,
     reloadCleanDocuments,
@@ -2346,6 +2356,7 @@ export default function LatexWorkspace({
     compileViewStore,
     handleSynctexEdit,
     toggleOutputPanel,
+    openOverleafPanel,
     copyText,
   ])
   const activeTab = openTabs.find(tab => tab.fileName === activeFile) ?? null
