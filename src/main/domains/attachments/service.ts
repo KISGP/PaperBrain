@@ -12,9 +12,10 @@ import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'nod
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { purgeCover } from '@main/domains/attachments/coverCache'
+import { inspectAttachmentPath } from '@main/domains/attachments/fileState'
 import { collectDocumentImageReferences, collectPastedImageReferences, isImageReferenceDocument, rebaseDocumentImageReferences, resolveSourcePastedImageReference, rewriteDocumentImageReferences } from '@main/domains/attachments/markdownImageRefs'
 import { createNamedAttachment } from '@main/domains/attachments/naming'
-import { allAttachments, attachmentsByFileName, defaultPdfAttachment, deleteAttachmentFolderRows, deleteAttachmentRow, firstPdfAttachment, getAttachment, getAttachmentByItem, getMainAttachment, insertAttachment, listAttachmentRows, paperExists, renameAttachmentFolderRows, renameAttachmentRow, switchMainAttachment } from '@main/domains/attachments/repos'
+import { allAttachments, attachmentsByFileName, defaultPdfAttachment, deleteAttachmentFolderRows, deleteAttachmentRow, getAttachment, getAttachmentByItem, getMainAttachment, insertAttachment, listAttachmentRows, paperExists, renameAttachmentFolderRows, renameAttachmentRow, switchMainAttachment } from '@main/domains/attachments/repos'
 import { type AttachmentDeps } from '@main/domains/attachments/types'
 import { forEachConcurrent } from '@main/infra/concurrent'
 import { type Core, type Emitter, isUnsafePathPart } from '@main/infra/core'
@@ -122,14 +123,44 @@ function entryWithSize(core: Core, id: string, e: Json): Json {
 }
 
 /**
+ * @description 仅排除已确认缺失的附件，存储暂不可用时保留登记信息。
+ */
+function isMissingAttachment(core: Core, id: string, row: Json): boolean {
+  try {
+    return inspectAttachmentPath(attachmentsRoot(core.dataDir), attachmentPath(core, id, String(row.fileName))).kind === 'missing'
+  }
+  catch (error) {
+    attLog.warn(`附件路径无效: item=${id} file=${String(row.fileName)}`, error)
+    return false
+  }
+}
+
+/**
+ * @description 查找磁盘上可用的 PDF，优先保留原有主附件选择。
+ */
+function availablePdf(core: Core, id: string): Json | null {
+  const preferred = defaultPdfAttachment(core.handle, id)
+  if (!preferred || !isMissingAttachment(core, id, preferred))
+    return preferred
+  return listAttachmentRows(core.handle, id)
+    .find(row => String(row.ext).toLowerCase() === 'pdf' && !isMissingAttachment(core, id, row)) ?? null
+}
+
+/**
  * @description 双击优先读取已登记的主附件或最早 PDF，无可打开记录时再发现外部新增文件。
  */
 export function defaultFile(core: Core, id: string): Json | null {
-  const existing = getMainAttachment(core.handle, id) ?? firstPdfAttachment(core.handle, id)
+  const main = getMainAttachment(core.handle, id)
+  const existing = main && !isMissingAttachment(core, id, main)
+    ? main
+    : availablePdf(core, id)
   if (existing || !paperExists(core.handle, id))
     return existing
   discoverUnregisteredAttachments(core, id, resolveFolder(core, id))
-  return getMainAttachment(core.handle, id) ?? firstPdfAttachment(core.handle, id)
+  const discoveredMain = getMainAttachment(core.handle, id)
+  return discoveredMain && !isMissingAttachment(core, id, discoveredMain)
+    ? discoveredMain
+    : availablePdf(core, id)
 }
 
 /**
@@ -139,7 +170,7 @@ export function defaultFile(core: Core, id: string): Json | null {
  * @returns 主 PDF 或最早登记的 PDF，无 PDF 时返回 null。
  */
 export function coverPdf(core: Core, id: string): (Json & { id: string }) | null {
-  const pdf = defaultPdfAttachment(core.handle, id)
+  const pdf = availablePdf(core, id)
   return pdf
     ? {
         ...entryWithSize(core, id, pdf),
@@ -149,7 +180,7 @@ export function coverPdf(core: Core, id: string): (Json & { id: string }) | null
 }
 
 /**
- * @description 该论文附件列表：附件根目录、可见子目录与带字节数的登记行。
+ * @description 该论文附件列表：附件根目录、可见子目录与磁盘上存在的登记行。
  * @remarks `.assets` 内的粘贴图片属于文档内部资源，不出现在通用附件清单中；其清理经 `find_unreferenced_pasted_images` 单独入口。
  */
 export function listAttachments(core: Core, id: string): Json {
@@ -157,7 +188,29 @@ export function listAttachments(core: Core, id: string): Json {
   discoverUnregisteredAttachments(core, id, folder)
   const files = (listAttachmentRows(core.handle, id))
     .filter(row => !isPastedImageAttachmentPath(String(row.fileName)))
-    .map(e => entryWithSize(core, id, e))
+    .flatMap((row) => {
+      try {
+        const state = inspectAttachmentPath(attachmentsRoot(core.dataDir), attachmentPath(core, id, String(row.fileName)))
+        if (state.kind === 'file') {
+          const entry = {
+            ...row,
+            size: state.stat.size,
+            mtimeMs: state.stat.mtimeMs,
+          }
+          return [entry]
+        }
+        if (state.kind === 'unavailable') {
+          attLog.warn(`附件状态读取失败，保留列表记录: item=${id} file=${String(row.fileName)}`, state.error)
+          return [row]
+        }
+        // 外部删除可能是误操作，保留登记和关联数据供文件恢复后使用。
+        return []
+      }
+      catch (error) {
+        attLog.warn(`附件路径无效，跳过列表记录: item=${id} file=${String(row.fileName)}`, error)
+        return []
+      }
+    })
   return {
     folder,
     files,
@@ -1763,25 +1816,39 @@ async function deleteFolderEntry(
   let path: string
   try {
     path = attachmentPath(core, id, folderName)
-    const attachmentRoot = realpathSync(attachmentsRoot(core.dataDir))
-    const itemRoot = realpathSync(resolveFolder(core, id))
-    const folderRealPath = realpathSync(path)
-    const itemRelative = relative(attachmentRoot, itemRoot)
-    const folderRelative = relative(itemRoot, folderRealPath)
-    if (
-      !itemRelative
-      || itemRelative.startsWith('..')
-      || isAbsolute(itemRelative)
-      || !folderRelative
-      || folderRelative.startsWith('..')
-      || isAbsolute(folderRelative)
-      || !lstatSync(path).isDirectory()
-    ) {
-      return { error: '目标不是有效的附件文件夹' }
-    }
   }
   catch {
-    return { error: '子文件夹不存在' }
+    return { error: '文件夹路径非法' }
+  }
+  const state = inspectAttachmentPath(attachmentsRoot(core.dataDir), path)
+  if (state.kind === 'unavailable') {
+    attLog.warn(`附件文件夹状态读取失败: item=${id} folder=${folderName}`, state.error)
+    return { error: '无法访问附件文件夹' }
+  }
+  if (state.kind !== 'missing') {
+    try {
+      const attachmentRoot = realpathSync(attachmentsRoot(core.dataDir))
+      const itemRoot = realpathSync(resolveFolder(core, id))
+      const folderRealPath = realpathSync(path)
+      const itemRelative = relative(attachmentRoot, itemRoot)
+      const folderRelative = relative(itemRoot, folderRealPath)
+      if (
+        state.kind !== 'directory'
+        || !itemRelative
+        || itemRelative.startsWith('..')
+        || isAbsolute(itemRelative)
+        || !folderRelative
+        || folderRelative.startsWith('..')
+        || isAbsolute(folderRelative)
+        || !lstatSync(path).isDirectory()
+      ) {
+        return { error: '目标不是有效的附件文件夹' }
+      }
+    }
+    catch (error) {
+      attLog.warn(`附件文件夹路径校验失败: item=${id} folder=${folderName}`, error)
+      return { error: '无法访问附件文件夹' }
+    }
   }
 
   const prefix = `${folderName}/`
@@ -1789,11 +1856,12 @@ async function deleteFolderEntry(
     row => row.fileName.startsWith(prefix),
   )
   try {
-    if (permanent) {
-      await remove(path)
-    }
-    else {
-      await shell.trashItem(path)
+    // 缺失目录只清理登记，避免再次访问已不存在的磁盘路径。
+    if (state.kind !== 'missing') {
+      if (permanent)
+        await remove(path)
+      else
+        await shell.trashItem(path)
     }
   }
   catch (e) {
@@ -1804,6 +1872,12 @@ async function deleteFolderEntry(
 
   try {
     deleteAttachmentFolderRows(core.handle, id, folderName)
+    const main = getMainAttachment(core.handle, id)
+    if (main && isMissingAttachment(core, id, main)) {
+      const candidate = availablePdf(core, id)
+      if (candidate)
+        switchMainAttachment(core.handle, id, String(candidate.id))
+    }
     attLog.info(`附件文件夹删除完成: item=${id} folder=${folderName} count=${descendants.length} permanent=${permanent}`)
     return { ok: true }
   }
@@ -1905,28 +1979,31 @@ async function deleteFileEntry(
   const row = getAttachmentByItem(core.handle, id, name)
   if (!row)
     return { error: '附件不存在' }
-  if (permanent) {
+  const state = inspectAttachmentPath(attachmentsRoot(core.dataDir), path)
+  if (state.kind === 'unavailable') {
+    attLog.warn(`附件状态读取失败: item=${id} file=${name}`, state.error)
+    return { error: '无法访问附件文件' }
+  }
+  if (state.kind !== 'file' && state.kind !== 'missing')
+    return { error: '目标不是有效的附件文件' }
+  if (permanent && state.kind === 'file') {
     try {
       await remove(path)
     }
     catch (e) {
       return { error: `永久删除失败：${String((e as Error)?.message ?? e)}` }
     }
-    deleteAttachmentRow(core.handle, row.id)
-    if (row.isMain) {
-      const candidate = firstPdfAttachment(core.handle, id)
-      if (candidate)
-        switchMainAttachment(core.handle, id, String(candidate.id))
-    }
-    attLog.info(`附件永久删除完成: item=${id} attachment=${row.id} count=1`)
-    return { ok: true }
   }
   deleteAttachmentRow(core.handle, row.id)
   // 删除的是主附件时，把剩余最早 PDF 提升为主（无剩余 PDF 则进入无主态）
   if (row.isMain) {
-    const candidate = firstPdfAttachment(core.handle, id)
+    const candidate = availablePdf(core, id)
     if (candidate)
       switchMainAttachment(core.handle, id, String(candidate.id))
+  }
+  if (permanent || state.kind === 'missing') {
+    attLog.info(`附件删除完成: item=${id} attachment=${row.id} count=1`)
+    return { ok: true }
   }
   let purged = true
   return shell.trashItem(path)
