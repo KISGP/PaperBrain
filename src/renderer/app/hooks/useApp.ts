@@ -3,7 +3,7 @@
  */
 
 import { READING_PAPER_PAGE_KEY } from '@renderer/features/papers/hooks/usePaperWindow'
-import { bumpPaperPatch, bumpPaperWindow, usePaperWindowRev } from '@renderer/features/papers/store/windowRev'
+import { bumpPaperPatch, refreshPaperWindow, usePaperWindowRev } from '@renderer/features/papers/store/windowRev'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { paperToListItem } from '@renderer/lib/paper'
 import { useUiStore } from '@renderer/store/store'
@@ -157,10 +157,10 @@ export function useApp() {
     })
   }, [qc])
 
-  /** 刷新整包数据：字典重取 + 窗口回到首屏按可视区重取 */
+  /** 刷新整包数据：字典重取，并在新窗口数据到齐后切换列表。 */
   const reload = useCallback(() => {
     reloadDict()
-    bumpPaperWindow()
+    refreshPaperWindow()
   }, [reloadDict])
 
   const patchPaper = useCallback(
@@ -183,15 +183,15 @@ export function useApp() {
           qc.setQueryData(['paperDetail', id], updated)
           patchWindowRows(qc, id, paperToListItem(updated))
           // 标签与来源写入由主进程广播统一刷新字典、图谱和窗口。
-          // 排序相关字段随主进程 papersVersion 失效重排:窗口必须同步重置,否则翻页按新 id 序切片与已加载旧页错位(重复/缺行)
+          // 排序相关字段可能改变行序；后台取齐当前窗口后再切换，避免新旧页序混用。
           if (!('tags' in patch || 'venue' in patch || 'tagChange' in patch) && ('pinned' in patch || 'title' in patch))
-            bumpPaperWindow()
+            refreshPaperWindow()
         }
       }
       catch (e) {
         toast.error(`保存修改失败：${String((e as Error)?.message ?? e)}`)
         if (!patch.tagChange) {
-          bumpPaperWindow()
+          refreshPaperWindow()
           reloadDict()
         }
       }
@@ -199,7 +199,7 @@ export function useApp() {
     [qc, reloadDict],
   )
 
-  /* ---------- 分组（名义集合；字典与计数随 dict 下发，改后重取字典并重置窗口） ---------- */
+  /* ---------- 分组（名义集合；字典与计数随 dict 下发，列表在新数据到齐后切换） ---------- */
 
   /** 新建分组；重名等错误向上抛给调用方提示 */
   const addGroup = useCallback(
@@ -227,7 +227,7 @@ export function useApp() {
       const ok = await window.api.deleteGroup(id)
       reloadDict()
       if (ok)
-        bumpPaperWindow()
+        refreshPaperWindow()
       if (ok && useUiStore.getState().activeGroupId === id) {
         useUiStore.getState().setView('list')
         useUiStore.setState({ activeGroupId: null })
@@ -242,7 +242,7 @@ export function useApp() {
     async (groupId: string, itemIds: string[]): Promise<void> => {
       await window.api.addToGroup(groupId, itemIds)
       reloadDict()
-      bumpPaperWindow()
+      refreshPaperWindow()
     },
     [reloadDict],
   )
@@ -252,7 +252,7 @@ export function useApp() {
     async (groupId: string, itemId: string): Promise<void> => {
       await window.api.removeFromGroup(groupId, itemId)
       reloadDict()
-      bumpPaperWindow()
+      refreshPaperWindow()
     },
     [reloadDict],
   )
@@ -262,7 +262,7 @@ export function useApp() {
     async (groupId: string, spec: BulkPaperSpec): Promise<number> => {
       const r = await window.api.bulkAddGroup(groupId, spec)
       reloadDict()
-      bumpPaperWindow()
+      refreshPaperWindow()
       return r.added
     },
     [reloadDict],
@@ -273,7 +273,7 @@ export function useApp() {
     async (tagId: string, spec: BulkPaperSpec): Promise<number> => {
       const r = await window.api.bulkAddTag(tagId, spec)
       reloadDict()
-      bumpPaperWindow()
+      refreshPaperWindow()
       return r.added
     },
     [reloadDict],
@@ -284,7 +284,6 @@ export function useApp() {
     async (id: string, name: string): Promise<{ merged: boolean, moved: number }> => {
       const r = await window.api.renameVenue(id, name)
       reloadDict()
-      bumpPaperWindow()
       return r
     },
     [reloadDict],
@@ -314,7 +313,6 @@ export function useApp() {
     async (id: string, name: string): Promise<{ merged: boolean, moved: number }> => {
       const r = await window.api.renameTag(id, name)
       reloadDict()
-      bumpPaperWindow()
       return r
     },
     [reloadDict],
@@ -325,7 +323,6 @@ export function useApp() {
     async (ids: string[]): Promise<{ removed: number, affected: number }> => {
       const r = await window.api.deleteTags(ids)
       reloadDict()
-      bumpPaperWindow()
       return r
     },
     [reloadDict],

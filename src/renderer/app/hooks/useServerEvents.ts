@@ -1,4 +1,4 @@
-import { bumpPaperWindow, refreshPaperWindow } from '@renderer/features/papers/store/windowRev'
+import { refreshPaperWindow } from '@renderer/features/papers/store/windowRev'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { type InfiniteData, useQueryClient } from '@tanstack/react-query'
@@ -82,13 +82,7 @@ export function useServerEvents(): void {
           void queryClient.invalidateQueries({
             queryKey: ['easyScholar', 'venue'],
           })
-          void queryClient.invalidateQueries({
-            queryKey: ['dict'],
-          })
-          void queryClient.invalidateQueries({
-            queryKey: ['graph'],
-          })
-          bumpPaperWindow()
+          refreshLibrary()
           void queryClient.invalidateQueries({
             queryKey: ['paperDetail'],
           })
@@ -97,9 +91,6 @@ export function useServerEvents(): void {
           })
           void queryClient.invalidateQueries({
             queryKey: ['rss-items'],
-          })
-          void queryClient.invalidateQueries({
-            queryKey: ['recentPapers'],
           })
         }),
       )
