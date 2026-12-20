@@ -9,6 +9,7 @@ import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { LatexAssetPreviewPanel, LatexBottomDockPanel, type LatexBottomTab, type LatexCompileLogLine, LatexCompileViewContext, type LatexCompileViewState, type LatexCompileViewStore, type LatexDocumentState, type LatexDocumentStateStore, LatexFilesPanel, LatexPreviewPanel, LatexSourcePanel, LatexWorkspaceContext, LatexWorkspaceHeaderActions, LatexWorkspaceTab, type LatexWorkspaceTabItem } from '@renderer/features/latex/components/LatexDockviewPanels'
 import { disposeLatexEditorModel } from '@renderer/features/latex/components/LatexEditor'
 import LatexOutline from '@renderer/features/latex/components/LatexOutline'
+import LatexWorkspaceSearch, { type LatexSearchChange } from '@renderer/features/latex/components/LatexWorkspaceSearch'
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import { analyzeLatex, buildOutlineTree, type LatexAnalysis, type OutlineEntry } from '@renderer/features/latex/lib/latexAnalysis'
 import { applyLatexAnalysisMarkers } from '@renderer/features/latex/lib/latexMarkers'
@@ -21,6 +22,7 @@ import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { isLatexSourceFile } from '@shared/lib/latexSources'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { sanitizeId } from '@shared/lib/sanitize'
 import { LATEX_OVERLEAF_AUTO_SYNC_MINUTES } from '@shared/lib/settingsMeta'
@@ -62,6 +64,17 @@ const AUTO_SYNC_MINUTE_OPTIONS = LATEX_OVERLEAF_AUTO_SYNC_MINUTES.map(minutes =>
   label: String(minutes),
   value: minutes,
 }))
+
+/**
+ * @description 为工作区文件生成跨论文唯一的缓冲键。
+ * @param paperId 论文条目 id。
+ * @param workspaceRoot 工作区相对路径。
+ * @param fileName 文件相对路径。
+ * @returns 可用于缓冲映射的键。
+ */
+function getWorkspaceSourceKey(paperId: string, workspaceRoot: string, fileName: string): string {
+  return JSON.stringify([paperId, workspaceRoot, fileName])
+}
 
 interface Props {
   paperId: string
@@ -443,8 +456,20 @@ export default function LatexWorkspace({
   const overleafAutoSync = useOverleafAutoSyncSetting()
   const [previewCollapsed, setPreviewCollapsed] = useState(false)
   const [dropTargetFile, setDropTargetFile] = useState('')
-  // 文件列两态模式；会话内记忆，不落盘。
-  const [filesPanelMode, setFilesPanelMode] = useState<'files' | 'outline'>('files')
+  // 文件列模式与搜索状态仅在当前会话内保留。
+  const [filesPanelMode, setFilesPanelMode] = useState<'files' | 'outline' | 'search'>('files')
+  const filesPanelModeRef = useRef(filesPanelMode)
+  filesPanelModeRef.current = filesPanelMode
+  const [searchFocusRequest, setSearchFocusRequest] = useState(0)
+  const [searchRevision, setSearchRevision] = useState(0)
+  const [searchBusy, setSearchBusy] = useState(false)
+  const [searchUndo, setSearchUndo] = useState<{ workspace: string, changes: LatexSearchChange[] } | null>(null)
+  const searchBusyRef = useRef(false)
+  const diskContentsRef = useRef(new Map<string, string>())
+  const searchSaveExpectedRef = useRef(new Map<string, string>())
+  const searchWorkspaceRef = useRef('')
+  searchWorkspaceRef.current = `${paperId}\0${workspaceRoot}`
+  const workspaceElementRef = useRef<HTMLDivElement>(null)
   const [outlineRoots, setOutlineRoots] = useState<OutlineEntry[]>([])
   const [outlineCursorStore] = useState(() => createStore<{ offset: number }>(() => ({ offset: 0 })))
   const activeFileRef = useRef('')
@@ -807,6 +832,8 @@ export default function LatexWorkspace({
       }
       const next = update(current)
       documentsRef.current[fileName] = next
+      if (filesPanelModeRef.current === 'search' && current.content !== next.content)
+        setSearchRevision(value => value + 1)
       getDocumentStore(fileName).setState(next, true)
       if (activeFileRef.current === fileName) {
         const documentState = next
@@ -873,16 +900,27 @@ export default function LatexWorkspace({
         return true
       if (!autoSaveRef.current && !force)
         return false
+      let written = false
       const task = saveQueueRef.current
         .catch(() => undefined)
-        .then(() =>
-          window.api.latexSourceSave(paperId, workspaceRoot, fileName, text),
-        )
+        .then(async () => {
+          const latest = documentsRef.current[fileName]
+          if (!latest?.dirty || latest.content !== text)
+            return
+          const key = getWorkspaceSourceKey(paperId, workspaceRoot, fileName)
+          await window.api.latexSourceSave(paperId, workspaceRoot, fileName, text, searchSaveExpectedRef.current.get(key))
+          written = true
+          diskContentsRef.current.set(key, text)
+          if (searchSaveExpectedRef.current.has(key))
+            searchSaveExpectedRef.current.set(key, text)
+        })
         .then(() => undefined)
       saveQueueRef.current = task
       try {
         await task
         const latest = documentsRef.current[fileName]
+        if (!written)
+          return !latest?.dirty
         if (latest?.content === text)
           setDirtyValue(fileName, false)
         return true
@@ -1132,6 +1170,7 @@ export default function LatexWorkspace({
     const task = window.api
       .latexSourceRead(paperId, workspaceRoot, fileName)
       .then((text) => {
+        diskContentsRef.current.set(getWorkspaceSourceKey(paperId, workspaceRoot, fileName), text)
         updateDocument(fileName, () => ({
           content: text,
           dirty: false,
@@ -1166,6 +1205,10 @@ export default function LatexWorkspace({
         // 读取期间转脏则保留缓冲区
         if (documentsRef.current[fileName]?.dirty)
           return
+        const key = getWorkspaceSourceKey(paperId, workspaceRoot, fileName)
+        diskContentsRef.current.set(key, text)
+        if (searchSaveExpectedRef.current.has(key))
+          searchSaveExpectedRef.current.set(key, text)
         updateDocument(fileName, () => ({
           content: text,
           dirty: false,
@@ -1397,15 +1440,22 @@ export default function LatexWorkspace({
     delete nextDocuments[fileName]
     documentsRef.current = nextDocuments
     documentStores.delete(fileName)
+    const key = getWorkspaceSourceKey(paperId, workspaceRoot, fileName)
+    diskContentsRef.current.delete(key)
+    searchSaveExpectedRef.current.delete(key)
+    if (filesPanelModeRef.current === 'search')
+      setSearchRevision(value => value + 1)
     clearSaveTimer(fileName)
     return true
   }, [
     activateOpenFile,
     clearSaveTimer,
     documentStores,
+    paperId,
     prepareFileForTransition,
     replaceOpenTabs,
     setLoading,
+    workspaceRoot,
   ])
 
   const closeFileTabs = useCallback(async (
@@ -2180,6 +2230,173 @@ export default function LatexWorkspace({
     updateDocument,
   ])
 
+  const searchFileNames = useMemo(() => files
+    .filter(entry => !entry.directory && entry.editable && isLatexSourceFile(entry.path))
+    .map(entry => entry.path), [files])
+
+  const getSearchBuffer = useCallback((fileName: string): string | undefined => {
+    const documentState = documentsRef.current[fileName]
+    if (documentState && !documentState.loading && !documentState.error)
+      return documentState.content
+    return undefined
+  }, [])
+
+  const readSearchFile = useCallback(async (fileName: string): Promise<string> => {
+    return window.api.latexSourceRead(paperId, workspaceRoot, fileName)
+  }, [paperId, workspaceRoot])
+
+  const applySearchChanges = useCallback(async (changes: LatexSearchChange[]) => {
+    const workspace = `${paperId}\0${workspaceRoot}`
+    const applied: LatexSearchChange[] = []
+    const failed: string[] = []
+    const warnings: string[] = []
+    for (const change of changes) {
+      const { fileName, before, after } = change
+      const task = saveQueueRef.current.catch(() => undefined).then(async () => {
+        if (searchWorkspaceRef.current !== workspace)
+          throw new Error('工作区已切换')
+        const key = getWorkspaceSourceKey(paperId, workspaceRoot, fileName)
+        const documentState = documentsRef.current[fileName]
+        if (documentState) {
+          if (documentState.loading || documentState.error || documentState.content !== before)
+            throw new Error('编辑内容已变化')
+          const diskText = await window.api.latexSourceRead(paperId, workspaceRoot, fileName)
+          const latest = documentsRef.current[fileName]
+          const expected = diskContentsRef.current.get(key)
+          if (searchWorkspaceRef.current !== workspace || !latest || latest.loading || latest.content !== before
+            || (expected !== undefined && expected !== diskText)
+            || (expected === undefined && !latest.dirty && diskText !== before)) {
+            throw new Error('文件内容已变化')
+          }
+          diskContentsRef.current.set(key, diskText)
+          searchSaveExpectedRef.current.set(key, diskText)
+          onChange(fileName, after)
+          return
+        }
+        await window.api.latexSourceSave(paperId, workspaceRoot, fileName, after, before)
+        if (searchWorkspaceRef.current !== workspace) {
+          warnings.push(fileName)
+          return
+        }
+        const opened = documentsRef.current[fileName]
+        if (opened) {
+          diskContentsRef.current.set(key, after)
+          searchSaveExpectedRef.current.set(key, after)
+          if (!opened.dirty && !opened.loading && opened.content === before) {
+            updateDocument(fileName, current => ({ ...current, content: after, dirty: false }))
+            scheduleLatexAnalysis(fileName, after)
+          }
+          else {
+            warnings.push(fileName)
+          }
+        }
+        else if (/\.(?:tex|bib)$/i.test(fileName)) {
+          try {
+            updateLatexFileIndex(fileName, after)
+          }
+          catch (error) {
+            logger().warn(`[latex] 替换后更新索引失败 ${fileName}: ${String((error as Error)?.message ?? error)}`)
+          }
+        }
+      })
+      saveQueueRef.current = task.catch(() => undefined)
+      try {
+        await task
+        applied.push(change)
+      }
+      catch (error) {
+        failed.push(fileName)
+        logger().warn(`[latex] 工作区替换失败 ${fileName}: ${String((error as Error)?.message ?? error)}`)
+      }
+    }
+    return { applied, failed, warnings }
+  }, [
+    onChange,
+    paperId,
+    scheduleLatexAnalysis,
+    updateDocument,
+    workspaceRoot,
+  ])
+
+  const runSearchReplace = useCallback(async (changes: LatexSearchChange[], global: boolean): Promise<void> => {
+    if (searchBusyRef.current)
+      return
+    searchBusyRef.current = true
+    setSearchBusy(true)
+    const workspace = `${paperId}\0${workspaceRoot}`
+    try {
+      const { applied, failed, warnings } = await applySearchChanges(changes)
+      if (searchWorkspaceRef.current !== workspace)
+        return
+      if (global && applied.length) {
+        setSearchUndo({ workspace, changes: applied })
+      }
+      if (failed.length || warnings.length) {
+        toast.error(`已替换 ${applied.length} 个文件，${failed.length} 个失败${
+          warnings.length
+            ? `，打开期间发生修改：${warnings.join('、')}`
+            : ''
+        }${failed.length
+          ? `：${failed.join('、')}`
+          : ''}`)
+      }
+      else if (applied.length) {
+        toast.success(`已替换 ${applied.length} 个文件`)
+      }
+    }
+    finally {
+      searchBusyRef.current = false
+      setSearchBusy(false)
+    }
+  }, [applySearchChanges, paperId, workspaceRoot])
+
+  const undoSearchReplace = useCallback(async (): Promise<void> => {
+    if (searchBusyRef.current || !searchUndo || !searchUndo.changes.length)
+      return
+    searchBusyRef.current = true
+    setSearchBusy(true)
+    const workspace = `${paperId}\0${workspaceRoot}`
+    try {
+      if (searchUndo.workspace !== workspace)
+        return
+      const previous = searchUndo.changes
+      const inverse = previous.map(change => ({
+        fileName: change.fileName,
+        before: change.after,
+        after: change.before,
+      }))
+      const { applied, failed, warnings } = await applySearchChanges(inverse)
+      if (searchWorkspaceRef.current !== workspace)
+        return
+      const restored = new Set(applied.map(change => change.fileName))
+      const remaining = previous.filter(change => !restored.has(change.fileName))
+      setSearchUndo(remaining.length
+        ? { workspace, changes: remaining }
+        : null)
+      if (failed.length || warnings.length) {
+        toast.error(`已撤销 ${applied.length} 个文件${
+          failed.length
+            ? `，内容变化或读取失败：${failed.join('、')}`
+            : ''
+        }${warnings.length
+          ? `，打开期间发生修改：${warnings.join('、')}`
+          : ''}`)
+      }
+      else {
+        toast.success(`已撤销 ${applied.length} 个文件`)
+      }
+    }
+    finally {
+      searchBusyRef.current = false
+      setSearchBusy(false)
+    }
+  }, [
+    applySearchChanges,
+    paperId,
+    searchUndo,
+    workspaceRoot,
+  ])
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey && event.key.toLowerCase() === 's') {
@@ -2219,6 +2436,44 @@ export default function LatexWorkspace({
   const toggleFilesPanel = useCallback(() => {
     toggleGridTrack(workspaceGridRef.current, 'column', 'files', setFilesCollapsed)
   }, [workspaceGridRef])
+
+  const openWorkspaceSearch = useCallback(() => {
+    const track = workspaceGridRef.current?.getTrackById('column', 'files')
+    if (track?.isCollapsed()) {
+      track.expand()
+      setFilesCollapsed(false)
+    }
+    setFilesPanelMode('search')
+    setSearchFocusRequest(value => value + 1)
+  }, [workspaceGridRef])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.key.toLowerCase() !== 'f')
+        return
+      if (!(event.target instanceof Node) || !workspaceElementRef.current?.contains(event.target))
+        return
+      event.preventDefault()
+      openWorkspaceSearch()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [openWorkspaceSearch])
+
+  const navigateSearchMatch = useCallback(async (
+    fileName: string,
+    match: { lineNumber: number, columnNumber: number },
+  ): Promise<void> => {
+    await selectFile(fileName, false)
+    if (activeFileRef.current !== fileName)
+      return
+    setNavigationTarget({
+      fileName,
+      lineNumber: match.lineNumber,
+      columnNumber: match.columnNumber,
+      requestId: ++navigationSequenceRef.current,
+    })
+  }, [selectFile])
 
   // 大纲条目点击：跳转到当前文件内对应位置（复用编译诊断的导航通道）。
   const handleOutlineJump = useCallback((entry: OutlineEntry): void => {
@@ -2364,7 +2619,7 @@ export default function LatexWorkspace({
   return (
     <LatexCompileViewContext value={compileViewStore}>
       <LatexWorkspaceContext value={panelContext}>
-        <div className="relative h-full min-h-0 min-w-0 bg-win p-1 text-text">
+        <div ref={workspaceElementRef} className="relative h-full min-h-0 min-w-0 bg-win p-1 text-text">
           <Grid
             id={`${layoutId}:panels`}
             columns={[
@@ -2428,6 +2683,18 @@ export default function LatexWorkspace({
                             >
                               大纲
                             </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className={cn('h-6 px-2 text-xs', filesPanelMode === 'search'
+                                ? 'bg-accent/10 text-accent'
+                                : 'text-muted')}
+                              onClick={openWorkspaceSearch}
+                              title="搜索工作区源码（Ctrl+Shift+F）"
+                            >
+                              搜索
+                            </Button>
                           </div>
                           <Button type="button" variant="ghost" size="icon-xs" onClick={toggleFilesPanel} aria-label="折叠文件树" title="折叠文件树">
                             <ChevronLeft />
@@ -2442,7 +2709,24 @@ export default function LatexWorkspace({
                                   onJump={handleOutlineJump}
                                 />
                               )
-                            : <LatexFilesPanel />}
+                            : filesPanelMode === 'files'
+                              ? <LatexFilesPanel />
+                              : null}
+                          <div className={cn('h-full', filesPanelMode !== 'search' && 'hidden')}>
+                            <LatexWorkspaceSearch
+                              visible={filesPanelMode === 'search'}
+                              focusRequest={searchFocusRequest}
+                              revision={searchRevision}
+                              fileNames={searchFileNames}
+                              readFile={readSearchFile}
+                              getBuffer={getSearchBuffer}
+                              onNavigate={(fileName, match) => { void navigateSearchMatch(fileName, match) }}
+                              onReplace={runSearchReplace}
+                              onUndo={undoSearchReplace}
+                              canUndo={searchUndo?.workspace === searchWorkspaceRef.current && searchUndo.changes.length > 0}
+                              busy={searchBusy}
+                            />
+                          </div>
                         </div>
                       </>
                     )}

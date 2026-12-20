@@ -587,12 +587,13 @@ const api = {
     invoke('latex_source_read', { paperId, workspaceRoot, fileName }),
   latexWorkspaceAssetRead: (paperId: string, workspaceRoot: string, fileName: string) =>
     invokeBinary('latex_workspace_asset_read', { paperId, workspaceRoot, fileName }) as Promise<ArrayBuffer>,
-  latexSourceSave: (paperId: string, workspaceRoot: string, fileName: string, content: string) =>
+  latexSourceSave: (paperId: string, workspaceRoot: string, fileName: string, content: string, expectedContent?: string) =>
     invoke('latex_source_save', {
       paperId,
       workspaceRoot,
       fileName,
       content,
+      expectedContent,
     }),
   latexCompile: (paperId: string, workspaceRoot: string, entryFile: string, skipImages: boolean) =>
     invoke('latex_compile', {

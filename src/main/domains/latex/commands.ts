@@ -338,14 +338,18 @@ export const commands: Record<string, Cmd> = {
       String(a.workspaceRoot ?? ''),
       String(a.fileName ?? ''),
     ),
-  latex_source_save: (d, a) =>
-    saveSource(
+  latex_source_save: (d, a) => {
+    if (a.expectedContent !== undefined && typeof a.expectedContent !== 'string')
+      throw new Error('写入前文本无效')
+    return saveSource(
       d.core,
       String(a.paperId ?? ''),
       String(a.workspaceRoot ?? ''),
       String(a.fileName ?? ''),
       String(a.content ?? ''),
-    ),
+      a.expectedContent,
+    )
+  },
   latex_compile: (d, a) =>
     compile(
       d.core,

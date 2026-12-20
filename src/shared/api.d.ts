@@ -951,6 +951,7 @@ export interface Api extends ZoteroApi {
    * @param workspaceRoot 附件目录中的工作区相对路径。
    * @param fileName 工作区内的文本相对路径。
    * @param content 完整 UTF-8 文本内容。
+   * @param expectedContent 可选的写入前文本，内容变化时拒绝保存。
    * @returns 保存结果。
    */
   latexSourceSave: (
@@ -958,6 +959,7 @@ export interface Api extends ZoteroApi {
     workspaceRoot: string,
     fileName: string,
     content: string,
+    expectedContent?: string,
   ) => Promise<{ ok: boolean }>
   /**
    * @description 编译 LaTeX 源码并返回状态与临时 PDF 文件名。

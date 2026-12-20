@@ -1575,6 +1575,7 @@ export async function readWorkspaceAsset(
  * @param workspaceRoot 工作区相对附件目录的路径。
  * @param fileName 工作区内的文本相对路径。
  * @param content 编辑器中的完整文本。
+ * @param expectedContent 可选的写入前文本，用于拒绝覆盖已变化的文件。
  * @returns 是否保存成功。
  */
 export async function saveSource(
@@ -1583,15 +1584,28 @@ export async function saveSource(
   workspaceRoot: string,
   fileName: string,
   content: string,
+  expectedContent?: string,
 ): Promise<{ ok: boolean }> {
   if (!isSourceFile(fileName) && getLatexWorkspacePreviewInfo(fileName))
     throw new Error('该文件类型使用资源预览打开')
   if (content.includes('\0'))
     throw new Error('文本内容不能包含空字符')
   const target = workspaceFile(workspaceDirectory(core, paperId, workspaceRoot), fileName)
-  const temp = join(dirname(target), `.${basename(target)}.${Date.now()}.tmp`)
+  const temp = join(dirname(target), `.${basename(target)}.${randomUUID()}.tmp`)
   try {
     await writeFile(temp, content, 'utf8')
+    if (expectedContent !== undefined) {
+      const bytes = await readFile(target)
+      let current: string
+      try {
+        current = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+      }
+      catch {
+        throw new Error('文件不是有效的 UTF-8 文本，已跳过写入')
+      }
+      if (current !== expectedContent)
+        throw new Error('文件内容已变化，已跳过写入')
+    }
     await rename(temp, target)
     return { ok: true }
   }
