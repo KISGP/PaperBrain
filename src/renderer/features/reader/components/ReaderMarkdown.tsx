@@ -7,20 +7,25 @@
 import { Button } from '@renderer/components/ui/Button'
 import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
 import { MarkdownInput } from '@renderer/components/widget/markdown-input'
+import { MarkdownZoomControls } from '@renderer/components/widget/markdown-input/MarkdownZoomControls'
+import { clampMarkdownZoom, markdownWheelZoomFactor, type MarkdownZoomOptions, stepMarkdownZoom } from '@renderer/components/widget/markdown-input/zoom'
 import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
 import { cn } from '@renderer/lib/cn'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { isUiMotionReduced } from '@renderer/lib/motion'
+import { type Editor } from '@tiptap/core'
 import { type TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
 import gsap from 'gsap'
 import { Code, Eye, FileWarning } from 'lucide-react'
 import {
+  type CSSProperties,
   lazy,
   Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -55,6 +60,12 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
   const [externalRevision, setExternalRevision] = useState(0)
   const [externalConflict, setExternalConflict] = useState<string | null>(null)
   const [sourceMode, setSourceMode] = useState(false)
+  const [zoomState, setZoomState] = useState(() => ({ paperId, fileName, scale: 1 }))
+  if (zoomState.paperId !== paperId || zoomState.fileName !== fileName)
+    setZoomState({ paperId, fileName, scale: 1 })
+  const zoomScale = zoomState.paperId === paperId && zoomState.fileName === fileName
+    ? zoomState.scale
+    : 1
   // 最新编辑内容与最近一次确认写盘的内容。
   const contentRef = useRef('')
   const persistedContentRef = useRef('')
@@ -69,6 +80,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
   const [toc, setToc] = useState<TableOfContentDataItem[]>([])
   const sidebarRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const richEditorRef = useRef<Editor | null>(null)
 
   /**
    * @description 目录跳转：按锚点序号去滚动容器实时查标题元素，再按视口几何直写 scrollTop。
@@ -234,6 +246,50 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
         diskReadSequenceRef.current += 1
     }
   }, [paperId, fileName])
+
+  const updateZoom = useCallback<MarkdownZoomOptions['onZoom']>((update) => {
+    setZoomState((current) => {
+      const scale = current.paperId === paperId && current.fileName === fileName
+        ? current.scale
+        : 1
+      return {
+        paperId,
+        fileName,
+        scale: clampMarkdownZoom(update(scale)),
+      }
+    })
+  }, [fileName, paperId])
+  const zoomOptions = useMemo(() => ({ onZoom: updateZoom }), [updateZoom])
+
+  const stepZoom = (direction: 1 | -1) => {
+    const editor = richEditorRef.current
+    if (!sourceMode && editor && !editor.isDestroyed) {
+      if (direction === 1)
+        editor.commands.zoomMarkdownIn()
+      else
+        editor.commands.zoomMarkdownOut()
+      return
+    }
+    updateZoom(scale => stepMarkdownZoom(scale, direction))
+  }
+
+  useEffect(() => {
+    const container = scrollRef.current
+    if (!container || status !== 'ok')
+      return
+    const handleWheel = (event: WheelEvent) => {
+      if (event.defaultPrevented)
+        return
+      const factor = markdownWheelZoomFactor(event)
+      if (factor === null)
+        return
+      event.preventDefault()
+      if (factor !== 1)
+        updateZoom(scale => scale * factor)
+    }
+    container.addEventListener('wheel', handleWheel, { capture: sourceMode, passive: false })
+    return () => container.removeEventListener('wheel', handleWheel, sourceMode)
+  }, [sourceMode, status, updateZoom])
 
   useEffect(() => listen('attachments-changed', ({ payload }) => {
     if (payload?.paperId !== paperId)
@@ -408,6 +464,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
         )}
         <div
           ref={scrollRef}
+          style={{ '--md-note-zoom': zoomScale } as CSSProperties}
           className={cn(
             'relative min-h-0 flex-1 bg-panel',
             sourceMode ? 'overflow-hidden' : 'overflow-y-auto',
@@ -419,6 +476,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
                   <Suspense fallback={<ReaderLoading label="正在加载源码编辑器…" />}>
                     <MarkdownSourceEditor
                       value={value}
+                      zoomScale={zoomScale}
                       onChange={onChange}
                       onBlur={onSourceBlur}
                     />
@@ -438,6 +496,8 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
                   paperReferences
                   autoFocus
                   tocOpen={tocOpen}
+                  zoom={zoomOptions}
+                  onEditorReady={(editor) => { richEditorRef.current = editor }}
                   onToggleToc={() => setTocOpen(v => !v)}
                   onTocChange={setToc}
                   onChange={onChange}
@@ -469,6 +529,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
                   <Code size={15} aria-hidden="true" />
                 )}
           </Button>
+          <MarkdownZoomControls scale={zoomScale} onStep={stepZoom} />
         </div>
       </div>
     </div>

@@ -3,12 +3,14 @@ import { createMarkdownEditorExtensions } from '@renderer/components/widget/mark
 import { handleFootnoteClick } from '@renderer/components/widget/markdown-input/hyperlink'
 import { installBrokenImagePlaceholders, type MarkdownImageContext } from '@renderer/components/widget/markdown-input/images'
 import { MarkdownInput } from '@renderer/components/widget/markdown-input/MarkdownInput'
+import { MarkdownZoomControls } from '@renderer/components/widget/markdown-input/MarkdownZoomControls'
+import { clampMarkdownZoom, markdownWheelZoomFactor, type MarkdownZoomOptions, stepMarkdownZoom } from '@renderer/components/widget/markdown-input/zoom'
 import { installCardImageControls } from '@renderer/lib/markdownImageControls'
 import { useMdImagePasteMode } from '@renderer/lib/mdImagePaste'
 import { type TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
 import { type Editor, EditorContent, useEditor } from '@tiptap/react'
 import { Minimize2 } from 'lucide-react'
-import { type KeyboardEvent, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, type KeyboardEvent, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 /**
@@ -18,6 +20,7 @@ interface MarkdownCardInputProps {
   value: string
   paperId: string
   documentName: string
+  cardId: string
   editable: boolean
   initialFocus?: { clientX: number, clientY: number, scrollTop: number }
   expanded?: boolean
@@ -27,6 +30,9 @@ interface MarkdownCardInputProps {
   className?: string
   contentClassName?: string
 }
+
+// 倍率仅在当前渲染进程内保留，卡片卸载后再次全屏仍可恢复。
+const cardZoomMemory = new Map<string, number>()
 
 function MarkdownCardPreview({ value, paperId, documentName, className, contentClassName }: MarkdownCardInputProps) {
   const imagePasteMode = useMdImagePasteMode()
@@ -83,6 +89,7 @@ function EditableMarkdownCard({
   value,
   paperId,
   documentName,
+  cardId,
   initialFocus,
   expanded = false,
   overlayHost,
@@ -98,6 +105,40 @@ function EditableMarkdownCard({
   expandedStateRef.current = expanded
   const [tocOpen, setTocOpen] = useState(false)
   const [toc, setToc] = useState<TableOfContentDataItem[]>([])
+  const zoomKey = JSON.stringify([paperId, documentName, cardId])
+  const [zoomState, setZoomState] = useState(() => ({
+    expanded,
+    key: zoomKey,
+    scale: expanded
+      ? cardZoomMemory.get(zoomKey) ?? 1
+      : 1,
+  }))
+  if (zoomState.expanded !== expanded || zoomState.key !== zoomKey) {
+    setZoomState({
+      expanded,
+      key: zoomKey,
+      scale: expanded
+        ? cardZoomMemory.get(zoomKey) ?? 1
+        : 1,
+    })
+  }
+  const zoomScale = expanded && zoomState.expanded && zoomState.key === zoomKey
+    ? zoomState.scale
+    : 1
+  const updateZoom = useCallback<MarkdownZoomOptions['onZoom']>((update) => {
+    if (!expandedStateRef.current)
+      return
+    const nextScale = update(cardZoomMemory.get(zoomKey) ?? 1)
+    if (!Number.isFinite(nextScale))
+      return
+    const scale = clampMarkdownZoom(nextScale)
+    cardZoomMemory.set(zoomKey, scale)
+    setZoomState({ expanded: true, key: zoomKey, scale })
+  }, [zoomKey])
+  const zoomOptions = useMemo(() => ({
+    onZoom: updateZoom,
+    isEnabled: () => expandedStateRef.current,
+  }), [updateZoom])
   // 编辑器始终挂载在同一容器，移动容器可保留选区和编辑历史。
   const [editorHost] = useState(() => document.createElement('div'))
 
@@ -114,6 +155,37 @@ function EditableMarkdownCard({
   }, [editorHost, expanded])
 
   useEffect(() => () => editorHost.remove(), [editorHost])
+
+  useLayoutEffect(() => {
+    const container = expandedRef.current
+    if (!expanded || !container)
+      return
+    const handleWheel = (event: WheelEvent) => {
+      if (event.defaultPrevented)
+        return
+      const factor = markdownWheelZoomFactor(event)
+      if (factor === null)
+        return
+      event.preventDefault()
+      event.stopPropagation()
+      if (factor !== 1)
+        updateZoom(scale => scale * factor)
+    }
+    container.addEventListener('wheel', handleWheel, { passive: false })
+    return () => container.removeEventListener('wheel', handleWheel)
+  }, [expanded, updateZoom])
+
+  const stepZoom = (direction: 1 | -1) => {
+    const editor = editorRef.current
+    if (editor && !editor.isDestroyed) {
+      if (direction === 1)
+        editor.commands.zoomMarkdownIn()
+      else
+        editor.commands.zoomMarkdownOut()
+      return
+    }
+    updateZoom(scale => stepMarkdownZoom(scale, direction))
+  }
 
   const handleEditorReady = useCallback((editor: Editor) => {
     editorRef.current = editor
@@ -196,7 +268,14 @@ function EditableMarkdownCard({
                 </div>
               </aside>
             )}
-            <div ref={expandedRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto" />
+            <div
+              ref={expandedRef}
+              className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+              style={{ '--md-note-zoom': zoomScale } as CSSProperties}
+            />
+          </div>
+          <div className="flex flex-none items-center border-t border-hairline">
+            <MarkdownZoomControls scale={zoomScale} onStep={stepZoom} />
           </div>
         </div>,
         overlayHost.current,
@@ -220,6 +299,7 @@ function EditableMarkdownCard({
             paperReferences
             escRevert={false}
             showDocumentTools={expanded}
+            zoom={zoomOptions}
             className="min-h-full"
             contentClassName={expanded ? 'md-note-page mx-auto max-w-[53.75rem] px-14 py-10' : contentClassName}
             tocOpen={tocOpen}

@@ -489,6 +489,7 @@ html[data-motion="reduce"] .shimmer {
 
   /* ===== 笔记整页编辑（阅读窗 md 标签）：在 md-preview 排版上放大到文档尺度 ===== */
   .md-note-page {
+    zoom: var(--md-note-zoom, 1);
     font-size: 0.9375rem;
     line-height: 1.75;
     /* 视口高减上下内边距：内容不足一屏时点击空白处光标也能就近落点 */

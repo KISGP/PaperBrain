@@ -3,6 +3,7 @@ import { Mermaid } from '@docs.plus/extension-mermaid'
 import { createMarkdownHyperlink } from '@renderer/components/widget/markdown-input/hyperlink'
 import { createHyperMultimediaExtensions, type MarkdownImageContext } from '@renderer/components/widget/markdown-input/images'
 import { MathDisplay, MathInline, ProseMirrorMath } from '@renderer/components/widget/markdown-input/math'
+import { MarkdownZoom, type MarkdownZoomOptions } from '@renderer/components/widget/markdown-input/zoom'
 import { readMdIndentWidth } from '@renderer/lib/mdIndentPref'
 import { buildMdShortcutExtensions, EMPTY_MD_SHORTCUT_DIFF, type MdShortcutDiff } from '@renderer/lib/mdShortcuts'
 import { sanitizeFootnoteLabel } from '@shared/lib/markdownFootnotes'
@@ -369,6 +370,7 @@ interface MarkdownEditorOptions {
   onFindToggle?: () => void
   onTocToggle?: () => void
   onTocChange?: (toc: TableOfContentDataItem[]) => void
+  zoom?: MarkdownZoomOptions
 }
 
 /**
@@ -422,6 +424,8 @@ export function createMarkdownEditorExtensions(options: MarkdownEditorOptions): 
       }),
       FindAndReplace.configure({ searchDebounceMs: 200 }),
     )
+    if (options.zoom)
+      extensions.push(MarkdownZoom.configure(options.zoom))
   }
   if (doc || card) {
     extensions.push(

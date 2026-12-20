@@ -7,6 +7,7 @@ import { FloatingToolbar, ToolbarRow } from '@renderer/components/widget/markdow
 import { normalizeInitialMathSelection } from '@renderer/components/widget/markdown-input/math'
 import { PaperReferenceEditor } from '@renderer/components/widget/markdown-input/PaperReferenceEditor'
 import { TableContextMenu, type TableMenuState } from '@renderer/components/widget/markdown-input/TableContextMenu'
+import { type MarkdownZoomOptions } from '@renderer/components/widget/markdown-input/zoom'
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { useMdImagePasteMode } from '@renderer/lib/mdImagePaste'
@@ -60,6 +61,8 @@ interface Props {
   onToggleToc?: () => void
   /** 目录锚点上行（TOC 扩展 onUpdate 推送，随文档变化持续触发） */
   onTocChange?: (toc: TableOfContentDataItem[]) => void
+  /** 阅读窗传入时启用缩放扩展。 */
+  zoom?: MarkdownZoomOptions
 }
 
 /**
@@ -86,6 +89,7 @@ function MarkdownInputCore({
   tocOpen,
   onToggleToc,
   onTocChange,
+  zoom,
   mdDiff,
   mdImagePasteMode,
 }: Props & { mdDiff: MdShortcutDiff, mdImagePasteMode: MdImagePasteMode }) {
@@ -117,9 +121,11 @@ function MarkdownInputCore({
     imageEditing: boolean
     paperId?: string
     documentName?: string
+    zoom?: MarkdownZoomOptions
     showDocumentTools: boolean
   }>({
     onTocChange,
+    zoom,
     findOpen: false,
     toggleFind: null,
     onTocToggle: () => {},
@@ -142,6 +148,7 @@ function MarkdownInputCore({
   latestRef.current.imageEditing = imageEditing
   latestRef.current.paperId = paperId
   latestRef.current.documentName = documentName
+  latestRef.current.zoom = zoom
   const editorRef = useRef<Editor | null>(null)
   useEffect(() => {
     const latest = latestRef.current
@@ -159,7 +166,19 @@ function MarkdownInputCore({
     onFindToggle: () => latestRef.current.toggleFind?.(),
     onTocToggle: () => latestRef.current.onTocToggle(),
     onTocChange: data => latestRef.current.onTocChange?.(data),
-  }), [doc, imageEditing, placeholder, mdDiff])
+    zoom: zoom
+      ? {
+          onZoom: update => latestRef.current.zoom?.onZoom(update),
+          isEnabled: () => latestRef.current.zoom?.isEnabled?.() ?? !!latestRef.current.zoom,
+        }
+      : undefined,
+  }), [
+    doc,
+    imageEditing,
+    placeholder,
+    mdDiff,
+    zoom,
+  ])
   const editor = useEditor({
     extensions,
     content: '',

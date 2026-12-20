@@ -1995,6 +1995,7 @@ function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>) {
                 value={actions.getText(id, data.text)}
                 paperId={actions.paperId}
                 documentName={actions.fileName}
+                cardId={id}
                 editable={editing}
                 expanded={expanded}
                 overlayHost={actions.editorOverlayHost}

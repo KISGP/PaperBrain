@@ -13,6 +13,8 @@ interface Props {
   value: string
   // Monaco 语言标识，默认使用 Markdown。
   language?: string
+  // 当前临时缩放倍率。
+  zoomScale: number
   // 源码更新回调。
   onChange: (value: string) => void
   // 编辑器失焦回调。
@@ -22,7 +24,7 @@ interface Props {
 /**
  * @description 使用本地 Monaco Worker 编辑阅读窗附件源码。
  */
-export default function MarkdownSourceEditor({ value, language = 'markdown', onChange, onBlur }: Props) {
+export default function MarkdownSourceEditor({ value, language = 'markdown', zoomScale, onChange, onBlur }: Props) {
   const [theme, setTheme] = useState(() =>
     document.documentElement.dataset.theme === 'dark'
       ? 'vs-dark'
@@ -64,9 +66,10 @@ export default function MarkdownSourceEditor({ value, language = 'markdown', onC
       options={{
         automaticLayout: true,
         contextmenu: false,
-        fontSize: 13,
+        fontSize: Math.max(1, Math.round(13 * zoomScale)),
         lineNumbers: 'on',
         minimap: { enabled: false },
+        mouseWheelZoom: false,
         scrollBeyondLastLine: false,
         tabSize: 2,
         wordWrap: 'on',
