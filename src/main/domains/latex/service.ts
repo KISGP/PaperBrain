@@ -592,7 +592,9 @@ export function listWorkspaceFiles(core: Core, paperId: string, workspaceRoot: s
       latexLog.warn(`LaTeX 文件夹读取失败: ${folder}: ${String((e as Error)?.message ?? e)}`)
       return
     }
-    children.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', { numeric: true, sensitivity: 'base' }))
+    children.sort((a, b) =>
+      Number(b.isDirectory()) - Number(a.isDirectory())
+      || a.name.localeCompare(b.name, 'zh-CN', { numeric: true, sensitivity: 'base' }))
     for (const child of children) {
       if (child.name.startsWith('.') || child.isSymbolicLink())
         continue
