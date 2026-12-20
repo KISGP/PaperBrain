@@ -7,6 +7,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
 import { MarkdownInput } from '@renderer/components/widget/markdown-input'
+import { MarkdownWordCount } from '@renderer/components/widget/markdown-input/MarkdownWordCount'
 import { MarkdownZoomControls } from '@renderer/components/widget/markdown-input/MarkdownZoomControls'
 import { clampMarkdownZoom, markdownWheelZoomFactor, type MarkdownZoomOptions, stepMarkdownZoom } from '@renderer/components/widget/markdown-input/zoom'
 import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
@@ -81,6 +82,11 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
   const sidebarRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const richEditorRef = useRef<Editor | null>(null)
+  const [countEditor, setCountEditor] = useState<Editor | null>(null)
+  const handleEditorReady = useCallback((editor: Editor) => {
+    richEditorRef.current = editor
+    setCountEditor(editor)
+  }, [])
 
   /**
    * @description 目录跳转：按锚点序号去滚动容器实时查标题元素，再按视口几何直写 scrollTop。
@@ -497,7 +503,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
                   autoFocus
                   tocOpen={tocOpen}
                   zoom={zoomOptions}
-                  onEditorReady={(editor) => { richEditorRef.current = editor }}
+                  onEditorReady={handleEditorReady}
                   onToggleToc={() => setTocOpen(v => !v)}
                   onTocChange={setToc}
                   onChange={onChange}
@@ -529,7 +535,10 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
                   <Code size={15} aria-hidden="true" />
                 )}
           </Button>
-          <MarkdownZoomControls scale={zoomScale} onStep={stepZoom} />
+          <div className="ml-auto flex items-center">
+            {!sourceMode && countEditor && !countEditor.isDestroyed && <MarkdownWordCount editor={countEditor} />}
+            <MarkdownZoomControls scale={zoomScale} onStep={stepZoom} />
+          </div>
         </div>
       </div>
     </div>

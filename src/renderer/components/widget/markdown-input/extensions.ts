@@ -3,6 +3,7 @@ import { Mermaid } from '@docs.plus/extension-mermaid'
 import { createMarkdownHyperlink } from '@renderer/components/widget/markdown-input/hyperlink'
 import { createHyperMultimediaExtensions, type MarkdownImageContext } from '@renderer/components/widget/markdown-input/images'
 import { MathDisplay, MathInline, ProseMirrorMath } from '@renderer/components/widget/markdown-input/math'
+import { countMarkdownWords } from '@renderer/components/widget/markdown-input/word-count'
 import { MarkdownZoom, type MarkdownZoomOptions } from '@renderer/components/widget/markdown-input/zoom'
 import { readMdIndentWidth } from '@renderer/lib/mdIndentPref'
 import { buildMdShortcutExtensions, EMPTY_MD_SHORTCUT_DIFF, type MdShortcutDiff } from '@renderer/lib/mdShortcuts'
@@ -23,7 +24,7 @@ import { TableKit } from '@tiptap/extension-table'
 import { type TableOfContentDataItem, TableOfContents } from '@tiptap/extension-table-of-contents'
 import { Text } from '@tiptap/extension-text'
 import { BackgroundColor, Color, TextStyle } from '@tiptap/extension-text-style'
-import { Dropcursor, Gapcursor, TrailingNode } from '@tiptap/extensions'
+import { CharacterCount, Dropcursor, Gapcursor, TrailingNode } from '@tiptap/extensions'
 import { Markdown } from '@tiptap/markdown'
 import DOMPurify from 'dompurify'
 import '@docs.plus/extension-hypermultimedia/styles.css'
@@ -412,6 +413,7 @@ export function createMarkdownEditorExtensions(options: MarkdownEditorOptions): 
   if (doc || card) {
     // 卡片与文档共用格式规则，避免卡片重新编辑时丢失样式。
     extensions.push(
+      CharacterCount.configure({ wordCounter: countMarkdownWords }),
       DocTextStyle,
       Color,
       BackgroundColor,

@@ -3,6 +3,7 @@ import { createMarkdownEditorExtensions } from '@renderer/components/widget/mark
 import { handleFootnoteClick } from '@renderer/components/widget/markdown-input/hyperlink'
 import { installBrokenImagePlaceholders, type MarkdownImageContext } from '@renderer/components/widget/markdown-input/images'
 import { MarkdownInput } from '@renderer/components/widget/markdown-input/MarkdownInput'
+import { MarkdownWordCount } from '@renderer/components/widget/markdown-input/MarkdownWordCount'
 import { MarkdownZoomControls } from '@renderer/components/widget/markdown-input/MarkdownZoomControls'
 import { clampMarkdownZoom, markdownWheelZoomFactor, type MarkdownZoomOptions, stepMarkdownZoom } from '@renderer/components/widget/markdown-input/zoom'
 import { installCardImageControls } from '@renderer/lib/markdownImageControls'
@@ -101,6 +102,7 @@ function EditableMarkdownCard({
   const inlineRef = useRef<HTMLDivElement>(null)
   const expandedRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<Editor | null>(null)
+  const [countEditor, setCountEditor] = useState<Editor | null>(null)
   const expandedStateRef = useRef(expanded)
   expandedStateRef.current = expanded
   const [tocOpen, setTocOpen] = useState(false)
@@ -189,6 +191,7 @@ function EditableMarkdownCard({
 
   const handleEditorReady = useCallback((editor: Editor) => {
     editorRef.current = editor
+    setCountEditor(editor)
     if (initialFocus && !expandedStateRef.current) {
       if (inlineRef.current)
         inlineRef.current.scrollTop = initialFocus.scrollTop
@@ -224,7 +227,14 @@ function EditableMarkdownCard({
 
   return (
     <>
-      <div ref={inlineRef} className={expanded ? 'hidden' : className} />
+      <div className={expanded ? 'hidden' : 'flex h-full min-h-0 flex-col'}>
+        <div ref={inlineRef} className={`${className ?? ''} min-h-0 flex-1`} />
+        {!expanded && countEditor && !countEditor.isDestroyed && (
+          <div className="flex flex-none justify-end border-t border-hairline px-2 py-1">
+            <MarkdownWordCount editor={countEditor} />
+          </div>
+        )}
+      </div>
       {expanded && overlayHost?.current && createPortal(
         <div
           role="region"
@@ -275,7 +285,10 @@ function EditableMarkdownCard({
             />
           </div>
           <div className="flex flex-none items-center border-t border-hairline">
-            <MarkdownZoomControls scale={zoomScale} onStep={stepZoom} />
+            <div className="ml-auto flex items-center">
+              {countEditor && !countEditor.isDestroyed && <MarkdownWordCount editor={countEditor} />}
+              <MarkdownZoomControls scale={zoomScale} onStep={stepZoom} />
+            </div>
           </div>
         </div>,
         overlayHost.current,
