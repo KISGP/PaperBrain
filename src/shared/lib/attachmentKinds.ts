@@ -1,3 +1,5 @@
+import { isLatexSourceFile } from './latexSources'
+
 /**
  * @description 阅读窗附件扩展名分类唯一事实源：笔记、画布、白板、PDF 和 LaTeX 源码可进阅读窗，
  * 其余扩展名走系统默认程序。消费方：main 文本附件校验、renderer 附件点击分流
@@ -22,7 +24,7 @@ export type TextAttachmentKind = typeof TEXT_ATTACHMENT_KINDS[number]
 export const TEXT_ATTACHMENT_EXTS = [...NOTE_EXTS, 'excalidraw', JSON_CANVAS_EXT] as const
 
 /** 可在阅读窗打开的扩展名集合。 */
-const READER_EXTS = ['pdf', ...TEXT_ATTACHMENT_EXTS, 'tex'] as const
+const READER_EXTS = ['pdf', ...TEXT_ATTACHMENT_EXTS] as const
 
 /**
  * @description 按扩展名清单判断文件名是否命中（大小写不敏感）。
@@ -75,5 +77,5 @@ export function isTextAttachment(name: string): boolean {
  * @returns 可进阅读窗时 true。
  */
 export function opensInReader(name: string): boolean {
-  return matchesExt(name, READER_EXTS)
+  return matchesExt(name, READER_EXTS) || isLatexSourceFile(name)
 }

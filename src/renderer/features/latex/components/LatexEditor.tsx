@@ -1,6 +1,7 @@
 import Editor from '@monaco-editor/react'
 import { ensureLatexProvidersRegistered } from '@renderer/features/latex/lib/latexProviders'
 import { ensureMonacoConfigured } from '@renderer/lib/monaco'
+import { isLatexSourceFile, LATEX_SOURCE_EXTENSIONS } from '@shared/lib/latexSources'
 import * as monaco from 'monaco-editor'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 
@@ -16,7 +17,6 @@ const LATEX_EDITOR_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions =
   wordWrap: 'on',
   padding: { top: 12, bottom: 12 },
 }
-const LATEX_LANGUAGE_EXTENSIONS = ['.tex', '.bib', '.sty', '.cls', '.bst'] as const
 
 /**
  * @description 释放指定 LaTeX 文件保留的 Monaco 文本模型。
@@ -30,7 +30,7 @@ function configureLatexLanguage(instance: typeof monaco): void {
   if (!instance.languages.getLanguages().some(language => language.id === 'latex')) {
     instance.languages.register({
       id: 'latex',
-      extensions: [...LATEX_LANGUAGE_EXTENSIONS],
+      extensions: LATEX_SOURCE_EXTENSIONS.map(extension => `.${extension}`),
     })
     instance.languages.setMonarchTokensProvider('latex', {
       defaultToken: '',
@@ -81,7 +81,7 @@ function LatexEditor({
   const handleChange = useCallback((next: string | undefined) => {
     onChange(next ?? '')
   }, [onChange])
-  const language = LATEX_LANGUAGE_EXTENSIONS.some(extension => fileName.toLowerCase().endsWith(extension))
+  const language = isLatexSourceFile(fileName)
     ? 'latex'
     : 'plaintext'
 

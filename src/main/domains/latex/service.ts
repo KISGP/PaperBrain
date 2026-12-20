@@ -14,6 +14,7 @@ import { latexOverleafBindings } from '@main/infra/db/drizzle'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { appFetch } from '@main/infra/proxy'
 import { serialWorker } from '@main/infra/serialWorker'
+import { isLatexSourceFile } from '@shared/lib/latexSources'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
 import { LATEX_PREVIEW_RETENTION_DAYS, LATEX_PREVIEW_RETENTION_DEFAULT } from '@shared/lib/settingsMeta'
@@ -34,14 +35,6 @@ import { extractExecutable } from './tectonicArchive'
 
 const querySynctex = serialWorker<SynctexJob, SynctexQueryOutcome>(join(__dirname, 'synctexWorker.js'))
 const latexLog = log.scope('latex')
-const SOURCE_EXTENSIONS = new Set([
-  'tex',
-  'bib',
-  'sty',
-  'cls',
-  'bst',
-  'txt',
-])
 const MAX_COMPILE_LOG = 80_000
 const activeCompiles = new Map<
   string,
@@ -168,7 +161,7 @@ function workspaceFile(root: string, fileName: string): string {
  * @returns 命中集合时为真。
  */
 function isSourceFile(fileName: string): boolean {
-  return SOURCE_EXTENSIONS.has(extname(fileName).slice(1).toLowerCase())
+  return isLatexSourceFile(fileName) || extname(fileName).toLowerCase() === '.txt'
 }
 
 /**
@@ -541,10 +534,10 @@ export function createProject(core: Core, paperId: string): { directory: string,
 }
 
 /**
- * @description 校验 `.tex` 附件并解析它所属的工作区。
+ * @description 校验 LaTeX 源码附件并解析它所属的工作区。
  * @param core 存储上下文。
  * @param paperId 条目 id。
- * @param fileName 附件根目录内的 `.tex` 相对路径。
+ * @param fileName 附件根目录内的源码相对路径。
  * @returns 工作区相对目录与入口文件名。
  * @remarks 绑定目录下的入口使用最近的绑定祖先目录，否则以直接父目录为工作区。
  */
@@ -553,11 +546,11 @@ export function resolveOpenedWorkspace(
   paperId: string,
   fileName: string,
 ): { workspaceRoot: string, entryFile: string } {
-  if (extname(fileName).toLowerCase() !== '.tex')
-    throw new Error('只支持打开 .tex 附件')
+  if (!isLatexSourceFile(fileName))
+    throw new Error('不支持的 LaTeX 源码附件类型')
   const parts = pathParts(fileName)
   const attachment = getAttachmentByItem(core.handle, paperId, fileName)
-  if (!attachment || attachment.ext !== 'tex')
+  if (!attachment || attachment.ext.toLowerCase() !== extname(fileName).slice(1).toLowerCase())
     throw new Error('LaTeX 附件不存在')
   const ancestors = parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join('/'))
   const parent = ancestors.at(-1) ?? ''

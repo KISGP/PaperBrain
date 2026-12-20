@@ -38,6 +38,7 @@ import { showMainWindow } from '@main/windows/mainWindow'
 import { closePreview, openPreview, resizePreview } from '@main/windows/preview'
 import { type ChatPart, ChatParts } from '@shared/chatSnapshot'
 import { isTextAttachment } from '@shared/lib/attachmentKinds'
+import { isLatexSourceFile } from '@shared/lib/latexSources'
 import { isPaperReferenceId } from '@shared/lib/paperReference'
 import { app, dialog, nativeImage, shell, type WebContents } from 'electron'
 import log from 'electron-log/main'
@@ -202,7 +203,7 @@ export async function invokeRoute(
         : undefined
       if (!pid || !fname)
         throw new Error('paperId 与 fileName 必填')
-      if (/\.tex$/i.test(fname)) {
+      if (isLatexSourceFile(fname)) {
         const deps = getDeps()
         if (!deps)
           throw new Error('后端未初始化')

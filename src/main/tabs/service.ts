@@ -673,7 +673,7 @@ export function readerPageReady(webContentsId: number): void {
  * @description 打开直接父目录对应的 LaTeX 工作区；同一条目同一目录复用标签并切换当前源码。
  * @param paperId 条目 id。
  * @param workspaceRoot 工作区相对附件目录的路径。
- * @param entryFile 工作区内的初始 `.tex` 文件。
+ * @param entryFile 工作区内的初始源码文件。
  */
 export function openLatexTab(paperId: string, workspaceRoot: string, entryFile: string): void {
   const fileName = workspaceRoot
