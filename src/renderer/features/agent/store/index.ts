@@ -1,11 +1,11 @@
 /**
  * @description agent 面板会话级状态（阅读窗各标签 / 独立聊天窗各自一份实例）：会话改 chatId 键（chats.sqlite 行），
- * 消息流在内存累积、turn 终态整批落库；重开面板自动恢复最近会话并按能力协商恢复原生上下文。
+ * 消息流按稳定顺序增量落库；重开面板自动恢复最近会话并按能力协商恢复原生上下文。
  * 标签关闭 = 内存会话弃置（历史在库）；停靠 ↔ 独立窗的快照迁移链不变（承载键仍为 docKey）。
  */
 
 import { type AgentPreset, DEFAULT_AGENT_PRESETS, presetsOf } from '@renderer/features/agent/lib/presets'
-import { msgsToRows, nextMsgId, rowsToMsgs } from '@renderer/features/agent/store/chatRows'
+import { appendChatMessage, contextSeedParts, nextMsgId, persistUnwrittenChatMessages, rowsToMsgs, scheduleChatMessageWrites } from '@renderer/features/agent/store/chatRows'
 import { appendThoughtMsg, systemNoteMsg, toolNoteMsg } from '@renderer/features/agent/store/messageOps'
 import { logger } from '@renderer/lib/logger'
 import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatSession, type PromptPart } from '@shared/types'
@@ -28,6 +28,10 @@ export interface AgentMsg {
   toolCallId?: string
   /** 工具消息专用：规范化后的工具输出块（完成时随事件到达；面板展开行展示） */
   output?: AgentToolOutput[]
+  /** 用户消息发送时的原始文本与图片块，用于历史展示和上下文重建。 */
+  inputParts?: PromptPart[]
+  /** 回复或工具仍未完成时为 true。 */
+  incomplete?: boolean
 }
 
 export interface AgentAvailability {
@@ -99,6 +103,7 @@ interface Conv {
   connectError: string | null
   /** 原生上下文重建（打开时引擎无法恢复，库内消息照常展示） */
   contextRebuilt: boolean
+  contextSeedPending: boolean
   /** 内存消息与库内不一致（终态落库用） */
   dirty: boolean
 }
@@ -282,6 +287,7 @@ function convOf(get: () => AgentStore, chatId: string, seed?: Partial<Conv>): Co
       connecting: false,
       connectError: null,
       contextRebuilt: false,
+      contextSeedPending: false,
       dirty: false,
       ...seed,
     }
@@ -315,20 +321,22 @@ export function defaultAgentIdOf(store: AgentStore): string | null {
 }
 
 /**
- * @description 落库（整批替换）并清脏标记；失败记日志不中断交互（下次终态会再落）。
+ * @description 排空逐条消息写入并保存尚未持久化的流式消息。
  */
-async function persist(get: () => AgentStore, set: (p: Partial<AgentStore>) => void, chatId: string): Promise<void> {
+async function persist(get: () => AgentStore, set: (p: Partial<AgentStore>) => void, chatId: string): Promise<boolean> {
   const conv = get().convs[chatId]
   if (!conv)
-    return
+    return false
   try {
-    await window.api.chatMessagesSave(chatId, msgsToRows(chatId, conv.msgs))
+    await persistUnwrittenChatMessages(chatId, conv.msgs)
     patchConv(get, set, chatId, { dirty: false })
+    return true
   }
   catch (e) {
     logger().warn('[agent] 消息落库失败:', e instanceof Error
       ? e.message
       : String(e))
+    return false
   }
 }
 
@@ -644,7 +652,8 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
         permissionRequests,
         opened: true,
         connecting: false,
-        contextRebuilt: !r.resumed && (get().convs[chatId]?.msgs.length ?? 0) > 0,
+        contextRebuilt: r.contextSeedPending,
+        contextSeedPending: r.contextSeedPending,
       })
       permissionInbox.delete(r.sessionId)
     }
@@ -688,6 +697,8 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
           ? current.modes
           : result.modes,
         contextUsage: result.resumed ? current.contextUsage : null,
+        contextRebuilt: result.contextSeedPending,
+        contextSeedPending: result.contextSeedPending,
         permissionRequests,
       })
       permissionInbox.delete(result.sessionId)
@@ -722,20 +733,25 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
     const conv = convOf(get, chatId)
     if (conv.busy)
       return false
+    const userMessage: AgentMsg = {
+      id: nextMsgId(),
+      role: 'user',
+      text: trimmed,
+      at: Date.now(),
+      inputParts: composed.parts,
+    }
     patchConv(get, set, chatId, {
       msgs: [
         ...conv.msgs,
-        {
-          id: nextMsgId(),
-          role: 'user',
-          text: trimmed,
-          at: Date.now(),
-        },
+        userMessage,
       ],
       busy: true,
       dirty: true,
     })
+    let promptAttempted = false
     try {
+      await persistUnwrittenChatMessages(chatId, conv.msgs)
+      await appendChatMessage(chatId, userMessage, conv.msgs.length)
       let acp = get().convs[chatId]?.acpSessionId
       if (!acp) {
         patchConv(get, set, chatId, { connecting: true, connectError: null })
@@ -748,6 +764,7 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
           configOptions: unknown[]
           modes: AgentModeState | null
           pendingPermissions: AgentPermissionRequest[]
+          contextSeedPending: boolean
         }
         acp = r.sessionId
         patchConv(get, set, chatId, {
@@ -757,10 +774,29 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
           permissionRequests: r.pendingPermissions,
           opened: true,
           connecting: false,
+          contextRebuilt: r.contextSeedPending,
+          contextSeedPending: r.contextSeedPending,
         })
         permissionInbox.delete(acp)
       }
-      await window.api.agentPrompt(acp, composed.parts)
+      const current = get().convs[chatId]
+      const promptParts = current.contextSeedPending
+        ? contextSeedParts(current.msgs.slice(0, -1), composed.parts)
+        : composed.parts
+      promptAttempted = true
+      if (current.contextSeedPending) {
+        patchConv(get, set, chatId, {
+          contextSeedPending: false,
+          contextRebuilt: true,
+        })
+      }
+      await window.api.agentPrompt(acp, promptParts)
+      if (current.contextSeedPending) {
+        patchConv(get, set, chatId, {
+          contextSeedPending: false,
+          contextRebuilt: true,
+        })
+      }
       return true
     }
     catch (e) {
@@ -768,6 +804,14 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
       patchConv(get, set, chatId, {
         busy: false,
         connecting: false,
+        ...(promptAttempted
+          ? {
+              acpSessionId: null,
+              opened: false,
+              contextSeedPending: true,
+              contextRebuilt: true,
+            }
+          : {}),
         msgs: [
           ...cur.msgs,
           {
@@ -781,6 +825,7 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
         ],
         dirty: true,
       })
+      scheduleChatMessageWrites(chatId, convOf(get, chatId).msgs)
       void persist(get, set, chatId)
       return false
     }
@@ -947,22 +992,24 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
     const msgs = [...conv.msgs]
     const last = msgs[msgs.length - 1]
     if (last && last.role === 'assistant') {
-      msgs[msgs.length - 1] = { ...last, text: last.text + text }
+      msgs[msgs.length - 1] = { ...last, text: last.text + text, incomplete: true }
     }
     else {
       // 思考→正文转段：结算此前悬挂的思考时长，完成态显示「思考了 N 秒」
       const prev = msgs[msgs.length - 1]
       if (prev && prev.role === 'thought' && prev.startedAt != null && prev.dur == null) {
-        msgs[msgs.length - 1] = { ...prev, dur: Date.now() - prev.startedAt }
+        msgs[msgs.length - 1] = { ...prev, dur: Date.now() - prev.startedAt, incomplete: false }
       }
       msgs.push({
         id: nextMsgId(),
         role: 'assistant',
         text,
         at: Date.now(),
+        incomplete: true,
       })
     }
     patchConv(get, set, chatId, { msgs, dirty: true })
+    scheduleChatMessageWrites(chatId, msgs)
   },
 
   systemNote: (sessionId, text) => {
@@ -970,10 +1017,12 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
     if (!chatId)
       return
     const conv = convOf(get, chatId)
+    const msgs = systemNoteMsg(conv.msgs, text)
     patchConv(get, set, chatId, {
-      msgs: systemNoteMsg(conv.msgs, text),
+      msgs,
       dirty: true,
     })
+    scheduleChatMessageWrites(chatId, msgs)
   },
 
   appendThought: (sessionId, text) => {
@@ -983,10 +1032,12 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
     if (!chatId)
       return
     const conv = convOf(get, chatId)
+    const msgs = appendThoughtMsg(conv.msgs, text)
     patchConv(get, set, chatId, {
-      msgs: appendThoughtMsg(conv.msgs, text),
+      msgs,
       dirty: true,
     })
+    scheduleChatMessageWrites(chatId, msgs)
   },
 
   toolNote: (sessionId, title, status, toolCallId, output) => {
@@ -994,10 +1045,12 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
     if (!chatId)
       return
     const conv = convOf(get, chatId)
+    const msgs = toolNoteMsg(conv.msgs, title, status, toolCallId, output)
     patchConv(get, set, chatId, {
-      msgs: toolNoteMsg(conv.msgs, title, status, toolCallId, output),
+      msgs,
       dirty: true,
     })
+    scheduleChatMessageWrites(chatId, msgs)
   },
 
   recordAnnotation: (sessionId, rec) => {
@@ -1026,19 +1079,37 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
     const conv = convOf(get, chatId)
     // 思考与工具调用作为本轮「过程块」保留（面板按轮聚合、默认折叠展示）
     const msgs = [...conv.msgs]
+    const responseIncomplete = stopReason === 'cancelled'
     // 结算末条思考的时长（无未结算思考则原样）
     const last = msgs[msgs.length - 1]
     if (last && last.role === 'thought' && last.startedAt != null && last.dur == null) {
-      msgs[msgs.length - 1] = { ...last, dur: Date.now() - last.startedAt }
+      msgs[msgs.length - 1] = { ...last, dur: Date.now() - last.startedAt, incomplete: responseIncomplete }
     }
+    const assistantIndex = msgs.findLastIndex(message => message.role === 'assistant' && message.incomplete)
+    if (assistantIndex >= 0)
+      msgs[assistantIndex] = { ...msgs[assistantIndex], incomplete: responseIncomplete }
     patchConv(get, set, chatId, {
       msgs,
       busy: false,
       dirty: true,
       permissionRequests: [],
     })
-    void persist(get, set, chatId)
-    void stopReason
+    scheduleChatMessageWrites(chatId, msgs)
+    const userSeq = msgs.findLastIndex(message => message.role === 'user')
+    void persist(get, set, chatId).then(async (saved) => {
+      if (!saved || userSeq < 0)
+        return
+      try {
+        const result = await window.api.chatMessagesCompleteTurn(chatId, userSeq)
+        if (result.ok)
+          patchConv(get, set, chatId, { contextSeedPending: false })
+      }
+      catch (error) {
+        logger().warn('[agent] 回合恢复状态确认失败:', error instanceof Error
+          ? error.message
+          : String(error))
+      }
+    })
   },
 
   fail: (sessionId, message) => {
@@ -1046,20 +1117,22 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
     if (!chatId)
       return
     const conv = convOf(get, chatId)
+    const msgs = [
+      ...conv.msgs,
+      {
+        id: nextMsgId(),
+        role: 'error' as const,
+        text: message,
+        at: Date.now(),
+      },
+    ]
     patchConv(get, set, chatId, {
       busy: false,
       permissionRequests: [],
-      msgs: [
-        ...conv.msgs,
-        {
-          id: nextMsgId(),
-          role: 'error',
-          text: message,
-          at: Date.now(),
-        },
-      ],
+      msgs,
       dirty: true,
     })
+    scheduleChatMessageWrites(chatId, msgs)
     void persist(get, set, chatId)
   },
 }))

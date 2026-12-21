@@ -18,10 +18,12 @@ import {
   MessageScrollerViewport,
 } from '@renderer/features/agent/components/ai/message-scroller'
 import { PermissionPrompt } from '@renderer/features/agent/components/ai/permission-prompt'
+import { RecoveryMarker } from '@renderer/features/agent/components/ai/recovery-marker'
 import { ChatMessages } from '@renderer/features/agent/components/ChatMessages'
 import { setModelOptionPreservingReasoning } from '@renderer/features/agent/lib/modelOptions'
 import { type ChatAttachDraft } from '@renderer/features/agent/store'
 import { type ChatCardItem, useChatStore } from '@renderer/features/agent/store/chat'
+import { hasMissingLegacyImages } from '@renderer/features/agent/store/chatRows'
 import { agentIconOf } from '@renderer/lib/agentIcons'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
@@ -283,6 +285,8 @@ export default function ChatPage() {
       connecting: current.connecting,
       connectError: current.connectError,
       contextRebuilt: current.contextRebuilt,
+      contextSeedPending: current.contextSeedPending,
+      missingLegacyImages: hasMissingLegacyImages(current.msgs),
       permission: current.permissionRequests[0],
     }
   }))
@@ -747,9 +751,7 @@ export default function ChatPage() {
           : (
               <>
                 {conv.contextRebuilt && (
-                  <div className="flex-none border-b border-hairline bg-chipbg px-3 py-1.5 text-xs text-muted">
-                    引擎侧上下文已重建：下方为本地保存的历史消息，Agent 从新上下文继续。
-                  </div>
+                  <RecoveryMarker pending={conv.contextSeedPending} missingImages={conv.missingLegacyImages} />
                 )}
 
                 {conv.empty

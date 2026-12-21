@@ -1,8 +1,9 @@
 /**
- * @description 聊天持久化仓库：chat_sessions 会话 CRUD + chat_messages 整批替换式读写（独立 chats.sqlite）。
- * 消息落库只在 turn 终态发生（渲染层整包提交），无流式增量写路径。
+ * @description 聊天持久化仓库：chat_sessions 会话 CRUD + chat_messages 增量读写（独立 chats.sqlite）。
+ * 完整消息替换写入保留给兼容调用方，聊天流使用单条追加与按序更新。
  */
 
+import { collectOrphanChatMedia, restoreChatInputParts, storeChatInputParts } from '@main/domains/agent/chatMedia'
 import { chatMessages, chatSessions } from '@main/domains/agent/repos/chatsDb'
 import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { parseLoose } from '@main/infra/db/mappers'
@@ -25,6 +26,7 @@ export function createChatSession(
     titleSource: 'default' as const,
     agentId,
     acpSessionId: null as string | null,
+    contextSeedPending: false,
     cwd,
     paperId: paperId ?? null,
     fileName: paperId
@@ -77,6 +79,33 @@ export function listChatSessions(handle: DbHandle): ChatSession[] {
  */
 export function getChatSession(handle: DbHandle, id: string): ChatSession | null {
   return handle.db.select().from(chatSessions).where(eq(chatSessions.id, id)).get() ?? null
+}
+
+/**
+ * @description 检查会话是否已有可用于重建的本地消息。
+ * @param handle chats.sqlite 连接。
+ * @param sessionId 本地会话标识。
+ * @returns 至少存在一条消息时为 true。
+ */
+export function hasChatMessages(handle: DbHandle, sessionId: string): boolean {
+  return handle.db
+    .select({ seq: chatMessages.seq })
+    .from(chatMessages)
+    .where(eq(chatMessages.sessionId, sessionId))
+    .limit(1)
+    .get() != null
+}
+
+/**
+ * @description 按 chats.sqlite 当前引用清理无主图片文件。
+ * @param handle chats.sqlite 连接。
+ * @param dataDir chats 数据根目录。
+ */
+export async function cleanupChatMedia(handle: DbHandle, dataDir: string): Promise<void> {
+  await collectOrphanChatMedia(
+    dataDir,
+    handle.db.select({ parts: chatMessages.inputParts }).from(chatMessages).all().map(row => row.parts ?? ''),
+  )
 }
 
 /**
@@ -136,22 +165,40 @@ export function deletePaperChatSessions(handle: DbHandle, paperId: string): numb
  * @description 空会话原地换绑 agent（仅改 agent_id；调用方须先校验会话无消息）。
  */
 export function setChatAgentId(handle: DbHandle, id: string, agentId: string): void {
-  handle.db.update(chatSessions).set({ agentId }).where(eq(chatSessions.id, id)).run()
+  handle.db.update(chatSessions).set({
+    agentId,
+    acpSessionId: null,
+    contextSeedPending: false,
+  }).where(eq(chatSessions.id, id)).run()
 }
 
 /**
  * @description 绑定原生 ACP 会话 id 并对齐 cwd / updatedAt（openChatSession 成功后调用）。
  */
-export function bindAcpSession(handle: DbHandle, id: string, acpSessionId: string, cwd: string): void {
+export function bindAcpSession(handle: DbHandle, id: string, acpSessionId: string, cwd: string, contextSeedPending: boolean): void {
   handle.db
     .update(chatSessions)
     .set({
       acpSessionId,
       cwd,
+      contextSeedPending,
       updatedAt: nowTs(),
     })
     .where(eq(chatSessions.id, id))
     .run()
+}
+
+/**
+ * @description 保留或清除会话的本地历史注入待办。
+ * @param handle chats.sqlite 连接。
+ * @param id 本地会话标识。
+ * @param pending 是否在下次真实发送时注入历史。
+ */
+export function setContextSeedPending(handle: DbHandle, id: string, pending: boolean): void {
+  handle.db.update(chatSessions).set({
+    contextSeedPending: pending,
+    updatedAt: nowTs(),
+  }).where(eq(chatSessions.id, id)).run()
 }
 
 /**
@@ -166,14 +213,14 @@ export function touchChatSession(handle: DbHandle, id: string): void {
 /**
  * @description 会话消息（seq 升序）；会话不存在返回空数组。
  */
-export function listChatMessages(handle: DbHandle, sessionId: string): ChatMessage[] {
+export async function listChatMessages(handle: DbHandle, dataDir: string, sessionId: string): Promise<ChatMessage[]> {
   const rows = handle.db
     .select()
     .from(chatMessages)
     .where(eq(chatMessages.sessionId, sessionId))
     .orderBy(chatMessages.seq)
     .all()
-  return rows.map(r => ({
+  return Promise.all(rows.map(async r => ({
     id: r.id,
     sessionId: r.sessionId,
     seq: r.seq,
@@ -181,38 +228,175 @@ export function listChatMessages(handle: DbHandle, sessionId: string): ChatMessa
     text: r.text,
     toolCallId: r.toolCallId,
     output: (parseLoose(r.output, null) as ChatMessage['output']) ?? null,
+    inputParts: await restoreChatInputParts(dataDir, r.inputParts),
+    incomplete: r.incomplete,
     startedAt: r.startedAt,
     dur: r.dur,
     createdAt: r.createdAt,
-  }))
+  })))
 }
 
 /**
  * @description 整批替换会话消息（单事务：旧行全删 + 按 seq 重写）；output 为 null 时存 NULL。
- * @remarks 消息数超上限（500）时截断保留最新，防止长会话把 IPC 载荷与整批重写拖大。
  */
-export function saveChatMessages(handle: DbHandle, sessionId: string, messages: ChatMessage[]): void {
-  const capped = messages.slice(-500)
-  handle.db.transaction((tx) => {
-    tx.delete(chatMessages).where(eq(chatMessages.sessionId, sessionId)).run()
-    capped.forEach((m, i) => {
-      tx.insert(chatMessages)
-        .values({
-          id: m.id,
-          sessionId,
-          seq: i,
-          role: m.role,
-          text: m.text,
-          toolCallId: m.toolCallId,
-          output: m.output
-            ? JSON.stringify(m.output)
-            : null,
-          startedAt: m.startedAt,
-          dur: m.dur,
-          createdAt: m.createdAt,
+export async function saveChatMessages(handle: DbHandle, dataDir: string, sessionId: string, messages: ChatMessage[]): Promise<void> {
+  try {
+    const prepared = await Promise.all(messages.map(async message => ({
+      message,
+      inputParts: await storeChatInputParts(dataDir, message.inputParts),
+    })))
+    handle.db.transaction((tx) => {
+      tx.delete(chatMessages).where(eq(chatMessages.sessionId, sessionId)).run()
+      prepared.forEach(({ message: m, inputParts }, i) => {
+        tx.insert(chatMessages)
+          .values({
+            id: m.id,
+            sessionId,
+            seq: i,
+            role: m.role,
+            text: m.text,
+            toolCallId: m.toolCallId,
+            output: m.output
+              ? JSON.stringify(m.output)
+              : null,
+            inputParts,
+            incomplete: m.incomplete,
+            startedAt: m.startedAt,
+            dur: m.dur,
+            createdAt: m.createdAt,
+          })
+          .run()
+      })
+    })
+  }
+  finally {
+    await collectOrphanChatMedia(
+      dataDir,
+      handle.db.select({ parts: chatMessages.inputParts }).from(chatMessages).all().map(row => row.parts ?? ''),
+    )
+  }
+  touchChatSession(handle, sessionId)
+}
+
+/**
+ * @description 追加用户消息并原子设置会话恢复待办，确保崩溃在 prompt 前也能重建上下文。
+ * @param handle chats.sqlite 连接。
+ * @param dataDir chats 附件存储根目录。
+ * @param message 要追加的消息；seq 由数据库当前尾行确定。
+ * @returns 实际写入的会话内顺序号。
+ */
+export async function appendChatMessage(handle: DbHandle, dataDir: string, message: ChatMessage): Promise<number> {
+  try {
+    const inputParts = await storeChatInputParts(dataDir, message.inputParts)
+    const last = handle.db
+      .select({ seq: chatMessages.seq })
+      .from(chatMessages)
+      .where(eq(chatMessages.sessionId, message.sessionId))
+      .orderBy(desc(chatMessages.seq))
+      .limit(1)
+      .get()
+    const seq = (last?.seq ?? -1) + 1
+    if (seq !== message.seq)
+      throw new Error('聊天消息顺序已变化，请重试')
+    handle.db.transaction((tx) => {
+      tx.insert(chatMessages).values(messageValues(message, inputParts, seq)).run()
+      tx.update(chatSessions)
+        .set({
+          contextSeedPending: true,
+          updatedAt: nowTs(),
         })
+        .where(eq(chatSessions.id, message.sessionId))
         .run()
     })
-  })
-  touchChatSession(handle, sessionId)
+    return seq
+  }
+  catch (error) {
+    await collectOrphanChatMedia(
+      dataDir,
+      handle.db.select({ parts: chatMessages.inputParts }).from(chatMessages).all().map(row => row.parts ?? ''),
+    )
+    throw error
+  }
+}
+
+/**
+ * @description 在本轮消息已完整落库且没有更新的用户消息时清除恢复待办。
+ * @param handle chats.sqlite 连接。
+ * @param sessionId 本地会话标识。
+ * @param userSeq 已完成回合的用户消息顺序号。
+ * @returns 没有后续用户消息并成功清除待办时为 true。
+ */
+export function completeChatTurn(handle: DbHandle, sessionId: string, userSeq: number): boolean {
+  const latestUser = handle.db
+    .select({ seq: chatMessages.seq })
+    .from(chatMessages)
+    .where(and(eq(chatMessages.sessionId, sessionId), eq(chatMessages.role, 'user')))
+    .orderBy(desc(chatMessages.seq))
+    .limit(1)
+    .get()
+  if (latestUser?.seq !== userSeq)
+    return false
+  setContextSeedPending(handle, sessionId, false)
+  return true
+}
+
+/**
+ * @description 按稳定顺序号更新一条流式消息，避免每个流块重发整段聊天历史。
+ * @param handle chats.sqlite 连接。
+ * @param dataDir chats 附件存储根目录。
+ * @param message 要插入或更新的消息行。
+ */
+export async function upsertChatMessage(handle: DbHandle, dataDir: string, message: ChatMessage): Promise<void> {
+  try {
+    const inputParts = await storeChatInputParts(dataDir, message.inputParts)
+    const values = messageValues(message, inputParts, message.seq)
+    const update = {
+      id: values.id,
+      role: values.role,
+      text: values.text,
+      toolCallId: values.toolCallId,
+      output: values.output,
+      incomplete: values.incomplete,
+      startedAt: values.startedAt,
+      dur: values.dur,
+      createdAt: values.createdAt,
+      ...(message.inputParts?.length
+        ? { inputParts }
+        : {}),
+    }
+    handle.db.insert(chatMessages).values(values).onConflictDoUpdate({
+      target: [chatMessages.sessionId, chatMessages.seq],
+      set: update,
+    }).run()
+    touchChatSession(handle, message.sessionId)
+  }
+  catch (error) {
+    await collectOrphanChatMedia(
+      dataDir,
+      handle.db.select({ parts: chatMessages.inputParts }).from(chatMessages).all().map(row => row.parts ?? ''),
+    )
+    throw error
+  }
+}
+
+/**
+ * @description 消息对象 → SQLite 行值。
+ */
+function messageValues(message: ChatMessage, inputParts: string | null, seq: number) {
+  return {
+    id: message.id,
+    sessionId: message.sessionId,
+    seq,
+    role: message.role,
+    text: message.text,
+    toolCallId: message.toolCallId,
+    output: message.output
+      ? JSON.stringify(message.output)
+      : null,
+    inputParts,
+    incomplete: message.incomplete,
+    startedAt: message.startedAt,
+    dur: message.dur,
+    createdAt: message.createdAt,
+  }
 }

@@ -819,6 +819,8 @@ export interface ChatSession {
   agentId: string
   /** 原生 ACP 会话 id；null=尚未成功建立原生上下文（下次打开直接新建） */
   acpSessionId: string | null
+  /** 是否需要在下次真实发送时将本地历史注入新原生会话。 */
+  contextSeedPending: boolean
   /** 建会话时的存储根（原生恢复要求 cwd 一致） */
   cwd: string
   /** 绑定论文 id；null=全局会话（全局聊天页只列此类） */
@@ -846,6 +848,10 @@ export interface ChatMessage {
   toolCallId: string | null
   /** 工具消息的输出块；非工具消息为 null */
   output: AgentToolOutput[] | null
+  /** 用户消息发送时的原始内容块；图片数据由主进程从聊天附件存储恢复。 */
+  inputParts: PromptPart[] | null
+  /** 回复或工具仍未完成时为 true，表示持久化内容是中断前的部分结果。 */
+  incomplete: boolean
   /** 思考/回合开始时刻（毫秒），可空 */
   startedAt: number | null
   /** 思考耗时（毫秒），可空 */

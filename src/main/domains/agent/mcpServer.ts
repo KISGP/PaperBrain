@@ -77,7 +77,12 @@ interface BridgeResult {
 // 命名管道桥连接：建连即发 hello 握手，桥关闭（主进程退出/迁移收尾）即退出进程
 const sock = connect(PIPE, () => {
   sock.write(
-    `${JSON.stringify({ t: 'hello', docKey: process.env.DOC_KEY ?? '', agentId: process.env.AGENT_ID ?? '' })}\n`,
+    `${JSON.stringify({
+      t: 'hello',
+      docKey: process.env.DOC_KEY ?? '',
+      agentId: process.env.AGENT_ID ?? '',
+      chatId: process.env.CHAT_ID ?? '',
+    })}\n`,
   )
   mcpLog('桥已连接')
 })

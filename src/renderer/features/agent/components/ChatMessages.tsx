@@ -5,6 +5,7 @@
 
 import { Bubble, BubbleContent } from '@renderer/features/agent/components/ai/bubble'
 import { ChainOfThought, GeneratingLine, toolInfo } from '@renderer/features/agent/components/ai/chain-of-thought'
+import { ChatInputImages } from '@renderer/features/agent/components/ai/chat-input-images'
 import { CopyReplyButton } from '@renderer/features/agent/components/ai/copy-reply-button'
 import { Message, MessageContent } from '@renderer/features/agent/components/ai/message'
 import { MessageScrollerItem } from '@renderer/features/agent/components/ai/message-scroller'
@@ -119,6 +120,7 @@ function MessageList({
           <MessageContent>
             <Bubble align="end" variant="muted" className="whitespace-pre-wrap">
               <BubbleContent className="select-text">{m.text}</BubbleContent>
+              <ChatInputImages message={m} />
             </Bubble>
           </MessageContent>
         </Message>

@@ -758,6 +758,12 @@ const api = {
   chatMessagesList: (sessionId: string) => invoke('chat_messages_list', { sessionId }),
   chatMessagesSave: (sessionId: string, messages: unknown[]) =>
     invoke('chat_messages_save', { sessionId, messages }),
+  chatMessageAppend: (sessionId: string, message: unknown) =>
+    invoke('chat_messages_append', { sessionId, message }),
+  chatMessageUpsert: (sessionId: string, message: unknown) =>
+    invoke('chat_messages_upsert', { sessionId, message }),
+  chatMessagesCompleteTurn: (sessionId: string, userSeq: number) =>
+    invoke('chat_messages_complete_turn', { sessionId, userSeq }),
   agentChatOpen: (agentId: string, chatId: string, pages?: string[]) =>
     invoke('agent_chat_open', { agentId, chatId, pages }),
   agentChatClose: (chatId: string) => invoke('agent_chat_close', { chatId }),

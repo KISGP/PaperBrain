@@ -26,7 +26,7 @@ export interface DeletePaperDeps {
     purgeOverleafDataForPaper: (paperId: string) => void
   }
   agent: {
-    deleteChatsForPaper: (paperId: string) => void
+    deleteChatsForPaper: (paperId: string) => Promise<unknown> | void
   }
 }
 
@@ -64,7 +64,7 @@ export async function deletePapers(deps: DeletePaperDeps, ids: string[]): Promis
       () => deps.agent.deleteChatsForPaper(id),
     ]) {
       try {
-        clean()
+        await Promise.resolve(clean())
       }
       catch (error) {
         logger.error(`论文删除后清理失败: paper=${id}`, error)

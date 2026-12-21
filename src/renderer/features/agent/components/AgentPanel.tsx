@@ -10,6 +10,7 @@ import { AgentIdentity, AgentMenu } from '@renderer/features/agent/components/ai
 import { Bubble, BubbleContent } from '@renderer/features/agent/components/ai/bubble'
 import { ChainOfThought, GeneratingLine } from '@renderer/features/agent/components/ai/chain-of-thought'
 import { ChatInputCard } from '@renderer/features/agent/components/ai/chat-input-card'
+import { ChatInputImages } from '@renderer/features/agent/components/ai/chat-input-images'
 import { CopyReplyButton } from '@renderer/features/agent/components/ai/copy-reply-button'
 import { Message, MessageContent } from '@renderer/features/agent/components/ai/message'
 import {
@@ -21,9 +22,11 @@ import {
   MessageScrollerViewport,
 } from '@renderer/features/agent/components/ai/message-scroller'
 import { PermissionPrompt } from '@renderer/features/agent/components/ai/permission-prompt'
+import { RecoveryMarker } from '@renderer/features/agent/components/ai/recovery-marker'
 import { Response } from '@renderer/features/agent/components/ai/response'
 import { setModelOptionPreservingReasoning } from '@renderer/features/agent/lib/modelOptions'
 import { type AgentMsg, defaultAgentIdOf, useAgentStore } from '@renderer/features/agent/store'
+import { hasMissingLegacyImages } from '@renderer/features/agent/store/chatRows'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { logger } from '@renderer/lib/logger'
@@ -464,6 +467,12 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
       </div>
 
       {/* 消息流：Message Scroller（自动贴底 + 回底钮） */}
+      {conv?.contextRebuilt && (
+        <RecoveryMarker
+          pending={conv.contextSeedPending}
+          missingImages={hasMissingLegacyImages(msgs)}
+        />
+      )}
       <MessageScrollerProvider>
         <MessageScroller className="min-h-0 flex-1">
           <MessageScrollerViewport>
@@ -497,6 +506,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                     <MessageContent>
                                       <Bubble align="end" variant="muted" className="whitespace-pre-wrap">
                                         <BubbleContent className="select-text">{it.msg.text}</BubbleContent>
+                                        <ChatInputImages message={it.msg} />
                                       </Bubble>
                                     </MessageContent>
                                   </Message>

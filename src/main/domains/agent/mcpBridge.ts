@@ -23,7 +23,7 @@ import { readFile } from 'fs-extra'
  */
 export interface McpBridgeDeps {
   /** 按 agentId+docKey 解析会话（session/new 返回前得 null，此后必命中） */
-  resolveSession: (agentId: string, docKey: string) => Session | null
+  resolveSession: (agentId: string, docKey: string, chatId?: string) => Session | null
   /** 主进程事件广播（agent-annotate-request / agent-annotate-update 发往阅读窗） */
   emit: (event: string, payload: unknown) => void
   /** 图表图片源（list_images/read_image 的取数与缺图自动提取） */
@@ -43,7 +43,7 @@ export interface McpBridgeDeps {
 /**
  * @description 桥连接 → 归属（hello 时的 agentId/docKey 必有；session 在绑定后非 null——绑定时序可能早/晚于 session/new 返回，结算时按 agentId+docKey 兜底）。
  */
-interface BridgeLink { session: Session | null, docKey: string, agentId: string }
+interface BridgeLink { session: Session | null, docKey: string, agentId: string, chatId: string }
 
 export class McpBridge {
   private bridge: Server | null = null
@@ -89,8 +89,14 @@ export class McpBridge {
         if (t === 'hello') {
           const docKey = String(msg.docKey ?? '')
           const agentId = String(msg.agentId ?? '')
-          this.bridgeSockets.set(sock, { session: null, docKey, agentId })
-          svcLog.info(`mcpServer 连入 agent=${agentId} docKey=${docKey}`)
+          const chatId = String(msg.chatId ?? '')
+          this.bridgeSockets.set(sock, {
+            session: null,
+            docKey,
+            agentId,
+            chatId,
+          })
+          svcLog.info(`mcpServer 连入 agent=${agentId} docKey=${docKey} chatId=${chatId || 'legacy'}`)
           return
         }
         if (t === 'call') {
@@ -105,7 +111,7 @@ export class McpBridge {
             })}\n`)
             return
           }
-          const session = link.session ?? this.deps.resolveSession(link.agentId, link.docKey)
+          const session = this.deps.resolveSession(link.agentId, link.docKey, link.chatId) ?? null
           link.session = session
           void this.handleToolCall(
             sock,
@@ -137,11 +143,11 @@ export class McpBridge {
   }
 
   /**
-   * @description 早于 session/new 返回连入的桥连接，在会话登记后按 agentId+docKey 补绑（晚连入的由 call 时 resolveSession 结算）。
+   * @description 早于 session/new 返回连入的桥连接，在会话登记后按 chatId 补绑（晚连入的由 call 时 resolveSession 结算）。
    */
   bindNewSession(agentId: string, docKey: string, session: Session): void {
     for (const [, l] of this.bridgeSockets) {
-      if (l.agentId === agentId && l.docKey === docKey && !l.session)
+      if (l.agentId === agentId && l.docKey === docKey && l.chatId === (session.chatId ?? '') && !l.session)
         l.session = session
     }
   }

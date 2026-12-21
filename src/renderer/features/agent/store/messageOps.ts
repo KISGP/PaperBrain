@@ -17,7 +17,7 @@ export function appendThoughtMsg(msgs: AgentMsg[], text: string): AgentMsg[] {
   const next = [...msgs]
   const last = next[next.length - 1]
   if (last && last.role === 'thought') {
-    next[next.length - 1] = { ...last, text: last.text + text }
+    next[next.length - 1] = { ...last, text: last.text + text, incomplete: true }
   }
   else {
     next.push({
@@ -26,6 +26,7 @@ export function appendThoughtMsg(msgs: AgentMsg[], text: string): AgentMsg[] {
       text,
       at: Date.now(),
       startedAt: Date.now(),
+      incomplete: true,
     })
   }
   return next
@@ -69,8 +70,8 @@ export function toolNoteMsg(
       idx = next.length - 1
   }
   const patch = output?.length
-    ? { output }
-    : {}
+    ? { output, incomplete: status !== 'completed' && status !== 'failed' }
+    : { incomplete: status !== 'completed' && status !== 'failed' }
   if (idx >= 0) {
     next[idx] = {
       ...next[idx],

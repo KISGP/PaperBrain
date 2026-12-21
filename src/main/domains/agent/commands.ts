@@ -61,6 +61,12 @@ export const commands: Record<string, Cmd> = {
   chat_messages_list: (d, a) => d.agent.listChatMessages(String(a.sessionId ?? '')),
   chat_messages_save: (d, a) =>
     d.agent.saveChatMessages(String(a.sessionId ?? ''), (a.messages ?? []) as ChatMessage[]),
+  chat_messages_append: (d, a) =>
+    d.agent.appendChatMessage(String(a.sessionId ?? ''), a.message as ChatMessage),
+  chat_messages_upsert: (d, a) =>
+    d.agent.upsertChatMessage(String(a.sessionId ?? ''), a.message as ChatMessage),
+  chat_messages_complete_turn: (d, a) =>
+    d.agent.completeChatTurn(String(a.sessionId ?? ''), Number(a.userSeq)),
   agent_chat_open: (d, a) =>
     d.agent.openChatSession(
       String(a.agentId ?? ''),

@@ -10,7 +10,7 @@ import { performance } from 'node:perf_hooks'
 import { AdapterPool } from '@main/domains/agent/adapter'
 import { McpBridge } from '@main/domains/agent/mcpBridge'
 import { ProbeService } from '@main/domains/agent/probe'
-import { bindAcpSession, createChatSession, deleteChatSession, deletePaperChatSessions, ensurePaperChatSession, getChatSession, listChatMessages, listChatSessions, renameChatSession, saveChatMessages, setAutomaticChatTitle, setChatAgentId } from '@main/domains/agent/repos/chat'
+import { appendChatMessage, bindAcpSession, cleanupChatMedia, completeChatTurn, createChatSession, deleteChatSession, deletePaperChatSessions, ensurePaperChatSession, getChatSession, hasChatMessages, listChatMessages, listChatSessions, renameChatSession, saveChatMessages, setAutomaticChatTitle, setChatAgentId, setContextSeedPending, upsertChatMessage } from '@main/domains/agent/repos/chat'
 import { sessionKeyOf, SessionStore } from '@main/domains/agent/sessions'
 import { type AgentUpdate, type CanvasSource, type ChatDataSources, type FigureImageSource, type FormulaSource, IDLE_KILL_MS, type Session, svcLog } from '@main/domains/agent/types'
 import { type Core, type Emitter } from '@main/infra/core'
@@ -50,7 +50,11 @@ function docKeyOf(row: ChatSession): string {
  * @description initialize 响应中与本域相关的恢复能力声明。
  */
 interface ResumeCapabilities {
-  agentCapabilities?: { loadSession?: unknown, promptCapabilities?: { image?: unknown } }
+  agentCapabilities?: {
+    loadSession?: unknown
+    promptCapabilities?: { image?: unknown }
+    sessionCapabilities?: { resume?: unknown }
+  }
   sessionCapabilities?: { resume?: unknown }
 }
 
@@ -61,6 +65,10 @@ export class AgentService {
   private bridge: McpBridge
   /** 主库句柄（MCP list_annotations 直查标注表与孤儿会话对账；从 core 派生） */
   private readonly handle: DbHandle
+  /** 聊天附件孤儿清理结束后再允许读取或写入图片。 */
+  private readonly chatMediaReady: Promise<void>
+  /** 串行化图片文件写入、读取与清理，避免清理误删尚未入库的图片。 */
+  private chatMediaQueue: Promise<void> = Promise.resolve()
   /** 每次工具调用的标题缓存（按 sessionId::toolCallId）：tool_call_update 常缺 title，用它补全 */
   private toolTitles = new Map<string, string>()
   /** session/load 历史回放抑制表：回放事件与库内持久化消息重复，转发层直接丢弃 */
@@ -111,7 +119,9 @@ export class AgentService {
     })
     this.bridge = new McpBridge(
       {
-        resolveSession: (agentId, docKey) => this.store.bindByDocKey(agentId, docKey),
+        resolveSession: (agentId, docKey, chatId) => chatId
+          ? this.store.getByKey(sessionKeyOf(agentId, chatDocKey(chatId))) ?? null
+          : this.store.bindByDocKey(agentId, docKey),
         emit: (event, payload) => this.emit(event, payload),
         imageSource,
         formulaSource,
@@ -130,7 +140,23 @@ export class AgentService {
     )
     const chatReconciliationStartedAt = performance.now()
     this.pruneOrphanChats()
+    this.chatMediaReady = cleanupChatMedia(this.chatsHandle, dataDir).catch((error: unknown) => {
+      svcLog.warn(`聊天图片启动清理失败：${error instanceof Error
+        ? error.message
+        : String(error)}`)
+    })
     onChatReconciliationTiming(performance.now() - chatReconciliationStartedAt)
+  }
+
+  /**
+   * @description 串行执行涉及聊天图片和消息引用的操作。
+   * @param operation 等待启动清理完成后执行的操作。
+   * @returns 操作结果。
+   */
+  private runChatMediaOperation<T>(operation: () => Promise<T>): Promise<T> {
+    const current = this.chatMediaQueue.then(() => this.chatMediaReady).then(operation)
+    this.chatMediaQueue = current.then(() => undefined, () => undefined)
+    return current
   }
 
   /* ---- 探测与引擎（设置页） ---- */
@@ -161,7 +187,7 @@ export class AgentService {
   /**
    * @description 组装 paperbrain MCP Server 的 session/new 配置（工具面按 DOC_KEY 键空间在 mcpServer 侧分流）。
    */
-  private mcpServersFor(agentId: string, docKey: string): unknown {
+  private mcpServersFor(agentId: string, docKey: string, chatId?: string): unknown {
     // 色板随会话快照注入：mcpServer 据此生成 add_annotation 的选色说明（中途改色板新会话生效）
     const annColors = annColorsOf(this.getSettings())
     // 工具分组启用清单（settings.agentToolGroups，缺项 = 启用）：mcpServer 据此过滤 tools/list
@@ -183,6 +209,7 @@ export class AgentService {
           { name: 'BRIDGE_PIPE', value: this.bridge.pipeName },
           { name: 'DOC_KEY', value: docKey },
           { name: 'AGENT_ID', value: agentId },
+          { name: 'CHAT_ID', value: chatId ?? '' },
           {
             name: 'PB_ANN_COLORS',
             value: JSON.stringify(annColors),
@@ -203,11 +230,12 @@ export class AgentService {
   private async sessionNew(
     agentId: string,
     docKey: string,
+    chatId?: string,
   ): Promise<{ id: string, configOptions: unknown[], modes: AgentModeState | null }> {
     const snStartedAt = Date.now()
     const sessionNew = (await this.pool.request(agentId, 'session/new', {
       cwd: this.dataDir,
-      mcpServers: this.mcpServersFor(agentId, docKey),
+      mcpServers: this.mcpServersFor(agentId, docKey, chatId),
     })) as { sessionId?: unknown, configOptions?: unknown[], modes?: unknown }
     svcLog.info(`会话建立完成 agent=${agentId} docKey=${docKey} pid=${this.pool.pidOf(agentId)} 耗时=${Date.now() - snStartedAt}ms`)
     return {
@@ -286,13 +314,16 @@ export class AgentService {
   /**
    * @description 删除会话（消息级联清除）并弃置内存中的 ACP 会话映射（按行的 docKey 全 agent 弃置）。
    */
-  deleteChatSession(id: string): { ok: boolean } {
-    const ok = deleteChatSession(this.chatsHandle, id)
-    if (ok) {
-      svcLog.info(`聊天会话删除完成: chat=${id} count=1`)
-      this.dropChatSession(id)
-    }
-    return { ok }
+  async deleteChatSession(id: string): Promise<{ ok: boolean }> {
+    return this.runChatMediaOperation(async () => {
+      const ok = deleteChatSession(this.chatsHandle, id)
+      if (ok) {
+        svcLog.info(`聊天会话删除完成: chat=${id} count=1`)
+        this.dropChatSession(id)
+        await cleanupChatMedia(this.chatsHandle, this.dataDir)
+      }
+      return { ok }
+    })
   }
 
   /**
@@ -305,12 +336,14 @@ export class AgentService {
     const row = getChatSession(this.chatsHandle, chatId)
     if (!row)
       throw new Error('聊天会话不存在')
-    if (listChatMessages(this.chatsHandle, chatId).length > 0) {
+    if (hasChatMessages(this.chatsHandle, chatId)) {
       throw new Error('会话已开始，不能更换 agent')
     }
     setChatAgentId(this.chatsHandle, chatId, agentId)
     this.dropChatSession(chatId)
-    const updated = { ...row, agentId }
+    const updated = getChatSession(this.chatsHandle, chatId)
+    if (!updated)
+      throw new Error('聊天会话不存在')
     svcLog.info(`聊天会话换绑 agent chatId=${chatId} ${row.agentId} → ${agentId}`)
     return updated
   }
@@ -318,11 +351,14 @@ export class AgentService {
   /**
    * @description 删论文级联：删除该论文全部绑定会话行并弃置相关内存映射（papers 删除路径调用）。
    */
-  deleteChatsForPaper(paperId: string): { deleted: number } {
-    const deleted = deletePaperChatSessions(this.chatsHandle, paperId)
-    for (const session of this.store.dropByPaperId(paperId))
-      this.releaseSession(session)
-    return { deleted }
+  async deleteChatsForPaper(paperId: string): Promise<{ deleted: number }> {
+    return this.runChatMediaOperation(async () => {
+      const deleted = deletePaperChatSessions(this.chatsHandle, paperId)
+      for (const session of this.store.dropByPaperId(paperId))
+        this.releaseSession(session)
+      await cleanupChatMedia(this.chatsHandle, this.dataDir)
+      return { deleted }
+    })
   }
 
   /**
@@ -350,19 +386,138 @@ export class AgentService {
   /**
    * @description 会话消息（seq 升序）。
    */
-  listChatMessages(sessionId: string): ChatMessage[] {
-    return listChatMessages(this.chatsHandle, sessionId)
+  async listChatMessages(sessionId: string): Promise<ChatMessage[]> {
+    return this.runChatMediaOperation(() => listChatMessages(this.chatsHandle, this.dataDir, sessionId))
   }
 
   /**
    * @description turn 终态整批落库（会话内全量替换，seq 按数组序重排）。
    * @throws 会话不存在时抛错。
    */
-  saveChatMessages(sessionId: string, messages: ChatMessage[]): { ok: boolean } {
-    if (!getChatSession(this.chatsHandle, sessionId))
+  async saveChatMessages(sessionId: string, messages: ChatMessage[]): Promise<{ ok: boolean }> {
+    return this.runChatMediaOperation(async () => {
+      if (!getChatSession(this.chatsHandle, sessionId))
+        throw new Error('聊天会话不存在')
+      if (!Array.isArray(messages))
+        throw new TypeError('聊天消息列表无效')
+      const validated = messages.map((message, seq) => {
+        if (!message || typeof message !== 'object')
+          throw new Error('聊天消息无效')
+        return this.validateChatMessage(sessionId, { ...message, seq })
+      })
+      await saveChatMessages(this.chatsHandle, this.dataDir, sessionId, validated)
+      return { ok: true }
+    })
+  }
+
+  /**
+   * @description 发送前持久化一条用户消息和图片。
+   * @param chatId 本地聊天会话标识。
+   * @param message 用户消息内容。
+   * @returns 数据库实际写入的消息顺序号。
+   * @throws 会话不存在、消息形状无效或图片无法安全保存时抛错。
+   */
+  async appendChatMessage(chatId: string, message: ChatMessage): Promise<{ seq: number }> {
+    return this.runChatMediaOperation(async () => {
+      const valid = this.validateChatMessage(chatId, message, 'user')
+      if (!getChatSession(this.chatsHandle, chatId))
+        throw new Error('聊天会话不存在')
+      return { seq: await appendChatMessage(this.chatsHandle, this.dataDir, valid) }
+    })
+  }
+
+  /**
+   * @description 增量保存流式消息，避免每个输出块重新发送整段会话。
+   * @param chatId 本地聊天会话标识。
+   * @param message 消息当前快照及稳定顺序号。
+   * @returns 更新完成。
+   * @throws 会话不存在或消息形状无效时抛错。
+   */
+  async upsertChatMessage(chatId: string, message: ChatMessage): Promise<{ ok: boolean }> {
+    return this.runChatMediaOperation(async () => {
+      const valid = this.validateChatMessage(chatId, message)
+      if (!getChatSession(this.chatsHandle, chatId))
+        throw new Error('聊天会话不存在')
+      await upsertChatMessage(this.chatsHandle, this.dataDir, valid)
+      return { ok: true }
+    })
+  }
+
+  /**
+   * @description 在完整消息快照已持久化后确认本轮完成；较新的用户消息会保留恢复待办。
+   * @param chatId 本地会话标识。
+   * @param userSeq 本轮用户消息顺序号。
+   * @returns 待办清除状态。
+   * @throws 会话不存在或顺序号无效时抛错。
+   */
+  completeChatTurn(chatId: string, userSeq: number): { ok: boolean } {
+    const row = getChatSession(this.chatsHandle, chatId)
+    if (!row)
       throw new Error('聊天会话不存在')
-    saveChatMessages(this.chatsHandle, sessionId, messages)
-    return { ok: true }
+    if (!Number.isInteger(userSeq) || userSeq < 0)
+      throw new Error('聊天消息顺序无效')
+    const completed = completeChatTurn(this.chatsHandle, chatId, userSeq)
+    if (completed) {
+      const session = this.store.getByKey(sessionKeyOf(row.agentId, chatDocKey(chatId)))
+      if (session)
+        session.contextSeedPending = false
+    }
+    return { ok: completed }
+  }
+
+  /**
+   * @description 校验聊天消息 IPC 载荷并规范化其会话归属。
+   */
+  private validateChatMessage(chatId: string, value: ChatMessage, expectedRole?: ChatMessage['role']): ChatMessage {
+    if (!value || typeof value !== 'object' || value.sessionId !== chatId)
+      throw new Error('聊天消息会话标识无效')
+    const roles: ChatMessage['role'][] = [
+      'user',
+      'assistant',
+      'thought',
+      'tool',
+      'error',
+      'system',
+    ]
+    if (!roles.includes(value.role) || (expectedRole && value.role !== expectedRole))
+      throw new Error('聊天消息角色无效')
+    if (typeof value.id !== 'string' || !value.id || value.id.length > 256 || typeof value.text !== 'string')
+      throw new Error('聊天消息内容无效')
+    if (!Number.isInteger(value.seq) || value.seq < 0 || typeof value.createdAt !== 'string')
+      throw new Error('聊天消息顺序或时间无效')
+    if (value.inputParts != null && !Array.isArray(value.inputParts))
+      throw new Error('聊天消息内容块无效')
+    if (value.toolCallId != null && (typeof value.toolCallId !== 'string' || value.toolCallId.length > 512))
+      throw new Error('聊天工具调用标识无效')
+    if (value.output != null && !Array.isArray(value.output))
+      throw new Error('聊天工具结果无效')
+    if (typeof value.incomplete !== 'boolean')
+      throw new TypeError('聊天消息状态无效')
+    if (value.startedAt != null && (typeof value.startedAt !== 'number' || !Number.isFinite(value.startedAt)))
+      throw new Error('聊天消息开始时间无效')
+    if (value.dur != null && (typeof value.dur !== 'number' || !Number.isFinite(value.dur) || value.dur < 0))
+      throw new Error('聊天消息时长无效')
+    return value
+  }
+
+  /**
+   * @description 标记新上下文待在下一次发送中注入历史，并弃置可能包含半截历史的原生会话。
+   * @param sessionId ACP 会话标识。
+   */
+  private requireContextSeedOnNextSend(sessionId: string): void {
+    const session = this.store.get(sessionId)
+    if (!session?.chatId)
+      return
+    try {
+      setContextSeedPending(this.chatsHandle, session.chatId, true)
+    }
+    catch (error) {
+      svcLog.error(`会话历史重建待办保存失败 chatId=${session.chatId}: ${error instanceof Error
+        ? error.message
+        : String(error)}`)
+    }
+    session.contextSeedPending = true
+    this.dropChatSession(session.chatId)
   }
 
   /**
@@ -379,7 +534,7 @@ export class AgentService {
     agentId: string,
     chatId: string,
     pages?: string[],
-  ): Promise<{ sessionId: string, configOptions: unknown[], modes: AgentModeState | null, pendingPermissions: AgentPermissionRequest[], resumed: boolean }> {
+  ): Promise<{ sessionId: string, configOptions: unknown[], modes: AgentModeState | null, pendingPermissions: AgentPermissionRequest[], resumed: boolean, contextSeedPending: boolean }> {
     const row = getChatSession(this.chatsHandle, chatId)
     if (!row)
       throw new Error('聊天会话不存在')
@@ -388,7 +543,7 @@ export class AgentService {
     const sessionKey = sessionKeyOf(agentId, chatDocKey(chatId))
     const existing = this.store.getByKey(sessionKey)
     if (existing)
-      return this.openResult(existing, true)
+      return this.openResult(existing, !existing.contextSeedPending)
     return this.store.runExclusive(sessionKey, async () => {
       const opening = this.openingTitles.get(agentId) ?? {
         count: 0,
@@ -415,17 +570,17 @@ export class AgentService {
     docKey: string,
     sessionKey: string,
     pages: string[],
-  ): Promise<{ sessionId: string, configOptions: unknown[], modes: AgentModeState | null, pendingPermissions: AgentPermissionRequest[], resumed: boolean }> {
+  ): Promise<{ sessionId: string, configOptions: unknown[], modes: AgentModeState | null, pendingPermissions: AgentPermissionRequest[], resumed: boolean, contextSeedPending: boolean }> {
     const again = this.store.getByKey(sessionKey)
     if (again)
-      return this.openResult(again, true)
+      return this.openResult(again, !again.contextSeedPending)
     if (!this.probe.isEnabled(agentId))
       throw new Error('该 agent 已在设置中停用')
     const row = getChatSession(this.chatsHandle, chatId)
     if (!row)
       throw new Error('聊天会话不存在')
     await this.pool.ensureAdapter(agentId)
-    const opened = await this.restoreOrNew(agentId, row, docKey)
+    const opened = await this.restoreOrNew(agentId, row, docKey, chatId)
     const session: Session = {
       id: opened.id,
       agentId,
@@ -438,10 +593,11 @@ export class AgentService {
       modes: opened.modes,
       pendingPermissions: [],
       chatId,
+      contextSeedPending: opened.contextSeedPending,
     }
     this.store.register(session, sessionKey)
     this.bridge.bindNewSession(agentId, docKey, session)
-    bindAcpSession(this.chatsHandle, chatId, opened.id, this.dataDir)
+    bindAcpSession(this.chatsHandle, chatId, opened.id, this.dataDir, opened.contextSeedPending)
     const earlyTitle = this.openingTitles.get(agentId)?.titles.get(opened.id)
     if (earlyTitle)
       this.updateAutomaticTitle(chatId, earlyTitle, 'agent')
@@ -464,6 +620,7 @@ export class AgentService {
       modes: session.modes,
       pendingPermissions: session.pendingPermissions,
       resumed,
+      contextSeedPending: session.contextSeedPending === true,
     }
   }
 
@@ -475,13 +632,17 @@ export class AgentService {
     agentId: string,
     row: ChatSession,
     docKey: string,
-  ): Promise<{ id: string, configOptions: unknown[], modes: AgentModeState | null, resumed: boolean }> {
+    chatId: string,
+  ): Promise<{ id: string, configOptions: unknown[], modes: AgentModeState | null, resumed: boolean, contextSeedPending: boolean }> {
     const savedAcp = row.acpSessionId ?? ''
-    const resumable = savedAcp !== '' && row.cwd === this.dataDir
+    const hasHistory = hasChatMessages(this.chatsHandle, chatId)
+    const resumable = !row.contextSeedPending && savedAcp !== '' && row.cwd === this.dataDir
     if (resumable) {
       const link = await this.pool.ensureAdapter(agentId)
       const caps = link.capabilities as ResumeCapabilities
-      const declaredResume = caps.sessionCapabilities?.resume != null
+      const resumeCapability = caps.agentCapabilities?.sessionCapabilities?.resume
+        ?? caps.sessionCapabilities?.resume
+      const declaredResume = resumeCapability !== undefined && resumeCapability !== null
       const declaredLoad = caps.agentCapabilities?.loadSession === true
       const attempts: Array<'resume' | 'load'> = declaredResume
         ? declaredLoad
@@ -492,22 +653,29 @@ export class AgentService {
           : ['resume']
       for (const kind of attempts) {
         const r = kind === 'resume'
-          ? await this.tryResume(agentId, savedAcp)
-          : await this.tryLoad(agentId, savedAcp, docKey)
+          ? await this.tryResume(agentId, savedAcp, docKey, chatId)
+          : await this.tryLoad(agentId, savedAcp, docKey, chatId)
         if (r)
-          return { ...r, resumed: true }
+          return { ...r, resumed: true, contextSeedPending: false }
       }
     }
-    const fresh = await this.sessionNew(agentId, docKey)
-    return { ...fresh, resumed: false }
+    const contextSeedPending = hasHistory
+    if (contextSeedPending)
+      setContextSeedPending(this.chatsHandle, chatId, true)
+    const fresh = await this.sessionNew(agentId, docKey, chatId)
+    return { ...fresh, resumed: false, contextSeedPending }
   }
 
   /**
    * @description session/resume 恢复原生上下文（不回放历史）；失败记日志返回 null 走下一路径。
    */
-  private async tryResume(agentId: string, acpSessionId: string): Promise<{ id: string, configOptions: unknown[], modes: AgentModeState | null } | null> {
+  private async tryResume(agentId: string, acpSessionId: string, docKey: string, chatId: string): Promise<{ id: string, configOptions: unknown[], modes: AgentModeState | null } | null> {
     try {
-      const res = (await this.pool.request(agentId, 'session/resume', { sessionId: acpSessionId, cwd: this.dataDir })) as {
+      const res = (await this.pool.request(agentId, 'session/resume', {
+        sessionId: acpSessionId,
+        cwd: this.dataDir,
+        mcpServers: this.mcpServersFor(agentId, docKey, chatId),
+      })) as {
         sessionId?: unknown
         configOptions?: unknown[]
         modes?: unknown
@@ -529,13 +697,13 @@ export class AgentService {
   /**
    * @description session/load 载入原生上下文（完整历史回放）；回放期间抑制流式转发，结束后解除。
    */
-  private async tryLoad(agentId: string, acpSessionId: string, docKey: string): Promise<{ id: string, configOptions: unknown[], modes: AgentModeState | null } | null> {
+  private async tryLoad(agentId: string, acpSessionId: string, docKey: string, chatId: string): Promise<{ id: string, configOptions: unknown[], modes: AgentModeState | null } | null> {
     this.loadingSessions.add(acpSessionId)
     try {
       const res = (await this.pool.request(agentId, 'session/load', {
         sessionId: acpSessionId,
         cwd: this.dataDir,
-        mcpServers: this.mcpServersFor(agentId, docKey),
+        mcpServers: this.mcpServersFor(agentId, docKey, chatId),
       })) as { sessionId?: unknown, configOptions?: unknown[], modes?: unknown }
       return {
         id: String(res.sessionId ?? acpSessionId),
@@ -618,9 +786,9 @@ export class AgentService {
     const s = this.requireSession(sessionId)
     if (s.busy)
       throw new Error('上一条还在处理中')
-    const firstText = parts.find(p => p.type === 'text')
-    if (s.chatId && firstText?.type === 'text') {
-      const body = firstText.text.split(/\n\s*\n/)[0].trim()
+    const userText = parts.findLast(p => p.type === 'text')
+    if (s.chatId && userText?.type === 'text') {
+      const body = userText.text.split(/\n\s*\n/)[0].trim()
       if (body && !/^\[[^\]\n]+\]$/.test(body))
         this.updateAutomaticTitle(s.chatId, body, 'message')
     }
@@ -632,6 +800,7 @@ export class AgentService {
     }
     catch (e) {
       s.busy = false
+      this.requireContextSeedOnNextSend(sessionId)
       throw e
     }
     try {
@@ -656,6 +825,7 @@ export class AgentService {
           ? err.message
           : String(err),
       })
+      this.requireContextSeedOnNextSend(sessionId)
       throw err
     }
     finally {

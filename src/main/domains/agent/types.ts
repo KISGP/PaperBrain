@@ -196,6 +196,8 @@ export interface Session {
   pendingPermissions: AgentPermissionRequest[]
   /** 全局聊天会话的 chat_sessions.id（阅读窗论文会话无此字段） */
   chatId?: string
+  /** 原生上下文不可恢复后，等待渲染层在下一次真实发送中补入本地历史。 */
+  contextSeedPending?: boolean
 }
 
 export interface Pending {

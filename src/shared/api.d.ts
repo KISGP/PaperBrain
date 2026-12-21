@@ -1417,6 +1417,20 @@ export interface Api extends ZoteroApi {
     messages: ChatMessage[],
   ) => Promise<{ ok: boolean }>
   /**
+   * @description 持久化一条新用户消息，图片文件随消息一起保存。
+   */
+  chatMessageAppend: (sessionId: string, message: ChatMessage) => Promise<{ seq: number }>
+  /**
+   * @description 增量更新一条流式消息。
+   */
+  chatMessageUpsert: (sessionId: string, message: ChatMessage) => Promise<{ ok: boolean }>
+  /**
+   * @description 在本轮完整消息写入后清除会话恢复待办。
+   * @param sessionId 本地会话标识。
+   * @param userSeq 本轮用户消息顺序号。
+   */
+  chatMessagesCompleteTurn: (sessionId: string, userSeq: number) => Promise<{ ok: boolean }>
+  /**
    * @description 打开聊天会话：按 initialize 能力协商原生恢复（resume 优先、load 兜底，load 回放被抑制），
    *   全部失败或无原生会话时新建；resumed=false 表示原生上下文重建（界面提示上下文已重建）。
    * @param agentId Agent 标识。
@@ -1433,6 +1447,7 @@ export interface Api extends ZoteroApi {
     modes: AgentModeState | null
     pendingPermissions: AgentPermissionRequest[]
     resumed: boolean
+    contextSeedPending: boolean
   }>
   /**
    * @description 离开聊天页时弃置该会话的内存 ACP 映射（库内持久化不受影响）。
