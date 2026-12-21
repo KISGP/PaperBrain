@@ -314,6 +314,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         connectError: null,
         contextRebuilt: false,
       })
+      await get().selectSession(chatId)
     }
     catch (e) {
       toast.error(e instanceof Error
