@@ -42,6 +42,10 @@ const MarkdownSourceEditor = lazy(() => import('@renderer/features/reader/compon
  */
 const AUTOSAVE_MS = 800
 /**
+ * @description 笔记读取超过此时长后才显示加载提示。
+ */
+const LOADING_INDICATOR_DELAY_MS = 150
+/**
  * @description 目录侧边栏定宽（gsap 动画目标宽度，内容不被挤压变形）。
  */
 const TOC_W = 240
@@ -55,6 +59,7 @@ interface Props {
 
 export default function ReaderMarkdown({ paperId, fileName }: Props) {
   const [status, setStatus] = useState<'loading' | 'ok' | 'error'>('loading')
+  const [loadingVisibleFor, setLoadingVisibleFor] = useState<string | null>(null)
   const [error, setError] = useState('')
   // 当前磁盘版本：MarkdownInput 的外部 value（Esc 还原语义即「回到上次读到的文件」）
   const [value, setValue] = useState('')
@@ -79,14 +84,32 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
   // 目录侧边栏（按钮簇开关；锚点随文档持续上行）
   const [tocOpen, setTocOpen] = useState(false)
   const [toc, setToc] = useState<TableOfContentDataItem[]>([])
+  const loadingKey = JSON.stringify([paperId, fileName])
   const sidebarRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const richEditorRef = useRef<Editor | null>(null)
+  const previousSourceModeRef = useRef(false)
   const [countEditor, setCountEditor] = useState<Editor | null>(null)
+  useEffect(() => {
+    if (status !== 'loading')
+      return
+    const timer = setTimeout(setLoadingVisibleFor, LOADING_INDICATOR_DELAY_MS, loadingKey)
+    return () => clearTimeout(timer)
+  }, [loadingKey, status])
   const handleEditorReady = useCallback((editor: Editor) => {
     richEditorRef.current = editor
     setCountEditor(editor)
   }, [])
+  useEffect(() => {
+    const editor = richEditorRef.current
+    if (editor && !editor.isDestroyed) {
+      if (sourceMode)
+        editor.commands.blur()
+      else if (previousSourceModeRef.current)
+        editor.commands.focus()
+    }
+    previousSourceModeRef.current = sourceMode
+  }, [sourceMode])
 
   /**
    * @description 目录跳转：按锚点序号去滚动容器实时查标题元素，再按视口几何直写 scrollTop。
@@ -403,7 +426,9 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
   }, [tocOpen])
 
   if (status === 'loading') {
-    return <ReaderLoading label="正在加载笔记…" />
+    return loadingVisibleFor === loadingKey
+      ? <ReaderLoading label="正在加载笔记…" />
+      : <div className="h-full bg-panel" aria-busy="true" />
   }
   if (status === 'error') {
     return (
@@ -476,40 +501,39 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
             sourceMode ? 'overflow-hidden' : 'overflow-y-auto',
           )}
         >
-          {sourceMode
-            ? (
-                <ErrorBoundary>
-                  <Suspense fallback={<ReaderLoading label="正在加载源码编辑器…" />}>
-                    <MarkdownSourceEditor
-                      value={value}
-                      zoomScale={zoomScale}
-                      onChange={onChange}
-                      onBlur={onSourceBlur}
-                    />
-                  </Suspense>
-                </ErrorBoundary>
-              )
-            : (
-                <MarkdownInput
+          <div className={sourceMode ? 'hidden' : 'contents'}>
+            <MarkdownInput
+              value={value}
+              externalRevision={externalRevision}
+              paperId={paperId}
+              documentName={fileName}
+              placeholder="开始编写笔记…"
+              className="min-h-full"
+              contentClassName="md-note-page mx-auto max-w-[53.75rem] px-14 py-10"
+              doc
+              paperReferences
+              autoFocus
+              tocOpen={tocOpen}
+              zoom={zoomOptions}
+              onEditorReady={handleEditorReady}
+              onToggleToc={() => setTocOpen(v => !v)}
+              onTocChange={setToc}
+              onChange={onChange}
+              onBlur={onBlur}
+            />
+          </div>
+          {sourceMode && (
+            <ErrorBoundary>
+              <Suspense fallback={<ReaderLoading label="正在加载源码编辑器…" />}>
+                <MarkdownSourceEditor
                   value={value}
-                  externalRevision={externalRevision}
-                  paperId={paperId}
-                  documentName={fileName}
-                  placeholder="开始编写笔记…"
-                  className="min-h-full"
-                  contentClassName="md-note-page mx-auto max-w-[53.75rem] px-14 py-10"
-                  doc
-                  paperReferences
-                  autoFocus
-                  tocOpen={tocOpen}
-                  zoom={zoomOptions}
-                  onEditorReady={handleEditorReady}
-                  onToggleToc={() => setTocOpen(v => !v)}
-                  onTocChange={setToc}
+                  zoomScale={zoomScale}
                   onChange={onChange}
-                  onBlur={onBlur}
+                  onBlur={onSourceBlur}
                 />
-              )}
+              </Suspense>
+            </ErrorBoundary>
+          )}
         </div>
         <div className="flex flex-none items-center border-t border-hairline">
           <Button

@@ -91,6 +91,7 @@ function EditableMarkdownCard({
   paperId,
   documentName,
   cardId,
+  editable,
   initialFocus,
   expanded = false,
   overlayHost,
@@ -152,9 +153,12 @@ function EditableMarkdownCard({
     const cleanup = expanded
       ? undefined
       : installCardImageControls(target)
-    editorRef.current?.view.focus()
+    if (editable)
+      editorRef.current?.view.focus()
+    else
+      editorRef.current?.commands.blur()
     return cleanup
-  }, [editorHost, expanded])
+  }, [editorHost, editable, expanded])
 
   useEffect(() => () => editorHost.remove(), [editorHost])
 
@@ -191,6 +195,7 @@ function EditableMarkdownCard({
 
   const handleEditorReady = useCallback((editor: Editor) => {
     editorRef.current = editor
+    editor.setEditable(editable)
     setCountEditor(editor)
     if (initialFocus && !expandedStateRef.current) {
       if (inlineRef.current)
@@ -203,7 +208,13 @@ function EditableMarkdownCard({
     else {
       editor.commands.focus('end')
     }
-  }, [initialFocus])
+  }, [editable, initialFocus])
+
+  useEffect(() => {
+    const editor = editorRef.current
+    if (editor && !editor.isDestroyed)
+      editor.setEditable(editable)
+  }, [countEditor, editable])
 
   const jumpToHeading = (index: number) => {
     const container = expandedRef.current
@@ -229,7 +240,7 @@ function EditableMarkdownCard({
     <>
       <div className={expanded ? 'hidden' : 'flex h-full min-h-0 flex-col'}>
         <div ref={inlineRef} className={`${className ?? ''} min-h-0 flex-1`} />
-        {!expanded && countEditor && !countEditor.isDestroyed && (
+        {editable && !expanded && countEditor && !countEditor.isDestroyed && (
           <div className="flex flex-none justify-end border-t border-hairline px-2 py-1">
             <MarkdownWordCount editor={countEditor} />
           </div>
@@ -333,7 +344,12 @@ function EditableMarkdownCard({
  * @param props 卡片内容、附件路径与布局状态。
  */
 export function MarkdownCardInput(props: MarkdownCardInputProps) {
-  return props.editable
-    ? <EditableMarkdownCard {...props} />
-    : <MarkdownCardPreview {...props} />
+  const [hasEdited, setHasEdited] = useState(props.editable)
+  if (props.editable && !hasEdited)
+    setHasEdited(true)
+
+  if (!hasEdited)
+    return <MarkdownCardPreview {...props} />
+
+  return <EditableMarkdownCard {...props} />
 }

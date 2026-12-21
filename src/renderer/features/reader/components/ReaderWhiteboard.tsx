@@ -43,6 +43,7 @@ interface WhiteboardActions {
   expandedCardId: string | null
   editorOverlayHost: RefObject<HTMLDivElement | null>
   getText: (id: string, fallback: string) => string
+  retainCardEditors: () => void
   beginEdit: (id: string) => void
   collapseCard: (id: string) => void
   deleteGroup: (id: string) => void
@@ -1823,12 +1824,19 @@ function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>) {
   const pointerMovedRef = useRef(false)
   const pointerCleanupRef = useRef<(() => void) | null>(null)
   const [inViewport, setInViewport] = useState(actions.editingId === null)
+  const [hasEdited, setHasEdited] = useState(false)
   const active = actions.activeCardId === id
   const editing = actions.editingId === id
   const expanded = actions.expandedCardId === id
   const expandedRef = useRef(expanded)
   expandedRef.current = expanded
   const summary = useViewportStore(state => state.transform[2] <= CARD_SUMMARY_MAX_ZOOM)
+  if (editing && !hasEdited)
+    setHasEdited(true)
+  useEffect(() => {
+    if (editing)
+      actions.retainCardEditors()
+  }, [actions, editing])
   const tint = colorValue(data.color)
   const borderStyle = data.borderStyle ?? 'solid'
   const cardShadowClass = selected
@@ -1970,43 +1978,48 @@ function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>) {
       title={selected ? '单击编辑文本' : '单击选中卡片，再次单击编辑'}
     >
       <CardControls id={id} selected={selected} hoveredSide={hoveredSide} />
-      {inViewport && summary && !editing
-        ? <WhiteboardCardSummary />
-        : (inViewport || editing) && (
-            <div
-              ref={scrollRef}
-              className={`h-full min-h-0 overflow-hidden ${editing ? 'nodrag nopan nowheel' : ''}`}
-              onBlur={(event) => {
-                const container = event.currentTarget
-                const next = event.relatedTarget
-                if (expanded || container.contains(next))
-                  return
-                if (next instanceof Element && next.closest('[data-whiteboard-expand-card]')?.getAttribute('data-whiteboard-expand-card') === id)
-                  return
-                queueMicrotask(() => {
-                  if (expandedRef.current || container.contains(document.activeElement))
-                    return
-                  initialFocusRef.current = null
-                  actions.endEdit(id)
-                })
-              }}
-            >
-              <MarkdownCardInput
-                value={actions.getText(id, data.text)}
-                paperId={actions.paperId}
-                documentName={actions.fileName}
-                cardId={id}
-                editable={editing}
-                expanded={expanded}
-                overlayHost={actions.editorOverlayHost}
-                onCollapse={() => actions.collapseCard(id)}
-                initialFocus={initialFocusRef.current ?? undefined}
-                className={`pb-whiteboard-card-editor-scroll h-full min-h-0 overflow-y-auto overscroll-contain ${editing ? 'nodrag nopan nowheel' : ''}`}
-                contentClassName={`min-h-full px-4 py-3 text-sm leading-6 ${WHITEBOARD_MARKDOWN_CLASS}`}
-                onChange={markdown => actions.changeText(id, markdown)}
-              />
-            </div>
+      {inViewport && summary && !editing && <WhiteboardCardSummary />}
+      {(inViewport || editing || hasEdited) && (
+        <div
+          ref={scrollRef}
+          className={cn(
+            'h-full min-h-0 overflow-hidden',
+            inViewport && (!summary || editing)
+              ? ''
+              : 'hidden',
+            editing && 'nodrag nopan nowheel',
           )}
+          onBlur={(event) => {
+            const container = event.currentTarget
+            const next = event.relatedTarget
+            if (expanded || container.contains(next))
+              return
+            if (next instanceof Element && next.closest('[data-whiteboard-expand-card]')?.getAttribute('data-whiteboard-expand-card') === id)
+              return
+            queueMicrotask(() => {
+              if (expandedRef.current || container.contains(document.activeElement))
+                return
+              initialFocusRef.current = null
+              actions.endEdit(id)
+            })
+          }}
+        >
+          <MarkdownCardInput
+            value={actions.getText(id, data.text)}
+            paperId={actions.paperId}
+            documentName={actions.fileName}
+            cardId={id}
+            editable={editing}
+            expanded={expanded}
+            overlayHost={actions.editorOverlayHost}
+            onCollapse={() => actions.collapseCard(id)}
+            initialFocus={initialFocusRef.current ?? undefined}
+            className={`pb-whiteboard-card-editor-scroll h-full min-h-0 overflow-y-auto overscroll-contain ${editing ? 'nodrag nopan nowheel' : ''}`}
+            contentClassName={`min-h-full px-4 py-3 text-sm leading-6 ${WHITEBOARD_MARKDOWN_CLASS}`}
+            onChange={markdown => actions.changeText(id, markdown)}
+          />
+        </div>
+      )}
     </div>
   )
 }
@@ -2910,6 +2923,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
   const { edgesStore } = useReactFlowStoreApi<WhiteboardNode, WhiteboardEdge>()
   const [activeCardId, setActiveCardId] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [retainCardEditors, setRetainCardEditors] = useState(false)
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null)
   const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -2975,7 +2989,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
   const selectedEdge = selectedEdges.length === 1
     ? selectedEdges[0]
     : undefined
-  const preserveEditingCard = editingId !== null && nodes.some(node => node.id === editingId && node.type === 'text')
+  const preserveEditingCard = retainCardEditors || (editingId !== null && nodes.some(node => node.id === editingId && node.type === 'text'))
   const scrollingCardId = selectedNodes.length === 1 && selectedNodes[0].type === 'text' && selectedNodes[0].id === activeCardId && !selectedEdges.length
     ? activeCardId
     : null
@@ -3243,6 +3257,7 @@ function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, viewportK
     expandedCardId,
     editorOverlayHost: hostRef,
     getText: getTextDraft,
+    retainCardEditors: () => setRetainCardEditors(true),
     beginEdit: (id: string) => {
       if (editingId === id)
         return

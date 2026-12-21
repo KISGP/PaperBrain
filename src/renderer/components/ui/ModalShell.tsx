@@ -8,14 +8,17 @@ import { createContext, type ReactElement, type ReactNode, use, useCallback, use
 interface ModalPresenceState {
   open: boolean
   onExited?: () => void
+  keepMounted?: boolean
 }
 
 const ModalPresenceContext = createContext<ModalPresenceState | null>(null)
 
 /**
  * @description 让条件渲染的弹窗保留最后一份内容，直到模态壳播完退场。
+ * @param props 弹窗内容与可选的永久保留状态。
+ * @returns 模态内容的保留容器。
  */
-export function ModalPresence({ children }: { children: ReactElement | false | '' | null | undefined }) {
+export function ModalPresence({ children, keepMounted = false }: { children: ReactElement | false | '' | null | undefined, keepMounted?: boolean }) {
   const parent = use(ModalPresenceContext)
   const child = children || null
   const [retained, setRetained] = useState(child)
@@ -24,8 +27,10 @@ export function ModalPresence({ children }: { children: ReactElement | false | '
 
   const release = useCallback(() => setRetained(null), [])
   const open = child !== null && parent?.open !== false
-  const onExited = child ? undefined : release
-  const presence = useMemo(() => ({ open, onExited }), [open, onExited])
+  const onExited = child || keepMounted
+    ? undefined
+    : release
+  const presence = useMemo(() => ({ open, onExited, keepMounted }), [keepMounted, open, onExited])
 
   return (
     <ModalPresenceContext value={presence}>
@@ -76,6 +81,7 @@ export default function ModalShell({
   const presence = use(ModalPresenceContext)
   const visible = open && presence?.open !== false
   const onExited = presence?.onExited
+  const keepMounted = presence?.keepMounted === true
   const shellRef = useRef<HTMLDivElement>(null)
   const [present, setPresent] = useState(visible)
   if (visible && !present)
@@ -89,7 +95,7 @@ export default function ModalShell({
   }, [visible, escClose, onDismiss])
 
   useLayoutEffect(() => {
-    if (visible || !present)
+    if (visible || !present || keepMounted)
       return
 
     const transition = shellRef.current?.getAnimations().find(
@@ -106,7 +112,12 @@ export default function ModalShell({
     return () => {
       closing = false
     }
-  }, [visible, present, onExited])
+  }, [
+    keepMounted,
+    visible,
+    present,
+    onExited,
+  ])
 
   if (!present)
     return null
@@ -115,7 +126,12 @@ export default function ModalShell({
     <div
       ref={shellRef}
       className={cn('modal-shell fixed inset-0 flex items-center justify-center p-6', backdropClassName)}
-      style={{ zIndex: z }}
+      style={{
+        zIndex: z,
+        visibility: keepMounted && !visible
+          ? 'hidden'
+          : undefined,
+      }}
       data-state={visible ? 'open' : 'closed'}
       inert={!visible}
       role="dialog"

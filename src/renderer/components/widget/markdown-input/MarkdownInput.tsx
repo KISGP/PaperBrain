@@ -13,7 +13,8 @@ import { logger } from '@renderer/lib/logger'
 import { useMdImagePasteMode } from '@renderer/lib/mdImagePaste'
 import { EMPTY_MD_SHORTCUT_DIFF, type MdShortcutDiff, normalizeMdShortcutDiff } from '@renderer/lib/mdShortcuts'
 import { readMdToolbarPinned, writeMdToolbarPinned } from '@renderer/lib/mdToolbarPref'
-import { type MdImagePasteMode } from '@shared/types'
+import { queryClient } from '@renderer/lib/queryClient'
+import { type MdImagePasteMode, type Settings } from '@shared/types'
 import { type TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
 import { Slice } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
@@ -456,31 +457,40 @@ function MarkdownInputCore({
  * @description md 编辑器入口：先读键位配置再挂载本体——编辑器只按最终键位创建一次；useEditor 传 deps 会走销毁重建分支且不再刷新 options 闭包，故不做挂载后重建。
  */
 export function MarkdownInput(props: Props) {
-  const [mdDiff, setMdDiff] = useState<MdShortcutDiff | null>(null)
+  const cachedConfigState = queryClient.getQueryState<Settings>(['config'])
+  const cachedConfig = cachedConfigState
+    && !cachedConfigState.isInvalidated
+    ? cachedConfigState.data
+    : undefined
+  const [mdDiff, setMdDiff] = useState<MdShortcutDiff | null>(() => cachedConfig
+    ? normalizeMdShortcutDiff(cachedConfig.mdShortcuts)
+    : null)
   const mdImagePasteMode = useMdImagePasteMode()
   useEffect(() => {
+    if (mdDiff !== null)
+      return
     let cancelled = false
-    void window.api
-      .getConfig()
-      .then((s) => {
-        if (cancelled)
-          return
-        setMdDiff(normalizeMdShortcutDiff(s?.mdShortcuts))
-      })
-      .catch((e) => {
-        logger().error(
-          '[md-shortcuts] 读取配置失败，按默认键位',
-          e instanceof Error
-            ? e.stack
-            : String(e),
-        )
-        if (!cancelled)
-          setMdDiff(EMPTY_MD_SHORTCUT_DIFF)
-      })
+    void queryClient.fetchQuery({
+      queryKey: ['config'],
+      queryFn: () => window.api.getConfig(),
+      staleTime: 30_000,
+    }).then((settings) => {
+      if (!cancelled)
+        setMdDiff(normalizeMdShortcutDiff(settings.mdShortcuts))
+    }).catch((error: unknown) => {
+      logger().error(
+        '[md-shortcuts] 读取配置失败，按默认键位',
+        error instanceof Error
+          ? error.stack
+          : String(error),
+      )
+      if (!cancelled)
+        setMdDiff(EMPTY_MD_SHORTCUT_DIFF)
+    })
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [mdDiff])
   if (mdDiff === null)
     return null
   return <MarkdownInputCore {...props} mdDiff={mdDiff} mdImagePasteMode={mdImagePasteMode} />

@@ -10,6 +10,7 @@ import { cn } from '@renderer/lib/cn'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import { type Annotation, type AnnotationCardOrder } from '@shared/types'
+import { type Editor } from '@tiptap/core'
 import { GripVertical, Maximize2, RotateCcw, X } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -63,6 +64,7 @@ function AnnotationCard({
 }) {
   const id = annotation.id
   const [expanded, setExpanded] = useState(false)
+  const modalEditorRef = useRef<Editor | null>(null)
   const { registerCard, cardLayout, activeId, setActiveId, cardDragging, cardW, saveComment, onDelete } = ov
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, isDragging, transform } = useDraggable({ id, disabled: !enabled })
   const suspendHover = cardDragging || isDragging
@@ -87,6 +89,7 @@ function AnnotationCard({
     setExpanded(true)
   }
   const commitEditor = () => {
+    modalEditorRef.current?.commands.blur()
     saveComment(id, commentDraftOf(id) ?? (annotation.comment || ''))
     clearCommentDraft(id)
     setExpanded(false)
@@ -191,7 +194,7 @@ function AnnotationCard({
         <CardComment a={annotation} paperId={paperId} onSave={saveComment} focusAnnId={focusAnnId} />
       </div>
       {/* 批注层容器 pointer-events-none 且页面包裹带 contain，弹窗须 portal 到 body 才可点、不被裁 */}
-      <ModalPresence>
+      <ModalPresence keepMounted>
         {expanded
           && createPortal(
             <ModalShell
@@ -226,6 +229,7 @@ function AnnotationCard({
                 avoidInitialMathSourceEdit
                 className="min-h-0 flex-1 overflow-y-auto"
                 contentClassName="p-4 annotation-comment"
+                onEditorReady={(editor) => { modalEditorRef.current = editor }}
                 onChange={(md) => {
                   setCommentDraft(id, md)
                 }}

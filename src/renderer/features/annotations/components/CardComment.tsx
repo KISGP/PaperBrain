@@ -1,5 +1,6 @@
 import { MarkdownInput } from '@renderer/components/widget/markdown-input'
 import { type Annotation } from '@shared/types'
+import { type Editor } from '@tiptap/core'
 import { useEffect, useRef, useState } from 'react'
 
 export default function CardComment({
@@ -15,8 +16,10 @@ export default function CardComment({
   focusAnnId?: string
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
+  const editorRef = useRef<Editor | null>(null)
   const [visible, setVisible] = useState(false)
   const [focused, setFocused] = useState(false)
+  const [hasMountedEditor, setHasMountedEditor] = useState(false)
   const heightRef = useRef(0)
   useEffect(() => {
     const host = hostRef.current
@@ -31,6 +34,12 @@ export default function CardComment({
     return () => observer.disconnect()
   }, [])
   const mount = visible || focused || a.id === focusAnnId
+  if (mount && !hasMountedEditor)
+    setHasMountedEditor(true)
+  useEffect(() => {
+    if (!mount && editorRef.current && !editorRef.current.isDestroyed)
+      editorRef.current.commands.blur()
+  }, [mount])
   return (
     <div
       ref={hostRef}
@@ -40,17 +49,20 @@ export default function CardComment({
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={() => setFocused(false)}
     >
-      {mount && (
-        <MarkdownInput
-          value={a.comment || ''}
-          paperId={paperId}
-          imageEditing={false}
-          placeholder="添加评论…"
-          autoFocus={!a.comment?.trim() && a.id === focusAnnId}
-          contentClassName="p-2 annotation-comment"
-          avoidInitialMathSourceEdit
-          onBlur={md => onSave(a.id, md)}
-        />
+      {(mount || hasMountedEditor) && (
+        <div className={mount ? 'contents' : 'hidden'}>
+          <MarkdownInput
+            value={a.comment || ''}
+            paperId={paperId}
+            imageEditing={false}
+            placeholder="添加评论…"
+            autoFocus={!a.comment?.trim() && a.id === focusAnnId}
+            contentClassName="p-2 annotation-comment"
+            avoidInitialMathSourceEdit
+            onEditorReady={(editor) => { editorRef.current = editor }}
+            onBlur={md => onSave(a.id, md)}
+          />
+        </div>
       )}
     </div>
   )
