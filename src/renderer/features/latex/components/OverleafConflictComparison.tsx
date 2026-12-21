@@ -7,7 +7,7 @@ import FileTree from '@renderer/components/widget/file-tree/FileTree'
 import { type FileTreeDirectoryNode, type FileTreeNode } from '@renderer/components/widget/file-tree/types'
 import { OVERLEAF_ACTION_LABELS } from '@renderer/features/latex/lib/overleafLabels'
 import { cn } from '@renderer/lib/cn'
-import { ensureMonacoConfigured } from '@renderer/lib/monaco'
+import { ensureMonacoConfigured, suppressMonacoFindCloseHover } from '@renderer/lib/monaco'
 import { useResolvedTheme } from '@renderer/lib/theme'
 import { fmtBytes } from '@shared/lib/fmtBytes'
 import { OVERLEAF_CONFLICT_PREVIEW_MAX_BYTES, type OverleafConflictVersion, type OverleafPlanFilePreview, type OverleafSyncConflict, type OverleafSyncPlan } from '@shared/overleaf'
@@ -201,6 +201,7 @@ function PlanFilePreview({ paperId, workspaceRoot, planId, path, item }: {
             : isTextOrDeleted(state.data.local) && isTextOrDeleted(state.data.remote)
               ? (
                   <DiffEditor
+                    onMount={suppressMonacoFindCloseHover}
                     original={left}
                     modified={right}
                     language="plaintext"

@@ -1,5 +1,5 @@
 import Editor from '@monaco-editor/react'
-import { ensureMonacoConfigured } from '@renderer/lib/monaco'
+import { ensureMonacoConfigured, suppressMonacoFindCloseHover } from '@renderer/lib/monaco'
 import { type editor as monacoEditor } from 'monaco-editor'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -36,6 +36,7 @@ export default function MarkdownSourceEditor({ value, language = 'markdown', zoo
   )
   const handleMount = useCallback(
     (editor: monacoEditor.IStandaloneCodeEditor) => {
+      suppressMonacoFindCloseHover(editor)
       editor.onDidBlurEditorText(onBlur)
       editor.focus()
     },

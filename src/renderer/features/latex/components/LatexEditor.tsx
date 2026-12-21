@@ -1,6 +1,6 @@
 import Editor from '@monaco-editor/react'
 import { ensureLatexProvidersRegistered } from '@renderer/features/latex/lib/latexProviders'
-import { ensureMonacoConfigured } from '@renderer/lib/monaco'
+import { ensureMonacoConfigured, suppressMonacoFindCloseHover } from '@renderer/lib/monaco'
 import { isLatexSourceFile, LATEX_SOURCE_EXTENSIONS } from '@shared/lib/latexSources'
 import * as monaco from 'monaco-editor'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
@@ -133,6 +133,7 @@ function LatexEditor({
       value={value}
       beforeMount={configureLatexLanguage}
       onMount={(editor) => {
+        suppressMonacoFindCloseHover(editor)
         setEditorInstance(editor)
         editor.onDidChangeCursorPosition((event) => {
           const offset = editor.getModel()?.getOffsetAt(event.position)
