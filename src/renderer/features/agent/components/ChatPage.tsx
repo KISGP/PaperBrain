@@ -8,6 +8,7 @@ import { useApp } from '@renderer/app/hooks/useApp'
 import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
+import { AgentIdentity } from '@renderer/features/agent/components/ai/agent-selector'
 import { ChatInputCard } from '@renderer/features/agent/components/ai/chat-input-card'
 import {
   MessageScroller,
@@ -496,8 +497,16 @@ export default function ChatPage() {
         busy={busy}
         disabled={generatingElsewhere}
         placeholder="向 Agent 提问，或让它搜索论文、读取库内资料…"
-        agents={usableAgents}
-        agentId={conv?.agentId ?? ''}
+        agentSelector={conv?.empty && activeId && conv.agentId
+          ? (
+              <AgentIdentity
+                id={conv.agentId}
+                name={agents.find(agent => agent.id === conv.agentId)?.name}
+                agents={usableAgents}
+                onChange={id => void useChatStore.getState().setAgent(activeId, id)}
+              />
+            )
+          : undefined}
         attachChips={imageDrafts}
         onRemoveChip={id => setImageDrafts(current => current.filter(draft => draft.id !== id))}
         onAddImages={handleAddImages}
@@ -524,14 +533,6 @@ export default function ChatPage() {
           })
           void useChatStore.getState().selectSession(activeId)
         }}
-        onAgentChange={
-          conv?.empty
-            ? (id) => {
-                if (activeId)
-                  void useChatStore.getState().setAgent(activeId, id)
-              }
-            : undefined
-        }
         modelOption={modelOption}
         reasoningOption={reasoningOption}
         contextUsage={conv?.contextUsage}
@@ -565,6 +566,7 @@ export default function ChatPage() {
     </>
   ), [
     activeId,
+    agents,
     busy,
     conv,
     generatingElsewhere,
@@ -714,11 +716,20 @@ export default function ChatPage() {
           )}
           data-drag-region
         >
-          {activeId && conv && session
+          {activeId && session
             ? (
-                <span className="min-w-0 truncate text-sm text-muted" title={session.title}>
-                  {session.title}
-                </span>
+                <>
+                  <span className="min-w-0 truncate text-sm text-muted" title={session.title}>
+                    {session.title}
+                  </span>
+                  {conv && !conv.empty && (
+                    <AgentIdentity
+                      id={conv.agentId}
+                      name={agents.find(agent => agent.id === conv.agentId)?.name}
+                      agents={usableAgents}
+                    />
+                  )}
+                </>
               )
             : null}
           <TitlebarControlsSlot />

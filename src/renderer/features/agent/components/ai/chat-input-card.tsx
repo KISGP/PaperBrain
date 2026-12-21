@@ -1,23 +1,20 @@
 /**
- * @description 聊天输入卡（L3 定稿）：卡内顶行「对话对象」（agent 身份，细分隔线压底）、中行 textarea、
- * 底行显示 Agent 模式、模型与发送操作。选择器全部 ghost 钮；菜单向上弹。
+ * @description 聊天输入卡显示输入内容、引用、权限、模型与发送操作，空会话可在顶部选择 Agent。
  * Enter 提交 / Shift+Enter 换行在组件内处理；busy 时发送钮切换为停止钮。
  */
 
-import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
 import { Textarea } from '@renderer/components/ui/Textarea'
 import { ModelReasoningMenu } from '@renderer/features/agent/components/ai/model-reasoning-menu'
 import { ContextUsageMeter } from '@renderer/features/agent/components/ContextUsageMeter'
 import { flattenModelOptions, type ModelChoice } from '@renderer/features/agent/lib/modelOptions'
-import { type AgentAvailability, type AgentConfigOption, type ChatAttachDraft } from '@renderer/features/agent/store'
-import { agentIconOf } from '@renderer/lib/agentIcons'
+import { type AgentConfigOption, type ChatAttachDraft } from '@renderer/features/agent/store'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { logger } from '@renderer/lib/logger'
 import { type AgentContextUsage, type AgentModeState } from '@shared/types'
-import { ArrowUp, Bot, Check, ChevronDown, ImageOff, Loader, Paperclip, RefreshCw, ShieldAlert, Square, X } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ArrowUp, Check, ChevronDown, ImageOff, Loader, Paperclip, RefreshCw, ShieldAlert, Square, X } from 'lucide-react'
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Zmage from 'react-zmage'
 
 const MENU_CLS
@@ -57,11 +54,8 @@ export interface ChatInputCardProps {
   /** 生成中禁用输入（单飞等其他会话占用时） */
   disabled?: boolean
   placeholder: string
-  /** agent 菜单清单（宿主已过滤可用项）；空数组或未给 onAgentChange 时收件人行退化为只读展示 */
-  agents: AgentAvailability[]
-  agentId: string
-  /** 切换 agent（宿主定义语义：面板=新建会话、全局页=空会话原地换绑） */
-  onAgentChange?: (id: string) => void
+  /** 空会话时显示在输入卡外侧的 Agent 选择入口。 */
+  agentSelector?: ReactNode
   // 连接进行中或失败时替代模型选择器显示的状态。
   connectionStatus?: { kind: 'connecting' } | { kind: 'failed', message: string }
   // 点击连接失败状态后重试。
@@ -92,19 +86,28 @@ export interface ChatInputCardProps {
 }
 
 /**
- * @description 全局聊天页与阅读窗面板共用的输入卡。
- * @remarks 连接状态占用模型选择器位置；连接完成且提供模型配置时显示模型选择器。
+ * @description 全局聊天页与阅读窗面板共用的输入卡及外置 Agent 栏。
  */
-export function ChatInputCard({
+export function ChatInputCard({ agentSelector, ...props }: ChatInputCardProps) {
+  return (
+    <>
+      {agentSelector && (
+        <div className="-mb-(--radius-2xl) flex w-full items-center rounded-t-2xl border border-b-0 border-panel-border bg-chipbg px-3 pt-1.5 pb-[calc(var(--radius-2xl)+0.25rem)]">
+          {agentSelector}
+        </div>
+      )}
+      <ChatInputCardBody {...props} />
+    </>
+  )
+}
+
+function ChatInputCardBody({
   value,
   onValueChange,
   onSubmit,
   busy,
   disabled,
   placeholder,
-  agents,
-  agentId,
-  onAgentChange,
   connectionStatus,
   onRetryConnection,
   modelOption,
@@ -123,7 +126,7 @@ export function ChatInputCard({
   onCancel,
   className,
 }: ChatInputCardProps) {
-  const [seg, setSeg] = useState<'agent' | 'model' | 'mode' | null>(null)
+  const [seg, setSeg] = useState<'model' | 'mode' | null>(null)
   const modelMenuId = useId()
   const modelMenuRef = useRef<HTMLDivElement>(null)
   const modelTriggerRef = useRef<HTMLButtonElement>(null)
@@ -164,10 +167,6 @@ export function ChatInputCard({
       textareaRef.current?.focus()
   }, [focusSignal])
 
-  const cur = agents.find(a => a.id === agentId)
-  const curIcon = cur
-    ? agentIconOf(cur.id)
-    : null
   const reasoningChoices = useMemo<ModelChoice[]>(() => (reasoningOption
     ? flattenModelOptions(reasoningOption)
     : []), [reasoningOption])
@@ -186,7 +185,6 @@ export function ChatInputCard({
   const combinedModelLabel = reasoningOption
     ? `${modelLabel} · ${reasoningLabel}`
     : modelLabel
-  const hasAgentMenu = !!onAgentChange && agents.length > 0
   const hasModelMenu = (modelSelectable && !!onModelChange)
     || (reasoningChoices.length > 1 && !!onReasoningChange)
   const nativeModes = activeModeOption
@@ -207,7 +205,7 @@ export function ChatInputCard({
     <div
       data-chat-input
       className={cn(
-        'rounded-2xl border border-panel-border bg-panel px-3 pt-2 pb-2.5 shadow-pb-float transition-colors',
+        'relative rounded-2xl border border-panel-border bg-panel px-3 pt-2 pb-2.5 shadow-pb-float transition-colors',
         className,
       )}
       onDragOver={(e) => {
@@ -307,62 +305,6 @@ export function ChatInputCard({
           ))}
         </div>
       )}
-
-      {/* 收件人行：对话对象（agent 身份；细分隔线压底） */}
-      <div className="mb-1 flex items-center gap-2 border-b border-hairline px-0.5 pb-1.5">
-        <div className="relative">
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={() => hasAgentMenu && setSeg(v => (v === 'agent'
-              ? null
-              : 'agent'))}
-            className={cn(
-              '-ml-1 flex h-7 items-center gap-1.5 rounded-full px-3',
-              hasAgentMenu ? 'cursor-pointer hover:bg-hover' : 'cursor-default',
-            )}
-            title={cur ? cur.name : agentId}
-          >
-            {curIcon
-              ? <BrandIcon source={curIcon} className="size-4.5 flex-none" />
-              : <Bot size={15} className="flex-none text-muted" />}
-            <span className="text-[12px] font-semibold text-text">{cur ? cur.name : agentId}</span>
-            {hasAgentMenu && <ChevronDown size={12} className="flex-none text-faint" />}
-          </Button>
-          {seg === 'agent' && hasAgentMenu && (
-            <div className={MENU_CLS}>
-              {agents.map((a) => {
-                const ic = agentIconOf(a.id)
-                return (
-                  <Button
-                    variant="ghost"
-                    key={a.id}
-                    type="button"
-                    onClick={() => {
-                      setSeg(null)
-                      onAgentChange?.(a.id)
-                    }}
-                    className={
-                      `flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-base transition-colors hover:bg-hover ${
-                        a.id === agentId
-                          ? 'text-text'
-                          : 'text-muted'}`
-                    }
-                  >
-                    <span className="flex min-w-0 items-center gap-2 truncate">
-                      {ic
-                        ? <BrandIcon source={ic} className="size-4 flex-none" />
-                        : <Bot size={15} className="flex-none text-muted" />}
-                      <span className="truncate">{a.name}</span>
-                    </span>
-                    {a.id === agentId && <Check size={12} className="flex-none text-accent" />}
-                  </Button>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      </div>
 
       {/* 输入行（field-sizing 随内容长高，46px 起、240px 封顶后窗内滚动） */}
       <Textarea

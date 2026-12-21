@@ -6,6 +6,7 @@
 
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
+import { AgentIdentity, AgentMenu } from '@renderer/features/agent/components/ai/agent-selector'
 import { Bubble, BubbleContent } from '@renderer/features/agent/components/ai/bubble'
 import { ChainOfThought, GeneratingLine } from '@renderer/features/agent/components/ai/chain-of-thought'
 import { ChatInputCard } from '@renderer/features/agent/components/ai/chat-input-card'
@@ -64,6 +65,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
   const docKey = paperDocKey(paperId, fileName)
   const conv = useAgentStore(s => (chatId ? s.convs[chatId] : undefined))
   const agents = useAgentStore(s => s.agents)
+  const agentConf = useAgentStore(s => s.agentConf)
   const presets = useAgentStore(s => s.presets)
   const attachDrafts = useAgentStore(s => s.attachDrafts[docKey])
   const pendingCitation = useAgentStore(s => s.inputCitation[docKey])
@@ -126,8 +128,8 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
   const permissionRequest = conv?.permissionRequests[0]
   /** 可选 agent：引擎可用且未被设置停用（chip 菜单只列这些） */
   const usableAgents = useMemo(
-    () => agents.filter(a => a.available && useAgentStore.getState().agentConf[a.id]?.enabled !== false),
-    [agents],
+    () => agents.filter(a => a.available && agentConf[a.id]?.enabled !== false),
+    [agents, agentConf],
   )
   const current = conv?.agentId ?? defaultAgentIdOf(useAgentStore.getState()) ?? usableAgents[0]?.id ?? 'codex'
   const modelOption = (conv?.configOptions ?? []).find(c => c.category === 'model')
@@ -306,7 +308,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
   )
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-panel">
+    <div className="@container flex h-full min-h-0 flex-col bg-panel">
       {/* 工具栏：会话管理、弹出和复制调试 */}
       <div className="flex flex-none items-center gap-1 border-b border-hairline px-2 py-1">
         <div data-session-menu className="relative">
@@ -318,7 +320,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
             title="切换会话"
           >
             <History size={13} />
-            会话
+            <span className="hidden @min-[21rem]:inline">会话</span>
             <ChevronDown size={11} />
           </Button>
           {sessionMenu && (
@@ -402,6 +404,14 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
             </div>
           )}
         </div>
+        {conv && (msgs.length > 0 || busy) && (
+          <AgentIdentity
+            id={current}
+            name={agents.find(agent => agent.id === current)?.name}
+            agents={usableAgents}
+            className="max-w-20 shrink @min-[21rem]:max-w-24 @sm:max-w-32 @md:max-w-40"
+          />
+        )}
         <div className="ml-auto flex items-center gap-1">
           {onUndock && (
             <Button
@@ -426,17 +436,20 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
               ? <Check size={14} />
               : <Copy size={14} />}
           </Button>
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={() => void createSession(current)}
-            disabled={agents.length === 0}
+          <AgentMenu
+            agents={usableAgents}
+            selectedId={current}
+            onSelect={id => void createSession(id)}
+            label="新建会话，选择 Agent"
             className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-sm text-muted transition-colors hover:bg-hover hover:text-text disabled:cursor-default disabled:opacity-40"
-            title="新会话（当前 agent）"
-          >
-            <Plus size={13} />
-            新会话
-          </Button>
+            trigger={(
+              <>
+                <Plus size={13} />
+                <span className="hidden @min-[21rem]:inline">新会话</span>
+                <ChevronDown size={11} />
+              </>
+            )}
+          />
         </div>
       </div>
 
@@ -555,12 +568,20 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
           onCancel={() => chatId && void useAgentStore.getState().cancel(chatId)}
           busy={busy}
           disabled={!chatId}
+          agentSelector={(!chatId || (conv && msgs.length === 0 && !busy)) && current
+            ? (
+                <AgentIdentity
+                  id={current}
+                  name={agents.find(agent => agent.id === current)?.name}
+                  agents={usableAgents}
+                  onChange={id => void createSession(id)}
+                />
+              )
+            : undefined}
           attachChips={attachDrafts}
           onRemoveChip={id => useAgentStore.getState().removeAttachDraft(docKey, id)}
           focusSignal={focusSeq}
           placeholder={chatId ? '向 agent 提问或下达批注指令…' : '会话准备中…'}
-          agents={usableAgents}
-          agentId={current}
           connectionStatus={
             conv?.connecting
               ? { kind: 'connecting' }
@@ -584,7 +605,6 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
             })
             void useAgentStore.getState().selectSession(docKey, chatId, { pagesProvider })
           }}
-          onAgentChange={id => void createSession(id)}
           modelOption={modelOption}
           reasoningOption={reasoningOption}
           contextUsage={conv?.contextUsage}
