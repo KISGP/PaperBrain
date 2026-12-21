@@ -2,7 +2,7 @@ import type React from 'react'
 import Tabs from '@renderer/components/ui/Tabs'
 import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
 import { useAgentBridge } from '@renderer/features/agent/hooks/useAgentBridge'
-import { emitChatAttach } from '@renderer/features/agent/lib/attachOps'
+import { applyChatAttachOp, emitChatAttach, waitForChatAttachments } from '@renderer/features/agent/lib/attachOps'
 import { collectAnchoredPages } from '@renderer/features/agent/lib/pdfText'
 import { type ChatSnapshot, defaultAgentIdOf, useAgentStore } from '@renderer/features/agent/store'
 import SelectionTranslationPanel from '@renderer/features/annotations/components/SelectionTranslationPanel'
@@ -172,6 +172,8 @@ export default function ReaderPdf() {
   const [rightPanelTab, setRightPanelTab] = useState<'agent' | 'formula'>(
     'agent',
   )
+  const rightPanelTabRef = useRef(rightPanelTab)
+  rightPanelTabRef.current = rightPanelTab
   const [formulaItems, setFormulaItems] = useState<FormulaItem[]>([])
   const [formulaEditorLatex, setFormulaEditorLatex] = useState('')
   const [isMainPdf, setIsMainPdf] = useState(false)
@@ -1318,12 +1320,32 @@ export default function ReaderPdf() {
           void st.refreshSessionState(snapshot.conv.chatId, snapshot.pages)
         }
         st.setUndocked(docKey, false)
-        st.setPanelOpen(true)
-        setRightPanelTab('agent')
+        if (e.payload.openPanel) {
+          st.setPanelOpen(true)
+          setRightPanelTab('agent')
+        }
+        else if (rightPanelTabRef.current === 'agent') {
+          st.setPanelOpen(false)
+        }
       },
     )
-    return un
-  }, [docKey])
+    const unClosed = listen('agent-chat-closed', (e) => {
+      if (e.payload.docKey !== docKey)
+        return
+      useAgentStore.getState().setUndocked(docKey, false)
+      if (e.payload.interrupted)
+        toast.error('Agent 独立窗已失效，未回传的内容可能丢失')
+    })
+    const unAttach = listen('chat-attach-deliver', (e) => {
+      if (e.payload.docKey === docKey)
+        applyChatAttachOp(docKey, e.payload.op, { paperId: docInfo.paperId, fileName: docInfo.fileName })
+    })
+    return () => {
+      un()
+      unClosed()
+      unAttach()
+    }
+  }, [docKey, docInfo.paperId, docInfo.fileName])
 
   // 弹出为独立聊天窗：全文锚点页文本随快照迁移；面板收起（会话流由独立窗承载，事件广播双端同享）。
   // 失败（锚点提取/主进程侧）恢复面板展开并报错，不静默悬在「收起但没弹出」的中间态
@@ -1337,6 +1359,7 @@ export default function ReaderPdf() {
       const pages = client
         ? await collectAnchoredPages(client)
         : []
+      await waitForChatAttachments(docKey)
       const snapshot = useAgentStore.getState().exportSnapshot(docKey, pages)
       if (!snapshot) {
         toast.error('还没有可弹出的会话')
@@ -1634,6 +1657,14 @@ export default function ReaderPdf() {
             setRightPanelTab('agent')
             window.api
               .agentChatDock(docKey)
+              .then((requested) => {
+                if (!requested) {
+                  const st = useAgentStore.getState()
+                  st.setUndocked(docKey, false)
+                  st.setPanelOpen(true)
+                  setRightPanelTab('agent')
+                }
+              })
               .catch(e =>
                 logger().warn(
                   '[agent-chat] 收回请求失败:',

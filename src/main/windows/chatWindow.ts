@@ -12,7 +12,23 @@ import { themeBackgroundColor } from '@main/windows/theme'
 import { bindMaximizedBroadcast } from '@main/windows/windowState'
 import { type ChatPart } from '@shared/chatSnapshot'
 import { paperDocKey } from '@shared/docKey'
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, type WebContents } from 'electron'
+import log from 'electron-log/main'
+
+const chatLog = log.scope('agent-window')
+// 无进度时恢复事件投递，避免失联的渲染窗永久阻塞收回。
+const DOCK_IDLE_MS = 30_000
+
+interface DockTransfer {
+  id: string
+  openPanel: boolean
+  sent: boolean
+  events: Array<{ event: string, payload: unknown }>
+  timer: ReturnType<typeof setTimeout>
+}
+
+const transfers = new Map<string, DockTransfer>()
+const closingWindows = new WeakSet<BrowserWindow>()
 
 /**
  * @description docKey → 聊天窗（同一文档同时至多一个独立聊天窗）。
@@ -62,11 +78,112 @@ function sendToReader(docKey: string, event: string, payload: unknown): boolean 
     if (t.kind !== 'paper' || paperDocKey(t.paperId, t.fileName) !== docKey)
       continue
     if (!t.view.webContents.isDestroyed()) {
-      t.view.webContents.send('event', { event, payload })
-      delivered = true
+      try {
+        t.view.webContents.send('event', { event, payload })
+        delivered = true
+      }
+      catch (error) {
+        chatLog.warn('阅读页事件发送失败', error)
+      }
     }
   }
   return delivered
+}
+
+/**
+ * @description 向独立窗投递事件，渲染进程失效时允许调用方回退。
+ */
+function sendToChat(win: BrowserWindow, event: string, payload: unknown): boolean {
+  if (win.isDestroyed() || win.webContents.isDestroyed())
+    return false
+  try {
+    win.webContents.send('event', { event, payload })
+    return true
+  }
+  catch (error) {
+    chatLog.warn('独立窗事件发送失败', error)
+    return false
+  }
+}
+
+/**
+ * @description 结束交接后按原顺序恢复交付，快照须先于后续事件到达阅读页。
+ */
+function releaseTransfer(docKey: string, toReader: boolean): void {
+  const transfer = transfers.get(docKey)
+  if (!transfer)
+    return
+  clearTimeout(transfer.timer)
+  transfers.delete(docKey)
+  for (const { event, payload } of transfer.events) {
+    if (toReader)
+      sendToReader(docKey, event, payload)
+    else if (event === 'chat-attach-deliver')
+      deliverAttach(docKey, (payload as { op: unknown }).op)
+    else
+      deliverAgentEvent(docKey, event, payload)
+  }
+}
+
+/**
+ * @description 交接期间独立窗仍可用时恢复投递并允许用户重试。
+ * @param docKey 文档绑定键。
+ * @param id 本次交接标识。
+ */
+export function failDock(docKey: string, id: string): void {
+  const transfer = transfers.get(docKey)
+  if (!transfer || transfer.id !== id)
+    return
+  releaseTransfer(docKey, false)
+  const win = windows.get(docKey)
+  if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+    try {
+      win.webContents.send('event', {
+        event: 'agent-chat-dock-failed',
+        payload: { docKey, id },
+      })
+    }
+    catch (error) {
+      chatLog.warn('收回失败通知发送失败', error)
+    }
+  }
+}
+
+/**
+ * @description 校验快照来自当前独立窗，并在每片到达时延长交接有效期。
+ * @param docKey 文档绑定键。
+ * @param id 本次交接标识。
+ * @param sender 发起快照上传的窗口。
+ * @returns 请求仍有效时为 true。
+ */
+export function acceptDockPart(docKey: string, id: string, sender: WebContents): boolean {
+  const transfer = transfers.get(docKey)
+  const win = windows.get(docKey)
+  if (!transfer || transfer.id !== id || !win || win.isDestroyed() || closingWindows.has(win) || win.webContents !== sender)
+    return false
+  transfer.timer.refresh()
+  return true
+}
+
+/**
+ * @description 独立窗就绪后发起请求，保证此前发送的事件先于快照导出。
+ */
+function sendDockRequest(docKey: string): void {
+  const transfer = transfers.get(docKey)
+  const win = windows.get(docKey)
+  if (!transfer || transfer.sent || !attachReady.has(docKey) || !win || win.isDestroyed())
+    return
+  try {
+    win.webContents.send('event', {
+      event: 'agent-chat-dock-request',
+      payload: { docKey, id: transfer.id },
+    })
+    transfer.sent = true
+  }
+  catch (error) {
+    chatLog.warn('收回请求发送失败', error)
+    failDock(docKey, transfer.id)
+  }
 }
 
 /**
@@ -85,16 +202,17 @@ export function isUndocked(docKey: string): boolean {
  * @returns 至少向一个承载窗发送事件时为 true。
  */
 export function deliverAgentEvent(docKey: string, event: string, payload: unknown): boolean {
+  const transfer = transfers.get(docKey)
+  if (transfer) {
+    transfer.events.push({ event, payload })
+    return true
+  }
   const win = windows.get(docKey)
   if (event === 'agent-update') {
     const delivered = sendToReader(docKey, event, payload)
-    if (!win || win.isDestroyed())
-      return delivered
-    win.webContents.send('event', { event, payload })
-    return true
+    return (win && sendToChat(win, event, payload)) || delivered
   }
-  if (win && !win.isDestroyed()) {
-    win.webContents.send('event', { event, payload })
+  if (win && sendToChat(win, event, payload)) {
     if (event === 'agent-permission-resolved')
       sendToReader(docKey, event, payload)
     return true
@@ -143,13 +261,33 @@ export function undock(docKey: string, title: string, snapshot: string[]): void 
   attachReady.delete(docKey)
   pendingAttach.delete(docKey)
   bindMaximizedBroadcast(win)
-  win.once('close', () => {
-    if (windows.get(docKey) === win)
-      windows.delete(docKey)
-    if (pendingSnapshots.has(docKey))
-      pendingSnapshots.delete(docKey)
+  win.on('close', (event) => {
+    if (closingWindows.has(win))
+      return
+    // 标题栏关闭直接触发 Electron close，必须先取回渲染窗持有的会话。
+    event.preventDefault()
+    requestDock(docKey, false)
+  })
+  win.once('closed', () => {
+    if (windows.get(docKey) !== win)
+      return
+    windows.delete(docKey)
+    pendingSnapshots.delete(docKey)
     attachReady.delete(docKey)
     pendingAttach.delete(docKey)
+    if (!closingWindows.has(win)) {
+      sendToReader(docKey, 'agent-chat-closed', { docKey, interrupted: true })
+      releaseTransfer(docKey, true)
+    }
+    else {
+      clearTimeout(transfers.get(docKey)?.timer)
+      transfers.delete(docKey)
+    }
+  })
+  win.webContents.on('render-process-gone', (_event, details) => {
+    chatLog.warn('独立聊天窗渲染进程退出', details.reason)
+    if (!win.isDestroyed())
+      win.destroy()
   })
   win.once('ready-to-show', () => {
     win.show()
@@ -158,16 +296,37 @@ export function undock(docKey: string, title: string, snapshot: string[]): void 
 }
 
 /**
- * @description 请求收回：向该文档的聊天窗发收回请求，由聊天窗出快照走 return 流程；窗口不存在则忽略。
+ * @description 请求收回聊天窗，交接期间暂存事件以保证快照和流式更新的顺序。
+ * @param docKey 文档绑定键。
+ * @param openPanel 收回后是否展开侧栏。
+ * @returns 独立窗存在时为 true。
  */
-export function requestDock(docKey: string): void {
+export function requestDock(docKey: string, openPanel = true): boolean {
   const win = windows.get(docKey)
-  if (!win || win.isDestroyed())
-    return
-  win.webContents.send('event', {
-    event: 'agent-chat-dock-request',
-    payload: { docKey },
+  if (!win || win.isDestroyed()) {
+    sendToReader(docKey, 'agent-chat-closed', { docKey })
+    return false
+  }
+  const existing = transfers.get(docKey)
+  if (existing) {
+    existing.openPanel = openPanel
+    return true
+  }
+  const id = randomUUID()
+  const timer = setTimeout(() => {
+    chatLog.warn('收回聊天窗超时', docKey)
+    failDock(docKey, id)
+  }, DOCK_IDLE_MS)
+  timer.unref()
+  transfers.set(docKey, {
+    id,
+    openPanel,
+    sent: false,
+    events: [],
+    timer,
   })
+  sendDockRequest(docKey)
+  return true
 }
 
 /**
@@ -175,6 +334,14 @@ export function requestDock(docKey: string): void {
  *   否则返回 false（生产端就地应用到停靠面板 store）。
  */
 export function deliverAttach(docKey: string, op: unknown): boolean {
+  const transfer = transfers.get(docKey)
+  if (transfer) {
+    transfer.events.push({
+      event: 'chat-attach-deliver',
+      payload: { docKey, op },
+    })
+    return true
+  }
   const win = windows.get(docKey)
   if (!win || win.isDestroyed())
     return false
@@ -225,27 +392,40 @@ export function markAttachReady(docKey: string): void {
       pendingAttach.set(docKey, rest)
     }
   }
+  sendDockRequest(docKey)
 }
 
 /**
  * @description 收回完成：把聊天窗导出的快照转发给承载该文档的阅读标签，然后关闭聊天窗。
  * @remarks 标签已全部关闭（转发无目标）时只关窗；该路径的会话弃置由标签关闭钩子负责。
  */
-export function completeDock(docKey: string, snapshot: string[]): void {
+export function completeDock(docKey: string, snapshot: string[], id: string): void {
+  const transfer = transfers.get(docKey)
+  if (!transfer || transfer.id !== id)
+    throw new Error('收回请求已失效')
+  if (!snapshot.length) {
+    failDock(docKey, id)
+    throw new Error('聊天快照为空')
+  }
   pendingSnapshots.delete(docKey)
-  const id = randomUUID()
-  snapshot.forEach((data, index) => {
+  for (const [index, data] of snapshot.entries()) {
     const part: ChatPart = {
       id,
       data,
       index,
       last: index === snapshot.length - 1,
     }
-    sendToReader(docKey, 'agent-chat-return', { docKey, part })
-  })
+    if (!sendToReader(docKey, 'agent-chat-return', { docKey, part, openPanel: transfer.openPanel })) {
+      failDock(docKey, id)
+      throw new Error('聊天快照无法发送到阅读页')
+    }
+  }
+  releaseTransfer(docKey, true)
   const win = windows.get(docKey)
-  if (win && !win.isDestroyed())
+  if (win && !win.isDestroyed()) {
+    closingWindows.add(win)
     win.close()
+  }
 }
 
 /**
@@ -253,17 +433,20 @@ export function completeDock(docKey: string, snapshot: string[]): void {
  */
 export function closeForDoc(docKey: string): void {
   const win = windows.get(docKey)
-  if (win && !win.isDestroyed())
+  if (win && !win.isDestroyed()) {
+    closingWindows.add(win)
     win.close()
+  }
 }
 
 /**
  * @description 关闭全部独立聊天窗（存储迁移前与阅读标签一并收拢）。
  */
 export function closeAll(): void {
-  for (const [key, win] of [...windows]) {
-    if (!win.isDestroyed())
+  for (const win of windows.values()) {
+    if (!win.isDestroyed()) {
+      closingWindows.add(win)
       win.close()
-    windows.delete(key)
+    }
   }
 }

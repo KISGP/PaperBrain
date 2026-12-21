@@ -33,7 +33,7 @@ import { commands as updaterCommands } from '@main/domains/updater'
 import { commands as wordbookCommands } from '@main/domains/wordbook'
 import { commands as zoteroCommands } from '@main/domains/zotero'
 import { openLatexTab, openTab } from '@main/tabs'
-import { completeDock, deliverAttach, isUndocked, peekSnapshot, requestDock, undock } from '@main/windows/chatWindow'
+import { acceptDockPart, completeDock, deliverAttach, failDock, isUndocked, peekSnapshot, requestDock, undock } from '@main/windows/chatWindow'
 import { showMainWindow } from '@main/windows/mainWindow'
 import { closePreview, openPreview, resizePreview } from '@main/windows/preview'
 import { type ChatPart, ChatParts } from '@shared/chatSnapshot'
@@ -244,12 +244,15 @@ export async function invokeRoute(
       const docKey = String(a.docKey ?? '')
       if (!docKey)
         throw new Error('docKey 必填')
+      const id = String(a.id ?? '')
+      if (cmd === 'agent_chat_return' && !acceptDockPart(docKey, id, sender))
+        throw new Error('收回请求已失效')
       const uploads = chatUploads.get(sender) ?? new ChatParts()
       chatUploads.set(sender, uploads)
       const parts = uploads.accept(a.part as ChatPart)
       if (parts) {
         if (cmd === 'agent_chat_return')
-          completeDock(docKey, parts)
+          completeDock(docKey, parts, id)
         else undock(docKey, String(a.title ?? ''), parts)
       }
       return null
@@ -258,7 +261,13 @@ export async function invokeRoute(
       const docKey = String(a.docKey ?? '')
       if (!docKey)
         throw new Error('docKey 必填')
-      requestDock(docKey)
+      return requestDock(docKey)
+    }
+    case 'agent_chat_return_failed': {
+      const docKey = String(a.docKey ?? '')
+      const id = String(a.id ?? '')
+      if (acceptDockPart(docKey, id, sender))
+        failDock(docKey, id)
       return null
     }
     case 'agent_chat_state':

@@ -129,8 +129,10 @@ export interface ShellEventPayload {
   'tab-attachment-open': { paperId: string, fileName: string }
 
   // ---- 独立聊天窗 ----
-  'agent-chat-dock-request': { docKey: string }
-  'agent-chat-return': { docKey: string, snapshot: unknown }
+  'agent-chat-dock-request': { docKey: string, id: string }
+  'agent-chat-dock-failed': { docKey: string, id: string }
+  'agent-chat-closed': { docKey: string, interrupted?: boolean }
+  'agent-chat-return': { docKey: string, snapshot: unknown, openPanel: boolean }
   'chat-attach-ready': { docKey: string }
   'chat-attach-deliver': { docKey: string, op: ChatAttachOp }
 

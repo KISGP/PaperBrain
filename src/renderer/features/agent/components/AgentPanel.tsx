@@ -66,7 +66,8 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
   const presets = useAgentStore(s => s.presets)
   const attachDrafts = useAgentStore(s => s.attachDrafts[docKey])
   const pendingCitation = useAgentStore(s => s.inputCitation[docKey])
-  const [input, setInput] = useState('')
+  const input = useAgentStore(s => s.inputText[docKey] ?? '')
+  const setInput = useCallback((text: string) => useAgentStore.getState().setInputText(docKey, text), [docKey])
   const [sessionMenu, setSessionMenu] = useState(false)
   /** 本论文的库内会话清单（下拉数据源） */
   const [sessions, setSessions] = useState<ChatSession[]>([])
@@ -183,6 +184,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
     pagesProvider,
     attachDrafts,
     docKey,
+    setInput,
   ])
 
   // 引用 chip 数量增加即聚焦输入卡（面板打开/已开均可；删除减少不抢焦点）
@@ -200,12 +202,13 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
     if (!pendingCitation || pendingCitation.seq <= lastCiteSeqRef.current)
       return
     lastCiteSeqRef.current = pendingCitation.seq
-    setInput(cur => (cur.trim()
+    const cur = useAgentStore.getState().inputText[docKey] ?? ''
+    setInput(cur.trim()
       ? `${cur}\n\n${pendingCitation.text}`
-      : pendingCitation.text))
+      : pendingCitation.text)
     setFocusSeq(v => v + 1)
     useAgentStore.getState().consumeInputCitation(docKey)
-  }, [pendingCitation, docKey])
+  }, [pendingCitation, docKey, setInput])
 
   /** 新建会话（当前 agent）并刷新清单 */
   const createSession = useCallback(

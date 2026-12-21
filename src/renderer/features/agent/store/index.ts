@@ -111,6 +111,8 @@ const permissionInbox = new Map<string, AgentPermissionRequest[]>()
 export interface ChatSnapshot {
   conv: Conv
   pages: string[]
+  /** 尚未发送的输入文字。 */
+  inputText: string
   /** 输入卡引用 chip（含 base64 截图；发送后为空数组） */
   attachDrafts: ChatAttachDraft[]
   /** 待追加进输入卡的引用块（无则 null） */
@@ -185,6 +187,9 @@ export interface AgentStore {
   attachDrafts: Record<string, ChatAttachDraft[]>
   /** 待追加进输入卡的引用块（选区「添加到聊天」；承载键 docKey → 最新一条，消费后由面板清除） */
   inputCitation: Record<string, { seq: number, text: string }>
+  /** 各文档输入卡中尚未发送的文字。 */
+  inputText: Record<string, string>
+  setInputText: (docKey: string, text: string) => void
   setPanelOpen: (v: boolean) => void
   setUndocked: (docKey: string, v: boolean) => void
   /** 追加一条引用 chip（新 id 由本方法生成）。 */
@@ -337,6 +342,17 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
   undockedDocs: {},
   attachDrafts: {},
   inputCitation: {},
+  inputText: {},
+
+  setInputText: (docKey, text) => {
+    const inputText = {
+      ...get().inputText,
+    }
+    if (text)
+      inputText[docKey] = text
+    else delete inputText[docKey]
+    set({ inputText })
+  },
 
   setPanelOpen: (v) => {
     set({ panelOpen: v })
@@ -454,6 +470,7 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
         })),
       },
       pages,
+      inputText: get().inputText[docKey] ?? '',
       attachDrafts: (get().attachDrafts[docKey] ?? []).map(d => ({ ...d })),
       citation: get().inputCitation[docKey] ?? null,
     }
@@ -486,6 +503,12 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
     const citations = {
       ...get().inputCitation,
     }
+    const inputText = {
+      ...get().inputText,
+    }
+    if (snap.inputText)
+      inputText[docKey] = snap.inputText
+    else delete inputText[docKey]
     if (snap.citation)
       citations[docKey] = snap.citation
     else delete citations[docKey]
@@ -509,6 +532,7 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
       },
       attachDrafts: drafts,
       inputCitation: citations,
+      inputText,
     })
   },
 
@@ -639,16 +663,23 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
       if (!current)
         return
       const queued = permissionInbox.get(result.sessionId) ?? []
+      // 刷新期间可能已收到权限事件，保留此期间更新的状态。
       const permissionRequests = [
-        ...result.pendingPermissions,
+        ...(current.permissionRequests !== conv.permissionRequests
+          ? current.permissionRequests
+          : result.pendingPermissions),
         ...queued,
       ].filter(
         (request, index, all) => all.findIndex(item => item.requestId === request.requestId) === index,
       )
       patchConv(get, set, chatId, {
         acpSessionId: result.sessionId,
-        configOptions: result.configOptions as AgentConfigOption[],
-        modes: result.modes,
+        configOptions: current.configOptions !== conv.configOptions
+          ? current.configOptions
+          : result.configOptions as AgentConfigOption[],
+        modes: current.modes !== conv.modes
+          ? current.modes
+          : result.modes,
         permissionRequests,
       })
       permissionInbox.delete(result.sessionId)

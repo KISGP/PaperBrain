@@ -137,7 +137,7 @@ const returnedChats = new ChatParts()
 /**
  * @description 保持窗口 API 的快照语义，限制单次跨进程克隆量。
  */
-async function sendChatSnapshot(cmd: string, { snapshot, ...args }: { docKey: string, title?: string, snapshot: unknown }): Promise<null> {
+async function sendChatSnapshot(cmd: string, { snapshot, ...args }: { docKey: string, title?: string, id?: string, snapshot: unknown }): Promise<null> {
   const json = JSON.stringify(snapshot)
   if (!json)
     throw new Error('聊天快照为空')
@@ -186,12 +186,13 @@ ipcRenderer.on('event', (_e: unknown, m: unknown) => {
   if (!set || set.size === 0)
     return
   if (env.event === 'agent-chat-return') {
-    const { docKey, part } = env.payload as { docKey: string, part: ChatPart }
+    const { docKey, part, openPanel } = env.payload as { docKey: string, part: ChatPart, openPanel: boolean }
     const parts = returnedChats.accept(part)
     if (!parts)
       return
     env.payload = {
       docKey,
+      openPanel,
       snapshot: JSON.parse(parts.join('')) as unknown,
     }
   }
@@ -733,8 +734,9 @@ const api = {
   agentChatUndock: (args: { docKey: string, title: string, snapshot: unknown }) =>
     sendChatSnapshot('agent_chat_undock', args),
   agentChatDock: (docKey: string) => invoke('agent_chat_dock', { docKey }),
-  agentChatReturn: (args: { docKey: string, snapshot: unknown }) =>
+  agentChatReturn: (args: { docKey: string, id: string, snapshot: unknown }) =>
     sendChatSnapshot('agent_chat_return', args),
+  agentChatReturnFailed: (docKey: string, id: string) => invoke('agent_chat_return_failed', { docKey, id }),
   agentChatState: (docKey: string) => invoke('agent_chat_state', { docKey }),
   agentChatSnapshotGet: readChatSnapshot,
   /* 「添加到聊天」op 路由：undocked 转发独立窗（routed=true），否则生产端本地应用 */

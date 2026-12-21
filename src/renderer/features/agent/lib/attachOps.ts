@@ -11,6 +11,21 @@ import toast from 'react-hot-toast'
 
 export type { ChatAttachOp }
 
+const pendingImages = new Map<string, Set<Promise<void>>>()
+
+/**
+ * @description 等待文档的引用截图完成，避免窗口交接时留下无法回填的引用。
+ * @param docKey 文档绑定键。
+ */
+export async function waitForChatAttachments(docKey: string): Promise<void> {
+  for (;;) {
+    const pending = pendingImages.get(docKey)
+    if (!pending?.size)
+      return
+    await Promise.all([...pending])
+  }
+}
+
 /**
  * @description 把 op 应用到本地 store（权威窗内执行；region 异步裁剪回填，失败 toast+失败态）。
  */
@@ -33,7 +48,7 @@ export function applyChatAttachOp(
     image: null,
     status: 'loading',
   })
-  void (async () => {
+  const task = (async () => {
     try {
       const img = (await window.api.chatAttachImage(
         ids.paperId,
@@ -50,6 +65,15 @@ export function applyChatAttachOp(
       useAgentStore.getState().patchAttachDraft(docKey, id, { status: 'failed' })
     }
   })()
+  const pending = pendingImages.get(docKey) ?? new Set<Promise<void>>()
+  pending.add(task)
+  pendingImages.set(docKey, pending)
+  const release = () => {
+    pending.delete(task)
+    if (!pending.size && pendingImages.get(docKey) === pending)
+      pendingImages.delete(docKey)
+  }
+  void task.then(release, release)
 }
 
 /**

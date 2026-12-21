@@ -1345,14 +1345,19 @@ export interface Api extends ZoteroApi {
   /**
    * @description 请求收回：向该文档的聊天窗发收回请求，由聊天窗出快照走 return 流程。
    */
-  agentChatDock: (docKey: string) => Promise<null>
+  agentChatDock: (docKey: string) => Promise<boolean>
   /**
    * @description 收回完成：快照转发给承载该文档的阅读标签并关闭聊天窗（聊天窗调用）。
    */
   agentChatReturn: (args: {
     docKey: string
+    id: string
     snapshot: unknown
   }) => Promise<null>
+  /**
+   * @description 快照回传失败时恢复独立窗的事件投递。
+   */
+  agentChatReturnFailed: (docKey: string, id: string) => Promise<null>
   /**
    * @description 查询该文档聊天是否弹在独立窗（阅读窗重载/切标签后校准用）。
    */
