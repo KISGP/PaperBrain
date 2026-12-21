@@ -8,7 +8,7 @@ import { type AgentPreset, DEFAULT_AGENT_PRESETS, presetsOf } from '@renderer/fe
 import { msgsToRows, nextMsgId, rowsToMsgs } from '@renderer/features/agent/store/chatRows'
 import { appendThoughtMsg, systemNoteMsg, toolNoteMsg } from '@renderer/features/agent/store/messageOps'
 import { logger } from '@renderer/lib/logger'
-import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatSession, type PromptPart } from '@shared/types'
+import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatSession, type PromptPart } from '@shared/types'
 import toast from 'react-hot-toast'
 import { create } from 'zustand'
 
@@ -87,6 +87,7 @@ interface Conv {
   opened: boolean
   configOptions: AgentConfigOption[]
   modes: AgentModeState | null
+  contextUsage: AgentContextUsage | null
   permissionRequests: AgentPermissionRequest[]
   msgs: AgentMsg[]
   /** 本轮累计的批注调用记录（调试快照导出用） */
@@ -234,8 +235,8 @@ export interface AgentStore {
    */
   send: (chatId: string, args: { text: string, refs?: ChatAttachDraft[], pagesProvider?: () => Promise<string[]> }) => Promise<boolean>
   cancel: (chatId: string) => Promise<void>
-  /** 更新会话配置选项（模型选择），成功后回写 conv.configOptions */
-  setConfigOption: (chatId: string, configId: string, value: string | boolean) => Promise<void>
+  /** 更新会话配置选项，成功后回写配置并返回 true。 */
+  setConfigOption: (chatId: string, configId: string, value: string | boolean) => Promise<boolean>
   /** 切换 Agent 提供的原生 ACP v1 会话模式。 */
   setMode: (chatId: string, modeId: string) => Promise<void>
   /** 将用户选择的权限选项回传 ACP。 */
@@ -244,6 +245,8 @@ export interface AgentStore {
   updateModes: (sessionId: string, modes: AgentModeState | null) => void
   /** 更新 Agent 提供的会话配置选项。 */
   updateConfigOptions: (sessionId: string, configOptions: unknown[]) => void
+  /** 更新 Agent 提供的会话上下文用量。 */
+  updateContextUsage: (sessionId: string, contextUsage: AgentContextUsage) => void
   /** 接收待授权的 Agent 操作。 */
   addPermissionRequest: (request: AgentPermissionRequest) => void
   /** 移除已结算的权限请求。 */
@@ -271,6 +274,7 @@ function convOf(get: () => AgentStore, chatId: string, seed?: Partial<Conv>): Co
       opened: false,
       configOptions: [],
       modes: null,
+      contextUsage: null,
       permissionRequests: [],
       msgs: [],
       annCalls: [],
@@ -634,6 +638,9 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
         acpSessionId: r.sessionId,
         configOptions: r.configOptions as AgentConfigOption[],
         modes: r.modes,
+        contextUsage: r.resumed
+          ? get().convs[chatId]?.contextUsage ?? null
+          : null,
         permissionRequests,
         opened: true,
         connecting: false,
@@ -680,6 +687,7 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
         modes: current.modes !== conv.modes
           ? current.modes
           : result.modes,
+        contextUsage: result.resumed ? current.contextUsage : null,
         permissionRequests,
       })
       permissionInbox.delete(result.sessionId)
@@ -796,10 +804,11 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
   setConfigOption: async (chatId, configId, value) => {
     const conv = get().convs[chatId]
     if (!conv?.acpSessionId)
-      return
+      return false
     try {
       const r = (await window.api.agentSetConfigOption(conv.acpSessionId, configId, value))
       patchConv(get, set, chatId, { configOptions: r.configOptions as AgentConfigOption[] })
+      return true
     }
     catch (e) {
       logger().warn('[agent] 会话配置更新失败:', e instanceof Error
@@ -820,6 +829,7 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
         dirty: true,
       })
       void persist(get, set, chatId)
+      return false
     }
   },
 
@@ -887,6 +897,12 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
     const chatId = chatIdOfSession(get, sessionId)
     if (chatId)
       patchConv(get, set, chatId, { configOptions: configOptions as AgentConfigOption[] })
+  },
+
+  updateContextUsage: (sessionId, contextUsage) => {
+    const chatId = chatIdOfSession(get, sessionId)
+    if (chatId)
+      patchConv(get, set, chatId, { contextUsage })
   },
 
   addPermissionRequest: (request) => {

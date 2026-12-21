@@ -18,6 +18,7 @@ import {
 } from '@renderer/features/agent/components/ai/message-scroller'
 import { PermissionPrompt } from '@renderer/features/agent/components/ai/permission-prompt'
 import { ChatMessages } from '@renderer/features/agent/components/ChatMessages'
+import { setModelOptionPreservingReasoning } from '@renderer/features/agent/lib/modelOptions'
 import { type ChatAttachDraft } from '@renderer/features/agent/store'
 import { type ChatCardItem, useChatStore } from '@renderer/features/agent/store/chat'
 import { agentIconOf } from '@renderer/lib/agentIcons'
@@ -277,6 +278,7 @@ export default function ChatPage() {
       agentId: current.agentId,
       configOptions: current.configOptions,
       modes: current.modes,
+      contextUsage: current.contextUsage,
       connecting: current.connecting,
       connectError: current.connectError,
       contextRebuilt: current.contextRebuilt,
@@ -362,6 +364,7 @@ export default function ChatPage() {
     : undefined
   const busy = conv?.busy ?? false
   const modelOption = (conv?.configOptions ?? []).find(c => c.category === 'model')
+  const reasoningOption = (conv?.configOptions ?? []).find(c => c.category === 'thought_level')
   const modeOption = (conv?.configOptions ?? []).find(c => c.category === 'mode')
   const permissionRequest = conv?.permission
   const generatingElsewhere = generatingId != null && generatingId !== activeId
@@ -530,9 +533,23 @@ export default function ChatPage() {
             : undefined
         }
         modelOption={modelOption}
-        onModelChange={(value) => {
-          if (activeId && modelOption)
-            void useChatStore.getState().setConfigOption(activeId, modelOption.id, value)
+        reasoningOption={reasoningOption}
+        contextUsage={conv?.contextUsage}
+        onModelChange={async (value) => {
+          if (!activeId || !modelOption)
+            return
+          const chatId = activeId
+          const store = useChatStore.getState()
+          await setModelOptionPreservingReasoning(
+            modelOption,
+            value,
+            () => useChatStore.getState().convs[chatId]?.configOptions ?? [],
+            (configId, selected) => store.setConfigOption(chatId, configId, selected),
+          )
+        }}
+        onReasoningChange={async (value) => {
+          if (activeId && reasoningOption)
+            await useChatStore.getState().setConfigOption(activeId, reasoningOption.id, value)
         }}
         modeOption={modeOption}
         modeState={conv?.modes}
@@ -556,6 +573,7 @@ export default function ChatPage() {
     input,
     modeOption,
     modelOption,
+    reasoningOption,
     permissionRequest,
     submitFromInput,
     usableAgents,

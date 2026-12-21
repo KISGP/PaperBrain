@@ -23,3 +23,32 @@ export function flattenModelOptions(option: AgentConfigOption): ModelChoice[] {
   }
   return out
 }
+
+/**
+ * @description 切换模型后，若新模型仍支持原推理等级则恢复该等级；否则保留 Agent 返回的模型默认值。
+ * @param modelOption 当前会话的模型配置项。
+ * @param modelValue 用户选择的模型值。
+ * @param getOptions 读取会话最新配置项，必须在模型配置更新完成后读取。
+ * @param setOption 提交一个 ACP 会话配置项。
+ * @returns 模型配置更新完成后，必要时完成推理等级恢复。
+ */
+export async function setModelOptionPreservingReasoning(
+  modelOption: AgentConfigOption,
+  modelValue: string,
+  getOptions: () => AgentConfigOption[],
+  setOption: (configId: string, value: string) => Promise<boolean>,
+): Promise<void> {
+  const previousReasoning = getOptions().find(option => option.category === 'thought_level')
+  const previousValue = typeof previousReasoning?.currentValue === 'string'
+    ? previousReasoning.currentValue
+    : null
+  const changed = await setOption(modelOption.id, modelValue)
+  if (!changed || previousValue === null)
+    return
+
+  const updatedReasoning = getOptions().find(option => option.category === 'thought_level')
+  if (!updatedReasoning || updatedReasoning.currentValue === previousValue)
+    return
+  if (flattenModelOptions(updatedReasoning).some(choice => choice.value === previousValue))
+    await setOption(updatedReasoning.id, previousValue)
+}

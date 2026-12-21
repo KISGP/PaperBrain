@@ -19,7 +19,7 @@ import { papers } from '@main/infra/db/drizzle'
 import { AGENT_TOOL_GROUPS, toolGroupEnabledOf, toolGroupOf } from '@shared/agent/toolGroups'
 import { chatDocKey, paperDocKey } from '@shared/docKey'
 import { annColorsOf } from '@shared/lib/annColors'
-import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatMessage, type ChatSession, type PromptPart } from '@shared/types'
+import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatMessage, type ChatSession, type PromptPart } from '@shared/types'
 
 // 域类型统一从这里出口（commands.ts / api 消费方按此 import）
 export type { AgentInfo, AgentTestResult, AgentUpdate, AnnotateResolve } from '@main/domains/agent/types'
@@ -688,7 +688,7 @@ export class AgentService {
     const u = (params.update ?? {}) as Record<string, unknown>
     const kind = String(u.sessionUpdate ?? '')
     const session = this.store.get(sessionId)
-    if (this.loadingSessions.has(sessionId) && kind !== 'current_mode_update' && kind !== 'config_option_update')
+    if (this.loadingSessions.has(sessionId) && kind !== 'current_mode_update' && kind !== 'config_option_update' && kind !== 'usage_update')
       return
     if (!session)
       return
@@ -709,6 +709,52 @@ export class AgentService {
       if (session)
         session.configOptions = configOptions
       out = { sessionId, kind: 'config', configOptions }
+    }
+    else if (kind === 'usage_update') {
+      const used = u.used
+      const size = u.size
+      if (
+        typeof used !== 'number'
+        || !Number.isSafeInteger(used)
+        || used < 0
+        || typeof size !== 'number'
+        || !Number.isSafeInteger(size)
+        || size <= 0
+      ) {
+        svcLog.warn('[agent] 丢弃无效 ACP usage_update:', sessionId)
+      }
+      else {
+        const rawCost = u.cost
+        let cost: AgentContextUsage['cost']
+        if (rawCost != null) {
+          if (typeof rawCost === 'object' && !Array.isArray(rawCost)) {
+            const amount = (rawCost as Record<string, unknown>).amount
+            const currency = (rawCost as Record<string, unknown>).currency
+            if (
+              typeof amount === 'number'
+              && Number.isFinite(amount)
+              && amount >= 0
+              && typeof currency === 'string'
+              && currency.trim()
+            ) {
+              cost = {
+                amount,
+                currency: currency.trim(),
+              }
+            }
+            else {
+              svcLog.warn('[agent] 忽略无效 ACP usage_update cost:', sessionId)
+            }
+          }
+          else {
+            svcLog.warn('[agent] 忽略无效 ACP usage_update cost:', sessionId)
+          }
+        }
+        const contextUsage: AgentContextUsage = { used, size }
+        if (cost)
+          contextUsage.cost = cost
+        out = { sessionId, kind: 'usage', contextUsage }
+      }
     }
     else if (kind === 'agent_message_chunk') {
       const content = (u.content ?? {}) as Record<string, unknown>

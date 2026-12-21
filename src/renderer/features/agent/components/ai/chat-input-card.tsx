@@ -7,23 +7,21 @@
 import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
 import { Textarea } from '@renderer/components/ui/Textarea'
+import { ModelReasoningMenu } from '@renderer/features/agent/components/ai/model-reasoning-menu'
+import { ContextUsageMeter } from '@renderer/features/agent/components/ContextUsageMeter'
 import { flattenModelOptions, type ModelChoice } from '@renderer/features/agent/lib/modelOptions'
 import { type AgentAvailability, type AgentConfigOption, type ChatAttachDraft } from '@renderer/features/agent/store'
 import { agentIconOf } from '@renderer/lib/agentIcons'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { logger } from '@renderer/lib/logger'
-import { type AgentModeState } from '@shared/types'
+import { type AgentContextUsage, type AgentModeState } from '@shared/types'
 import { ArrowUp, Bot, Check, ChevronDown, ImageOff, Loader, Paperclip, RefreshCw, ShieldAlert, Square, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import Zmage from 'react-zmage'
 
 const MENU_CLS
   = 'absolute bottom-full left-0 z-30 mb-1.5 min-w-[190px] max-h-72 overflow-y-auto rounded-lg border border-panel-border bg-panel py-1 shadow-float'
-// 模型菜单锚在底行右端：右对齐向左展开（left-0 会越出面板/窗口右缘被裁）
-const MODEL_MENU_CLS
-  = 'absolute bottom-full right-0 z-30 mb-1.5 min-w-[190px] max-h-72 overflow-y-auto rounded-lg border border-panel-border bg-panel py-1 shadow-float'
-
 /**
  * @description 取配置项里当前选中的模型显示名（兼容扁平与分组两结构）。
  */
@@ -69,7 +67,13 @@ export interface ChatInputCardProps {
   // 点击连接失败状态后重试。
   onRetryConnection?: () => void
   modelOption?: AgentConfigOption
-  onModelChange?: (v: string) => void
+  onModelChange?: (v: string) => Promise<void>
+  /** 当前 ACP 推理等级配置项（category=thought_level）。 */
+  reasoningOption?: AgentConfigOption
+  /** 选择一个 ACP 推理等级值。 */
+  onReasoningChange?: (v: string) => Promise<void>
+  /** 当前 ACP 会话最近一次上报的上下文用量。 */
+  contextUsage?: AgentContextUsage | null
   modeOption?: AgentConfigOption
   modeState?: AgentModeState | null
   onModeOptionChange?: (configId: string, value: string) => void
@@ -105,6 +109,9 @@ export function ChatInputCard({
   onRetryConnection,
   modelOption,
   onModelChange,
+  reasoningOption,
+  onReasoningChange,
+  contextUsage,
   modeOption,
   modeState,
   onModeOptionChange,
@@ -117,17 +124,40 @@ export function ChatInputCard({
   className,
 }: ChatInputCardProps) {
   const [seg, setSeg] = useState<'agent' | 'model' | 'mode' | null>(null)
+  const modelMenuId = useId()
+  const modelMenuRef = useRef<HTMLDivElement>(null)
+  const modelTriggerRef = useRef<HTMLButtonElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (!seg)
       return
     const onDown = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest('[data-chat-input]'))
+      if (seg === 'model' && !modelMenuRef.current?.contains(e.target as Node))
+        setSeg(null)
+      else if (!(e.target as HTMLElement).closest('[data-chat-input]'))
+        setSeg(null)
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (seg === 'model' && e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        setSeg(null)
+        modelTriggerRef.current?.focus()
+      }
+    }
+    const onFocus = (e: FocusEvent) => {
+      if (seg === 'model' && !modelMenuRef.current?.contains(e.target as Node))
         setSeg(null)
     }
     document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKeyDown, true)
+    document.addEventListener('focusin', onFocus)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKeyDown, true)
+      document.removeEventListener('focusin', onFocus)
+    }
   }, [seg])
   useEffect(() => {
     if (focusSignal)
@@ -138,9 +168,9 @@ export function ChatInputCard({
   const curIcon = cur
     ? agentIconOf(cur.id)
     : null
-  const choices = useMemo<ModelChoice[]>(() => (modelOption
-    ? flattenModelOptions(modelOption)
-    : []), [modelOption])
+  const reasoningChoices = useMemo<ModelChoice[]>(() => (reasoningOption
+    ? flattenModelOptions(reasoningOption)
+    : []), [reasoningOption])
   const modeChoices = useMemo<ModelChoice[]>(() => (modeOption
     ? flattenModelOptions(modeOption)
     : []), [modeOption])
@@ -150,8 +180,15 @@ export function ChatInputCard({
   const { label: modelLabel, selectable: modelSelectable } = modelOption
     ? modelLabelOf(modelOption)
     : { label: '', selectable: false }
+  const reasoningLabel = reasoningOption
+    ? reasoningChoices.find(choice => choice.value === reasoningOption.currentValue)?.name ?? String(reasoningOption.currentValue)
+    : ''
+  const combinedModelLabel = reasoningOption
+    ? `${modelLabel} · ${reasoningLabel}`
+    : modelLabel
   const hasAgentMenu = !!onAgentChange && agents.length > 0
-  const hasModelMenu = modelSelectable && !!onModelChange
+  const hasModelMenu = (modelSelectable && !!onModelChange)
+    || (reasoningChoices.length > 1 && !!onReasoningChange)
   const nativeModes = activeModeOption
     ? []
     : modeState?.availableModes ?? []
@@ -170,8 +207,7 @@ export function ChatInputCard({
     <div
       data-chat-input
       className={cn(
-        'shadow-float rounded-2xl border border-panel-border bg-panel-soft px-3 pt-2 pb-2.5 transition-colors',
-        'focus-within:border-accent',
+        'rounded-2xl border border-panel-border bg-panel px-3 pt-2 pb-2.5 shadow-pb-float transition-colors',
         className,
       )}
       onDragOver={(e) => {
@@ -282,7 +318,7 @@ export function ChatInputCard({
               ? null
               : 'agent'))}
             className={cn(
-              '-ml-1 flex h-7 items-center gap-1.5 rounded-full pr-1',
+              '-ml-1 flex h-7 items-center gap-1.5 rounded-full px-3',
               hasAgentMenu ? 'cursor-pointer hover:bg-hover' : 'cursor-default',
             )}
             title={cur ? cur.name : agentId}
@@ -361,23 +397,88 @@ export function ChatInputCard({
         placeholder={placeholder}
       />
 
-      {/* 底行：模型钮与发送/停止钮靠右 */}
+      {/* 底行：附件与权限靠左，用量、模型与发送操作靠右。 */}
       <div className="flex items-center justify-between gap-1 pt-1">
-        {onAddImages
-          ? (
+        <div className="flex min-w-0 items-center gap-1">
+          {onAddImages
+            ? (
+                <Button
+                  variant="ghost"
+                  type="button"
+                  onClick={() => imageInputRef.current?.click()}
+                  disabled={disabled}
+                  className="flex size-pane-label flex-none cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                  title="添加图片"
+                  aria-label="添加图片"
+                >
+                  <Paperclip size={14} />
+                </Button>
+              )
+            : null}
+          {!connectionStatus && hasModeControl && (
+            <div className="relative">
               <Button
                 variant="ghost"
                 type="button"
-                onClick={() => imageInputRef.current?.click()}
-                disabled={disabled}
-                className="flex size-pane-label flex-none cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
-                title="添加图片"
-                aria-label="添加图片"
+                onClick={() => hasModeMenu && setSeg(v => (v === 'mode'
+                  ? null
+                  : 'mode'))}
+                className={cn(
+                  'flex h-6.5 max-w-37.5 cursor-pointer items-center gap-1 rounded-full px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-text',
+                  !hasModeMenu && 'cursor-default hover:bg-transparent hover:text-muted',
+                )}
+                title={activeModeOption?.name ?? modeLabel}
+                aria-label={`Agent 模式：${modeLabel}`}
               >
-                <Paperclip size={14} />
+                <ShieldAlert size={12} className="flex-none" />
+                <span className="min-w-0 truncate">{modeLabel}</span>
+                {hasModeMenu && <ChevronDown size={11} className="flex-none text-faint" />}
               </Button>
-            )
-          : <span />}
+              {seg === 'mode' && hasModeMenu && (
+                <div className={MENU_CLS}>
+                  {activeModeOption
+                    ? modeChoices.map(choice => (
+                        <Button
+                          variant="ghost"
+                          key={choice.value}
+                          type="button"
+                          onClick={() => {
+                            setSeg(null)
+                            logger().info(`[agent-mode] 用户选择 configId=${activeModeOption.id} value=${choice.value}`)
+                            onModeOptionChange?.(activeModeOption.id, choice.value)
+                          }}
+                          className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-hover"
+                        >
+                          <span className="truncate">
+                            {choice.group
+                              ? `${choice.group} · ${choice.name}`
+                              : choice.name}
+                          </span>
+                          {choice.value === activeModeOption.currentValue && <Check size={12} className="flex-none text-accent" />}
+                        </Button>
+                      ))
+                    : nativeModes.map(mode => (
+                        <Button
+                          variant="ghost"
+                          key={mode.id}
+                          type="button"
+                          onClick={() => {
+                            setSeg(null)
+                            logger().info(`[agent-mode] 用户选择 modeId=${mode.id}`)
+                            onModeChange?.(mode.id)
+                          }}
+                          className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-hover"
+                          title={mode.description}
+                        >
+                          <span className="truncate">{mode.name}</span>
+                          {mode.id === modeState?.currentModeId && <Check size={12} className="flex-none text-accent" />}
+                        </Button>
+                      ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
         <div className="flex items-center justify-end gap-1">
           {connectionStatus?.kind === 'connecting'
             ? (
@@ -403,124 +504,43 @@ export function ChatInputCard({
                 )
               : (
                   <>
-                    {hasModeControl && (
-                      <div className="relative">
-                        <Button
-                          variant="ghost"
-                          type="button"
-                          onClick={() => hasModeMenu && setSeg(v => (v === 'mode'
-                            ? null
-                            : 'mode'))}
-                          className={cn(
-                            'flex h-6.5 max-w-37.5 cursor-pointer items-center gap-1 rounded-md px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-text',
-                            !hasModeMenu && 'cursor-default hover:bg-transparent hover:text-muted',
-                          )}
-                          title={activeModeOption?.name ?? modeLabel}
-                          aria-label={`Agent 模式：${modeLabel}`}
-                        >
-                          <ShieldAlert size={12} className="flex-none" />
-                          <span className="min-w-0 truncate">{modeLabel}</span>
-                          {hasModeMenu && <ChevronDown size={11} className="flex-none text-faint" />}
-                        </Button>
-                        {seg === 'mode' && hasModeMenu && (
-                          <div className={MODEL_MENU_CLS}>
-                            {activeModeOption
-                              ? modeChoices.map(choice => (
-                                  <Button
-                                    variant="ghost"
-                                    key={choice.value}
-                                    type="button"
-                                    onClick={() => {
-                                      setSeg(null)
-                                      logger().info(`[agent-mode] 用户选择 configId=${activeModeOption.id} value=${choice.value}`)
-                                      onModeOptionChange?.(activeModeOption.id, choice.value)
-                                    }}
-                                    className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-hover"
-                                  >
-                                    <span className="truncate">
-                                      {choice.group
-                                        ? `${choice.group} · ${choice.name}`
-                                        : choice.name}
-                                    </span>
-                                    {choice.value === activeModeOption.currentValue && <Check size={12} className="flex-none text-accent" />}
-                                  </Button>
-                                ))
-                              : nativeModes.map(mode => (
-                                  <Button
-                                    variant="ghost"
-                                    key={mode.id}
-                                    type="button"
-                                    onClick={() => {
-                                      setSeg(null)
-                                      logger().info(`[agent-mode] 用户选择 modeId=${mode.id}`)
-                                      onModeChange?.(mode.id)
-                                    }}
-                                    className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-hover"
-                                    title={mode.description}
-                                  >
-                                    <span className="truncate">{mode.name}</span>
-                                    {mode.id === modeState?.currentModeId && <Check size={12} className="flex-none text-accent" />}
-                                  </Button>
-                                ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                    {contextUsage && <ContextUsageMeter usage={contextUsage} />}
                     {modelOption && (
-                      <div className="relative">
+                      <div ref={modelMenuRef} className="relative">
                         <Button
+                          ref={modelTriggerRef}
                           variant="ghost"
                           type="button"
                           onClick={() => hasModelMenu && setSeg(v => (v === 'model'
                             ? null
                             : 'model'))}
                           className={cn(
-                            'flex h-6.5 cursor-pointer items-center gap-1 rounded-md px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-text',
+                            'flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-text',
                             !hasModelMenu && 'cursor-default hover:bg-transparent hover:text-muted',
                           )}
-                          title={modelLabel}
+                          title={combinedModelLabel}
+                          aria-haspopup={hasModelMenu
+                            ? 'dialog'
+                            : undefined}
+                          aria-expanded={hasModelMenu
+                            ? seg === 'model'
+                            : undefined}
+                          aria-controls={seg === 'model'
+                            ? modelMenuId
+                            : undefined}
                         >
-                          <span className="min-w-0 truncate">{modelLabel}</span>
+                          <span className="min-w-0 truncate">{combinedModelLabel}</span>
                           {hasModelMenu && <ChevronDown size={11} className="flex-none text-faint" />}
                         </Button>
                         {seg === 'model' && hasModelMenu && (
-                          <div className={MODEL_MENU_CLS}>
-                            {(() => {
-                              const groups = new Map<string | null, ModelChoice[]>()
-                              for (const c of choices) {
-                                const arr = groups.get(c.group)
-                                if (arr)
-                                  arr.push(c)
-                                else groups.set(c.group, [c])
-                              }
-                              const current = modelOption.currentValue
-                              return Array.from(groups.entries()).map(([group, items]) => (
-                                <div key={group ?? '_'}>
-                                  {group && <div className="px-2.5 pt-1.5 pb-0.5 text-xs text-faint">{group}</div>}
-                                  {items.map(c => (
-                                    <Button
-                                      variant="ghost"
-                                      key={c.value}
-                                      type="button"
-                                      onClick={() => {
-                                        setSeg(null)
-                                        onModelChange?.(c.value)
-                                      }}
-                                      className={
-                                        `flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-hover ${
-                                          c.value === current
-                                            ? 'text-text'
-                                            : 'text-muted'}`
-                                      }
-                                    >
-                                      <span className="truncate">{c.name}</span>
-                                      {c.value === current && <Check size={12} className="flex-none text-accent" />}
-                                    </Button>
-                                  ))}
-                                </div>
-                              ))
-                            })()}
-                          </div>
+                          <ModelReasoningMenu
+                            id={modelMenuId}
+                            modelOption={modelOption}
+                            modelLabel={modelLabel}
+                            reasoningOption={reasoningOption}
+                            onModelChange={onModelChange}
+                            onReasoningChange={onReasoningChange}
+                          />
                         )}
                       </div>
                     )}

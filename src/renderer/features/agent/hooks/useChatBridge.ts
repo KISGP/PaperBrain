@@ -34,6 +34,10 @@ export function useChatBridge(): void {
         case 'config':
           store.updateConfigOptions(u.sessionId, u.configOptions ?? [])
           break
+        case 'usage':
+          if (u.contextUsage)
+            store.updateContextUsage(u.sessionId, u.contextUsage)
+          break
         case 'done':
           store.finish(u.sessionId, u.stopReason)
           break

@@ -1,5 +1,5 @@
 import { type ChildProcess } from 'node:child_process'
-import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type PaperTextSource } from '@shared/types'
+import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type PaperTextSource } from '@shared/types'
 import log from 'electron-log/main'
 
 /**
@@ -157,7 +157,7 @@ export interface ChatDataSources {
 export interface AgentUpdate {
   sessionId: string
   /** system=agent 内核注入的提示行（如 codex 恢复会话时的模型不一致警告），非模型输出 */
-  kind: 'chunk' | 'thought' | 'tool' | 'status' | 'done' | 'error' | 'mode' | 'config' | 'system'
+  kind: 'chunk' | 'thought' | 'tool' | 'status' | 'done' | 'error' | 'mode' | 'config' | 'system' | 'usage'
   text?: string
   title?: string
   status?: string
@@ -170,6 +170,8 @@ export interface AgentUpdate {
   modes?: AgentModeState | null
   /** ACP 会话配置选项更新专用。 */
   configOptions?: unknown[]
+  /** ACP 上下文用量更新专用。 */
+  contextUsage?: AgentContextUsage
 }
 
 /**

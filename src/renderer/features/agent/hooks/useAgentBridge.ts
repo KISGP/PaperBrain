@@ -96,6 +96,8 @@ export function useAgentUpdates(): void {
           store.updateModes(p.sessionId, p.modes ?? null)
         else if (p.kind === 'config')
           store.updateConfigOptions(p.sessionId, p.configOptions ?? [])
+        else if (p.kind === 'usage' && p.contextUsage)
+          store.updateContextUsage(p.sessionId, p.contextUsage)
         else if (p.kind === 'done')
           store.finish(p.sessionId, p.stopReason)
         else if (p.kind === 'error')

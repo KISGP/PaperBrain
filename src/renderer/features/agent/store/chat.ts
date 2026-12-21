@@ -9,7 +9,7 @@ import { appendThoughtMsg, systemNoteMsg, toolNoteMsg } from '@renderer/features
 import { logger } from '@renderer/lib/logger'
 import { paperPayloadFromItem } from '@renderer/lib/paperPayload'
 import { startPdfDownload } from '@renderer/store/pdfDownload'
-import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatSession } from '@shared/types'
+import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatSession } from '@shared/types'
 import toast from 'react-hot-toast'
 import { create } from 'zustand'
 
@@ -42,6 +42,7 @@ interface ChatConv {
   opened: boolean
   configOptions: AgentConfigOption[]
   modes: AgentModeState | null
+  contextUsage: AgentContextUsage | null
   permissionRequests: AgentPermissionRequest[]
   msgs: AgentMsg[]
   busy: boolean
@@ -75,11 +76,12 @@ interface ChatStore {
   deleteSession: (id: string) => Promise<void>
   send: (chatId: string, args: { text: string, refs?: ChatAttachDraft[] }) => Promise<boolean>
   cancel: (chatId: string) => Promise<void>
-  setConfigOption: (chatId: string, configId: string, value: string | boolean) => Promise<void>
+  setConfigOption: (chatId: string, configId: string, value: string | boolean) => Promise<boolean>
   setMode: (chatId: string, modeId: string) => Promise<void>
   respondToPermission: (chatId: string, requestId: string, optionId: string | null) => Promise<void>
   updateModes: (sessionId: string, modes: AgentModeState | null) => void
   updateConfigOptions: (sessionId: string, configOptions: unknown[]) => void
+  updateContextUsage: (sessionId: string, contextUsage: AgentContextUsage) => void
   addPermissionRequest: (request: AgentPermissionRequest) => void
   removePermissionRequest: (sessionId: string, requestId: string) => void
   /** 搜索卡片入库（判重命中转「已在库」；PDF 直链按下载设置跟随） */
@@ -104,6 +106,7 @@ function convOf(get: () => ChatStore, chatId: string, agentId = ''): ChatConv {
       opened: false,
       configOptions: [],
       modes: null,
+      contextUsage: null,
       permissionRequests: [],
       msgs: [],
       busy: false,
@@ -235,6 +238,9 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         acpSessionId: r.sessionId,
         configOptions: r.configOptions as AgentConfigOption[],
         modes: r.modes,
+        contextUsage: r.resumed
+          ? get().convs[chatId]?.contextUsage ?? null
+          : null,
         permissionRequests: r.pendingPermissions,
         opened: true,
         connecting: false,
@@ -309,6 +315,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         acpSessionId: null,
         configOptions: [],
         modes: null,
+        contextUsage: null,
         permissionRequests: [],
         connecting: false,
         connectError: null,
@@ -436,10 +443,11 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   setConfigOption: async (chatId, configId, value) => {
     const conv = get().convs[chatId]
     if (!conv?.acpSessionId)
-      return
+      return false
     try {
       const r = (await window.api.agentSetConfigOption(conv.acpSessionId, configId, value))
       patchConv(get, set, chatId, { configOptions: r.configOptions as AgentConfigOption[] })
+      return true
     }
     catch (e) {
       logger().warn('[chat] 会话配置更新失败:', e instanceof Error
@@ -448,6 +456,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
       toast.error(e instanceof Error
         ? e.message
         : String(e))
+      return false
     }
   },
 
@@ -503,6 +512,12 @@ export const useChatStore = create<ChatStore>((set, get) => ({
     const chatId = chatIdOfSession(get, sessionId)
     if (chatId)
       patchConv(get, set, chatId, { configOptions: configOptions as AgentConfigOption[] })
+  },
+
+  updateContextUsage: (sessionId, contextUsage) => {
+    const chatId = chatIdOfSession(get, sessionId)
+    if (chatId)
+      patchConv(get, set, chatId, { contextUsage })
   },
 
   addPermissionRequest: (request) => {

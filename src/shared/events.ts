@@ -5,7 +5,7 @@ import { type OverleafSyncProgress } from '@shared/overleaf'
 import { type ReaderTabIcon } from '@shared/readerTabs'
 import { type LibrarySearchProgress } from '@shared/search/local/types'
 import { type SyncProgress } from '@shared/sync'
-import { type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type AttachmentRevealTarget, type ChatAttachOp, type MdImagePasteMode, type ThemeSetting, type TranslateProgress, type TranslateRun, type UiMotionSetting } from '@shared/types'
+import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type AttachmentRevealTarget, type ChatAttachOp, type MdImagePasteMode, type ThemeSetting, type TranslateProgress, type TranslateRun, type UiMotionSetting } from '@shared/types'
 import { type UpdaterSnapshot } from '@shared/updater'
 import { type ZoteroConnectorBindFailure } from '@shared/zotero'
 
@@ -270,13 +270,13 @@ export interface LatexEngineProgress {
 export interface ExtractStats { count: number, wastedMs: number }
 
 /**
- * @description agent 流式更新事件载荷（kind 判别：chunk/system/thought/tool/status/mode/config/done/error）。
+ * @description agent 流式更新事件载荷（kind 判别：chunk/system/thought/tool/mode/config/usage/done/error）。
  */
 export interface AgentUpdatePayload {
   /** 会话绑定的论文文档或全局聊天键。 */
   docKey: string
   sessionId: string
-  kind: 'chunk' | 'thought' | 'tool' | 'status' | 'done' | 'error' | 'mode' | 'config' | 'system'
+  kind: 'chunk' | 'thought' | 'tool' | 'status' | 'done' | 'error' | 'mode' | 'config' | 'system' | 'usage'
   text?: string
   title?: string
   status?: string
@@ -287,4 +287,5 @@ export interface AgentUpdatePayload {
   message?: string
   modes?: AgentModeState | null
   configOptions?: unknown[]
+  contextUsage?: AgentContextUsage
 }

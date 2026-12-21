@@ -795,6 +795,18 @@ export type AgentToolOutput
     | { type: 'image', data: string, mimeType: string }
 
 /**
+ * @description ACP 上下文用量快照，供 agent-update 事件与输入区展示。
+ */
+export interface AgentContextUsage {
+  /** 当前会话上下文已用令牌数。 */
+  used: number
+  /** 当前模型上下文窗口容量。 */
+  size: number
+  /** ACP 累计成本；agent 未提供时省略。 */
+  cost?: { amount: number, currency: string }
+}
+
+/**
  * @description 全局 Agent 聊天会话（chats.sqlite 的 chat_sessions 表；聊天页左栏条目与面板会话清单同源）。
  */
 export interface ChatSession {

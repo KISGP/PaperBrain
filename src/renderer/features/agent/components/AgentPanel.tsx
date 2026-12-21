@@ -21,6 +21,7 @@ import {
 } from '@renderer/features/agent/components/ai/message-scroller'
 import { PermissionPrompt } from '@renderer/features/agent/components/ai/permission-prompt'
 import { Response } from '@renderer/features/agent/components/ai/response'
+import { setModelOptionPreservingReasoning } from '@renderer/features/agent/lib/modelOptions'
 import { type AgentMsg, defaultAgentIdOf, useAgentStore } from '@renderer/features/agent/store'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
@@ -121,6 +122,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
   const msgs = useMemo(() => conv?.msgs ?? [], [conv?.msgs])
   const busy = conv?.busy ?? false
   const modeOption = (conv?.configOptions ?? []).find(option => option.category === 'mode')
+  const reasoningOption = (conv?.configOptions ?? []).find(option => option.category === 'thought_level')
   const permissionRequest = conv?.permissionRequests[0]
   /** 可选 agent：引擎可用且未被设置停用（chip 菜单只列这些） */
   const usableAgents = useMemo(
@@ -584,9 +586,23 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
           }}
           onAgentChange={id => void createSession(id)}
           modelOption={modelOption}
-          onModelChange={(value) => {
-            if (chatId && modelOption)
-              void useAgentStore.getState().setConfigOption(chatId, modelOption.id, value)
+          reasoningOption={reasoningOption}
+          contextUsage={conv?.contextUsage}
+          onModelChange={async (value) => {
+            if (!chatId || !modelOption)
+              return
+            const currentChatId = chatId
+            const store = useAgentStore.getState()
+            await setModelOptionPreservingReasoning(
+              modelOption,
+              value,
+              () => useAgentStore.getState().convs[currentChatId]?.configOptions ?? [],
+              (configId, selected) => store.setConfigOption(currentChatId, configId, selected),
+            )
+          }}
+          onReasoningChange={async (value) => {
+            if (chatId && reasoningOption)
+              await useAgentStore.getState().setConfigOption(chatId, reasoningOption.id, value)
           }}
           modeOption={modeOption}
           modeState={conv?.modes}
