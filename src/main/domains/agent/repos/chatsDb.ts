@@ -15,6 +15,14 @@ import { mkdirSync } from 'fs-extra'
 export const chatSessions = sqliteTable('chat_sessions', {
   id: text('id').primaryKey(),
   title: text('title').notNull(),
+  titleSource: text('title_source', {
+    enum: [
+      'default',
+      'message',
+      'agent',
+      'manual',
+    ],
+  }).notNull().default('default'),
   agentId: text('agent_id').notNull(),
   acpSessionId: text('acp_session_id'),
   cwd: text('cwd').notNull(),

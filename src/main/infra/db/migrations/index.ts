@@ -1,3 +1,4 @@
+import { chatsV2 } from '@main/infra/db/migrations/chats/v2'
 import { localV2 } from '@main/infra/db/migrations/local/v2'
 import { type MigrationStep } from '@main/infra/db/migrations/runner'
 import { serverV2 } from '@main/infra/db/migrations/server/v2'
@@ -22,7 +23,7 @@ export const localMigrations: readonly MigrationStep[] = [localV2]
 /**
  * @description 会话库按目标版本顺序登记的迁移步骤。
  */
-export const chatsMigrations: readonly MigrationStep[] = []
+export const chatsMigrations: readonly MigrationStep[] = [chatsV2]
 
 /**
  * @description 文库当前结构版本，同时用于远端同步清单。

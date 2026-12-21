@@ -811,8 +811,10 @@ export interface AgentContextUsage {
  */
 export interface ChatSession {
   id: string
-  /** 会话标题（默认「新会话」，手动改名） */
+  /** 会话标题。 */
   title: string
+  /** 标题来源，手动名称优先于自动更新。 */
+  titleSource: 'default' | 'message' | 'agent' | 'manual'
   /** 绑定的 agent id（会话生命周期内固定） */
   agentId: string
   /** 原生 ACP 会话 id；null=尚未成功建立原生上下文（下次打开直接新建） */

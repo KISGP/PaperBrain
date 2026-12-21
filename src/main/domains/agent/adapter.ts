@@ -17,7 +17,7 @@ export interface AdapterPoolHooks {
   /** 适配器进程退出/错误后清掉该 agent 的全部会话引用（面板下次 prompt 报过期） */
   onDropAgentSessions: (agentId: string) => void
   /** session/update 通知（流式更新原样上抛，转播组装在编排层） */
-  onSessionUpdate: (params: Record<string, unknown>) => void
+  onSessionUpdate: (agentId: string, params: Record<string, unknown>) => void
   /** session/request_permission 请求（返回 false 时立即取消）。 */
   onPermissionRequest: (request: AgentPermissionRequest) => boolean
   /** 单次权限请求已结束。 */
@@ -452,7 +452,7 @@ export class AdapterPool {
       return
     const params = (msg.params ?? {}) as Record<string, unknown>
     if (method === 'session/update') {
-      this.hooks.onSessionUpdate(params)
+      this.hooks.onSessionUpdate(agentId, params)
       return
     }
     if (method === 'session/request_permission') {

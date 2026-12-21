@@ -111,6 +111,16 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
   }, [refreshSessions])
 
   useEffect(() => {
+    return window.api.on('chat-session-title-changed', ({ payload: row }) => {
+      if (row?.paperId === paperId && row.fileName === fileName) {
+        setSessions(current => current.map(s => s.id === row.id
+          ? row
+          : s))
+      }
+    })
+  }, [paperId, fileName])
+
+  useEffect(() => {
     if (!sessionMenu)
       return
     const onDown = (e: MouseEvent) => {

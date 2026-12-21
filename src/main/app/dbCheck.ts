@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { chatMessages, chatSessions } from '@main/domains/agent'
+import { chatMessages, chatSessions, createChatSession, getChatSession, renameChatSession, setAutomaticChatTitle } from '@main/domains/agent'
 import { closeSqlite, openSqlite } from '@main/infra/db/client'
 import { generateSchemaSql } from '@main/infra/db/ddl'
 import { extraSchemaSql, localTables, serverSchemaTables } from '@main/infra/db/drizzle'
@@ -116,7 +116,39 @@ function runDatabaseSelfCheck(scratchDir: string): boolean {
     pass = false
     checkLog.error('[db:check] 迁移恢复验证失败', error)
   }
+  try {
+    checkChatTitleUpdates()
+    checkLog.info('[db:check] 会话标题来源与更新规则通过')
+  }
+  catch (error) {
+    pass = false
+    checkLog.error('[db:check] 会话标题更新验证失败', error)
+  }
   return pass
+}
+
+/**
+ * @description 验证临时标题、ACP 更新和手动命名的优先级。
+ */
+function checkChatTitleUpdates(): void {
+  const handle = openSqlite(':memory:')
+  try {
+    ensureSchema(handle, [chatSessions, chatMessages], chatsMigrations, CHATS_SCHEMA_VERSION)
+    const row = createChatSession(handle, 'codex', '')
+    assert.equal(row.titleSource, 'default')
+    assert.equal(setAutomaticChatTitle(handle, row.id, '首条消息', 'message')?.titleSource, 'message')
+    assert.equal(setAutomaticChatTitle(handle, row.id, '第二条消息', 'message'), null)
+    assert.equal(setAutomaticChatTitle(handle, row.id, '生成标题', 'agent')?.title, '生成标题')
+    assert.equal(setAutomaticChatTitle(handle, row.id, '更新标题', 'agent')?.title, '更新标题')
+    assert.equal(setAutomaticChatTitle(handle, row.id, '更新标题', 'agent'), null)
+    renameChatSession(handle, row.id, '更新标题')
+    assert.equal(setAutomaticChatTitle(handle, row.id, '后续标题', 'agent'), null)
+    assert.equal(getChatSession(handle, row.id)?.titleSource, 'manual')
+    assert.equal(getChatSession(handle, row.id)?.title, '更新标题')
+  }
+  finally {
+    closeSqlite(handle.raw)
+  }
 }
 
 /**

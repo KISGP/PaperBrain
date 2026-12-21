@@ -7,7 +7,7 @@ import { chatMessages, chatSessions } from '@main/domains/agent/repos/chatsDb'
 import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { parseLoose } from '@main/infra/db/mappers'
 import { type ChatMessage, type ChatSession } from '@shared/types'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, ne } from 'drizzle-orm'
 
 /**
  * @description 新建会话行（title 固定「新会话」，改名走 renameChatSession）；paperId/fileName 带值为论文绑定会话。
@@ -22,6 +22,7 @@ export function createChatSession(
   const row = {
     id: newId(),
     title: '新会话',
+    titleSource: 'default' as const,
     agentId,
     acpSessionId: null as string | null,
     cwd,
@@ -82,8 +83,39 @@ export function getChatSession(handle: DbHandle, id: string): ChatSession | null
  * @description 会话改名；不存在返回 null。
  */
 export function renameChatSession(handle: DbHandle, id: string, title: string): ChatSession | null {
-  handle.db.update(chatSessions).set({ title }).where(eq(chatSessions.id, id)).run()
+  handle.db.update(chatSessions).set({ title, titleSource: 'manual' }).where(eq(chatSessions.id, id)).run()
   return getChatSession(handle, id)
+}
+
+/**
+ * @description 仅在标题来源允许时写入自动标题。
+ * @param handle 会话库句柄。
+ * @param id 本地会话标识。
+ * @param title 已规范化的标题。
+ * @param source 自动标题来源。
+ * @returns 更新后的会话，无变化或不允许更新时返回 null。
+ */
+export function setAutomaticChatTitle(
+  handle: DbHandle,
+  id: string,
+  title: string,
+  source: 'message' | 'agent',
+): ChatSession | null {
+  const row = getChatSession(handle, id)
+  if (!row || row.titleSource === 'manual' || (source === 'message' && row.titleSource !== 'default'))
+    return null
+  if (row.title === title && row.titleSource === source)
+    return null
+  const conditions = [
+    eq(chatSessions.id, id),
+    ne(chatSessions.titleSource, 'manual'),
+  ]
+  if (source === 'message')
+    conditions.push(eq(chatSessions.titleSource, 'default'))
+  const changed = handle.db.update(chatSessions).set({ title, titleSource: source }).where(and(...conditions)).run().changes
+  return changed
+    ? getChatSession(handle, id)
+    : null
 }
 
 /**

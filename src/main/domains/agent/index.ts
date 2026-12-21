@@ -3,6 +3,7 @@
  */
 
 export { commands } from './commands'
+export { createChatSession, getChatSession, renameChatSession, setAutomaticChatTitle } from './repos/chat'
 export { chatMessages, chatSessions, openChatsConn } from './repos/chatsDb'
 export { AgentService } from './service'
 export type { AgentInfo, AgentTestResult, AgentUpdate, AnnotateResolve } from './types'

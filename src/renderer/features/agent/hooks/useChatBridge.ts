@@ -57,6 +57,21 @@ export function useChatBridge(): void {
         useChatStore.getState().removePermissionRequest(result.sessionId, result.requestId)
       }
     })
-    return [unUpdate, unPermission, unResolved]
+    const unTitle = window.api.on('chat-session-title-changed', ({ payload: row }) => {
+      if (!row || row.paperId != null)
+        return
+      const store = useChatStore.getState()
+      useChatStore.setState({
+        sessions: store.sessions.map(s => s.id === row.id
+          ? row
+          : s),
+      })
+    })
+    return [
+      unUpdate,
+      unPermission,
+      unResolved,
+      unTitle,
+    ]
   })
 }

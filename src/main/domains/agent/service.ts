@@ -10,7 +10,7 @@ import { performance } from 'node:perf_hooks'
 import { AdapterPool } from '@main/domains/agent/adapter'
 import { McpBridge } from '@main/domains/agent/mcpBridge'
 import { ProbeService } from '@main/domains/agent/probe'
-import { bindAcpSession, createChatSession, deleteChatSession, deletePaperChatSessions, ensurePaperChatSession, getChatSession, listChatMessages, listChatSessions, renameChatSession, saveChatMessages, setChatAgentId } from '@main/domains/agent/repos/chat'
+import { bindAcpSession, createChatSession, deleteChatSession, deletePaperChatSessions, ensurePaperChatSession, getChatSession, listChatMessages, listChatSessions, renameChatSession, saveChatMessages, setAutomaticChatTitle, setChatAgentId } from '@main/domains/agent/repos/chat'
 import { sessionKeyOf, SessionStore } from '@main/domains/agent/sessions'
 import { type AgentUpdate, type CanvasSource, type ChatDataSources, type FigureImageSource, type FormulaSource, IDLE_KILL_MS, type Session, svcLog } from '@main/domains/agent/types'
 import { type Core, type Emitter } from '@main/infra/core'
@@ -65,6 +65,8 @@ export class AgentService {
   private toolTitles = new Map<string, string>()
   /** session/load 历史回放抑制表：回放事件与库内持久化消息重复，转发层直接丢弃 */
   private loadingSessions = new Set<string>()
+  /** 建立会话期间暂存先于响应到达的标题。 */
+  private openingTitles = new Map<string, { count: number, titles: Map<string, string> }>()
   /** codex 会话警告流缓冲：sessionId → 待判定/待定界文本（警告拆块或与正文同块时分段转发） */
   private warningBuffers = new Map<string, WarningBuffer>()
   private pendingText = new Map<string, { update: AgentUpdate, timer: NodeJS.Timeout, docKey: string }>()
@@ -102,7 +104,7 @@ export class AgentService {
     this.store = new SessionStore()
     this.pool = new AdapterPool(dataDir, id => this.probe.overrideDir(id), {
       onDropAgentSessions: agentId => this.store.dropAgentSessions(agentId),
-      onSessionUpdate: params => this.forwardUpdate(params),
+      onSessionUpdate: (agentId, params) => this.forwardUpdate(agentId, params),
       onPermissionRequest: request => this.forwardPermissionRequest(request),
       onPermissionResolved: (requestId, sessionId) => this.finishPermissionRequest(requestId, sessionId),
       onActivity: () => this.scheduleIdleCheck(),
@@ -249,10 +251,36 @@ export class AgentService {
    * @description 会话改名；不存在抛错。
    */
   renameChatSession(id: string, title: string): ChatSession {
-    const row = renameChatSession(this.chatsHandle, id, title.trim())
+    const trimmed = title.trim()
+    if (!trimmed)
+      throw new Error('会话标题不能为空')
+    const row = renameChatSession(this.chatsHandle, id, trimmed)
     if (!row)
       throw new Error('聊天会话不存在')
+    this.emit('chat-session-title-changed', row)
     return row
+  }
+
+  /**
+   * @description 写入允许自动更新的标题，并通知各窗口刷新。
+   * @param chatId 本地会话标识。
+   * @param title 标题文本。
+   * @param source 自动标题来源。
+   */
+  private updateAutomaticTitle(chatId: string, title: string, source: 'message' | 'agent'): void {
+    const normalized = title.replace(/\s+/g, ' ').trim().slice(0, 120)
+    if (!normalized)
+      return
+    try {
+      const row = setAutomaticChatTitle(this.chatsHandle, chatId, normalized, source)
+      if (row)
+        this.emit('chat-session-title-changed', row)
+    }
+    catch (error) {
+      svcLog.warn(`自动标题保存失败 chatId=${chatId}: ${error instanceof Error
+        ? error.message
+        : String(error)}`)
+    }
   }
 
   /**
@@ -361,7 +389,21 @@ export class AgentService {
     const existing = this.store.getByKey(sessionKey)
     if (existing)
       return this.openResult(existing, true)
-    return this.store.runExclusive(sessionKey, () => this.doOpenChatSession(agentId, chatId, docKey, sessionKey, pages ?? []))
+    return this.store.runExclusive(sessionKey, async () => {
+      const opening = this.openingTitles.get(agentId) ?? {
+        count: 0,
+        titles: new Map<string, string>(),
+      }
+      opening.count++
+      this.openingTitles.set(agentId, opening)
+      try {
+        return await this.doOpenChatSession(agentId, chatId, docKey, sessionKey, pages ?? [])
+      }
+      finally {
+        if (--opening.count === 0)
+          this.openingTitles.delete(agentId)
+      }
+    })
   }
 
   /**
@@ -400,6 +442,10 @@ export class AgentService {
     this.store.register(session, sessionKey)
     this.bridge.bindNewSession(agentId, docKey, session)
     bindAcpSession(this.chatsHandle, chatId, opened.id, this.dataDir)
+    const earlyTitle = this.openingTitles.get(agentId)?.titles.get(opened.id)
+    if (earlyTitle)
+      this.updateAutomaticTitle(chatId, earlyTitle, 'agent')
+    this.openingTitles.get(agentId)?.titles.delete(opened.id)
     this.scheduleIdleCheck()
     svcLog.info(`聊天会话打开 chatId=${chatId} agent=${agentId} docKey=${docKey} sessionId=${opened.id} resumed=${opened.resumed}`)
     return this.openResult(session, opened.resumed)
@@ -572,6 +618,12 @@ export class AgentService {
     const s = this.requireSession(sessionId)
     if (s.busy)
       throw new Error('上一条还在处理中')
+    const firstText = parts.find(p => p.type === 'text')
+    if (s.chatId && firstText?.type === 'text') {
+      const body = firstText.text.split(/\n\s*\n/)[0].trim()
+      if (body && !/^\[[^\]\n]+\]$/.test(body))
+        this.updateAutomaticTitle(s.chatId, body, 'message')
+    }
     // 先置位再冷启动：ensureAdapter（spawn+握手可达数秒）期间后置位会被并发 prompt 双双穿透
     s.busy = true
     let link
@@ -683,11 +735,27 @@ export class AgentService {
    * @description session/update → agent-update 事件（渲染层面板按 sessionId 过滤消费；
    *   session/load 历史回放期间丢弃，库内持久化消息为展示唯一来源）。
    */
-  private forwardUpdate(params: Record<string, unknown>): void {
+  private forwardUpdate(agentId: string, params: Record<string, unknown>): void {
     const sessionId = String(params.sessionId ?? '')
     const u = (params.update ?? {}) as Record<string, unknown>
     const kind = String(u.sessionUpdate ?? '')
     const session = this.store.get(sessionId)
+    if (kind === 'session_info_update') {
+      const title = typeof u.title === 'string'
+        ? u.title.trim().slice(0, 120)
+        : ''
+      if (!title || !sessionId)
+        return
+      if (session?.agentId === agentId && session.chatId) {
+        this.updateAutomaticTitle(session.chatId, title, 'agent')
+      }
+      else if (!session) {
+        const opening = this.openingTitles.get(agentId)
+        if (opening && opening.titles.size < 100)
+          opening.titles.set(sessionId, title)
+      }
+      return
+    }
     if (this.loadingSessions.has(sessionId) && kind !== 'current_mode_update' && kind !== 'config_option_update' && kind !== 'usage_update')
       return
     if (!session)

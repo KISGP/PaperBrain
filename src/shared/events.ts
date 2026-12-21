@@ -5,7 +5,7 @@ import { type OverleafSyncProgress } from '@shared/overleaf'
 import { type ReaderTabIcon } from '@shared/readerTabs'
 import { type LibrarySearchProgress } from '@shared/search/local/types'
 import { type SyncProgress } from '@shared/sync'
-import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type AttachmentRevealTarget, type ChatAttachOp, type MdImagePasteMode, type ThemeSetting, type TranslateProgress, type TranslateRun, type UiMotionSetting } from '@shared/types'
+import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type AttachmentRevealTarget, type ChatAttachOp, type ChatSession, type MdImagePasteMode, type ThemeSetting, type TranslateProgress, type TranslateRun, type UiMotionSetting } from '@shared/types'
 import { type UpdaterSnapshot } from '@shared/updater'
 import { type ZoteroConnectorBindFailure } from '@shared/zotero'
 
@@ -101,6 +101,7 @@ export interface BackendEventPayload {
 
   // ---- agent ----
   'agent-update': AgentUpdatePayload
+  'chat-session-title-changed': ChatSession
   'agent-permission-request': AgentPermissionRequest
   'agent-permission-resolved': { sessionId: string, requestId: string }
   'agent-presets-changed': undefined
