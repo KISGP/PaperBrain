@@ -1,5 +1,6 @@
 import { Button } from '@renderer/components/ui/Button'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
+import { agentReasoningLabel } from '@renderer/features/agent/lib/agentLabels'
 import { flattenModelOptions, type ModelChoice } from '@renderer/features/agent/lib/modelOptions'
 import { type AgentConfigOption } from '@renderer/features/agent/store'
 import { cn } from '@renderer/lib/cn'
@@ -92,7 +93,7 @@ export function ModelReasoningMenu({ id, modelOption, modelLabel, reasoningOptio
         ? (
             <>
               <div className="flex flex-col items-center gap-0.5">
-                <span className="text-lg font-semibold text-accent" aria-live="polite">{levelLabel}</span>
+                <span className="text-lg font-semibold text-accent" aria-live="polite">{agentReasoningLabel(levelLabel)}</span>
                 {canChooseModel
                   ? (
                       <Button
@@ -115,7 +116,10 @@ export function ModelReasoningMenu({ id, modelOption, modelLabel, reasoningOptio
                 ? (
                     <ReasoningEffort
                       model={modelLabel}
-                      levels={levels}
+                      levels={levels.map(level => ({
+                        ...level,
+                        name: agentReasoningLabel(level.name),
+                      }))}
                       value={pending ? displayedLevel : currentLevel}
                       disabled={pending || !onReasoningChange}
                       onPreview={index => setPreview(index === currentLevel
@@ -144,7 +148,7 @@ export function ModelReasoningMenu({ id, modelOption, modelLabel, reasoningOptio
                         disabled={pending || !onReasoningChange}
                         onClick={() => void change('reasoning', level.value)}
                       >
-                        {level.name}
+                        {agentReasoningLabel(level.name)}
                       </Button>
                     ))}
                   </div>

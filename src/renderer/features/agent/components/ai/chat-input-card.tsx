@@ -7,6 +7,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { Textarea } from '@renderer/components/ui/Textarea'
 import { ModelReasoningMenu } from '@renderer/features/agent/components/ai/model-reasoning-menu'
 import { ContextUsageMeter } from '@renderer/features/agent/components/ContextUsageMeter'
+import { agentModeLabel, agentReasoningLabel, isFullAccessMode } from '@renderer/features/agent/lib/agentLabels'
 import { flattenModelOptions, type ModelChoice } from '@renderer/features/agent/lib/modelOptions'
 import { type AgentConfigOption, type ChatAttachDraft } from '@renderer/features/agent/store'
 import { cn } from '@renderer/lib/cn'
@@ -180,7 +181,7 @@ function ChatInputCardBody({
     ? modelLabelOf(modelOption)
     : { label: '', selectable: false }
   const reasoningLabel = reasoningOption
-    ? reasoningChoices.find(choice => choice.value === reasoningOption.currentValue)?.name ?? String(reasoningOption.currentValue)
+    ? agentReasoningLabel(reasoningChoices.find(choice => choice.value === reasoningOption.currentValue)?.name ?? String(reasoningOption.currentValue))
     : ''
   const combinedModelLabel = reasoningOption
     ? `${modelLabel} · ${reasoningLabel}`
@@ -190,9 +191,11 @@ function ChatInputCardBody({
   const nativeModes = activeModeOption
     ? []
     : modeState?.availableModes ?? []
-  const modeLabel = activeModeOption
+  const rawModeLabel = activeModeOption
     ? modeChoices.find(choice => choice.value === activeModeOption.currentValue)?.name ?? String(activeModeOption.currentValue)
     : nativeModes.find(mode => mode.id === modeState?.currentModeId)?.name ?? ''
+  const modeLabel = agentModeLabel(rawModeLabel)
+  const fullAccess = isFullAccessMode(String(activeModeOption?.currentValue ?? modeState?.currentModeId ?? ''), rawModeLabel)
   const hasModeControl = !!activeModeOption || nativeModes.length > 0
   const hasModeMenu = activeModeOption
     ? modeChoices.length > 1 && !!onModeOptionChange
@@ -368,13 +371,14 @@ function ChatInputCardBody({
                 className={cn(
                   'flex h-6.5 max-w-37.5 cursor-pointer items-center gap-1 rounded-full px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-text',
                   !hasModeMenu && 'cursor-default hover:bg-transparent hover:text-muted',
+                  fullAccess && 'text-danger-text hover:text-danger-text',
                 )}
                 title={activeModeOption?.name ?? modeLabel}
                 aria-label={`Agent 模式：${modeLabel}`}
               >
-                <ShieldAlert size={12} className="flex-none" />
+                {fullAccess && <ShieldAlert size={12} className="flex-none text-danger-text" />}
                 <span className="min-w-0 truncate">{modeLabel}</span>
-                {hasModeMenu && <ChevronDown size={11} className="flex-none text-faint" />}
+                {hasModeMenu && <ChevronDown size={11} className={cn('flex-none text-faint', fullAccess && 'text-danger-text')} />}
               </Button>
               {seg === 'mode' && hasModeMenu && (
                 <div className={MENU_CLS}>
@@ -389,14 +393,14 @@ function ChatInputCardBody({
                             logger().info(`[agent-mode] 用户选择 configId=${activeModeOption.id} value=${choice.value}`)
                             onModeOptionChange?.(activeModeOption.id, choice.value)
                           }}
-                          className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-hover"
+                          className={cn('flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-hover', isFullAccessMode(choice.value, choice.name) && 'text-danger-text hover:text-danger-text')}
                         >
                           <span className="truncate">
                             {choice.group
-                              ? `${choice.group} · ${choice.name}`
-                              : choice.name}
+                              ? `${choice.group} · ${agentModeLabel(choice.name)}`
+                              : agentModeLabel(choice.name)}
                           </span>
-                          {choice.value === activeModeOption.currentValue && <Check size={12} className="flex-none text-accent" />}
+                          {choice.value === activeModeOption.currentValue && <Check size={12} className={cn('flex-none text-accent', isFullAccessMode(choice.value, choice.name) && 'text-danger-text')} />}
                         </Button>
                       ))
                     : nativeModes.map(mode => (
@@ -409,11 +413,11 @@ function ChatInputCardBody({
                             logger().info(`[agent-mode] 用户选择 modeId=${mode.id}`)
                             onModeChange?.(mode.id)
                           }}
-                          className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-hover"
+                          className={cn('flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-hover', isFullAccessMode(mode.id, mode.name) && 'text-danger-text hover:text-danger-text')}
                           title={mode.description}
                         >
-                          <span className="truncate">{mode.name}</span>
-                          {mode.id === modeState?.currentModeId && <Check size={12} className="flex-none text-accent" />}
+                          <span className="truncate">{agentModeLabel(mode.name)}</span>
+                          {mode.id === modeState?.currentModeId && <Check size={12} className={cn('flex-none text-accent', isFullAccessMode(mode.id, mode.name) && 'text-danger-text')} />}
                         </Button>
                       ))}
                 </div>
