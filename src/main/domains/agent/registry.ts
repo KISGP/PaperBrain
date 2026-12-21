@@ -27,7 +27,7 @@ export interface AgentDef {
 export const AGENTS: AgentDef[] = [
   {
     id: 'codex',
-    name: 'Codex CLI',
+    name: 'Codex',
     engineDirHint: '选 Codex CLI 安装根目录（app\\resources\\codex.exe 或 resources\\codex.exe）、直接含 codex.exe 的目录，或 npm prefix（node_modules\\@openai\\codex\\vendor）。',
   },
   {
@@ -42,63 +42,63 @@ export const AGENTS: AgentDef[] = [
   },
   {
     id: 'gemini',
-    name: 'Gemini CLI',
+    name: 'Gemini',
     engineDirHint: '选 npm 全局 prefix（默认 %APPDATA%\\npm，含 node_modules\\@google\\gemini-cli），或直接选 @google\\gemini-cli 包目录。',
   },
-  { id: 'claude', name: 'Claude Code CLI' },
+  { id: 'claude', name: 'Claude Code' },
   {
     id: 'opencode',
-    name: 'opencode CLI',
+    name: 'opencode',
     engineDirHint: '选 npm 全局 prefix（默认 %APPDATA%\\npm，含 node_modules\\opencode-ai），或直接选 opencode-ai 包目录。',
   },
   {
     id: 'cursor',
-    name: 'Cursor CLI',
+    name: 'Cursor',
     engineDirHint: '选包含 cursor-agent.exe 的目录，或其上一级（bin\\cursor-agent.exe）；官方用户级目录通常是 %USERPROFILE%\\.local\\bin。',
   },
   {
     id: 'grok',
-    name: 'Grok Build CLI',
+    name: 'Grok Build',
     engineDirHint: '选 npm 全局 prefix（默认 %APPDATA%\\npm，含 node_modules\\@xai-official\\grok），或直接选 @xai-official\\grok 包目录。',
   },
   {
     id: 'kimi',
-    name: 'Kimi Code CLI',
+    name: 'Kimi Code',
     engineDirHint: '选 npm 全局 prefix（默认 %APPDATA%\\npm，含 node_modules\\@moonshot-ai\\kimi-code），或直接选 @moonshot-ai\\kimi-code 包目录。',
   },
   {
     id: 'codebuddy',
-    name: 'CodeBuddy CLI',
+    name: 'CodeBuddy',
     engineDirHint: 'npm 安装选全局 prefix（默认 %APPDATA%\\npm，含 node_modules\\@tencent-ai\\codebuddy-code）或包目录；桌面 CLI 选安装根目录（bin\\codebuddy.exe）或直接含 codebuddy.exe 的目录。',
   },
   {
     id: 'qoder',
-    name: 'Qoder CLI',
+    name: 'Qoder',
     engineDirHint: '选 npm 全局 prefix（默认 %APPDATA%\\npm，含 node_modules\\@qoder-ai\\qodercli\\package.json），或直接选 @qoder-ai\\qodercli 包目录。',
   },
   {
     id: 'qodercn',
-    name: 'Qoder CN CLI',
+    name: 'Qoder CN',
     engineDirHint: '选 npm 全局 prefix（默认 %APPDATA%\\npm，含 node_modules\\@qodercn-ai\\qoderclicn\\package.json），或直接选 @qodercn-ai\\qoderclicn 包目录。',
   },
   {
     id: 'minimax',
-    name: 'MiniMax Code CLI',
+    name: 'MiniMax Code',
     engineDirHint: '选 npm 全局 prefix（默认 %APPDATA%\\npm，含 node_modules\\@minimax-ai\\code），或直接选 @minimax-ai\\code 包目录。',
   },
   {
     id: 'mimo',
-    name: 'MiMo Code CLI',
+    name: 'MiMo Code',
     engineDirHint: '选 npm 全局 prefix（默认 %APPDATA%\\npm，含 node_modules\\mimocode），或直接选 mimocode 包目录。',
   },
   {
     id: 'antigravity',
-    name: 'Antigravity CLI',
+    name: 'Antigravity',
     engineDirHint: '选包含 agy.exe 的目录，或其上一级（bin\\agy.exe）；官方用户级目录通常是 %USERPROFILE%\\.local\\bin。',
   },
   {
     id: 'hermes',
-    name: 'Hermes CLI',
+    name: 'Hermes',
     engineDirHint: '选包含 hermes.exe 的目录，或其上一级（bin\\hermes.exe）。',
   },
 ]

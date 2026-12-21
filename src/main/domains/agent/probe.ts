@@ -60,14 +60,18 @@ export class ProbeService {
     }
     const out: AgentInfo[] = []
     for (const def of AGENTS) {
-      const spawnDesc = resolveAgentSpawn(def.id, this.overrideDir(def.id))
+      const overrideDir = this.overrideDir(def.id)
+      const spawnDesc = resolveAgentSpawn(def.id, overrideDir)
       if (!spawnDesc) {
         out.push({
           id: def.id,
           name: def.name,
           available: false,
           enabled: this.isEnabled(def.id),
-          reason: agentMissingReason(def.id),
+          reason: overrideDir
+            ? `所选目录未找到 ${def.name} 启动入口：${overrideDir}`
+            : agentMissingReason(def.id),
+          enginePath: overrideDir,
           engineDirHint: def.engineDirHint,
         })
         continue

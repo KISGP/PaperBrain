@@ -39,13 +39,6 @@ interface TestResult {
   engineVersion?: string
   error?: string
 }
-interface VerifyResult {
-  ok: boolean
-  enginePath?: string
-  engineVersion?: string
-  error?: string
-}
-
 /**
  * @description agent 清单条目（与主进程 AgentService 的 AgentInfo 同形）。
  */
@@ -125,7 +118,6 @@ export default function AgentSettingsPanel() {
   })
   const [testing, setTesting] = useState<Record<string, boolean>>({})
   const [results, setResults] = useState<Record<string, TestResult>>({})
-  const [verifyErrors, setVerifyErrors] = useState<Record<string, string>>({})
   const [rechecking, setRechecking] = useState(false)
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({})
 
@@ -160,7 +152,6 @@ export default function AgentSettingsPanel() {
           [id]: { ...cur[id], engineDir: dir ?? undefined },
         },
       })
-      setVerifyErrors(m => ({ ...m, [id]: '' }))
       // 引擎目录变了，强制重探并覆盖本机缓存
       void qc.fetchQuery({
         queryKey: ['agent-list-deep'],
@@ -172,10 +163,9 @@ export default function AgentSettingsPanel() {
     [settings, qc],
   )
 
-  /** 选目录 → 落库前验证：验证通过直接保存，失败行内报错不落库 */
+  /** 选择目录并保存；目录是否包含可用引擎由清单探测展示结果。 */
   const pickEngineDir = useCallback(
     async (id: string) => {
-      setVerifyErrors(m => ({ ...m, [id]: '' }))
       let picked: { canceled: boolean, filePaths: string[] }
       try {
         picked = (await window.api.agentPickEngineDir())
@@ -186,16 +176,6 @@ export default function AgentSettingsPanel() {
       }
       if (picked.canceled || !picked.filePaths[0])
         return
-      const r = await window.api
-        .agentVerifyEngineDir(picked.filePaths[0], id)
-        .catch((e): VerifyResult => ({
-          ok: false,
-          error: String((e as Error)?.message ?? e),
-        }))
-      if (!r.ok) {
-        setVerifyErrors(m => ({ ...m, [id]: r.error ?? '所选目录不可用' }))
-        return
-      }
       saveEngineDir(id, picked.filePaths[0])
     },
     [saveEngineDir],
@@ -341,7 +321,6 @@ export default function AgentSettingsPanel() {
           const enabled = enabledOf(settings, a.id)
           const open = !!openIds[a.id]
           const testResult = results[a.id] ?? null
-          const verifyError = verifyErrors[a.id] ?? null
           const engineDir = engineDirOf(settings, a.id)
           const supportsManualEngineDir = Boolean(a.engineDirHint)
 
@@ -412,7 +391,7 @@ export default function AgentSettingsPanel() {
               </div>
 
               {open && (
-                <div className="mt-2 rounded-md bg-panel-soft px-3 pt-2.5 pb-2 text-sm leading-[1.7] text-muted">
+                <div className="mt-2 rounded-md bg-panel-soft px-3 pt-2.5 pb-2 text-sm leading-[1.7] text-muted select-text">
                   <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
                     {a.engineVersion
                       ? (
@@ -434,10 +413,10 @@ export default function AgentSettingsPanel() {
                                   'min-w-0 truncate',
                                   a.enginePath ? 'text-text' : 'text-danger-text',
                                 )}
-                                title={a.enginePath ?? engineDir ?? undefined}
+                                title={engineDir ?? a.enginePath ?? undefined}
                               >
-                                {a.enginePath
-                                  ?? (engineDir ? '手动目录下未找到引擎' : '—')}
+                                {engineDir ?? a.enginePath
+                                  ?? ''}
                               </span>
                               {supportsManualEngineDir
                                 ? (
@@ -471,20 +450,6 @@ export default function AgentSettingsPanel() {
                             <span className="text-faint">目录提示</span>
                             <span className="min-w-0 wrap-break-word text-muted">
                               {a.engineDirHint}
-                            </span>
-                          </>
-                        )
-                      : null}
-                    {verifyError
-                      ? (
-                          <>
-                            <span />
-                            <span className="flex items-start gap-1 text-danger-text">
-                              <CircleAlert
-                                size={12}
-                                className="mt-0.75 flex-none"
-                              />
-                              {verifyError}
                             </span>
                           </>
                         )
