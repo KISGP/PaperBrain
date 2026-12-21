@@ -15,6 +15,8 @@
 3. `src/shared/api.d.ts` 类型
 4. renderer 调用方
 
+`latex-shortcuts-changed` 在 LaTeX 快捷键设置保存成功后广播，载荷为归一化后的 `{ shortcuts }`。已打开的源码编辑器据此更新键位。
+
 阅读窗笔记的 `@` 候选调用 `papers_query` 时传入 `referenceSearch: true` 和 `sort: null`，匹配标题时忽略空白和大小写。作者匹配和普通列表查询规则不变。
 
 侧栏最近访问调用 `papers_recent(limit)`（`papers_recent`），按论文最后阅读时间倒序返回最近访问行；`limit` 必须是 1–50 的整数，设置默认值为 5。

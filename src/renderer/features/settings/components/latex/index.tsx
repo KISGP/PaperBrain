@@ -22,8 +22,10 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Overleaf from '@thesvg/react/overleaf'
 import { ChevronDown, Download, ExternalLink, Eye, EyeOff, FolderOpen, Link2, LoaderCircle, LogOut, RefreshCw, Unlink } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import toast from 'react-hot-toast'
+
+const LatexShortcutsCard = lazy(() => import('@renderer/features/settings/components/latex/LatexShortcuts'))
 
 /** Overleaf 自动同步间隔档位选项（分钟）。 */
 const AUTO_SYNC_MINUTE_OPTIONS = LATEX_OVERLEAF_AUTO_SYNC_MINUTES.map(minutes => ({
@@ -558,6 +560,9 @@ export default function LatexSettings() {
           )}
         />
       </SectionCard>
+      <Suspense fallback={<div role="status">正在加载 LaTeX 快捷键…</div>}>
+        <LatexShortcutsCard />
+      </Suspense>
     </>
   )
 }

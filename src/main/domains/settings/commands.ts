@@ -11,6 +11,7 @@ import {
   normalizeOnnxGpuDeviceId,
   normalizeOnnxInferenceDevice,
 } from '@shared/lib/inferenceDevice'
+import { normalizeLatexShortcutDiff } from '@shared/lib/latexShortcuts'
 import { normalizeMdImagePasteMode } from '@shared/lib/markdownImages'
 
 /**
@@ -53,7 +54,14 @@ export const commands: Record<string, Cmd> = {
     }
     if (Object.hasOwn(settings, 'mdImagePasteMode'))
       settings.mdImagePasteMode = normalizeMdImagePasteMode(settings.mdImagePasteMode)
+    if (Object.hasOwn(settings, 'latexShortcuts'))
+      settings.latexShortcuts = normalizeLatexShortcutDiff(settings.latexShortcuts)
     const r = saveSettings(d.core, settings)
+    if (r && Object.hasOwn(settings, 'latexShortcuts')) {
+      d.emit('latex-shortcuts-changed', {
+        shortcuts: normalizeLatexShortcutDiff(settings.latexShortcuts),
+      })
+    }
     if (Object.hasOwn(settings, 'mdImagePasteMode')) {
       d.emit('md-image-paste-mode-changed', {
         mode: normalizeMdImagePasteMode(settings.mdImagePasteMode),

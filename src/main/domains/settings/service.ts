@@ -11,6 +11,7 @@ import {
   normalizeOnnxGpuDeviceId,
   normalizeOnnxInferenceDevice,
 } from '@shared/lib/inferenceDevice'
+import { normalizeLatexShortcutDiff } from '@shared/lib/latexShortcuts'
 import {
   DEFAULT_MD_IMAGE_PASTE_MODE,
   normalizeMdImagePasteMode,
@@ -93,6 +94,7 @@ export function getSettings(core: Core): Json {
     annotationColors: [],
     createAnnotationCardByDefault: true,
     mdShortcuts: {},
+    latexShortcuts: {},
     mdImagePasteMode: DEFAULT_MD_IMAGE_PASTE_MODE,
     // 提取池：区域渲染/业务提取并行工作进程数（1–4）
     extractConcurrency: EXTRACT_CONCURRENCY.def,
@@ -168,6 +170,13 @@ export function getSettings(core: Core): Json {
   merged.onnxInferenceDevice = normalizeOnnxInferenceDevice(merged.onnxInferenceDevice)
   merged.onnxGpuDeviceId = normalizeOnnxGpuDeviceId(merged.onnxGpuDeviceId)
   merged.mdImagePasteMode = normalizeMdImagePasteMode(merged.mdImagePasteMode)
+  const latexShortcuts = normalizeLatexShortcutDiff(merged.latexShortcuts)
+  const rawShortcuts = merged.latexShortcuts
+  if (!rawShortcuts || typeof rawShortcuts !== 'object' || Array.isArray(rawShortcuts)
+    || Object.keys(rawShortcuts).length !== Object.keys(latexShortcuts).length) {
+    settingsLog.warn('LaTeX 快捷键设置无效，已忽略无法识别的绑定。')
+  }
+  merged.latexShortcuts = latexShortcuts
   return merged
 }
 
@@ -200,6 +209,8 @@ export function saveSettings(core: Core, patch: Json): boolean {
     devicePatch.uiMotion = normalizeUiMotion(devicePatch.uiMotion)
   if (Object.hasOwn(devicePatch, 'wordbookLayout'))
     devicePatch.wordbookLayout = normalizeWordbookLayout(devicePatch.wordbookLayout)
+  if (Object.hasOwn(devicePatch, 'latexShortcuts'))
+    devicePatch.latexShortcuts = normalizeLatexShortcutDiff(devicePatch.latexShortcuts)
   writeSettingsRow(core.handle, ACCOUNT_ROW_KEY, accountPatch)
   writeSettingsRow(core.localHandle, DEVICE_ROW_KEY, devicePatch)
   return true

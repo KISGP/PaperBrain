@@ -1,5 +1,7 @@
 import Editor from '@monaco-editor/react'
+import { registerLatexEditorShortcuts } from '@renderer/features/latex/lib/latexEditorShortcuts'
 import { ensureLatexProvidersRegistered } from '@renderer/features/latex/lib/latexProviders'
+import { useLatexShortcuts } from '@renderer/features/latex/store/shortcuts'
 import { ensureMonacoConfigured, suppressMonacoFindCloseHover } from '@renderer/lib/monaco'
 import { isLatexSourceFile, LATEX_SOURCE_EXTENSIONS } from '@shared/lib/latexSources'
 import * as monaco from 'monaco-editor'
@@ -17,6 +19,8 @@ const LATEX_EDITOR_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions =
   wordWrap: 'on',
   padding: { top: 12, bottom: 12 },
 }
+
+let latexCommentsConfigured = false
 
 /**
  * @description 释放指定 LaTeX 文件保留的 Monaco 文本模型。
@@ -45,6 +49,12 @@ function configureLatexLanguage(instance: typeof monaco): void {
       },
     })
   }
+  if (!latexCommentsConfigured) {
+    instance.languages.setLanguageConfiguration('latex', {
+      comments: { lineComment: '%' },
+    })
+    latexCommentsConfigured = true
+  }
   ensureLatexProvidersRegistered()
 }
 
@@ -70,6 +80,7 @@ function LatexEditor({
   } | null
 }) {
   const [editorInstance, setEditorInstance] = useState<monaco.editor.IStandaloneCodeEditor | null>(null)
+  const shortcuts = useLatexShortcuts()
   const handledNavigationRef = useRef(0)
   const onCursorOffsetRef = useRef(onCursorOffset)
   onCursorOffsetRef.current = onCursorOffset
@@ -84,6 +95,12 @@ function LatexEditor({
   const language = isLatexSourceFile(fileName)
     ? 'latex'
     : 'plaintext'
+
+  useEffect(() => {
+    if (!editorInstance || language !== 'latex' || !shortcuts.ready)
+      return
+    return registerLatexEditorShortcuts(editorInstance, shortcuts.diff)
+  }, [editorInstance, language, shortcuts])
 
   useEffect(() => {
     const observer = new MutationObserver(() => {
