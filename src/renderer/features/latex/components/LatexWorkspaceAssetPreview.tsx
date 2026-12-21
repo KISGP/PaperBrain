@@ -1,11 +1,10 @@
-import PdfPreviewPage from '@renderer/features/latex/components/PdfPreviewPage'
-import { useSettledWidth } from '@renderer/lib/useSettledWidth'
+import LatexPdfViewport from '@renderer/features/latex/components/LatexPdfViewport'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { FileWarning } from 'lucide-react'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { type PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -21,15 +20,12 @@ export default function LatexWorkspaceAssetPreview({
   refreshKey: number
 }) {
   const previewInfo = getLatexWorkspacePreviewInfo(fileName)
-  const viewportRef = useRef<HTMLDivElement>(null)
-  const scrollRef = useRef<HTMLDivElement>(null)
   const previewKey = JSON.stringify([
     paperId,
     workspaceRoot,
     fileName,
     refreshKey,
   ])
-  const width = useSettledWidth(viewportRef, 250)
   const [result, setResult] = useState<{
     key: string
     imageUrl: string
@@ -110,9 +106,31 @@ export default function LatexWorkspaceAssetPreview({
     workspaceRoot,
   ])
 
+  let message: ReactNode = '无法显示预览'
+  if (loading) {
+    message = '正在加载预览…'
+  }
+  else if (error) {
+    message = (
+      <span className="flex max-w-md items-center gap-2 text-danger-text">
+        <FileWarning size={16} className="flex-none" />
+        <span>{error}</span>
+      </span>
+    )
+  }
+  const empty = (
+    <div className="flex h-full min-h-48 items-center justify-center text-center text-sm text-muted">
+      {message}
+    </div>
+  )
+
+  if (previewInfo?.kind === 'pdf') {
+    return <LatexPdfViewport key={JSON.stringify([paperId, workspaceRoot, fileName])} document={document} empty={empty} />
+  }
+
   return (
-    <div ref={viewportRef} className="flex h-full min-h-0 flex-col overflow-hidden bg-panel-soft">
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto p-4">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-panel-soft">
+      <div className="min-h-0 flex-1 overflow-auto p-4">
         {imageUrl
           ? (
               <div className="flex h-full min-h-0 items-center justify-center">
@@ -122,47 +140,17 @@ export default function LatexWorkspaceAssetPreview({
                   className="max-h-full max-w-full object-contain"
                   onError={() => {
                     URL.revokeObjectURL(imageUrl)
-                    setResult(previous => previous?.key === previewKey
-                      ? { ...previous, imageUrl: '', error: '无法解码图片文件' }
-                      : previous)
+                    setResult((previous) => {
+                      if (previous?.key !== previewKey)
+                        return previous
+                      return { ...previous, imageUrl: '', error: '无法解码图片文件' }
+                    })
                   }}
                 />
               </div>
             )
           : null}
-        {document
-          ? (
-              <div className="flex min-w-0 flex-col items-center gap-4">
-                {Array.from({ length: document.numPages }, (_, index) => index + 1).map(pageNumber => (
-                  <PdfPreviewPage
-                    key={`${paperId}:${workspaceRoot}:${fileName}:${refreshKey}:${pageNumber}`}
-                    document={document}
-                    pageNumber={pageNumber}
-                    width={Math.max(0, width - 32)}
-                    maxScale={1}
-                    root={scrollRef.current}
-                    className="flex min-h-24 items-center justify-center bg-white shadow-md"
-                  />
-                ))}
-              </div>
-            )
-          : null}
-        {!imageUrl && !document
-          ? (
-              <div className="flex h-full min-h-48 items-center justify-center text-center text-sm text-muted">
-                {loading
-                  ? '正在加载预览…'
-                  : error
-                    ? (
-                        <span className="flex max-w-md items-center gap-2 text-danger-text">
-                          <FileWarning size={16} className="flex-none" />
-                          <span>{error}</span>
-                        </span>
-                      )
-                    : '无法显示预览'}
-              </div>
-            )
-          : null}
+        {!imageUrl && empty}
       </div>
     </div>
   )

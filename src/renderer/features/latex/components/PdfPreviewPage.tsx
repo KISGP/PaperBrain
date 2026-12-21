@@ -3,6 +3,9 @@ import { TextLayer } from 'pdfjs-dist'
 import { type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist/types/src/display/api'
 import { useEffect, useRef, useState } from 'react'
 
+const MAX_CANVAS_PIXELS = 16_000_000
+const MAX_CANVAS_SIDE = 16_384
+
 /**
  * @description 预览页上的反查请求坐标。
  */
@@ -17,16 +20,14 @@ export interface PdfPreviewSynctexPoint {
 export default function PdfPreviewPage({
   document,
   pageNumber,
-  width,
-  maxScale,
+  scale,
   root,
   className,
   onSynctexEdit,
 }: {
   document: PDFDocumentProxy
   pageNumber: number
-  width: number
-  maxScale: number
+  scale: number
   root: HTMLElement | null
   className: string
   onSynctexEdit?: (point: PdfPreviewSynctexPoint) => void
@@ -44,6 +45,7 @@ export default function PdfPreviewPage({
     ? pageResult.page
     : null
   const [nearViewport, setNearViewport] = useState(false)
+  const [renderScale, setRenderScale] = useState(scale)
   const [errorResult, setErrorResult] = useState<{
     document: PDFDocumentProxy
     pageNumber: number
@@ -86,9 +88,6 @@ export default function PdfPreviewPage({
   }, [root])
 
   const baseViewport = page?.getViewport({ scale: 1 })
-  const scale = baseViewport && width > 0
-    ? Math.max(0.2, Math.min(maxScale, width / baseViewport.width))
-    : 1
   const pageWidth = baseViewport
     ? Math.ceil(baseViewport.width * scale)
     : undefined
@@ -96,9 +95,17 @@ export default function PdfPreviewPage({
     ? Math.ceil(baseViewport.height * scale)
     : undefined
 
+  // 连续缩放时先调整页面尺寸，停稳后重新绘制画布和文字层。
+  useEffect(() => {
+    if (scale === renderScale)
+      return
+    const timer = window.setTimeout(setRenderScale, 100, scale)
+    return () => window.clearTimeout(timer)
+  }, [scale, renderScale])
+
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!page || !nearViewport || !canvas || width < 1)
+    if (!page || !nearViewport || !canvas || renderScale <= 0)
       return
     let alive = true
     let task: RenderTask | null = null
@@ -114,11 +121,18 @@ export default function PdfPreviewPage({
       }
       if (!alive)
         return
-      const viewport = page.getViewport({ scale })
+      const viewport = page.getViewport({ scale: renderScale })
       const context = canvas.getContext('2d')
       if (!context)
         throw new Error('无法创建 PDF 画布')
-      const ratio = Math.min(window.devicePixelRatio || 1, 2)
+      // 高倍缩放时限制画布像素，避免单页占用过多内存。
+      const ratio = Math.min(
+        window.devicePixelRatio || 1,
+        2,
+        Math.sqrt(MAX_CANVAS_PIXELS / (viewport.width * viewport.height)),
+        MAX_CANVAS_SIDE / viewport.width,
+        MAX_CANVAS_SIDE / viewport.height,
+      )
       canvas.width = Math.ceil(viewport.width * ratio)
       canvas.height = Math.ceil(viewport.height * ratio)
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
@@ -150,14 +164,13 @@ export default function PdfPreviewPage({
     nearViewport,
     page,
     pageNumber,
-    scale,
-    width,
+    renderScale,
   ])
 
   // 文本层跟随可视范围与缩放重建，为原生拖选和双击反查提供文字目标
   useEffect(() => {
     const container = textLayerRef.current
-    if (!page || !nearViewport || !container || width < 1)
+    if (!page || !nearViewport || !container || renderScale <= 0)
       return
     let alive = true
     let layer: TextLayer | null = null
@@ -166,11 +179,11 @@ export default function PdfPreviewPage({
         const textContent = await page.getTextContent()
         if (!alive)
           return
-        const viewport = page.getViewport({ scale })
+        const viewport = page.getViewport({ scale: renderScale })
         container.innerHTML = ''
         container.style.width = `${viewport.width}px`
         container.style.height = `${viewport.height}px`
-        container.style.setProperty('--scale-factor', String(scale))
+        container.style.setProperty('--scale-factor', String(renderScale))
         layer = new TextLayer({ textContentSource: textContent as never, container, viewport })
         await layer.render()
       }
@@ -192,8 +205,7 @@ export default function PdfPreviewPage({
   }, [
     page,
     nearViewport,
-    scale,
-    width,
+    renderScale,
     pageNumber,
   ])
 
@@ -201,7 +213,7 @@ export default function PdfPreviewPage({
     <div
       ref={pageRef}
       className={className}
-      style={{ height: pageHeight }}
+      style={{ width: pageWidth, height: pageHeight }}
       onMouseDown={(event) => {
         // 双击反查不走浏览器默认选词，拦截 detail>=2 的按下即可保留第一次按下的拖选起点
         if (event.detail >= 2)
@@ -234,7 +246,17 @@ export default function PdfPreviewPage({
                 style={{ width: pageWidth, height: pageHeight }}
                 aria-label={`PDF 第 ${pageNumber} 页`}
               />
-              <div ref={textLayerRef} className="textLayer" />
+              <div
+                className="absolute top-0 left-0"
+                style={{
+                  width: baseViewport.width * renderScale,
+                  height: baseViewport.height * renderScale,
+                  transformOrigin: 'top left',
+                  transform: `scale(${scale / renderScale})`,
+                }}
+              >
+                <div ref={textLayerRef} className="textLayer" />
+              </div>
             </div>
           )
         : null}

@@ -1062,7 +1062,6 @@ export default function LatexWorkspace({
         compileLog: '',
         logLines: [],
         compiledFile: '',
-        previewVersion: 0,
       })
       try {
         const result = await window.api.latexCompile(
