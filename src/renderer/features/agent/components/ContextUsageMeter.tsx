@@ -50,7 +50,7 @@ export function ContextUsageMeter({ usage }: { usage: AgentContextUsage }) {
         aria-expanded={open}
         aria-controls={detailsId}
         onClick={() => setOpen(value => !value)}
-        className="flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-text"
+        className="flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2 text-[12px] text-muted transition-colors hover:bg-text/8 hover:text-text aria-expanded:bg-text/8 aria-expanded:text-text"
         title="查看上下文用量"
       >
         <svg viewBox="0 0 24 24" className="size-4 flex-none -rotate-90" aria-hidden="true">

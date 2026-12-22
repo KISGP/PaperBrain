@@ -5,6 +5,7 @@
 
 import { Button } from '@renderer/components/ui/Button'
 import { Textarea } from '@renderer/components/ui/Textarea'
+import { ChatInputLight } from '@renderer/features/agent/components/ai/chat-input-light'
 import { ModelReasoningMenu } from '@renderer/features/agent/components/ai/model-reasoning-menu'
 import { ContextUsageMeter } from '@renderer/features/agent/components/ContextUsageMeter'
 import { agentModeLabel, agentReasoningLabel, isFullAccessMode } from '@renderer/features/agent/lib/agentLabels'
@@ -132,6 +133,7 @@ function ChatInputCardBody({
   const modelMenuRef = useRef<HTMLDivElement>(null)
   const modelTriggerRef = useRef<HTMLButtonElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const chargeRef = useRef(0)
   const imageInputRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (!seg)
@@ -171,6 +173,7 @@ function ChatInputCardBody({
   const reasoningChoices = useMemo<ModelChoice[]>(() => (reasoningOption
     ? flattenModelOptions(reasoningOption)
     : []), [reasoningOption])
+  const maxed = reasoningChoices.length > 1 && reasoningChoices.at(-1)?.value === reasoningOption?.currentValue
   const modeChoices = useMemo<ModelChoice[]>(() => (modeOption
     ? flattenModelOptions(modeOption)
     : []), [modeOption])
@@ -208,7 +211,7 @@ function ChatInputCardBody({
     <div
       data-chat-input
       className={cn(
-        'relative rounded-2xl border border-panel-border bg-panel px-3 pt-2 pb-2.5 shadow-pb-float transition-colors',
+        'relative isolate rounded-2xl border border-panel-border bg-panel px-3 pt-2 pb-2.5 shadow-pb-float transition-colors',
         className,
       )}
       onDragOver={(e) => {
@@ -224,6 +227,7 @@ function ChatInputCardBody({
         onAddImages(Array.from(e.dataTransfer.files))
       }}
     >
+      <ChatInputLight active={maxed} charge={chargeRef} />
       {onAddImages && (
         <input
           ref={imageInputRef}
@@ -316,7 +320,11 @@ function ChatInputCardBody({
         className="field-sizing-content max-h-60 min-h-11.5 overflow-y-auto px-0.5 py-1 text-base leading-relaxed"
         rows={1}
         value={value}
-        onChange={e => onValueChange(e.target.value)}
+        onChange={(e) => {
+          if (maxed)
+            chargeRef.current = Math.min(1, chargeRef.current + 0.38)
+          onValueChange(e.target.value)
+        }}
         onPaste={(e) => {
           if (!onAddImages)
             return
@@ -352,7 +360,7 @@ function ChatInputCardBody({
                   type="button"
                   onClick={() => imageInputRef.current?.click()}
                   disabled={disabled}
-                  className="flex size-pane-label flex-none cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex size-pane-label flex-none cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-text/8 hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
                   title="添加图片"
                   aria-label="添加图片"
                 >
@@ -369,7 +377,8 @@ function ChatInputCardBody({
                   ? null
                   : 'mode'))}
                 className={cn(
-                  'flex h-6.5 max-w-37.5 cursor-pointer items-center gap-1 rounded-full px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-text',
+                  'flex h-6.5 max-w-37.5 cursor-pointer items-center gap-1 rounded-full px-2 text-[12px] text-muted transition-colors hover:bg-text/8 hover:text-text',
+                  seg === 'mode' && 'bg-text/8 text-text',
                   !hasModeMenu && 'cursor-default hover:bg-transparent hover:text-muted',
                   fullAccess && 'text-danger-text hover:text-danger-text',
                 )}
@@ -441,7 +450,7 @@ function ChatInputCardBody({
                     size="xs"
                     onClick={onRetryConnection}
                     disabled={!onRetryConnection}
-                    className="h-auto max-w-45 truncate px-1.5 py-1 text-danger-text"
+                    className="h-auto max-w-45 truncate px-1.5 py-1 text-danger-text hover:bg-danger/10"
                     title={connectionStatus.message}
                   >
                     <RefreshCw />
@@ -461,7 +470,7 @@ function ChatInputCardBody({
                             ? null
                             : 'model'))}
                           className={cn(
-                            'flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-text',
+                            'flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2 text-[12px] text-muted transition-colors hover:bg-text/8 hover:text-text aria-expanded:bg-text/8 aria-expanded:text-text',
                             !hasModelMenu && 'cursor-default hover:bg-transparent hover:text-muted',
                           )}
                           title={combinedModelLabel}
@@ -499,7 +508,7 @@ function ChatInputCardBody({
                   variant="ghost"
                   size="icon"
                   onClick={onCancel}
-                  className="size-pane-label rounded-full bg-hover text-text hover:bg-active"
+                  className="size-pane-label rounded-full bg-text/10 text-text hover:bg-text/16"
                   title="停止"
                 >
                   <Square />
@@ -511,7 +520,7 @@ function ChatInputCardBody({
                   size="icon"
                   onClick={onSubmit}
                   disabled={disabled || !canSubmit || hasLoadingAttachment}
-                  className="size-pane-label rounded-full"
+                  className="size-pane-label rounded-full bg-primary/90 hover:bg-primary"
                   title="发送"
                 >
                   <ArrowUp />
