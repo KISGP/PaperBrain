@@ -62,6 +62,8 @@ import {
   type LatexImportResolution,
   type LatexImportResult,
   type LatexSynctexEditResult,
+  type LatexWorkspaceBatchOperation,
+  type LatexWorkspaceBatchResult,
   type LatexWorkspaceEntry,
   type Paper,
   type PaperDetail,
@@ -866,33 +868,22 @@ export interface Api extends ZoteroApi {
     newName: string,
   ) => Promise<{ path: string, warning?: string } | { error: string }>
   /**
-   * @description 将 LaTeX 工作区内的文件或文件夹复制到目标目录。
+   * @description 对 LaTeX 工作区内的文件和文件夹逐项执行批量操作。
    * @param paperId 论文条目 id。
    * @param workspaceRoot 附件目录中的工作区相对路径。
-   * @param sourcePath 工作区内的源条目相对路径。
-   * @param targetDirectory 粘贴目标目录，空串表示工作区根目录。
-   * @returns 新复制条目的工作区相对路径。
+   * @param operation 复制、移动或永久删除。
+   * @param paths 工作区内的源条目相对路径清单。
+   * @param targetDirectory 复制或移动的目标目录；空串表示工作区根目录。
+   * @returns 每个源路径对应的成功结果或失败原因。
+   * @remarks 单项失败不会中止后续条目。
    */
-  latexWorkspaceCopy: (
+  latexWorkspaceBatch: (
     paperId: string,
     workspaceRoot: string,
-    sourcePath: string,
-    targetDirectory: string,
-  ) => Promise<{ path: string }>
-  /**
-   * @description 将 LaTeX 工作区条目移动到另一个目录。
-   * @param paperId 论文条目 id。
-   * @param workspaceRoot 附件目录中的工作区相对路径。
-   * @param sourcePath 工作区内的源文件或文件夹相对路径。
-   * @param targetDirectory 目标目录，空串表示工作区根目录。
-   * @returns 移动后的工作区相对路径。
-   */
-  latexWorkspaceMove: (
-    paperId: string,
-    workspaceRoot: string,
-    sourcePath: string,
-    targetDirectory: string,
-  ) => Promise<{ path: string, warning?: string } | { error: string }>
+    operation: LatexWorkspaceBatchOperation,
+    paths: string[],
+    targetDirectory?: string,
+  ) => Promise<LatexWorkspaceBatchResult>
   /**
    * @description 将系统文件管理器拖入的文件和文件夹复制到 LaTeX 工作区。
    * @param paperId 论文条目 id。
@@ -909,18 +900,6 @@ export interface Api extends ZoteroApi {
     entries: LatexImportEntry[],
     resolution?: LatexImportResolution,
   ) => Promise<LatexImportResult>
-  /**
-   * @description 永久删除 LaTeX 工作区内的文件或文件夹。
-   * @param paperId 论文条目 id。
-   * @param workspaceRoot 附件目录中的工作区相对路径。
-   * @param entryPath 工作区内的条目相对路径。
-   * @returns 删除结果或错误信息。
-   */
-  latexWorkspaceDelete: (
-    paperId: string,
-    workspaceRoot: string,
-    entryPath: string,
-  ) => Promise<{ ok: true } | { error: string }>
   /**
    * @description 读取 LaTeX 工作区中的文本文件。
    * @param paperId 论文条目 id。

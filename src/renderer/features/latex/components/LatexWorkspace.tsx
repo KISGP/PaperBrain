@@ -33,6 +33,8 @@ import {
   type LatexImportResolution,
   type LatexImportResult,
   type LatexSynctexEditResult,
+  type LatexWorkspaceBatchOperation,
+  type LatexWorkspaceBatchResult,
   type LatexWorkspaceEntry,
 } from '@shared/types'
 import {
@@ -83,6 +85,46 @@ const AUTO_SYNC_MINUTE_OPTIONS = LATEX_OVERLEAF_AUTO_SYNC_MINUTES.map(minutes =>
  */
 function getWorkspaceSourceKey(paperId: string, workspaceRoot: string, fileName: string): string {
   return JSON.stringify([paperId, workspaceRoot, fileName])
+}
+
+function normalizeBatchPaths(paths: string[], entries: LatexWorkspaceEntry[]): string[] {
+  const selected = [
+    ...new Set(paths),
+  ].filter(path => entries.some(entry => entry.path === path))
+  const selectedSet = new Set(selected)
+  const directories = new Set(entries.filter(entry => entry.directory).map(entry => entry.path))
+  return selected.filter((path) => {
+    let parent = path.slice(0, path.lastIndexOf('/'))
+    while (parent) {
+      if (selectedSet.has(parent) && directories.has(parent))
+        return false
+      parent = parent.slice(0, parent.lastIndexOf('/'))
+    }
+    return true
+  })
+}
+
+function pathUnderEntry(path: string, entryPath: string): boolean {
+  return path === entryPath || path.startsWith(`${entryPath}/`)
+}
+
+function parentWorkspacePath(path: string): string {
+  const separator = path.lastIndexOf('/')
+  if (separator < 0)
+    return ''
+  return path.slice(0, separator)
+}
+
+function entryContainsPath(entry: { path: string, directory: boolean }, path: string): boolean {
+  return entry.directory
+    ? pathUnderEntry(path, entry.path)
+    : path === entry.path
+}
+
+function remapPathUnderEntry(path: string, entryPath: string, nextEntryPath: string): string {
+  return pathUnderEntry(path, entryPath)
+    ? `${nextEntryPath}${path.slice(entryPath.length)}`
+    : path
 }
 
 interface Props {
@@ -448,11 +490,14 @@ export default function LatexWorkspace({
   const [dirtyPromptBusy, setDirtyPromptBusy] = useState(false)
   const [dirtyPromptFile, setDirtyPromptFile] = useState('')
   const [navigationTarget, setNavigationTarget] = useState<LatexNavigationTarget | null>(null)
-  const [fileClipboardPath, setFileClipboardPath] = useState('')
-  const [deleteTarget, setDeleteTarget] = useState<{
+  const [fileClipboard, setFileClipboard] = useState<{
+    paths: string[]
+    mode: 'copy' | 'cut'
+  } | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Array<{
     path: string
     directory: boolean
-  } | null>(null)
+  }> | null>(null)
   const [fileOperationBusy, setFileOperationBusy] = useState(false)
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
   const [filesCollapsed, setFilesCollapsed] = useState(false)
@@ -1638,13 +1683,11 @@ export default function LatexWorkspace({
       if ('error' in result)
         throw new Error(result.error)
       const tree = await refreshWorkspaceFiles()
-      if (fileClipboardPath === path) {
-        setFileClipboardPath(result.path)
-      }
-      else if (isDirectory && fileClipboardPath.startsWith(`${path}/`)) {
-        setFileClipboardPath(
-          `${result.path}${fileClipboardPath.slice(path.length)}`,
-        )
+      if (fileClipboard) {
+        setFileClipboard({
+          ...fileClipboard,
+          paths: fileClipboard.paths.map(clipboardPath => remapPathUnderEntry(clipboardPath, path, result.path)),
+        })
       }
       await remapOpenFileTabs(
         fileName =>
@@ -1674,115 +1717,232 @@ export default function LatexWorkspace({
     }
   }
 
-  const copyWorkspaceEntry = (path: string): void => {
-    setFileClipboardPath(path)
-    toast.success('已复制，可在目标文件夹中粘贴')
-  }
-
-  const pasteWorkspaceEntry = async (
-    targetDirectory: string,
-  ): Promise<void> => {
-    if (!fileClipboardPath || fileOperationBusy)
+  const setWorkspaceClipboard = (paths: string[], mode: 'copy' | 'cut'): void => {
+    if (fileOperationBusy)
       return
-    setFileOperationBusy(true)
-    try {
-      await window.api.latexWorkspaceCopy(
-        paperId,
-        workspaceRoot,
-        fileClipboardPath,
-        targetDirectory,
-      )
-      await refreshWorkspaceFiles()
-      void scanWorkspaceIndex()
-      toast.success('文件副本已创建')
+    const normalizedPaths = normalizeBatchPaths(paths, fileTreeRef.current)
+    if (normalizedPaths.length === 0)
+      return
+    setFileClipboard({ paths: normalizedPaths, mode })
+    toast.success(mode === 'cut'
+      ? `已剪切 ${normalizedPaths.length} 项，可选择目标文件夹后粘贴`
+      : `已复制 ${normalizedPaths.length} 项，可选择目标文件夹后粘贴`)
+  }
+
+  const reportWorkspaceBatch = (
+    operation: LatexWorkspaceBatchOperation,
+    result: LatexWorkspaceBatchResult,
+    unchangedCount = 0,
+  ): void => {
+    const verb = operation === 'copy'
+      ? '复制'
+      : operation === 'move'
+        ? '移动'
+        : '删除'
+    const succeeded = result.results.filter(item => item.ok)
+    const failed = result.results.filter(item => !item.ok)
+    if (operation === 'move' && unchangedCount > 0) {
+      toast(`移动结果：成功 ${succeeded.length} 项，原地跳过 ${unchangedCount} 项，失败 ${failed.length} 项`)
     }
-    catch (e) {
-      const message = String((e as Error)?.message ?? e)
-      logger().error(`[latex] 文件粘贴失败: ${message}`)
-      toast.error(`粘贴失败：${message}`)
+    else if (succeeded.length > 0) {
+      toast.success(`${verb}完成：成功 ${succeeded.length} 项，失败 ${failed.length} 项`)
     }
-    finally {
-      setFileOperationBusy(false)
+    for (const item of failed) {
+      logger().error(`[latex] ${verb}失败：${item.sourcePath}: ${item.error}`)
+      toast.error(`${verb}失败：${item.sourcePath}（${item.error}）`)
+    }
+    for (const item of succeeded) {
+      if (item.warning)
+        toast(`${verb}完成，但部分附件任务路径未更新：${item.warning}`)
     }
   }
 
-  const moveWorkspaceEntry = async (
-    sourcePath: string,
-    targetDirectory: string,
+  const prepareBatchEntries = async (entries: Array<{ path: string, directory: boolean }>): Promise<boolean> => {
+    const affected = openFilesRef.current.filter(fileName => entries.some(entry => entryContainsPath(entry, fileName)))
+    return prepareFilesForTransition(affected)
+  }
+
+  const updateClipboardAfterMove = (
+    movedEntries: Array<{ sourcePath: string, path: string }>,
+    consumedClipboardPaths?: string[],
+  ): void => {
+    if (!fileClipboard)
+      return
+    if (consumedClipboardPaths) {
+      const consumed = new Set(consumedClipboardPaths)
+      const remaining = fileClipboard.paths.filter(path => !consumed.has(path))
+      setFileClipboard(remaining.length > 0
+        ? { ...fileClipboard, paths: remaining }
+        : null)
+      return
+    }
+    setFileClipboard({
+      ...fileClipboard,
+      paths: fileClipboard.paths.map((clipboardPath) => {
+        let nextPath = clipboardPath
+        for (const moved of movedEntries)
+          nextPath = remapPathUnderEntry(nextPath, moved.sourcePath, moved.path)
+        return nextPath
+      }),
+    })
+  }
+
+  const runWorkspaceBatch = async (
+    operation: LatexWorkspaceBatchOperation,
+    sourcePaths: string[],
+    targetDirectory = '',
+    consumedClipboardPaths?: string[],
   ): Promise<void> => {
     if (fileOperationBusy)
       return
-    const sourceName = sourcePath.slice(sourcePath.lastIndexOf('/') + 1)
-    const expectedPath = targetDirectory
-      ? `${targetDirectory}/${sourceName}`
-      : sourceName
-    if (expectedPath === sourcePath) {
-      toast('条目已位于目标文件夹')
+    const selectedEntries = normalizeBatchPaths(sourcePaths, fileTreeRef.current)
+      .map(path => fileTreeRef.current.find(entry => entry.path === path))
+      .filter((entry): entry is LatexWorkspaceEntry => Boolean(entry))
+      .map(entry => ({ path: entry.path, directory: entry.directory }))
+    if (selectedEntries.length === 0)
       return
-    }
+    const unchangedEntries = operation === 'move'
+      ? selectedEntries.filter(entry => parentWorkspacePath(entry.path) === targetDirectory)
+      : []
+    const unchangedPaths = new Set(unchangedEntries.map(entry => entry.path))
+    const entries = selectedEntries.filter(entry => !unchangedPaths.has(entry.path))
+    if (entries.length === 0)
+      return
+
     setFileOperationBusy(true)
     try {
-      const isDirectory = fileTreeRef.current.some(
-        entry => entry.path === sourcePath && entry.directory,
-      )
-      if (!(await prepareAffectedSourceFiles(sourcePath, isDirectory)))
+      if (operation !== 'copy' && !(await prepareBatchEntries(entries)))
         return
-      if (compileViewStore.getState().compileState === 'compiling') {
+      if (operation !== 'copy' && compileViewStore.getState().compileState === 'compiling') {
         compileSequenceRef.current += 1
         await window.api.latexCompileCancel(paperId, workspaceRoot)
         compileViewStore.setState({ compileState: 'idle' })
       }
-      const result = await window.api.latexWorkspaceMove(
+      const result = await window.api.latexWorkspaceBatch(
         paperId,
         workspaceRoot,
-        sourcePath,
+        operation,
+        entries.map(entry => entry.path),
         targetDirectory,
       )
-      if ('error' in result)
-        throw new Error(result.error)
-      const tree = await refreshWorkspaceFiles()
-      if (result.path === sourcePath) {
-        toast('条目已位于目标文件夹')
-        return
+      const succeeded = result.results.filter(item => item.ok)
+      if (succeeded.length > 0) {
+        const treeBefore = fileTreeRef.current
+        const tree = await refreshWorkspaceFiles()
+        void scanWorkspaceIndex()
+        if (operation === 'move') {
+          const movedEntries = succeeded
+            .filter((item): item is typeof item & { path: string } => item.ok && Boolean(item.path) && item.path !== item.sourcePath)
+            .map(item => ({ sourcePath: item.sourcePath, path: item.path }))
+          for (const moved of movedEntries) {
+            const source = entries.find(entry => entry.path === moved.sourcePath)
+            await remapOpenFileTabs(
+              (fileName) => {
+                if (source?.directory)
+                  return remapPathUnderEntry(fileName, moved.sourcePath, moved.path)
+                if (fileName === moved.sourcePath)
+                  return moved.path
+                return fileName
+              },
+              tree,
+            )
+          }
+          let consumed: string[] | undefined
+          if (consumedClipboardPaths) {
+            consumed = succeeded
+              .filter(item => consumedClipboardPaths.includes(item.sourcePath))
+              .map(item => item.sourcePath)
+          }
+          updateClipboardAfterMove(movedEntries, consumed)
+          if (movedEntries.length > 0) {
+            compileViewStore.setState({
+              compiledFile: '',
+              previewVersion: 0,
+              compileLog: '',
+              logLines: [],
+              compileState: 'idle',
+            })
+          }
+        }
+        else if (operation === 'delete') {
+          const deletedEntries = entries.filter(entry => succeeded.some(item => item.sourcePath === entry.path))
+          const removedFiles = openFilesRef.current.filter(fileName =>
+            deletedEntries.some(entry => entryContainsPath(entry, fileName)),
+          )
+          for (const entry of treeBefore) {
+            if (!entry.directory
+              && /\.(?:tex|bib)$/i.test(entry.path)
+              && deletedEntries.some(deleted => entryContainsPath(deleted, entry.path))) {
+              removeLatexFileIndex(entry.path)
+            }
+          }
+          const activeIndex = openTabsRef.current.findIndex(tab => tab.fileName === activeFileRef.current)
+          const activeWasRemoved = removedFiles.includes(activeFileRef.current)
+          const nextTabs = openTabsRef.current.filter(tab => !removedFiles.includes(tab.fileName))
+          replaceOpenTabs(nextTabs)
+          if (activeWasRemoved) {
+            const nextActive = nextTabs[activeIndex]?.fileName ?? nextTabs[activeIndex - 1]?.fileName ?? ''
+            if (nextActive) {
+              activateOpenFile(nextActive)
+            }
+            else {
+              activeFileRef.current = ''
+              setActiveFile('')
+              setLoading(false)
+              setLoadError('')
+            }
+          }
+          for (const fileName of removedFiles) {
+            delete documentsRef.current[fileName]
+            documentStores.delete(fileName)
+            clearSaveTimer(fileName)
+          }
+          if (fileClipboard) {
+            const remaining = fileClipboard.paths.filter(path =>
+              !deletedEntries.some(entry => entryContainsPath(entry, path)),
+            )
+            setFileClipboard(remaining.length > 0
+              ? { ...fileClipboard, paths: remaining }
+              : null)
+          }
+          const compiled = compileViewStore.getState().compiledFile
+          if (deletedEntries.some(entry => entryContainsPath(entry, compiled))) {
+            compileViewStore.setState({ compiledFile: '', previewVersion: 0 })
+          }
+          setDeleteTarget(null)
+        }
       }
-      if (fileClipboardPath === sourcePath) {
-        setFileClipboardPath(result.path)
-      }
-      else if (
-        isDirectory
-        && fileClipboardPath.startsWith(`${sourcePath}/`)
-      ) {
-        setFileClipboardPath(
-          `${result.path}${fileClipboardPath.slice(sourcePath.length)}`,
-        )
-      }
-      await remapOpenFileTabs(
-        fileName =>
-          fileName === sourcePath || (isDirectory && fileName.startsWith(`${sourcePath}/`))
-            ? `${result.path}${fileName.slice(sourcePath.length)}`
-            : fileName,
-        tree,
-      )
-      void scanWorkspaceIndex()
-      compileViewStore.setState({
-        compiledFile: '',
-        previewVersion: 0,
-        compileLog: '',
-        logLines: [],
-        compileState: 'idle',
-      })
-      if (result.warning)
-        toast(`条目已移动，但部分附件任务路径未更新：${result.warning}`)
-      else toast.success('条目已移动')
+      reportWorkspaceBatch(operation, result, unchangedEntries.length)
     }
-    catch (e) {
-      const message = String((e as Error)?.message ?? e)
-      logger().error(`[latex] 文件移动失败: ${message}`)
-      toast.error(`移动失败：${message}`)
+    catch (error) {
+      const message = String((error as Error)?.message ?? error)
+      const verb = operation === 'copy'
+        ? '复制'
+        : operation === 'move'
+          ? '移动'
+          : '删除'
+      logger().error(`[latex] 批量${verb}失败：${message}`)
+      toast.error(`批量${verb}失败：${message}`)
     }
     finally {
       setFileOperationBusy(false)
     }
+  }
+
+  const pasteWorkspaceEntries = async (targetDirectory: string): Promise<void> => {
+    const clipboard = fileClipboard
+    if (!clipboard)
+      return
+    await runWorkspaceBatch(
+      clipboard.mode === 'cut'
+        ? 'move'
+        : 'copy',
+      clipboard.paths,
+      targetDirectory,
+      clipboard.mode === 'cut'
+        ? clipboard.paths
+        : undefined,
+    )
   }
 
   const reportImportResult = (result: LatexImportResult): void => {
@@ -1904,79 +2064,11 @@ export default function LatexWorkspace({
     setPendingImport(null)
   }
 
-  const confirmDeleteEntry = async (): Promise<void> => {
+  const confirmDeleteEntries = async (): Promise<void> => {
     const target = deleteTarget
     if (!target || fileOperationBusy)
       return
-    setFileOperationBusy(true)
-    try {
-      if (!(await prepareAffectedSourceFiles(target.path, target.directory)))
-        return
-      const result = await window.api.latexWorkspaceDelete(
-        paperId,
-        workspaceRoot,
-        target.path,
-      )
-      if ('error' in result)
-        throw new Error(result.error)
-      await refreshWorkspaceFiles()
-      void scanWorkspaceIndex()
-      setDeleteTarget(null)
-      toast.success('已永久删除')
-      if (
-        fileClipboardPath === target.path
-        || (target.directory && fileClipboardPath.startsWith(`${target.path}/`))
-      ) {
-        setFileClipboardPath('')
-      }
-      const removedFiles = openFilesRef.current.filter(
-        fileName => fileName === target.path || (target.directory && fileName.startsWith(`${target.path}/`)),
-      )
-      // 索引清理按树快照覆盖未打开的源文件。
-      for (const entry of fileTreeRef.current) {
-        if (!entry.directory
-          && /\.(?:tex|bib)$/i.test(entry.path)
-          && (entry.path === target.path || (target.directory && entry.path.startsWith(`${target.path}/`)))) {
-          removeLatexFileIndex(entry.path)
-        }
-      }
-      const activeIndex = openTabsRef.current.findIndex(tab => tab.fileName === activeFileRef.current)
-      const activeWasRemoved = removedFiles.includes(activeFileRef.current)
-      const nextTabs = openTabsRef.current.filter(tab => !removedFiles.includes(tab.fileName))
-      replaceOpenTabs(nextTabs)
-      if (activeWasRemoved) {
-        const nextActive = nextTabs[activeIndex]?.fileName ?? nextTabs[activeIndex - 1]?.fileName ?? ''
-        if (nextActive) {
-          activateOpenFile(nextActive)
-        }
-        else {
-          activeFileRef.current = ''
-          setActiveFile('')
-          setLoading(false)
-          setLoadError('')
-        }
-      }
-      for (const fileName of removedFiles) {
-        delete documentsRef.current[fileName]
-        documentStores.delete(fileName)
-        clearSaveTimer(fileName)
-      }
-      const compiled = compileViewStore.getState().compiledFile
-      if (
-        compiled === target.path
-        || (target.directory && compiled.startsWith(`${target.path}/`))
-      ) {
-        compileViewStore.setState({ compiledFile: '', previewVersion: 0 })
-      }
-    }
-    catch (e) {
-      const message = String((e as Error)?.message ?? e)
-      logger().error(`[latex] 文件删除失败: ${message}`)
-      toast.error(`删除失败：${message}`)
-    }
-    finally {
-      setFileOperationBusy(false)
-    }
+    await runWorkspaceBatch('delete', target.map(entry => entry.path))
   }
 
   useEffect(() => {
@@ -2558,9 +2650,9 @@ export default function LatexWorkspace({
   const actions = {
     createWorkspaceEntry,
     renameWorkspaceEntry,
-    copyWorkspaceEntry,
-    pasteWorkspaceEntry,
-    moveWorkspaceEntry,
+    setWorkspaceClipboard,
+    pasteWorkspaceEntries,
+    runWorkspaceBatch,
     importWorkspaceEntries,
     navigateToDiagnostic,
   }
@@ -2575,7 +2667,8 @@ export default function LatexWorkspace({
     activeFile,
     getDocumentStore,
     navigationTarget,
-    clipboardPath: fileClipboardPath,
+    clipboardPaths: fileClipboard?.paths ?? [],
+    clipboardMode: fileClipboard?.mode ?? null,
     busy: fileOperationBusy || pendingImport !== null,
     assetPreviewRevision,
     outputCollapsed,
@@ -2590,10 +2683,17 @@ export default function LatexWorkspace({
     onCursorOffset: (offset: number) => { outlineCursorStore.setState({ offset }) },
     onCreate: (...args: Parameters<typeof createWorkspaceEntry>) => actionsRef.current.createWorkspaceEntry(...args),
     onRename: (...args: Parameters<typeof renameWorkspaceEntry>) => actionsRef.current.renameWorkspaceEntry(...args),
-    onCopy: (path: string) => actionsRef.current.copyWorkspaceEntry(path),
-    onPaste: (directory: string) => { void actionsRef.current.pasteWorkspaceEntry(directory) },
-    onDelete: (path: string, directory: boolean) => setDeleteTarget({ path, directory }),
-    onMove: (sourcePath: string, targetDirectory: string) => { void actionsRef.current.moveWorkspaceEntry(sourcePath, targetDirectory) },
+    onCopy: (paths: string[], mode: 'copy' | 'cut') => actionsRef.current.setWorkspaceClipboard(paths, mode),
+    onPaste: (directory: string) => { void actionsRef.current.pasteWorkspaceEntries(directory) },
+    onDelete: (paths: string[]) => {
+      const selected = normalizeBatchPaths(paths, fileTreeRef.current)
+        .map(path => fileTreeRef.current.find(entry => entry.path === path))
+        .filter((entry): entry is LatexWorkspaceEntry => Boolean(entry))
+        .map(entry => ({ path: entry.path, directory: entry.directory }))
+      if (selected.length > 0)
+        setDeleteTarget(selected)
+    },
+    onMove: (sourcePaths: string[], targetDirectory: string) => { void actionsRef.current.runWorkspaceBatch('move', sourcePaths, targetDirectory) },
     onImport: (entries: LatexImportEntry[], targetDirectory: string) => { void actionsRef.current.importWorkspaceEntries(entries, targetDirectory) },
     onReveal: (entryPath: string) => {
       void window.api.latexWorkspaceReveal(paperId, workspaceRoot, entryPath)
@@ -2618,7 +2718,7 @@ export default function LatexWorkspace({
     activeFile,
     getDocumentStore,
     navigationTarget,
-    fileClipboardPath,
+    fileClipboard,
     fileOperationBusy,
     pendingImport,
     assetPreviewRevision,
@@ -3057,18 +3157,35 @@ export default function LatexWorkspace({
             {deleteTarget
               ? (
                   <ConfirmDialog
-                    title={`永久删除${deleteTarget.directory ? '文件夹' : '文件'}`}
+                    title={`永久删除 ${deleteTarget.length} 项`}
                     busy={fileOperationBusy}
                     confirmText="永久删除"
                     onCancel={() => setDeleteTarget(null)}
-                    onConfirm={() => void confirmDeleteEntry()}
+                    onConfirm={() => void confirmDeleteEntries()}
                   >
-                    <div className="mt-3 text-sm break-all text-muted">
-                      将永久删除「
-                      {deleteTarget.path}
-                      」
-                      {deleteTarget.directory ? '及其全部内容' : ''}
-                      ，此操作无法撤销。
+                    <div className="mt-3 text-sm text-muted">
+                      <p>
+                        将永久删除所选文件和文件夹。所选文件夹会连同全部内容一起删除，此操作无法撤销。
+                      </p>
+                      <ul className="mt-2 max-h-32 space-y-1 overflow-auto break-all">
+                        {deleteTarget.slice(0, 6).map(entry => (
+                          <li key={entry.path}>
+                            {entry.directory ? '文件夹：' : '文件：'}
+                            {entry.path}
+                          </li>
+                        ))}
+                      </ul>
+                      {deleteTarget.length > 6
+                        ? (
+                            <p className="mt-1">
+                              以及其他
+                              {' '}
+                              {deleteTarget.length - 6}
+                              {' '}
+                              项。
+                            </p>
+                          )
+                        : null}
                     </div>
                   </ConfirmDialog>
                 )

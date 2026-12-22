@@ -106,7 +106,8 @@ export interface LatexWorkspaceContextValue {
     columnNumber: number
     requestId: number
   } | null
-  clipboardPath: string
+  clipboardPaths: string[]
+  clipboardMode: 'copy' | 'cut' | null
   busy: boolean
   assetPreviewRevision: number
   outputCollapsed: boolean
@@ -127,10 +128,10 @@ export interface LatexWorkspaceContextValue {
   onCursorOffset: (offset: number) => void
   onCreate: (kind: 'file' | 'directory', targetDirectory: string, name: string) => Promise<boolean>
   onRename: (path: string, newName: string) => Promise<boolean>
-  onCopy: (path: string) => void
+  onCopy: (paths: string[], mode: 'copy' | 'cut') => void
   onPaste: (targetDirectory: string) => void
-  onDelete: (path: string, directory: boolean) => void
-  onMove: (sourcePath: string, targetDirectory: string) => void
+  onDelete: (paths: string[]) => void
+  onMove: (sourcePaths: string[], targetDirectory: string) => void
   onImport: (entries: LatexImportEntry[], targetDirectory: string) => void
   onReveal: (entryPath: string) => void
   onCopyLog: () => void
@@ -299,7 +300,8 @@ export function LatexFilesPanel() {
       workspaceRoot={context.workspaceRoot}
       files={context.files}
       activeFile={context.activeFile}
-      clipboardPath={context.clipboardPath}
+      clipboardPaths={context.clipboardPaths}
+      clipboardMode={context.clipboardMode}
       busy={context.busy}
       onSelect={context.onSelect}
       onCreate={context.onCreate}

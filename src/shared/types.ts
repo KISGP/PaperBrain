@@ -419,6 +419,22 @@ export interface LatexWorkspaceEntry {
 }
 
 /**
+ * @description LaTeX 工作区批量文件操作的类型。
+ */
+export type LatexWorkspaceBatchOperation = 'copy' | 'move' | 'delete'
+
+/**
+ * @description 一次 LaTeX 工作区批量文件操作的逐项结果。
+ */
+export interface LatexWorkspaceBatchResult {
+  /** 每个输入路径对应的操作结果。 */
+  results: Array<
+    | { sourcePath: string, ok: true, path?: string, warning?: string }
+    | { sourcePath: string, ok: false, error: string }
+  >
+}
+
+/**
  * @description 从系统文件管理器拖入 LaTeX 工作区的文件或目录条目。
  */
 export interface LatexImportEntry {

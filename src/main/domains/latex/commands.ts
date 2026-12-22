@@ -15,6 +15,7 @@ import { connectOverleafAccount, disconnectOverleafAccount, getOverleafAccountSt
 import { createOverleafProject, executeOverleafSync, getOverleafBinding, importOverleafProject, listOverleafBindings, listOverleafProjects, listOverleafSyncRuns, planOverleafSync, readOverleafPlanFile, removeOverleafBinding, setOverleafBinding } from '@main/domains/latex/overleafSync'
 import { cancelCompile, cancelEngineInstall, compile, createWorkspaceEntry, deleteUnregisteredWorkspaceFile, getEngineStatus, getWorkspaceEntryInfo, installEngine, listWorkspaceFiles, moveUnregisteredWorkspaceFile, readPreview, readSource, readWorkspaceAsset, renameUnregisteredWorkspaceFile, revealWorkspaceEntry, savePreviewToAttachment, saveSource, synctexEdit } from '@main/domains/latex/service'
 import { type OverleafExecuteDecision, type OverleafSyncProgress } from '@shared/overleaf'
+import { type LatexWorkspaceBatchOperation, type LatexWorkspaceBatchResult } from '@shared/types'
 
 /**
  * @description 判断业务命令返回值是否为错误结果。
@@ -23,6 +24,141 @@ import { type OverleafExecuteDecision, type OverleafSyncProgress } from '@shared
  */
 function hasCommandError(result: unknown): boolean {
   return typeof result === 'object' && result !== null && 'error' in result
+}
+
+/**
+ * @description 执行单个 LaTeX 工作区条目的复制、移动或删除。
+ * @param d 主进程依赖。
+ * @param paperId 论文条目 id。
+ * @param workspaceRoot 工作区相对附件目录的路径。
+ * @param operation 批量操作类型。
+ * @param sourcePath 工作区内的源条目路径。
+ * @param targetDirectory 复制或移动的目标目录。
+ * @returns 操作后的路径与可选警告。
+ */
+async function executeLatexWorkspaceBatchItem(
+  d: Parameters<Cmd>[0],
+  paperId: string,
+  workspaceRoot: string,
+  operation: LatexWorkspaceBatchOperation,
+  sourcePath: string,
+  targetDirectory: string,
+): Promise<{ path?: string, warning?: string }> {
+  if (operation === 'copy') {
+    return copyLatexWorkspaceEntry(d, paperId, workspaceRoot, sourcePath, targetDirectory)
+  }
+
+  const info = getWorkspaceEntryInfo(d.core, paperId, workspaceRoot, sourcePath)
+  if (operation === 'delete') {
+    if (info.directory) {
+      const result = await deleteAttachmentFolder(d.attachmentDeps, paperId, info.fileName, true, workspaceRoot)
+      if (hasCommandError(result))
+        throw new Error(String(result.error))
+      return {}
+    }
+    const attachment = getAttachmentByItem(d.core.handle, paperId, info.fileName)
+    if (attachment) {
+      const result = await deleteAttachment(d.attachmentDeps, paperId, info.fileName, true)
+      if (hasCommandError(result))
+        throw new Error(String(result.error))
+      if (attachment.isMain)
+        d.emit('attachments-changed', { paperId })
+      return {}
+    }
+    await deleteUnregisteredWorkspaceFile(d.core, paperId, workspaceRoot, info.path)
+    d.emit('attachments-changed', { paperId })
+    return {}
+  }
+
+  const targetInfo = targetDirectory
+    ? getWorkspaceEntryInfo(d.core, paperId, workspaceRoot, targetDirectory)
+    : null
+  if (targetInfo && !targetInfo.directory)
+    throw new Error('目标不是文件夹')
+  const targetFolderName = workspaceRoot
+    ? targetDirectory
+      ? `${workspaceRoot}/${targetDirectory}`
+      : workspaceRoot
+    : targetDirectory
+  const result = info.directory
+    ? moveAttachmentFolder(d.attachmentDeps, paperId, info.fileName, targetFolderName, workspaceRoot)
+    : getAttachmentByItem(d.core.handle, paperId, info.fileName)
+      ? moveAttachment(d.attachmentDeps, paperId, info.fileName, targetFolderName, workspaceRoot)
+      : await moveUnregisteredWorkspaceFile(
+          d.core,
+          paperId,
+          workspaceRoot,
+          info.path,
+          targetDirectory,
+        )
+  if (hasCommandError(result))
+    throw new Error(String((result as { error: unknown }).error))
+  notifyLatexWorkspaceMoved(d, paperId)
+  const fullPath = typeof result === 'object' && result !== null && 'name' in result
+    ? String(result.name)
+    : typeof result === 'object' && result !== null && 'path' in result
+      ? String(result.path)
+      : ''
+  const path = workspaceRoot && fullPath.startsWith(`${workspaceRoot}/`)
+    ? fullPath.slice(workspaceRoot.length + 1)
+    : fullPath
+  const warning = typeof result === 'object' && result !== null && 'warning' in result
+    ? String(result.warning)
+    : undefined
+  return {
+    path,
+    ...(warning
+      ? { warning }
+      : {}),
+  }
+}
+
+/**
+ * @description 校验批量请求并逐项处理工作区条目。
+ * @param d 主进程依赖。
+ * @param args IPC 参数。
+ * @returns 每个源路径对应的成功结果或错误。
+ * @remarks 单项失败会记录在结果中，后续条目仍会继续处理。
+ */
+async function runLatexWorkspaceBatch(d: Parameters<Cmd>[0], args: Record<string, unknown>): Promise<LatexWorkspaceBatchResult> {
+  const paperId = args.paperId
+  const workspaceRoot = args.workspaceRoot
+  const operation = args.operation
+  const paths = args.paths
+  const targetDirectory = args.targetDirectory
+  if (typeof paperId !== 'string' || !paperId.trim() || typeof workspaceRoot !== 'string')
+    throw new TypeError('LaTeX 工作区批量操作参数无效')
+  if (operation !== 'copy' && operation !== 'move' && operation !== 'delete')
+    throw new TypeError('LaTeX 工作区批量操作类型无效')
+  if (!Array.isArray(paths) || paths.length === 0 || paths.some(path => typeof path !== 'string' || !path))
+    throw new TypeError('LaTeX 工作区批量路径无效')
+  if (operation !== 'delete' && typeof targetDirectory !== 'string')
+    throw new TypeError('LaTeX 工作区目标目录无效')
+
+  const results: LatexWorkspaceBatchResult['results'] = []
+  for (const sourcePath of new Set(paths as string[])) {
+    try {
+      const result = await executeLatexWorkspaceBatchItem(
+        d,
+        paperId,
+        workspaceRoot,
+        operation,
+        sourcePath,
+        typeof targetDirectory === 'string'
+          ? targetDirectory
+          : '',
+      )
+      results.push({ sourcePath, ok: true, ...result })
+    }
+    catch (error) {
+      results.push({
+        sourcePath,
+        ok: false,
+        error: String((error as Error)?.message ?? error),
+      })
+    }
+  }
+  return { results }
 }
 
 /**
@@ -222,72 +358,7 @@ export const commands: Record<string, Cmd> = {
         : {}),
     }
   },
-  latex_workspace_copy: (d, a) =>
-    copyLatexWorkspaceEntry(
-      d,
-      String(a.paperId ?? ''),
-      String(a.workspaceRoot ?? ''),
-      String(a.sourcePath ?? ''),
-      String(a.targetDirectory ?? ''),
-    ),
-  latex_workspace_move: async (d, a) => {
-    const paperId = String(a.paperId ?? '')
-    const workspaceRoot = String(a.workspaceRoot ?? '')
-    const sourcePath = String(a.sourcePath ?? '')
-    const targetDirectory = String(a.targetDirectory ?? '')
-    const info = getWorkspaceEntryInfo(d.core, paperId, workspaceRoot, sourcePath)
-    const targetFolderName = workspaceRoot
-      ? targetDirectory
-        ? `${workspaceRoot}/${targetDirectory}`
-        : workspaceRoot
-      : targetDirectory
-    if (targetDirectory) {
-      const targetInfo = getWorkspaceEntryInfo(d.core, paperId, workspaceRoot, targetDirectory)
-      if (!targetInfo.directory)
-        throw new Error('目标不是文件夹')
-    }
-    let result: unknown
-    if (info.directory) {
-      result = moveAttachmentFolder(
-        d.attachmentDeps,
-        paperId,
-        info.fileName,
-        targetFolderName,
-        workspaceRoot,
-      )
-    }
-    else {
-      result = getAttachmentByItem(d.core.handle, paperId, info.fileName)
-        ? moveAttachment(d.attachmentDeps, paperId, info.fileName, targetFolderName, workspaceRoot)
-        : await moveUnregisteredWorkspaceFile(
-            d.core,
-            paperId,
-            workspaceRoot,
-            info.path,
-            targetDirectory,
-          )
-    }
-    if (hasCommandError(result))
-      return result
-    notifyLatexWorkspaceMoved(d, paperId)
-    const fullPath = typeof result === 'object' && result !== null && 'name' in result
-      ? String(result.name)
-      : typeof result === 'object' && result !== null && 'path' in result
-        ? String(result.path)
-        : ''
-    const path = workspaceRoot && fullPath.startsWith(`${workspaceRoot}/`)
-      ? fullPath.slice(workspaceRoot.length + 1)
-      : fullPath
-    const warning = typeof result === 'object' && result !== null && 'warning' in result
-      ? String(result.warning)
-      : undefined
-    return {
-      path,
-      ...(warning
-        ? { warning }
-        : {}),
-    }
-  },
+  latex_workspace_batch: (d, a) => runLatexWorkspaceBatch(d, a),
   latex_workspace_import: async (d, a) => {
     const paperId = String(a.paperId ?? '')
     if (
@@ -311,23 +382,6 @@ export const commands: Record<string, Cmd> = {
       a.resolution,
     )
     return result
-  },
-  latex_workspace_delete: async (d, a) => {
-    const paperId = String(a.paperId ?? '')
-    const workspaceRoot = String(a.workspaceRoot ?? '')
-    const info = getWorkspaceEntryInfo(d.core, paperId, workspaceRoot, String(a.entryPath ?? ''))
-    if (info.directory)
-      return deleteAttachmentFolder(d.attachmentDeps, paperId, info.fileName, true, workspaceRoot)
-    const attachment = getAttachmentByItem(d.core.handle, paperId, info.fileName)
-    if (attachment) {
-      const result = await deleteAttachment(d.attachmentDeps, paperId, info.fileName, true)
-      if (attachment.isMain && !hasCommandError(result))
-        d.emit('attachments-changed', { paperId })
-      return result
-    }
-    await deleteUnregisteredWorkspaceFile(d.core, paperId, workspaceRoot, info.path)
-    d.emit('attachments-changed', { paperId })
-    return { ok: true }
   },
   latex_source_read: (d, a) =>
     readSource(d.core, String(a.paperId ?? ''), String(a.workspaceRoot ?? ''), String(a.fileName ?? '')),

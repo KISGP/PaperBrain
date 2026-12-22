@@ -539,27 +539,23 @@ const api = {
       entryPath,
       newName,
     }),
-  latexWorkspaceCopy: (paperId: string, workspaceRoot: string, sourcePath: string, targetDirectory: string) =>
-    invoke('latex_workspace_copy', {
-      paperId,
-      workspaceRoot,
-      sourcePath,
-      targetDirectory,
-    }),
   /**
-   * @description 将 LaTeX 工作区条目移动到另一个目录。
+   * @description 对 LaTeX 工作区条目执行复制、移动或删除，并返回逐项结果。
    * @param paperId 论文条目 id。
    * @param workspaceRoot 附件目录中的工作区相对路径。
-   * @param sourcePath 工作区内的源文件或文件夹相对路径。
-   * @param targetDirectory 目标目录，空串表示工作区根目录。
+   * @param operation 批量操作类型。
+   * @param paths 工作区内的源条目相对路径清单。
+   * @param targetDirectory 复制或移动的目标目录；空串表示工作区根目录。
+   * @returns 每个源路径对应的操作结果。
    */
-  latexWorkspaceMove: (paperId: string, workspaceRoot: string, sourcePath: string, targetDirectory: string) =>
-    invoke('latex_workspace_move', {
+  latexWorkspaceBatch: (paperId: string, workspaceRoot: string, operation: import('@shared/types').LatexWorkspaceBatchOperation, paths: string[], targetDirectory?: string) =>
+    invoke('latex_workspace_batch', {
       paperId,
       workspaceRoot,
-      sourcePath,
+      operation,
+      paths,
       targetDirectory,
-    }),
+    }) as Promise<import('@shared/types').LatexWorkspaceBatchResult>,
   /**
    * @description 将系统文件管理器拖入的文件和文件夹复制到 LaTeX 工作区。
    * @param paperId 论文条目 id。
@@ -582,8 +578,6 @@ const api = {
     entries,
     resolution,
   }) as Promise<import('@shared/types').LatexImportResult>,
-  latexWorkspaceDelete: (paperId: string, workspaceRoot: string, entryPath: string) =>
-    invoke('latex_workspace_delete', { paperId, workspaceRoot, entryPath }),
   latexSourceRead: (paperId: string, workspaceRoot: string, fileName: string) =>
     invoke('latex_source_read', { paperId, workspaceRoot, fileName }),
   latexWorkspaceAssetRead: (paperId: string, workspaceRoot: string, fileName: string) =>

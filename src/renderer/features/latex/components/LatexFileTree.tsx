@@ -18,9 +18,10 @@ import {
   FolderOpen,
   FolderPlus,
   Pencil,
+  Scissors,
   Trash2,
 } from 'lucide-react'
-import { type MouseEvent, type DragEvent as ReactDragEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { type KeyboardEvent, type MouseEvent, type DragEvent as ReactDragEvent, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 type MenuTarget = { path: string, directory: boolean } | null
@@ -206,7 +207,8 @@ export default function LatexFileTree({
   workspaceRoot,
   files,
   activeFile,
-  clipboardPath,
+  clipboardPaths,
+  clipboardMode,
   busy,
   onSelect,
   onCreate,
@@ -222,22 +224,28 @@ export default function LatexFileTree({
   workspaceRoot: string
   files: LatexWorkspaceEntry[]
   activeFile: string
-  clipboardPath: string
+  clipboardPaths: string[]
+  clipboardMode: 'copy' | 'cut' | null
   busy: boolean
   onSelect: (fileName: string) => void
   onCreate: (kind: 'file' | 'directory', targetDirectory: string, name: string) => Promise<boolean>
   onRename: (path: string, newName: string) => Promise<boolean>
-  onCopy: (path: string) => void
+  onCopy: (paths: string[], mode: 'copy' | 'cut') => void
   onPaste: (targetDirectory: string) => void
-  onDelete: (path: string, directory: boolean) => void
-  onMove: (sourcePath: string, targetDirectory: string) => void
+  onDelete: (paths: string[]) => void
+  onMove: (sourcePaths: string[], targetDirectory: string) => void
   onImport: (entries: LatexImportEntry[], targetDirectory: string) => void
   onReveal: (entryPath: string) => void
 }) {
   const [menuTarget, setMenuTarget] = useState<MenuTarget>(null)
+  const [selectedPaths, setSelectedPaths] = useState<string[]>([])
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const [editing, setEditing] = useState<InlineEdit | null>(null)
   const [renameSubmitting, setRenameSubmitting] = useState(false)
+  const treeRootRef = useRef<HTMLDivElement | null>(null)
+  const selectedPathsRef = useRef<string[]>([])
+  const selectionAnchorRef = useRef('')
+  const menuPathsRef = useRef<string[]>([])
   const renameSubmittingRef = useRef(false)
   const tree = useMemo(() => {
     const root: FileTreeDirectoryNode<LatexWorkspaceEntry> = {
@@ -283,16 +291,76 @@ export default function LatexFileTree({
     return root.children
   }, [files])
 
+  useEffect(() => {
+    const paths = new Set(files.map(entry => entry.path))
+    const next = selectedPathsRef.current.filter(path => paths.has(path))
+    if (next.length !== selectedPathsRef.current.length) {
+      selectedPathsRef.current = next
+      setSelectedPaths(next)
+    }
+  }, [files])
+
+  const setSelection = (paths: string[]): void => {
+    const next = [
+      ...new Set(paths),
+    ]
+    selectedPathsRef.current = next
+    setSelectedPaths(next)
+  }
+
+  const selectEntry = (path: string, event: MouseEvent): void => {
+    const current = selectedPathsRef.current
+    const isToggle = event.ctrlKey || event.metaKey
+    if (event.shiftKey && selectionAnchorRef.current) {
+      const visiblePaths = Array.from(
+        treeRootRef.current?.querySelectorAll<HTMLElement>('[data-tree-entry]') ?? [],
+      ).map(row => row.dataset.treePath ?? '')
+      const anchorIndex = visiblePaths.indexOf(selectionAnchorRef.current)
+      const targetIndex = visiblePaths.indexOf(path)
+      if (anchorIndex >= 0 && targetIndex >= 0) {
+        const range = visiblePaths.slice(
+          Math.min(anchorIndex, targetIndex),
+          Math.max(anchorIndex, targetIndex) + 1,
+        )
+        setSelection(
+          isToggle
+            ? [
+                ...current,
+                ...range,
+              ]
+            : range,
+        )
+        return
+      }
+    }
+    if (isToggle) {
+      setSelection(current.includes(path)
+        ? current.filter(currentPath => currentPath !== path)
+        : [...current, path])
+    }
+    else {
+      setSelection([path])
+    }
+    selectionAnchorRef.current = path
+  }
+
   const onContextMenuCapture = (event: MouseEvent<HTMLDivElement>): void => {
     const row = (event.target as HTMLElement).closest<HTMLElement>('[data-tree-entry]')
-    setMenuTarget(
-      row
-        ? {
-            path: row.dataset.treePath ?? '',
-            directory: row.dataset.treeDirectory === 'true',
-          }
-        : null,
-    )
+    if (!row) {
+      setMenuTarget(null)
+      menuPathsRef.current = []
+      return
+    }
+    const path = row.dataset.treePath ?? ''
+    if (!selectedPathsRef.current.includes(path)) {
+      setSelection([path])
+      selectionAnchorRef.current = path
+      menuPathsRef.current = [path]
+    }
+    else {
+      menuPathsRef.current = selectedPathsRef.current
+    }
+    setMenuTarget({ path, directory: row.dataset.treeDirectory === 'true' })
   }
 
   const editFocusFromMenuRef = useRef(false)
@@ -397,6 +465,72 @@ export default function LatexFileTree({
     ? rowTargetDirectory(menuTarget)
     : ''
 
+  const selectedEntry = selectedPaths.length === 1
+    ? files.find(entry => entry.path === selectedPaths[0])
+    : undefined
+
+  const onTreeKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const target = event.target
+    if (target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"]'))
+      return
+    const paths = selectedPathsRef.current
+    const control = event.ctrlKey || event.metaKey
+    if (control && event.key.toLowerCase() === 'a') {
+      event.preventDefault()
+      setSelection(files.map(entry => entry.path))
+      return
+    }
+    if (control && (event.key.toLowerCase() === 'c' || event.key.toLowerCase() === 'x')) {
+      if (paths.length === 0)
+        return
+      event.preventDefault()
+      onCopy(paths, event.key.toLowerCase() === 'x'
+        ? 'cut'
+        : 'copy')
+      return
+    }
+    if (control && event.key.toLowerCase() === 'v') {
+      if (selectedEntry?.directory) {
+        event.preventDefault()
+        onPaste(selectedEntry.path)
+      }
+      else if (clipboardPaths.length > 0) {
+        event.preventDefault()
+        toast.error('请先选择一个目标文件夹，再粘贴条目')
+      }
+      return
+    }
+    if (event.key === 'Delete' && paths.length > 0) {
+      event.preventDefault()
+      onDelete(paths)
+      return
+    }
+    if (event.key === 'F2' && selectedEntry) {
+      event.preventDefault()
+      startRename(selectedEntry.path)
+      return
+    }
+    if (event.key === 'Enter' && selectedEntry) {
+      event.preventDefault()
+      if (selectedEntry.directory) {
+        const row = Array.from(
+          treeRootRef.current?.querySelectorAll<HTMLElement>('[data-tree-entry]') ?? [],
+        ).find(candidate => candidate.dataset.treePath === selectedEntry.path)
+        row?.querySelector<HTMLElement>('[data-tree-toggle]')?.click()
+      }
+      else {
+        const previewable = getLatexWorkspacePreviewInfo(selectedEntry.path) !== null
+        if (selectedEntry.editable || previewable)
+          onSelect(selectedEntry.path)
+      }
+      return
+    }
+    if (event.key === 'Escape' && paths.length > 0) {
+      event.preventDefault()
+      setSelection([])
+    }
+  }
+
   const directoryForTarget = (target: EventTarget | null): string => {
     const row = target instanceof HTMLElement
       ? target.closest<HTMLElement>('[data-tree-entry]')
@@ -409,10 +543,17 @@ export default function LatexFileTree({
     })
   }
 
-  const onDragStart = (event: ReactDragEvent, path: string, directory: boolean): void => {
+  const onDragStart = (event: ReactDragEvent, path: string): void => {
     if (busy || !event.dataTransfer) {
       event.preventDefault()
       return
+    }
+    const paths = selectedPathsRef.current.includes(path)
+      ? selectedPathsRef.current
+      : [path]
+    if (!selectedPathsRef.current.includes(path)) {
+      setSelection(paths)
+      selectionAnchorRef.current = path
     }
     event.dataTransfer.effectAllowed = 'move'
     event.dataTransfer.setData(
@@ -420,8 +561,7 @@ export default function LatexFileTree({
       JSON.stringify({
         paperId,
         workspaceRoot,
-        path,
-        directory,
+        paths,
       }),
     )
   }
@@ -470,14 +610,16 @@ export default function LatexFileTree({
         const payload = JSON.parse(internal) as {
           paperId?: string
           workspaceRoot?: string
-          path?: string
+          paths?: unknown
         }
         if (
           payload.paperId === paperId
           && payload.workspaceRoot === workspaceRoot
-          && typeof payload.path === 'string'
+          && Array.isArray(payload.paths)
+          && payload.paths.length > 0
+          && payload.paths.every(path => typeof path === 'string')
         ) {
-          onMove(payload.path, target)
+          onMove(payload.paths, target)
         }
       }
       catch {
@@ -507,11 +649,15 @@ export default function LatexFileTree({
     <ContextMenu.Root>
       <ContextMenu.Trigger asChild>
         <div
+          ref={treeRootRef}
+          tabIndex={0}
+          aria-label="LaTeX 工作区文件树"
           className={cn(
-            'size-full min-h-0 overflow-auto py-2',
+            'size-full min-h-0 overflow-auto py-2 outline-none focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-accent',
             dropTarget === '' && 'outline-1 -outline-offset-1 outline-accent',
           )}
           onContextMenuCapture={onContextMenuCapture}
+          onKeyDown={onTreeKeyDown}
           onDragEnterCapture={onDragEnterCapture}
           onDragOverCapture={onDragOverCapture}
           onDropCapture={onDropCapture}
@@ -566,18 +712,41 @@ export default function LatexFileTree({
                                 size="sm"
                                 draggable={!busy}
                                 aria-expanded={!collapsed}
+                                aria-pressed={selectedPaths.includes(node.path)}
                                 title={node.path}
-                                onClick={toggle}
-                                onDragStart={event => onDragStart(event, node.path, true)}
+                                onClick={(event) => {
+                                  // 连续点击的后续事件不重复展开，文件行也按此规则避免重复打开。
+                                  if (event.detail > 1)
+                                    return
+                                  selectEntry(node.path, event)
+                                  if (!event.ctrlKey && !event.metaKey && !event.shiftKey)
+                                    toggle()
+                                }}
+                                onDragStart={event => onDragStart(event, node.path)}
                                 className={cn(
                                   'w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
+                                  selectedPaths.includes(node.path) && 'bg-selected text-text',
+                                  clipboardMode === 'cut' && clipboardPaths.includes(node.path) && 'opacity-50',
                                   dropTarget === node.path && 'bg-accent/15 outline-1 -outline-offset-1 outline-accent',
                                 )}
                                 style={{ paddingLeft: 8 + depth * 14 }}
                               >
-                                {collapsed
-                                  ? <ChevronRight className={TREE_ICON_CLASS} />
-                                  : <ChevronDown className={TREE_ICON_CLASS} />}
+                                <span
+                                  data-tree-toggle
+                                  className={cn(TREE_ICON_CLASS, 'flex items-center justify-center')}
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    if (event.detail > 1)
+                                      return
+                                    selectEntry(node.path, event)
+                                    if (!event.ctrlKey && !event.metaKey && !event.shiftKey)
+                                      toggle()
+                                  }}
+                                >
+                                  {collapsed
+                                    ? <ChevronRight className={TREE_ICON_CLASS} />
+                                    : <ChevronDown className={TREE_ICON_CLASS} />}
+                                </span>
                                 <FolderIcon className={TREE_ICON_CLASS} />
                                 <span className="truncate">{node.name}</span>
                               </Button>
@@ -599,7 +768,7 @@ export default function LatexFileTree({
                         data-tree-path={entry.path}
                         data-tree-directory="false"
                         draggable={!busy && !(editing?.kind === 'rename' && editing.path === entry.path)}
-                        onDragStart={event => onDragStart(event, entry.path, false)}
+                        onDragStart={event => onDragStart(event, entry.path)}
                       >
                         {editing?.kind === 'rename' && editing.path === entry.path
                           ? (
@@ -637,17 +806,29 @@ export default function LatexFileTree({
                                 aria-current={activeFile === entry.path
                                   ? 'page'
                                   : undefined}
+                                aria-pressed={selectedPaths.includes(entry.path)}
                                 title={openable
                                   ? entry.path
                                   : `${entry.path}（仅查看文件名）`}
-                                onClick={() => {
-                                  if (openable)
+                                onClick={(event) => {
+                                  if (event.detail > 1)
+                                    return
+                                  selectEntry(entry.path, event)
+                                  if (
+                                    openable
+                                    && !event.ctrlKey
+                                    && !event.metaKey
+                                    && !event.shiftKey
+                                  ) {
                                     onSelect(entry.path)
+                                  }
                                 }}
                                 className={cn(
                                   'w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
                                   !openable && 'cursor-default opacity-55',
-                                  activeFile === entry.path && 'bg-selected text-text',
+                                  selectedPaths.includes(entry.path) && 'bg-selected text-text',
+                                  !selectedPaths.includes(entry.path) && activeFile === entry.path && 'bg-selected/50 text-text',
+                                  clipboardMode === 'cut' && clipboardPaths.includes(entry.path) && 'opacity-50',
                                 )}
                                 style={{ paddingLeft: 8 + depth * 14 }}
                               >
@@ -693,22 +874,36 @@ export default function LatexFileTree({
             ? (
                 <>
                   <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
-                  <ContextMenu.Item className={menuItemCls(false)} onSelect={() => startRename(menuTarget.path)}>
-                    <Pencil size={14} />
-                    重命名
-                  </ContextMenu.Item>
-                  <ContextMenu.Item className={menuItemCls(false)} onSelect={() => onCopy(menuTarget.path)}>
+                  {menuPathsRef.current.length === 1
+                    ? (
+                        <ContextMenu.Item className={menuItemCls(false)} onSelect={() => startRename(menuTarget.path)}>
+                          <Pencil size={14} />
+                          重命名
+                        </ContextMenu.Item>
+                      )
+                    : null}
+                  <ContextMenu.Item className={menuItemCls(false)} onSelect={() => onCopy(menuPathsRef.current, 'copy')}>
                     <Copy size={14} />
-                    复制
+                    {menuPathsRef.current.length > 1
+                      ? `复制 ${menuPathsRef.current.length} 项`
+                      : '复制'}
+                  </ContextMenu.Item>
+                  <ContextMenu.Item className={menuItemCls(false)} onSelect={() => onCopy(menuPathsRef.current, 'cut')}>
+                    <Scissors size={14} />
+                    {menuPathsRef.current.length > 1
+                      ? `剪切 ${menuPathsRef.current.length} 项`
+                      : '剪切'}
                   </ContextMenu.Item>
                 </>
               )
             : null}
-          {clipboardPath
+          {clipboardPaths.length > 0
             ? (
                 <ContextMenu.Item className={menuItemCls(false)} onSelect={() => onPaste(targetDirectory)}>
                   <ClipboardPaste size={14} />
-                  粘贴
+                  {clipboardMode === 'cut'
+                    ? '移动到此处'
+                    : '粘贴'}
                 </ContextMenu.Item>
               )
             : null}
@@ -718,10 +913,12 @@ export default function LatexFileTree({
                   <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
                   <ContextMenu.Item
                     className={cn(menuItemCls(false), 'text-danger-text data-highlighted:text-danger-text')}
-                    onSelect={() => onDelete(menuTarget.path, menuTarget.directory)}
+                    onSelect={() => onDelete(menuPathsRef.current)}
                   >
                     <Trash2 size={14} />
-                    删除
+                    {menuPathsRef.current.length > 1
+                      ? `删除 ${menuPathsRef.current.length} 项`
+                      : '删除'}
                   </ContextMenu.Item>
                 </>
               )
