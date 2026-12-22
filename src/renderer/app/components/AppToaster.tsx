@@ -10,7 +10,9 @@ export default function AppToaster(props: Omit<ToasterProps, 'children'>) {
           {({ icon, message }) => (
             <>
               {icon}
-              {message}
+              <div className="min-w-0 flex-1 wrap-anywhere select-text">
+                {message}
+              </div>
               <Button
                 type="button"
                 variant="ghost"
