@@ -11,7 +11,7 @@ import { basename, dirname, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { type FolderEntry, type OverleafClient, type ProjectInfo } from '@aloth/olcli'
 import { insertAttachment, listAttachmentRows } from '@main/domains/attachments'
-import { createOverleafClient } from '@main/domains/latex/overleafAuth'
+import { createOverleafClient, DEFAULT_OVERLEAF_BASE_URL } from '@main/domains/latex/overleafAuth'
 import { hashContent, isSafeRemotePart, isWindowsDeviceName } from '@main/domains/latex/overleafFiles'
 import { workspaceDirectory } from '@main/domains/latex/service'
 import { getPaper } from '@main/domains/papers'
@@ -21,9 +21,11 @@ import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { latexOverleafBindings, latexOverleafRuns, latexOverleafSyncFiles, papers } from '@main/infra/db/drizzle'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
+import { appFetch } from '@main/infra/proxy'
 import { sanitizeFileBase } from '@shared/lib/sanitize'
 import {
   OVERLEAF_CONFLICT_PREVIEW_MAX_BYTES,
+  OVERLEAF_SESSION_EXPIRED_MESSAGE,
   type OverleafBindingInfo,
   type OverleafConflictVersion,
   type OverleafExecuteDecision,
@@ -780,6 +782,53 @@ async function readPlannedLocalFile(root: string, path: string, plan: ActivePlan
 }
 
 /**
+ * @description 从 Overleaf 文档下载端点读取当前文档内容。
+ * @param client 已登录的 Overleaf 客户端。
+ * @param projectId Overleaf 项目 id。
+ * @param documentId Overleaf 文档 id。
+ * @returns 文档原始字节。
+ * @remarks 文档下载端点返回纯文本；olcli 的 downloadFile 仍请求不带 download 后缀的旧 JSON 路径。
+ */
+async function downloadOverleafDocument(client: OverleafClient, projectId: string, documentId: string): Promise<Buffer> {
+  const sessionCookie = client.getSessionCookiePair()
+  if (!sessionCookie)
+    throw new Error(OVERLEAF_SESSION_EXPIRED_MESSAGE)
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 10_000)
+  try {
+    const response = await appFetch(
+      `${DEFAULT_OVERLEAF_BASE_URL}/project/${encodeURIComponent(projectId)}/doc/${encodeURIComponent(documentId)}/download`,
+      {
+        headers: {
+          Cookie: `${sessionCookie.name}=${sessionCookie.value}`,
+        },
+        signal: controller.signal,
+      },
+    )
+    const finalPath = response.url
+      ? new URL(response.url).pathname
+      : ''
+    const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
+    if (response.redirected && finalPath === '/login')
+      throw new Error(OVERLEAF_SESSION_EXPIRED_MESSAGE)
+    if (!response.ok)
+      throw new Error(`Overleaf 文档下载失败（HTTP ${response.status}）`)
+    if (contentType.includes('text/html'))
+      throw new Error('Overleaf 文档下载返回了 HTML，请检查账号连接和项目访问权限。')
+    return Buffer.from(await response.arrayBuffer())
+  }
+  catch (error) {
+    if (controller.signal.aborted)
+      throw new Error('读取 Overleaf 文档超时')
+    throw error
+  }
+  finally {
+    clearTimeout(timeout)
+  }
+}
+
+/**
  * @description 在首次写入前复查将执行的路径：两侧内容仍与计划快照一致，且没有未保存缓冲。
  * @remarks 复查是全有或全无：任一路径变化即在写入前整体拒绝，不落同步日志。
  */
@@ -816,8 +865,12 @@ async function recheckConfirmedFiles(client: OverleafClient, root: string, plan:
   await forEachConcurrent(paths, 4, async (path) => {
     const entity = entities.get(path)
     const expected = plan.remoteFiles[path]
-    if (entity?.type === 'folder' || Boolean(entity) !== Boolean(expected)
-      || (entity && hashContent(await client.downloadFile(plan.projectId, entity.id, entity.type)) !== expected)) {
+    const currentHash = entity?.type === 'doc'
+      ? hashContent(await downloadOverleafDocument(client, plan.projectId, entity.id))
+      : entity?.type === 'file'
+        ? hashContent(await client.downloadFile(plan.projectId, entity.id, entity.type))
+        : undefined
+    if (entity?.type === 'folder' || Boolean(entity) !== Boolean(expected) || currentHash !== expected) {
       throw new Error(`文件已变化：${path}。请重新同步。`)
     }
   })
