@@ -45,7 +45,7 @@ export interface FileTreeDirectoryRenderArgs<TData> {
   collapsed: boolean
   // 切换当前目录的展开状态。
   toggle: () => void
-  // 当前目录展开时的子节点；收起时为空。
+  // 默认收起时为空，延迟挂载模式下由调用方控制子树生命周期。
   children: ReactNode
 }
 
@@ -67,6 +67,8 @@ export interface FileTreeProps<TData> {
   nodes: FileTreeNode<TData>[]
   // 是否默认收起全部目录。
   initiallyCollapsed?: boolean
+  // 由目录渲染器决定何时挂载子树，供收起动画使用。
+  deferChildren?: boolean
   // 需要展开并显示的目录路径及其祖先目录。
   revealPath?: string
   // 调用方提供的目录行渲染器，可将子节点包在目录专属交互区域中。

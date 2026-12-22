@@ -1,3 +1,4 @@
+import * as Collapsible from '@radix-ui/react-collapsible'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
 import FileIcon from '@renderer/components/ui/FileIcon'
@@ -27,6 +28,36 @@ import toast from 'react-hot-toast'
 type MenuTarget = { path: string, directory: boolean } | null
 const INTERNAL_DND_TYPE = 'application/x-paperbrain-latex-entry'
 const TREE_ICON_CLASS = 'size-3.5 flex-none'
+
+function Branch({ depth, active, file = false }: { depth: number, active: boolean, file?: boolean }) {
+  if (!depth)
+    return null
+  return (
+    <svg
+      aria-hidden
+      className="pointer-events-none absolute top-0 z-1 h-full fill-none stroke-faint/48 stroke-1"
+      style={{ left: depth * 14 }}
+      width={file ? 23 : 10}
+    >
+      <path
+        className={active ? 'stroke-accent stroke-[1.5] motion-safe:animate-pb-tree-draw motion-safe:[stroke-dasharray:1]' : undefined}
+        d={`M1 7 Q1 14 8 14 H${file ? 23 : 10}`}
+        pathLength="1"
+      />
+      {/* 只匹配直属行，避免外层目录的末项和高亮状态影响嵌套分支。 */}
+      {!active && (
+        <line
+          className="[:has(~[data-route])>svg>&]:stroke-accent [:has(~[data-route])>svg>&]:stroke-[1.5] [:last-child>svg>&]:hidden"
+          x1="1"
+          x2="1"
+          y2="100%"
+        />
+      )}
+      <line className={active ? 'stroke-accent stroke-[1.5]' : '[:not(:last-child)>svg>&]:hidden'} x1="1" x2="1" y2="7" />
+      {active && <line className="[:last-child>svg>&]:hidden" x1="1" x2="1" y1="7" y2="100%" />}
+    </svg>
+  )
+}
 
 type InlineEdit
   = | { kind: 'rename', path: string, value: string }
@@ -313,7 +344,7 @@ export default function LatexFileTree({
     const isToggle = event.ctrlKey || event.metaKey
     if (event.shiftKey && selectionAnchorRef.current) {
       const visiblePaths = Array.from(
-        treeRootRef.current?.querySelectorAll<HTMLElement>('[data-tree-entry]') ?? [],
+        treeRootRef.current?.querySelectorAll<HTMLElement>('[data-tree-entry]:not([inert] *)') ?? [],
       ).map(row => row.dataset.treePath ?? '')
       const anchorIndex = visiblePaths.indexOf(selectionAnchorRef.current)
       const targetIndex = visiblePaths.indexOf(path)
@@ -514,7 +545,7 @@ export default function LatexFileTree({
       event.preventDefault()
       if (selectedEntry.directory) {
         const row = Array.from(
-          treeRootRef.current?.querySelectorAll<HTMLElement>('[data-tree-entry]') ?? [],
+          treeRootRef.current?.querySelectorAll<HTMLElement>('[data-tree-entry]:not([inert] *)') ?? [],
         ).find(candidate => candidate.dataset.treePath === selectedEntry.path)
         row?.querySelector<HTMLElement>('[data-tree-toggle]')?.click()
       }
@@ -673,14 +704,24 @@ export default function LatexFileTree({
               )
             : (
                 <FileTree
+                  deferChildren
                   nodes={tree}
                   revealPath={editing?.kind === 'create'
                     ? editing.targetDirectory
                     : undefined}
                   renderDirectory={({ node, depth, collapsed, toggle, children }) => {
                     const FolderIcon = collapsed ? Folder : FolderOpen
+                    const onRoute = activeFile.startsWith(`${node.path}/`)
                     return (
-                      <div data-tree-entry data-tree-path={node.path} data-tree-directory="true">
+                      <Collapsible.Root
+                        open={!collapsed}
+                        data-tree-entry
+                        data-tree-path={node.path}
+                        data-tree-directory="true"
+                        data-route={onRoute || undefined}
+                        className="relative"
+                      >
+                        <Branch depth={depth} active={onRoute} />
                         {editing?.kind === 'rename' && editing.path === node.path
                           ? (
                               <div
@@ -724,8 +765,9 @@ export default function LatexFileTree({
                                 }}
                                 onDragStart={event => onDragStart(event, node.path)}
                                 className={cn(
-                                  'w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
+                                  'flex w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
                                   selectedPaths.includes(node.path) && 'bg-selected text-text',
+                                  collapsed && onRoute && 'font-medium text-accent',
                                   clipboardMode === 'cut' && clipboardPaths.includes(node.path) && 'opacity-50',
                                   dropTarget === node.path && 'bg-accent/15 outline-1 -outline-offset-1 outline-accent',
                                 )}
@@ -743,19 +785,22 @@ export default function LatexFileTree({
                                       toggle()
                                   }}
                                 >
-                                  {collapsed
-                                    ? <ChevronRight className={TREE_ICON_CLASS} />
-                                    : <ChevronDown className={TREE_ICON_CLASS} />}
+                                  <ChevronRight className={cn(TREE_ICON_CLASS, 'motion-safe:transition-transform', !collapsed && 'rotate-90')} />
                                 </span>
                                 <FolderIcon className={TREE_ICON_CLASS} />
                                 <span className="truncate">{node.name}</span>
                               </Button>
                             )}
-                        {children}
+                        <Collapsible.Content
+                          className="overflow-hidden motion-safe:data-[state=closed]:animate-pb-tree-close motion-safe:data-[state=open]:animate-pb-tree-open"
+                          inert={collapsed}
+                        >
+                          {children}
+                        </Collapsible.Content>
                         {editing?.kind === 'create' && editing.targetDirectory === node.path
                           ? renderCreateInput(depth + 1)
                           : null}
-                      </div>
+                      </Collapsible.Root>
                     )
                   }}
                   renderFile={({ node, depth }) => {
@@ -767,9 +812,12 @@ export default function LatexFileTree({
                         data-tree-entry
                         data-tree-path={entry.path}
                         data-tree-directory="false"
+                        data-route={activeFile === entry.path || undefined}
+                        className="relative"
                         draggable={!busy && !(editing?.kind === 'rename' && editing.path === entry.path)}
                         onDragStart={event => onDragStart(event, entry.path)}
                       >
+                        <Branch depth={depth} active={activeFile === entry.path} file />
                         {editing?.kind === 'rename' && editing.path === entry.path
                           ? (
                               <div
@@ -824,10 +872,11 @@ export default function LatexFileTree({
                                   }
                                 }}
                                 className={cn(
-                                  'w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
+                                  'flex w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
                                   !openable && 'cursor-default opacity-55',
                                   selectedPaths.includes(entry.path) && 'bg-selected text-text',
-                                  !selectedPaths.includes(entry.path) && activeFile === entry.path && 'bg-selected/50 text-text',
+                                  !selectedPaths.includes(entry.path) && activeFile === entry.path && 'bg-selected/50',
+                                  activeFile === entry.path && 'font-medium text-accent',
                                   clipboardMode === 'cut' && clipboardPaths.includes(entry.path) && 'opacity-50',
                                 )}
                                 style={{ paddingLeft: 8 + depth * 14 }}
