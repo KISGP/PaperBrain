@@ -12,6 +12,7 @@ ensureMonacoConfigured()
 const LATEX_EDITOR_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
   automaticLayout: true,
   contextmenu: false,
+  cursorSmoothCaretAnimation: 'on',
   fontSize: 13,
   minimap: { enabled: false },
   scrollBeyondLastLine: false,
