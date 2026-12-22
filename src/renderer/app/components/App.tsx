@@ -19,7 +19,7 @@ import { useFigureEvents } from '@renderer/features/papers/hooks/useFigureEvents
 import { useRssEvents } from '@renderer/features/rss/hooks/useRssEvents'
 import { useRssAutoRefresh } from '@renderer/features/rss/useRssAutoRefresh'
 import { useLocalSearchIndexEvents } from '@renderer/features/search/local/hooks/useLocalSearchEvents'
-import { type SettingsSectionRequest } from '@renderer/features/settings/components/Settings'
+import Settings, { type SettingsSectionRequest } from '@renderer/features/settings/components/Settings'
 import { useTranslateEvents } from '@renderer/features/translate/hooks/useTranslateEvents'
 import { cn } from '@renderer/lib/cn'
 import { listen } from '@renderer/lib/ipc'
@@ -44,7 +44,6 @@ const TencentDocsPage = lazy(() => import('@renderer/features/cloud-docs/tencent
 const GraphView = lazy(() => import('@renderer/features/graph/components/GraphView'))
 const GroupView = lazy(() => import('@renderer/features/groups/components/GroupView'))
 const RssView = lazy(() => import('@renderer/features/rss/components/RssView'))
-const Settings = lazy(() => import('@renderer/features/settings/components/Settings'))
 const LibraryManagePage = lazy(() => import('@renderer/features/tags/components/LibraryManagePage'))
 const TagView = lazy(() => import('@renderer/features/tags/components/TagView'))
 const Wordbook = lazy(() => import('@renderer/features/wordbook/components/Wordbook'))

@@ -9,21 +9,7 @@ import { SearchField } from '@renderer/components/ui/SearchField'
 import { Spinner } from '@renderer/components/ui/Spinner'
 import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
-import AboutCard from '@renderer/features/settings/components/about'
-import AdvancedPanel from '@renderer/features/settings/components/advanced'
-import AgentSettingsPanel from '@renderer/features/settings/components/agent'
-import AppearancePanel from '@renderer/features/settings/components/appearance'
-import CloudDocsSettings from '@renderer/features/settings/components/cloud-docs'
-import ExtractPanel from '@renderer/features/settings/components/extract'
 import GeneralPanel from '@renderer/features/settings/components/general'
-import LatexSettings from '@renderer/features/settings/components/latex'
-import ModelSettings from '@renderer/features/settings/components/models'
-import ProxySettings from '@renderer/features/settings/components/proxy'
-import ReadingSection from '@renderer/features/settings/components/reading'
-import RssSources from '@renderer/features/settings/components/rss'
-import SearchPanel from '@renderer/features/settings/components/search'
-import SyncSettings from '@renderer/features/settings/components/sync'
-import TranslateSettings from '@renderer/features/settings/components/translate'
 import { cn } from '@renderer/lib/cn'
 import { CLOUD_DOCS_LABEL, CLOUD_DOCS_NAV } from '@renderer/lib/sidebarNav'
 import { useQueryClient } from '@tanstack/react-query'
@@ -46,8 +32,6 @@ import {
   Wrench,
 } from 'lucide-react'
 import { type ComponentType, lazy, Suspense, useEffect, useRef, useState } from 'react'
-
-const EditorSection = lazy(() => import('@renderer/features/settings/components/editor'))
 
 /**
  * @description 设置分类，数组顺序决定目录展示顺序。
@@ -319,21 +303,34 @@ function SectionButton({
 
 const SECTION_PANELS: Record<SectionId, ComponentType> = {
   'general': GeneralPanel,
-  'sync': SyncSettings,
-  'appearance': AppearancePanel,
-  'reading': ReadingSection,
-  'extract': ExtractPanel,
-  'search': SearchPanel,
-  'rss': RssSources,
-  'cloud-docs': CloudDocsSettings,
-  'translate': TranslateSettings,
-  'models': ModelSettings,
-  'proxy': ProxySettings,
-  'latex': LatexSettings,
-  'editor': EditorSection,
-  'agent': AgentSettingsPanel,
-  'advanced': AdvancedPanel,
-  'about': AboutCard,
+  'sync': lazy(() => import('@renderer/features/settings/components/sync')),
+  'appearance': lazy(() => import('@renderer/features/settings/components/appearance')),
+  'reading': lazy(() => import('@renderer/features/settings/components/reading')),
+  'extract': lazy(() => import('@renderer/features/settings/components/extract')),
+  'search': lazy(() => import('@renderer/features/settings/components/search')),
+  'rss': lazy(() => import('@renderer/features/settings/components/rss')),
+  'cloud-docs': lazy(() => import('@renderer/features/settings/components/cloud-docs')),
+  'translate': lazy(() => import('@renderer/features/settings/components/translate')),
+  'models': lazy(() => import('@renderer/features/settings/components/models')),
+  'proxy': lazy(() => import('@renderer/features/settings/components/proxy')),
+  'latex': lazy(() => import('@renderer/features/settings/components/latex')),
+  'editor': lazy(() => import('@renderer/features/settings/components/editor')),
+  'agent': lazy(() => import('@renderer/features/settings/components/agent')),
+  'advanced': lazy(() => import('@renderer/features/settings/components/advanced')),
+  'about': lazy(() => import('@renderer/features/settings/components/about')),
+}
+
+function PanelReady({
+  destination,
+  onReady,
+}: {
+  destination: SettingsSectionRequest
+  onReady: (destination: SettingsSectionRequest) => void
+}) {
+  useEffect(() => {
+    onReady(destination)
+  }, [destination, onReady])
+  return null
 }
 
 export default function Settings({
@@ -349,6 +346,7 @@ export default function Settings({
   const { section } = destination
   const SectionPanel = SECTION_PANELS[section]
   const [query, setQuery] = useState('')
+  const [panelReady, setPanelReady] = useState<SettingsSectionRequest | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const consumedRequestIdRef = useRef(request?.id ?? 0)
   const scrolledDestinationRef = useRef<SettingsSectionRequest | null>(null)
@@ -369,7 +367,7 @@ export default function Settings({
   // 只滚动设置内容视口，使服务定位不影响左侧目录。
   useEffect(() => {
     const viewport = scrollRef.current
-    if (!viewport || scrolledDestinationRef.current === destination)
+    if (!viewport || panelReady !== destination || scrolledDestinationRef.current === destination)
       return
 
     const upstreamStatusQueries
@@ -427,6 +425,7 @@ export default function Settings({
     if (upstreamStatusQueries.length)
       viewport.addEventListener('scroll', onScroll, { once: true })
     unsubscribe = queryClient.getQueryCache().subscribe(scrollWhenReady)
+    scrollWhenReady()
 
     return () => {
       disposed = true
@@ -435,7 +434,7 @@ export default function Settings({
       if (frame)
         window.cancelAnimationFrame(frame)
     }
-  }, [destination, queryClient])
+  }, [destination, panelReady, queryClient])
 
   const selectSection = (id: SectionId) =>
     setDestination(current =>
@@ -499,6 +498,7 @@ export default function Settings({
               <ErrorBoundary key={section}>
                 <Suspense fallback={<Spinner className="mx-auto" />}>
                   <SectionPanel />
+                  <PanelReady destination={destination} onReady={setPanelReady} />
                 </Suspense>
               </ErrorBoundary>
             </div>
