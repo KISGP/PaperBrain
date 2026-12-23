@@ -11,7 +11,7 @@ import { CopyReplyButton } from '@renderer/features/agent/components/ai/copy-rep
 import { Message, MessageContent } from '@renderer/features/agent/components/ai/message'
 import { MessageScrollerItem } from '@renderer/features/agent/components/ai/message-scroller'
 import { type DisplayRecoveryMarker, RecoveryMarkerAt, useChatRecoveryMarkers } from '@renderer/features/agent/components/ai/recovery-marker'
-import { Response } from '@renderer/features/agent/components/ai/response'
+import { StreamingResponse } from '@renderer/features/agent/components/ai/streaming-response'
 import { parseSearchCards, SearchCards } from '@renderer/features/agent/components/SearchCards'
 import { type AgentMsg } from '@renderer/features/agent/store'
 import { type ChatCardItem, useChatStore } from '@renderer/features/agent/store/chat'
@@ -145,10 +145,7 @@ function MessageList({
       return (
         <Message key={m.id}>
           <MessageContent className="group relative">
-            <Response className={PROSE_CLS}>{m.text}</Response>
-            {busy && isLast && (
-              <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-accent align-text-bottom" />
-            )}
+            <StreamingResponse className={PROSE_CLS} text={m.text} streaming={busy && isLast} interrupted={!isLast || (!busy && !!m.incomplete)} />
             <CopyReplyButton text={m.text} />
           </MessageContent>
         </Message>

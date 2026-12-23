@@ -24,7 +24,7 @@ import {
 } from '@renderer/features/agent/components/ai/message-scroller'
 import { PermissionPrompt } from '@renderer/features/agent/components/ai/permission-prompt'
 import { RecoveryMarkerAt, useChatRecoveryMarkers } from '@renderer/features/agent/components/ai/recovery-marker'
-import { Response } from '@renderer/features/agent/components/ai/response'
+import { StreamingResponse } from '@renderer/features/agent/components/ai/streaming-response'
 import { setModelOptionPreservingReasoning } from '@renderer/features/agent/lib/modelOptions'
 import { type AgentMsg, defaultAgentIdOf, useAgentStore } from '@renderer/features/agent/store'
 import { cn } from '@renderer/lib/cn'
@@ -514,10 +514,12 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                   ? (
                                       <Message>
                                         <MessageContent className="group relative">
-                                          <Response className={PROSE_CLS}>{it.msg.text}</Response>
-                                          {busy && isLastEntry && (
-                                            <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-accent align-text-bottom" />
-                                          )}
+                                          <StreamingResponse
+                                            className={PROSE_CLS}
+                                            text={it.msg.text}
+                                            streaming={busy && isLastEntry}
+                                            interrupted={!isLastEntry || (!busy && !!it.msg.incomplete)}
+                                          />
                                           <CopyReplyButton text={it.msg.text} />
                                         </MessageContent>
                                       </Message>

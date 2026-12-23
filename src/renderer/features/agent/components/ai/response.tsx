@@ -13,7 +13,7 @@ export type ResponseProps = ComponentProps<typeof Streamdown>
 
 export const Response = memo(
   ({ className, children, ...props }: ResponseProps) => {
-    // 深浅翻转即换 key 重挂载：已渲染的 mermaid svg 随主题重绘（memo 比较器只看 children，主题变化走内部订阅）
+    // 深浅翻转即换 key 重挂载，让已渲染的 mermaid svg 随主题重绘。
     const dark = useResolvedTheme() === 'dark'
     return (
       <Streamdown
@@ -28,6 +28,5 @@ export const Response = memo(
       </Streamdown>
     )
   },
-  (prev, next) => prev.children === next.children,
 )
 Response.displayName = 'Response'
