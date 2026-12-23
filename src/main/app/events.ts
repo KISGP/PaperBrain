@@ -5,7 +5,7 @@
 import { type Deps } from '@main/app/backend'
 import { listAttachments } from '@main/domains/attachments'
 import { markLastReadAt } from '@main/domains/papers'
-import { allReaderWebContents, attachmentMenuItems, buildAttachmentMenuTree, dragEnd, dragMove, dragStart, enterSplit, exitSplit, focusedPaperTab, focusTab, getTabContextMenuState, markDocCloseReady, markLatexWorkspaceReady, moveTabsToNewWindow, pushTabsFor, readerPageReady, reloadTab, reorderTabs, requestCloseTab, requestCloseTabs, resolveEditorCloseRequest, sendToShell, setDocClosedHook, setFocusedSlot, setPaperReadHook, setSplitRatio, shells, splitPicker, splitTabs, swapSplit } from '@main/tabs'
+import { allReaderWebContents, attachmentMenuItems, buildAttachmentMenuTree, dragEnd, dragMove, dragStart, enterSplit, exitSplit, focusedPaperTab, focusTab, followAttachmentMove, getTabContextMenuState, markDocCloseReady, markLatexWorkspaceReady, moveTabsToNewWindow, pushTabsFor, readerPageReady, reloadTab, reorderTabs, requestCloseTab, requestCloseTabs, resolveEditorCloseRequest, sendToShell, setDocClosedHook, setFocusedSlot, setPaperReadHook, setSplitRatio, shells, splitPicker, splitTabs, swapSplit } from '@main/tabs'
 import { closeForDoc, markAttachReady } from '@main/windows/chatWindow'
 import { getMainWindow } from '@main/windows/mainWindow'
 import { syncWindowBackgrounds } from '@main/windows/theme'
@@ -31,7 +31,11 @@ export function setFileChangeHook(fn: FileChangeHook | null): void {
  */
 export function broadcastBackendEvent(event: string, payload: unknown): void {
   if (event === 'attachments-changed') {
-    const change = payload as { paperId?: string, fileNames?: string[] } | null
+    const change = payload as { paperId?: string, fileNames?: string[], moves?: Array<{ from: string, to: string }> } | null
+    if (change?.paperId && change.moves) {
+      for (const move of change.moves)
+        followAttachmentMove(change.paperId, move.from, move.to)
+    }
     if (change?.paperId)
       fileChangeHook?.(change.paperId, change.fileNames)
   }

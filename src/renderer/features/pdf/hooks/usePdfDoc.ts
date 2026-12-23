@@ -6,7 +6,8 @@ import { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { type PageInfo, type PdfDocInit } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { logger } from '@renderer/lib/logger'
 import { docInfoOf } from '@shared/docKey'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import toast from 'react-hot-toast'
 
 /**
  * @description 首屏已请求测量的页码；后台测量结束后使用 null。
@@ -21,22 +22,30 @@ interface PagesMeta extends PdfDocInit {
  */
 export default function usePdfDoc() {
   const docInfo = useMemo(() => docInfoOf(window.location.search), [])
+  const activeRef = useRef<PdfDocClient | null>(null)
   const [client, setClient] = useState<PdfDocClient | null>(null)
   const [pagesMeta, setPagesMeta] = useState<PagesMeta | null>(null)
   const [docError, setDocError] = useState<string | null>(null)
   useEffect(() => {
     if (!docInfo.paperId)
       return
-    let alive = true
-    let c: PdfDocClient | null = null
-    void (async () => {
+    let sequence = 0
+    let loading: PdfDocClient | null = null
+    const load = async () => {
+      const token = ++sequence
+      loading?.destroy()
+      loading = null
+      let c: PdfDocClient | null = null
       try {
         const buf = await window.api.readPdf(docInfo.paperId, docInfo.fileName)
+        if (token !== sequence)
+          return
         c = new PdfDocClient()
+        loading = c
         let measured: PageInfo[] | undefined
         const init = await c.init(buf, (pages) => {
           measured = pages
-          if (alive) {
+          if (activeRef.current === c) {
             setPagesMeta(prev => (prev
               ? {
                   ...prev,
@@ -53,11 +62,14 @@ export default function usePdfDoc() {
               : prev))
           }
         })
-        if (!alive) {
-          c.destroy()
+        if (token !== sequence)
           return
-        }
+        loading = null
+        const previous = activeRef.current
+        activeRef.current = c
+        setDocError(null)
         setClient(c)
+        previous?.destroy()
         setPagesMeta({
           ...init,
           pages: measured ?? init.pages,
@@ -67,13 +79,29 @@ export default function usePdfDoc() {
         })
       }
       catch (e) {
-        if (alive)
-          setDocError(String((e as Error)?.message || e))
+        if (token !== sequence)
+          return
+        c?.destroy()
+        loading = null
+        const message = String((e as Error)?.message || e)
+        logger().error('[pdf] 读取文档失败', message)
+        if (activeRef.current)
+          toast.error('PDF 更新失败，已保留上次打开的版本')
+        else
+          setDocError(message)
       }
-    })()
+    }
+    const stop = window.api.on('attachments-changed', ({ payload }) => {
+      if (payload?.paperId === docInfo.paperId && payload.fileNames?.includes(docInfo.fileName))
+        void load()
+    })
+    void load()
     return () => {
-      alive = false
-      c?.destroy()
+      sequence++
+      stop()
+      loading?.destroy()
+      activeRef.current?.destroy()
+      activeRef.current = null
     }
   }, [docInfo.paperId, docInfo.fileName])
   const measureOpeningPages = useCallback(async (pages: number[]) => {
@@ -86,6 +114,8 @@ export default function usePdfDoc() {
     catch (error) {
       logger().warn('读取 PDF 首屏页尺寸失败', error)
     }
+    if (activeRef.current !== client)
+      return
     setPagesMeta((prev) => {
       if (!prev?.measuredPages)
         return prev

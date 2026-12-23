@@ -32,7 +32,9 @@ import { commands as translateCommands } from '@main/domains/translate'
 import { commands as updaterCommands } from '@main/domains/updater'
 import { commands as wordbookCommands } from '@main/domains/wordbook'
 import { commands as zoteroCommands } from '@main/domains/zotero'
-import { openLatexTab, openTab } from '@main/tabs'
+import { documentOwner, registerDocument, releaseDocuments } from '@main/infra/documentFiles'
+import { attachmentPath } from '@main/infra/paths'
+import { focusDocumentOwner, openLatexTab, openTab } from '@main/tabs'
 import { acceptDockPart, completeDock, deliverAttach, failDock, isUndocked, peekSnapshot, requestDock, undock } from '@main/windows/chatWindow'
 import { showMainWindow } from '@main/windows/mainWindow'
 import { closePreview, openPreview, resizePreview } from '@main/windows/preview'
@@ -79,6 +81,8 @@ const domainHandlers: Record<string, Cmd> = {
  */
 const MIGRATION_ALLOWED = new Set(['storage_get', 'storage_migrate_cancel'])
 
+const trackedEditors = new WeakSet<WebContents>()
+
 /**
  * @description 全命令路由：窗口/系统命令主进程就地处理；业务命令查域 handler 表。
  * @param getDeps 后端依赖访问器（应用 ready 前为 null）。
@@ -95,6 +99,41 @@ export async function invokeRoute(
 ): Promise<unknown> {
   if (migrationLocked() && !MIGRATION_ALLOWED.has(cmd)) {
     throw new Error('存储位置迁移中，暂时无法执行该操作')
+  }
+  if (cmd === 'document_state' || cmd === 'recover_document' || cmd === 'latex_source_save' || cmd === 'write_text') {
+    const deps = getDeps()
+    if (!deps)
+      throw new Error('后端未初始化')
+    const id = String((cmd === 'write_text'
+      ? a.id
+      : a.paperId) ?? '')
+    const name = String((cmd === 'write_text'
+      ? a.name
+      : a.fileName) ?? '')
+    const path = attachmentPath(deps.core, id, cmd === 'latex_source_save' && a.workspaceRoot
+      ? `${String(a.workspaceRoot)}/${name}`
+      : name)
+    const owner = documentOwner(path)
+    if (cmd === 'document_state') {
+      const state = a.state
+      if (state !== 'release' && state !== 'clean' && state !== 'dirty')
+        throw new Error('无效的文档状态')
+      if (!trackedEditors.has(sender)) {
+        trackedEditors.add(sender)
+        const senderId = sender.id
+        const clear = () => releaseDocuments(senderId)
+        sender.once('destroyed', clear)
+        sender.on('render-process-gone', clear)
+        sender.on('did-start-loading', clear)
+      }
+      if (owner && owner.id !== sender.id && state !== 'release')
+        focusDocumentOwner(owner.id, name)
+      return registerDocument(path, sender.id, state)
+    }
+    if (cmd === 'recover_document' && owner?.id !== sender.id)
+      throw new Error('未持有该文档的编辑权限')
+    if (owner && owner.id !== sender.id)
+      throw new Error('文件已在其他编辑器中打开')
   }
   switch (cmd) {
     case 'start_attachment_drag': {
@@ -203,6 +242,12 @@ export async function invokeRoute(
         : undefined
       if (!pid || !fname)
         throw new Error('paperId 与 fileName 必填')
+      const current = getDeps()
+      const owner = current && documentOwner(attachmentPath(current.core, pid, fname))
+      if (owner) {
+        focusDocumentOwner(owner.id, fname)
+        return null
+      }
       if (isLatexSourceFile(fname)) {
         const deps = getDeps()
         if (!deps)

@@ -578,11 +578,15 @@ const api = {
     entries,
     resolution,
   }) as Promise<import('@shared/types').LatexImportResult>,
+  recoverDocument: (paperId: string, fileName: string, content: string, copy: boolean) =>
+    invoke('recover_document', { paperId, fileName, content, copy }) as Promise<string>,
+  documentState: (paperId: string, fileName: string, state: 'clean' | 'dirty' | 'release') =>
+    invoke('document_state', { paperId, fileName, state }) as Promise<boolean>,
   latexSourceRead: (paperId: string, workspaceRoot: string, fileName: string) =>
     invoke('latex_source_read', { paperId, workspaceRoot, fileName }),
   latexWorkspaceAssetRead: (paperId: string, workspaceRoot: string, fileName: string) =>
     invokeBinary('latex_workspace_asset_read', { paperId, workspaceRoot, fileName }) as Promise<ArrayBuffer>,
-  latexSourceSave: (paperId: string, workspaceRoot: string, fileName: string, content: string, expectedContent?: string) =>
+  latexSourceSave: (paperId: string, workspaceRoot: string, fileName: string, content: string, expectedContent: string) =>
     invoke('latex_source_save', {
       paperId,
       workspaceRoot,
@@ -670,7 +674,7 @@ const api = {
     invoke('extract_outline', { paperId, fileName }),
   readText: (id: string, name: string) => invoke('read_text', { id, name }),
   uploadAttachmentToCloudDocs: (id: string, name: string, provider: CloudDocsProvider) => invoke('upload_attachment_to_cloud_docs', { id, name, provider }),
-  writeText: (id: string, name: string, content: string, expectedContent?: string) =>
+  writeText: (id: string, name: string, content: string, expectedContent: string) =>
     invoke('write_text', { id, name, content, expectedContent }) as Promise<TextWriteResult>,
   createTextAttachment: (id: string, kind: TextAttachmentKind) => invoke('create_text_attachment', { id, kind }),
   canvasRenderResolve: (args: { callId: string, ok: boolean, image?: { data: string, mimeType: string }, reason?: string }) =>

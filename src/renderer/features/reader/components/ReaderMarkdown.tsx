@@ -4,7 +4,9 @@
  * 目录侧边栏（左缘，挤压式动效与 PDF 侧栏同一套）；不挂 PDF worker、批注与阅读进度采集。
  */
 
+import { DiffEditor } from '@monaco-editor/react'
 import { Button } from '@renderer/components/ui/Button'
+import DocumentRecovery from '@renderer/components/widget/DocumentRecovery'
 import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
 import { MarkdownInput } from '@renderer/components/widget/markdown-input'
 import { MarkdownWordCount } from '@renderer/components/widget/markdown-input/MarkdownWordCount'
@@ -12,8 +14,10 @@ import { MarkdownZoomControls } from '@renderer/components/widget/markdown-input
 import { clampMarkdownZoom, markdownWheelZoomFactor, type MarkdownZoomOptions, stepMarkdownZoom } from '@renderer/components/widget/markdown-input/zoom'
 import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
 import { cn } from '@renderer/lib/cn'
-import { listen } from '@renderer/lib/ipc'
+import { mergeDocument } from '@renderer/lib/documentMerge'
+import { reportDocumentState, watchDocument } from '@renderer/lib/documentService'
 import { logger } from '@renderer/lib/logger'
+import { ensureMonacoConfigured } from '@renderer/lib/monaco'
 import { isUiMotionReduced } from '@renderer/lib/motion'
 import { type Editor } from '@tiptap/core'
 import { type TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
@@ -64,6 +68,10 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
   // 当前磁盘版本：MarkdownInput 的外部 value（Esc 还原语义即「回到上次读到的文件」）
   const [value, setValue] = useState('')
   const [externalRevision, setExternalRevision] = useState(0)
+  const [missing, setMissing] = useState(false)
+  const missingRef = useRef(false)
+  const [compare, setCompare] = useState(false)
+  const [undoMerge, setUndoMerge] = useState<{ before: string, after: string } | null>(null)
   const [externalConflict, setExternalConflict] = useState<string | null>(null)
   const [sourceMode, setSourceMode] = useState(false)
   const [zoomState, setZoomState] = useState(() => ({ paperId, fileName, scale: 1 }))
@@ -154,6 +162,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
     externalConflictRef.current = null
     setExternalConflict(null)
     persistedContentRef.current = markdown
+    reportDocumentState(paperId, fileName, 'clean')
     dirtyRef.current = false
     setStatus('ok')
     if (contentRef.current === markdown)
@@ -161,19 +170,37 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
     contentRef.current = markdown
     setValue(markdown)
     setExternalRevision(revision => revision + 1)
-  }, [])
+  }, [paperId, fileName])
 
+  const flushRef = useRef<() => void>(() => {})
   const reloadFromDisk = useCallback(() => {
+    const revision = diskRevisionRef.current
     const sequence = ++diskReadSequenceRef.current
     void window.api
       .readText(paperId, fileName)
       .then((markdown) => {
-        if (sequence !== diskReadSequenceRef.current)
+        if (sequence !== diskReadSequenceRef.current || revision !== diskRevisionRef.current)
           return
         setStatus('ok')
-        if (markdown === persistedContentRef.current)
+        missingRef.current = false
+        setMissing(false)
+        if (markdown === persistedContentRef.current && externalConflictRef.current === null)
           return
         if (dirtyRef.current) {
+          const before = contentRef.current
+          const merged = mergeDocument(persistedContentRef.current, before, markdown)
+          if (merged !== null) {
+            acceptDiskContent(markdown)
+            if (merged !== markdown) {
+              setUndoMerge({ before, after: merged })
+              contentRef.current = merged
+              setValue(merged)
+              dirtyRef.current = true
+              reportDocumentState(paperId, fileName, 'dirty')
+              timerRef.current = setTimeout(() => flushRef.current(), AUTOSAVE_MS)
+            }
+            return
+          }
           externalConflictRef.current = markdown
           setExternalConflict(markdown)
           return
@@ -184,6 +211,8 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
         if (sequence !== diskReadSequenceRef.current)
           return
         const msg = String((e as Error)?.message || e)
+        missingRef.current = true
+        setMissing(true)
         logger().error(`[note] 外部文件更新读取失败 ${fileName}: ${msg}`)
         toast.error(`读取笔记更新失败：${msg}`)
       })
@@ -193,7 +222,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
   reloadFromDiskRef.current = reloadFromDisk
 
   // flush 与自身续延经 ref 解环（回调身份须稳定），声明在前、装配在后
-  const flushRef = useRef<() => void>(() => {})
+  const pendingRef = useRef<Promise<void> | null>(null)
 
   /** 立即落盘（幂等）：无未保存内容或在写中则跳过；写完仍有新输入则续延一次 */
   const flush = useCallback(() => {
@@ -201,32 +230,27 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
       clearTimeout(timerRef.current)
       timerRef.current = null
     }
-    if (!dirtyRef.current || savingRef.current || externalConflictRef.current)
+    if (missingRef.current || !dirtyRef.current || savingRef.current || externalConflictRef.current !== null)
       return
     savingRef.current = true
     const markdown = contentRef.current
     const expectedContent = persistedContentRef.current
     const diskRevision = diskRevisionRef.current
-    window.api
+    pendingRef.current = window.api
       .writeText(paperId, fileName, markdown, expectedContent)
       .then((result) => {
         if (!result.ok) {
-          if (diskRevisionRef.current === diskRevision) {
-            externalConflictRef.current = result.latestContent
-            setExternalConflict(result.latestContent)
-            toast.error('笔记已在其他位置更新，请选择保留哪一版')
-          }
-          else {
-            reloadFromDiskRef.current()
-          }
+          reloadFromDiskRef.current()
           return
         }
         if (diskRevisionRef.current === diskRevision) {
           persistedContentRef.current = markdown
           diskRevisionRef.current += 1
         }
-        if (contentRef.current === markdown && persistedContentRef.current === markdown)
+        if (contentRef.current === markdown && persistedContentRef.current === markdown) {
           dirtyRef.current = false
+          reportDocumentState(paperId, fileName, 'clean')
+        }
       })
       .catch((e) => {
         const msg = String((e as Error)?.message || e)
@@ -235,7 +259,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
       })
       .finally(() => {
         savingRef.current = false
-        if (dirtyRef.current && !externalConflictRef.current)
+        if (dirtyRef.current && !missingRef.current && externalConflictRef.current === null)
           timerRef.current = setTimeout(flushRef.current, AUTOSAVE_MS)
       })
   }, [fileName, paperId])
@@ -250,6 +274,11 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
 
   // 首次加载文件全文。
   useEffect(() => {
+    if (dirtyRef.current) {
+      reportDocumentState(paperId, fileName, 'dirty')
+      reloadFromDiskRef.current()
+      return
+    }
     let alive = true
     const sequence = ++diskReadSequenceRef.current
     window.api
@@ -320,26 +349,23 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
     return () => container.removeEventListener('wheel', handleWheel, sourceMode)
   }, [sourceMode, status, updateZoom])
 
-  useEffect(() => listen('attachments-changed', ({ payload }) => {
-    if (payload?.paperId !== paperId)
-      return
-    if (payload.fileNames?.length && !payload.fileNames.includes(fileName))
-      return
-    reloadFromDisk()
-  }), [fileName, paperId, reloadFromDisk])
+  useEffect(() => watchDocument(paperId, fileName, reloadFromDisk), [fileName, paperId, reloadFromDisk])
 
   // 关标签前由主进程确认：冲突未解决时拒绝关闭，避免本地稿静默丢失
   useEffect(() => {
     const stopClose = window.api.on('doc-close-request', ({ payload }) => {
-      const conflict = externalConflictRef.current !== null
-      if (conflict)
-        toast.error('笔记存在未解决的冲突，请先选择保留哪一版')
-      else
+      void (async () => {
+        await pendingRef.current
         flushRef.current()
-      window.api.emit('doc-close-response', {
-        requestId: payload.requestId,
-        saved: !conflict,
-      })
+        await pendingRef.current
+        const conflict = externalConflictRef.current !== null
+        if (conflict)
+          toast.error('笔记存在未解决的冲突，请先选择保留哪一版')
+        window.api.emit('doc-close-response', {
+          requestId: payload.requestId,
+          saved: !conflict && !dirtyRef.current,
+        })
+      })()
     })
     window.api.emit('doc-close-ready')
     return stopClose
@@ -362,8 +388,11 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
     (md: string) => {
       setValue(md)
       contentRef.current = md
-      dirtyRef.current = md !== persistedContentRef.current
-      if (dirtyRef.current && !externalConflictRef.current) {
+      const dirty = md !== persistedContentRef.current
+      if (dirty !== dirtyRef.current)
+        reportDocumentState(paperId, fileName, dirty ? 'dirty' : 'clean')
+      dirtyRef.current = dirty
+      if (dirtyRef.current && externalConflictRef.current === null) {
         schedule()
       }
       else if (timerRef.current) {
@@ -371,7 +400,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
         timerRef.current = null
       }
     },
-    [schedule],
+    [schedule, fileName, paperId],
   )
 
   // 失焦即写：点页签条/切标签/点壳窗都会先触发编辑器 blur，是关标签前的实际保存点
@@ -486,8 +515,27 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
         </div>
       </div>
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-panel">
+        {missing && <DocumentRecovery paperId={paperId} fileName={fileName} content={() => contentRef.current} restored={reloadFromDisk} />}
+        {undoMerge && value === undoMerge.after && (
+          <Button onClick={() => {
+            onChange(undoMerge.before)
+            setExternalRevision(v => v + 1)
+            setUndoMerge(null)
+          }}
+          >
+            撤销自动合并
+          </Button>
+        )}
+        {compare && externalConflict !== null && <DiffEditor height="40vh" original={externalConflict} modified={value} options={{ readOnly: true }} />}
         {externalConflict !== null && (
           <div role="alert" className="border-warning/30 bg-warning/10 flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm text-text">
+            <Button onClick={() => {
+              ensureMonacoConfigured()
+              setCompare(v => !v)
+            }}
+            >
+              比较修改
+            </Button>
             <span className="mr-auto">笔记在其他位置已更新，你的未保存修改仍保留。</span>
             <Button type="button" variant="ghost" size="sm" onClick={useDiskVersion}>使用磁盘版本</Button>
             <Button type="button" size="sm" onClick={keepLocalVersion}>保留我的修改</Button>

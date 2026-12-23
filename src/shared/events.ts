@@ -28,7 +28,7 @@ export interface BackendEventPayload {
   /** 期刊指标批量刷新的增量写入；字典、图谱与论文窗口等批次结束由 paper-tags-changed 刷新。 */
   'paper-tags-updated': { paperIds: string[] }
   /** 附件变化；fileNames 为本次变化的附件相对路径清单。 */
-  'attachments-changed': { paperId?: string, fileNames?: string[] }
+  'attachments-changed': { paperId?: string, fileNames?: string[], moves?: Array<{ from: string, to: string }> }
   'wordbook-changed': null
   'library-search-index-progress': LibrarySearchProgress
   'extract-stats': ExtractStats

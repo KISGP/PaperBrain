@@ -11,6 +11,8 @@ import { getPaper } from '@main/domains/papers'
 import { getSettings } from '@main/domains/settings'
 import { type Core, type Emitter } from '@main/infra/core'
 import { latexOverleafBindings } from '@main/infra/db/drizzle'
+import { checkDraft, commitDocument } from '@main/infra/documentFiles'
+import { fileVersion } from '@main/infra/fileVersion'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { appFetch } from '@main/infra/proxy'
 import { serialWorker } from '@main/infra/serialWorker'
@@ -1256,6 +1258,7 @@ export async function importWorkspaceEntries(
     const registeredBefore = isRegisteredFile(fullName)
     let temporaryDirectory = ''
     let backupPath = ''
+    let previousVersion: string | undefined
     let destinationCreated = false
     let destinationReplaced = false
     let destinationBackedUp = false
@@ -1268,6 +1271,7 @@ export async function importWorkspaceEntries(
         temporaryDirectory = await mkdtemp(join(dirname(destination), '.paperbrain-import-'))
         outputPath = join(temporaryDirectory, basename(destination))
         if (entryExists(destination)) {
+          previousVersion = fileVersion(destination)
           backupPath = join(temporaryDirectory, 'original')
         }
       }
@@ -1302,11 +1306,17 @@ export async function importWorkspaceEntries(
         writeStream.once('open', () => { destinationCreated = true })
       await pipeline(createReadStream(sourceInfo.path), meter, writeStream)
       if (temporaryDirectory) {
+        checkDraft(destination)
+        if ((entryExists(destination)
+          ? fileVersion(destination)
+          : undefined) !== previousVersion) {
+          throw new Error('导入期间目标文件已变化')
+        }
         if (backupPath) {
-          await rename(destination, backupPath)
+          renameSync(destination, backupPath)
           destinationBackedUp = true
         }
-        await rename(outputPath, destination)
+        renameSync(outputPath, destination)
         destinationReplaced = true
       }
       if (!registeredBefore) {
@@ -1577,44 +1587,27 @@ export async function readWorkspaceAsset(
  * @param workspaceRoot 工作区相对附件目录的路径。
  * @param fileName 工作区内的文本相对路径。
  * @param content 编辑器中的完整文本。
- * @param expectedContent 可选的写入前文本，用于拒绝覆盖已变化的文件。
+ * @param expectedContent 写入前文本，用于拒绝覆盖已变化的文件。
  * @returns 是否保存成功。
  */
-export async function saveSource(
+export function saveSource(
   core: Core,
   paperId: string,
   workspaceRoot: string,
   fileName: string,
   content: string,
-  expectedContent?: string,
-): Promise<{ ok: boolean }> {
+  expectedContent: string,
+): { ok: boolean } {
   if (!isSourceFile(fileName) && getLatexWorkspacePreviewInfo(fileName))
     throw new Error('该文件类型使用资源预览打开')
   if (content.includes('\0'))
     throw new Error('文本内容不能包含空字符')
   const target = workspaceFile(workspaceDirectory(core, paperId, workspaceRoot), fileName)
-  const temp = join(dirname(target), `.${basename(target)}.${randomUUID()}.tmp`)
-  try {
-    await writeFile(temp, content, 'utf8')
-    if (expectedContent !== undefined) {
-      const bytes = await readFile(target)
-      let current: string
-      try {
-        current = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
-      }
-      catch {
-        throw new Error('文件不是有效的 UTF-8 文本，已跳过写入')
-      }
-      if (current !== expectedContent)
-        throw new Error('文件内容已变化，已跳过写入')
-    }
-    await rename(temp, target)
-    return { ok: true }
-  }
-  catch (e) {
-    await rm(temp, { force: true })
-    throw e
-  }
+  if (expectedContent === undefined)
+    throw new Error('缺少源码原始版本')
+  if (commitDocument(target, content, expectedContent) !== null)
+    throw new Error('文件内容已变化，已跳过写入')
+  return { ok: true }
 }
 
 /**

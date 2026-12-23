@@ -393,8 +393,8 @@ export const commands: Record<string, Cmd> = {
       String(a.fileName ?? ''),
     ),
   latex_source_save: (d, a) => {
-    if (a.expectedContent !== undefined && typeof a.expectedContent !== 'string')
-      throw new Error('写入前文本无效')
+    if (typeof a.expectedContent !== 'string')
+      throw new TypeError('写入前文本无效')
     return saveSource(
       d.core,
       String(a.paperId ?? ''),

@@ -22,13 +22,39 @@ const LATEX_EDITOR_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions =
 }
 
 let latexCommentsConfigured = false
+const models = new Map<string, string>()
+
+function modelPath(name: string): string {
+  let path = models.get(name)
+  if (!path) {
+    path = Array.from(models.values()).includes(name)
+      ? `${name}?document=${crypto.randomUUID()}`
+      : name
+    models.set(name, path)
+  }
+  return path
+}
+
+/**
+ * @description 迁移路径映射，沿用原有 Monaco 模型与撤销栈。
+ */
+export function moveLatexModel(from: string, to: string): void {
+  const path = models.get(from)
+  if (path) {
+    models.delete(from)
+    models.set(to, path)
+  }
+}
 
 /**
  * @description 释放指定 LaTeX 文件保留的 Monaco 文本模型。
  * @param fileName 工作区内的文件路径。
  */
 export function disposeLatexEditorModel(fileName: string): void {
-  monaco.editor.getModel(monaco.Uri.parse(fileName))?.dispose()
+  const path = models.get(fileName)
+  if (path)
+    monaco.editor.getModel(monaco.Uri.parse(path))?.dispose()
+  models.delete(fileName)
 }
 
 function configureLatexLanguage(instance: typeof monaco): void {
@@ -145,7 +171,7 @@ function LatexEditor({
   return (
     <Editor
       height="100%"
-      path={fileName}
+      path={modelPath(fileName)}
       language={language}
       theme={theme}
       value={value}

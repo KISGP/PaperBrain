@@ -900,6 +900,10 @@ export interface Api extends ZoteroApi {
     entries: LatexImportEntry[],
     resolution?: LatexImportResolution,
   ) => Promise<LatexImportResult>
+  /** 排他重建已删除的文件或另存副本。 */
+  recoverDocument: (paperId: string, fileName: string, content: string, copy: boolean) => Promise<string>
+  /** 申请、更新或释放附件编辑归属。 */
+  documentState: (paperId: string, fileName: string, state: 'clean' | 'dirty' | 'release') => Promise<boolean>
   /**
    * @description 读取 LaTeX 工作区中的文本文件。
    * @param paperId 论文条目 id。
@@ -930,7 +934,7 @@ export interface Api extends ZoteroApi {
    * @param workspaceRoot 附件目录中的工作区相对路径。
    * @param fileName 工作区内的文本相对路径。
    * @param content 完整 UTF-8 文本内容。
-   * @param expectedContent 可选的写入前文本，内容变化时拒绝保存。
+   * @param expectedContent 写入前文本，内容变化时拒绝保存。
    * @returns 保存结果。
    */
   latexSourceSave: (
@@ -938,7 +942,7 @@ export interface Api extends ZoteroApi {
     workspaceRoot: string,
     fileName: string,
     content: string,
-    expectedContent?: string,
+    expectedContent: string,
   ) => Promise<{ ok: boolean }>
   /**
    * @description 编译 LaTeX 源码并返回状态与临时 PDF 文件名。
@@ -1123,14 +1127,14 @@ export interface Api extends ZoteroApi {
    * @param id 论文 id。
    * @param name 附件相对路径。
    * @param content 编辑器产出的文本。
-   * @param expectedContent Markdown 笔记最近读取或保存的内容；磁盘内容变化时阻止旧版本写入。
+   * @param expectedContent 编辑器最近读取或保存的内容；磁盘内容变化时阻止旧版本写入。
    * @returns 写入结果；基准不匹配时包含磁盘最新内容。
    */
   writeText: (
     id: string,
     name: string,
     content: string,
-    expectedContent?: string,
+    expectedContent: string,
   ) => Promise<TextWriteResult>
   /**
    * @description 按模板新建文本附件。

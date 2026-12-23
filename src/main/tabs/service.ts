@@ -15,7 +15,7 @@ import { activeTab, DEFAULT_SPLIT_RATIO, nextTabSeq, orderAdd, orderRemove, type
 import { attachView, focusTab, getOrCreateShell, layoutShell, loadEntry, pushSplit, retireShell, setFocusedSlot } from '@main/tabs/shell'
 import { themeBackgroundColor } from '@main/windows/theme'
 import { paperDocKey } from '@shared/docKey'
-import { isNoteAttachment, isWhiteboardAttachment } from '@shared/lib/attachmentKinds'
+import { isTextAttachment } from '@shared/lib/attachmentKinds'
 import { type AttachmentRevealTarget } from '@shared/types'
 import { type BrowserWindow, type WebContents, WebContentsView } from 'electron'
 import log from 'electron-log/main'
@@ -86,7 +86,7 @@ export function resolveEditorCloseRequest(
  */
 export function markDocCloseReady(webContentsId: number): void {
   for (const tab of tabs.values()) {
-    if (tab.kind === 'paper' && tab.latexWorkspace === undefined && tab.view.webContents?.id === webContentsId && (isNoteAttachment(tab.fileName) || isWhiteboardAttachment(tab.fileName))) {
+    if (tab.kind === 'paper' && tab.latexWorkspace === undefined && tab.view.webContents?.id === webContentsId && isTextAttachment(tab.fileName)) {
       readyCloseDocs.add(webContentsId)
       return
     }
@@ -1104,4 +1104,41 @@ export function destroyAll(): void {
   shellOrder.clear()
   splitState.clear()
   readyLatexWorkspaces.clear()
+}
+
+/**
+ * @description 重复打开时激活持有该文档的阅读标签。
+ */
+export function focusDocumentOwner(id: number, name: string): void {
+  for (const tab of tabs.values()) {
+    if (tab.kind !== 'paper' || tab.view.webContents.id !== id)
+      continue
+    const shell = shells.get(tab.shellId)
+    shell?.show()
+    focusTab(tab.id)
+    shell?.focus()
+    if (tab.latexWorkspace !== undefined) {
+      const fileName = tab.latexWorkspace
+        ? name.slice(tab.latexWorkspace.length + 1)
+        : name
+      tab.view.webContents.send('event', {
+        event: 'latex-open-file',
+        payload: { fileName },
+      })
+    }
+    return
+  }
+}
+
+/**
+ * @description 外部改名后同步独立阅读标签的附件路径。
+ */
+export function followAttachmentMove(paperId: string, from: string, to: string): void {
+  for (const tab of tabs.values()) {
+    if (tab.kind === 'paper' && tab.paperId === paperId && tab.latexWorkspace === undefined && tab.fileName === from) {
+      tab.fileName = to
+      tab.title = to.split('/').at(-1) ?? to
+      pushTabs(tab.shellId)
+    }
+  }
 }

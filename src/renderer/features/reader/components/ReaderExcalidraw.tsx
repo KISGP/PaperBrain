@@ -4,13 +4,16 @@
  * agent 协作：canvas-changed（agent 写盘后以文件为准重载）与 canvas-render-request（渲染 PNG 回传）。
  */
 
+import DocumentRecovery from '@renderer/components/widget/DocumentRecovery'
 import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
+import { reportDocumentState, watchDocument } from '@renderer/lib/documentService'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { useResolvedTheme } from '@renderer/lib/theme'
 import { FileWarning } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
+import BoardConflict from './BoardConflict'
 
 /**
  * @description 编辑器重依赖 chunk（dynamic import 代码分割：只有打开画布标签才下载）。
@@ -66,6 +69,13 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
   const [sceneText, setSceneText] = useState('')
   const [rev, setRev] = useState(0)
   // 最新 scene（flush 用，不经 state）；dirty 标记是否有未落盘修改
+  const baseRef = useRef('')
+  const sequenceRef = useRef(0)
+  const conflictRef = useRef<string | null>(null)
+  const [missing, setMissing] = useState(false)
+  const missingRef = useRef(false)
+  const [disk, setDisk] = useState<string | null>(null)
+  const writingRef = useRef<Promise<void> | null>(null)
   const sceneRef = useRef('')
   const dirtyRef = useRef(false)
   const savingRef = useRef(false)
@@ -82,13 +92,22 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
       clearTimeout(timerRef.current)
       timerRef.current = null
     }
-    if (!dirtyRef.current || savingRef.current)
+    if (missingRef.current || !dirtyRef.current || savingRef.current || conflictRef.current !== null)
       return
     savingRef.current = true
-    window.api
-      .writeText(paperId, fileName, sceneRef.current)
-      .then(() => {
-        dirtyRef.current = false
+    const content = sceneRef.current
+    sequenceRef.current++
+    writingRef.current = window.api.writeText(paperId, fileName, content, baseRef.current)
+      .then((result) => {
+        if (!result.ok) {
+          conflictRef.current = result.latestContent
+          setDisk(result.latestContent)
+          return
+        }
+        baseRef.current = content
+        dirtyRef.current = sceneRef.current !== content
+        if (!dirtyRef.current)
+          reportDocumentState(paperId, fileName, 'clean')
       })
       .catch((e) => {
         const msg = String((e as Error)?.message || e)
@@ -97,7 +116,7 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
       })
       .finally(() => {
         savingRef.current = false
-        if (dirtyRef.current)
+        if (dirtyRef.current && conflictRef.current === null && content !== sceneRef.current)
           scheduleFlushRef.current()
         if (pendingReloadRef.current) {
           pendingReloadRef.current = false
@@ -114,33 +133,51 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
   }, [flush])
   scheduleFlushRef.current = scheduleFlush
 
-  /** 从磁盘重载场景（agent 写盘后）：丢弃未落盘本地变更与防抖计时，重挂编辑器以文件为准 */
   const reloadFromDisk = useCallback(() => {
     if (savingRef.current) {
       pendingReloadRef.current = true
       return
     }
-    if (timerRef.current) {
-      clearTimeout(timerRef.current)
-      timerRef.current = null
-    }
-    dirtyRef.current = false
+    const token = ++sequenceRef.current
     window.api
       .readText(paperId, fileName)
       .then((text) => {
+        if (token !== sequenceRef.current)
+          return
+        missingRef.current = false
+        setMissing(false)
+        if (text === baseRef.current && conflictRef.current === null)
+          return
+        if (text === sceneRef.current) {
+          baseRef.current = text
+          conflictRef.current = null
+          dirtyRef.current = false
+          setDisk(null)
+          reportDocumentState(paperId, fileName, 'clean')
+          return
+        }
+        if (dirtyRef.current) {
+          conflictRef.current = text
+          setDisk(text)
+          return
+        }
         const bad = sceneParseError(text)
         if (bad) {
           logger().error(`[canvas] 画布文件损坏，拒绝进入编辑 ${fileName}: ${bad}`)
-          setError(`画布文件损坏（${bad}）。已阻止编辑以防覆盖原内容，请用外部编辑器检查该文件。`)
-          setStatus('error')
+          toast.error('外部画布已损坏，保留当前版本')
           return
         }
+        baseRef.current = text
         sceneRef.current = text
         setSceneText(text)
         setRev(v => v + 1)
         setStatus('ok')
       })
       .catch((e) => {
+        if (token !== sequenceRef.current)
+          return
+        missingRef.current = true
+        setMissing(true)
         logger().error(`[canvas] 画布重载失败 ${fileName}: ${String((e as Error)?.message || e)}`)
       })
   }, [paperId, fileName])
@@ -205,6 +242,11 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
       .then((text) => {
         if (!alive)
           return
+        if (dirtyRef.current) {
+          reportDocumentState(paperId, fileName, 'dirty')
+          reloadFromDisk()
+          return
+        }
         const bad = sceneParseError(text)
         if (bad) {
           logger().error(`[canvas] 画布文件损坏，拒绝进入编辑 ${fileName}: ${bad}`)
@@ -213,6 +255,7 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
           return
         }
         setSceneText(text)
+        baseRef.current = text
         sceneRef.current = text
         setStatus('ok')
       })
@@ -264,17 +307,37 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
         clearTimeout(timerRef.current)
         timerRef.current = null
       }
-      if (dirtyRef.current && !savingRef.current) {
-        void window.api
-          .writeText(paperId, fileName, sceneRef.current)
-          .catch((e) => {
-            logger().error(`[canvas] 关签 flush 失败 ${fileName}: ${String((e as Error)?.message || e)}`)
-            toast.error(`画布关闭前保存失败：${String((e as Error)?.message || e)}`)
-          })
-      }
+      flush()
     }
     // eslint-disable-next-line react/exhaustive-deps
   }, [paperId, fileName])
+
+  useEffect(() => {
+    if (status !== 'ok')
+      return
+    const stop = watchDocument(paperId, fileName, reloadFromDisk)
+    const close = window.api.on('doc-close-request', ({ payload }) => {
+      void (async () => {
+        await writingRef.current
+        flush()
+        await writingRef.current
+        if (dirtyRef.current)
+          toast.error('画布尚未保存，请先处理修改')
+        window.api.emit('doc-close-response', { requestId: payload.requestId, saved: !dirtyRef.current })
+      })()
+    })
+    window.api.emit('doc-close-ready')
+    return () => {
+      stop()
+      close()
+    }
+  }, [
+    status,
+    fileName,
+    paperId,
+    reloadFromDisk,
+    flush,
+  ])
 
   const theme = useResolvedTheme()
 
@@ -293,12 +356,44 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
   return (
     <div className="h-full bg-win">
       <Suspense fallback={<ReaderLoading label="正在加载画布…" />}>
+        {missing && <DocumentRecovery paperId={paperId} fileName={fileName} content={() => sceneRef.current} restored={reloadFromDisk} />}
+        {!missing && disk !== null && (
+          <BoardConflict
+            paperId={paperId}
+            fileName={fileName}
+            disk={disk}
+            local={() => sceneRef.current}
+            resolve={(keep) => {
+              if (!keep && sceneParseError(disk)) {
+                toast.error('磁盘文件损坏，请先修复')
+                return
+              }
+              baseRef.current = disk
+              conflictRef.current = null
+              setDisk(null)
+              if (keep) {
+                flush()
+              }
+              else {
+                dirtyRef.current = false
+                sceneRef.current = disk
+                setSceneText(disk)
+                setRev(v => v + 1)
+                reportDocumentState(paperId, fileName, 'clean')
+              }
+            }}
+          >
+            {sceneParseError(disk) ?? <ExcalidrawEditor sceneText={disk} theme={theme} onChange={() => {}} />}
+          </BoardConflict>
+        )}
         <ExcalidrawEditor
           key={rev}
           sceneText={sceneText}
           theme={theme}
           onChange={(text) => {
             sceneRef.current = text
+            if (!dirtyRef.current)
+              reportDocumentState(paperId, fileName, 'dirty')
             dirtyRef.current = true
             scheduleFlush()
           }}

@@ -303,7 +303,7 @@ export default function LatexOverleafSyncPanel({
   workspaceRoot: LatexWorkspaceContextValue['workspaceRoot']
   getDirtyFilePaths: LatexWorkspaceContextValue['getDirtyFilePaths']
   syncRunStore: LatexWorkspaceContextValue['overleafSyncRunStore']
-  onLocalChanged: LatexWorkspaceContextValue['reloadCleanDocuments']
+  onLocalChanged: LatexWorkspaceContextValue['reconcileDocuments']
   onOpenPanel: LatexWorkspaceContextValue['onOpenOverleafPanel']
   onOpenSettings: LatexWorkspaceContextValue['onOpenSettings']
 }) {

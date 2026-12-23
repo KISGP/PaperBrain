@@ -4,11 +4,15 @@
  */
 
 import { randomUUID } from 'node:crypto'
+import { lstatSync, writeFileSync } from 'node:fs'
 import { type Cmd } from '@main/app/backend'
 import { attachFiles, copyAttachment } from '@main/app/workflows/attachFiles'
 import { uploadAttachmentToCloudDocs } from '@main/app/workflows/uploadAttachmentToCloudDocs'
 import { coverStorage, readCover, writeCover } from '@main/domains/attachments/coverCache'
+import { createNamedAttachment } from '@main/domains/attachments/naming'
+import { paperExists } from '@main/domains/attachments/repos'
 import { cancelAttachmentCopy, coverPdf, createTextAttachment, defaultFile, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, resolveAttachmentDrag, revealAttachment, savePastedImage, setMainAttachment, writeText } from '@main/domains/attachments/service'
+import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
 import { TEXT_ATTACHMENT_KINDS } from '@shared/lib/attachmentKinds'
 import { coverVersion } from '@shared/lib/coverVersion'
@@ -180,8 +184,8 @@ export const commands: Record<string, Cmd> = {
   },
   write_text: (d, a) => {
     const expectedContent = a.expectedContent
-    if (expectedContent !== undefined && typeof expectedContent !== 'string')
-      throw new TypeError('预期 Markdown 内容无效')
+    if (typeof expectedContent !== 'string')
+      throw new TypeError('预期文档内容无效')
     return writeText(
       d.core,
       String(a.id),
@@ -189,6 +193,42 @@ export const commands: Record<string, Cmd> = {
       String(a.content ?? ''),
       expectedContent,
     )
+  },
+  recover_document: (d, a) => {
+    const { paperId, fileName, content, copy } = a
+    if (typeof paperId !== 'string' || typeof fileName !== 'string' || typeof content !== 'string' || typeof copy !== 'boolean' || !paperExists(d.core.handle, paperId))
+      throw new Error('无效的恢复请求')
+    const target = attachmentPath(d.core, paperId, fileName)
+    const folders = fileName.split('/').slice(0, -1)
+    const root = resolveFolder(d.core, paperId)
+    const parents = [
+      root,
+      ...folders.map((_, i) => attachmentPath(d.core, paperId, folders.slice(0, i + 1).join('/'))),
+    ]
+    const valid = parents.every(parent => lstatSync(parent, { throwIfNoEntry: false })?.isDirectory())
+    let name = fileName
+    if (copy) {
+      if (!lstatSync(root).isDirectory())
+        throw new Error('附件目录不可用')
+      const leaf = fileName.split('/').at(-1) ?? ''
+      const preferred = [
+        ...(valid
+          ? folders
+          : []),
+        `副本-${leaf}`,
+      ].join('/')
+      name = createNamedAttachment(d.core, paperId, preferred, { text: content })
+    }
+    else {
+      if (!valid)
+        throw new Error('原目录已不存在，请另存副本')
+      writeFileSync(target, content, { flag: 'wx' })
+    }
+    d.emit('attachments-changed', {
+      paperId,
+      fileNames: [name],
+    })
+    return name
   },
   create_text_attachment: (d, a) => {
     const kind = TEXT_ATTACHMENT_KINDS.find(value => value === a.kind)

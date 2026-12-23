@@ -4,9 +4,11 @@
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import Select from '@renderer/components/ui/Select'
+import DocumentRecovery from '@renderer/components/widget/DocumentRecovery'
 import { MarkdownCardInput } from '@renderer/components/widget/markdown-input'
 import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
 import { cn } from '@renderer/lib/cn'
+import { reportDocumentState, watchDocument } from '@renderer/lib/documentService'
 import { logger } from '@renderer/lib/logger'
 import { MAX_PASTED_IMAGE_BYTES, pastedImageExtension, pastedImageFileNameFromPath, relativePastedImagePath } from '@shared/lib/markdownImages'
 import { pastedImageUrl } from '@shared/lib/pbimg'
@@ -15,6 +17,7 @@ import { AlignCenterVertical, AlignEndVertical, AlignHorizontalJustifyCenter, Al
 import { createContext, type CSSProperties, type Dispatch, type KeyboardEvent, type ReactNode, type Ref, type RefObject, type SetStateAction, use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import toast from 'react-hot-toast'
+import BoardConflict from './BoardConflict'
 import '@xyflow/react/style.css'
 
 /**
@@ -2385,6 +2388,24 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
   const textDraftRevisionRef = useRef(0)
   const undoRef = useRef<CanvasSnapshot[]>([])
   const redoRef = useRef<CanvasSnapshot[]>([])
+  const diskBaseRef = useRef('')
+  const conflictRef = useRef<string | null>(null)
+  const [missing, setMissing] = useState(false)
+  const missingRef = useRef(false)
+  const [disk, setDisk] = useState<string | null>(null)
+  const [preview, setPreview] = useState<CanvasSnapshot | null>(null)
+  const readSequenceRef = useRef(0)
+  const showConflict = useCallback((content: string) => {
+    conflictRef.current = content
+    setDisk(content)
+    try {
+      setPreview(parseCanvasDocument(content, fileName))
+    }
+    catch (error) {
+      setPreview(null)
+      logger().error('[canvas] 无法预览外部版本', error)
+    }
+  }, [fileName])
   const saveRef = useRef({
     snapshot: null as CanvasSnapshot | null,
     content: '',
@@ -2464,6 +2485,8 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
     const save = saveRef.current
     while (true) {
       clearSaveTimer()
+      if (missingRef.current || conflictRef.current !== null)
+        return false
       if (!save.writing) {
         if (!hasPendingChanges())
           return true
@@ -2482,8 +2505,15 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
         save.writing = Promise.resolve()
           .then(async () => {
             const content = serializeCanvasDocument(serializedNodes, snapshot.edges, fileName)
-            if (save.retryDelay > 0 || content !== save.content)
-              await window.api.writeText(paperId, fileName, content)
+            if (save.retryDelay > 0 || content !== save.content) {
+              readSequenceRef.current++
+              const result = await window.api.writeText(paperId, fileName, content, diskBaseRef.current)
+              if (!result.ok) {
+                showConflict(result.latestContent)
+                return false
+              }
+              diskBaseRef.current = content
+            }
             save.snapshot = snapshot
             save.content = content
             if (draft)
@@ -2506,7 +2536,9 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
           })
           .finally(() => {
             save.writing = null
-            if (mountedRef.current && hasPendingChanges() && (save.retryDelay > 0 || saveTimerRef.current === null))
+            if (!hasPendingChanges())
+              reportDocumentState(paperId, fileName, 'clean')
+            if (mountedRef.current && conflictRef.current === null && hasPendingChanges() && (save.retryDelay > 0 || saveTimerRef.current === null))
               scheduleSave(save.retryDelay || AUTOSAVE_MS)
           })
       }
@@ -2520,16 +2552,22 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
     hasPendingChanges,
     paperId,
     scheduleSave,
+    showConflict,
   ])
   flushRef.current = flush
 
   useEffect(() => {
+    if (hasPendingChanges()) {
+      reportDocumentState(paperId, fileName, 'dirty')
+      return
+    }
     let active = true
     void window.api.readText(paperId, fileName)
       .then((content) => {
         const document = parseCanvasDocument(content, fileName)
         if (!active)
           return
+        diskBaseRef.current = content
         saveRef.current.content = serializeCanvasDocument(document.nodes, document.edges, fileName)
         saveRef.current.snapshot = document
         saveRef.current.draftRevision = textDraftRevisionRef.current
@@ -2558,7 +2596,68 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
     paperId,
     setEdges,
     setNodes,
+    hasPendingChanges,
     viewportKey,
+  ])
+
+  const acceptDisk = useCallback((content: string) => {
+    const next = parseCanvasDocument(content, fileName)
+    diskBaseRef.current = content
+    textDraftRef.current = null
+    saveRef.current.snapshot = next
+    saveRef.current.retryDelay = 0
+    saveRef.current.content = serializeCanvasDocument(next.nodes, next.edges, fileName)
+    nodesRef.current = next.nodes
+    edgesRef.current = next.edges
+    undoRef.current = []
+    redoRef.current = []
+    setNodes(next.nodes)
+    setEdges(next.edges)
+    reportDocumentState(paperId, fileName, 'clean')
+  }, [fileName, paperId, setNodes, setEdges])
+
+  useEffect(() => {
+    if (!loaded || loadError)
+      return
+    let active = true
+    const refresh = async () => {
+      await saveRef.current.writing
+      const token = ++readSequenceRef.current
+      try {
+        const content = await window.api.readText(paperId, fileName)
+        if (!active || token !== readSequenceRef.current)
+          return
+        missingRef.current = false
+        setMissing(false)
+        if (content === diskBaseRef.current)
+          return
+        if (hasPendingChanges() || saveRef.current.writing)
+          showConflict(content)
+        else
+          acceptDisk(content)
+      }
+      catch (error) {
+        if (!active || token !== readSequenceRef.current)
+          return
+        missingRef.current = true
+        setMissing(true)
+        logger().error('[canvas] 重读白板失败', error)
+        toast.error('无法读取白板，已保留当前内容')
+      }
+    }
+    const stop = watchDocument(paperId, fileName, () => void refresh())
+    return () => {
+      active = false
+      stop()
+    }
+  }, [
+    loaded,
+    loadError,
+    paperId,
+    fileName,
+    acceptDisk,
+    hasPendingChanges,
+    showConflict,
   ])
 
   useEffect(() => {
@@ -2568,9 +2667,13 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
   }, [nodes])
 
   useEffect(() => {
-    if (hasPendingChanges() && saveRef.current.retryDelay === 0)
+    if (hasPendingChanges() && saveRef.current.retryDelay === 0) {
+      reportDocumentState(paperId, fileName, 'dirty')
       scheduleSave(AUTOSAVE_MS)
+    }
   }, [
+    paperId,
+    fileName,
     edges,
     hasPendingChanges,
     nodes,
@@ -2667,30 +2770,105 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
     )
   }
 
-  return (
+  const ignore = () => {}
+  const canvas = (scene: CanvasSnapshot) => (
     <ReactFlowProvider>
       <WhiteboardCanvas
         paperId={paperId}
         fileName={fileName}
-        nodes={nodes}
-        edges={edges}
+        nodes={scene.nodes}
+        edges={scene.edges}
         viewport={viewport}
         viewportKey={viewportKey}
-        setNodes={setNodes}
-        setEdges={setEdges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onViewportChange={saveViewport}
-        changeText={updateTextDraft}
-        commitTextDraft={commitTextDraft}
-        getTextDraft={getTextDraft}
-        recordHistory={recordHistory}
-        undo={undo}
-        redo={redo}
+        setNodes={scene === preview
+          ? ignore
+          : setNodes}
+        setEdges={scene === preview
+          ? ignore
+          : setEdges}
+        onNodesChange={scene === preview
+          ? ignore
+          : onNodesChange}
+        onEdgesChange={scene === preview
+          ? ignore
+          : onEdgesChange}
+        onViewportChange={scene === preview
+          ? ignore
+          : saveViewport}
+        changeText={scene === preview
+          ? ignore
+          : updateTextDraft}
+        commitTextDraft={scene === preview
+          ? ignore
+          : commitTextDraft}
+        getTextDraft={scene === preview
+          ? (_, fallback) => fallback
+          : getTextDraft}
+        recordHistory={scene === preview
+          ? ignore
+          : recordHistory}
+        undo={scene === preview
+          ? ignore
+          : undo}
+        redo={scene === preview
+          ? ignore
+          : redo}
         canUndo={historyVersion >= 0 && undoRef.current.length > 0}
         canRedo={redoRef.current.length > 0}
       />
     </ReactFlowProvider>
+  )
+  const localContent = () => serializeCanvasDocument(nodesRef.current.map(node => node.id === textDraftRef.current?.id
+    ? {
+        ...node,
+        data: { ...node.data, text: textDraftRef.current.text },
+      }
+    : node), edgesRef.current, fileName)
+  return (
+    <>
+      {missing && (
+        <DocumentRecovery
+          paperId={paperId}
+          fileName={fileName}
+          content={localContent}
+          restored={(content) => {
+            missingRef.current = false
+            setMissing(false)
+            diskBaseRef.current = content
+            void flush(true)
+          }}
+        />
+      )}
+      {!missing && disk !== null && (
+        <BoardConflict
+          paperId={paperId}
+          fileName={fileName}
+          disk={disk}
+          local={localContent}
+          resolve={(keep) => {
+            if (!keep && !preview) {
+              toast.error('无法载入损坏的白板')
+              return
+            }
+            conflictRef.current = null
+            setDisk(null)
+            if (keep) {
+              diskBaseRef.current = disk
+              saveRef.current.content = disk
+              void flush(true)
+            }
+            else {
+              acceptDisk(disk)
+            }
+          }}
+        >
+          {preview
+            ? canvas(preview)
+            : '磁盘文件损坏'}
+        </BoardConflict>
+      )}
+      {canvas({ nodes, edges })}
+    </>
   )
 }
 

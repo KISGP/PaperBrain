@@ -11,6 +11,7 @@ import { createTextAttachment, DEFAULT_CANVAS_NAME, EMPTY_SCENE, getAttachmentBy
 import { type ElementInput } from '@main/domains/canvas/core/normalize'
 import { getPaper } from '@main/domains/papers'
 import { type Core, type Emitter } from '@main/infra/core'
+import { checkDraft } from '@main/infra/documentFiles'
 import { fileVersion } from '@main/infra/fileVersion'
 import { attachmentPath } from '@main/infra/paths'
 import { serialWorker } from '@main/infra/serialWorker'
@@ -123,6 +124,7 @@ export function createCanvasService(deps: CanvasDeps) {
             || fileVersion(path) !== version) {
             throw new Error('画布已被其他窗口修改，拒绝覆盖写回（请重新读取最新内容后再操作）')
           }
+          checkDraft(path)
           renameSync(temporary, path)
         },
       })

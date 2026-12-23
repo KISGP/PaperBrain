@@ -2,7 +2,7 @@ import ErrorBoundary from '@renderer/components/widget/ErrorBoundary'
 import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
 import { docInfoOf } from '@shared/docKey'
 import { isCanvasAttachment, isNoteAttachment, isWhiteboardAttachment } from '@shared/lib/attachmentKinds'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 
 const LatexWorkspace = lazy(() => import('@renderer/features/latex/components/LatexWorkspace'))
 const ReaderExcalidraw = lazy(() => import('@renderer/features/reader/components/ReaderExcalidraw'))
@@ -26,6 +26,45 @@ export default function ReaderApp() {
 function ReaderDocument() {
   const docInfo = docInfoOf(window.location.search)
   const params = new URLSearchParams(window.location.search)
+  const { paperId, fileName } = docInfo
+  const workspace = params.has('latexWorkspace')
+  const editable = !workspace && (isNoteAttachment(fileName) || isCanvasAttachment(fileName) || isWhiteboardAttachment(fileName))
+  const [revision, setRevision] = useState(0)
+  useEffect(() => window.api.on('attachments-changed', ({ payload }) => {
+    if (workspace || payload?.paperId !== paperId)
+      return
+    const move = payload.moves?.find(item => item.from === fileName)
+    if (move) {
+      const url = new URL(window.location.href)
+      url.searchParams.set('doc', `${paperId}::${move.to}`)
+      window.history.replaceState(null, '', url)
+      setRevision(v => v + 1)
+    }
+  }), [fileName, paperId, workspace])
+  const [owner, setOwner] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (workspace)
+      return
+    if (!editable)
+      return
+    let alive = true
+    void window.api.documentState(paperId, fileName, 'clean').then((ok) => {
+      if (alive)
+        setOwner(ok)
+    }).catch((error) => {
+      console.error(error)
+      if (alive)
+        setOwner(false)
+    })
+    return () => {
+      alive = false
+      void window.api.documentState(paperId, fileName, 'release')
+    }
+  }, [editable, workspace, paperId, fileName])
+  if (editable && owner === null)
+    return <ReaderLoading />
+  if (editable && !owner)
+    return <div>无法取得编辑权限，请检查已打开的标签。</div>
   if (params.has('latexWorkspace')) {
     const workspaceRoot = params.get('latexWorkspace') ?? ''
     const activeFile = workspaceRoot
@@ -48,5 +87,5 @@ function ReaderDocument() {
   if (isWhiteboardAttachment(docInfo.fileName)) {
     return <ReaderWhiteboard paperId={docInfo.paperId} fileName={docInfo.fileName} />
   }
-  return <ReaderPdf />
+  return <ReaderPdf key={revision} />
 }

@@ -20,10 +20,11 @@ import { type AttachmentDeps } from '@main/domains/attachments/types'
 import { forEachConcurrent } from '@main/infra/concurrent'
 import { type Core, type Emitter, isUnsafePathPart } from '@main/infra/core'
 import { type Json } from '@main/infra/db/client'
+import { commitDocument } from '@main/infra/documentFiles'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, attachmentsRoot, resolveFolder } from '@main/infra/paths'
 import { type AttachCopyProgress } from '@shared/events'
-import { isNoteAttachment, isTextAttachment, JSON_CANVAS_EXT, type TextAttachmentKind } from '@shared/lib/attachmentKinds'
+import { isTextAttachment, JSON_CANVAS_EXT, type TextAttachmentKind } from '@shared/lib/attachmentKinds'
 import { coverVersion } from '@shared/lib/coverVersion'
 import { buildPastedImageAttachmentPath, isPastedImageAttachmentPath, isPastedImageFileName, MAX_PASTED_IMAGE_BYTES, PASTED_IMAGE_FOLDER, pastedImageExtension, pastedImageMimeType, relativePastedImagePath } from '@shared/lib/markdownImages'
 import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
@@ -1080,8 +1081,8 @@ export function readText(core: Core, id: string, name: string): string {
  * @param id 论文 id。
  * @param name 附件相对路径。
  * @param content 编辑器产出的完整文本串。
- * @param expectedContent Markdown 编辑器最近读取或保存的文件内容。
- * @returns 写入成功标志；Markdown 磁盘内容已变化时返回最新内容且不写入。
+ * @param expectedContent 编辑器最近读取或保存的文件内容。
+ * @returns 写入成功标志；磁盘内容已变化时返回最新内容且不写入。
  * @remarks 须已登记为附件，防止写入未纳管路径；版本比较与写入在同一主进程调用中同步完成。
  */
 export function writeText(
@@ -1089,25 +1090,19 @@ export function writeText(
   id: string,
   name: string,
   content: string,
-  expectedContent?: string,
+  expectedContent: string,
 ): TextWriteResult {
   if (!isTextAttachment(name))
     throw new Error('仅支持笔记、画布和白板附件')
-  if (expectedContent !== undefined && !isNoteAttachment(name))
-    throw new TypeError('版本检查仅支持 Markdown 笔记')
   const path = attachmentPath(core, id, name)
   const row = getAttachmentByItem(core.handle, id, name)
   if (!row)
     throw new Error('附件不存在')
-  if (expectedContent !== undefined) {
-    // 磁盘文件被外部删除时按「无内容」比较，允许编辑器重新落盘而不是永久失败。
-    const latestContent = existsSync(path)
-      ? readFileSync(path, 'utf8')
-      : expectedContent
-    if (latestContent !== expectedContent)
-      return { ok: false, stale: true, latestContent }
-  }
-  writeFileSync(path, content, 'utf8')
+  if (expectedContent === undefined)
+    throw new Error('缺少文档原始版本')
+  const latestContent = commitDocument(path, content, expectedContent)
+  if (latestContent !== null)
+    return { ok: false, stale: true, latestContent }
   return { ok: true }
 }
 

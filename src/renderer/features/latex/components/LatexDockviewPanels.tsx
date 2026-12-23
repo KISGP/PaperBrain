@@ -122,7 +122,7 @@ export interface LatexWorkspaceContextValue {
   // 工作区的 Overleaf 同步运行状态：触发序号与流程阶段，顶栏同步入口与同步面板共用。
   overleafSyncRunStore: StoreApi<LatexOverleafSyncRunState>
   // 同步落地且本地文件变化后重读干净的已开缓冲。
-  reloadCleanDocuments: () => Promise<void>
+  reconcileDocuments: () => Promise<void>
   onSelect: (fileName: string) => void
   onChange: (fileName: string, value: string) => void
   onCursorOffset: (offset: number) => void
@@ -398,7 +398,7 @@ export function LatexBottomDockPanel() {
           workspaceRoot={context.workspaceRoot}
           getDirtyFilePaths={context.getDirtyFilePaths}
           syncRunStore={context.overleafSyncRunStore}
-          onLocalChanged={context.reloadCleanDocuments}
+          onLocalChanged={context.reconcileDocuments}
           onOpenPanel={context.onOpenOverleafPanel}
           onOpenSettings={context.onOpenSettings}
         />

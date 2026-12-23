@@ -5,7 +5,7 @@
  *  落盘前逐段校验路径。
  */
 
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
@@ -19,6 +19,7 @@ import { forEachConcurrent } from '@main/infra/concurrent'
 import { type Core } from '@main/infra/core'
 import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { latexOverleafBindings, latexOverleafRuns, latexOverleafSyncFiles, papers } from '@main/infra/db/drizzle'
+import { checkDraft } from '@main/infra/documentFiles'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { appFetch } from '@main/infra/proxy'
@@ -42,7 +43,7 @@ import {
 } from '@shared/overleaf'
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import log from 'electron-log/main'
-import { closeSync, copySync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, statSync } from 'fs-extra'
+import { closeSync, copySync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'fs-extra'
 
 const syncLog = log.scope('latex-overleaf')
 
@@ -1030,12 +1031,27 @@ async function applyOverleafPlan(
           const content = await readFile(join(plan.remoteDir, ...path.split('/')))
           if (hashContent(content) !== plan.remoteFiles[path])
             throw new Error('远端暂存文件已变化，请重新同步。')
-          await readPlannedLocalFile(root, path, plan)
           const target = join(root, ...path.split('/'))
           mkdirSync(dirname(target), { recursive: true })
-          await writeFile(target, content, {
-            flag: plan.localFiles[path] ? 'w' : 'wx',
-          })
+          const temp = join(dirname(target), `.download-${crypto.randomUUID()}.tmp`)
+          try {
+            writeFileSync(temp, content, { flag: 'wx' })
+            checkDraft(target)
+            const existing = syncFilePath(root, path)
+            if (existing) {
+              if (hashContent(readFileSync(existing)) !== plan.localFiles[path])
+                throw new Error('下载期间本地文件已变化')
+              renameSync(temp, target)
+            }
+            else {
+              if (plan.localFiles[path])
+                throw new Error('下载期间本地文件已删除')
+              writeFileSync(target, content, { flag: 'wx' })
+            }
+          }
+          finally {
+            rmSync(temp, { force: true })
+          }
           records.push({ path, action: 'download', status: 'done' })
           baseline[path] = plan.remoteFiles[path]
           break
@@ -1054,6 +1070,10 @@ async function applyOverleafPlan(
         case 'delete_local': {
           emitStep(path)
           const target = join(root, ...path.split('/'))
+          const existing = syncFilePath(root, path)
+          if (!existing || hashContent(readFileSync(existing)) !== plan.localFiles[path])
+            throw new Error('删除前本地文件已变化')
+          checkDraft(target)
           rmSync(target, { force: true })
           records.push({ path, action: 'delete_local', status: 'done' })
           delete baseline[path]
