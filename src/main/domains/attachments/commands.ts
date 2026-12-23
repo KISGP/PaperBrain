@@ -4,14 +4,16 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { lstatSync, writeFileSync } from 'node:fs'
+import { lstatSync } from 'node:fs'
 import { type Cmd } from '@main/app/backend'
 import { attachFiles, copyAttachment } from '@main/app/workflows/attachFiles'
 import { uploadAttachmentToCloudDocs } from '@main/app/workflows/uploadAttachmentToCloudDocs'
 import { coverStorage, readCover, writeCover } from '@main/domains/attachments/coverCache'
-import { createNamedAttachment } from '@main/domains/attachments/naming'
+import { createNamedAttachment, restoreDocument } from '@main/domains/attachments/naming'
+import { reconcileOnFocus } from '@main/domains/attachments/reconcile'
 import { paperExists } from '@main/domains/attachments/repos'
 import { cancelAttachmentCopy, coverPdf, createTextAttachment, defaultFile, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, resolveAttachmentDrag, revealAttachment, savePastedImage, setMainAttachment, writeText } from '@main/domains/attachments/service'
+import { fileVersion } from '@main/infra/fileVersion'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
 import { TEXT_ATTACHMENT_KINDS } from '@shared/lib/attachmentKinds'
@@ -143,6 +145,18 @@ export const commands: Record<string, Cmd> = {
   },
   cancel_attachment_copy: (_d, a) => cancelAttachmentCopy(String(a.batchId)),
   read_pdf: (d, a) => readPdf(d.core, String(a.id), String(a.name)),
+  attachment_version: async (d, a) => {
+    if (typeof a.id !== 'string' || !a.id || typeof a.name !== 'string' || !a.name)
+      throw new Error('附件参数无效')
+    const path = attachmentPath(d.core, a.id, a.name)
+    const moves = await reconcileOnFocus(d.core, a.id)
+    if (moves.some(move => move.from === a.name))
+      return null
+    const stat = lstatSync(path, { throwIfNoEntry: false })
+    return stat?.isFile()
+      ? fileVersion(path)
+      : ''
+  },
   read_text: (d, a) => readText(d.core, String(a.id), String(a.name)),
   upload_attachment_to_cloud_docs: async (d, a) => {
     if (typeof a.id !== 'string' || typeof a.name !== 'string' || !isCloudDocsProvider(a.provider)) {
@@ -198,7 +212,6 @@ export const commands: Record<string, Cmd> = {
     const { paperId, fileName, content, copy } = a
     if (typeof paperId !== 'string' || typeof fileName !== 'string' || typeof content !== 'string' || typeof copy !== 'boolean' || !paperExists(d.core.handle, paperId))
       throw new Error('无效的恢复请求')
-    const target = attachmentPath(d.core, paperId, fileName)
     const folders = fileName.split('/').slice(0, -1)
     const root = resolveFolder(d.core, paperId)
     const parents = [
@@ -222,7 +235,7 @@ export const commands: Record<string, Cmd> = {
     else {
       if (!valid)
         throw new Error('原目录已不存在，请另存副本')
-      writeFileSync(target, content, { flag: 'wx' })
+      restoreDocument(d.core, paperId, fileName, content)
     }
     d.emit('attachments-changed', {
       paperId,

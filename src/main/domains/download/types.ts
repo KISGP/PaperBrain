@@ -27,12 +27,12 @@ export interface AttachmentSink {
    */
   folderFor: (itemId: string) => string
   /**
-   * @description 用新下载的 PDF 替换同名附件行。
+   * @description 记录下载目标并返回完成时的提交函数。
    * @param itemId 论文 id。
    * @param fileName 附件相对路径。
    * @remarks 旧行删除与新行插入在同一事务内完成，新行沿用旧行的主附件标记。
    */
-  replacePdf: (itemId: string, fileName: string) => void
+  preparePdfDownload: (itemId: string, fileName: string) => (draft: string) => void
 }
 
 /**

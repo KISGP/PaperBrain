@@ -3,6 +3,7 @@
  * 不变量：先写 .part 临时文件，成功（可选 %PDF- 魔数校验）后改名覆盖正式文件，再换登记行。
  */
 
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -20,7 +21,6 @@ import {
   mkdirSync,
   openSync,
   readSync,
-  renameSync,
   rmSync,
 } from 'fs-extra'
 
@@ -112,8 +112,8 @@ async function downloadPdfToAttachment(
     return { error: '该论文已有下载任务进行中' }
   const folder = deps.attachments.folderFor(id)
   mkdirSync(folder, { recursive: true })
-  const dest = join(folder, fname)
-  const tmpDest = `${dest}.part`
+  const publish = deps.attachments.preparePdfDownload(id, fname)
+  const tmpDest = join(folder, `.paperbrain-download-${randomUUID()}.part`)
 
   const controller = new AbortController()
   activeDownloads.set(id, controller)
@@ -124,7 +124,7 @@ async function downloadPdfToAttachment(
   let lastEmit = performance.now()
   emit('pdf-download-progress', { paperId: id, received: 0, total })
 
-  const ws = createWriteStream(tmpDest)
+  const ws = createWriteStream(tmpDest, { flags: 'wx' })
   /** 清理写流与 .part 并摘除活动任务（正常完成/失败/取消共用） */
   const cleanup = (): void => {
     try {
@@ -218,7 +218,8 @@ async function downloadPdfToAttachment(
     }
   }
   try {
-    renameSync(tmpDest, dest)
+    publish(tmpDest)
+    rmSync(tmpDest, { force: true })
   }
   catch (e) {
     cleanup()
@@ -227,8 +228,6 @@ async function downloadPdfToAttachment(
     throw new Error(msg)
   }
   activeDownloads.delete(id)
-  // 覆盖旧登记行（同名附件行替换；标注/图表/提取任务引用随行清理）；行替换在附件域单事务内完成
-  deps.attachments.replacePdf(id, fname)
   emit('pdf-download-done', { paperId: id, file: fname, size: received })
   return { ok: true, file: fname, size: received }
 }

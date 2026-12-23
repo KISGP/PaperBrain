@@ -1,6 +1,6 @@
 import { type DbHandle, type Json, newId, nowTs } from '@main/infra/db/client'
 import { attachments, items } from '@main/infra/db/drizzle'
-import { and, eq, gt, inArray } from 'drizzle-orm'
+import { and, eq, gt } from 'drizzle-orm'
 
 /**
  * @description 条目行是否存在（附件启动修复的归属校验）。
@@ -278,87 +278,6 @@ export function renameAttachmentRow(handle: DbHandle, id: string, newName: strin
     .set({ fileName: newName })
     .where(eq(attachments.id, id))
     .run()
-}
-
-/**
- * @description 事务内重命名附件目录下全部登记路径，并拒绝覆盖其他目录的登记附件。
- * @param handle 主库句柄。
- * @param itemId 论文 id。
- * @param oldPrefix 旧目录相对路径。
- * @param newPrefix 新目录相对路径。
- */
-export function renameAttachmentFolderRows(
-  handle: DbHandle,
-  itemId: string,
-  oldPrefix: string,
-  newPrefix: string,
-): void {
-  handle.db.transaction((tx) => {
-    const rows = tx
-      .select({ id: attachments.id, fileName: attachments.fileName })
-      .from(attachments)
-      .where(eq(attachments.itemId, itemId))
-      .all()
-    const sourcePrefix = `${oldPrefix}/`
-    const moving = rows.filter(row => row.fileName.startsWith(sourcePrefix))
-    const movingIds = new Set(moving.map(row => row.id))
-    const renamed = moving.map(row => ({
-      id: row.id,
-      fileName: `${newPrefix}${row.fileName.slice(oldPrefix.length)}`,
-    }))
-    const targetPaths = new Set(renamed.map(row => row.fileName))
-    if (rows.some(row => !movingIds.has(row.id) && targetPaths.has(row.fileName))) {
-      throw new Error('目标目录包含已登记附件')
-    }
-    for (const row of renamed) {
-      tx.update(attachments)
-        .set({ fileName: row.fileName })
-        .where(eq(attachments.id, row.id))
-        .run()
-    }
-  })
-}
-
-/**
- * @description 事务内删除附件子文件夹的全部登记附件，并在删除主 PDF 时提升剩余最早 PDF。
- * @param handle 主库句柄。
- * @param itemId 论文 id。
- * @param folderName 附件夹内的目录相对路径。
- */
-export function deleteAttachmentFolderRows(
-  handle: DbHandle,
-  itemId: string,
-  folderName: string,
-): void {
-  handle.db.transaction((tx) => {
-    const prefix = `${folderName}/`
-    const rows = tx
-      .select({ id: attachments.id, fileName: attachments.fileName, isMain: attachments.isMain })
-      .from(attachments)
-      .where(eq(attachments.itemId, itemId))
-      .all()
-      .filter(row => row.fileName.startsWith(prefix))
-    const ids = rows.map(row => row.id)
-    const removedMain = rows.some(row => row.isMain === 1)
-    if (ids.length === 0)
-      return
-
-    tx.delete(attachments)
-      .where(and(eq(attachments.itemId, itemId), inArray(attachments.id, ids)))
-      .run()
-    if (removedMain) {
-      tx.update(attachments).set({ isMain: 0 }).where(eq(attachments.itemId, itemId)).run()
-      const next = tx
-        .select({ id: attachments.id })
-        .from(attachments)
-        .where(and(eq(attachments.itemId, itemId), eq(attachments.ext, 'pdf')))
-        .orderBy(attachments.createdAt, attachments.id)
-        .limit(1)
-        .get()
-      if (next)
-        tx.update(attachments).set({ isMain: 1 }).where(eq(attachments.id, next.id)).run()
-    }
-  })
 }
 
 /**

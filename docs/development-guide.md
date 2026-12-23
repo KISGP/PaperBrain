@@ -135,6 +135,15 @@ out/                             # electron-vite 产物（可随时删）
 - 单向依赖：`papers → attachments`；`attachments` 不 import `papers`/`extract`/`tabs` 实现。
 - 命令层只做参数收敛与转发；跨域顺序（下载后补提取、删附件、删论文、入库后补提取、LaTeX/Zotero 导入后补提取）集中在 `app/workflows/`。
 
+## 本地附件一致性
+
+- `attachments/reconcile.ts` 负责启动、访问、聚焦和文件监听的条目级核对。外部删除保留登记。先按物理身份匹配移动，再用唯一的非空内容摘要辅助判断。原路径仍存在时，不凭摘要将身份交给副本。跨论文移动不迁移关联。
+- `attachments/snapshot.ts` 在发布时记录初始身份，供下次扫描识别连续移动。设备库的 `attachment-snapshot:<item>` 只描述本机最近观察，跨设备同步仍使用自己的共同基线。
+- `attachments/mutations.ts` 处理改名、移动、删除、明确同名新建和 PDF 下载替换。在本机库的 `attachment-mutation:<item>` 保存未完成操作。删除前固定原 ID 集合并隔离磁盘对象。回收期间同一条目的冲突写入会失败，调用方应刷新后重试。
+- `attachments/naming.ts` 负责排他发布、新建编号、恢复和暂存文件提交。长任务在准备前记录目标 ID 和版本，完成后通过 `commitStagedAttachment` 复核。跨设备同步和 Overleaf 各自保留远端冲突裁决。
+- `infra/documentFiles.ts` 按已登记附件 ID 管理编辑归属，路径索引用于磁盘操作和临时会话。批量移动先确认各个来源，再更新归属。编译入口、工作区配置与文档内引用仍按路径解释。
+- 回归时使用独立库和临时目录，核对实际内容、附件 ID、主附件和批注。覆盖原路径复用、路径交换、重复内容、回收失败、登记事务失败、启动恢复、过期下载和双窗口草稿。不要用生产资料库做故障注入。
+
 ## 渲染层约定
 
 - 单向依赖：`features/ → components/ + lib/store/styles/hooks`；`app/` 挂载 features 并提供组合上下文（hooks/useApp）；`@renderer/` = `src/renderer/`，`@shared/` = `src/shared/`

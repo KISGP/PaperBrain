@@ -31,10 +31,9 @@ export function setFileChangeHook(fn: FileChangeHook | null): void {
  */
 export function broadcastBackendEvent(event: string, payload: unknown): void {
   if (event === 'attachments-changed') {
-    const change = payload as { paperId?: string, fileNames?: string[], moves?: Array<{ from: string, to: string }> } | null
+    const change = payload as { paperId?: string, fileNames?: string[], moves?: Array<{ from: string, to: string, id: string }> } | null
     if (change?.paperId && change.moves) {
-      for (const move of change.moves)
-        followAttachmentMove(change.paperId, move.from, move.to)
+      followAttachmentMove(change.paperId, change.moves)
     }
     if (change?.paperId)
       fileChangeHook?.(change.paperId, change.fileNames)

@@ -32,6 +32,7 @@ export interface PaperReaderTab {
   kind: 'paper'
   paperId: string
   fileName: string
+  attachmentId?: string
   title: string
   latexWorkspace?: string
   readerReady?: boolean

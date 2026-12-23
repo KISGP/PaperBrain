@@ -168,12 +168,14 @@ export interface FileAsset {
   displayName: string
   path: string
   parentAttachmentId: string | null
+  itemId: string
 }
 
 /**
  * @description 本地同步文件的路径和内容状态。
  */
 export type LocalFileState = {
+  version: string
   hash: string
   size: number
   mtimeMs: number

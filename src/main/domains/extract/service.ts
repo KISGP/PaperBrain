@@ -6,6 +6,7 @@
  * （pdfium wasm + onnxruntime-node）；figures 落库/事件结算由注入的 runner 回调完成。
  */
 
+import { type AttachmentFiles } from '@main/domains/extract/attachmentFiles'
 import { type ExtractModelPaths, installedModels } from '@main/domains/extract/modelAssets'
 import { activeFigures, activeForAttachment, cancelByPaper, cancelTask, claimById, claimNext, deleteByAttachment, deleteByPaper, maxSeq, peekNextPending, requeueOrphans, requeueTask, setPriority, settleTask, sweepOrphans } from '@main/domains/extract/repos/extractTasks'
 import { deleteByAttachments } from '@main/domains/extract/repos/layoutCache'
@@ -13,6 +14,8 @@ import { type PoolSlot, SLOT_IDLE_DESTROY_MS, SlotPoolBase } from '@main/domains
 import { type Core } from '@main/infra/core'
 import { type DbHandle } from '@main/infra/db/client'
 import { type ExtractTaskRow } from '@main/infra/db/drizzle'
+import { fileVersion } from '@main/infra/fileVersion'
+import { attachmentPath } from '@main/infra/paths'
 import { type ExtractStats } from '@shared/events'
 import { type OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
 import { type LayoutBox } from '@shared/lib/layoutModel'
@@ -128,6 +131,7 @@ export type { ExtractStats }
  * @description 运行中任务登记（引擎内部状态：调度参数 + 取消/回流控制位）。
  */
 interface Running {
+  sourceVersion?: string
   rowId: string
   row: ExtractTaskRow
   taskId: number
@@ -211,12 +215,14 @@ export class ExtractorService extends SlotPoolBase<Running> {
   /**
    * @description 构造提取引擎。
    * @param core 存储上下文。
+   * @param files 附件读取端口。
    * @param runner 任务结算回调。
    * @param onStats 抢占统计回调。
    * @param onTaskCancelled 排队任务取消时的 waiter 兑现回调。
    */
   constructor(
     core: Core,
+    private readonly files: AttachmentFiles,
     runner: RowRunner,
     onStats?: (s: ExtractStats) => void,
     onTaskCancelled?: (rowId: string) => void,
@@ -525,6 +531,16 @@ export class ExtractorService extends SlotPoolBase<Running> {
   }
 
   /**
+   * @description 校验提取任务的附件身份及路径，拒绝把晚到的结果交给同路径新文件。
+   */
+  private sourceVersion(row: ExtractTaskRow): string {
+    const source = row.attachmentId && this.files.getAttachment(row.attachmentId)
+    if (!source || source.item_id !== row.paperId || attachmentPath(this.core, source.item_id, source.file_name) !== row.pdfPath)
+      throw new Error('附件登记已变化')
+    return fileVersion(row.pdfPath)
+  }
+
+  /**
    * @description 运行行 → worker 派发：onStart 清理钩子 → postMessage + 挂超时。
    */
   private launch(row: ExtractTaskRow, models: ExtractModelPaths): void {
@@ -569,6 +585,15 @@ export class ExtractorService extends SlotPoolBase<Running> {
     }
     slot.occupant = p
     this.running.set(p.taskId, p)
+    if (row.attachmentId && row.paperId) {
+      try {
+        p.sourceVersion = this.sourceVersion(row)
+      }
+      catch (error) {
+        this.settle(p, errorValue(p, `附件已变化，无法启动提取：${String(error)}`))
+        return
+      }
+    }
     try {
       p.onStart?.()
     }
@@ -782,6 +807,15 @@ export class ExtractorService extends SlotPoolBase<Running> {
         this.releaseSlot(p.entry)
     }
     p.entry = null
+    if (p.sourceVersion && !cancelled) {
+      try {
+        if (this.sourceVersion(p.row) !== p.sourceVersion)
+          result = errorValue(p, '提取期间附件已变化，请重新提取')
+      }
+      catch (error) {
+        result = errorValue(p, `提取来源不可用：${String(error)}`)
+      }
+    }
     if (p.kind === 'figures' && 'type' in result && result.type === 'done') {
       try {
         this.runner.commitFigures(p.row, result)

@@ -6,6 +6,7 @@ import { identityWithRow, recordContentsEqual, recordDisplayName, remoteRecordHa
 import { encodePagedManifest, manifestsEqual, readRemoteHeadPointer } from '@main/domains/sync/engine/remote'
 import { type FileCheckpoint, type FileSyncPlan, type RecordMergePlan, type RemoteFileRef, type RemoteManifest, type RemoteManifestPointer, type SyncProgressUpdate } from '@main/domains/sync/engine/types'
 import { type SyncFileBackend } from '@main/domains/sync/types'
+import { type Core } from '@main/infra/core'
 import { type SyncConflict, type SyncHistoryItem, type SyncMode } from '@shared/sync'
 import { readFile, stat } from 'fs-extra'
 
@@ -125,6 +126,7 @@ export async function publishRecordChanges(
 
 /**
  * @description 按附件合并结果传输文件，并构造下一次共同附件基准。
+ * @param core 提交时重新核对附件登记的文库上下文。
  * @param backend 当前目标的文件访问面。
  * @param plan 附件合并阶段的输出。
  * @param baseline 上次确认的附件内容基准。
@@ -139,6 +141,7 @@ export async function publishRecordChanges(
  * @remarks 同步方向决定本机变化、远端变化或冲突裁决的传输方向；removeRemoteFileKeys 仅包含已明确删除的引用。
  */
 export async function transferFileChanges(
+  core: Core,
   backend: SyncFileBackend,
   plan: FileSyncPlan,
   baseline: Record<string, FileCheckpoint>,
@@ -281,14 +284,14 @@ export async function transferFileChanges(
             bytesDown,
           })
           return bytes
-        })
+        }, undefined, { core, asset, expected: localFile?.version ?? null })
       }
       else {
         const bytes = await backend.download(`objects/${choice.hash}`)
         bytesDown += bytes.byteLength
         if (hashBytes(bytes) !== choice.hash)
           throw new Error(`远端文件摘要校验失败: ${asset.displayName}`)
-        await writeAttachment(asset.path, bytes)
+        await writeAttachment(asset.path, bytes, undefined, { core, asset, expected: localFile?.version ?? null })
       }
     }
     if (mode === 'bidirectional' && remoteFile.size > FILE_CHUNK_BYTES && !remoteFile.chunks?.length) {

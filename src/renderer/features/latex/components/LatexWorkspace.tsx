@@ -1228,6 +1228,10 @@ export default function LatexWorkspace({
 
   const flushAndCompile = useCallback(
     async (entryFile: string): Promise<void> => {
+      if (missingRef.current.has(entryFile)) {
+        toast.error(`无法读取编译入口：${entryFile}`)
+        return
+      }
       if (conflictsRef.current.size || missingRef.current.size) {
         setDiskEntry(entryFile)
         return
@@ -1556,7 +1560,7 @@ export default function LatexWorkspace({
           if (moves.size) {
             await remapRef.current((name) => {
               const to = moves.get(name)
-              return to && tree.some(item => item.path === to) && !openFilesRef.current.includes(to)
+              return to && tree.some(item => item.path === to) && (!openFilesRef.current.includes(to) || moves.has(to))
                 ? to
                 : name
             }, tree)
@@ -1664,6 +1668,13 @@ export default function LatexWorkspace({
       )
       const tree = await refreshWorkspaceFiles()
       void scanWorkspaceIndex()
+      if (fileKind === 'file' && documentsRef.current[result.path]) {
+        await reconcileDocuments([
+          workspaceRoot
+            ? `${workspaceRoot}/${result.path}`
+            : result.path,
+        ])
+      }
       toast.success(fileKind === 'file'
         ? '文件已创建'
         : '文件夹已创建')
@@ -1693,6 +1704,24 @@ export default function LatexWorkspace({
     const currentPath = activeFileRef.current
     const currentIndex = openTabsRef.current.findIndex(tab => tab.fileName === currentPath)
     const nextDocuments = { ...documentsRef.current }
+    const moved = new Map<string, string>()
+    const bases = new Map(diskContentsRef.current)
+    const conflicts = new Map(conflictsRef.current)
+    const missingPaths = new Set(missingRef.current)
+    for (const tab of openTabsRef.current) {
+      const from = tab.fileName
+      const to = transformPath(from)
+      if (from === to)
+        continue
+      moved.set(from, to)
+      delete nextDocuments[from]
+      diskContentsRef.current.delete(getWorkspaceSourceKey(paperId, workspaceRoot, from))
+      conflictsRef.current.delete(from)
+      missingRef.current.delete(from)
+      if (!tab.previewKind)
+        void register(from, 'release')
+    }
+    moveLatexModel(moved)
     const nextTabs: LatexWorkspaceTabItem[] = []
     const reloadPaths: string[] = []
     for (const tab of openTabsRef.current) {
@@ -1707,42 +1736,34 @@ export default function LatexWorkspace({
         ? getLatexWorkspacePreviewInfo(nextEntry.path)
         : null
       if (tab.previewKind) {
-        if (!nextPreviewInfo) {
-          delete nextDocuments[oldPath]
-          continue
-        }
-        delete nextDocuments[oldPath]
-        nextTabs.push({ fileName: nextPath, previewKind: nextPreviewInfo.kind })
+        if (nextPreviewInfo)
+          nextTabs.push({ fileName: nextPath, previewKind: nextPreviewInfo.kind })
         continue
       }
-      if (!nextEntry?.editable) {
-        delete nextDocuments[oldPath]
+      if (!nextEntry?.editable)
         continue
-      }
-      const documentState = nextDocuments[oldPath]
-      delete nextDocuments[oldPath]
+      const documentState = documentsRef.current[oldPath]
       if (documentState) {
         const oldKey = getWorkspaceSourceKey(paperId, workspaceRoot, oldPath)
-        const base = diskContentsRef.current.get(oldKey)
+        const base = bases.get(oldKey)
         if (base !== undefined)
           diskContentsRef.current.set(getWorkspaceSourceKey(paperId, workspaceRoot, nextPath), base)
-        diskContentsRef.current.delete(oldKey)
+        if (missingPaths.has(oldPath))
+          missingRef.current.add(nextPath)
         readsRef.current.delete(oldPath)
         clearSaveTimer(oldPath)
-        const conflict = conflictsRef.current.get(oldPath)
+        const conflict = conflicts.get(oldPath)
         if (conflict !== undefined) {
-          conflictsRef.current.delete(oldPath)
           conflictsRef.current.set(nextPath, conflict)
           setConflictFile(nextPath)
         }
-        moveLatexModel(oldPath, nextPath)
-        void register(oldPath, 'release')
         void register(nextPath, documentState.dirty ? 'dirty' : 'clean')
         nextDocuments[nextPath] = documentState
       }
       nextTabs.push({ fileName: nextPath })
       reloadPaths.push(nextPath)
     }
+    setMissing(missingRef.current.keys().next().value ?? '')
     documentsRef.current = nextDocuments
     const nextDocumentPaths = new Set(Object.keys(nextDocuments))
     for (const fileName of documentStores.keys()) {

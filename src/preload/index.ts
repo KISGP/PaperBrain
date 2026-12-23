@@ -510,6 +510,10 @@ const api = {
   revealAttachment: (id: string, name: string, target: AttachmentRevealTarget = 'file') =>
     invoke('reveal_attachment', { id, name, target }),
   readPdf: (id: string, name: string) => invokeBinary('read_pdf', { id, name }),
+  /**
+   * @description 聚焦时检查附件路径和文件版本。
+   */
+  attachmentVersion: (id: string, name: string) => invoke('attachment_version', { id, name }),
   latexPickDirectory: () => invoke('latex_pick_directory'),
   latexEngineStatus: () => invoke('latex_engine_status'),
   latexEngineInstall: () => invoke('latex_engine_install'),

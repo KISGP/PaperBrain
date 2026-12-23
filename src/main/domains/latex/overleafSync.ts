@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { type FolderEntry, type OverleafClient, type ProjectInfo } from '@aloth/olcli'
-import { insertAttachment, listAttachmentRows } from '@main/domains/attachments'
+import { commitStagedAttachment, createNamedAttachment, getAttachmentByItem, insertAttachment, listAttachmentRows, mutationActive, reconcileAttachments } from '@main/domains/attachments'
 import { createOverleafClient, DEFAULT_OVERLEAF_BASE_URL } from '@main/domains/latex/overleafAuth'
 import { hashContent, isSafeRemotePart, isWindowsDeviceName } from '@main/domains/latex/overleafFiles'
 import { workspaceDirectory } from '@main/domains/latex/service'
@@ -20,6 +20,7 @@ import { type Core } from '@main/infra/core'
 import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { latexOverleafBindings, latexOverleafRuns, latexOverleafSyncFiles, papers } from '@main/infra/db/drizzle'
 import { checkDraft } from '@main/infra/documentFiles'
+import { fileVersion } from '@main/infra/fileVersion'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { appFetch } from '@main/infra/proxy'
@@ -43,7 +44,7 @@ import {
 } from '@shared/overleaf'
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import log from 'electron-log/main'
-import { closeSync, copySync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'fs-extra'
+import { closeSync, copySync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'fs-extra'
 
 const syncLog = log.scope('latex-overleaf')
 
@@ -70,6 +71,7 @@ interface ActivePlan {
   remoteFiles: Record<string, string>
   /** 生成计划时的本地文件哈希，用于比较和确认。 */
   localFiles: Record<string, string>
+  attachmentIds: Map<string, string>
   /** 计划前的基线，执行按成功动作增量合并。 */
   baseline: Record<string, string>
   skipped: Array<{ path: string, reason: 'dirty' }>
@@ -506,6 +508,11 @@ export async function planOverleafSync(
     sweepStaleSnapshotDirs()
     const client = await createOverleafClient(core)
     const root = workspaceDirectory(core, paperId, workspaceRoot)
+    reconcileAttachments(core, paperId, 'write')
+    const attachmentIds = new Map(listAttachmentRows(core.handle, paperId).map(row => [
+      String(row.fileName),
+      String(row.id),
+    ]))
     const snapshot = await snapshotRemoteProject(client, binding.projectId, root)
     const localFiles = snapshot.localFiles
     remoteDir = snapshot.dir
@@ -613,6 +620,7 @@ export async function planOverleafSync(
       converged,
       remoteFiles,
       localFiles,
+      attachmentIds,
       baseline,
       skipped,
       vanished,
@@ -1008,6 +1016,14 @@ async function applyOverleafPlan(
 
   for (const item of actions) {
     const path = item.path
+    const name = workspaceRoot
+      ? `${workspaceRoot}/${path}`
+      : path
+    const id = plan.attachmentIds.get(name)
+    const checkIdentity = (): void => {
+      if (mutationActive(core, paperId) || getAttachmentByItem(core.handle, paperId, name)?.id !== id)
+        throw new Error('同步计划中的附件身份已变化，请重新同步')
+    }
     try {
       // 每个动作落笔前复读本地侧：与计划不一致即拒绝该动作
       const localBytes = item.action !== 'skip_unconfirmed' && item.action !== 'download' && item.action !== 'skip_dirty'
@@ -1018,6 +1034,7 @@ async function applyOverleafPlan(
           emitStep(path)
           if (!localBytes)
             throw new Error('待上传的文件已不存在')
+          checkIdentity()
           const content = localBytes
           const result = await client.uploadFile(plan.projectId, null, path, content)
           if (!result.success)
@@ -1036,18 +1053,21 @@ async function applyOverleafPlan(
           const temp = join(dirname(target), `.download-${crypto.randomUUID()}.tmp`)
           try {
             writeFileSync(temp, content, { flag: 'wx' })
+            checkIdentity()
             checkDraft(target)
             const existing = syncFilePath(root, path)
-            if (existing) {
-              if (hashContent(readFileSync(existing)) !== plan.localFiles[path])
-                throw new Error('下载期间本地文件已变化')
-              renameSync(temp, target)
+            const version = existing
+              ? fileVersion(existing)
+              : null
+            if (existing
+              ? !id || hashContent(readFileSync(existing)) !== plan.localFiles[path]
+              : !!plan.localFiles[path]) {
+              throw new Error('下载期间本地文件已变化')
             }
-            else {
-              if (plan.localFiles[path])
-                throw new Error('下载期间本地文件已删除')
-              writeFileSync(target, content, { flag: 'wx' })
-            }
+            if (id)
+              commitStagedAttachment(core, paperId, name, id, version, temp)
+            else
+              createNamedAttachment(core, paperId, name, { temporary: temp }, { exact: true, isMain: false })
           }
           finally {
             rmSync(temp, { force: true })
@@ -1062,6 +1082,9 @@ async function applyOverleafPlan(
           // olcli 在精确路径落空时会按裸名匹配任意目录下的同名条目，命中的一律视为文件已变化
           if (!entity || entity.type === 'folder' || entity.path !== path)
             throw new Error(`远端文件已变化：${path}。请重新同步。`)
+          checkIdentity()
+          if (syncFilePath(root, path))
+            throw new Error('本地文件已恢复，请重新同步')
           await client.deleteEntity(plan.projectId, entity.id, entity.type)
           records.push({ path, action: 'delete_remote', status: 'done' })
           delete baseline[path]
@@ -1073,6 +1096,7 @@ async function applyOverleafPlan(
           const existing = syncFilePath(root, path)
           if (!existing || hashContent(readFileSync(existing)) !== plan.localFiles[path])
             throw new Error('删除前本地文件已变化')
+          checkIdentity()
           checkDraft(target)
           rmSync(target, { force: true })
           records.push({ path, action: 'delete_local', status: 'done' })

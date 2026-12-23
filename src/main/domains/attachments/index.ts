@@ -4,14 +4,15 @@
 
 export { commands } from './commands'
 export { purgeCover, scheduleCoverCleanup, stopCoverCleanup } from './coverCache'
+export { checkedPath, mutationActive } from './mutations'
+export { createEmptyAttachment, observeAttachmentMoves, reconcileAttachments } from './reconcile'
 export { isImageReferenceDocument } from '@main/domains/attachments/markdownImageRefs'
-export { copyNamedAttachment, createNamedAttachment, numberedAttachmentName } from '@main/domains/attachments/naming'
+export { commitStagedAttachment, copyNamedAttachment, createNamedAttachment, numberedAttachmentName, publishExclusive } from '@main/domains/attachments/naming'
 export {
   allAttachments,
   attachmentsByFileName,
   attachmentsOf,
   defaultPdfAttachment,
-  deleteAttachmentFolderRows,
   deleteAttachmentRow,
   firstPdfAttachment,
   getAttachment,
@@ -20,7 +21,6 @@ export {
   insertAttachment,
   listAttachmentRows,
   pdfRepairBatch,
-  renameAttachmentFolderRows,
   renameAttachmentRow,
   switchMainAttachment,
 } from '@main/domains/attachments/repos'
@@ -39,13 +39,13 @@ export {
   moveAttachment,
   moveAttachmentFolder,
   openAttachment,
+  preparePdfDownload,
   readablePaperPdf,
   readPdf,
   readText,
   renameAttachment,
   renameAttachmentFolder,
   repairAttachments,
-  replacePdf,
   resolveAttachmentDrag,
   resolvePastedImage,
   revealAttachment,

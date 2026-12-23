@@ -1,9 +1,11 @@
-import { renameSync, rmSync } from 'node:fs'
+import { lstatSync, renameSync, unlinkSync } from 'node:fs'
 import { type AttachmentPathChange, reconcileAttachmentPaths } from '@main/domains/sync/engine/files'
 import { applyLocalRecords, readLocalRecords, recordContentsEqual } from '@main/domains/sync/engine/records'
 import { type RecordMergePlan, type SyncSnapshot } from '@main/domains/sync/engine/types'
 import { type Core } from '@main/infra/core'
 import { changeStamp } from '@main/infra/db/client'
+import { remapDocuments } from '@main/infra/documentFiles'
+import { fileVersion } from '@main/infra/fileVersion'
 import log from 'electron-log/main'
 
 const syncLog = log.scope('sync')
@@ -42,6 +44,8 @@ export function applyRecordChanges(
       if (!change.moved)
         continue
       try {
+        if (lstatSync(change.from, { throwIfNoEntry: false }) || fileVersion(change.to) !== change.version)
+          throw new Error('同步回滚目标已变化，保留两侧内容')
         renameSync(change.to, change.from)
       }
       catch (rollbackError) {
@@ -58,11 +62,15 @@ export function applyRecordChanges(
       continue
     }
     try {
-      rmSync(change.from, { force: true })
+      if (lstatSync(change.from).isFile() && fileVersion(change.from) === change.version)
+        unlinkSync(change.from)
     }
     catch (error) {
       syncLog.warn(`同步附件旧路径清理失败: asset=${key}`, error)
     }
   }
+  remapDocuments([
+    ...changes.values(),
+  ].filter(change => change.moved))
   return moved
 }

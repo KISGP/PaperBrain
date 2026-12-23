@@ -38,11 +38,14 @@ function modelPath(name: string): string {
 /**
  * @description 迁移路径映射，沿用原有 Monaco 模型与撤销栈。
  */
-export function moveLatexModel(from: string, to: string): void {
-  const path = models.get(from)
-  if (path) {
+export function moveLatexModel(moves: Map<string, string>): void {
+  const previous = new Map(models)
+  for (const from of moves.keys())
     models.delete(from)
-    models.set(to, path)
+  for (const [from, to] of moves) {
+    const model = previous.get(from)
+    if (model)
+      models.set(to, model)
   }
 }
 

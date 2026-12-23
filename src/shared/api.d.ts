@@ -788,6 +788,10 @@ export interface Api extends ZoteroApi {
    */
   readPdf: (id: string, name: string) => Promise<ArrayBuffer>
   /**
+   * @description 核对附件版本。空串表示缺失，null 表示已通知阅读窗口迁移路径。
+   */
+  attachmentVersion: (id: string, name: string) => Promise<string | null>
+  /**
    * @description 打开目录选择器，设置 Tectonic 引擎或宏包缓存位置。
    * @returns 用户取消状态与所选目录路径。
    */

@@ -10,10 +10,10 @@ import {
   importLatexWorkspaceEntries,
   notifyLatexWorkspaceMoved,
 } from '@main/app/workflows/latexAttachments'
-import { deleteAttachment, deleteAttachmentFolder, getAttachmentByItem, moveAttachment, moveAttachmentFolder, renameAttachment, renameAttachmentFolder } from '@main/domains/attachments'
+import { deleteAttachment, deleteAttachmentFolder, moveAttachment, moveAttachmentFolder, renameAttachment, renameAttachmentFolder } from '@main/domains/attachments'
 import { connectOverleafAccount, disconnectOverleafAccount, getOverleafAccountStatus } from '@main/domains/latex/overleafAuth'
 import { createOverleafProject, executeOverleafSync, getOverleafBinding, importOverleafProject, listOverleafBindings, listOverleafProjects, listOverleafSyncRuns, planOverleafSync, readOverleafPlanFile, removeOverleafBinding, setOverleafBinding } from '@main/domains/latex/overleafSync'
-import { cancelCompile, cancelEngineInstall, compile, createWorkspaceEntry, deleteUnregisteredWorkspaceFile, getEngineStatus, getWorkspaceEntryInfo, installEngine, listWorkspaceFiles, moveUnregisteredWorkspaceFile, readPreview, readSource, readWorkspaceAsset, renameUnregisteredWorkspaceFile, revealWorkspaceEntry, savePreviewToAttachment, saveSource, synctexEdit } from '@main/domains/latex/service'
+import { cancelCompile, cancelEngineInstall, compile, createWorkspaceEntry, getEngineStatus, getWorkspaceEntryInfo, installEngine, listWorkspaceFiles, readPreview, readSource, readWorkspaceAsset, revealWorkspaceEntry, savePreviewToAttachment, saveSource, synctexEdit } from '@main/domains/latex/service'
 import { type OverleafExecuteDecision, type OverleafSyncProgress } from '@shared/overleaf'
 import { type LatexWorkspaceBatchOperation, type LatexWorkspaceBatchResult } from '@shared/types'
 
@@ -56,17 +56,9 @@ async function executeLatexWorkspaceBatchItem(
         throw new Error(String(result.error))
       return {}
     }
-    const attachment = getAttachmentByItem(d.core.handle, paperId, info.fileName)
-    if (attachment) {
-      const result = await deleteAttachment(d.attachmentDeps, paperId, info.fileName, true)
-      if (hasCommandError(result))
-        throw new Error(String(result.error))
-      if (attachment.isMain)
-        d.emit('attachments-changed', { paperId })
-      return {}
-    }
-    await deleteUnregisteredWorkspaceFile(d.core, paperId, workspaceRoot, info.path)
-    d.emit('attachments-changed', { paperId })
+    const result = await deleteAttachment(d.attachmentDeps, paperId, info.fileName, true)
+    if (hasCommandError(result))
+      throw new Error(String(result.error))
     return {}
   }
 
@@ -82,23 +74,13 @@ async function executeLatexWorkspaceBatchItem(
     : targetDirectory
   const result = info.directory
     ? moveAttachmentFolder(d.attachmentDeps, paperId, info.fileName, targetFolderName, workspaceRoot)
-    : getAttachmentByItem(d.core.handle, paperId, info.fileName)
-      ? moveAttachment(d.attachmentDeps, paperId, info.fileName, targetFolderName, workspaceRoot)
-      : await moveUnregisteredWorkspaceFile(
-          d.core,
-          paperId,
-          workspaceRoot,
-          info.path,
-          targetDirectory,
-        )
+    : moveAttachment(d.attachmentDeps, paperId, info.fileName, targetFolderName, workspaceRoot)
   if (hasCommandError(result))
     throw new Error(String((result as { error: unknown }).error))
   notifyLatexWorkspaceMoved(d, paperId)
   const fullPath = typeof result === 'object' && result !== null && 'name' in result
     ? String(result.name)
-    : typeof result === 'object' && result !== null && 'path' in result
-      ? String(result.path)
-      : ''
+    : ''
   const path = workspaceRoot && fullPath.startsWith(`${workspaceRoot}/`)
     ? fullPath.slice(workspaceRoot.length + 1)
     : fullPath
@@ -321,25 +303,24 @@ export const commands: Record<string, Cmd> = {
       String(a.name ?? ''),
       a.kind === 'directory',
     )
+    if (result.replacedId) {
+      const { trans, extractor, hooks } = d.attachmentDeps
+      trans.cancel(result.replacedId)
+      extractor.purgeAttachmentData(result.replacedId)
+      hooks.removeSourceDir(d.core, paperId, result.replacedId)
+      d.emit('figures-removed', { paperId })
+    }
     d.emit('attachments-changed', { paperId })
-    return result
+    return { path: result.path }
   },
-  latex_workspace_rename: async (d, a) => {
+  latex_workspace_rename: (d, a) => {
     const paperId = String(a.paperId ?? '')
     const workspaceRoot = String(a.workspaceRoot ?? '')
     const info = getWorkspaceEntryInfo(d.core, paperId, workspaceRoot, String(a.entryPath ?? ''))
     const newName = String(a.newName ?? '')
     const result = info.directory
       ? renameAttachmentFolder(d.attachmentDeps, paperId, info.fileName, newName, workspaceRoot)
-      : getAttachmentByItem(d.core.handle, paperId, info.fileName)
-        ? renameAttachment(d.core, paperId, info.fileName, newName)
-        : await renameUnregisteredWorkspaceFile(
-            d.core,
-            paperId,
-            workspaceRoot,
-            info.path,
-            newName,
-          )
+      : renameAttachment(d.core, paperId, info.fileName, newName)
     if (hasCommandError(result))
       return result
     d.emit('attachments-changed', { paperId })

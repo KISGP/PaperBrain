@@ -479,19 +479,25 @@ function attachSlotFocusTracking(tabId: string): void {
 }
 
 /**
- * @description 新开标签（open_reader 的实现体）。同一文档（paperId::fileName）全局只开一个标签：
+ * @description 按附件身份复用阅读标签，尚未登记的文件按条目和路径定位。
  *  已存在时不再新建，直接聚焦（在别的窗口就拉起那个窗口）。分屏时新标签进焦点槽，
  *  焦点槽原标签转后台。
  * @param paperId 论文 id。
  * @param fileName 附件相对路径。
  * @param title 标签标题。
  * @param page 可选的 PDF 初始页码。
+ * @param attachmentId 已登记的附件身份。
  */
-export function openTab(paperId: string, fileName: string, title: string, page?: number): void {
+export function openTab(paperId: string, fileName: string, title: string, page?: number, attachmentId?: string): void {
   const docKey = paperDocKey(paperId, fileName)
   for (const t of tabs.values()) {
-    if (t.kind !== 'paper' || paperDocKey(t.paperId, t.fileName) !== docKey)
+    if (t.kind !== 'paper' || t.paperId !== paperId || t.latexWorkspace !== undefined)
       continue
+    if (attachmentId && t.attachmentId
+      ? attachmentId !== t.attachmentId
+      : paperDocKey(t.paperId, t.fileName) !== docKey) {
+      continue
+    }
     const win = shells.get(t.shellId)
     if (!win)
       break // 壳已不存在（异常态）：放行新建
@@ -528,6 +534,7 @@ export function openTab(paperId: string, fileName: string, title: string, page?:
     kind: 'paper',
     paperId,
     fileName,
+    attachmentId,
     title,
   })
   orderAdd(shellId, id)
@@ -1133,9 +1140,15 @@ export function focusDocumentOwner(id: number, name: string): void {
 /**
  * @description 外部改名后同步独立阅读标签的附件路径。
  */
-export function followAttachmentMove(paperId: string, from: string, to: string): void {
+export function followAttachmentMove(paperId: string, moves: Array<{ from: string, to: string, id: string }>): void {
+  const paths = new Map(moves.map(move => [move.from, move]))
   for (const tab of tabs.values()) {
-    if (tab.kind === 'paper' && tab.paperId === paperId && tab.latexWorkspace === undefined && tab.fileName === from) {
+    if (tab.kind === 'paper' && tab.paperId === paperId && tab.latexWorkspace === undefined) {
+      const move = paths.get(tab.fileName)
+      if (!move || (tab.attachmentId && tab.attachmentId !== move.id))
+        continue
+      const { to } = move
+      tab.attachmentId = move.id
       tab.fileName = to
       tab.title = to.split('/').at(-1) ?? to
       pushTabs(tab.shellId)

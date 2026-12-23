@@ -4,6 +4,7 @@
 
 import { PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { type PageInfo, type PdfDocInit } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import { watchDocument } from '@renderer/lib/documentService'
 import { logger } from '@renderer/lib/logger'
 import { docInfoOf } from '@shared/docKey'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -30,13 +31,17 @@ export default function usePdfDoc() {
     if (!docInfo.paperId)
       return
     let sequence = 0
+    let loadedVersion = ''
     let loading: PdfDocClient | null = null
-    const load = async () => {
+    const load = async (checkedVersion?: string) => {
       const token = ++sequence
       loading?.destroy()
       loading = null
       let c: PdfDocClient | null = null
       try {
+        const version = checkedVersion ?? await window.api.attachmentVersion(docInfo.paperId, docInfo.fileName)
+        if (token !== sequence || version === null || (version && version === loadedVersion))
+          return
         const buf = await window.api.readPdf(docInfo.paperId, docInfo.fileName)
         if (token !== sequence)
           return
@@ -67,6 +72,7 @@ export default function usePdfDoc() {
         loading = null
         const previous = activeRef.current
         activeRef.current = c
+        loadedVersion = version
         setDocError(null)
         setClient(c)
         previous?.destroy()
@@ -91,10 +97,7 @@ export default function usePdfDoc() {
           setDocError(message)
       }
     }
-    const stop = window.api.on('attachments-changed', ({ payload }) => {
-      if (payload?.paperId === docInfo.paperId && payload.fileNames?.includes(docInfo.fileName))
-        void load()
-    })
+    const stop = watchDocument(docInfo.paperId, docInfo.fileName, version => void load(version))
     void load()
     return () => {
       sequence++

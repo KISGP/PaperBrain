@@ -5,13 +5,13 @@ import { createInterface } from 'node:readline'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { stripVTControlCharacters, TextDecoder } from 'node:util'
-import { copyNamedAttachment, deleteAttachmentRow, getAttachmentByItem, insertAttachment, listAttachmentRows, numberedAttachmentName } from '@main/domains/attachments'
+import { commitStagedAttachment, copyNamedAttachment, createEmptyAttachment, createNamedAttachment, getAttachmentByItem, listAttachmentRows, numberedAttachmentName, reconcileAttachments } from '@main/domains/attachments'
 import { type SynctexJob, type SynctexQueryOutcome } from '@main/domains/latex/synctex'
 import { getPaper } from '@main/domains/papers'
 import { getSettings } from '@main/domains/settings'
 import { type Core, type Emitter } from '@main/infra/core'
 import { latexOverleafBindings } from '@main/infra/db/drizzle'
-import { checkDraft, commitDocument } from '@main/infra/documentFiles'
+import { commitDocument } from '@main/infra/documentFiles'
 import { fileVersion } from '@main/infra/fileVersion'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { appFetch } from '@main/infra/proxy'
@@ -32,7 +32,7 @@ import {
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { app, session, shell } from 'electron'
 import log from 'electron-log/main'
-import { access, constants, copy, createReadStream, createWriteStream, type Dirent, existsSync, lstatSync, mkdir, mkdirSync, mkdtemp, readdirSync, readFile, remove, rename, renameSync, rm, rmdirSync, rmSync, writeFile, writeFileSync } from 'fs-extra'
+import { access, constants, copy, createReadStream, createWriteStream, type Dirent, existsSync, lstatSync, mkdir, mkdirSync, mkdtemp, readdirSync, readFile, remove, renameSync, rm, rmdirSync, rmSync, writeFile } from 'fs-extra'
 import { extractExecutable } from './tectonicArchive'
 
 const querySynctex = serialWorker<SynctexJob, SynctexQueryOutcome>(join(__dirname, 'synctexWorker.js'))
@@ -129,7 +129,7 @@ export function workspaceDirectory(core: Core, paperId: string, workspaceRoot: s
  * @param fileName 工作区内的相对文件路径。
  * @returns 已存在的普通文件绝对路径。
  */
-function workspaceFile(root: string, fileName: string): string {
+function workspaceFile(root: string, fileName: string, label = 'LaTeX 文件'): string {
   const parts = pathParts(fileName)
   let current = root
   for (const [index, part] of parts.entries()) {
@@ -139,17 +139,18 @@ function workspaceFile(root: string, fileName: string): string {
     try {
       st = lstatSync(current)
     }
-    catch {
-      throw new Error(index === parts.length - 1
-        ? 'LaTeX 文件不存在'
-        : '文件路径中的目录不存在')
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+        throw new Error(`${label}不存在：${fileName}`)
+      latexLog.warn('工作区文件读取失败', error)
+      throw new Error(`无法访问${label}：${fileName}`)
     }
     if (st.isSymbolicLink())
       throw new Error('LaTeX 工作区不支持软链接文件')
     if (index < parts.length - 1 && !st.isDirectory())
       throw new Error('文件路径中的目录不存在')
     if (index === parts.length - 1 && !st.isFile())
-      throw new Error('LaTeX 文件不存在')
+      throw new Error(`${label}不是普通文件：${fileName}`)
   }
   const rel = relative(root, current)
   if (rel.startsWith('..') || isAbsolute(rel))
@@ -508,6 +509,8 @@ export function createProject(core: Core, paperId: string): { directory: string,
     throw new Error('论文不存在')
   const base = resolveFolder(core, paperId)
   mkdirSync(base, { recursive: true })
+  reconcileAttachments(core, paperId, 'write')
+  const occupied = new Set(listAttachmentRows(core.handle, paperId).map(row => String(row.fileName).split('/')[0]))
   let index = 1
   let directory = ''
   let projectPath = ''
@@ -516,21 +519,24 @@ export function createProject(core: Core, paperId: string): { directory: string,
       ? 'LaTex-Project'
       : `LaTex-Project-${index}`
     projectPath = join(base, directory)
-    if (!existsSync(projectPath))
+    if (!occupied.has(directory) && !existsSync(projectPath))
       break
     index++
   }
   mkdirSync(projectPath)
   const fileName = `${directory}/main.tex`
   const source = '\\documentclass{article}\n\\begin{document}\nHello, LaTeX!\n\\end{document}\n'
-  const target = attachmentPath(core, paperId, fileName)
   try {
-    writeFileSync(target, source, 'utf8')
-    insertAttachment(core.handle, paperId, 'tex', fileName)
+    createNamedAttachment(core, paperId, fileName, { text: source }, { exact: true })
   }
-  catch (e) {
-    rmSync(projectPath, { recursive: true, force: true })
-    throw e
+  catch (error) {
+    try {
+      rmdirSync(projectPath)
+    }
+    catch (cleanupError) {
+      latexLog.warn('项目目录已有其他内容或不可访问，跳过清理', cleanupError)
+    }
+    throw error
   }
   return { directory, fileName }
 }
@@ -584,6 +590,7 @@ export function resolveOpenedWorkspace(
  */
 export function listWorkspaceFiles(core: Core, paperId: string, workspaceRoot: string): LatexWorkspaceEntry[] {
   const root = workspaceDirectory(core, paperId, workspaceRoot)
+  reconcileAttachments(core, paperId)
   const entries: LatexWorkspaceEntry[] = []
   const visit = (folder: string, prefix: string): void => {
     let children: Dirent[]
@@ -847,7 +854,7 @@ export async function createWorkspaceEntry(
   targetDirectory: string,
   name: string,
   directory: boolean,
-): Promise<{ path: string }> {
+): Promise<{ path: string, replacedId?: string }> {
   safeEntryName(name)
   const root = workspaceDirectory(core, paperId, workspaceRoot)
   const parent = workspaceDirectoryPath(root, targetDirectory)
@@ -856,144 +863,16 @@ export async function createWorkspaceEntry(
     ? `${targetDirectory}/${name}`
     : name
   const fileName = workspaceAttachmentName(workspaceRoot, entryPath)
-  if (entryExists(absolutePath) || getAttachmentByItem(core.handle, paperId, fileName)) {
-    throw new Error('已存在同名文件或文件夹')
-  }
   if (directory) {
+    if (entryExists(absolutePath) || getAttachmentByItem(core.handle, paperId, fileName))
+      throw new Error(`已存在同名文件或文件夹：${entryPath}`)
     await mkdir(absolutePath)
   }
   else {
-    await writeFile(absolutePath, '', { flag: 'wx' })
-    try {
-      insertAttachment(core.handle, paperId, extname(name).slice(1).toLowerCase(), fileName, {
-        isMain: false,
-      })
-    }
-    catch (e) {
-      await remove(absolutePath)
-      throw e
-    }
+    const replacedId = createEmptyAttachment(core, paperId, fileName)
+    return { path: entryPath, replacedId }
   }
   return { path: entryPath }
-}
-
-/**
- * @description 重命名尚未登记为附件的普通工作区文件。
- * @param core 存储上下文。
- * @param paperId 条目 id。
- * @param workspaceRoot 工作区相对附件目录的路径。
- * @param entryPath 工作区内的文件相对路径。
- * @param newName 新文件名。
- * @returns 新文件的工作区相对路径。
- */
-export async function renameUnregisteredWorkspaceFile(
-  core: Core,
-  paperId: string,
-  workspaceRoot: string,
-  entryPath: string,
-  newName: string,
-): Promise<{ path: string }> {
-  safeEntryName(newName)
-  const root = workspaceDirectory(core, paperId, workspaceRoot)
-  const source = workspaceEntryPath(root, entryPath)
-  if (lstatSync(source).isDirectory())
-    throw new Error('该操作只适用于文件')
-  const oldAttachmentName = workspaceAttachmentName(workspaceRoot, entryPath)
-  if (getAttachmentByItem(core.handle, paperId, oldAttachmentName)) {
-    throw new Error('附件状态已变化，请刷新文件树后重试')
-  }
-  const parentPath = entryPath.includes('/')
-    ? entryPath.slice(0, entryPath.lastIndexOf('/'))
-    : ''
-  const newPath = parentPath
-    ? `${parentPath}/${newName}`
-    : newName
-  const destination = workspaceEntryPath(root, newPath, true)
-  const newAttachmentName = workspaceAttachmentName(workspaceRoot, newPath)
-  if (entryExists(destination) || getAttachmentByItem(core.handle, paperId, newAttachmentName)) {
-    throw new Error('已存在同名文件')
-  }
-  await rename(source, destination)
-  try {
-    insertAttachment(
-      core.handle,
-      paperId,
-      extname(newName).slice(1).toLowerCase(),
-      newAttachmentName,
-      { isMain: false },
-    )
-  }
-  catch (e) {
-    try {
-      await rename(destination, source)
-    }
-    catch (rollbackError) {
-      latexLog.error(
-        `未登记附件改名后登记失败且回滚失败: ${oldAttachmentName} -> ${newAttachmentName}: ${String((rollbackError as Error)?.message ?? rollbackError)}`,
-      )
-    }
-    throw e
-  }
-  return { path: newPath }
-}
-
-/**
- * @description 将尚未登记为附件的普通工作区文件移动到指定目录并建立附件记录。
- * @param core 存储上下文。
- * @param paperId 条目 id。
- * @param workspaceRoot 工作区相对附件目录的路径。
- * @param entryPath 工作区内的源文件相对路径。
- * @param targetDirectory 目标工作区目录，空串表示工作区根目录。
- * @returns 新文件的工作区相对路径。
- */
-export async function moveUnregisteredWorkspaceFile(
-  core: Core,
-  paperId: string,
-  workspaceRoot: string,
-  entryPath: string,
-  targetDirectory: string,
-): Promise<{ path: string }> {
-  const root = workspaceDirectory(core, paperId, workspaceRoot)
-  const source = workspaceEntryPath(root, entryPath)
-  if (!lstatSync(source).isFile())
-    throw new Error('该操作只适用于普通文件')
-  const oldAttachmentName = workspaceAttachmentName(workspaceRoot, entryPath)
-  if (getAttachmentByItem(core.handle, paperId, oldAttachmentName)) {
-    throw new Error('附件状态已变化，请刷新文件树后重试')
-  }
-  const name = basename(entryPath)
-  const newPath = targetDirectory
-    ? `${targetDirectory}/${name}`
-    : name
-  if (newPath === entryPath)
-    return { path: entryPath }
-  const destination = workspaceEntryPath(root, newPath, true)
-  const newAttachmentName = workspaceAttachmentName(workspaceRoot, newPath)
-  if (entryExists(destination) || getAttachmentByItem(core.handle, paperId, newAttachmentName)) {
-    throw new Error('目标位置已存在同名条目')
-  }
-  await rename(source, destination)
-  try {
-    insertAttachment(
-      core.handle,
-      paperId,
-      extname(name).slice(1).toLowerCase(),
-      newAttachmentName,
-      { isMain: false },
-    )
-  }
-  catch (e) {
-    try {
-      await rename(destination, source)
-    }
-    catch (rollbackError) {
-      latexLog.error(
-        `未登记附件移动后登记失败且回滚失败: ${oldAttachmentName} -> ${newAttachmentName}: ${String((rollbackError as Error)?.message ?? rollbackError)}`,
-      )
-    }
-    throw e
-  }
-  return { path: newPath }
 }
 
 /**
@@ -1108,6 +987,7 @@ export async function importWorkspaceEntries(
     acceptedEntries.push(entry)
   }
 
+  reconcileAttachments(core, paperId, 'write')
   const registeredRows = listAttachmentRows(core.handle, paperId) as Array<{ fileName: string }>
   const pathKey = (value: string) =>
     process.platform === 'win32'
@@ -1255,26 +1135,18 @@ export async function importWorkspaceEntries(
       continue
     }
 
-    const registeredBefore = isRegisteredFile(fullName)
+    const registeredBefore = getAttachmentByItem(core.handle, paperId, fullName)
     let temporaryDirectory = ''
-    let backupPath = ''
-    let previousVersion: string | undefined
-    let destinationCreated = false
-    let destinationReplaced = false
-    let destinationBackedUp = false
-    let preserveTemporaryDirectory = false
     try {
       const sourceInfo = externalFileStat(String(entry.sourcePath ?? ''))
       mkdirSync(dirname(destination), { recursive: true })
-      let outputPath = destination
-      if (isConflict) {
-        temporaryDirectory = await mkdtemp(join(dirname(destination), '.paperbrain-import-'))
-        outputPath = join(temporaryDirectory, basename(destination))
-        if (entryExists(destination)) {
-          previousVersion = fileVersion(destination)
-          backupPath = join(temporaryDirectory, 'original')
-        }
-      }
+      const previousVersion = entryExists(destination)
+        ? fileVersion(destination)
+        : null
+      if (!isConflict && (previousVersion !== null || registeredBefore))
+        throw new Error('导入目标已被占用')
+      temporaryDirectory = await mkdtemp(join(dirname(destination), '.paperbrain-import-'))
+      const outputPath = join(temporaryDirectory, 'file')
       let received = 0
       let lastReported = performance.now()
       emit('attach-copy-progress', {
@@ -1302,33 +1174,11 @@ export async function importWorkspaceEntries(
         },
       })
       const writeStream = createWriteStream(outputPath, { flags: 'wx' })
-      if (!temporaryDirectory)
-        writeStream.once('open', () => { destinationCreated = true })
       await pipeline(createReadStream(sourceInfo.path), meter, writeStream)
-      if (temporaryDirectory) {
-        checkDraft(destination)
-        if ((entryExists(destination)
-          ? fileVersion(destination)
-          : undefined) !== previousVersion) {
-          throw new Error('导入期间目标文件已变化')
-        }
-        if (backupPath) {
-          renameSync(destination, backupPath)
-          destinationBackedUp = true
-        }
-        renameSync(outputPath, destination)
-        destinationReplaced = true
-      }
-      if (!registeredBefore) {
-        insertAttachment(
-          core.handle,
-          paperId,
-          extname(fullName).slice(1).toLowerCase(),
-          fullName,
-          { isMain: false },
-        )
-        registered.add(pathKey(fullName))
-      }
+      if (registeredBefore)
+        commitStagedAttachment(core, paperId, fullName, registeredBefore.id, previousVersion, outputPath)
+      else
+        createNamedAttachment(core, paperId, fullName, { temporary: outputPath }, { exact: true, isMain: false })
       imported.push(fileName)
       emit('attach-copy-done', {
         itemId: paperId,
@@ -1338,26 +1188,6 @@ export async function importWorkspaceEntries(
       })
     }
     catch (e) {
-      if (destinationReplaced) {
-        const restore = backupPath && destinationBackedUp
-          ? remove(destination).then(() => rename(backupPath, destination))
-          : remove(destination)
-        await restore.catch((restoreError: unknown) => {
-          preserveTemporaryDirectory = Boolean(backupPath && destinationBackedUp)
-          latexLog.error(`LaTeX 覆盖失败后恢复目标文件失败: ${destination}: ${String((restoreError as Error)?.message ?? restoreError)}`)
-        })
-      }
-      else if (destinationBackedUp) {
-        await rename(backupPath, destination).catch((restoreError: unknown) => {
-          preserveTemporaryDirectory = true
-          latexLog.error(`LaTeX 覆盖失败后恢复目标文件失败: ${destination}: ${String((restoreError as Error)?.message ?? restoreError)}`)
-        })
-      }
-      else if (destinationCreated) {
-        await remove(destination).catch((cleanupError: unknown) => {
-          latexLog.error(`LaTeX 拖入文件清理失败: ${destination}: ${String((cleanupError as Error)?.message ?? cleanupError)}`)
-        })
-      }
       const reason = String((e as Error)?.message ?? e)
       skipped.push({ path: entry.relativePath, reason })
       emit('attach-copy-failed', {
@@ -1368,7 +1198,7 @@ export async function importWorkspaceEntries(
       })
     }
     finally {
-      if (temporaryDirectory && !preserveTemporaryDirectory) {
+      if (temporaryDirectory) {
         await remove(temporaryDirectory).catch((cleanupError: unknown) => {
           latexLog.error(`LaTeX 导入临时文件清理失败: ${temporaryDirectory}: ${String((cleanupError as Error)?.message ?? cleanupError)}`)
         })
@@ -1479,57 +1309,29 @@ export async function copyWorkspaceEntry(
     if (!entryExists(destination) && !registered.has(fullName) && !hasRegisteredDescendant)
       break
   }
-  await copy(source, destination, { overwrite: false, errorOnExist: true, dereference: false })
-  const createdIds: string[] = []
+  const staging = await mkdtemp(join(target, '.paperbrain-copy-'))
+  const staged = join(staging, 'entry')
   try {
-    for (const relativeFile of sourceFiles) {
-      const visiblePath = directory
-        ? `${copyPath}/${relativeFile}`
-        : copyPath
-      if (visiblePath.split('/').some(part => part.startsWith('.')))
-        continue
-      const fileName = workspaceAttachmentName(workspaceRoot, visiblePath)
-      const result = insertAttachment(
-        core.handle,
-        paperId,
-        extname(fileName).slice(1).toLowerCase(),
-        fileName,
-        { isMain: false },
-      ) as { id?: unknown }
-      if (typeof result.id === 'string')
-        createdIds.push(result.id)
+    await copy(source, staged, { overwrite: false, errorOnExist: true, dereference: false })
+    const fullName = workspaceAttachmentName(workspaceRoot, copyPath)
+    if (!directory) {
+      createNamedAttachment(core, paperId, fullName, { temporary: staged }, { exact: true, isMain: false })
+    }
+    else {
+      const copied = collectCopyFiles(staged)
+      if (copied.length !== sourceFiles.length || copied.some((file, index) => file !== sourceFiles[index]))
+        throw new Error('复制期间目录内容已变化')
+      reconcileAttachments(core, paperId, 'write')
+      if (entryExists(destination) || listAttachmentRows(core.handle, paperId).some(row => row.fileName === fullName || String(row.fileName).startsWith(`${fullName}/`)))
+        throw new Error('复制目标已被占用')
+      renameSync(staged, destination)
+      reconcileAttachments(core, paperId, 'write')
     }
   }
-  catch (e) {
-    for (const id of createdIds) deleteAttachmentRow(core.handle, id)
-    await remove(destination)
-    throw e
+  finally {
+    await remove(staging)
   }
   return { path: copyPath }
-}
-
-/**
- * @description 永久删除未登记为附件的工作区文件。
- * @param core 存储上下文。
- * @param paperId 条目 id。
- * @param workspaceRoot 工作区相对附件目录的路径。
- * @param entryPath 工作区内的文件相对路径。
- */
-export async function deleteUnregisteredWorkspaceFile(
-  core: Core,
-  paperId: string,
-  workspaceRoot: string,
-  entryPath: string,
-): Promise<void> {
-  const root = workspaceDirectory(core, paperId, workspaceRoot)
-  const path = workspaceEntryPath(root, entryPath)
-  if (lstatSync(path).isDirectory())
-    throw new Error('该操作只适用于文件')
-  const fileName = workspaceAttachmentName(workspaceRoot, entryPath)
-  if (getAttachmentByItem(core.handle, paperId, fileName)) {
-    throw new Error('附件状态已变化，请刷新文件树后重试')
-  }
-  await remove(path)
 }
 
 /**
@@ -1543,7 +1345,13 @@ export async function deleteUnregisteredWorkspaceFile(
 export async function readSource(core: Core, paperId: string, workspaceRoot: string, fileName: string): Promise<string> {
   if (!isSourceFile(fileName) && getLatexWorkspacePreviewInfo(fileName))
     throw new Error('该文件类型使用资源预览打开')
-  const bytes = await readFile(workspaceFile(workspaceDirectory(core, paperId, workspaceRoot), fileName))
+  const path = workspaceFile(workspaceDirectory(core, paperId, workspaceRoot), fileName)
+  const name = workspaceAttachmentName(workspaceRoot, fileName)
+  const id = getAttachmentByItem(core.handle, paperId, name)?.id
+  const version = fileVersion(path)
+  const bytes = await readFile(path)
+  if (getAttachmentByItem(core.handle, paperId, name)?.id !== id || fileVersion(path) !== version)
+    throw new Error('读取期间文件已变化，请重新打开')
   if (isSourceFile(fileName))
     return bytes.toString('utf8')
 
@@ -1634,7 +1442,7 @@ export async function compile(
   const root = workspaceDirectory(core, paperId, workspaceRoot)
   if (extname(entryFile).toLowerCase() !== '.tex')
     throw new Error('编译入口必须是 .tex 文件')
-  workspaceFile(root, entryFile)
+  workspaceFile(root, entryFile, '编译入口')
   const { directory, cacheDirectory, continueOnError } = engineSettings(core)
   const executable = directory
     ? executablePath(directory)

@@ -343,7 +343,7 @@ async function runSyncAttempt(
   })
   const pathChanges = applyRecordChanges(core, snapshot, recordPlan)
   // 远端删除/级联删除后的附件文件同步清理，避免磁盘残留无引用内容
-  await removeUnreferencedLocalAssets(core, recordPlan.localBefore, [
+  removeUnreferencedLocalAssets(core, recordPlan.localBefore, [
     ...recordPlan.mergedLocal.values(),
   ])
   for (const [id, record] of recordPlan.mergedLocal) {
@@ -451,6 +451,7 @@ async function runSyncAttempt(
     onHistoryItem,
   )
   const fileTransfer = await transferFileChanges(
+    core,
     backend,
     filePlan,
     snapshot.baseline?.files ?? {},

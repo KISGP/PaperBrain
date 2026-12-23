@@ -5,7 +5,7 @@
 import { performance } from 'node:perf_hooks'
 import { setFileChangeHook } from '@main/app/events'
 import { AgentService, type CanvasSource, type ChatDataSources, type FigureImageSource, type FormulaSource, openChatsConn } from '@main/domains/agent'
-import { type AttachmentDeps, defaultPdfAttachment, getAttachment, getAttachmentByItem, insertAttachment, listAttachmentRows, pdfRepairBatch, repairAttachments, replacePdf, scheduleCoverCleanup, stopCoverCleanup } from '@main/domains/attachments'
+import { type AttachmentDeps, defaultPdfAttachment, getAttachment, getAttachmentByItem, insertAttachment, listAttachmentRows, pdfRepairBatch, preparePdfDownload, repairAttachments, scheduleCoverCleanup, stopCoverCleanup } from '@main/domains/attachments'
 import { type CanvasService, createCanvasService } from '@main/domains/canvas'
 import { type DownloadWorkflowDeps } from '@main/domains/download'
 import { activeFigures, type AttachmentFiles, cancelForFile, createPaperTextSource, createRunner, DetectPool, ExtractorService, type ExtractResult, type FigureDeps, hasFiguresTaskForPaper, listFigures, listFormulas, onAttachmentsChanged, type PageLayoutResult, removeSourceDir, repair, resolveFigureFilePath, rewritePdfPath, rewritePdfPathPrefix, startExtraction, stopRepair } from '@main/domains/extract'
@@ -300,6 +300,7 @@ async function prepareBackend(
   }
   const extractor = new ExtractorService(
     core,
+    attachmentFiles,
     runner,
     s => emit('extract-stats', s),
     resolveCancelledWaiters,
@@ -360,7 +361,7 @@ async function prepareBackend(
     },
     attachments: {
       folderFor: itemId => resolveFolder(core, itemId),
-      replacePdf: (itemId, fileName) => replacePdf(core, itemId, fileName),
+      preparePdfDownload: (itemId, fileName) => preparePdfDownload(core, itemId, fileName),
     },
     extract: {
       onAttachmentsChanged: paperId => onAttachmentsChanged(figDeps, paperId),

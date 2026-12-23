@@ -11,7 +11,7 @@ import {
   resolveWelcomeDirectory,
 } from '@main/app/welcome'
 import { commands as agentCommands } from '@main/domains/agent'
-import { attachmentPathForDrag, commands as attachmentsCommands } from '@main/domains/attachments'
+import { attachmentPathForDrag, commands as attachmentsCommands, getAttachmentByItem, mutationActive, reconcileAttachments } from '@main/domains/attachments'
 import { commands as canvasCommands } from '@main/domains/canvas'
 import { commands as feishuCommands } from '@main/domains/cloudDocs/feishu'
 import { commands as googleDocsCommands } from '@main/domains/cloudDocs/googleDocs'
@@ -34,7 +34,7 @@ import { commands as wordbookCommands } from '@main/domains/wordbook'
 import { commands as zoteroCommands } from '@main/domains/zotero'
 import { documentOwner, registerDocument, releaseDocuments } from '@main/infra/documentFiles'
 import { attachmentPath } from '@main/infra/paths'
-import { focusDocumentOwner, openLatexTab, openTab } from '@main/tabs'
+import { focusDocumentOwner, openLatexTab, openTab, tabs } from '@main/tabs'
 import { acceptDockPart, completeDock, deliverAttach, failDock, isUndocked, peekSnapshot, requestDock, undock } from '@main/windows/chatWindow'
 import { showMainWindow } from '@main/windows/mainWindow'
 import { closePreview, openPreview, resizePreview } from '@main/windows/preview'
@@ -110,10 +110,28 @@ export async function invokeRoute(
     const name = String((cmd === 'write_text'
       ? a.name
       : a.fileName) ?? '')
-    const path = attachmentPath(deps.core, id, cmd === 'latex_source_save' && a.workspaceRoot
+    const relativeName = cmd === 'latex_source_save' && a.workspaceRoot
       ? `${String(a.workspaceRoot)}/${name}`
-      : name)
+      : name
+    const path = attachmentPath(deps.core, id, relativeName)
+    const releasing = cmd === 'document_state' && a.state === 'release'
+    if (!releasing && mutationActive(deps.core, id))
+      throw new Error('附件正在处理中，请稍后重试')
+    if (cmd !== 'document_state' && !(cmd === 'recover_document' && a.copy)) {
+      const moves = reconcileAttachments(deps.core, id, 'write')
+      if (moves.some(move => move.from === relativeName || move.to === relativeName))
+        throw new Error('文档已移动，请在新位置重试')
+    }
     const owner = documentOwner(path)
+    const attachmentId = getAttachmentByItem(deps.core.handle, id, relativeName)?.id
+    if (!releasing && !(cmd === 'recover_document' && a.copy)) {
+      for (const tab of tabs.values()) {
+        if (tab.kind === 'paper' && tab.latexWorkspace === undefined && tab.view.webContents === sender
+          && tab.attachmentId && tab.attachmentId !== attachmentId) {
+          throw new Error('标签对应的附件已变化，请重新打开')
+        }
+      }
+    }
     if (cmd === 'document_state') {
       const state = a.state
       if (state !== 'release' && state !== 'clean' && state !== 'dirty')
@@ -128,8 +146,10 @@ export async function invokeRoute(
       }
       if (owner && owner.id !== sender.id && state !== 'release')
         focusDocumentOwner(owner.id, name)
-      return registerDocument(path, sender.id, state)
+      return registerDocument(path, sender.id, state, attachmentId)
     }
+    if (owner?.attachmentId && owner.attachmentId !== attachmentId && !(cmd === 'recover_document' && a.copy))
+      throw new Error('附件身份已变化，请重新打开文件')
     if (cmd === 'recover_document' && owner?.id !== sender.id)
       throw new Error('未持有该文档的编辑权限')
     if (owner && owner.id !== sender.id)
@@ -243,6 +263,11 @@ export async function invokeRoute(
       if (!pid || !fname)
         throw new Error('paperId 与 fileName 必填')
       const current = getDeps()
+      if (current)
+        reconcileAttachments(current.core, pid)
+      const attachmentId = current
+        ? getAttachmentByItem(current.core.handle, pid, fname)?.id
+        : undefined
       const owner = current && documentOwner(attachmentPath(current.core, pid, fname))
       if (owner) {
         focusDocumentOwner(owner.id, fname)
@@ -257,7 +282,7 @@ export async function invokeRoute(
         return null
       }
       if (isTextAttachment(fname)) {
-        openTab(pid, fname, fname.slice(0, fname.lastIndexOf('.')))
+        openTab(pid, fname, fname.slice(0, fname.lastIndexOf('.')), undefined, attachmentId)
         return null
       }
       const deps = getDeps()
@@ -266,7 +291,7 @@ export async function invokeRoute(
         : null
       const title
         = (typeof paper?.title === 'string' && paper.title) || fname.replace(/\.pdf$/i, '')
-      openTab(pid, fname, title, page)
+      openTab(pid, fname, title, page, attachmentId)
       return null
     }
     case 'open_preview':

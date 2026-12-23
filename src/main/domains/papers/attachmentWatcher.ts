@@ -1,10 +1,9 @@
-import { existsSync, lstatSync } from 'node:fs'
-import { extname, relative, sep } from 'node:path'
-import { getAttachmentByItem, renameAttachmentRow } from '@main/domains/attachments'
+import { relative, sep } from 'node:path'
+import { observeAttachmentMoves, reconcileAttachments } from '@main/domains/attachments'
 import { paperIds } from '@main/domains/papers/repos/papers'
 import { type Core, type Emitter } from '@main/infra/core'
-import { documentOwner, registerDocument } from '@main/infra/documentFiles'
-import { attachmentPath, attachmentsRoot } from '@main/infra/paths'
+import { attachmentsRoot } from '@main/infra/paths'
+import { isPastedImageFileName, PASTED_IMAGE_FOLDER } from '@shared/lib/markdownImages'
 import { sanitizeId } from '@shared/lib/sanitize'
 import { type FSWatcher, watch } from 'chokidar'
 import log from 'electron-log/main'
@@ -13,18 +12,26 @@ import { mkdirSync } from 'fs-extra'
 const watcherLog = log.scope('attachments-watcher')
 
 /**
+ * @description 隐藏目录中仅监听条目根下合法的粘贴图片。
+ */
+function ignoredPath(parts: string[]): boolean {
+  if (parts[1] === PASTED_IMAGE_FOLDER && !parts[0]?.startsWith('.'))
+    return parts.length > 2 && (parts.length !== 3 || !isPastedImageFileName(parts[2]))
+  return parts.some(part => part.startsWith('.'))
+}
+
+/**
  * @description 递归监听附件根目录，并将文件变化合并为论文级刷新事件。
  * @param core PaperBrain 存储上下文。
  * @param emit 主进程事件广播器。
  */
 export class AttachmentWatcher {
-  private readonly identities = new Map<string, string>()
-  private readonly removed = new Map<string, string>()
   private ready = false
   private readonly core: Core
   private readonly root: string
   private readonly watcher: FSWatcher
   private readonly emit: Emitter
+  private readonly stopObserving: () => void
   private paperIdsByFolder = new Map<string, string | null>()
   private readonly paperTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly changedFilesByPaper = new Map<string, Set<string>>()
@@ -40,6 +47,7 @@ export class AttachmentWatcher {
     this.core = core
     this.root = attachmentsRoot(core.dataDir)
     this.emit = emit
+    this.stopObserving = observeAttachmentMoves(core, emit)
     mkdirSync(this.root, { recursive: true })
     this.refreshPaperFolders(core)
     this.watcher = watch(this.root, {
@@ -48,26 +56,13 @@ export class AttachmentWatcher {
       awaitWriteFinish: { stabilityThreshold: 600, pollInterval: 100 },
       ignored: (path) => {
         const relativePath = relative(this.root, path)
-        return relativePath !== '' && relativePath.split(sep).some(part => part.startsWith('.'))
+        return relativePath !== '' && ignoredPath(relativePath.split(sep))
       },
     })
     this.watcher.once('ready', () => {
       this.ready = true
     })
     this.watcher.on('all', (event, path) => {
-      if (event === 'unlink') {
-        const identity = this.identities.get(path)
-        if (identity)
-          this.removed.set(path, identity)
-        this.identities.delete(path)
-      }
-      else if (event === 'add' || event === 'change') {
-        const identity = this.identity(path)
-        if (identity)
-          this.identities.set(path, identity)
-        else
-          this.identities.delete(path)
-      }
       if (this.ready || (event !== 'add' && event !== 'addDir'))
         this.handleChange(core, path)
     })
@@ -79,84 +74,14 @@ export class AttachmentWatcher {
   }
 
   /**
-   * @description 仅跟随拥有稳定身份且无硬链接的普通文件。
-   */
-  private identity(path: string): string | undefined {
-    try {
-      const stat = lstatSync(path, { bigint: true, throwIfNoEntry: false })
-      if (stat?.isFile() && stat.nlink === 1n && stat.ino && stat.birthtimeNs > 0n)
-        return [stat.dev, stat.ino, stat.birthtimeNs].join(':')
-    }
-    catch (error) {
-      watcherLog.warn('文件身份读取失败', error)
-    }
-    return undefined
-  }
-
-  /**
-   * @description 仅在同一条目内配对消失的旧路径和唯一的新路径，提交前复核磁盘。
-   */
-  private moves(paperId: string, names: string[]): Array<{ from: string, to: string }> {
-    const moves: Array<{ from: string, to: string }> = []
-    const targets = new Map<string, string[]>()
-    for (const name of names) {
-      try {
-        const id = this.identities.get(attachmentPath(this.core, paperId, name))
-        if (id) {
-          targets.set(id, [
-            ...targets.get(id) ?? [],
-            name,
-          ])
-        }
-      }
-      catch (error) {
-        watcherLog.warn('跳过无效附件路径', error)
-      }
-    }
-    for (const from of names) {
-      try {
-        const oldPath = attachmentPath(this.core, paperId, from)
-        const id = this.removed.get(oldPath)
-        this.removed.delete(oldPath)
-        if (!id || existsSync(oldPath))
-          continue
-        const candidates = targets.get(id)
-        if (candidates?.length !== 1)
-          continue
-        const to = candidates[0]
-        const path = attachmentPath(this.core, paperId, to)
-        if (this.identity(path) !== id || extname(from).toLowerCase() !== extname(to).toLowerCase() || documentOwner(path))
-          continue
-        const row = getAttachmentByItem(this.core.handle, paperId, from)
-        if (row) {
-          if (getAttachmentByItem(this.core.handle, paperId, to))
-            continue
-          renameAttachmentRow(this.core.handle, row.id, to)
-        }
-        const owner = documentOwner(oldPath)
-        if (owner) {
-          registerDocument(path, owner.id, owner.dirty ? 'dirty' : 'clean')
-          registerDocument(oldPath, owner.id, 'release')
-        }
-        moves.push({ from, to })
-      }
-      catch (error) {
-        watcherLog.warn('附件路径迁移失败', error)
-      }
-    }
-    return moves
-  }
-
-  /**
    * @description 停止监听并清理待处理的刷新定时器。
    * @returns 监听器关闭完成后兑现。
    */
   close(): Promise<void> {
     this.closed = true
+    this.stopObserving()
     for (const timer of this.paperTimers.values()) clearTimeout(timer)
     for (const timer of this.unknownFolderTimers.values()) clearTimeout(timer)
-    this.identities.clear()
-    this.removed.clear()
     this.paperTimers.clear()
     this.changedFilesByPaper.clear()
     this.unknownFolderTimers.clear()
@@ -175,7 +100,7 @@ export class AttachmentWatcher {
     if (!relativePath || relativePath.startsWith(`..${sep}`))
       return
     const parts = relativePath.split(sep)
-    if (parts.length < 2 || parts.some(part => part.startsWith('.')))
+    if (parts.length < 2 || ignoredPath(parts))
       return
 
     const paperId = this.paperIdsByFolder.get(parts[0])
@@ -240,7 +165,7 @@ export class AttachmentWatcher {
             payload.fileNames = fileNames
           this.emit('attachments-changed', {
             ...payload,
-            moves: this.moves(paperId, fileNames),
+            moves: reconcileAttachments(this.core, paperId, 'watch'),
           })
         }
       }, 850),
