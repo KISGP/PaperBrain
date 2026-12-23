@@ -1,5 +1,6 @@
 import * as monaco from 'monaco-editor'
 import { LATEX_COMMAND_MAP, LATEX_COMMANDS, LATEX_ENVIRONMENT_MAP, LATEX_ENVIRONMENTS } from './latexCommands'
+import { getLatexFoldingRanges } from './latexFolding'
 import { getLatexWorkspaceFiles, getWorkspaceBibKeyRefs, getWorkspaceLabelRefs } from './latexWorkspaceIndex'
 
 const CONTEXT_WINDOW_CHARS = 300
@@ -19,6 +20,7 @@ const BIB_FILE_RE = /\.bib$/i
 const GRAPHICS_FILE_RE = /\.(?:png|jpe?g|gif|webp|bmp|pdf|eps)$/i
 
 let providersRegistered = false
+const foldingCache = new WeakMap<monaco.editor.ITextModel, { version: number, ranges: monaco.languages.FoldingRange[] }>()
 
 /**
  * @description 光标前文本是否处于数学模式（$ 奇偶性 + 未闭合 \( 的近似判定；仅影响排序不影响可用性）。
@@ -259,7 +261,7 @@ function provideHover(
 }
 
 /**
- * @description 注册 LaTeX 语言的补全与悬停 provider（每个渲染进程只注册一次）。
+ * @description 注册 LaTeX 语言的补全、悬停和折叠提供器（每个渲染进程只注册一次）。
  */
 export function ensureLatexProvidersRegistered(): void {
   if (providersRegistered)
@@ -271,5 +273,18 @@ export function ensureLatexProvidersRegistered(): void {
   })
   monaco.languages.registerHoverProvider('latex', {
     provideHover: (model, position) => provideHover(model, position),
+  })
+  monaco.languages.registerFoldingRangeProvider('latex', {
+    provideFoldingRanges: (model, _context, token) => {
+      if (token.isCancellationRequested || model.isDisposed() || /\.(?:bib|bst)$/i.test(model.uri.path))
+        return []
+      const version = model.getVersionId()
+      const cached = foldingCache.get(model)
+      if (cached?.version === version)
+        return cached.ranges
+      const ranges = getLatexFoldingRanges(model.getValue())
+      foldingCache.set(model, { version, ranges })
+      return ranges
+    },
   })
 }
