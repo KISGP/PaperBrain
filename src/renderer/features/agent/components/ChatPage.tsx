@@ -18,12 +18,10 @@ import {
   MessageScrollerViewport,
 } from '@renderer/features/agent/components/ai/message-scroller'
 import { PermissionPrompt } from '@renderer/features/agent/components/ai/permission-prompt'
-import { RecoveryMarker } from '@renderer/features/agent/components/ai/recovery-marker'
 import { ChatMessages } from '@renderer/features/agent/components/ChatMessages'
 import { setModelOptionPreservingReasoning } from '@renderer/features/agent/lib/modelOptions'
 import { type ChatAttachDraft } from '@renderer/features/agent/store'
 import { type ChatCardItem, useChatStore } from '@renderer/features/agent/store/chat'
-import { hasMissingLegacyImages } from '@renderer/features/agent/store/chatRows'
 import { agentIconOf } from '@renderer/lib/agentIcons'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
@@ -228,9 +226,9 @@ function ConversationHost({ children }: { children: React.ReactNode }) {
   return (
     <MessageScrollerProvider>
       <MessageScroller className="min-h-0 flex-1">
-        <MessageScrollerViewport>
-          <MessageScrollerContent className="px-4 py-3">
-            <div className="mx-auto flex w-full max-w-180 flex-col gap-3">{children}</div>
+        <MessageScrollerViewport className="px-4">
+          <MessageScrollerContent className="py-3">
+            {children}
           </MessageScrollerContent>
         </MessageScrollerViewport>
         <MessageScrollerButton />
@@ -284,9 +282,6 @@ export default function ChatPage() {
       contextUsage: current.contextUsage,
       connecting: current.connecting,
       connectError: current.connectError,
-      contextRebuilt: current.contextRebuilt,
-      contextSeedPending: current.contextSeedPending,
-      missingLegacyImages: hasMissingLegacyImages(current.msgs),
       permission: current.permissionRequests[0],
     }
   }))
@@ -750,9 +745,6 @@ export default function ChatPage() {
             )
           : (
               <>
-                {conv.contextRebuilt && (
-                  <RecoveryMarker pending={conv.contextSeedPending} missingImages={conv.missingLegacyImages} />
-                )}
 
                 {conv.empty
                   ? (

@@ -3,7 +3,7 @@
  * 上游建议的「围栏代码块路由 Code Block」依赖 Streamdown 组件替换面，当前版本不支持，代码块维持 Streamdown 自渲染。
  */
 
-import { normalizeMathDelimiters, streamdownPlugins } from '@renderer/features/agent/components/ai/streamdownShared'
+import { normalizeMathDelimiters, streamdownLayoutClassName, streamdownPlugins } from '@renderer/features/agent/components/ai/streamdownShared'
 import { cn } from '@renderer/lib/cn'
 import { useResolvedTheme } from '@renderer/lib/theme'
 import { type ComponentProps, memo } from 'react'
@@ -18,7 +18,7 @@ export const Response = memo(
     return (
       <Streamdown
         key={dark ? 'dark' : 'light'}
-        className={cn('[&>*:first-child]:mt-0 [&>*:last-child]:mb-0', className)}
+        className={cn('[&>*:first-child]:mt-0 [&>*:last-child]:mb-0', className, streamdownLayoutClassName)}
         plugins={streamdownPlugins}
         {...props}
       >

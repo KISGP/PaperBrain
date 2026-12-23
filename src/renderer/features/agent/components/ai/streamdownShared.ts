@@ -16,6 +16,11 @@ export const streamdownPlugins = {
   mermaid: mermaidDiagramPlugin,
 }
 
+/**
+ * @description 消息内的块公式在列内滚动，公式本体保留完整宽度以便访问两端。
+ */
+export const streamdownLayoutClassName = 'min-w-0 max-w-full [&_.katex-display]:max-w-full [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display>.katex]:w-max [&_.katex-display>.katex]:min-w-full'
+
 /** i 前紧邻的连续反斜杠个数，用于转义奇偶判定。 */
 function slashesBefore(text: string, index: number): number {
   let slashes = 0

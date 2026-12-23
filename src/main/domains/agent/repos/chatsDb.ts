@@ -62,6 +62,24 @@ export const chatMessages = sqliteTable(
 )
 
 /**
+ * @description 历史恢复提示的消息边界和关闭状态。
+ */
+export const chatRecoveryMarkers = sqliteTable(
+  'chat_recovery_markers',
+  {
+    sessionId: text('session_id').notNull().references(() => chatSessions.id, { onDelete: 'cascade' }),
+    beforeSeq: integer('before_seq').notNull(),
+    pending: integer('pending', { mode: 'boolean' }).notNull().default(true),
+    dismissed: integer('dismissed', { mode: 'boolean' }).notNull().default(false),
+  },
+  t => [
+    primaryKey({
+      columns: [t.sessionId, t.beforeSeq],
+    }),
+  ],
+)
+
+/**
  * @description 打开 chats 库连接（走 infra 统一装配）并确保建表与版本就绪；目录不存在则创建。
  * @remarks 建表或迁移失败时关闭已打开的连接并原样抛出（SchemaGateError 由启动层阻断）。
  */
@@ -69,7 +87,7 @@ export function openChatsConn(dataDir: string): DbHandle {
   mkdirSync(dataDir, { recursive: true })
   const handle = openSqlite(join(dataDir, 'chats.sqlite'))
   try {
-    ensureSchema(handle, [chatSessions, chatMessages], chatsMigrations, CHATS_SCHEMA_VERSION)
+    ensureSchema(handle, [chatSessions, chatMessages, chatRecoveryMarkers], chatsMigrations, CHATS_SCHEMA_VERSION)
     return handle
   }
   catch (error) {

@@ -10,7 +10,7 @@ import { performance } from 'node:perf_hooks'
 import { AdapterPool } from '@main/domains/agent/adapter'
 import { McpBridge } from '@main/domains/agent/mcpBridge'
 import { ProbeService } from '@main/domains/agent/probe'
-import { appendChatMessage, bindAcpSession, cleanupChatMedia, completeChatTurn, createChatSession, deleteChatSession, deletePaperChatSessions, ensurePaperChatSession, getChatSession, hasChatMessages, listChatMessages, listChatSessions, renameChatSession, saveChatMessages, setAutomaticChatTitle, setChatAgentId, setContextSeedPending, upsertChatMessage } from '@main/domains/agent/repos/chat'
+import { appendChatMessage, bindAcpSession, cleanupChatMedia, completeChatTurn, createChatSession, deleteChatSession, deletePaperChatSessions, dismissChatRecoveryMarker, ensurePaperChatSession, getChatSession, hasChatMessages, listChatMessages, listChatRecoveryMarkers, listChatSessions, recordChatRecoveryMarker, renameChatSession, saveChatMessages, setAutomaticChatTitle, setChatAgentId, setContextSeedPending, upsertChatMessage } from '@main/domains/agent/repos/chat'
 import { sessionKeyOf, SessionStore } from '@main/domains/agent/sessions'
 import { type AgentUpdate, type CanvasSource, type ChatDataSources, type FigureImageSource, type FormulaSource, IDLE_KILL_MS, type Session, svcLog } from '@main/domains/agent/types'
 import { type Core, type Emitter } from '@main/infra/core'
@@ -19,7 +19,7 @@ import { papers } from '@main/infra/db/drizzle'
 import { AGENT_TOOL_GROUPS, toolGroupEnabledOf, toolGroupOf } from '@shared/agent/toolGroups'
 import { chatDocKey, paperDocKey } from '@shared/docKey'
 import { annColorsOf } from '@shared/lib/annColors'
-import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatMessage, type ChatSession, type PromptPart } from '@shared/types'
+import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatMessage, type ChatRecoveryMarker, type ChatSession, type PromptPart } from '@shared/types'
 
 // 域类型统一从这里出口（commands.ts / api 消费方按此 import）
 export type { AgentInfo, AgentTestResult, AgentUpdate, AnnotateResolve } from '@main/domains/agent/types'
@@ -391,6 +391,30 @@ export class AgentService {
   }
 
   /**
+   * @description 读取会话中尚未关闭的历史恢复提示。
+   * @param chatId 本地会话标识。
+   * @returns 按消息顺序排列的提示。
+   */
+  listChatRecoveryMarkers(chatId: string): ChatRecoveryMarker[] {
+    return listChatRecoveryMarkers(this.chatsHandle, chatId)
+  }
+
+  /**
+   * @description 关闭提示并通知其他窗口刷新。
+   * @param chatId 本地会话标识。
+   * @param beforeSeq 提示所在消息边界。
+   * @returns 关闭状态是否发生变化。
+   */
+  dismissChatRecoveryMarker(chatId: string, beforeSeq: number): { ok: boolean } {
+    if (!Number.isInteger(beforeSeq) || beforeSeq <= 0)
+      throw new Error('聊天提示顺序无效')
+    const changed = dismissChatRecoveryMarker(this.chatsHandle, chatId, beforeSeq)
+    if (changed)
+      this.emit('chat-recovery-changed', { chatId })
+    return { ok: changed }
+  }
+
+  /**
    * @description turn 终态整批落库（会话内全量替换，seq 按数组序重排）。
    * @throws 会话不存在时抛错。
    */
@@ -458,6 +482,7 @@ export class AgentService {
       throw new Error('聊天消息顺序无效')
     const completed = completeChatTurn(this.chatsHandle, chatId, userSeq)
     if (completed) {
+      this.emit('chat-recovery-changed', { chatId })
       const session = this.store.getByKey(sessionKeyOf(row.agentId, chatDocKey(chatId)))
       if (session)
         session.contextSeedPending = false
@@ -525,6 +550,7 @@ export class AgentService {
    * @param agentId 负责该会话的 agent 标识。
    * @param chatId 要打开的聊天会话标识。
    * @param pages 论文绑定会话的锚点页文本（懒取；全局会话不传）。批注定位与 get_page_text 依赖该文本。
+   * @param seedBeforeSeq 已追加的用户消息顺序号，供恢复提示定位。
    * @returns resumed=false 表示原生上下文重建（渲染层提示上下文已重建）。
    * @remarks 存量 cwd 与当前存储根不一致时不做原生恢复（OpenCode 等引擎要求 cwd 与创建时一致）；
    *   session/load 的历史回放事件在转发层抑制，库内持久化消息仍是展示唯一来源。
@@ -534,10 +560,13 @@ export class AgentService {
     agentId: string,
     chatId: string,
     pages?: string[],
+    seedBeforeSeq?: number,
   ): Promise<{ sessionId: string, configOptions: unknown[], modes: AgentModeState | null, pendingPermissions: AgentPermissionRequest[], resumed: boolean, contextSeedPending: boolean }> {
     const row = getChatSession(this.chatsHandle, chatId)
     if (!row)
       throw new Error('聊天会话不存在')
+    if (seedBeforeSeq !== undefined && (!Number.isInteger(seedBeforeSeq) || seedBeforeSeq < 0))
+      throw new Error('聊天消息顺序无效')
     const docKey = docKeyOf(row)
     // 会话按聊天隔离：同文档多个聊天各自建立 ACP 会话；MCP 工具经 activeByDoc 取当前会话
     const sessionKey = sessionKeyOf(agentId, chatDocKey(chatId))
@@ -552,7 +581,7 @@ export class AgentService {
       opening.count++
       this.openingTitles.set(agentId, opening)
       try {
-        return await this.doOpenChatSession(agentId, chatId, docKey, sessionKey, pages ?? [])
+        return await this.doOpenChatSession(agentId, chatId, docKey, sessionKey, pages ?? [], seedBeforeSeq)
       }
       finally {
         if (--opening.count === 0)
@@ -570,6 +599,7 @@ export class AgentService {
     docKey: string,
     sessionKey: string,
     pages: string[],
+    seedBeforeSeq?: number,
   ): Promise<{ sessionId: string, configOptions: unknown[], modes: AgentModeState | null, pendingPermissions: AgentPermissionRequest[], resumed: boolean, contextSeedPending: boolean }> {
     const again = this.store.getByKey(sessionKey)
     if (again)
@@ -598,6 +628,17 @@ export class AgentService {
     this.store.register(session, sessionKey)
     this.bridge.bindNewSession(agentId, docKey, session)
     bindAcpSession(this.chatsHandle, chatId, opened.id, this.dataDir, opened.contextSeedPending)
+    if (opened.contextSeedPending) {
+      try {
+        if (recordChatRecoveryMarker(this.chatsHandle, chatId, seedBeforeSeq))
+          this.emit('chat-recovery-changed', { chatId })
+      }
+      catch (error) {
+        svcLog.warn(`历史恢复提示保存失败 chatId=${chatId}: ${error instanceof Error
+          ? error.message
+          : String(error)}`)
+      }
+    }
     const earlyTitle = this.openingTitles.get(agentId)?.titles.get(opened.id)
     if (earlyTitle)
       this.updateAutomaticTitle(chatId, earlyTitle, 'agent')

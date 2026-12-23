@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { chatMessages, chatSessions, createChatSession, getChatSession, renameChatSession, setAutomaticChatTitle } from '@main/domains/agent'
+import { chatMessages, chatRecoveryMarkers, chatSessions, createChatSession, getChatSession, renameChatSession, setAutomaticChatTitle } from '@main/domains/agent'
 import { closeSqlite, openSqlite } from '@main/infra/db/client'
 import { generateSchemaSql } from '@main/infra/db/ddl'
 import { extraSchemaSql, localTables, serverSchemaTables } from '@main/infra/db/drizzle'
@@ -72,7 +72,7 @@ function runDatabaseSelfCheck(scratchDir: string): boolean {
     },
     {
       label: 'chats.sqlite',
-      tables: [chatSessions, chatMessages],
+      tables: [chatSessions, chatMessages, chatRecoveryMarkers],
       migrations: chatsMigrations,
       targetVersion: CHATS_SCHEMA_VERSION,
       extraSchemaSql: [],
@@ -133,7 +133,7 @@ function runDatabaseSelfCheck(scratchDir: string): boolean {
 function checkChatTitleUpdates(): void {
   const handle = openSqlite(':memory:')
   try {
-    ensureSchema(handle, [chatSessions, chatMessages], chatsMigrations, CHATS_SCHEMA_VERSION)
+    ensureSchema(handle, [chatSessions, chatMessages, chatRecoveryMarkers], chatsMigrations, CHATS_SCHEMA_VERSION)
     const row = createChatSession(handle, 'codex', '')
     assert.equal(row.titleSource, 'default')
     assert.equal(setAutomaticChatTitle(handle, row.id, '首条消息', 'message')?.titleSource, 'message')

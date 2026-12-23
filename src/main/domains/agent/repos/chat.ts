@@ -4,10 +4,10 @@
  */
 
 import { collectOrphanChatMedia, restoreChatInputParts, storeChatInputParts } from '@main/domains/agent/chatMedia'
-import { chatMessages, chatSessions } from '@main/domains/agent/repos/chatsDb'
+import { chatMessages, chatRecoveryMarkers, chatSessions } from '@main/domains/agent/repos/chatsDb'
 import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { parseLoose } from '@main/infra/db/mappers'
-import { type ChatMessage, type ChatSession } from '@shared/types'
+import { type ChatMessage, type ChatRecoveryMarker, type ChatSession } from '@shared/types'
 import { and, desc, eq, ne } from 'drizzle-orm'
 
 /**
@@ -94,6 +94,60 @@ export function hasChatMessages(handle: DbHandle, sessionId: string): boolean {
     .where(eq(chatMessages.sessionId, sessionId))
     .limit(1)
     .get() != null
+}
+
+/**
+ * @description 读取尚未关闭的历史恢复提示。
+ * @param handle chats.sqlite 连接。
+ * @param sessionId 本地会话标识。
+ * @returns 按消息边界排序的提示。
+ */
+export function listChatRecoveryMarkers(handle: DbHandle, sessionId: string): ChatRecoveryMarker[] {
+  return handle.db.select({ beforeSeq: chatRecoveryMarkers.beforeSeq, pending: chatRecoveryMarkers.pending })
+    .from(chatRecoveryMarkers)
+    .where(and(eq(chatRecoveryMarkers.sessionId, sessionId), eq(chatRecoveryMarkers.dismissed, false)))
+    .orderBy(chatRecoveryMarkers.beforeSeq)
+    .all()
+}
+
+/**
+ * @description 在历史注入边界记录提示，保留同一边界的关闭状态。
+ * @param handle chats.sqlite 连接。
+ * @param sessionId 本地会话标识。
+ * @param beforeSeq 已追加的用户消息顺序号，打开时未追加则省略。
+ * @returns 提示发生变化时为 true。
+ */
+export function recordChatRecoveryMarker(handle: DbHandle, sessionId: string, beforeSeq?: number): boolean {
+  const last = handle.db.select({ seq: chatMessages.seq, role: chatMessages.role }).from(chatMessages).where(eq(chatMessages.sessionId, sessionId)).orderBy(desc(chatMessages.seq)).limit(1).get()
+  if (!last || (beforeSeq !== undefined && (beforeSeq !== last.seq || last.role !== 'user')))
+    return false
+  const boundary = beforeSeq ?? last.seq + 1
+  if (boundary <= 0)
+    return false
+  return handle.raw.transaction(() => {
+    const removed = handle.db.delete(chatRecoveryMarkers).where(and(
+      eq(chatRecoveryMarkers.sessionId, sessionId),
+      eq(chatRecoveryMarkers.pending, true),
+      ne(chatRecoveryMarkers.beforeSeq, boundary),
+    )).run().changes
+    const inserted = handle.db.insert(chatRecoveryMarkers).values({ sessionId, beforeSeq: boundary }).onConflictDoNothing().run().changes
+    return removed > 0 || inserted > 0
+  })()
+}
+
+/**
+ * @description 关闭指定历史恢复提示，保留记录以避免重复显示。
+ * @param handle chats.sqlite 连接。
+ * @param sessionId 本地会话标识。
+ * @param beforeSeq 提示所在消息边界。
+ * @returns 关闭状态发生变化时为 true。
+ */
+export function dismissChatRecoveryMarker(handle: DbHandle, sessionId: string, beforeSeq: number): boolean {
+  return handle.db.update(chatRecoveryMarkers).set({ dismissed: true }).where(and(
+    eq(chatRecoveryMarkers.sessionId, sessionId),
+    eq(chatRecoveryMarkers.beforeSeq, beforeSeq),
+    eq(chatRecoveryMarkers.dismissed, false),
+  )).run().changes > 0
 }
 
 /**
@@ -246,6 +300,27 @@ export async function saveChatMessages(handle: DbHandle, dataDir: string, sessio
       inputParts: await storeChatInputParts(dataDir, message.inputParts),
     })))
     handle.db.transaction((tx) => {
+      const markers = tx.select({ beforeSeq: chatRecoveryMarkers.beforeSeq })
+        .from(chatRecoveryMarkers)
+        .where(eq(chatRecoveryMarkers.sessionId, sessionId))
+        .all()
+      if (markers.length) {
+        // 整批替换必须保留提示之前的消息及边界对应的消息，避免提示移到错误位置。
+        const boundary = Math.max(...markers.map(marker => marker.beforeSeq))
+        const previous = tx.select({ seq: chatMessages.seq, role: chatMessages.role, createdAt: chatMessages.createdAt })
+          .from(chatMessages)
+          .where(eq(chatMessages.sessionId, sessionId))
+          .all()
+        for (const row of previous) {
+          if (row.seq > boundary)
+            continue
+          const next = messages[row.seq]
+          if (!next || next.role !== row.role || next.createdAt !== row.createdAt)
+            throw new Error('聊天消息顺序已变化，无法保留历史恢复提示')
+        }
+        if (messages.length < boundary)
+          throw new Error('聊天消息顺序已变化，无法保留历史恢复提示')
+      }
       tx.delete(chatMessages).where(eq(chatMessages.sessionId, sessionId)).run()
       prepared.forEach(({ message: m, inputParts }, i) => {
         tx.insert(chatMessages)
@@ -336,7 +411,14 @@ export function completeChatTurn(handle: DbHandle, sessionId: string, userSeq: n
     .get()
   if (latestUser?.seq !== userSeq)
     return false
-  setContextSeedPending(handle, sessionId, false)
+  handle.raw.transaction(() => {
+    setContextSeedPending(handle, sessionId, false)
+    handle.db.update(chatRecoveryMarkers).set({ pending: false }).where(and(
+      eq(chatRecoveryMarkers.sessionId, sessionId),
+      eq(chatRecoveryMarkers.beforeSeq, userSeq),
+      eq(chatRecoveryMarkers.pending, true),
+    )).run()
+  })()
   return true
 }
 

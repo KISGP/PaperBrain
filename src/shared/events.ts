@@ -104,6 +104,8 @@ export interface BackendEventPayload {
   // ---- agent ----
   'agent-update': AgentUpdatePayload
   'chat-session-title-changed': ChatSession
+  /** 聊天历史恢复提示已更新。 */
+  'chat-recovery-changed': { chatId: string }
   'agent-permission-request': AgentPermissionRequest
   'agent-permission-resolved': { sessionId: string, requestId: string }
   'agent-presets-changed': undefined

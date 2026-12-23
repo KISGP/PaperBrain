@@ -6,14 +6,18 @@
 import { Bubble, BubbleContent } from '@renderer/features/agent/components/ai/bubble'
 import { ChainOfThought, GeneratingLine, toolInfo } from '@renderer/features/agent/components/ai/chain-of-thought'
 import { ChatInputImages } from '@renderer/features/agent/components/ai/chat-input-images'
+import { ChatNotice } from '@renderer/features/agent/components/ai/chat-notice'
 import { CopyReplyButton } from '@renderer/features/agent/components/ai/copy-reply-button'
 import { Message, MessageContent } from '@renderer/features/agent/components/ai/message'
 import { MessageScrollerItem } from '@renderer/features/agent/components/ai/message-scroller'
+import { type DisplayRecoveryMarker, RecoveryMarkerAt, useChatRecoveryMarkers } from '@renderer/features/agent/components/ai/recovery-marker'
 import { Response } from '@renderer/features/agent/components/ai/response'
 import { parseSearchCards, SearchCards } from '@renderer/features/agent/components/SearchCards'
 import { type AgentMsg } from '@renderer/features/agent/store'
 import { type ChatCardItem, useChatStore } from '@renderer/features/agent/store/chat'
-import { memo, useCallback } from 'react'
+import { Fragment, memo, useCallback } from 'react'
+
+const NO_MESSAGES: AgentMsg[] = []
 
 const PROSE_CLS
   = 'select-text text-base leading-relaxed text-text '
@@ -35,7 +39,7 @@ function searchCardsOf(m: AgentMsg): { results: ChatCardItem[], source: string }
 }
 
 type RenderItem
-  = | { key: number, group: true, items: AgentMsg[], active: boolean, keepOpen: boolean }
+  = | { key: number, group: true, items: AgentMsg[], active: boolean, keepOpen: boolean, idx: number }
     | { key: number, group: false, msg: AgentMsg, idx: number }
 
 /**
@@ -44,11 +48,19 @@ type RenderItem
 function MessageList({
   msgs,
   busy,
+  offset,
+  markers,
+  onDismiss,
+  showEnd = false,
   onAddCard,
   onLocate,
 }: MessageActions & {
   msgs: AgentMsg[]
   busy: boolean
+  offset: number
+  markers: DisplayRecoveryMarker[]
+  onDismiss: (beforeSeq: number) => Promise<void>
+  showEnd?: boolean
 }) {
   const cardStates = useChatStore(s => s.cardStates)
   const renderToolBody = useCallback((m: AgentMsg) => {
@@ -70,8 +82,10 @@ function MessageList({
   while (i < msgs.length) {
     const m = msgs[i]
     if (m.role === 'thought' || m.role === 'tool') {
+      const start = i
       const groupItems: AgentMsg[] = []
-      while (i < msgs.length && (msgs[i].role === 'thought' || msgs[i].role === 'tool')) {
+      while (i < msgs.length && (msgs[i].role === 'thought' || msgs[i].role === 'tool')
+        && (i === start || !markers.some(marker => marker.beforeSeq === offset + i))) {
         groupItems.push(msgs[i])
         i++
       }
@@ -80,6 +94,7 @@ function MessageList({
       items.push({
         key: groupItems[0].id,
         group: true,
+        idx: start,
         items: groupItems,
         active: busy && i - 1 === msgs.length - 1,
         keepOpen,
@@ -139,36 +154,19 @@ function MessageList({
         </Message>
       )
     }
-    if (m.role === 'error') {
-      return (
-        <div
-          key={m.id}
-          className="self-stretch rounded-lg border border-danger/40 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap text-danger-text select-text"
-        >
-          {m.text}
-        </div>
-      )
-    }
-    if (m.role === 'system') {
-      return (
-        <div key={m.id} className="self-center rounded-md border border-hairline px-3 py-1.5 text-xs text-faint">
-          {m.text}
-        </div>
-      )
-    }
-    return (
-      <div key={m.id} className="flex items-center gap-1.5 text-xs text-faint">
-        {m.text}
-      </div>
-    )
+    if (m.role === 'error' || m.role === 'system')
+      return <ChatNotice kind={m.role} text={m.text} />
+    return null
   }
   return (
     <>
       {items.map(it => (
-        <MessageScrollerItem key={it.key} className="flex flex-col">
-          {renderItem(it)}
-        </MessageScrollerItem>
+        <Fragment key={it.key}>
+          <RecoveryMarkerAt beforeSeq={offset + it.idx} markers={markers} onDismiss={onDismiss} />
+          <MessageScrollerItem className="flex flex-col">{renderItem(it)}</MessageScrollerItem>
+        </Fragment>
       ))}
+      {showEnd && <RecoveryMarkerAt beforeSeq={offset + msgs.length} markers={markers} onDismiss={onDismiss} />}
       {waiting && <GeneratingLine />}
     </>
   )
@@ -181,6 +179,11 @@ interface MessageActions {
 
 const History = memo(MessageList, (prev, next) =>
   prev.busy === next.busy
+  && prev.offset === next.offset
+  && prev.onDismiss === next.onDismiss
+  && prev.markers.length === next.markers.length
+  && prev.markers.every((marker, i) => marker.beforeSeq === next.markers[i].beforeSeq
+    && marker.pending === next.markers[i].pending && marker.missingImages === next.markers[i].missingImages)
   && prev.onAddCard === next.onAddCard
   && prev.onLocate === next.onLocate
   && prev.msgs.length === next.msgs.length
@@ -189,13 +192,14 @@ const History = memo(MessageList, (prev, next) =>
 function ChatMessagesInner({ chatId, busy, ...actions }: MessageActions & { chatId: string, busy: boolean }) {
   // 按用户消息划分轮次，工具回填修改历史消息时仍能刷新对应内容。
   const msgs = useChatStore(s => s.convs[chatId]?.msgs)
+  const { markers, dismiss } = useChatRecoveryMarkers(chatId, msgs ?? NO_MESSAGES)
   if (!msgs)
     return null
   const start = Math.max(0, msgs.findLastIndex(m => m.role === 'user'))
   return (
     <>
-      <History msgs={msgs.slice(0, start)} busy={false} {...actions} />
-      <MessageList msgs={msgs.slice(start)} busy={busy} {...actions} />
+      <History msgs={msgs.slice(0, start)} busy={false} offset={0} markers={markers} onDismiss={dismiss} {...actions} />
+      <MessageList msgs={msgs.slice(start)} busy={busy} offset={start} markers={markers} onDismiss={dismiss} showEnd {...actions} />
     </>
   )
 }

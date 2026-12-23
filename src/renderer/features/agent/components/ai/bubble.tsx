@@ -9,7 +9,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
 
 const bubbleVariants = cva(
-  'group/bubble relative flex w-fit min-w-0 flex-col rounded-xl px-3.5 py-2 text-base leading-relaxed',
+  'group/bubble relative flex w-fit max-w-full min-w-0 flex-col rounded-xl px-3.5 py-2 text-base leading-relaxed',
   {
     variants: {
       variant: {

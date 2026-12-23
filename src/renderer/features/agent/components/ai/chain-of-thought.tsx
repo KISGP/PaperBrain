@@ -6,7 +6,7 @@
  */
 
 import { CodeBlock, CodeBlockContent } from '@renderer/components/widget/CodeBlock'
-import { normalizeMathDelimiters, streamdownPlugins } from '@renderer/features/agent/components/ai/streamdownShared'
+import { normalizeMathDelimiters, streamdownLayoutClassName, streamdownPlugins } from '@renderer/features/agent/components/ai/streamdownShared'
 import {
   Trace,
   TraceCollapsible,
@@ -84,7 +84,7 @@ const ThoughtStep = memo(({ msg, running }: { msg: AgentMsg, running: boolean })
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent className="ml-1.5 border-l border-chipborder py-1 pl-3">
         <div className="max-h-72 overflow-y-auto text-sm leading-relaxed">
-          <Streamdown plugins={streamdownPlugins}>
+          <Streamdown className={streamdownLayoutClassName} plugins={streamdownPlugins}>
             {normalizeMathDelimiters(msg.text)}
           </Streamdown>
         </div>

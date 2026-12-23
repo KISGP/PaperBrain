@@ -850,6 +850,16 @@ export interface ChatSession {
 }
 
 /**
+ * @description 聊天流中尚未关闭的历史恢复提示。
+ */
+export interface ChatRecoveryMarker {
+  /** 提示所在边界，显示在该顺序号的消息之前。 */
+  beforeSeq: number
+  /** 是否等待下一次历史注入完成。 */
+  pending: boolean
+}
+
+/**
  * @description 全局聊天消息（chat_messages 表行；与会话内顺序 seq 一一对应，turn 终态整批落库）。
  */
 export interface ChatMessage {

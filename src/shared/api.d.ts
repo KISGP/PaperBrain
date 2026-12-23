@@ -47,6 +47,7 @@ import {
   type BulkAddResult,
   type BulkPaperSpec,
   type ChatMessage,
+  type ChatRecoveryMarker,
   type ChatSession,
   type DictPayload,
   type Feed,
@@ -1397,6 +1398,14 @@ export interface Api extends ZoteroApi {
    */
   chatMessagesList: (sessionId: string) => Promise<ChatMessage[]>
   /**
+   * @description 读取会话中尚未关闭的历史恢复提示。
+   */
+  chatRecoveryList: (chatId: string) => Promise<ChatRecoveryMarker[]>
+  /**
+   * @description 关闭指定消息边界的历史恢复提示。
+   */
+  chatRecoveryDismiss: (chatId: string, beforeSeq: number) => Promise<{ ok: boolean }>
+  /**
    * @description turn 终态整批落库（会话内全量替换，seq 按数组序重排）；会话不存在抛错。
    */
   chatMessagesSave: (
@@ -1423,11 +1432,13 @@ export interface Api extends ZoteroApi {
    * @param agentId Agent 标识。
    * @param chatId 聊天会话标识。
    * @param pages 论文绑定会话的锚点页文本（懒取；批注定位与 get_page_text 依赖）；全局会话不传。
+   * @param seedBeforeSeq 已追加的用户消息顺序号，供历史恢复提示定位。
    */
   agentChatOpen: (
     agentId: string,
     chatId: string,
     pages?: string[],
+    seedBeforeSeq?: number,
   ) => Promise<{
     sessionId: string
     configOptions: unknown[]

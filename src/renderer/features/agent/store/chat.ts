@@ -48,8 +48,7 @@ interface ChatConv {
   busy: boolean
   connecting: boolean
   connectError: string | null
-  /** 原生上下文重建（打开时引擎无法恢复，库内消息照常展示） */
-  contextRebuilt: boolean
+  /** 下次发送时是否需要注入本地历史。 */
   contextSeedPending: boolean
   /** 内存消息与库内不一致（需在终态/挂载结束落库） */
   dirty: boolean
@@ -113,7 +112,6 @@ function convOf(get: () => ChatStore, chatId: string, agentId = ''): ChatConv {
       busy: false,
       connecting: false,
       connectError: null,
-      contextRebuilt: false,
       contextSeedPending: false,
       dirty: false,
     }
@@ -248,7 +246,6 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         permissionRequests: r.pendingPermissions,
         opened: true,
         connecting: false,
-        contextRebuilt: r.contextSeedPending,
         contextSeedPending: r.contextSeedPending,
       })
     }
@@ -324,7 +321,6 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         permissionRequests: [],
         connecting: false,
         connectError: null,
-        contextRebuilt: false,
         contextSeedPending: false,
       })
       await get().selectSession(chatId)
@@ -397,7 +393,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
       if (!acp) {
         patchConv(get, set, chatId, { connecting: true, connectError: null })
         const session = get().sessions.find(s => s.id === chatId)
-        const r = (await window.api.agentChatOpen(session?.agentId ?? conv.agentId, chatId))
+        const r = (await window.api.agentChatOpen(session?.agentId ?? conv.agentId, chatId, undefined, conv.msgs.length))
         acp = r.sessionId
         patchConv(get, set, chatId, {
           acpSessionId: acp,
@@ -405,7 +401,6 @@ export const useChatStore = create<ChatStore>((set, get) => ({
           modes: r.modes,
           permissionRequests: r.pendingPermissions,
           connecting: false,
-          contextRebuilt: r.contextSeedPending,
           contextSeedPending: r.contextSeedPending,
         })
       }
@@ -417,16 +412,9 @@ export const useChatStore = create<ChatStore>((set, get) => ({
       if (current.contextSeedPending) {
         patchConv(get, set, chatId, {
           contextSeedPending: false,
-          contextRebuilt: true,
         })
       }
       await window.api.agentPrompt(acp, promptParts)
-      if (current.contextSeedPending) {
-        patchConv(get, set, chatId, {
-          contextSeedPending: false,
-          contextRebuilt: true,
-        })
-      }
       return true
     }
     catch (e) {
@@ -439,7 +427,6 @@ export const useChatStore = create<ChatStore>((set, get) => ({
               acpSessionId: null,
               opened: false,
               contextSeedPending: true,
-              contextRebuilt: true,
             }
           : {}),
         msgs: [

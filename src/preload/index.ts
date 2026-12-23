@@ -758,6 +758,8 @@ const api = {
   chatSessionSetAgent: (id: string, agentId: string) => invoke('chat_session_set_agent', { id, agentId }),
   chatSessionDelete: (id: string) => invoke('chat_session_delete', { id }),
   chatMessagesList: (sessionId: string) => invoke('chat_messages_list', { sessionId }),
+  chatRecoveryList: (chatId: string) => invoke('chat_recovery_list', { chatId }),
+  chatRecoveryDismiss: (chatId: string, beforeSeq: number) => invoke('chat_recovery_dismiss', { chatId, beforeSeq }),
   chatMessagesSave: (sessionId: string, messages: unknown[]) =>
     invoke('chat_messages_save', { sessionId, messages }),
   chatMessageAppend: (sessionId: string, message: unknown) =>
@@ -766,8 +768,13 @@ const api = {
     invoke('chat_messages_upsert', { sessionId, message }),
   chatMessagesCompleteTurn: (sessionId: string, userSeq: number) =>
     invoke('chat_messages_complete_turn', { sessionId, userSeq }),
-  agentChatOpen: (agentId: string, chatId: string, pages?: string[]) =>
-    invoke('agent_chat_open', { agentId, chatId, pages }),
+  agentChatOpen: (agentId: string, chatId: string, pages?: string[], seedBeforeSeq?: number) =>
+    invoke('agent_chat_open', {
+      agentId,
+      chatId,
+      pages,
+      seedBeforeSeq,
+    }),
   agentChatClose: (chatId: string) => invoke('agent_chat_close', { chatId }),
 
   /* RSS 订阅 */

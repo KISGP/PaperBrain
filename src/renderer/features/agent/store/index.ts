@@ -101,8 +101,7 @@ interface Conv {
   connecting: boolean
   /** 建立会话失败的原因；非空时面板显示「连接失败」并可点击重试 */
   connectError: string | null
-  /** 原生上下文重建（打开时引擎无法恢复，库内消息照常展示） */
-  contextRebuilt: boolean
+  /** 下次发送时是否需要注入本地历史。 */
   contextSeedPending: boolean
   /** 内存消息与库内不一致（终态落库用） */
   dirty: boolean
@@ -286,7 +285,6 @@ function convOf(get: () => AgentStore, chatId: string, seed?: Partial<Conv>): Co
       busy: false,
       connecting: false,
       connectError: null,
-      contextRebuilt: false,
       contextSeedPending: false,
       dirty: false,
       ...seed,
@@ -652,7 +650,6 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
         permissionRequests,
         opened: true,
         connecting: false,
-        contextRebuilt: r.contextSeedPending,
         contextSeedPending: r.contextSeedPending,
       })
       permissionInbox.delete(r.sessionId)
@@ -697,7 +694,6 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
           ? current.modes
           : result.modes,
         contextUsage: result.resumed ? current.contextUsage : null,
-        contextRebuilt: result.contextSeedPending,
         contextSeedPending: result.contextSeedPending,
         permissionRequests,
       })
@@ -759,7 +755,7 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
           ? await pagesProvider()
           : []
         const cur = get().convs[chatId]
-        const r = (await window.api.agentChatOpen(cur.agentId, chatId, pages)) as {
+        const r = (await window.api.agentChatOpen(cur.agentId, chatId, pages, conv.msgs.length)) as {
           sessionId: string
           configOptions: unknown[]
           modes: AgentModeState | null
@@ -774,7 +770,6 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
           permissionRequests: r.pendingPermissions,
           opened: true,
           connecting: false,
-          contextRebuilt: r.contextSeedPending,
           contextSeedPending: r.contextSeedPending,
         })
         permissionInbox.delete(acp)
@@ -787,16 +782,9 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
       if (current.contextSeedPending) {
         patchConv(get, set, chatId, {
           contextSeedPending: false,
-          contextRebuilt: true,
         })
       }
       await window.api.agentPrompt(acp, promptParts)
-      if (current.contextSeedPending) {
-        patchConv(get, set, chatId, {
-          contextSeedPending: false,
-          contextRebuilt: true,
-        })
-      }
       return true
     }
     catch (e) {
@@ -809,7 +797,6 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
               acpSessionId: null,
               opened: false,
               contextSeedPending: true,
-              contextRebuilt: true,
             }
           : {}),
         msgs: [

@@ -11,6 +11,7 @@ import { Bubble, BubbleContent } from '@renderer/features/agent/components/ai/bu
 import { ChainOfThought, GeneratingLine } from '@renderer/features/agent/components/ai/chain-of-thought'
 import { ChatInputCard } from '@renderer/features/agent/components/ai/chat-input-card'
 import { ChatInputImages } from '@renderer/features/agent/components/ai/chat-input-images'
+import { ChatNotice } from '@renderer/features/agent/components/ai/chat-notice'
 import { CopyReplyButton } from '@renderer/features/agent/components/ai/copy-reply-button'
 import { Message, MessageContent } from '@renderer/features/agent/components/ai/message'
 import {
@@ -22,18 +23,17 @@ import {
   MessageScrollerViewport,
 } from '@renderer/features/agent/components/ai/message-scroller'
 import { PermissionPrompt } from '@renderer/features/agent/components/ai/permission-prompt'
-import { RecoveryMarker } from '@renderer/features/agent/components/ai/recovery-marker'
+import { RecoveryMarkerAt, useChatRecoveryMarkers } from '@renderer/features/agent/components/ai/recovery-marker'
 import { Response } from '@renderer/features/agent/components/ai/response'
 import { setModelOptionPreservingReasoning } from '@renderer/features/agent/lib/modelOptions'
 import { type AgentMsg, defaultAgentIdOf, useAgentStore } from '@renderer/features/agent/store'
-import { hasMissingLegacyImages } from '@renderer/features/agent/store/chatRows'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { logger } from '@renderer/lib/logger'
 import { paperDocKey } from '@shared/docKey'
 import { type ChatSession } from '@shared/types'
 import { Check, ChevronDown, Copy, History, Pencil, PictureInPicture2, Plus, Sparkles, Trash2 } from 'lucide-react'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 const ICON_BTN
@@ -58,7 +58,7 @@ export interface AgentPanelProps {
 }
 
 type RenderItem
-  = | { key: number, group: true, items: AgentMsg[], active: boolean }
+  = | { key: number, group: true, items: AgentMsg[], active: boolean, idx: number }
     | { key: number, group: false, msg: AgentMsg, idx: number }
 
 /**
@@ -135,6 +135,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
   }, [sessionMenu])
 
   const msgs = useMemo(() => conv?.msgs ?? [], [conv?.msgs])
+  const { markers, dismiss } = useChatRecoveryMarkers(chatId, msgs)
   const busy = conv?.busy ?? false
   const modeOption = (conv?.configOptions ?? []).find(option => option.category === 'mode')
   const reasoningOption = (conv?.configOptions ?? []).find(option => option.category === 'thought_level')
@@ -156,13 +157,15 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
       if (m.role === 'thought' || m.role === 'tool') {
         const start = i
         const groupItems: AgentMsg[] = []
-        while (i < msgs.length && (msgs[i].role === 'thought' || msgs[i].role === 'tool')) {
+        while (i < msgs.length && (msgs[i].role === 'thought' || msgs[i].role === 'tool')
+          && (i === start || !markers.some(marker => marker.beforeSeq === i))) {
           groupItems.push(msgs[i])
           i++
         }
         out.push({
           key: msgs[start].id,
           group: true,
+          idx: start,
           items: groupItems,
           active: busy && i - 1 === msgs.length - 1,
         })
@@ -178,7 +181,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
       }
     }
     return out
-  }, [msgs, busy])
+  }, [msgs, busy, markers])
 
   const submit = useCallback(() => {
     const t = input.trim()
@@ -467,16 +470,10 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
       </div>
 
       {/* 消息流：Message Scroller（自动贴底 + 回底钮） */}
-      {conv?.contextRebuilt && (
-        <RecoveryMarker
-          pending={conv.contextSeedPending}
-          missingImages={hasMissingLegacyImages(msgs)}
-        />
-      )}
       <MessageScrollerProvider>
         <MessageScroller className="min-h-0 flex-1">
-          <MessageScrollerViewport>
-            <MessageScrollerContent className="gap-3 p-3">
+          <MessageScrollerViewport className="px-3">
+            <MessageScrollerContent className="py-3">
               {msgs.length === 0
                 ? (
                     !conv?.connecting && (
@@ -495,53 +492,47 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                         : it.idx === msgs.length - 1
                       const anchor = busy && (it.group ? it.active : isLastEntry)
                       return (
-                        <MessageScrollerItem key={it.key} scrollAnchor={anchor}>
-                          {it.group
-                            ? (
-                                <ChainOfThought items={it.items} active={it.active} />
-                              )
-                            : it.msg.role === 'user'
+                        <Fragment key={it.key}>
+                          <RecoveryMarkerAt beforeSeq={it.idx} markers={markers} onDismiss={dismiss} />
+                          <MessageScrollerItem scrollAnchor={anchor}>
+                            {it.group
                               ? (
-                                  <Message align="end">
-                                    <MessageContent>
-                                      <Bubble align="end" variant="muted" className="whitespace-pre-wrap">
-                                        <BubbleContent className="select-text">{it.msg.text}</BubbleContent>
-                                        <ChatInputImages message={it.msg} />
-                                      </Bubble>
-                                    </MessageContent>
-                                  </Message>
+                                  <ChainOfThought items={it.items} active={it.active} />
                                 )
-                              : it.msg.role === 'assistant'
+                              : it.msg.role === 'user'
                                 ? (
-                                    <Message>
-                                      <MessageContent className="group relative">
-                                        <Response className={PROSE_CLS}>{it.msg.text}</Response>
-                                        {busy && isLastEntry && (
-                                          <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-accent align-text-bottom" />
-                                        )}
-                                        <CopyReplyButton text={it.msg.text} />
+                                    <Message align="end">
+                                      <MessageContent>
+                                        <Bubble align="end" variant="muted" className="whitespace-pre-wrap">
+                                          <BubbleContent className="select-text">{it.msg.text}</BubbleContent>
+                                          <ChatInputImages message={it.msg} />
+                                        </Bubble>
                                       </MessageContent>
                                     </Message>
                                   )
-                                : it.msg.role === 'error'
+                                : it.msg.role === 'assistant'
                                   ? (
-                                      <div className="self-stretch rounded-lg border border-danger/40 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap text-danger-text select-text">
-                                        {it.msg.text}
-                                      </div>
+                                      <Message>
+                                        <MessageContent className="group relative">
+                                          <Response className={PROSE_CLS}>{it.msg.text}</Response>
+                                          {busy && isLastEntry && (
+                                            <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-accent align-text-bottom" />
+                                          )}
+                                          <CopyReplyButton text={it.msg.text} />
+                                        </MessageContent>
+                                      </Message>
                                     )
-                                  : it.msg.role === 'system'
+                                  : it.msg.role === 'error' || it.msg.role === 'system'
                                     ? (
-                                        <div className="self-center rounded-md border border-hairline px-3 py-1.5 text-xs text-faint">
-                                          {it.msg.text}
-                                        </div>
+                                        <ChatNotice kind={it.msg.role} text={it.msg.text} />
                                       )
-                                    : (
-                                        <div className="flex items-center gap-1.5 text-xs text-faint">{it.msg.text}</div>
-                                      )}
-                        </MessageScrollerItem>
+                                    : null}
+                          </MessageScrollerItem>
+                        </Fragment>
                       )
                     })
                   )}
+              <RecoveryMarkerAt beforeSeq={msgs.length} markers={markers} onDismiss={dismiss} />
               {busy && (msgs.length === 0 || msgs[msgs.length - 1].role === 'user') && <GeneratingLine />}
             </MessageScrollerContent>
           </MessageScrollerViewport>
