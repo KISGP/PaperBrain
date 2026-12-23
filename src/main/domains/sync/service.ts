@@ -8,6 +8,7 @@ import { rebuildRemoteLibrary, RemoteSchemaOutdatedError, runSync } from '@main/
 import { errorMessage } from '@main/domains/sync/engine/codec'
 import { isConflictResolutionBlocked, recoverConflictResolution } from '@main/domains/sync/engine/conflictCommit'
 import { resolveSyncConflicts } from '@main/domains/sync/engine/conflicts'
+import { hasPathRecovery } from '@main/domains/sync/engine/pathRecovery'
 import { appendSyncHistory, clearSyncJournal, getPendingConflicts, hasConflictResolutionPlan, hasRemoteRebuildPlan, readSyncHistory, readSyncJournal, writeSyncJournal } from '@main/domains/sync/engine/state'
 import { type SyncProgressUpdate } from '@main/domains/sync/engine/types'
 import { type WebDavConnection } from '@main/domains/sync/types'
@@ -651,7 +652,7 @@ export async function rebuildRemote(core: Core, emit?: Emitter): Promise<SyncRun
  * @description 在附件扫描和业务服务启动前补完本机裁决。
  */
 export function recoverConflictResolutionOnStartup(core: Core): void {
-  if (!hasConflictResolutionPlan(core) && !isConflictResolutionBlocked(core))
+  if (!hasConflictResolutionPlan(core) && !hasPathRecovery(core) && !isConflictResolutionBlocked(core))
     return
   const lock = openSyncLock(core)
   try {

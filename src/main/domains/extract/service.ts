@@ -14,7 +14,7 @@ import { type PoolSlot, SLOT_IDLE_DESTROY_MS, SlotPoolBase } from '@main/domains
 import { type Core } from '@main/infra/core'
 import { type DbHandle } from '@main/infra/db/client'
 import { type ExtractTaskRow } from '@main/infra/db/drizzle'
-import { fileVersion } from '@main/infra/fileVersion'
+import { fileVersion } from '@main/infra/files/version'
 import { attachmentPath } from '@main/infra/paths'
 import { type ExtractStats } from '@shared/events'
 import { type OnnxInferenceDevice } from '@shared/lib/inferenceDevice'

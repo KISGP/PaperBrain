@@ -3,6 +3,7 @@ import { decodeBaselineRecord, identityWithRow, isSqliteValue, recordId, remoteR
 import { type ConflictFileChange, type ConflictResolutionPlan, type FileCheckpoint, type RemoteRebuildPlan, type SyncBaseline, type SyncRecord, type TableShape } from '@main/domains/sync/engine/types'
 import { type Core } from '@main/infra/core'
 import { type DbHandle } from '@main/infra/db/client'
+import { writeDurably } from '@main/infra/db/durability'
 import { isRecord } from '@main/infra/records'
 import { SYNC_MODE_OPTIONS, SYNC_TARGET_OPTIONS, type SyncConflict, type SyncConflictValue, type SyncHistoryEntry, type SyncHistoryItem, type SyncProgress, type SyncSchemaGate } from '@shared/sync'
 import log from 'electron-log/main'
@@ -296,6 +297,9 @@ export function readConflictResolutionPlan(core: Core, shapes: TableShape[]): Co
       && (file.attachment === undefined || (file.attachment === true && typeof file.key === 'string'))
       && (file.hash === null || (typeof file.hash === 'string' && /^[a-f0-9]{64}$/u.test(file.hash)))
       && (file.before === null || typeof file.before === 'string')
+      && (file.sourceBefore === undefined || typeof file.sourceBefore === 'string')
+      && (file.targetBefore === undefined || file.targetBefore === null || typeof file.targetBefore === 'string')
+      && (file.installed === undefined || typeof file.installed === 'string')
       && (file.from === undefined || (typeof file.from === 'string' && file.from.length > 0 && typeof file.hash === 'string')),
     )
   ) {
@@ -337,16 +341,7 @@ export function writeIntentionallyMissingAttachments(core: Core, ids: Set<string
  * @remarks 在目标连接开启事务前调用。
  */
 export function writeDurableConflictState<T>(handle: DbHandle, write: () => T): T {
-  const previous = handle.raw.pragma('synchronous', { simple: true }) as number
-  if (previous >= 2)
-    return write()
-  handle.raw.pragma('synchronous = FULL')
-  try {
-    return write()
-  }
-  finally {
-    handle.raw.pragma(`synchronous = ${previous}`)
-  }
+  return writeDurably(handle, write)
 }
 
 /**

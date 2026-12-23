@@ -1,29 +1,18 @@
 /** @description 附件自动编号、排他发布与登记。 */
 
 import { randomUUID } from 'node:crypto'
-import { closeSync, constants, copyFileSync, linkSync, lstatSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { constants, lstatSync, rmSync, writeFileSync } from 'node:fs'
 import { copyFile, mkdtemp, rm } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
-import { getAttachmentByItem, insertAttachment, listAttachmentRows } from '@main/domains/attachments/repos'
+import { getAttachmentByItem, listAttachmentRows } from '@main/domains/attachments/repos'
 import { type Core } from '@main/infra/core'
 import { checkDraft, documentOwner } from '@main/infra/documentFiles'
-import { fileVersion } from '@main/infra/fileVersion'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath } from '@main/infra/paths'
 import log from 'electron-log/main'
-import { checkedPath, recoverMutation } from './mutations'
-import { rememberPublished } from './snapshot'
+import { checkedPath, publishNewAttachment, recoverMutation, updateAttachmentContent } from './mutations'
 
 const namingLog = log.scope('attachments')
-const linkFallbackCodes = new Set([
-  'EXDEV',
-  'ENOSYS',
-  'ENOTSUP',
-  'EOPNOTSUPP',
-  'EPERM',
-  'EMLINK',
-])
-
 /**
  * @description 为文件或目录的末级名称追加重名序号。
  * @param name 原始名称。
@@ -68,23 +57,6 @@ function* availableAttachmentTargets(
 }
 
 /**
- * @description 发布已写完的临时文件，文件系统不支持硬链接时仍须排他复制。
- * @param temporary 暂存文件路径，由调用方负责清理。
- * @param path 目标路径。
- */
-export function publishExclusive(temporary: string, path: string): void {
-  try {
-    linkSync(temporary, path)
-  }
-  catch (error) {
-    const code = (error as NodeJS.ErrnoException).code
-    if (!code || !linkFallbackCodes.has(code))
-      throw error
-    copyFileSync(temporary, path, constants.COPYFILE_EXCL)
-  }
-}
-
-/**
  * @description 排他创建附件并登记，仅在创建时发生重名才换号重试。
  * @param core 存储上下文。
  * @param id 论文标识。
@@ -110,49 +82,26 @@ export function createNamedAttachment(
       throw new Error('同名附件已存在')
     checkedPath(core, id, fileName)
     checkDraft(path)
-    let fd: number | undefined
+    const temporary = 'temporary' in source
+      ? source.temporary
+      : join(dirname(path), `.paperbrain-write-${randomUUID()}.tmp`)
+    let created = false
     try {
-      if ('temporary' in source)
-        publishExclusive(source.temporary, path)
-      else
-        fd = openSync(path, 'wx')
+      if ('text' in source) {
+        writeFileSync(temporary, source.text, { flag: 'wx' })
+        created = true
+      }
+      publishNewAttachment(core, id, fileName, temporary, options?.isMain)
+      return fileName
     }
     catch (error) {
       if (!options?.exact && (error as NodeJS.ErrnoException).code === 'EEXIST')
         continue
       throw error
     }
-    let published: string | undefined
-    try {
-      if (fd !== undefined && 'text' in source) {
-        try {
-          writeFileSync(fd, source.text, 'utf8')
-        }
-        finally {
-          closeSync(fd)
-        }
-      }
-      published = fileVersion(path)
-      const row = core.handle.raw.transaction(() => {
-        const inserted = insertAttachment(core.handle, id, extname(fileName).slice(1).toLowerCase(), fileName, options)
-        if (!lstatSync(path).isFile() || fileVersion(path) !== published)
-          throw new Error('登记期间附件已变化')
-        return inserted
-      })()
-      rememberPublished(core, id, String(row.id), path, fileName, 'temporary' in source
-        ? source.temporary
-        : undefined)
-      return fileName
-    }
-    catch (error) {
-      try {
-        if (published && lstatSync(path, { throwIfNoEntry: false })?.isFile() && fileVersion(path) === published)
-          rmSync(path, { force: true })
-      }
-      catch (cleanupError) {
-        namingLog.warn(`清理未登记附件失败：${path}：${String(cleanupError)}`)
-      }
-      throw error
+    finally {
+      if (created)
+        rmSync(temporary, { force: true })
     }
   }
 }
@@ -188,35 +137,6 @@ export async function copyNamedAttachment(
 }
 
 /**
- * @description 导入和同步在异步准备完成后共同复核登记、草稿和磁盘版本。目标缺失时只允许排他发布。
- */
-export function commitStagedAttachment(core: Core, item: string, name: string, id: string, version: string | null, draft: string): void {
-  if (isStorageFrozen())
-    throw new Error('附件存储不可用')
-  recoverMutation(core, item)
-  const target = checkedPath(core, item, name)
-  checkDraft(target)
-  if (getAttachmentByItem(core.handle, item, name)?.id !== id)
-    throw new Error('附件归属已变化，请重试')
-  const current = lstatSync(target, { throwIfNoEntry: false })
-  if (current
-    ? !current.isFile() || fileVersion(target) !== version
-    : version !== null) {
-    throw new Error('准备期间本地附件已变化，请重试')
-  }
-  if (!lstatSync(draft).isFile())
-    throw new Error('附件暂存文件不可用')
-  if (current) {
-    renameSync(draft, target)
-  }
-  else {
-    publishExclusive(draft, target)
-    rmSync(draft, { force: true })
-  }
-  rememberPublished(core, item, id, target, name)
-}
-
-/**
  * @description 仅在原附件仍缺失时恢复当前编辑会话，保留原登记及关联。
  */
 export function restoreDocument(core: Core, item: string, name: string, content: string): void {
@@ -231,9 +151,12 @@ export function restoreDocument(core: Core, item: string, name: string, content:
     writeFileSync(temporary, content, { flag: 'wx' })
     if (getAttachmentByItem(core.handle, item, name)?.id !== row?.id)
       throw new Error('恢复期间附件已变化')
-    publishExclusive(temporary, path)
-    const restored = row ?? insertAttachment(core.handle, item, extname(name).slice(1).toLowerCase(), name)
-    rememberPublished(core, item, String(restored.id), path, name, temporary)
+    if (!row) {
+      publishNewAttachment(core, item, name, temporary, undefined, owner.id)
+    }
+    else {
+      updateAttachmentContent(core, item, name, row.id, null, temporary, owner.id)
+    }
   }
   finally {
     rmSync(temporary, { force: true })

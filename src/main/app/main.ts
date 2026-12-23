@@ -320,7 +320,9 @@ app.whenReady().then(async () => {
       if (cmd === 'welcome_get' && startupStatusOverride)
         return startupStatusOverride
       const deps = getDeps()
-      if (deps && !CONFLICT_RECOVERY_COMMANDS.has(cmd) && isConflictResolutionBlocked(deps.core))
+      const draftRecovery = (cmd === 'document_state' && args?.state === 'release')
+        || (cmd === 'recover_document' && args?.copy === true)
+      if (deps && !CONFLICT_RECOVERY_COMMANDS.has(cmd) && !draftRecovery && isConflictResolutionBlocked(deps.core))
         throw new Error('同步裁决尚待恢复，请重试同步后再访问文库')
       const result = await invokeRoute(getDeps, cmd, args ?? {}, event.sender)
       if (cmd === 'config_save' && result === true) {

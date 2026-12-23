@@ -23,8 +23,9 @@ import {
 import { getSettings } from '@main/domains/settings'
 import { type Core, type Emitter, isUnsafePathPart } from '@main/infra/core'
 import { type ExtractTaskRow } from '@main/infra/db/drizzle'
+import { checkedFilePath } from '@main/infra/files/operations'
 import { isStorageFrozen } from '@main/infra/freeze'
-import { attachmentPath, figureAssetRelPath, figureKindDirName, figureThumbName, resolveFolder } from '@main/infra/paths'
+import { attachmentPath, attachmentsRoot, figureAssetRelPath, figureKindDirName, figureThumbName, resolveFolder } from '@main/infra/paths'
 import { type FigureKind, type TranslateDetectResult } from '@shared/types'
 import log from 'electron-log/main'
 import { existsSync, lstatSync, readdirSync, renameSync, rmSync, statSync } from 'fs-extra'
@@ -829,17 +830,20 @@ export function cancelForFile(deps: FigureDeps, paperId: string, fileName: strin
  * @description 删除附件后清理该附件的图表截图目录。
  */
 export function removeSourceDir(core: Core, paperId: string, attachmentId: string): void {
+  if (isUnsafePathPart(attachmentId))
+    throw new Error('附件标识无效')
   const itemDir = resolveFolder(core, paperId)
+  if (!lstatSync(itemDir, { throwIfNoEntry: false }))
+    return
   // 清正式目录与该附件的全部临时目录（.tmp-<rowId> 残留）
   for (const kind of FIGURE_KINDS) {
-    const base = join(itemDir, figureKindDirName(kind))
-    let names: string[] = []
-    try {
-      names = readdirSync(base)
-    }
-    catch {
+    const base = checkedFilePath(attachmentsRoot(core.dataDir), [
+      basename(itemDir),
+      figureKindDirName(kind),
+    ])
+    if (!lstatSync(base, { throwIfNoEntry: false }))
       continue
-    }
+    const names = readdirSync(base)
     for (const name of names) {
       if (
         name === attachmentId

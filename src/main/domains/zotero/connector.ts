@@ -3,8 +3,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { basename, extname, join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { createNamedAttachment } from '@main/domains/attachments'
-import { addPaper, addTag, updatePaper, userTagIdsOf } from '@main/domains/papers'
+import { createNamedAttachment, ensureAttachmentParent } from '@main/domains/attachments'
+import { addPaper, addTag, deletePapers, updatePaper, userTagIdsOf } from '@main/domains/papers'
 import { type Core, type Emitter } from '@main/infra/core'
 import { attachmentsRoot, resolveFolder } from '@main/infra/paths'
 import {
@@ -21,6 +21,7 @@ import {
   createWriteStream,
   mkdirSync,
   openSync,
+  renameSync,
   rmdirSync,
   rmSync,
   writeFileSync,
@@ -1001,7 +1002,7 @@ export class ConnectorService {
    * @param request HTTP 请求。
    * @param response HTTP 响应。
    * @param url Connector 请求 URL。
-   * @remarks 文件就位后提交数据库事务，提交失败时仅清理本次请求创建的文件与空目录。
+   * @remarks 新建论文后发布附件，失败时仅回收本次创建且目录为空的论文。
    */
   private async saveStandaloneAttachment(
     request: IncomingMessage,
@@ -1038,8 +1039,9 @@ export class ConnectorService {
     const root = attachmentsRoot(this.core.dataDir)
     const temp = join(root, `.zotero-upload-${randomUUID()}.tmp`)
     let createdTemp = false
-    let uncommittedFile: string | undefined
     let createdFolder: string | undefined
+    let staged: string | undefined
+    let createdPaper = false
     let bytes = 0
     const limit = new Transform({
       transform(chunk: Buffer, _encoding, callback) {
@@ -1052,37 +1054,40 @@ export class ConnectorService {
         )
       },
     })
-    let paperId: string
+    let paperId = ''
     try {
       mkdirSync(root, { recursive: true })
       const fd = openSync(temp, 'wx')
       createdTemp = true
       await pipeline(request, limit, createWriteStream(temp, { fd }))
-      paperId = this.core.handle.db.transaction(() => {
-        const added = addPaper(this.core, { title, url: paperUrl })
-        const id = 'paper' in added
-          ? String((added.paper as { id?: string } | undefined)?.id ?? '')
-          : String(added.paperId ?? '')
-        if (!id)
-          throw new Error(`无法保存独立附件：${title}`)
-
-        const folder = resolveFolder(this.core, id)
-        createdFolder = mkdirSync(folder, { recursive: true })
-        const fileName = createNamedAttachment(this.core, id, name, { temporary: temp })
-        uncommittedFile = join(folder, fileName)
-        return id
-      })
+      const added = addPaper(this.core, { title, url: paperUrl })
+      createdPaper = 'paper' in added
+      paperId = createdPaper
+        ? String((added.paper as { id?: string } | undefined)?.id ?? '')
+        : String(added.paperId ?? '')
+      if (!paperId)
+        throw new Error(`无法保存独立附件：${title}`)
+      const folder = resolveFolder(this.core, paperId)
+      createdFolder = mkdirSync(folder, { recursive: true })
+      ensureAttachmentParent(this.core, paperId, name)
+      const draft = join(folder, `.zotero-upload-${randomUUID()}.tmp`)
+      renameSync(temp, draft)
+      staged = draft
+      createNamedAttachment(this.core, paperId, name, { temporary: draft })
     }
     catch (error) {
       try {
-        if (uncommittedFile)
-          rmSync(uncommittedFile, { force: true })
-        if (createdFolder)
+        if (staged)
+          removeUploadTemp(staged)
+        if (createdFolder) {
           rmdirSync(createdFolder)
+          if (createdPaper)
+            deletePapers(this.core, [paperId])
+        }
       }
       catch (cleanupError) {
         logger.error(
-          `独立附件清理失败: session=${JSON.stringify(sessionId)} file=${JSON.stringify(uncommittedFile)}: ${String((cleanupError as Error)?.message ?? cleanupError)}`,
+          `独立附件清理失败: session=${JSON.stringify(sessionId)} paper=${JSON.stringify(paperId)}: ${String((cleanupError as Error)?.message ?? cleanupError)}`,
         )
       }
       logger.error(
@@ -1093,6 +1098,8 @@ export class ConnectorService {
     finally {
       if (createdTemp)
         removeUploadTemp(temp)
+      if (staged)
+        removeUploadTemp(staged)
     }
 
     const session = this.sessions.get(sessionId) ?? {

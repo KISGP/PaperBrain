@@ -31,6 +31,16 @@ export interface AttachmentFileKey {
 }
 
 /**
+ * @description 生成任务持有的附件写入快照。
+ */
+export interface PreparedAttachment {
+  attachmentId: string | null
+  version: string | null
+  validate: () => void
+  commit: (draft: string) => void
+}
+
+/**
  * @description 提取域读取附件行的端口。
  */
 export interface AttachmentFiles {
@@ -39,10 +49,5 @@ export interface AttachmentFiles {
   listAttachments: (paperId: string) => AttachmentFileEntry[]
   pdfRepairBatch: (after: string, limit: number) => Array<{ id: string, paperId: string, fileName: string }>
   defaultPdfAttachment: (paperId: string) => AttachmentFileEntry | null
-  insertAttachment: (
-    paperId: string,
-    ext: string,
-    fileName: string,
-    opts?: { isMain?: boolean },
-  ) => void
+  prepareAttachment: (paperId: string, fileName: string) => PreparedAttachment
 }

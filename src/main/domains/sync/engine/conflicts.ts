@@ -9,6 +9,8 @@ import { getPendingConflicts, hasConflictResolutionPlan, readBaseline, writeConf
 import { type ConflictFileChange, type ConflictResolutionPlan, type FileAsset, type LocalFileState, type RemoteFileRef } from '@main/domains/sync/engine/types'
 import { type SyncFileBackend } from '@main/domains/sync/types'
 import { type Core } from '@main/infra/core'
+import { checkDraft } from '@main/infra/documentFiles'
+import { fileFingerprint } from '@main/infra/files/version'
 import { isRecord } from '@main/infra/records'
 import { type SyncConflict, type SyncMode } from '@shared/sync'
 import log from 'electron-log/main'
@@ -249,6 +251,7 @@ export async function resolveSyncConflicts(
     conflicts: keep,
     finished: false,
   }
+  captureConflictFiles(core, plan)
   writeDurableConflictState(core.localHandle, () => writeConflictResolutionPlan(core, plan))
   try {
     for (const [index, reference] of downloads) {
@@ -274,6 +277,7 @@ export async function resolveSyncConflicts(
       }
       for (const [path, before] of checkedFiles)
         assertFileUnchanged(path, before)
+      captureConflictFiles(core, plan)
       applyLocalRecords(core, shapes, initialById, working)
 
       // 级联删除后的实际记录决定哪些文件失去引用。
@@ -303,6 +307,8 @@ export async function resolveSyncConflicts(
           throw new Error('文件裁决与文库记录删除冲突，请分别处理')
       })
       if (files.length !== stagedFileCount)
+        captureConflictFiles(core, plan)
+      if (files.length !== stagedFileCount)
         writeDurableConflictState(core.localHandle, () => writeConflictResolutionPlan(core, plan))
       markConflictResolutionCommitted(core, plan.id)
     })
@@ -314,6 +320,26 @@ export async function resolveSyncConflicts(
   }
   recoverConflictResolution(core, shapes)
   return keep
+}
+
+/**
+ * @description 固定裁决涉及的路径签名，并在提交前检查编辑器草稿。
+ */
+function captureConflictFiles(core: Core, plan: ConflictResolutionPlan): void {
+  plan.files.forEach((file, index) => {
+    const { target, from } = conflictFilePaths(core, plan.id, index, file)
+    checkDraft(target)
+    if (from)
+      checkDraft(from)
+    if (file.targetBefore === undefined)
+      file.targetBefore = fileFingerprint(target)
+    if (from && file.sourceBefore === undefined) {
+      const source = fileFingerprint(from)
+      if (!source)
+        throw new Error('同步裁决移动来源已不存在')
+      file.sourceBefore = source
+    }
+  })
 }
 
 /**

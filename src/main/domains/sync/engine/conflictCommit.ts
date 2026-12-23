@@ -1,11 +1,15 @@
 import { createHash } from 'node:crypto'
-import { closeSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, renameSync, rmSync } from 'node:fs'
+import { closeSync, lstatSync, openSync, readSync, realpathSync, renameSync, rmSync, unlinkSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { errorMessage } from '@main/domains/sync/engine/codec'
+import { hasPathRecovery, recoverPathChanges } from '@main/domains/sync/engine/pathRecovery'
 import { getTableShapes } from '@main/domains/sync/engine/records'
 import { clearConflictResolutionPlan, hasConflictResolutionPlan, readConflictResolutionPlan, readIntentionallyMissingAttachments, writeBaseline, writeConflictResolutionPlan, writeConflicts, writeDurableConflictState, writeIntentionallyMissingAttachments } from '@main/domains/sync/engine/state'
 import { type ConflictFileChange, type ConflictResolutionPlan, type TableShape } from '@main/domains/sync/engine/types'
 import { type Core } from '@main/infra/core'
+import { checkDraft, documentOwner, remapDocuments } from '@main/infra/documentFiles'
+import { checkedFilePath, publishExclusive } from '@main/infra/files/operations'
+import { fileFingerprint, fileVersion } from '@main/infra/files/version'
 import { attachmentPath, attachmentsRoot } from '@main/infra/paths'
 import log from 'electron-log/main'
 
@@ -27,7 +31,7 @@ export function markConflictResolutionCommitted(core: Core, id: string): void {
  * @description 判断文库是否在等待补完已提交的裁决。
  */
 export function isConflictResolutionBlocked(core: Core): boolean {
-  return blockedLibraries.has(core) || readCommitMarker(core) !== undefined
+  return blockedLibraries.has(core) || hasPathRecovery(core) || readCommitMarker(core) !== undefined
 }
 
 /**
@@ -75,7 +79,8 @@ export function conflictFilePaths(core: Core, id: string, index: number, file: C
 function resolveConflictFilePath(core: Core, path: string): string {
   const [itemId = '', ...parts] = path.split('/')
   const target = attachmentPath(core, itemId, parts.join('/'))
-  if (!itemId || conflictFilePath(core, target) !== path)
+  const checked = checkedFilePath(attachmentsRoot(core.dataDir), [itemId, ...parts], false, true)
+  if (!itemId || conflictFilePath(core, target) !== path || checked !== target)
     throw new Error('同步裁决文件路径无效')
   return target
 }
@@ -125,42 +130,90 @@ function verifyInstalledFile(path: string, expectedHash: string): void {
  * @description 完成可重复执行的文件替换或删除，并更新共同基准。
  */
 function applyConflictFile(
+  core: Core,
   plan: ConflictResolutionPlan,
   file: ConflictFileChange,
   { target, from, stage, backup }: ReturnType<typeof conflictFilePaths>,
 ): void {
+  const relativeTarget = conflictFilePath(core, target).split('/')
+  checkedFilePath(attachmentsRoot(core.dataDir), relativeTarget, true)
+  checkDraft(target)
+  if (from)
+    checkDraft(from)
   const oldFile = statConflictFile(target)
   if (from && file.hash) {
-    if (statConflictFile(from)) {
-      if (oldFile && realpathSync.native(from) !== realpathSync.native(target))
-        throw new Error('同步裁决的目标附件路径已被占用')
-      mkdirSync(dirname(target), { recursive: true })
+    const source = fileFingerprint(from)
+    const installed = fileFingerprint(target)
+    if (source && file.sourceBefore && source !== file.sourceBefore)
+      throw new Error('同步裁决移动来源已变化，请保留两侧文件')
+    if (source && installed && realpathSync.native(from) === realpathSync.native(target)) {
+      verifyInstalledFile(from, file.hash)
       renameSync(from, target)
+      remapDocuments([
+        { from, to: target },
+      ])
+      return
     }
-    else if (oldFile) {
+    if (documentOwner(target) && from !== target)
+      throw new Error('同步移动目标仍有编辑会话，请先关闭目标文档')
+    if (installed) {
+      if (installed !== file.installed && !(source && installed === source) && !(file.sourceBefore && installed === file.sourceBefore)) {
+        if (file.sourceBefore || source)
+          throw new Error('同步裁决移动目标已被占用，请保留两侧文件')
+      }
       verifyInstalledFile(target, file.hash)
+    }
+    else if (source) {
+      verifyInstalledFile(from, file.hash)
+      const version = publishExclusive(from, target)
+      if (fileVersion(target) !== version || fileFingerprint(from) !== source)
+        throw new Error('同步裁决移动期间文件已变化')
+      file.installed = fileFingerprint(target)!
+      writeDurableConflictState(core.localHandle, () => writeConflictResolutionPlan(core, plan))
     }
     else {
       throw new Error('同步裁决移动的附件缺失')
     }
+    if (source && from !== target) {
+      if (fileFingerprint(from) !== source)
+        throw new Error('同步裁决移动来源已变化，请保留两侧文件')
+      unlinkSync(from)
+    }
+    remapDocuments([
+      { from, to: target },
+    ])
     return
   }
   const savedFile = statConflictFile(backup)
-  if (file.hash && !statConflictFile(stage)) {
-    if (!oldFile)
-      throw new Error('同步裁决暂存文件和正式文件均缺失')
+  if (savedFile && file.targetBefore !== undefined && fileFingerprint(backup) !== file.targetBefore)
+    throw new Error('同步裁决备份已变化，请保留恢复文件')
+  if (!oldFile && !savedFile && file.before !== null && !file.installed)
+    throw new Error('同步裁决原文件已缺失，请保留恢复计划')
+  if (file.hash && oldFile && (fileFingerprint(target) === file.installed
+    || (statConflictFile(stage) && fileFingerprint(target) === fileFingerprint(stage)))) {
     verifyInstalledFile(target, file.hash)
   }
   else {
     if (oldFile) {
       if (savedFile)
         throw new Error('同步裁决期间正式路径出现了其他文件')
-      if (conflictFileFingerprint(oldFile) !== file.before)
+      if (file.targetBefore !== undefined
+        ? fileFingerprint(target) !== file.targetBefore
+        : conflictFileFingerprint(oldFile) !== file.before) {
         throw new Error('同步裁决提交后目标附件发生改动，请先将新文件移到其他位置')
+      }
       renameSync(target, backup)
     }
-    if (file.hash)
-      renameSync(stage, target)
+    if (file.hash) {
+      if (!statConflictFile(stage))
+        throw new Error('同步裁决暂存文件缺失')
+      verifyInstalledFile(stage, file.hash)
+      const version = publishExclusive(stage, target)
+      if (fileVersion(target) !== version)
+        throw new Error('同步裁决发布期间文件已变化')
+      file.installed = fileFingerprint(target)!
+      writeDurableConflictState(core.localHandle, () => writeConflictResolutionPlan(core, plan))
+    }
   }
   if (file.key === null)
     return
@@ -182,6 +235,7 @@ function applyConflictFile(
  */
 export function recoverConflictResolution(core: Core, shapes?: TableShape[]): ConflictResolutionPlan | null {
   try {
+    recoverPathChanges(core)
     const marker = readCommitMarker(core)
     if (!hasConflictResolutionPlan(core)) {
       if (marker)
@@ -198,7 +252,7 @@ export function recoverConflictResolution(core: Core, shapes?: TableShape[]): Co
       blockedLibraries.add(core)
       if (new Set(paths.map(entry => diskPathKey(entry.target))).size !== paths.length)
         throw new Error('同步裁决恢复记录包含重复的目标文件')
-      plan.files.forEach((file, index) => applyConflictFile(plan, file, paths[index]))
+      plan.files.forEach((file, index) => applyConflictFile(core, plan, file, paths[index]))
       writeDurableConflictState(core.localHandle, core.localHandle.raw.transaction(() => {
         writeBaseline(core, plan.targetId, plan.baseline)
         writeConflicts(core, plan.targetId, plan.conflicts)
@@ -229,11 +283,25 @@ export function recoverConflictResolution(core: Core, shapes?: TableShape[]): Co
     blockedLibraries.delete(core)
 
     try {
-      for (const { stage, partial, backup } of paths) {
-        rmSync(stage, { force: true })
+      for (const [index, { stage, partial, backup }] of paths.entries()) {
+        const file = plan.files[index]
+        if (statConflictFile(stage)) {
+          if (!file.hash)
+            throw new Error('同步裁决暂存文件归属无法确认')
+          verifyInstalledFile(stage, file.hash)
+          rmSync(stage)
+        }
         rmSync(partial, { force: true })
-        if (committed)
-          rmSync(backup, { force: true })
+        if (statConflictFile(backup)) {
+          const current = statConflictFile(backup)!
+          const legacy = `${current.ino}:${current.size}:${current.mtimeMs}`
+          if (!committed || (file.targetBefore !== undefined
+            ? fileFingerprint(backup) !== file.targetBefore
+            : !file.before?.startsWith(`${legacy}:`))) {
+            throw new Error('同步裁决备份已变化，请保留恢复文件')
+          }
+          rmSync(backup)
+        }
       }
       clearConflictResolutionPlan(core)
     }

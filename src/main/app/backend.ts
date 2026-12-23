@@ -5,7 +5,7 @@
 import { performance } from 'node:perf_hooks'
 import { setFileChangeHook } from '@main/app/events'
 import { AgentService, type CanvasSource, type ChatDataSources, type FigureImageSource, type FormulaSource, openChatsConn } from '@main/domains/agent'
-import { type AttachmentDeps, defaultPdfAttachment, getAttachment, getAttachmentByItem, insertAttachment, listAttachmentRows, pdfRepairBatch, preparePdfDownload, repairAttachments, scheduleCoverCleanup, stopCoverCleanup } from '@main/domains/attachments'
+import { assertAttachmentTarget, type AttachmentDeps, captureAttachmentTarget, commitAttachmentDraft, defaultPdfAttachment, getAttachment, getAttachmentByItem, listAttachmentRows, pdfRepairBatch, preparePdfDownload, repairAttachments, scheduleCoverCleanup, setAttachmentCleanup, stopCoverCleanup } from '@main/domains/attachments'
 import { type CanvasService, createCanvasService } from '@main/domains/canvas'
 import { type DownloadWorkflowDeps } from '@main/domains/download'
 import { activeFigures, type AttachmentFiles, cancelForFile, createPaperTextSource, createRunner, DetectPool, ExtractorService, type ExtractResult, type FigureDeps, hasFiguresTaskForPaper, listFigures, listFormulas, onAttachmentsChanged, type PageLayoutResult, removeSourceDir, repair, resolveFigureFilePath, rewritePdfPath, rewritePdfPathPrefix, startExtraction, stopRepair } from '@main/domains/extract'
@@ -239,8 +239,16 @@ async function prepareBackend(
           }
         : null
     },
-    insertAttachment: (paperId, ext, fileName, opts) => {
-      insertAttachment(handle, paperId, ext, fileName, opts)
+    prepareAttachment: (paperId, fileName) => {
+      const target = captureAttachmentTarget(core, paperId, fileName)
+      return {
+        attachmentId: target.attachmentId,
+        version: target.version,
+        validate: () => assertAttachmentTarget(core, target),
+        commit: draft => commitAttachmentDraft(core, target, draft, target.attachmentId
+          ? 'update'
+          : 'create', { isMain: false }),
+      }
     },
   }
   // 摘要检测的 Promise 桥：路由插行后登记，worker 结算时兑现
@@ -321,6 +329,12 @@ async function prepareBackend(
     taskWaiters: extractionWaiters,
     files: attachmentFiles,
   }
+  setAttachmentCleanup(core, (paperId, attachmentId) => {
+    extractor.cancelForAttachment(paperId, attachmentId)
+    trans.cancel(attachmentId)
+    extractor.purgeAttachmentData(attachmentId)
+    removeSourceDir(core, paperId, attachmentId)
+  })
   // 附件业务的端口实现（标签占用、提取副作用、提取任务路径改写）
   const attachmentDeps: AttachmentDeps = {
     core,
@@ -332,13 +346,10 @@ async function prepareBackend(
     hooks: {
       cancelForFile: (paperId, fileName) => cancelForFile(figDeps, paperId, fileName),
       onAttachmentsChanged: paperId => onAttachmentsChanged(figDeps, paperId),
-      removeSourceDir: (coreArg, paperId, attachmentId) =>
-        removeSourceDir(coreArg, paperId, attachmentId),
       rewritePdfPath: (localHandleArg, from, to) => rewritePdfPath(localHandleArg, from, to),
       rewritePdfPathPrefix: (localHandleArg, from, to) =>
         rewritePdfPathPrefix(localHandleArg, from, to),
     },
-    extractor,
     trans,
   }
   // PDF 下载编排：端口由附件域与论文行实现，成功后补齐提取任务

@@ -7,15 +7,13 @@
 
 import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
-import { createTextAttachment, DEFAULT_CANVAS_NAME, EMPTY_SCENE, getAttachmentByItem, insertAttachment } from '@main/domains/attachments'
+import { captureAttachmentTarget, commitAttachmentDraft, createNamedAttachment, createTextAttachment, DEFAULT_CANVAS_NAME, EMPTY_SCENE, ensureAttachmentParent, getAttachmentByItem } from '@main/domains/attachments'
 import { type ElementInput } from '@main/domains/canvas/core/normalize'
 import { getPaper } from '@main/domains/papers'
 import { type Core, type Emitter } from '@main/infra/core'
-import { checkDraft } from '@main/infra/documentFiles'
-import { fileVersion } from '@main/infra/fileVersion'
 import { attachmentPath } from '@main/infra/paths'
 import { serialWorker } from '@main/infra/serialWorker'
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'fs-extra'
+import { rmSync } from 'fs-extra'
 import { type CanvasAction, type CanvasJob } from './canvasWorker'
 
 /**
@@ -76,28 +74,25 @@ export function createCanvasService(deps: CanvasDeps) {
     if (!getPaper(deps.core.handle, paperId))
       throw new Error('论文不存在')
     if (name === undefined || name === '' || name === DEFAULT_CANVAS_NAME) {
-      const existing = getAttachmentByItem(deps.core.handle, paperId, DEFAULT_CANVAS_NAME)
-      if (existing)
+      ensureAttachmentParent(deps.core, paperId, DEFAULT_CANVAS_NAME)
+      const existing = captureAttachmentTarget(deps.core, paperId, DEFAULT_CANVAS_NAME)
+      if (existing.attachmentId)
         return DEFAULT_CANVAS_NAME
       return createTextAttachment(deps.core, paperId, 'canvas')
     }
-    let path: string
     try {
-      path = attachmentPath(deps.core, paperId, name)
+      attachmentPath(deps.core, paperId, name)
     }
     catch {
       throw new Error('画布文件名非法')
     }
     if (!/\.excalidraw$/i.test(name))
       throw new Error('画布文件名必须以 .excalidraw 结尾')
-    const existing = getAttachmentByItem(deps.core.handle, paperId, name)
-    if (existing)
+    ensureAttachmentParent(deps.core, paperId, name)
+    const target = captureAttachmentTarget(deps.core, paperId, name)
+    if (target.attachmentId)
       return name
-    mkdirSync(dirname(path), { recursive: true })
-    if (!existsSync(path)) {
-      writeFileSync(path, EMPTY_SCENE, 'utf8')
-    }
-    insertAttachment(deps.core.handle, paperId, 'excalidraw', name)
+    createNamedAttachment(deps.core, paperId, name, { text: EMPTY_SCENE }, { exact: true })
     return name
   }
 
@@ -113,19 +108,17 @@ export function createCanvasService(deps: CanvasDeps) {
     if (action.kind !== 'apply' && action.kind !== 'duplicate')
       return (await execute(job)).text
 
-    const attachment = getAttachmentByItem(deps.core.handle, paperId, fileName)
-    if (!attachment)
+    const target = captureAttachmentTarget(deps.core, paperId, fileName)
+    if (!target.attachmentId)
       throw new Error('附件不存在')
     try {
       const { text } = await execute(job, {
         commit({ version }) {
           // 与编辑器同步保存互斥，复核与原子替换之间不能让出事件循环。
-          if (getAttachmentByItem(deps.core.handle, paperId, fileName)?.id !== attachment.id
-            || fileVersion(path) !== version) {
+          if (target.version !== version) {
             throw new Error('画布已被其他窗口修改，拒绝覆盖写回（请重新读取最新内容后再操作）')
           }
-          checkDraft(path)
-          renameSync(temporary, path)
+          commitAttachmentDraft(deps.core, target, temporary, 'update')
         },
       })
       deps.emit('canvas-changed', { paperId, fileName })

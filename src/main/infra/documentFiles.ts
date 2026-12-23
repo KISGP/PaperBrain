@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
-import { fileVersion } from './fileVersion'
+import { fileVersion } from './files/version'
 
 /**
  * @description 成组迁移编辑归属，路径互换时先读取全部旧归属。

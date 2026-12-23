@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, renameSync, rmdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { type AttachmentFiles } from '@main/domains/extract/attachmentFiles'
 import { type DetectPool } from '@main/domains/extract/detectPool'
@@ -85,20 +85,20 @@ async function run(
   modelPath: string | null,
 ): Promise<void> {
   const pdfPath = attachmentPath(deps.core, paperId, fileName)
-  if (!existsSync(pdfPath))
+  const source = deps.files.prepareAttachment(paperId, fileName)
+  if (source.attachmentId !== attachmentId || !source.version)
     throw new Error('PDF 文件不存在')
   const outName = `${fileName.replace(/\.pdf$/i, '')}.layout.pdf`
   const outputPath = attachmentPath(deps.core, paperId, outName)
+  const target = deps.files.prepareAttachment(paperId, outName)
   const stagingDir = mkdtempSync(join(dirname(outputPath), '.layout-'))
   const stagingPath = join(stagingDir, 'output.pdf')
   try {
     const pageCount = await runWorker(deps, pdfPath, stagingPath, attachmentId, modelPath)
     if (stopping)
       return
-    const source = deps.files.getAttachment(attachmentId)
-    if (source?.item_id !== paperId || source.file_name !== fileName || !existsSync(pdfPath))
-      throw new Error('源 PDF 附件已更改')
-    publish(deps.files, paperId, outName, outputPath, stagingPath)
+    source.validate()
+    target.commit(stagingPath)
     genLog.info(`标注 PDF 生成完成 ${paperId} :: ${outName}（${pageCount} 页）`)
     deps.emit('layout-pdf-ready', { paperId, attachmentId, fileName: outName })
   }
@@ -109,48 +109,6 @@ async function run(
     }
     catch (error) {
       genLog.warn(`标注 PDF 暂存清理失败 ${stagingDir}: ${String(error)}`)
-    }
-  }
-}
-
-/**
- * @description 发布完整副本并保证新增附件登记失败时可恢复文件。
- */
-function publish(files: AttachmentFiles, paperId: string, outName: string, outputPath: string, stagingPath: string): void {
-  if (files.getAttachmentByItem(paperId, outName)) {
-    renameSync(stagingPath, outputPath)
-    return
-  }
-
-  const backup = existsSync(outputPath)
-    ? join(dirname(stagingPath), 'previous.pdf')
-    : null
-  if (backup)
-    renameSync(outputPath, backup)
-  let published = false
-  try {
-    renameSync(stagingPath, outputPath)
-    published = true
-    files.insertAttachment(paperId, 'pdf', outName, { isMain: false })
-  }
-  catch (error) {
-    try {
-      if (backup)
-        renameSync(backup, outputPath)
-      else if (published)
-        rmSync(outputPath)
-    }
-    catch (rollbackError) {
-      genLog.error(`恢复标注 PDF 失败 ${outputPath}: ${String(rollbackError)}`)
-    }
-    throw error
-  }
-  if (backup) {
-    try {
-      rmSync(backup)
-    }
-    catch (error) {
-      genLog.warn(`标注 PDF 备份清理失败 ${backup}: ${String(error)}`)
     }
   }
 }

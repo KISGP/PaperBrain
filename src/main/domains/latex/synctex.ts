@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { fileVersion } from '@main/infra/fileVersion'
+import { fileVersion } from '@main/infra/files/version'
 import { serveWorker } from '@main/infra/serialWorker'
 
 /** 1bp 对应的 TeX 缩放点数（1pt = 72/72.27bp，1pt = 65536sp）。 */

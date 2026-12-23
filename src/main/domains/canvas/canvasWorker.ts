@@ -3,7 +3,7 @@ import { describeScene } from '@main/domains/canvas/core/describe'
 import { expandElementsForExport } from '@main/domains/canvas/core/expandElements'
 import { prepareElement, prepareElementUpdate } from '@main/domains/canvas/core/normalize'
 import { type ExcalidrawBoundElement, type ServerElement } from '@main/domains/canvas/types'
-import { fileVersion } from '@main/infra/fileVersion'
+import { fileVersion } from '@main/infra/files/version'
 import { serveWorker } from '@main/infra/serialWorker'
 import { type CanvasApplyOps } from './service'
 

@@ -35,13 +35,6 @@ export interface AttachmentHooks {
    */
   onAttachmentsChanged: (paperId: string) => void
   /**
-   * @description 清理附件对应的图表截图目录。
-   * @param core 存储上下文。
-   * @param paperId 论文 id。
-   * @param attachmentId 附件 id。
-   */
-  removeSourceDir: (core: Core, paperId: string, attachmentId: string) => void
-  /**
    * @description 把提取任务中的单个 PDF 绝对路径改写到新位置。
    * @param localHandle 本机库句柄。
    * @param from 旧路径。
@@ -65,8 +58,6 @@ export interface AttachmentDeps {
   emit: Emitter
   usage: AttachmentUsage
   hooks: AttachmentHooks
-  // 本机提取数据清理（extract_tasks/layout_page_cache 跨库无 FK）。
-  extractor: { purgeAttachmentData: (attachmentId: string) => void }
   // 翻译编排取消。
   trans: { cancel: (attachmentId: string) => void }
 }

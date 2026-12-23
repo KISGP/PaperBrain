@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { fileVersion } from '@main/infra/fileVersion'
+import { fileVersion } from '@main/infra/files/version'
 import { extractPdfPages } from '@main/infra/pdfiumText'
 import { serveWorker } from '@main/infra/serialWorker'
 

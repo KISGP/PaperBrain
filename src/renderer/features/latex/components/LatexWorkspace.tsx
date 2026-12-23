@@ -2242,7 +2242,7 @@ export default function LatexWorkspace({
           loading: hasSourceFile,
         })
         if (!hasSourceFile) {
-          setLoadError('此文件夹中没有可编辑的 LaTeX 源码文件。')
+          setLoadError(`找不到初始 LaTeX 文件：${initialFile || DEFAULT_MAIN_ENTRY_FILE}。可在文件树中新建或恢复。`)
         }
       })
       .catch((e) => {

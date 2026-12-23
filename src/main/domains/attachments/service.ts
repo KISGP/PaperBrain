@@ -17,11 +17,11 @@ import { createNamedAttachment } from '@main/domains/attachments/naming'
 import { checkAttachmentOperation, reconcileAttachments } from '@main/domains/attachments/reconcile'
 import { allAttachments, attachmentsByFileName, defaultPdfAttachment, getAttachment, getAttachmentByItem, getMainAttachment, listAttachmentRows, paperExists, switchMainAttachment } from '@main/domains/attachments/repos'
 import { type AttachmentDeps } from '@main/domains/attachments/types'
+import { captureAttachmentTarget, commitAttachmentDraft, saveAttachmentText } from '@main/domains/attachments/writes'
 import { forEachConcurrent } from '@main/infra/concurrent'
 import { type Core, type Emitter, isUnsafePathPart } from '@main/infra/core'
 import { type Json } from '@main/infra/db/client'
-import { commitDocument } from '@main/infra/documentFiles'
-import { fileVersion } from '@main/infra/fileVersion'
+import { fileVersion } from '@main/infra/files/version'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, attachmentsRoot, resolveFolder } from '@main/infra/paths'
 import { type AttachCopyProgress } from '@shared/events'
@@ -33,7 +33,7 @@ import { type AttachmentCopyResult, type AttachmentRevealTarget, type Attachment
 import { shell } from 'electron'
 import log from 'electron-log/main'
 import { type Dirent, existsSync, lstatSync, mkdirSync, readdirSync, readFile, readFileSync, realpathSync, remove, rmSync, statSync, writeFileSync } from 'fs-extra'
-import { deleteEntryOnDisk, moveEntryOnDisk, replaceDownloadedPdf } from './mutations'
+import { deleteEntryOnDisk, moveEntryOnDisk } from './mutations'
 
 export type { AttachmentDeps } from '@main/domains/attachments/types'
 
@@ -1019,13 +1019,9 @@ export function writeText(
 ): TextWriteResult {
   if (!isTextAttachment(name))
     throw new Error('仅支持笔记、画布和白板附件')
-  const path = attachmentPath(core, id, name)
-  const row = getAttachmentByItem(core.handle, id, name)
-  if (!row)
-    throw new Error('附件不存在')
   if (expectedContent === undefined)
     throw new Error('缺少文档原始版本')
-  const latestContent = commitDocument(path, content, expectedContent)
+  const latestContent = saveAttachmentText(core, id, name, content, expectedContent)
   if (latestContent !== null)
     return { ok: false, stale: true, latestContent }
   return { ok: true }
@@ -1449,10 +1445,6 @@ export async function deleteAttachmentFolder(
     return result
   }
 
-  for (const row of descendants) {
-    deps.extractor.purgeAttachmentData(row.id)
-    deps.hooks.removeSourceDir(deps.core, id, row.id)
-  }
   const remainingPdf = coverPdf(deps.core, id)
   purgeCover(id, remainingPdf
     ? coverVersion(remainingPdf)
@@ -1580,9 +1572,6 @@ export async function deleteAttachment(
     })
   }
   if (ok && attachmentId) {
-    // 本机表随删（extract_tasks/layout_page_cache 跨库无 FK 级联）
-    deps.extractor.purgeAttachmentData(attachmentId)
-    deps.hooks.removeSourceDir(deps.core, id, attachmentId)
     // 通知渲染层：该附件的图表登记行已删、目录已清，需重取图表列表（侧边栏即时消失）
     deps.emit('figures-removed', { paperId: id })
   }
@@ -1697,22 +1686,9 @@ export async function revealAttachment(
  */
 export function preparePdfDownload(core: Core, item: string, name: string): (draft: string) => void {
   checkAttachmentOperation(core, item, name)
-  const path = attachmentPath(core, item, name)
-  const previous = getAttachmentByItem(core.handle, item, name)
-  const version = lstatSync(path, { throwIfNoEntry: false })
-    ? fileVersion(path)
-    : null
+  const target = captureAttachmentTarget(core, item, name)
   return (draft) => {
-    checkAttachmentOperation(core, item, name)
-    if (getAttachmentByItem(core.handle, item, name)?.id !== previous?.id || (lstatSync(path, { throwIfNoEntry: false })
-      ? fileVersion(path)
-      : null) !== version) {
-      throw new Error('下载期间 PDF 已变化，请重新下载')
-    }
-    if (!previous)
-      createNamedAttachment(core, item, name, { temporary: draft }, { exact: true })
-    else
-      replaceDownloadedPdf(core, item, name, previous, draft)
+    commitAttachmentDraft(core, target, draft, target.attachmentId ? 'replace' : 'create')
   }
 }
 

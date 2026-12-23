@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { renameSync, rmSync } from 'node:fs'
+import { rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { DynamicSemaphore } from '@main/domains/translate/semaphore'
@@ -9,10 +9,11 @@ import { type TranslatePageData } from '@shared/types'
 const slot = new DynamicSemaphore(1)
 
 /**
- * @description 分批发送版面数据，等待线程完全退出后再发布译文或清理暂存文件。
- * @remarks 取消可打断字体子集化和 PDF 序列化。最终检查与同目录改名之间不能让出事件循环。
+ * @description 分批发送版面数据，等待线程退出后返回完整暂存文件。
+ * @returns 由调用方发布并清理的暂存路径。
+ * @remarks 取消可打断字体子集化和 PDF 序列化。
  */
-export async function backfillPdf(pdfPath: string, outputPath: string, pages: TranslatePageData[], signal: AbortSignal): Promise<void> {
+export async function backfillPdf(pdfPath: string, outputPath: string, pages: TranslatePageData[], signal: AbortSignal): Promise<string> {
   const stagingPath = join(dirname(outputPath), `.translate-${randomUUID()}.tmp`)
   await slot.acquire(signal)
   try {
@@ -62,7 +63,7 @@ export async function backfillPdf(pdfPath: string, outputPath: string, pages: Tr
         })
       })
       signal.throwIfAborted()
-      renameSync(stagingPath, outputPath)
+      return stagingPath
     }
     catch (error) {
       rmSync(stagingPath, { force: true })

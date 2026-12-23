@@ -1,15 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { lstatSync, mkdirSync, realpathSync, renameSync, statSync, unlinkSync } from 'node:fs'
+import { lstatSync, realpathSync, rmSync } from 'node:fs'
 import { open as openFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { checkedPath, commitStagedAttachment, getAttachment, getAttachmentByItem, mutationActive, publishExclusive } from '@main/domains/attachments'
+import { attachmentHash, captureAttachmentTarget, checkedPath, commitAttachmentDraft, ensureAttachmentParent, getAttachment, mutationActive } from '@main/domains/attachments'
 import { hashBytes, hashText, stableStringify } from '@main/domains/sync/engine/codec'
 import { recordId } from '@main/domains/sync/engine/records'
 import { type FileAsset, type FileCheckpoint, type FileChoice, type FileSyncPlan, type LocalFileState, type RemoteFileRef, type SyncProgressUpdate, type SyncRecord } from '@main/domains/sync/engine/types'
 import { type Core } from '@main/infra/core'
 import { checkDraft } from '@main/infra/documentFiles'
-import { attachmentHash, hashFile } from '@main/infra/fileHash'
-import { fileVersion } from '@main/infra/fileVersion'
+import { hashFile } from '@main/infra/files/hash'
+import { installFile, publishExclusive } from '@main/infra/files/operations'
+import { fileVersion } from '@main/infra/files/version'
 import { classifyThreeWay } from '@main/infra/merge/merge'
 import { attachmentPath, figureAssetRelPath, figureThumbName } from '@main/infra/paths'
 import { isRecord } from '@main/infra/records'
@@ -232,34 +233,6 @@ export function getFileAssets(core: Core, records: Map<string, SyncRecord>): Fil
 }
 
 /**
- * @description 删除远端裁决造成失去文库引用的本地文件。
- * @param core 当前文库数据库上下文。
- * @param before 同步前的记录集合。
- * @param after 应用级联删除后的记录集合。
- */
-export function removeUnreferencedLocalAssets(
-  core: Core,
-  before: Map<string, SyncRecord>,
-  after: SyncRecord[],
-): void {
-  const afterMap = new Map(after.map(record => [record.id, record]))
-  const assets = getFileAssets(core, afterMap)
-  const retained = new Set(assets.map(asset => asset.key))
-  const occupied = new Set(assets.map(asset => asset.path.toLowerCase()))
-  const removed = getFileAssets(core, before).filter(asset => !retained.has(asset.key) && !occupied.has(asset.path.toLowerCase()))
-  for (const asset of removed) {
-    checkDraft(asset.path)
-    if (mutationActive(core, asset.itemId) || (asset.table === 'attachments' && getAttachmentByItem(core.handle, asset.itemId, asset.displayName)))
-      throw new Error('同步清理目标已变化，请重新同步')
-  }
-  for (const asset of removed) {
-    const current = lstatSync(asset.path, { throwIfNoEntry: false })
-    if (current?.isFile())
-      unlinkSync(asset.path)
-  }
-}
-
-/**
  * @description 读取文件资产本地路径并在内容未变化时复用共同基准哈希。
  * @param assets 本轮仍有文库引用的文件资产。
  * @param baseline 上次确认的文件属性。
@@ -338,37 +311,34 @@ export async function inspectLocalFiles(
 }
 
 /**
- * @description 记录可回滚的文件移动或提交后可清理的旧路径。
- */
-export interface AttachmentPathChange {
-  from: string
-  to: string
-  moved: boolean
-  version: string
-}
-
-/**
- * @description 同步移动路径变化的文件，并记录待清理的旧路径。
+ * @description 暂存路径变更和失去引用的文件，原文件在文库提交后才清理。
  * @param core 当前文库数据库上下文。
  * @param before 同步前本机记录。
  * @param merged 同步后的目标记录。
- * @param changes 按资产标识记录已移动文件及待清理路径，供调用方回滚或清理。
+ * @param stage 写入恢复计划并暂存文件。
+ * @returns 已暂存移动的资产标识。
  */
 export function reconcileAttachmentPaths(
   core: Core,
   before: Map<string, SyncRecord>,
   merged: Map<string, SyncRecord>,
-  changes: Map<string, AttachmentPathChange>,
-): void {
+  stage: (kind: 'move' | 'delete', from: string, to: string) => boolean,
+): Set<string> {
   const oldAssets = new Map(getFileAssets(core, before).map(asset => [asset.key, asset]))
   const newAssets = getFileAssets(core, merged)
-  const retainedPaths = new Set(newAssets.map(asset => asset.path))
+  const retainedPaths = new Set(newAssets.map(asset => asset.path.toLowerCase()))
   const retainedKeys = new Set(newAssets.map(asset => asset.key))
+  const moved = new Set<string>()
   for (const previous of oldAssets.values()) {
     if (mutationActive(core, previous.itemId))
       throw new Error('附件正在处理中，请稍后同步')
-    if (!retainedKeys.has(previous.key))
+    if (!retainedKeys.has(previous.key)) {
       checkDraft(previous.path)
+      if (!retainedPaths.has(previous.path.toLowerCase())) {
+        const backup = join(dirname(previous.path), `.sync-path-${randomUUID()}.backup`)
+        stage('delete', previous.path, backup)
+      }
+    }
   }
   for (const next of newAssets) {
     const previous = oldAssets.get(next.key)
@@ -376,34 +346,23 @@ export function reconcileAttachmentPaths(
       continue
     checkDraft(previous.path)
     checkDraft(next.path)
-    try {
-      if (!statSync(previous.path, { throwIfNoEntry: false }))
+    const source = lstatSync(previous.path, { throwIfNoEntry: false })
+    if (!source)
+      continue
+    if (!source.isFile())
+      throw new Error('同步移动来源不是普通文件')
+    const destination = lstatSync(next.path, { throwIfNoEntry: false })
+    if (destination) {
+      if (!destination.isFile())
+        throw new Error('同步移动目标不是普通文件')
+      if (realpathSync.native(previous.path) === realpathSync.native(next.path))
         continue
-      if (statSync(next.path, { throwIfNoEntry: false })) {
-        if (!retainedPaths.has(previous.path) && realpathSync.native(previous.path) !== realpathSync.native(next.path)) {
-          changes.set(next.key, {
-            from: previous.path,
-            to: next.path,
-            moved: false,
-            version: fileVersion(previous.path),
-          })
-        }
-        continue
-      }
-      mkdirSync(dirname(next.path), { recursive: true })
-      renameSync(previous.path, next.path)
-      changes.set(next.key, {
-        from: previous.path,
-        to: next.path,
-        moved: true,
-        version: fileVersion(next.path),
-      })
+      throw new Error(`同步移动目标已被占用：${next.displayName}`)
     }
-    catch (error) {
-      if (!isMissingFile(error))
-        throw error
-    }
+    if (stage('move', previous.path, next.path))
+      moved.add(next.key)
   }
+  return moved
 }
 
 /**
@@ -497,22 +456,23 @@ function publishDownload(draft: string, path: string, guard?: DownloadGuard): vo
       throw new Error('同步目标归属已变化，请重新同步')
     }
     if (asset.table === 'attachments') {
-      commitStagedAttachment(core, asset.itemId, asset.displayName, row.id, expected, draft)
+      const target = captureAttachmentTarget(core, asset.itemId, asset.displayName)
+      if (target.attachmentId !== row.id || target.version !== expected)
+        throw new Error('下载期间本地附件已变化，请重新同步')
+      commitAttachmentDraft(core, target, draft, !target.attachmentId
+        ? 'create'
+        : target.version === null
+          ? 'restore'
+          : 'update')
+      rmSync(draft, { force: true })
       return
     }
-    const current = lstatSync(path, { throwIfNoEntry: false })
-    if (current
-      ? !current.isFile() || fileVersion(path) !== expected
-      : expected !== null) {
-      throw new Error('下载期间本地附件已变化，请重新同步')
-    }
-    if (!current) {
-      publishExclusive(draft, path)
-      unlinkSync(draft)
-      return
-    }
+    installFile(draft, path, expected)
   }
-  renameSync(draft, path)
+  else {
+    publishExclusive(draft, path)
+  }
+  rmSync(draft, { force: true })
 }
 
 /**
@@ -523,6 +483,8 @@ function publishDownload(draft: string, path: string, guard?: DownloadGuard): vo
  * @param guard 下载目标身份和预期版本，独立冲突暂存区不传。
  */
 export async function writeAttachment(path: string, bytes: Uint8Array, temporaryPath?: string, guard?: DownloadGuard): Promise<void> {
+  if (guard?.asset.table === 'attachments')
+    ensureAttachmentParent(guard.core, guard.asset.itemId, guard.asset.displayName)
   await mkdir(dirname(path), { recursive: true })
   const draft = temporaryPath ?? join(dirname(path), `.sync-${randomUUID()}.tmp`)
   try {
@@ -578,6 +540,8 @@ export async function writeChunkedAttachment(
 ): Promise<void> {
   if (!reference.chunks?.length)
     throw new Error('远端附件缺少分块清单')
+  if (guard?.asset.table === 'attachments')
+    ensureAttachmentParent(guard.core, guard.asset.itemId, guard.asset.displayName)
   await mkdir(dirname(path), { recursive: true })
   const handle = await openFile(temporaryPath, 'wx')
   const contentHash = createHash('sha256')

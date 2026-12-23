@@ -1,22 +1,11 @@
-import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
+import { type Core } from '@main/infra/core'
+import { hashFile } from '@main/infra/files/hash'
+import { fileVersion } from '@main/infra/files/version'
 import log from 'electron-log/main'
-import { type Core } from './core'
-import { fileVersion } from './fileVersion'
 
 /**
- * @description 流式计算本地附件摘要。
- * @param path 本机附件路径。
- * @returns 小写十六进制摘要。
- */
-export async function hashFile(path: string): Promise<string> {
-  const hash = createHash('sha256')
-  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer)
-  return hash.digest('hex')
-}
-
-/**
- * @description 按附件身份缓存本机已校验版本的摘要，不把同步共同基线当成本机版本。
+ * @description 按附件身份缓存本机已校验版本的摘要。
+ * @remarks 本机缓存不代表同步共同基准。
  */
 export async function attachmentHash(core: Core, id: string, path: string, force = false): Promise<string> {
   const version = fileVersion(path)

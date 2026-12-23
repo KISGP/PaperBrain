@@ -1,14 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { closeSync, fstatSync, ftruncateSync, lstatSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
-import { extname } from 'node:path'
+import { basename, extname, isAbsolute, relative, sep } from 'node:path'
 import { type Core } from '@main/infra/core'
+import { newId } from '@main/infra/db/client'
+import { writeDurably } from '@main/infra/db/durability'
 import { checkDraft, commitDocument, documentOwner, remapDocuments } from '@main/infra/documentFiles'
-import { physicalIdentity } from '@main/infra/fileVersion'
-import { attachmentPath, resolveFolder } from '@main/infra/paths'
+import { checkedFilePath, matchesFilePrefix, publishExclusive } from '@main/infra/files/operations'
+import { fileFingerprint, fileVersion, physicalIdentity } from '@main/infra/files/version'
+import { attachmentPath, attachmentsRoot, resolveFolder } from '@main/infra/paths'
 import { isRecord } from '@main/infra/records'
 import { shell } from 'electron'
 import log from 'electron-log/main'
+import { queueRemovedAttachments } from './cleanup'
 import { isImageReferenceDocument, rebaseDocumentImageReferences } from './markdownImageRefs'
 import { deleteAttachmentRow, getAttachmentByItem, insertAttachment, listAttachmentRows, renameAttachmentRow, switchMainAttachment } from './repos'
 import { rememberPublished } from './snapshot'
@@ -21,8 +25,13 @@ interface Mutation {
   to: string
   stamp: string
   entries: Entry[]
-  kind: 'move' | 'delete' | 'disposed' | 'create' | 'replace'
+  kind: 'move' | 'delete' | 'disposed' | 'create' | 'replace' | 'publish' | 'update' | 'remove'
   replacement?: string
+  replacementId?: string
+  backupVersion?: string
+  copyIdentity?: string
+  copySource?: string
+  committed?: boolean
 }
 
 /**
@@ -37,14 +46,25 @@ export function mutationActive(core: Core, item: string): boolean {
  */
 export function checkedPath(core: Core, item: string, name: string): string {
   const path = attachmentPath(core, item, name)
-  const parts = name.split('/')
-  for (let i = 0; i < parts.length; i++) {
-    const parent = i
-      ? attachmentPath(core, item, parts.slice(0, i).join('/'))
-      : resolveFolder(core, item)
-    if (!lstatSync(parent).isDirectory())
-      throw new Error('附件目录不可用')
-  }
+  checkedFilePath(attachmentsRoot(core.dataDir), [
+    basename(resolveFolder(core, item)),
+    ...name.split('/'),
+  ])
+  return path
+}
+
+/**
+ * @description 创建附件所需的父目录，逐段拒绝目录链接。
+ * @returns 已校验的附件路径。
+ */
+export function ensureAttachmentParent(core: Core, item: string, name: string): string {
+  const path = attachmentPath(core, item, name)
+  const root = attachmentsRoot(core.dataDir)
+  mkdirSync(root, { recursive: true })
+  checkedFilePath(root, [
+    basename(resolveFolder(core, item)),
+    ...name.split('/'),
+  ], true)
   return path
 }
 
@@ -80,6 +100,38 @@ function replacementVersion(path: string): string {
 }
 
 /**
+ * @description 无法硬链接时先记录副本身份，保留可核对的暂存来源。
+ */
+function publishMutationFile(core: Core, item: string, op: Mutation, draft: string, path: string): string {
+  return publishExclusive(draft, path, (identity) => {
+    const source = relative(resolveFolder(core, item), draft).split(sep).join('/')
+    if (!source || source.startsWith('..') || isAbsolute(source) || replacementVersion(draft) !== op.replacement)
+      return
+    checkedPath(core, item, source)
+    op.copyIdentity = identity
+    op.copySource = source
+    record(core, item, op)
+  })
+}
+
+/**
+ * @description 仅删除身份匹配且内容仍为暂存前缀的未完成副本。
+ */
+function discardIncompleteCopy(core: Core, item: string, op: Mutation, target: string): void {
+  if (!op.copyIdentity || !op.copySource)
+    return
+  const stat = lstatSync(target, { bigint: true, throwIfNoEntry: false })
+  if (!stat?.isFile() || physicalIdentity(stat) !== op.copyIdentity)
+    return
+  const source = checkedPath(core, item, op.copySource)
+  const fingerprint = fileFingerprint(target)
+  if (replacementVersion(source) === op.replacement && matchesFilePrefix(source, target) && fileFingerprint(target) === fingerprint) {
+    checkDraft(target)
+    unlinkSync(target)
+  }
+}
+
+/**
  * @description 固定本次操作的附件集合，禁止异步返回后按目录前缀重新选取。
  */
 function capture(core: Core, item: string, name: string, directory: boolean): Entry[] {
@@ -99,10 +151,12 @@ function capture(core: Core, item: string, name: string, directory: boolean): En
 function record(core: Core, item: string, op?: Mutation): void {
   const key = `attachment-mutation:${item}`
   const db = core.localHandle.raw
-  if (!op)
-    db.prepare('DELETE FROM settings WHERE key = ?').run(key)
-  else
-    db.prepare('INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, JSON.stringify(op))
+  writeDurably(core.localHandle, () => {
+    if (!op)
+      db.prepare('DELETE FROM settings WHERE key = ?').run(key)
+    else
+      db.prepare('INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, JSON.stringify(op))
+  })
 }
 
 /**
@@ -177,8 +231,16 @@ export function recoverMutation(core: Core, item: string): void {
       'disposed',
       'create',
       'replace',
+      'publish',
+      'update',
+      'remove',
     ].includes(String(data.kind))
-    || (data.kind === 'replace' && typeof data.replacement !== 'string')
+    || ((data.kind === 'replace' || data.kind === 'publish' || data.kind === 'update') && typeof data.replacement !== 'string')
+    || (data.replacementId !== undefined && typeof data.replacementId !== 'string')
+    || (data.backupVersion !== undefined && typeof data.backupVersion !== 'string')
+    || (data.copyIdentity !== undefined && typeof data.copyIdentity !== 'string')
+    || (data.copySource !== undefined && typeof data.copySource !== 'string')
+    || (data.committed !== undefined && typeof data.committed !== 'boolean')
     || (data.kind === 'create' && !/^[a-f0-9-]{36}$/.test(data.to))
     || (data.kind !== 'move' && data.kind !== 'create' && !/^\.paperbrain-delete-[a-f0-9-]{36}$/.test(data.to))
     || !Array.isArray(data.entries) || !data.entries.every((e: unknown) => isRecord(e) && typeof e.id === 'string'
@@ -194,22 +256,97 @@ export function recoverMutation(core: Core, item: string): void {
     db.prepare('UPDATE settings SET key=? WHERE key=?').run(`invalid:${key}:${randomUUID()}`, key)
     return
   }
-  if (op.kind === 'replace') {
+  if (op.kind === 'publish') {
+    const target = checkedPath(core, item, op.from)
+    const entry = op.entries[0]
+    if (!entry || entry.name !== op.from)
+      throw new Error('附件发布恢复记录不完整')
+    const row = getAttachmentByItem(core.handle, item, op.from)
+    if (row?.id !== entry.id && lstatSync(target, { throwIfNoEntry: false })) {
+      if (!row && replacementVersion(target) !== op.replacement)
+        discardIncompleteCopy(core, item, op, target)
+      if (!lstatSync(target, { throwIfNoEntry: false })) {
+        record(core, item)
+        return
+      }
+      if (row || replacementVersion(target) !== op.replacement)
+        throw new Error(`附件发布状态无法确认，请保留并检查文件：${op.from}`)
+      unlinkSync(target)
+    }
+  }
+  else if (op.kind === 'replace' || op.kind === 'update') {
     const target = checkedPath(core, item, op.from)
     const backup = checkedPath(core, item, op.to)
     const entry = op.entries[0]
     if (!entry || entry.name !== op.from)
       throw new Error('下载恢复记录不完整')
-    const previous = getAttachmentByItem(core.handle, item, op.from)?.id === entry.id
-    if (previous && op.replacement && replacementVersion(target) === op.replacement)
+    const row = getAttachmentByItem(core.handle, item, op.from)
+    const previous = row?.id === entry.id
+    const committed = op.kind === 'update'
+      ? op.committed === true
+      : !previous
+    if ((op.kind === 'update' && !previous) || (op.kind === 'replace' && !previous && op.replacementId && row?.id !== op.replacementId))
+      throw new Error('PDF 替换登记无法确认，请保留恢复文件')
+    const saved = stamp(backup)
+    if (saved && (saved !== op.stamp || (op.backupVersion && replacementVersion(backup) !== op.backupVersion)))
+      throw new Error('附件备份已变化，请保留恢复文件')
+    if (op.stamp && !saved) {
+      const current = replacementVersion(target)
+      const missingBackup = committed
+        ? current !== op.replacement
+        : stamp(target) !== op.stamp
+      if (missingBackup)
+        throw new Error('附件备份缺失，请保留恢复记录')
+    }
+    if (!committed && replacementVersion(target) !== op.replacement)
+      discardIncompleteCopy(core, item, op, target)
+    if (!committed && replacementVersion(target) === op.replacement) {
+      checkDraft(target)
       unlinkSync(target)
-    if (op.stamp && stamp(backup) === op.stamp) {
-      if (!previous)
+    }
+    if (op.stamp && saved === op.stamp) {
+      if (committed) {
+        if (!op.backupVersion || replacementVersion(target) !== op.replacement)
+          throw new Error('PDF 替换结果无法确认，请保留恢复文件')
         unlinkSync(backup)
-      else if (!stamp(target))
-        renameSync(backup, target)
-      else
-        renameSync(backup, checkedPath(core, item, `恢复-${randomUUID()}.pdf`))
+      }
+      else if (!stamp(target)) {
+        publishExclusive(backup, target)
+        if (replacementVersion(backup) === op.backupVersion)
+          unlinkSync(backup)
+        else
+          throw new Error('PDF 备份已变化，请保留恢复文件')
+      }
+      else if (replacementVersion(target) === replacementVersion(backup)) {
+        unlinkSync(backup)
+      }
+      else {
+        throw new Error('PDF 恢复路径已被占用，请保留两侧文件')
+      }
+    }
+  }
+  else if (op.kind === 'remove') {
+    const target = checkedPath(core, item, op.from)
+    const backup = checkedPath(core, item, op.to)
+    const entry = op.entries[0]
+    if (!entry || getAttachmentByItem(core.handle, item, op.from)?.id !== entry.id)
+      throw new Error('附件删除归属无法确认，请保留恢复文件')
+    const saved = stamp(backup)
+    if (saved && (saved !== op.stamp || replacementVersion(backup) !== op.backupVersion))
+      throw new Error('附件删除备份已变化，请保留恢复文件')
+    if (saved) {
+      if (!op.committed && !stamp(target)) {
+        publishExclusive(backup, target)
+      }
+      else if (!op.committed && replacementVersion(target) !== op.backupVersion) {
+        throw new Error('附件恢复路径已被占用，请保留两侧文件')
+      }
+      if (replacementVersion(backup) !== op.backupVersion)
+        throw new Error('附件删除备份已变化，请保留恢复文件')
+      unlinkSync(backup)
+    }
+    else if (!op.committed && replacementVersion(target) !== op.backupVersion) {
+      throw new Error('附件删除备份缺失，请保留恢复记录')
     }
   }
   else if (op.kind === 'create') {
@@ -244,6 +381,8 @@ export function recoverMutation(core: Core, item: string): void {
       }
     }
   }
+  if (op.kind === 'disposed' || op.kind === 'create' || op.kind === 'replace')
+    queueRemovedAttachments(core, item, op.entries.map(entry => entry.id))
   record(core, item)
 }
 
@@ -282,12 +421,12 @@ export function moveEntryOnDisk(core: Core, item: string, from: string, to: stri
       if (stamp(source) !== op.stamp || stamp(target))
         throw new Error('移动前附件已变化')
       renameSync(source, target)
-      core.handle.raw.transaction(() => {
+      writeDurably(core.handle, () => core.handle.raw.transaction(() => {
         if (stamp(target) !== op.stamp)
           throw new Error('移动期间目标已变化')
         for (const entry of entries)
           renameAttachmentRow(core.handle, entry.id, to + entry.name.slice(from.length))
-      })()
+      })())
     }
     finally {
       recoverMutation(core, item)
@@ -379,7 +518,7 @@ export function replaceMissingAttachment(core: Core, item: string, name: string,
       const file = fstatSync(fd, { bigint: true })
       op.stamp = `${physicalIdentity(file)}:f`
       record(core, item, op)
-      core.handle.raw.transaction(() => {
+      writeDurably(core.handle, () => core.handle.raw.transaction(() => {
         if (getAttachmentByItem(core.handle, item, name)?.id !== old.id || stamp(path) !== op.stamp
           || lstatSync(path).size !== op.to.length || readFileSync(path, 'utf8') !== op.to) {
           throw new Error('新建期间附件已变化')
@@ -391,7 +530,7 @@ export function replaceMissingAttachment(core: Core, item: string, name: string,
         ftruncateSync(fd, 0)
         if (stamp(path) !== op.stamp || lstatSync(path).size)
           throw new Error('新建期间文件已替换')
-      })()
+      })())
     }
     finally {
       closeSync(fd)
@@ -400,6 +539,157 @@ export function replaceMissingAttachment(core: Core, item: string, name: string,
   finally {
     recoverMutation(core, item)
   }
+}
+
+/**
+ * @description 先记录新附件身份，再排他发布并提交登记，异常退出后按身份恢复。
+ */
+export function publishNewAttachment(core: Core, item: string, name: string, draft: string, isMain?: boolean, editorId?: number): void {
+  recoverMutation(core, item)
+  const path = checkedPath(core, item, name)
+  if (!editorId || documentOwner(path)?.id !== editorId)
+    checkDraft(path)
+  if (getAttachmentByItem(core.handle, item, name))
+    throw new Error('同名附件已登记')
+  const version = replacementVersion(draft)
+  if (!version)
+    throw new Error('附件暂存文件不可用')
+  const id = newId()
+  const op: Mutation = {
+    kind: 'publish',
+    from: name,
+    to: `.paperbrain-delete-${randomUUID()}`,
+    stamp: '',
+    replacement: version,
+    entries: [
+      { id, name },
+    ],
+  }
+  record(core, item, op)
+  try {
+    let installed: string
+    try {
+      installed = publishMutationFile(core, item, op, draft, path)
+    }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST')
+        record(core, item)
+      throw error
+    }
+    op.replacement = replacementVersion(path)
+    if (!op.replacement || fileVersion(path) !== installed)
+      throw new Error('发布期间附件已变化')
+    record(core, item, op)
+    writeDurably(core.handle, () => core.handle.raw.transaction(() => {
+      if (getAttachmentByItem(core.handle, item, name) || fileVersion(path) !== installed)
+        throw new Error('登记期间附件已变化')
+      insertAttachment(core.handle, item, extname(name).slice(1).toLowerCase(), name, { id, isMain })
+      if (fileVersion(path) !== installed)
+        throw new Error('登记期间附件已变化')
+    })())
+    rememberPublished(core, item, id, path, name, draft)
+  }
+  finally {
+    recoverMutation(core, item)
+  }
+}
+
+/**
+ * @description 保留附件身份更新内容，先隔离原文件，再排他安装暂存结果。
+ */
+export function updateAttachmentContent(core: Core, item: string, name: string, id: string, version: string | null, draft: string, editorId?: number): void {
+  recoverMutation(core, item)
+  const path = checkedPath(core, item, name)
+  if (!editorId || documentOwner(path)?.id !== editorId)
+    checkDraft(path)
+  const current = lstatSync(path, { throwIfNoEntry: false })
+  if (getAttachmentByItem(core.handle, item, name)?.id !== id
+    || (current
+      ? !current.isFile() || fileVersion(path) !== version
+      : version !== null)) {
+    throw new Error('附件在准备期间已变化')
+  }
+  const op: Mutation = {
+    kind: 'update',
+    from: name,
+    to: `.paperbrain-delete-${randomUUID()}`,
+    stamp: stamp(path),
+    replacement: replacementVersion(draft),
+    backupVersion: replacementVersion(path),
+    entries: [
+      { id, name },
+    ],
+  }
+  if (!op.replacement)
+    throw new Error('附件暂存文件不可用')
+  record(core, item, op)
+  try {
+    installReplacement(core, item, op, draft)
+    if (getAttachmentByItem(core.handle, item, name)?.id !== id)
+      throw new Error('附件归属已变化')
+    op.committed = true
+    record(core, item, op)
+    rememberPublished(core, item, id, path, name, draft)
+  }
+  finally {
+    recoverMutation(core, item)
+  }
+}
+
+/**
+ * @description 同步裁决移除内容时保留附件登记，使用备份保护磁盘切换。
+ */
+export function removeAttachmentContentOnDisk(core: Core, item: string, name: string, id: string, version: string): void {
+  recoverMutation(core, item)
+  const path = checkedPath(core, item, name)
+  checkDraft(path)
+  if (getAttachmentByItem(core.handle, item, name)?.id !== id || fileVersion(path) !== version)
+    throw new Error('附件在删除前已变化')
+  const op: Mutation = {
+    kind: 'remove',
+    from: name,
+    to: `.paperbrain-delete-${randomUUID()}`,
+    stamp: stamp(path),
+    backupVersion: replacementVersion(path),
+    entries: [
+      { id, name },
+    ],
+  }
+  record(core, item, op)
+  try {
+    const backup = checkedPath(core, item, op.to)
+    if (stamp(backup) || fileVersion(path) !== version)
+      throw new Error('附件删除前已变化')
+    renameSync(path, backup)
+    if (replacementVersion(backup) !== op.backupVersion || stamp(path)
+      || getAttachmentByItem(core.handle, item, name)?.id !== id) {
+      throw new Error('附件删除期间已变化')
+    }
+    op.committed = true
+    record(core, item, op)
+  }
+  finally {
+    recoverMutation(core, item)
+  }
+}
+
+/**
+ * @description 以恢复记录保护原文件，目标被外部占用时拒绝覆盖。
+ */
+function installReplacement(core: Core, item: string, op: Mutation, draft: string): void {
+  const path = checkedPath(core, item, op.from)
+  const backup = checkedPath(core, item, op.to)
+  if (op.stamp && replacementVersion(path) === op.backupVersion)
+    renameSync(path, backup)
+  else if (op.stamp)
+    throw new Error('附件在安装前已变化')
+  if (stamp(path) || stamp(backup) !== op.stamp || (op.stamp && replacementVersion(backup) !== op.backupVersion))
+    throw new Error('附件在安装期间已变化')
+  const installed = publishMutationFile(core, item, op, draft, path)
+  op.replacement = replacementVersion(path)
+  if (!op.replacement || fileVersion(path) !== installed)
+    throw new Error('附件安装期间已变化')
+  record(core, item, op)
 }
 
 /**
@@ -417,26 +707,22 @@ export function replaceDownloadedPdf(core: Core, item: string, name: string, pre
     ],
     stamp: stamp(path),
     replacement: replacementVersion(draft),
+    replacementId: newId(),
+    backupVersion: replacementVersion(path),
   }
   if (!op.replacement || !lstatSync(draft).isFile())
     throw new Error('下载文件不可用')
-  const backup = checkedPath(core, item, op.to)
   record(core, item, op)
   try {
-    if (op.stamp)
-      renameSync(path, backup)
-    if (stamp(path) || stamp(backup) !== op.stamp)
-      throw new Error('下载期间目标发生变化')
-    renameSync(draft, path)
-    const row = core.handle.raw.transaction(() => {
+    checkDraft(path)
+    installReplacement(core, item, op, draft)
+    const row = writeDurably(core.handle, () => core.handle.raw.transaction(() => {
       if (getAttachmentByItem(core.handle, item, name)?.id !== previous.id || replacementVersion(path) !== op.replacement)
         throw new Error('PDF 登记已变化')
       deleteAttachmentRow(core.handle, previous.id)
-      return insertAttachment(core.handle, item, 'pdf', name, previous.isMain
-        ? { isMain: true }
-        : undefined)
-    })()
-    rememberPublished(core, item, String(row.id), path, name)
+      return insertAttachment(core.handle, item, 'pdf', name, { id: op.replacementId, isMain: previous.isMain })
+    })())
+    rememberPublished(core, item, String(row.id), path, name, draft)
   }
   finally {
     recoverMutation(core, item)

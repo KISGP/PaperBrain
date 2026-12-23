@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { queueDownloadedFiles } from '@main/domains/search/local'
 import { applyRecordChanges } from '@main/domains/sync/engine/apply'
 import { MANIFEST_VERSION } from '@main/domains/sync/engine/constants'
-import { getFileAssets, inspectLocalFiles, prepareFileSync, removeUnreferencedLocalAssets } from '@main/domains/sync/engine/files'
+import { getFileAssets, inspectLocalFiles, prepareFileSync } from '@main/domains/sync/engine/files'
 import { ConcurrentPublishError, publishRecordChanges, publishRemoteManifest, transferFileChanges, uploadFile } from '@main/domains/sync/engine/publish'
 import { reconcileRecords } from '@main/domains/sync/engine/reconcile'
 import { getTableShapes, identityWithRow, readLocalRecords, recordContentsEqual, recordDisplayName, remoteRecordHash } from '@main/domains/sync/engine/records'
@@ -342,10 +342,6 @@ async function runSyncAttempt(
     bytesDown: 0,
   })
   const pathChanges = applyRecordChanges(core, snapshot, recordPlan)
-  // 远端删除/级联删除后的附件文件同步清理，避免磁盘残留无引用内容
-  removeUnreferencedLocalAssets(core, recordPlan.localBefore, [
-    ...recordPlan.mergedLocal.values(),
-  ])
   for (const [id, record] of recordPlan.mergedLocal) {
     const before = recordPlan.localBefore.get(id) ?? null
     if (recordContentsEqual(before, record))

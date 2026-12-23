@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync } from 'node:fs'
 import { type Core } from '@main/infra/core'
-import { physicalIdentity } from '@main/infra/fileVersion'
+import { hashFile } from '@main/infra/files/hash'
+import { fileFingerprint, physicalIdentity } from '@main/infra/files/version'
 import { isRecord } from '@main/infra/records'
 import log from 'electron-log/main'
 
 const logger = log.scope('attachment-snapshot')
+let publishedHashes = Promise.resolve()
 export interface Stamp { name: string, identity: string, version: string, mtime: number, size?: number, hash?: string }
 export type Snapshot = Stamp & { id: string }
 /**
@@ -91,6 +93,24 @@ export function rememberPublished(core: Core, item: string, id: string, path: st
     const next = old.filter(entry => entry.id !== id && entry.name !== name)
     next.push({ ...file, id })
     saveSnapshot(core, key, next, old)
+    if (file.size && file.size > 512 * 1024) {
+      const fingerprint = fileFingerprint(path)
+      publishedHashes = publishedHashes.then(async () => {
+        if (!core.localHandle.raw.open || fileFingerprint(path) !== fingerprint)
+          return
+        const hash = await hashFile(path)
+        if (!core.localHandle.raw.open || fileFingerprint(path) !== fingerprint)
+          return
+        const saved = readSnapshot(core, key)
+        const entry = saved.find(s => s.id === id && s.name === name && s.identity === file.identity)
+        if (!entry)
+          return
+        const updated = saved.map(s => s === entry
+          ? { ...s, hash }
+          : s)
+        saveSnapshot(core, key, updated, saved)
+      }).catch(error => logger.warn('发布后附件摘要计算失败', error))
+    }
   }
   catch (error) {
     logger.warn('发布后附件已变化，等待重新核对', error)

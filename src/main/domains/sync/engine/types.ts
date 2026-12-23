@@ -119,6 +119,10 @@ export interface ConflictFileChange {
   before: string | null
   // 路径裁决保留本机内容时，从此路径移动文件。
   from?: string
+  // 新计划记录改名后仍稳定的文件签名。
+  sourceBefore?: string
+  targetBefore?: string | null
+  installed?: string
 }
 
 /**

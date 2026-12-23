@@ -3,7 +3,7 @@ import { lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { type Core, type Emitter } from '@main/infra/core'
 import { checkDraft, documentOwner, remapDocuments } from '@main/infra/documentFiles'
-import { hashFile } from '@main/infra/fileHash'
+import { hashFile } from '@main/infra/files/hash'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { isPastedImageFileName, PASTED_IMAGE_FOLDER } from '@shared/lib/markdownImages'
@@ -241,15 +241,16 @@ export function matchAttachmentMoves(rows: Map<string, string>, old: Snapshot[],
   }
   const before = uniqueHashes(old)
   const after = uniqueHashes(files)
-  const present = new Set(files.map(file => file.name))
+  const present = new Map(files.map(file => [file.name, file]))
   const claimed = new Set(candidates.values())
   const unresolved = new Set([
     ...old,
     ...files,
   ].filter(file => !file.hash).map(file => file.size))
-  for (const { id, name, hash, size } of old) {
+  for (const { id, name, hash, size, identity } of old) {
+    const current = present.get(name)
     if (!hash || !size || unresolved.has(size) || rows.get(name) !== id || before.get(hash) !== name
-      || present.has(name) || candidates.has(name)) {
+      || (current && (!current.hash || current.hash === hash || (identity && current.identity === identity))) || candidates.has(name)) {
       continue
     }
     const to = after.get(hash)
@@ -308,7 +309,14 @@ export function reconcileAttachments(core: Core, item: string, source: 'startup'
     const moves = matchAttachmentMoves(rows, old, files)
     const targets = new Map(files.map(file => [file.name, file]))
     const pendingSizes = new Set(files.filter(s => !s.hash).map(s => s.size))
-    const missingSizes = new Set(old.filter(s => s.hash && !targets.has(s.name) && pendingSizes.has(s.size)).map(s => s.size))
+    const deferred = new Map(old.filter((s) => {
+      const current = targets.get(s.name)
+      const replaced = !current || (s.identity && current.identity
+        ? s.identity !== current.identity
+        : s.version !== current.version)
+      return s.hash && replaced && pendingSizes.has(s.size)
+    }).map(s => [s.name, s]))
+    const missingSizes = new Set(Array.from(deferred.values(), s => s.size))
     const confirmed = new Set(moves.map(move => move.to))
     if (source === 'write' && files.some(file => !rows.has(file.name) && !confirmed.has(file.name) && missingSizes.has(file.size)))
       throw new Error('正在核对可能移动的附件，请稍后重试')
@@ -345,10 +353,16 @@ export function reconcileAttachments(core: Core, item: string, source: 'startup'
         rows.set(file.name, String(row.id))
       }
     })()
-    const next = files.filter(file => rows.has(file.name)).map(file => ({
-      ...file,
-      id: rows.get(file.name)!,
-    }))
+    const next = files.filter(file => rows.has(file.name)).map((file) => {
+      const prior = deferred.get(file.name)
+      const snapshot = prior && prior.id === rows.get(file.name)
+        ? prior
+        : file
+      return {
+        ...snapshot,
+        id: rows.get(file.name)!,
+      }
+    })
     for (const s of old) {
       if (!targets.has(s.name) && rows.get(s.name) === s.id)
         next.push(s)

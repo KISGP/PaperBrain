@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { type FolderEntry, type OverleafClient, type ProjectInfo } from '@aloth/olcli'
-import { commitStagedAttachment, createNamedAttachment, getAttachmentByItem, insertAttachment, listAttachmentRows, mutationActive, reconcileAttachments } from '@main/domains/attachments'
+import { captureAttachmentTarget, commitAttachmentDraft, ensureAttachmentParent, getAttachmentByItem, listAttachmentRows, mutationActive, reconcileAttachments, registerExistingAttachment, removeAttachmentContent } from '@main/domains/attachments'
 import { createOverleafClient, DEFAULT_OVERLEAF_BASE_URL } from '@main/domains/latex/overleafAuth'
 import { hashContent, isSafeRemotePart, isWindowsDeviceName } from '@main/domains/latex/overleafFiles'
 import { workspaceDirectory } from '@main/domains/latex/service'
@@ -20,7 +20,7 @@ import { type Core } from '@main/infra/core'
 import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
 import { latexOverleafBindings, latexOverleafRuns, latexOverleafSyncFiles, papers } from '@main/infra/db/drizzle'
 import { checkDraft } from '@main/infra/documentFiles'
-import { fileVersion } from '@main/infra/fileVersion'
+import { fileVersion } from '@main/infra/files/version'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { appFetch } from '@main/infra/proxy'
@@ -440,18 +440,16 @@ export async function importOverleafProject(
     let bindingWritten = false
     try {
       copySync(snapshot.dir, projectPath, { overwrite: false, errorOnExist: true })
-      core.handle.db.transaction(() => {
-        insertAttachment(core.handle, paperId, 'tex', fileName)
-        core.localHandle.db.insert(latexOverleafBindings).values({
-          paperId,
-          workspaceRoot: directory,
-          projectId,
-          projectName,
-          baseline: JSON.stringify(snapshot.files),
-          lastSyncedAt: nowTs(),
-        }).run()
-        bindingWritten = true
-      })
+      core.localHandle.db.insert(latexOverleafBindings).values({
+        paperId,
+        workspaceRoot: directory,
+        projectId,
+        projectName,
+        baseline: JSON.stringify(snapshot.files),
+        lastSyncedAt: nowTs(),
+      }).run()
+      bindingWritten = true
+      registerExistingAttachment(core, paperId, fileName)
     }
     catch (error) {
       if (bindingWritten) {
@@ -1045,11 +1043,15 @@ async function applyOverleafPlan(
         }
         case 'download': {
           emitStep(path)
+          ensureAttachmentParent(core, paperId, name)
+          checkIdentity()
+          const snapshot = captureAttachmentTarget(core, paperId, name)
+          if (snapshot.attachmentId !== (id ?? null))
+            throw new Error('下载期间附件归属已变化')
           const content = await readFile(join(plan.remoteDir, ...path.split('/')))
           if (hashContent(content) !== plan.remoteFiles[path])
             throw new Error('远端暂存文件已变化，请重新同步。')
           const target = join(root, ...path.split('/'))
-          mkdirSync(dirname(target), { recursive: true })
           const temp = join(dirname(target), `.download-${crypto.randomUUID()}.tmp`)
           try {
             writeFileSync(temp, content, { flag: 'wx' })
@@ -1064,10 +1066,13 @@ async function applyOverleafPlan(
               : !!plan.localFiles[path]) {
               throw new Error('下载期间本地文件已变化')
             }
-            if (id)
-              commitStagedAttachment(core, paperId, name, id, version, temp)
-            else
-              createNamedAttachment(core, paperId, name, { temporary: temp }, { exact: true, isMain: false })
+            if (snapshot.version !== version)
+              throw new Error('下载期间附件归属已变化')
+            commitAttachmentDraft(core, snapshot, temp, !snapshot.attachmentId
+              ? 'create'
+              : snapshot.version === null
+                ? 'restore'
+                : 'update', { isMain: false })
           }
           finally {
             rmSync(temp, { force: true })
@@ -1098,7 +1103,10 @@ async function applyOverleafPlan(
             throw new Error('删除前本地文件已变化')
           checkIdentity()
           checkDraft(target)
-          rmSync(target, { force: true })
+          const snapshot = captureAttachmentTarget(core, paperId, name)
+          if (snapshot.attachmentId !== id || snapshot.version !== fileVersion(existing))
+            throw new Error('删除期间附件已变化')
+          removeAttachmentContent(core, snapshot)
           records.push({ path, action: 'delete_local', status: 'done' })
           delete baseline[path]
           break

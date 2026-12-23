@@ -304,10 +304,6 @@ export const commands: Record<string, Cmd> = {
       a.kind === 'directory',
     )
     if (result.replacedId) {
-      const { trans, extractor, hooks } = d.attachmentDeps
-      trans.cancel(result.replacedId)
-      extractor.purgeAttachmentData(result.replacedId)
-      hooks.removeSourceDir(d.core, paperId, result.replacedId)
       d.emit('figures-removed', { paperId })
     }
     d.emit('attachments-changed', { paperId })

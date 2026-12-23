@@ -13,7 +13,7 @@ import { createNamedAttachment, restoreDocument } from '@main/domains/attachment
 import { reconcileOnFocus } from '@main/domains/attachments/reconcile'
 import { paperExists } from '@main/domains/attachments/repos'
 import { cancelAttachmentCopy, coverPdf, createTextAttachment, defaultFile, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, resolveAttachmentDrag, revealAttachment, savePastedImage, setMainAttachment, writeText } from '@main/domains/attachments/service'
-import { fileVersion } from '@main/infra/fileVersion'
+import { fileVersion } from '@main/infra/files/version'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
 import { TEXT_ATTACHMENT_KINDS } from '@shared/lib/attachmentKinds'

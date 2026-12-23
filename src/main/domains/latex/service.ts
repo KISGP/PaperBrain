@@ -5,14 +5,13 @@ import { createInterface } from 'node:readline'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { stripVTControlCharacters, TextDecoder } from 'node:util'
-import { commitStagedAttachment, copyNamedAttachment, createEmptyAttachment, createNamedAttachment, getAttachmentByItem, listAttachmentRows, numberedAttachmentName, reconcileAttachments } from '@main/domains/attachments'
+import { captureAttachmentTarget, commitAttachmentDraft, copyNamedAttachment, createEmptyAttachment, createNamedAttachment, ensureAttachmentParent, getAttachmentByItem, listAttachmentRows, numberedAttachmentName, reconcileAttachments, saveAttachmentText } from '@main/domains/attachments'
 import { type SynctexJob, type SynctexQueryOutcome } from '@main/domains/latex/synctex'
 import { getPaper } from '@main/domains/papers'
 import { getSettings } from '@main/domains/settings'
 import { type Core, type Emitter } from '@main/infra/core'
 import { latexOverleafBindings } from '@main/infra/db/drizzle'
-import { commitDocument } from '@main/infra/documentFiles'
-import { fileVersion } from '@main/infra/fileVersion'
+import { fileVersion } from '@main/infra/files/version'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { appFetch } from '@main/infra/proxy'
 import { serialWorker } from '@main/infra/serialWorker'
@@ -1135,15 +1134,12 @@ export async function importWorkspaceEntries(
       continue
     }
 
-    const registeredBefore = getAttachmentByItem(core.handle, paperId, fullName)
     let temporaryDirectory = ''
     try {
       const sourceInfo = externalFileStat(String(entry.sourcePath ?? ''))
-      mkdirSync(dirname(destination), { recursive: true })
-      const previousVersion = entryExists(destination)
-        ? fileVersion(destination)
-        : null
-      if (!isConflict && (previousVersion !== null || registeredBefore))
+      ensureAttachmentParent(core, paperId, fullName)
+      const targetSnapshot = captureAttachmentTarget(core, paperId, fullName)
+      if (!isConflict && (targetSnapshot.version !== null || targetSnapshot.attachmentId))
         throw new Error('导入目标已被占用')
       temporaryDirectory = await mkdtemp(join(dirname(destination), '.paperbrain-import-'))
       const outputPath = join(temporaryDirectory, 'file')
@@ -1175,10 +1171,11 @@ export async function importWorkspaceEntries(
       })
       const writeStream = createWriteStream(outputPath, { flags: 'wx' })
       await pipeline(createReadStream(sourceInfo.path), meter, writeStream)
-      if (registeredBefore)
-        commitStagedAttachment(core, paperId, fullName, registeredBefore.id, previousVersion, outputPath)
-      else
-        createNamedAttachment(core, paperId, fullName, { temporary: outputPath }, { exact: true, isMain: false })
+      commitAttachmentDraft(core, targetSnapshot, outputPath, !targetSnapshot.attachmentId
+        ? 'create'
+        : targetSnapshot.version === null
+          ? 'restore'
+          : 'update', { isMain: false })
       imported.push(fileName)
       emit('attach-copy-done', {
         itemId: paperId,
@@ -1410,10 +1407,10 @@ export function saveSource(
     throw new Error('该文件类型使用资源预览打开')
   if (content.includes('\0'))
     throw new Error('文本内容不能包含空字符')
-  const target = workspaceFile(workspaceDirectory(core, paperId, workspaceRoot), fileName)
+  workspaceFile(workspaceDirectory(core, paperId, workspaceRoot), fileName)
   if (expectedContent === undefined)
     throw new Error('缺少源码原始版本')
-  if (commitDocument(target, content, expectedContent) !== null)
+  if (saveAttachmentText(core, paperId, workspaceAttachmentName(workspaceRoot, fileName), content, expectedContent) !== null)
     throw new Error('文件内容已变化，已跳过写入')
   return { ok: true }
 }

@@ -4,8 +4,9 @@
  * 标题链为静态原文快照故各页零顺序依赖）→ 占位还原 → 等线即时子集回填 → 译文 PDF 挂附件。
  */
 
+import { rmSync } from 'node:fs'
 import { setImmediate } from 'node:timers/promises'
-import { getAttachment, getAttachmentByItem, insertAttachment } from '@main/domains/attachments'
+import { assertAttachmentTarget, type AttachmentTarget, captureAttachmentTarget, commitAttachmentDraft, getAttachment } from '@main/domains/attachments'
 import { encodeTranslatePageRanges, type ExtractorService, hasLatestPartialTranslateDetect, insertTask, requireModels } from '@main/domains/extract'
 import { backfillPdf } from '@main/domains/translate/backfill'
 import { datamuseLookup, detectSingleWord, dictionaryLookup, INDEX_CFG, resolveTranslateChoice, translateByEngine, type TranslateEngine, youdaoLookup } from '@main/domains/translate/pipeline/engines'
@@ -45,6 +46,8 @@ export interface TranslateDeps {
  */
 interface RunningJob extends TranslateRun {
   zhName: string
+  source: AttachmentTarget
+  target: AttachmentTarget
   engine: TranslateEngine
   commercial: TranslateCommercialCfgs
   abort: AbortController
@@ -358,6 +361,10 @@ export class TranslateService {
     const fileName = String(att.file_name)
     const zhName = `${fileName.replace(/\.pdf$/i, '')}.zh.pdf`
     const pdfPath = attachmentPath(core, paperId, fileName)
+    const source = captureAttachmentTarget(core, paperId, fileName)
+    const target = captureAttachmentTarget(core, paperId, zhName)
+    if (source.attachmentId !== attachmentId || !source.version)
+      throw new Error('源 PDF 附件已变化')
     const refreshGlossary
       = selectedRanges !== undefined || hasLatestPartialTranslateDetect(core.localHandle, attachmentId)
     const rowId = insertTask(core.localHandle, {
@@ -380,6 +387,8 @@ export class TranslateService {
       attachmentId,
       fileName,
       zhName,
+      source,
+      target,
       engine,
       commercial,
       abort: new AbortController(),
@@ -660,10 +669,17 @@ export class TranslateService {
 
       // 5. 回填（等线即时子集）+ 落附件（同名覆盖，行已存在则复用）
       this.emitProgress(job, 'fill', 0, 0)
-      await backfillPdf(pdfPath, attachmentPath(core, paperId, job.zhName), pages, signal)
-      const existing = getAttachmentByItem(core.handle, job.paperId, job.zhName)
-      if (!existing)
-        insertAttachment(core.handle, job.paperId, 'pdf', job.zhName)
+      const draft = await backfillPdf(pdfPath, attachmentPath(core, paperId, job.zhName), pages, signal)
+      try {
+        signal.throwIfAborted()
+        assertAttachmentTarget(core, job.source)
+        commitAttachmentDraft(core, job.target, draft, job.target.attachmentId
+          ? 'update'
+          : 'create', { isMain: false })
+      }
+      finally {
+        rmSync(draft, { force: true })
+      }
       trLog.info(`translate done ${job.paperId} :: ${job.zhName}`)
       outcome = { event: 'translate-done', failedPages }
     }

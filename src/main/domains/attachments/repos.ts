@@ -202,9 +202,9 @@ export function insertAttachment(
   itemId: string,
   ext: string,
   fileName: string,
-  opts?: { isMain?: boolean },
+  opts?: { isMain?: boolean, id?: string },
 ): Json {
-  const id = newId()
+  const id = opts?.id ?? newId()
   const created = nowTs()
   const hasMain
     = handle.db
