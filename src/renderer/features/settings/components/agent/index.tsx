@@ -16,6 +16,7 @@ import { GroupCaption } from '@renderer/features/settings/ui'
 import { agentIconOf } from '@renderer/lib/agentIcons'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
+import { agentSystemPromptOf, DEFAULT_AGENT_SYSTEM_PROMPT, isAgentSystemPrompt } from '@shared/agent/systemPrompt'
 import { AGENT_TOOL_GROUPS, toolGroupEnabledOf } from '@shared/agent/toolGroups'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -120,6 +121,29 @@ export default function AgentSettingsPanel() {
   const [results, setResults] = useState<Record<string, TestResult>>({})
   const [rechecking, setRechecking] = useState(false)
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({})
+  const [systemPromptDraft, setSystemPromptDraft] = useState<string | null>(null)
+  const [savingSystemPrompt, setSavingSystemPrompt] = useState(false)
+  const savedSystemPrompt = agentSystemPromptOf(settings.agentSystemPrompt)
+  const systemPrompt = systemPromptDraft ?? savedSystemPrompt
+
+  const saveSystemPrompt = async (value: string) => {
+    if (savingSystemPrompt || !isAgentSystemPrompt(value))
+      return
+    const next = agentSystemPromptOf(value)
+    if (next === savedSystemPrompt) {
+      setSystemPromptDraft(null)
+      return
+    }
+    setSystemPromptDraft(next)
+    setSavingSystemPrompt(true)
+    try {
+      if (await saveSetting({ agentSystemPrompt: next }))
+        setSystemPromptDraft(null)
+    }
+    finally {
+      setSavingSystemPrompt(false)
+    }
+  }
 
   const toggleOpen = useCallback((id: string) => {
     setOpenIds(m => ({ ...m, [id]: !m[id] }))
@@ -541,6 +565,48 @@ export default function AgentSettingsPanel() {
         )}
       </SectionCard>
 
+      <GroupCaption
+        action={(
+          <span className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              title="恢复默认"
+              aria-label="恢复默认系统提示词"
+              disabled={savingSystemPrompt || (systemPrompt === DEFAULT_AGENT_SYSTEM_PROMPT && savedSystemPrompt === DEFAULT_AGENT_SYSTEM_PROMPT)}
+              onClick={() => void saveSystemPrompt(DEFAULT_AGENT_SYSTEM_PROMPT)}
+            >
+              <RotateCcw />
+            </Button>
+            {(systemPrompt.trim() !== savedSystemPrompt || savingSystemPrompt) && (
+              <Button
+                type="button"
+                size="xs"
+                disabled={savingSystemPrompt || !isAgentSystemPrompt(systemPrompt)}
+                onClick={() => void saveSystemPrompt(systemPrompt)}
+              >
+                {savingSystemPrompt ? '保存中…' : '保存'}
+              </Button>
+            )}
+          </span>
+        )}
+      >
+        系统提示词
+      </GroupCaption>
+      <SectionCard>
+        <Textarea
+          size="bare"
+          aria-label="Agent 系统提示词"
+          value={systemPrompt}
+          rows={5}
+          spellCheck={false}
+          disabled={savingSystemPrompt}
+          onChange={e => setSystemPromptDraft(e.target.value)}
+          className="field-sizing-content max-h-96 min-h-36 resize-none rounded-xl border border-panel-border bg-panel px-4 py-3.5 text-base leading-[1.7] focus:border-accent-line focus:ring-2 focus:ring-accent-line"
+        />
+      </SectionCard>
+
       {/* MCP 工具扩展：PaperBrain 工具面按组启停（settings.agentToolGroups；注入发生在会话建立，仅对新会话生效） */}
       <GroupCaption>MCP 工具扩展</GroupCaption>
       <SectionCard>
@@ -581,7 +647,6 @@ export default function AgentSettingsPanel() {
             ])}
           >
             <Plus />
-            添加
           </Button>
         )}
       >

@@ -6,6 +6,7 @@
 import { type Core } from '@main/infra/core'
 import { type DbHandle, type Json } from '@main/infra/db/client'
 import { settings } from '@main/infra/db/drizzle'
+import { agentSystemPromptOf, DEFAULT_AGENT_SYSTEM_PROMPT, isAgentSystemPrompt } from '@shared/agent/systemPrompt'
 import { EASY_SCHOLAR_DEFAULT_METRICS } from '@shared/easyScholar'
 import {
   normalizeOnnxGpuDeviceId,
@@ -69,6 +70,7 @@ const DEVICE_ROW_KEY = 'app'
  */
 export function getSettings(core: Core): Json {
   const merged: Json = {
+    agentSystemPrompt: DEFAULT_AGENT_SYSTEM_PROMPT,
     [SEARCH_API_KEY_SETTINGS.elsevier]: '',
     [SEARCH_API_KEY_SETTINGS.pubmed]: '',
     [SEARCH_API_KEY_SETTINGS.openalex]: '',
@@ -155,6 +157,9 @@ export function getSettings(core: Core): Json {
       /* 存量值损坏则用默认 */
     }
   }
+  if (!isAgentSystemPrompt(merged.agentSystemPrompt))
+    settingsLog.warn('Agent 系统提示词无效，已回退到默认值。')
+  merged.agentSystemPrompt = agentSystemPromptOf(merged.agentSystemPrompt)
   merged.railWidth = normalizeRailWidth(merged.railWidth)
   const sidebarRecentLimit = normalizeSidebarRecentLimit(merged.sidebarRecentLimit)
   if (sidebarRecentLimit !== merged.sidebarRecentLimit)
@@ -194,6 +199,11 @@ export function saveSettings(core: Core, patch: Json): boolean {
     if ((ACCOUNT_SETTING_KEYS as readonly string[]).includes(k))
       accountPatch[k] = v
     else devicePatch[k] = v
+  }
+  if (Object.hasOwn(devicePatch, 'agentSystemPrompt')) {
+    if (!isAgentSystemPrompt(devicePatch.agentSystemPrompt))
+      throw new Error('Agent 系统提示词不能为空。')
+    devicePatch.agentSystemPrompt = agentSystemPromptOf(devicePatch.agentSystemPrompt)
   }
   if (Object.hasOwn(devicePatch, 'railWidth'))
     devicePatch.railWidth = normalizeRailWidth(devicePatch.railWidth)

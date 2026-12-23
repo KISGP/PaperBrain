@@ -16,6 +16,7 @@ import { type AgentUpdate, type CanvasSource, type ChatDataSources, type FigureI
 import { type Core, type Emitter } from '@main/infra/core'
 import { type DbHandle } from '@main/infra/db/client'
 import { papers } from '@main/infra/db/drizzle'
+import { agentSystemPromptOf } from '@shared/agent/systemPrompt'
 import { AGENT_TOOL_GROUPS, toolGroupEnabledOf, toolGroupOf } from '@shared/agent/toolGroups'
 import { chatDocKey, paperDocKey } from '@shared/docKey'
 import { annColorsOf } from '@shared/lib/annColors'
@@ -53,9 +54,9 @@ interface ResumeCapabilities {
   agentCapabilities?: {
     loadSession?: unknown
     promptCapabilities?: { image?: unknown }
-    sessionCapabilities?: { resume?: unknown }
+    sessionCapabilities?: { resume?: unknown, systemPrompt?: unknown }
   }
-  sessionCapabilities?: { resume?: unknown }
+  sessionCapabilities?: { resume?: unknown, systemPrompt?: unknown }
 }
 
 export class AgentService {
@@ -185,6 +186,33 @@ export class AgentService {
   /* ---- 会话生命周期 ---- */
 
   /**
+   * @description 按适配器声明组装会话系统提示词，保留不支持该能力的 Agent 默认行为。
+   * @param agentId Agent 标识。
+   * @returns 支持时返回追加指令参数，否则返回空对象。
+   */
+  private async systemPromptParams(agentId: string): Promise<{
+    systemPrompt?: { mode: 'append', content: Array<{ type: 'text', text: string }> }
+  }> {
+    const link = await this.pool.ensureAdapter(agentId)
+    const caps = link.capabilities as ResumeCapabilities
+    const capability = caps.agentCapabilities?.sessionCapabilities?.systemPrompt
+      ?? caps.sessionCapabilities?.systemPrompt
+    if (!capability || typeof capability !== 'object' || Array.isArray(capability))
+      return {}
+    return {
+      systemPrompt: {
+        mode: 'append',
+        content: [
+          {
+            type: 'text',
+            text: agentSystemPromptOf(this.getSettings().agentSystemPrompt),
+          },
+        ],
+      },
+    }
+  }
+
+  /**
    * @description 组装 paperbrain MCP Server 的 session/new 配置（工具面按 DOC_KEY 键空间在 mcpServer 侧分流）。
    */
   private mcpServersFor(agentId: string, docKey: string, chatId?: string): unknown {
@@ -236,6 +264,7 @@ export class AgentService {
     const sessionNew = (await this.pool.request(agentId, 'session/new', {
       cwd: this.dataDir,
       mcpServers: this.mcpServersFor(agentId, docKey, chatId),
+      ...await this.systemPromptParams(agentId),
     })) as { sessionId?: unknown, configOptions?: unknown[], modes?: unknown }
     svcLog.info(`会话建立完成 agent=${agentId} docKey=${docKey} pid=${this.pool.pidOf(agentId)} 耗时=${Date.now() - snStartedAt}ms`)
     return {
@@ -716,6 +745,7 @@ export class AgentService {
         sessionId: acpSessionId,
         cwd: this.dataDir,
         mcpServers: this.mcpServersFor(agentId, docKey, chatId),
+        ...await this.systemPromptParams(agentId),
       })) as {
         sessionId?: unknown
         configOptions?: unknown[]
@@ -745,6 +775,7 @@ export class AgentService {
         sessionId: acpSessionId,
         cwd: this.dataDir,
         mcpServers: this.mcpServersFor(agentId, docKey, chatId),
+        ...await this.systemPromptParams(agentId),
       })) as { sessionId?: unknown, configOptions?: unknown[], modes?: unknown }
       return {
         id: String(res.sessionId ?? acpSessionId),
