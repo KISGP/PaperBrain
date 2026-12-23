@@ -112,3 +112,34 @@ export function systemNoteMsg(msgs: AgentMsg[], text: string): AgentMsg[] {
     },
   ]
 }
+
+/**
+ * @description 结算当前回合的思考时长与最终正文耗时。
+ * @param msgs 会话消息列表，按发送顺序排列。
+ * @param stopReason 代理结束原因，取消或截断时不记录完整回复耗时。
+ * @param completedAt 本轮结束的毫秒时间戳。
+ * @returns 更新后的消息列表。
+ */
+export function settleAssistantTurn(msgs: AgentMsg[], stopReason: string | undefined, completedAt: number): AgentMsg[] {
+  const next = [...msgs]
+  const incomplete = stopReason === 'cancelled'
+  const last = next[next.length - 1]
+  if (last?.role === 'thought' && last.startedAt != null && last.dur == null) {
+    next[next.length - 1] = { ...last, dur: completedAt - last.startedAt, incomplete }
+  }
+
+  const userIndex = next.findLastIndex(message => message.role === 'user')
+  if (userIndex < 0)
+    return next
+  const assistantIndex = next.findLastIndex((message, index) => index > userIndex && message.role === 'assistant')
+  if (assistantIndex < 0 || !next[assistantIndex].incomplete)
+    return next
+
+  const startedAt = next[userIndex].at
+  const finished = !incomplete && stopReason !== 'max_tokens' && stopReason !== 'max_turn_requests'
+  const duration = finished && startedAt != null && Number.isFinite(startedAt) && startedAt > 0 && completedAt >= startedAt
+    ? completedAt - startedAt
+    : undefined
+  next[assistantIndex] = { ...next[assistantIndex], incomplete, dur: duration }
+  return next
+}

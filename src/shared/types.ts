@@ -880,7 +880,7 @@ export interface ChatMessage {
   incomplete: boolean
   /** 思考/回合开始时刻（毫秒），可空 */
   startedAt: number | null
-  /** 思考耗时（毫秒），可空 */
+  /** 思考耗时或最终正文所属回合的耗时，单位为毫秒，可空。 */
   dur: number | null
   /** 毫秒时间戳字符串 */
   createdAt: string

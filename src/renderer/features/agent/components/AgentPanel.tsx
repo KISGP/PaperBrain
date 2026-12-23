@@ -12,7 +12,6 @@ import { ChainOfThought, GeneratingLine } from '@renderer/features/agent/compone
 import { ChatInputCard } from '@renderer/features/agent/components/ai/chat-input-card'
 import { ChatInputImages } from '@renderer/features/agent/components/ai/chat-input-images'
 import { ChatNotice } from '@renderer/features/agent/components/ai/chat-notice'
-import { CopyReplyButton } from '@renderer/features/agent/components/ai/copy-reply-button'
 import { Message, MessageContent } from '@renderer/features/agent/components/ai/message'
 import {
   MessageScroller,
@@ -24,6 +23,7 @@ import {
 } from '@renderer/features/agent/components/ai/message-scroller'
 import { PermissionPrompt } from '@renderer/features/agent/components/ai/permission-prompt'
 import { RecoveryMarkerAt, useChatRecoveryMarkers } from '@renderer/features/agent/components/ai/recovery-marker'
+import { ReplyActions } from '@renderer/features/agent/components/ai/reply-actions'
 import { StreamingResponse } from '@renderer/features/agent/components/ai/streaming-response'
 import { setModelOptionPreservingReasoning } from '@renderer/features/agent/lib/modelOptions'
 import { type AgentMsg, defaultAgentIdOf, useAgentStore } from '@renderer/features/agent/store'
@@ -512,7 +512,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                   )
                                 : it.msg.role === 'assistant'
                                   ? (
-                                      <Message>
+                                      <Message className="group/reply">
                                         <MessageContent className="group relative">
                                           <StreamingResponse
                                             className={PROSE_CLS}
@@ -520,7 +520,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                             streaming={busy && isLastEntry}
                                             interrupted={!isLastEntry || (!busy && !!it.msg.incomplete)}
                                           />
-                                          <CopyReplyButton text={it.msg.text} />
+                                          <ReplyActions text={it.msg.text} at={it.msg.at} duration={it.msg.incomplete ? undefined : it.msg.dur} />
                                         </MessageContent>
                                       </Message>
                                     )

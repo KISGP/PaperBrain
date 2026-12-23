@@ -7,10 +7,10 @@ import { Bubble, BubbleContent } from '@renderer/features/agent/components/ai/bu
 import { ChainOfThought, GeneratingLine, toolInfo } from '@renderer/features/agent/components/ai/chain-of-thought'
 import { ChatInputImages } from '@renderer/features/agent/components/ai/chat-input-images'
 import { ChatNotice } from '@renderer/features/agent/components/ai/chat-notice'
-import { CopyReplyButton } from '@renderer/features/agent/components/ai/copy-reply-button'
 import { Message, MessageContent } from '@renderer/features/agent/components/ai/message'
 import { MessageScrollerItem } from '@renderer/features/agent/components/ai/message-scroller'
 import { type DisplayRecoveryMarker, RecoveryMarkerAt, useChatRecoveryMarkers } from '@renderer/features/agent/components/ai/recovery-marker'
+import { ReplyActions } from '@renderer/features/agent/components/ai/reply-actions'
 import { StreamingResponse } from '@renderer/features/agent/components/ai/streaming-response'
 import { parseSearchCards, SearchCards } from '@renderer/features/agent/components/SearchCards'
 import { type AgentMsg } from '@renderer/features/agent/store'
@@ -143,10 +143,10 @@ function MessageList({
     }
     if (m.role === 'assistant') {
       return (
-        <Message key={m.id}>
+        <Message key={m.id} className="group/reply">
           <MessageContent className="group relative">
             <StreamingResponse className={PROSE_CLS} text={m.text} streaming={busy && isLast} interrupted={!isLast || (!busy && !!m.incomplete)} />
-            <CopyReplyButton text={m.text} />
+            <ReplyActions text={m.text} at={m.at} duration={m.incomplete ? undefined : m.dur} />
           </MessageContent>
         </Message>
       )

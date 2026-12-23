@@ -6,7 +6,7 @@
 
 import { type AgentPreset, DEFAULT_AGENT_PRESETS, presetsOf } from '@renderer/features/agent/lib/presets'
 import { appendChatMessage, contextSeedParts, nextMsgId, persistUnwrittenChatMessages, rowsToMsgs, scheduleChatMessageWrites } from '@renderer/features/agent/store/chatRows'
-import { appendThoughtMsg, systemNoteMsg, toolNoteMsg } from '@renderer/features/agent/store/messageOps'
+import { appendThoughtMsg, settleAssistantTurn, systemNoteMsg, toolNoteMsg } from '@renderer/features/agent/store/messageOps'
 import { logger } from '@renderer/lib/logger'
 import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type ChatSession, type PromptPart } from '@shared/types'
 import toast from 'react-hot-toast'
@@ -18,11 +18,11 @@ export interface AgentMsg {
   id: number
   role: AgentMsgRole
   text: string
-  /** 创建时间戳（过程块计时用） */
+  /** 消息创建时间戳，单位为毫秒。 */
   at?: number
   /** 思考消息专用：开始时间戳（结算时长用） */
   startedAt?: number
-  /** 思考消息专用：思考耗时毫秒（轮次结束结算） */
+  /** 思考消息的思考耗时，或最终正文所属回合的耗时，单位为毫秒。 */
   dur?: number
   /** 工具消息专用：ACP toolCallId（同一次工具调用的「进行中/完成」靠它归并成一行） */
   toolCallId?: string
@@ -1064,17 +1064,7 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
     if (!chatId)
       return
     const conv = convOf(get, chatId)
-    // 思考与工具调用作为本轮「过程块」保留（面板按轮聚合、默认折叠展示）
-    const msgs = [...conv.msgs]
-    const responseIncomplete = stopReason === 'cancelled'
-    // 结算末条思考的时长（无未结算思考则原样）
-    const last = msgs[msgs.length - 1]
-    if (last && last.role === 'thought' && last.startedAt != null && last.dur == null) {
-      msgs[msgs.length - 1] = { ...last, dur: Date.now() - last.startedAt, incomplete: responseIncomplete }
-    }
-    const assistantIndex = msgs.findLastIndex(message => message.role === 'assistant' && message.incomplete)
-    if (assistantIndex >= 0)
-      msgs[assistantIndex] = { ...msgs[assistantIndex], incomplete: responseIncomplete }
+    const msgs = settleAssistantTurn(conv.msgs, stopReason, Date.now())
     patchConv(get, set, chatId, {
       msgs,
       busy: false,

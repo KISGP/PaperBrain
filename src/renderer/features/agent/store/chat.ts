@@ -5,7 +5,7 @@
 
 import { type AgentConfigOption, type AgentMsg, type ChatAttachDraft, composeRefs } from '@renderer/features/agent/store'
 import { appendChatMessage, contextSeedParts, nextMsgId, persistUnwrittenChatMessages, rowsToMsgs, scheduleChatMessageWrites } from '@renderer/features/agent/store/chatRows'
-import { appendThoughtMsg, systemNoteMsg, toolNoteMsg } from '@renderer/features/agent/store/messageOps'
+import { appendThoughtMsg, settleAssistantTurn, systemNoteMsg, toolNoteMsg } from '@renderer/features/agent/store/messageOps'
 import { logger } from '@renderer/lib/logger'
 import { paperPayloadFromItem } from '@renderer/lib/paperPayload'
 import { startPdfDownload } from '@renderer/store/pdfDownload'
@@ -730,16 +730,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
     if (!chatId)
       return
     const conv = convOf(get, chatId)
-    const msgs = [...conv.msgs]
-    const responseIncomplete = stopReason === 'cancelled'
-    const last = msgs[msgs.length - 1]
-    if (last && last.role === 'thought' && last.startedAt != null && last.dur == null) {
-      msgs[msgs.length - 1] = { ...last, dur: Date.now() - last.startedAt, incomplete: responseIncomplete }
-    }
-    const assistantIndex = msgs.findLastIndex(message => message.role === 'assistant' && message.incomplete)
-    if (assistantIndex >= 0) {
-      msgs[assistantIndex] = { ...msgs[assistantIndex], incomplete: responseIncomplete }
-    }
+    const msgs = settleAssistantTurn(conv.msgs, stopReason, Date.now())
     patchConv(get, set, chatId, {
       msgs,
       busy: false,
