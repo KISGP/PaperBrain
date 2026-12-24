@@ -11,7 +11,7 @@ ensureMonacoConfigured()
 
 const LATEX_EDITOR_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
   automaticLayout: true,
-  contextmenu: false,
+  contextmenu: true,
   cursorSmoothCaretAnimation: 'on',
   fontSize: 13,
   minimap: { enabled: false },
@@ -173,6 +173,7 @@ function LatexEditor({
 
   return (
     <Editor
+      className="[--vscode-cornerRadius-large:var(--radius-md)] [--vscode-cornerRadius-medium:var(--radius-sm)]"
       height="100%"
       path={modelPath(fileName)}
       language={language}

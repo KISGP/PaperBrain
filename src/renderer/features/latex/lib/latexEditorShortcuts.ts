@@ -8,6 +8,15 @@ interface SnippetController extends monaco.editor.IEditorContribution {
   insert: (template: string) => void
 }
 
+const LATEX_CONTEXT_MENU_ORDER: Partial<Record<LatexShortcutId, number>> = {
+  bold: 1,
+  italic: 2,
+  inlineMath: 3,
+  equation: 4,
+  cite: 5,
+  ref: 6,
+}
+
 function snippetText(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/\$/g, '\\$').replace(/\}/g, '\\}')
 }
@@ -39,7 +48,7 @@ function insertion(id: LatexShortcutId): string | null {
 }
 
 /**
- * @description 在当前编辑器中注册 LaTeX 快捷键，释放时恢复 Monaco 默认绑定。
+ * @description 在当前编辑器中注册 LaTeX 快捷键和菜单命令，释放时恢复 Monaco 默认绑定。
  * @param editor 当前源码编辑器。
  * @param diff 用户配置的键位差异。
  * @returns 释放本次注册的规则和动作。
@@ -70,14 +79,21 @@ export function registerLatexEditorShortcuts(editor: monaco.editor.IStandaloneCo
     if ('command' in action && !Object.hasOwn(diff, action.id))
       continue
     const key = effectiveLatexShortcut(diff, action.id, platform)
-    if (!key)
+    const menuOrder = LATEX_CONTEXT_MENU_ORDER[action.id]
+    if (!key && menuOrder === undefined)
       continue
+    const keybindings: number[] = []
+    if (key)
+      keybindings.push(latexMonacoKey(key, platform))
     disposables.push(editor.addAction({
       id: `latex-shortcut-${action.id}`,
       label: action.label,
-      keybindings: [
-        latexMonacoKey(key, platform),
-      ],
+      keybindings,
+      ...(menuOrder !== undefined && {
+        contextMenuGroupId: '2_latex',
+        contextMenuOrder: menuOrder,
+        precondition: '!editorReadonly',
+      }),
       run: () => {
         if ('command' in action) {
           editor.trigger('latex-shortcuts', action.command, null)
