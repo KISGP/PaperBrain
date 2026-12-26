@@ -10,7 +10,7 @@ import { cn } from '@renderer/lib/cn'
 import { ensureMonacoConfigured, suppressMonacoFindCloseHover } from '@renderer/lib/monaco'
 import { useResolvedTheme } from '@renderer/lib/theme'
 import { fmtBytes } from '@shared/lib/fmtBytes'
-import { OVERLEAF_CONFLICT_PREVIEW_MAX_BYTES, type OverleafConflictVersion, type OverleafPlanFilePreview, type OverleafSyncConflict, type OverleafSyncPlan } from '@shared/overleaf'
+import { canBatchResolveOverleaf, OVERLEAF_CONFLICT_PREVIEW_MAX_BYTES, type OverleafConflictVersion, type OverleafPlanFilePreview, type OverleafSyncConflict, type OverleafSyncPlan } from '@shared/overleaf'
 import { Check, ChevronDown, ChevronRight, Folder, FolderOpen, RefreshCw } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import '@renderer/features/latex/components/overleafConflictComparison.css'
@@ -310,9 +310,11 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
   const deleteAction = active.action === 'delete_remote' || active.action === 'delete_local'
   const contextLabel = conflict?.interrupted
     ? '上次写入未确认，请核对两个版本并单独选择'
-    : active.action === 'conflict'
-      ? CONFLICT_LABELS[active.kind]
-      : null
+    : conflict?.emptied
+      ? '一侧内容已清空，请确认要保留的版本'
+      : active.action === 'conflict'
+        ? CONFLICT_LABELS[active.kind]
+        : null
 
   return (
     <div className="overleaf-sync-review min-h-0 min-w-0">
@@ -329,9 +331,9 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
                 : `仅未处理（${unresolved.length}）`}
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => onResolveAll('skip')}>全部跳过冲突</Button>
-            {plan.conflicts.some(item => item.kind === 'modified_both') && (
+            {plan.conflicts.some(canBatchResolveOverleaf) && (
               <>
-                <span className="w-full text-muted">仅对双方修改的文件</span>
+                <span className="w-full text-muted">仅处理普通修改冲突</span>
                 <Button type="button" size="sm" variant="ghost" onClick={() => onResolveAll('local')}>全部保留本地</Button>
                 <Button type="button" size="sm" variant="ghost" onClick={() => onResolveAll('remote')}>全部保留远端</Button>
               </>

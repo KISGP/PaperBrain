@@ -97,12 +97,21 @@ export type OverleafSyncConflictKind = 'modified_both' | 'remote_deleted_local_m
  * @description 需要逐文件裁决的同步冲突。
  */
 export interface OverleafSyncConflict {
+  /** 一侧内容被清空，须逐项选择。 */
+  emptied?: boolean
   /** 上次写入结果未确认，需要重新比较并逐项裁决。 */
   interrupted?: boolean
   /** 工作区相对路径。 */
   path: string
   /** 冲突种类。 */
   kind: OverleafSyncConflictKind
+}
+
+/**
+ * @description 删除、清空和中断恢复均需逐项选择，批量应用只覆盖普通修改冲突。
+ */
+export function canBatchResolveOverleaf(conflict: OverleafSyncConflict): boolean {
+  return conflict.kind === 'modified_both' && !conflict.interrupted && !conflict.emptied
 }
 
 /**

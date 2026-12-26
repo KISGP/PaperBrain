@@ -50,6 +50,7 @@ import log from 'electron-log/main'
 import { closeSync, copySync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'fs-extra'
 
 const syncLog = log.scope('latex-overleaf')
+const EMPTY_HASH = hashContent(Buffer.alloc(0))
 
 /**
  * @description 在文件级日志创建前保存失败阶段，日志写入异常时保留原始错误。
@@ -696,6 +697,14 @@ export async function planOverleafSync(
         if (localHash === remoteHash || (localText?.[0] && localText[0] === remoteText?.[0])) {
           if (baseHash !== localHash)
             converged[path] = localHash
+        }
+        else if ((!localUnchanged && (localHash === EMPTY_HASH || snapshot.texts.get(localHash)?.trim() === ''))
+          || (!remoteUnchanged && (remoteHash === EMPTY_HASH || snapshot.texts.get(remoteHash)?.trim() === ''))) {
+          conflicts.push({
+            path,
+            kind: 'modified_both',
+            emptied: true,
+          })
         }
         else if (localUnchanged) {
           downloads.push(path)
