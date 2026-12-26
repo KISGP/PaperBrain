@@ -6,6 +6,7 @@ import { type OverleafSyncFileRecord } from '@shared/overleaf'
 export const OVERLEAF_ACTION_LABELS: Record<OverleafSyncFileRecord['action'], string> = {
   upload: '上传',
   download: '下载',
+  merge: '合并',
   delete_remote: '删除远端',
   delete_local: '删除本地',
   skip_dirty: '跳过（未保存）',

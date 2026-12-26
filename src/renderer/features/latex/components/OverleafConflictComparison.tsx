@@ -34,7 +34,7 @@ const CHOICES = {
  */
 type PlanReviewFile
   = { path: string, action: 'conflict', kind: OverleafSyncConflict['kind'] }
-    | { path: string, action: 'upload' | 'download' | 'delete_remote' | 'delete_local' }
+    | { path: string, action: 'upload' | 'download' | 'merge' | 'delete_remote' | 'delete_local' }
 
 const TREE_ICON_CLASS = 'size-3.5 flex-none'
 const TREE_ROW_CLASS = 'w-full justify-start gap-1.5 text-left'
@@ -255,6 +255,7 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
   const treeFiles = useMemo<PlanReviewFile[]>(() => [
     ...plan.uploads.map(path => ({ path, action: 'upload' as const })),
     ...plan.downloads.map(path => ({ path, action: 'download' as const })),
+    ...plan.merges.map(path => ({ path, action: 'merge' as const })),
     ...plan.deleteRemote.map(path => ({ path, action: 'delete_remote' as const })),
     ...plan.deleteLocal.map(path => ({ path, action: 'delete_local' as const })),
     ...plan.conflicts.map(conflict => ({ path: conflict.path, action: 'conflict' as const, kind: conflict.kind })),

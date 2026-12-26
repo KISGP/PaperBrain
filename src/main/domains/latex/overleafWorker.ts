@@ -2,12 +2,14 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
 import { type AttachmentDigests, hashContent, isSafeRemotePart, lineEndingHashes } from '@main/domains/latex/overleafFiles'
+import { OverleafSources } from '@main/domains/latex/overleafMerge'
 import { isUnsafePathPart } from '@main/infra/core'
 import { fileVersion } from '@main/infra/files/version'
 import AdmZip from 'adm-zip'
 
 // 同步忽略：隐藏项、系统杂质与常见 LaTeX 编译产物；编译产物本身在独立预览目录，这里兜底手工编译残留
 const IGNORED_NAMES = new Set(['.DS_Store', 'Thumbs.db', 'desktop.ini'])
+const sources = new OverleafSources()
 const IGNORED_EXTENSIONS = new Set([
   'aux',
   'log',
@@ -69,6 +71,7 @@ function scanFilesRecursive(root: string, localText: Map<string, string[]>, prev
       }
       const data = readFileSync(absolute)
       out[rel] = hashContent(data)
+      sources.add(rel, out[rel], data)
       if (version && data.length >= 256 * 1024 && fileVersion(absolute) === version)
         digests.set(rel, { version, hash: out[rel] })
       const hashes = lineEndingHashes(rel, data)
@@ -116,6 +119,7 @@ for (const entry of zip.getEntries()) {
   const data = entry.getData()
   if (!ignored) {
     files[name] = hashContent(data)
+    sources.add(name, files[name], data)
     if (root && files[name] === localFiles[name])
       continue
     if (root) {
@@ -128,6 +132,7 @@ for (const entry of zip.getEntries()) {
   writeFileSync(target, data, { flag: 'wx' })
 }
 parentPort?.postMessage({
+  texts: sources.texts,
   digests,
   files,
   localFiles,

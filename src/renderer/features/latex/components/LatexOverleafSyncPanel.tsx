@@ -171,10 +171,12 @@ function RunDirectionCounts({ files }: { files: OverleafSyncRunSummary['files'] 
   const uploads = count(['upload'])
   const downloads = count(['download'])
   const deletes = count(['delete_remote', 'delete_local'])
-  if (uploads + downloads + deletes === 0)
+  const merges = count(['merge'])
+  if (uploads + downloads + deletes + merges === 0)
     return <span className="text-faint">无变更</span>
   return (
     <span className="flex items-center gap-2.5 text-text">
+      {merges > 0 && <span>{`合并 ${merges}`}</span>}
       {uploads > 0
         ? (
             <span className="flex items-center gap-1">
@@ -568,7 +570,7 @@ export default function LatexOverleafSyncPanel({
         ? 'current'
         : 'none',
     })
-    if (nextPlan.upToDate || (auto && !nextPlan.uploads.length && !nextPlan.downloads.length)) {
+    if (nextPlan.upToDate || (auto && !nextPlan.uploads.length && !nextPlan.downloads.length && !nextPlan.merges.length)) {
       if (!auto) {
         if (syncRunStore.getState().edited)
           toast('检查期间有新修改，等待下一次同步')
@@ -711,6 +713,7 @@ export default function LatexOverleafSyncPanel({
   const confirmedActions = plan
     ? plan.uploads.length
     + plan.downloads.length
+    + plan.merges.length
     + [...approvedDeletes].length
     + Object.values(resolutions).filter(side => side !== 'skip').length
     : 0

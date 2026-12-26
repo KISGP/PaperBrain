@@ -86,7 +86,7 @@ export interface OverleafWorkspaceBinding {
 /**
  * @description 单个文件的同步动作。
  */
-export type OverleafSyncAction = 'upload' | 'download' | 'delete_remote' | 'delete_local'
+export type OverleafSyncAction = 'upload' | 'download' | 'merge' | 'delete_remote' | 'delete_local'
 
 /**
  * @description 同步冲突种类：双侧都改 / 远端已删本地改 / 本地已删远端改。
@@ -135,6 +135,8 @@ export interface OverleafSyncSkip {
  * @description 一次双向同步的执行计划。
  */
 export interface OverleafSyncPlan {
+  /** 可按共同原文自动合并的源文件。 */
+  merges: string[]
   /** 主进程内存中的计划句柄，执行时回传。 */
   planId: string
   /** 本地新增或改动，推送到远端。 */
