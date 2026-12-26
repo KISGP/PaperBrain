@@ -308,9 +308,11 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
       ]
     : []
   const deleteAction = active.action === 'delete_remote' || active.action === 'delete_local'
-  const contextLabel = active.action === 'conflict'
-    ? CONFLICT_LABELS[active.kind]
-    : null
+  const contextLabel = conflict?.interrupted
+    ? '上次写入未确认，请核对两个版本并单独选择'
+    : active.action === 'conflict'
+      ? CONFLICT_LABELS[active.kind]
+      : null
 
   return (
     <div className="overleaf-sync-review min-h-0 min-w-0">

@@ -869,7 +869,7 @@ export default function LatexOverleafSyncPanel({
                   resolutions={resolutions}
                   onResolveAll={(side) => {
                     const choices = plan.conflicts
-                      .filter(item => side === 'skip' || item.kind === 'modified_both')
+                      .filter(item => side === 'skip' || (!item.interrupted && item.kind === 'modified_both'))
                       .map(item => [item.path, side] as const)
                     setResolutions(current => ({
                       ...current,

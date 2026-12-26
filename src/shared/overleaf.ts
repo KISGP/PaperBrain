@@ -97,6 +97,8 @@ export type OverleafSyncConflictKind = 'modified_both' | 'remote_deleted_local_m
  * @description 需要逐文件裁决的同步冲突。
  */
 export interface OverleafSyncConflict {
+  /** 上次写入结果未确认，需要重新比较并逐项裁决。 */
+  interrupted?: boolean
   /** 工作区相对路径。 */
   path: string
   /** 冲突种类。 */

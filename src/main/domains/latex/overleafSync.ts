@@ -12,8 +12,9 @@ import { Worker } from 'node:worker_threads'
 import { type FolderEntry, type OverleafClient, type ProjectInfo } from '@aloth/olcli'
 import { captureAttachmentTarget, commitAttachmentDraft, ensureAttachmentParent, getAttachmentByItem, listAttachmentRows, mutationActive, reconcileAttachments, registerExistingAttachment, removeAttachmentContent } from '@main/domains/attachments'
 import { createOverleafClient, DEFAULT_OVERLEAF_BASE_URL } from '@main/domains/latex/overleafAuth'
-import { type AttachmentDigests, hashContent, isSafeRemotePart, isWindowsDeviceName } from '@main/domains/latex/overleafFiles'
+import { type AttachmentDigests, hashContent, isSafeRemotePart, isWindowsDeviceName, lineEndingHashes } from '@main/domains/latex/overleafFiles'
 import { encodeBaseline, mergeSources } from '@main/domains/latex/overleafMerge'
+import { OverleafRecovery } from '@main/domains/latex/overleafRecovery'
 import { workspaceDirectory } from '@main/domains/latex/service'
 import { getPaper } from '@main/domains/papers'
 import { forEachConcurrent } from '@main/infra/concurrent'
@@ -88,7 +89,7 @@ interface ActivePlan {
   downloads: string[]
   deleteRemote: string[]
   deleteLocal: string[]
-  conflicts: Array<{ path: string, kind: OverleafSyncConflictKind }>
+  conflicts: OverleafSyncPlan['conflicts']
   /** 双侧一致但基线滞后的路径及其哈希，执行成功后并入基线。 */
   converged: Record<string, string>
   /** 计划期远端内容哈希（下载与冲突选 remote 时写基线用）。 */
@@ -103,6 +104,8 @@ interface ActivePlan {
   texts: Map<string, string>
   merges: Map<string, Buffer>
   proposals: Map<string, Buffer>
+  recovery: OverleafRecovery
+  settled: string[]
   skipped: Array<{ path: string, reason: 'dirty' }>
   /** 双侧都已不存在、只剩基线哈希的路径，写回基线时清除。 */
   vanished: string[]
@@ -613,6 +616,14 @@ export async function planOverleafSync(
   if (!binding)
     throw new Error('尚未绑定 Overleaf 项目')
   runningScopes.add(scope)
+  // 同一工作区只允许最新计划写入，旧快照不能清除较新的恢复标记。
+  for (const [id, pending] of activePlans) {
+    if (pending.paperId === paperId && pending.workspaceRoot === workspaceRoot) {
+      activePlans.delete(id)
+      planOrder.splice(planOrder.indexOf(id), 1)
+      removeImportDirectory(pending.remoteDir)
+    }
+  }
   let remoteDir: string | null = null
   const startedAt = nowTs()
   let stage = '连接 Overleaf'
@@ -633,6 +644,8 @@ export async function planOverleafSync(
     remoteDir = snapshot.dir
     const remoteFiles = snapshot.files
     const baseline = parseBaseline(binding.baseline, snapshot.texts)
+    const recovery = new OverleafRecovery(core.localHandle, paperId, workspaceRoot, binding.projectId)
+    const settled: string[] = []
     const merges = new Map<string, Buffer>()
     const proposals = new Map<string, Buffer>()
     const dirtySet = new Set(dirtyPaths.filter(p => typeof p === 'string'))
@@ -650,6 +663,7 @@ export async function planOverleafSync(
       ...Object.keys(localFiles),
       ...Object.keys(remoteFiles),
       ...Object.keys(baseline),
+      ...recovery.entries.keys(),
     ])
     for (const path of paths) {
       const localHash = localFiles[path]
@@ -662,6 +676,22 @@ export async function planOverleafSync(
       if (dirtySet.has(path)) {
         skipped.push({ path, reason: 'dirty' })
         continue
+      }
+      if (recovery.entries.has(path)) {
+        // 上轮可能已写入一侧。只有两侧已经相同时才允许自动解除保护。
+        if (localHash !== remoteHash && !(localText?.[0] && localText[0] === remoteText?.[0])) {
+          conflicts.push({
+            path,
+            kind: !localHash
+              ? 'local_deleted_remote_modified'
+              : !remoteHash
+                  ? 'remote_deleted_local_modified'
+                  : 'modified_both',
+            interrupted: true,
+          })
+          continue
+        }
+        settled.push(path)
       }
       if (localHash && remoteHash) {
         if (localHash === remoteHash || (localText?.[0] && localText[0] === remoteText?.[0])) {
@@ -736,7 +766,11 @@ export async function planOverleafSync(
       }
       for (const path of vanished)
         delete nextBaseline[path]
-      saveBindingBaseline(core.localHandle, paperId, workspaceRoot, binding.projectId, nextBaseline, snapshot.texts, !hasActions && skipped.length === 0)
+      core.localHandle.db.transaction(() => {
+        saveBindingBaseline(core.localHandle, paperId, workspaceRoot, binding.projectId, nextBaseline, snapshot.texts, !hasActions && skipped.length === 0)
+        if (settled.length)
+          recovery.finish(settled)
+      })
       return plan
     }
     activePlans.set(planId, {
@@ -758,6 +792,8 @@ export async function planOverleafSync(
       texts: snapshot.texts,
       merges,
       proposals,
+      recovery,
+      settled,
       skipped,
       vanished,
     })
@@ -1125,9 +1161,6 @@ async function applyOverleafPlan(
     const blocked = writable.find(item => dirty.has(item.path))
     if (blocked)
       throw new Error(`文件有未保存更改：${blocked.path}。请保存后重新同步。`)
-    const reads = writable.filter(item => item.action === 'download' || item.action === 'delete_local' || item.action === 'merge')
-    if (reads.length)
-      await recheckRemote(client, plan, reads.map(item => item.path))
     await forEachConcurrent(writable, 4, async ({ path }) => {
       await readPlannedLocalFile(root, path, plan)
     })
@@ -1179,7 +1212,7 @@ async function applyOverleafPlan(
   const total = writable.length
   let done = 0
   let mergedLocally = false
-  const uploaded = new Map<string, { entityId?: string, hash: string }>()
+  const uploaded = new Map<string, { entityId?: string, hash: string, equivalent: string[] }>()
 
   const emitStep = (current: string): void => {
     emitProgress('executing', { current, done, total })
@@ -1192,29 +1225,33 @@ async function applyOverleafPlan(
       : path
     const id = plan.attachmentIds.get(name)
     const checkIdentity = (): void => {
+      if (readBinding(handle, paperId, workspaceRoot)?.projectId !== plan.projectId)
+        throw new Error('Overleaf 绑定已变化，请重新同步')
       if (mutationActive(core, paperId) || getAttachmentByItem(core.handle, paperId, name)?.id !== id)
         throw new Error('同步计划中的附件身份已变化，请重新同步')
     }
     let savedMerge = false
     const upload = async (content: Buffer): Promise<void> => {
       checkIdentity()
-      if (readBinding(handle, paperId, workspaceRoot)?.projectId !== plan.projectId)
-        throw new Error('Overleaf 绑定已变化，请重新同步')
+      const current = syncFilePath(root, path)
+      const version = current && fileVersion(current)
+      if (!current || !(await readFile(current)).equals(content))
+        throw new Error('上传前本地内容已变化，请重新同步')
       const { folders } = await recheckRemote(client, plan, [path])
       const directory = path.slice(0, path.lastIndexOf('/') + 1)
       const folderId = await client.resolveFolderId(plan.projectId, folders, directory.slice(0, -1))
       if (!folderId)
         throw new Error('无法确认上传目录')
       checkIdentity()
-      const current = syncFilePath(root, path)
-      if (!current || !(await readFile(current)).equals(content))
-        throw new Error('上传前本地内容已变化，请重新同步')
-      checkIdentity()
+      if (fileVersion(current) !== version)
+        throw new Error('上传期间本地内容已变化，请重新同步')
+      plan.recovery.begin(path, runId, 'upload')
       const result = await client.uploadFile(plan.projectId, folderId, path.slice(directory.length), content)
       if (!result.success)
         throw new Error('远端拒绝上传')
       uploaded.set(path, {
         entityId: result.entityId,
+        equivalent: lineEndingHashes(path, content),
         hash: item.action === 'merge'
           ? hashContent(content)
           : plan.localFiles[path],
@@ -1236,6 +1273,7 @@ async function applyOverleafPlan(
         case 'merge':
         case 'download': {
           emitStep(path)
+          await recheckRemote(client, plan, [path])
           ensureAttachmentParent(core, paperId, name)
           checkIdentity()
           const snapshot = captureAttachmentTarget(core, paperId, name)
@@ -1262,6 +1300,7 @@ async function applyOverleafPlan(
             }
             if (snapshot.version !== version)
               throw new Error('下载期间附件归属已变化')
+            plan.recovery.begin(path, runId, item.action)
             commitAttachmentDraft(core, snapshot, temp, !snapshot.attachmentId
               ? 'create'
               : snapshot.version === null
@@ -1271,14 +1310,13 @@ async function applyOverleafPlan(
           finally {
             rmSync(temp, { force: true })
           }
-          baseline[path] = plan.remoteFiles[path]
           if (merged) {
-            // 本地已包含远端修改。上传失败时以已吸收的远端版本为基线，下轮只需重试本地差量。
             mergedLocally = true
             savedMerge = true
             await upload(merged)
           }
           else {
+            baseline[path] = plan.remoteFiles[path]
             records.push({ path, action: 'download', status: 'done' })
           }
           break
@@ -1291,13 +1329,17 @@ async function applyOverleafPlan(
           checkIdentity()
           if (syncFilePath(root, path))
             throw new Error('本地文件已恢复，请重新同步')
+          plan.recovery.begin(path, runId, item.action)
           await client.deleteEntity(plan.projectId, entity.id, entity.type)
+          if ((await readRemoteTree(client, plan.projectId)).entities.has(path))
+            throw new Error('远端删除未确认，请重新同步')
           records.push({ path, action: 'delete_remote', status: 'done' })
           delete baseline[path]
           break
         }
         case 'delete_local': {
           emitStep(path)
+          await recheckRemote(client, plan, [path])
           const target = join(root, ...path.split('/'))
           const existing = syncFilePath(root, path)
           if (!existing || hashContent(readFileSync(existing)) !== plan.localFiles[path])
@@ -1307,6 +1349,7 @@ async function applyOverleafPlan(
           const snapshot = captureAttachmentTarget(core, paperId, name)
           if (snapshot.attachmentId !== id || snapshot.version !== fileVersion(existing))
             throw new Error('删除期间附件已变化')
+          plan.recovery.begin(path, runId, item.action)
           removeAttachmentContent(core, snapshot)
           records.push({ path, action: 'delete_local', status: 'done' })
           delete baseline[path]
@@ -1345,7 +1388,7 @@ async function applyOverleafPlan(
     done += 1
   }
 
-  // 写入前逐个复查，写入后只读一次目录。位置未确认的上传不能推进基线。
+  // 目录条目只能证明位置，回读内容与实际发送的版本一致后才能推进基线。
   if (uploaded.size) {
     const tree = await readRemoteTree(client, plan.projectId).catch((error: unknown) => {
       syncLog.warn('上传后目录读取失败', error)
@@ -1361,10 +1404,22 @@ async function applyOverleafPlan(
       const entity = tree instanceof Error
         ? undefined
         : tree.entities.get(path)
-      if (!entity || entity.type === 'folder' || (expected.entityId && expected.entityId !== entity.id)) {
-        const reason = tree instanceof Error
-          ? tree.message
-          : '无法核实上传位置，请重新同步'
+      try {
+        if (tree instanceof Error)
+          throw tree
+        if (!entity || entity.type === 'folder' || (expected.entityId && expected.entityId !== entity.id))
+          throw new Error('无法核实上传位置，请重新同步')
+        const received = entity.type === 'doc'
+          ? await downloadOverleafDocument(client, plan.projectId, entity.id)
+          : await client.downloadFile(plan.projectId, entity.id, entity.type)
+        const actual = hashContent(received)
+        if (actual !== expected.hash && !(entity.type === 'doc' && expected.equivalent.includes(actual)))
+          throw new Error('远端回读内容与上传版本不同，已暂停该文件的自动同步')
+      }
+      catch (error) {
+        const reason = error instanceof Error
+          ? error.message
+          : String(error)
         const detail = merged
           ? `已在本地合并，远端写入未确认：${reason}`
           : reason
@@ -1405,6 +1460,10 @@ async function applyOverleafPlan(
   const localChanged = mergedLocally || records.some(record => record.status === 'done' && (record.action === 'download' || record.action === 'delete_local'))
   handle.db.transaction(() => {
     saveBindingBaseline(handle, paperId, workspaceRoot, plan.projectId, baseline, plan.texts, records.every(record => record.status === 'done'))
+    plan.recovery.finish([
+      ...plan.settled,
+      ...records.filter(record => record.status === 'done').map(record => record.path),
+    ])
     for (const record of records) {
       handle.db
         .insert(latexOverleafSyncFiles)
