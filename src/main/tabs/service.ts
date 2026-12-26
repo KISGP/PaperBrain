@@ -12,7 +12,7 @@ import { type EditorTabOptions } from '@main/infra/editorTabs'
 import { resetDrag } from '@main/tabs/drag'
 import { destroyGhost } from '@main/tabs/ghost'
 import { activeTab, DEFAULT_SPLIT_RATIO, nextTabSeq, orderAdd, orderRemove, type PaperReaderTab, pushTabs, quitState, type ReaderTab, shellOrder, shells, type ShellSplit, type SplitSlot, splitState, TABBAR_H, tabs } from '@main/tabs/registry'
-import { attachView, focusTab, getOrCreateShell, layoutShell, loadEntry, pushSplit, retireShell, setFocusedSlot } from '@main/tabs/shell'
+import { attachView, focusTab, getOrCreateShell, layoutShell, loadEntry, pushSplit, reportActivePaperRead, retireShell, setFocusedSlot } from '@main/tabs/shell'
 import { themeBackgroundColor } from '@main/windows/theme'
 import { paperDocKey } from '@shared/docKey'
 import { isTextAttachment } from '@shared/lib/attachmentKinds'
@@ -298,6 +298,8 @@ export async function reloadTab(shellId: number, tabId: string): Promise<void> {
       return
     readyCloseDocs.delete(contents.id)
   }
+  if (tab.kind === 'paper')
+    tab.readerReady = false
   contents.reload()
 }
 
@@ -656,14 +658,18 @@ export function closeExternalTabGroup(group: string): ReadonlySet<WebContents> {
 }
 
 /**
- * @description 标记 PDF 阅读器已就绪，并兑现等待中的页码定位。
+ * @description 内容首次加载成功时记录当前条目访问，并处理等待中的 PDF 页码定位。
  * @param webContentsId 阅读标签的 WebContents id。
  */
 export function readerPageReady(webContentsId: number): void {
   for (const tab of tabs.values()) {
     if (tab.kind !== 'paper' || tab.view.webContents.id !== webContentsId)
       continue
-    tab.readerReady = true
+    if (!tab.readerReady) {
+      tab.readerReady = true
+      if (activeTab.get(tab.shellId) === tab.id)
+        reportActivePaperRead(tab.shellId)
+    }
     const page = tab.pendingPage
     if (page) {
       tab.view.webContents.send('event', {

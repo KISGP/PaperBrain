@@ -1456,6 +1456,8 @@ export default function LatexWorkspace({
         }
       }
       addFileTab(fileName, entry.editable ? undefined : previewInfo?.kind)
+      if (entry.editable && selectionSequence === tabSelectionSequenceRef.current)
+        window.api.emit('reader-page-ready', {})
       if (selectionSequence === tabSelectionSequenceRef.current)
         activateOpenFile(fileName)
       // 选择已被后续点击取代时不再发起编译，避免旧文件结果覆盖当前预览

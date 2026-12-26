@@ -258,6 +258,7 @@ export default function ReaderExcalidraw({ paperId, fileName }: Props) {
         baseRef.current = text
         sceneRef.current = text
         setStatus('ok')
+        window.api.emit('reader-page-ready', {})
       })
       .catch((e) => {
         if (!alive)

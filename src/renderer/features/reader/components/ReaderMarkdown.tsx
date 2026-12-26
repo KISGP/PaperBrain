@@ -291,6 +291,7 @@ export default function ReaderMarkdown({ paperId, fileName }: Props) {
         dirtyRef.current = false
         setValue(text)
         setStatus('ok')
+        window.api.emit('reader-page-ready', {})
       })
       .catch((e) => {
         if (!alive || sequence !== diskReadSequenceRef.current)

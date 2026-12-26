@@ -26,22 +26,17 @@ export function setPaperReadHook(hook: (paperId: string) => void): void {
 }
 
 /**
- * @description 记录当前活动论文阅读标签的激活时间。
+ * @description 仅当活动标签已成功加载内容时记录条目访问。
  * @param shellId 阅读窗壳标识。
  */
-function reportActivePaperRead(shellId: number): void {
+export function reportActivePaperRead(shellId: number): void {
   const tabId = activeTab.get(shellId)
   const tab = tabId != null
     ? tabs.get(tabId)
     : undefined
-  if (tab?.kind !== 'paper' || tab.latexWorkspace !== undefined)
+  if (tab?.kind !== 'paper' || !tab.readerReady)
     return
-  try {
-    paperReadHook?.(tab.paperId)
-  }
-  catch (error) {
-    log.warn('记录论文最后阅读时间失败', error)
-  }
+  paperReadHook?.(tab.paperId)
 }
 
 /**

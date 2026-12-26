@@ -3,8 +3,8 @@
  */
 
 import { type Deps } from '@main/app/backend'
+import { recordItemAccess } from '@main/app/workflows/recordItemAccess'
 import { listAttachments } from '@main/domains/attachments'
-import { markLastReadAt } from '@main/domains/papers'
 import { allReaderWebContents, attachmentMenuItems, buildAttachmentMenuTree, dragEnd, dragMove, dragStart, enterSplit, exitSplit, focusedPaperTab, focusTab, followAttachmentMove, getTabContextMenuState, markDocCloseReady, markLatexWorkspaceReady, moveTabsToNewWindow, pushTabsFor, readerPageReady, reloadTab, reorderTabs, requestCloseTab, requestCloseTabs, resolveEditorCloseRequest, sendToShell, setDocClosedHook, setFocusedSlot, setPaperReadHook, setSplitRatio, shells, splitPicker, splitTabs, swapSplit } from '@main/tabs'
 import { closeForDoc, markAttachReady } from '@main/windows/chatWindow'
 import { getMainWindow } from '@main/windows/mainWindow'
@@ -73,8 +73,7 @@ export function installEventChannel(getDeps: () => Deps | null): void {
     const deps = getDeps()
     if (!deps)
       return
-    const lastReadAt = markLastReadAt(deps.core.handle, paperId)
-    deps.emit('reading-last-read-changed', { paperId, lastReadAt })
+    recordItemAccess(deps, paperId)
   })
   ipcMain.on('emit', (_e, event: string, payload: unknown) => {
     const pl = (payload ?? {}) as Record<string, unknown>

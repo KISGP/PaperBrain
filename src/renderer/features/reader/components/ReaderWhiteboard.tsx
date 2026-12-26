@@ -2577,6 +2577,7 @@ export default function ReaderWhiteboard({ paperId, fileName }: ReaderWhiteboard
         setEdges(document.edges)
         setViewport(getStoredViewport(viewportKey) ?? { x: 0, y: 0, zoom: 1 })
         setLoaded(true)
+        window.api.emit('reader-page-ready', {})
       })
       .catch((error: unknown) => {
         if (!active)

@@ -69,7 +69,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     id: 'lastReadAt',
-    label: '最后阅读时间',
+    label: '最后访问时间',
     width: 160,
     minWidth: 128,
   },
@@ -79,7 +79,7 @@ export type SortDir = 'asc' | 'desc'
 
 const LOCKED_ID: ColumnId = 'title'
 const DEFAULT_ORDER: ColumnId[] = COLUMNS.map(c => c.id)
-// 添加日期默认隐藏；最后阅读时间默认显示。
+// 添加日期默认隐藏；最后访问时间默认显示。
 const DEFAULT_HIDDEN: ColumnId[] = ['addedAt']
 const STORAGE_KEY = 'pb:listColumns'
 const KNOWN_IDS = new Set<string>(COLUMNS.map(c => c.id as string))
@@ -136,7 +136,7 @@ function sanitizeIds(value: unknown): ColumnId[] {
 /**
  * @description 读取持久化的列配置（localStorage）。
  * @returns 校验后的列序与显隐集合；缺省或损坏时回退默认并记日志。
- * @remarks 旧配置仅缺最后阅读时间列时保留其余偏好并补入新列；其它列序损坏时回退默认。
+ * @remarks 旧配置仅缺最后访问时间列时保留其余偏好并补入新列；其它列序损坏时回退默认。
  */
 function readStored(): StoredColumns {
   try {
@@ -194,7 +194,7 @@ interface ListColumnsState {
   hidden: ColumnId[]
   /** 手动调宽覆盖表（id→px）；缺条目用列默认宽，弹性列始终以 1fr 吸收剩余、忽略此表 */
   widths: Partial<Record<ColumnId, number>>
-  /** 当前排序列（null = 按添加或最后阅读时间的较新者降序；会话级，不持久化）。 */
+  /** 当前排序列（null = 按添加或最后访问时间的较新者降序；会话级，不持久化）。 */
   sortKey: ColumnId | null
   /** 排序方向 */
   sortDir: SortDir

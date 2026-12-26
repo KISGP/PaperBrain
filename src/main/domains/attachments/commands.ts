@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { lstatSync } from 'node:fs'
 import { type Cmd } from '@main/app/backend'
 import { attachFiles, copyAttachment } from '@main/app/workflows/attachFiles'
+import { recordItemAccess } from '@main/app/workflows/recordItemAccess'
 import { uploadAttachmentToCloudDocs } from '@main/app/workflows/uploadAttachmentToCloudDocs'
 import { coverStorage, readCover, writeCover } from '@main/domains/attachments/coverCache'
 import { createNamedAttachment, restoreDocument } from '@main/domains/attachments/naming'
@@ -249,7 +250,11 @@ export const commands: Record<string, Cmd> = {
       throw new TypeError('文本附件类型无效')
     return createTextAttachment(d.core, String(a.id), kind)
   },
-  open_attachment: (d, a) => openAttachment(d.core, String(a.id), String(a.name)),
+  open_attachment: async (d, a) => {
+    const id = String(a.id)
+    await openAttachment(d.core, id, String(a.name))
+    recordItemAccess(d, id)
+  },
   rename_attachment: (d, a) =>
     renameAttachment(d.core, String(a.id), String(a.oldName), String(a.newName)),
   move_attachment: (d, a) =>
