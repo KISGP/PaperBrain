@@ -114,8 +114,8 @@ interface ActivePlan {
 
 /** 待执行计划句柄表；只保留最近数份，防长期滞留。 */
 const activePlans = new Map<string, ActivePlan>()
-/** 同表插入顺序，用于淘汰最旧计划。 */
-const planOrder: string[] = []
+// 多个本地工作区可能绑定同一项目，远端写入按项目互斥。
+const writingProjects = new Set<string>()
 const MAX_ACTIVE_PLANS = 4
 
 /**
@@ -620,9 +620,7 @@ export async function planOverleafSync(
   // 同一工作区只允许最新计划写入，旧快照不能清除较新的恢复标记。
   for (const [id, pending] of activePlans) {
     if (pending.paperId === paperId && pending.workspaceRoot === workspaceRoot) {
-      activePlans.delete(id)
-      planOrder.splice(planOrder.indexOf(id), 1)
-      removeImportDirectory(pending.remoteDir)
+      discardOverleafPlan(paperId, workspaceRoot, id)
     }
   }
   let remoteDir: string | null = null
@@ -798,15 +796,11 @@ export async function planOverleafSync(
       skipped,
       vanished,
     })
-    planOrder.push(planId)
-    while (planOrder.length > MAX_ACTIVE_PLANS) {
-      const oldest = planOrder.shift()
-      if (oldest === undefined)
-        break
-      const evicted = activePlans.get(oldest)
-      activePlans.delete(oldest)
-      if (evicted)
-        rmSync(evicted.remoteDir, { recursive: true, force: true })
+    remoteDir = null
+    if (activePlans.size > MAX_ACTIVE_PLANS) {
+      const oldest = activePlans.entries().next().value
+      if (oldest)
+        discardOverleafPlan(oldest[1].paperId, oldest[1].workspaceRoot, oldest[0])
     }
     return plan
   }
@@ -817,9 +811,20 @@ export async function planOverleafSync(
   finally {
     runningScopes.delete(scope)
     // plan 失败时快照目录就地清理；成功时目录移交 ActivePlan，由执行或淘汰负责
-    if (remoteDir && !planOrder.some(id => activePlans.get(id)?.remoteDir === remoteDir))
-      rmSync(remoteDir, { recursive: true, force: true })
+    if (remoteDir)
+      removeImportDirectory(remoteDir)
   }
+}
+
+/**
+ * @description 取消待确认的同步计划，重复取消不能影响已在执行的任务。
+ */
+export function discardOverleafPlan(paperId: string, workspaceRoot: string, planId: string): void {
+  const plan = activePlans.get(planId)
+  if (!plan || plan.paperId !== paperId || plan.workspaceRoot !== workspaceRoot)
+    return
+  activePlans.delete(planId)
+  removeImportDirectory(plan.remoteDir)
 }
 
 /**
@@ -1091,10 +1096,12 @@ export async function executeOverleafSync(
     throw new Error('该工作区正在同步中')
   const plan = getPendingPlan(paperId, workspaceRoot, decisions.planId)
   activePlans.delete(decisions.planId)
-  const planIndex = planOrder.indexOf(decisions.planId)
-  if (planIndex >= 0)
-    planOrder.splice(planIndex, 1)
+  if (writingProjects.has(plan.projectId)) {
+    removeImportDirectory(plan.remoteDir)
+    throw new Error('另一个工作区正在同步此 Overleaf 项目，请稍后重试')
+  }
 
+  writingProjects.add(plan.projectId)
   runningScopes.add(scope)
   const startedAt = nowTs()
   try {
@@ -1106,6 +1113,7 @@ export async function executeOverleafSync(
   }
   finally {
     runningScopes.delete(scope)
+    writingProjects.delete(plan.projectId)
     removeImportDirectory(plan.remoteDir)
   }
 }

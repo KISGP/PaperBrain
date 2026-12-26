@@ -13,7 +13,7 @@ import {
 import { deleteAttachment, deleteAttachmentFolder, moveAttachment, moveAttachmentFolder, renameAttachment, renameAttachmentFolder } from '@main/domains/attachments'
 import { connectOverleafAccount, disconnectOverleafAccount, getOverleafAccountStatus } from '@main/domains/latex/overleafAuth'
 import { recoverOverleafCopies } from '@main/domains/latex/overleafHistory'
-import { createOverleafProject, executeOverleafSync, getOverleafBinding, importOverleafProject, listOverleafBindings, listOverleafProjects, listOverleafSyncRuns, planOverleafSync, readOverleafPlanFile, removeOverleafBinding, setOverleafBinding } from '@main/domains/latex/overleafSync'
+import { createOverleafProject, discardOverleafPlan, executeOverleafSync, getOverleafBinding, importOverleafProject, listOverleafBindings, listOverleafProjects, listOverleafSyncRuns, planOverleafSync, readOverleafPlanFile, removeOverleafBinding, setOverleafBinding } from '@main/domains/latex/overleafSync'
 import { cancelCompile, cancelEngineInstall, compile, createWorkspaceEntry, getEngineStatus, getWorkspaceEntryInfo, installEngine, listWorkspaceFiles, readPreview, readSource, readWorkspaceAsset, revealWorkspaceEntry, savePreviewToAttachment, saveSource, synctexEdit } from '@main/domains/latex/service'
 import { type OverleafExecuteDecision, type OverleafSyncProgress } from '@shared/overleaf'
 import { type LatexWorkspaceBatchOperation, type LatexWorkspaceBatchResult } from '@shared/types'
@@ -237,6 +237,12 @@ export const commands: Record<string, Cmd> = {
       : [])
       .filter((path): path is string => typeof path === 'string')
     return planOverleafSync(d.core, paperId, workspaceRoot, dirtyPaths, a.automatic === true, overleafProgressEmitter(d, paperId, workspaceRoot))
+  },
+  latex_overleaf_plan_discard: (_d, a) => {
+    if (typeof a.paperId !== 'string' || typeof a.workspaceRoot !== 'string' || typeof a.planId !== 'string')
+      throw new TypeError('取消同步参数无效')
+    discardOverleafPlan(a.paperId, a.workspaceRoot, a.planId)
+    return { ok: true }
   },
   latex_overleaf_plan_file_read: (d, a) => {
     const { paperId, workspaceRoot, planId, path } = a

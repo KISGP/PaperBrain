@@ -1081,6 +1081,8 @@ export interface Api extends ZoteroApi {
     dirtyPaths: string[],
     automatic: boolean,
   ) => Promise<OverleafSyncPlan>
+  /** 释放尚未执行的 Overleaf 同步计划及其临时文件。 */
+  latexOverleafPlanDiscard: (paperId: string, workspaceRoot: string, planId: string) => Promise<{ ok: true }>
   /**
    * @description 读取指定同步计划中单个项目的两侧预览。
    */

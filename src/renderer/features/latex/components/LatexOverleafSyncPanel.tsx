@@ -732,6 +732,10 @@ export default function LatexOverleafSyncPanel({
 
   const busy = phase !== 'idle'
   const cancelPlan = () => {
+    if (plan) {
+      void window.api.latexOverleafPlanDiscard(paperId, workspaceRoot, plan.planId)
+        .catch((error: unknown) => logger().error('释放 Overleaf 同步计划失败', error))
+    }
     setPlan(null)
     updatePhase('idle')
   }
