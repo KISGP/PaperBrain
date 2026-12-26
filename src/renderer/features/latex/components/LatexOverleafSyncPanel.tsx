@@ -213,7 +213,13 @@ const RUN_GRID_CLS = 'grid grid-cols-[14px_18px_88px_minmax(0,1fr)_24px] items-c
 /**
  * @description 渲染一条时间线式同步日志：状态圆点串在竖向连线上，行内展示短时间与方向计数，点击展开单文件明细；收起行与明细行共享同一组列轨道对齐。
  */
-function RunRow({ run, isFirst, isLast }: { run: OverleafSyncRunSummary, isFirst: boolean, isLast: boolean }) {
+function RunRow({ run, isFirst, isLast, recover, busy }: {
+  run: OverleafSyncRunSummary
+  isFirst: boolean
+  isLast: boolean
+  recover: () => void
+  busy: boolean
+}) {
   const [expanded, setExpanded] = useState(false)
   const failedCount = run.files.filter(file => file.status === 'failed').length
   return (
@@ -259,6 +265,11 @@ function RunRow({ run, isFirst, isLast }: { run: OverleafSyncRunSummary, isFirst
       {expanded
         ? (
             <div className="pb-1.5 text-xs">
+              {run.hasHistory && (
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={recover}>
+                  恢复副本到新目录
+                </Button>
+              )}
               {run.files.length === 0
                 ? (
                     <div className={RUN_GRID_CLS}>
@@ -315,6 +326,23 @@ export default function LatexOverleafSyncPanel({
   const [account, setAccount] = useState<OverleafAccountStatus | null>(null)
   const [binding, setBinding] = useState<OverleafBindingInfo | null>(null)
   const [logs, setLogs] = useState<OverleafSyncRunSummary[]>([])
+  const [recovering, setRecovering] = useState(false)
+  const recoverCopies = async (runId: number) => {
+    if (recovering)
+      return
+    setRecovering(true)
+    try {
+      const output = await window.api.latexOverleafRecoverCopies(paperId, workspaceRoot, runId)
+      if (output)
+        toast.success(`已恢复到 ${output}，当前工作区未改动`)
+    }
+    catch (error) {
+      toast.error(`恢复副本失败：${String(error)}`)
+    }
+    finally {
+      setRecovering(false)
+    }
+  }
   const phase = useStore(syncRunStore, state => state.phase)
   const pending = useStore(syncRunStore, state => state.pending)
   const [projects, setProjects] = useState<OverleafProjectSummary[] | null>(null)
@@ -982,6 +1010,8 @@ export default function LatexOverleafSyncPanel({
                 <RunRow
                   key={run.id}
                   run={run}
+                  busy={busy || recovering}
+                  recover={() => { void recoverCopies(run.id) }}
                   isFirst={index === 0}
                   isLast={index === logs.length - 1}
                 />

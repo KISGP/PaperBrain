@@ -13,6 +13,7 @@ import { type FolderEntry, type OverleafClient, type ProjectInfo } from '@aloth/
 import { captureAttachmentTarget, commitAttachmentDraft, ensureAttachmentParent, getAttachmentByItem, listAttachmentRows, mutationActive, reconcileAttachments, registerExistingAttachment, removeAttachmentContent } from '@main/domains/attachments'
 import { createOverleafClient, DEFAULT_OVERLEAF_BASE_URL } from '@main/domains/latex/overleafAuth'
 import { type AttachmentDigests, hashContent, isSafeRemotePart, isWindowsDeviceName, lineEndingHashes } from '@main/domains/latex/overleafFiles'
+import { hasOverleafHistory, saveOverleafVersion } from '@main/domains/latex/overleafHistory'
 import { encodeBaseline, mergeSources } from '@main/domains/latex/overleafMerge'
 import { OverleafRecovery } from '@main/domains/latex/overleafRecovery'
 import { workspaceDirectory } from '@main/domains/latex/service'
@@ -1259,9 +1260,34 @@ async function applyOverleafPlan(
     }
     try {
       // 每个动作落笔前复读本地侧：与计划不一致即拒绝该动作
-      const localBytes = item.action !== 'skip_unconfirmed' && item.action !== 'download' && item.action !== 'skip_dirty'
-        ? await readPlannedLocalFile(root, path, plan)
+      if (item.action === 'skip_unconfirmed' || item.action === 'skip_dirty') {
+        records.push({
+          path,
+          action: item.action,
+          status: 'skipped',
+          detail: '未确认',
+        })
+        continue
+      }
+      const localBytes = await readPlannedLocalFile(root, path, plan)
+      const remoteBytes = plan.remoteFiles[path]
+        ? await readFile(join(plan.remoteDir, ...path.split('/')))
         : undefined
+      if (remoteBytes && hashContent(remoteBytes) !== plan.remoteFiles[path])
+        throw new Error('远端暂存文件已变化，请重新同步')
+      // 先保存将被覆盖或删除的原件。合并额外保留共同原文与候选结果。
+      if (localBytes && item.action !== 'upload')
+        saveOverleafVersion(handle, runId, 'local', path, localBytes)
+      if (remoteBytes && item.action !== 'download')
+        saveOverleafVersion(handle, runId, 'remote', path, remoteBytes)
+      if (item.action === 'merge') {
+        const base = plan.texts.get(plan.baseline[path])
+        const merged = plan.merges.get(path)
+        if (base === undefined || !merged?.length)
+          throw new Error('缺少合并所需的原文或合并结果')
+        saveOverleafVersion(handle, runId, 'base', path, Buffer.from(base))
+        saveOverleafVersion(handle, runId, 'merged', path, merged)
+      }
       switch (item.action) {
         case 'upload': {
           emitStep(path)
@@ -1280,9 +1306,9 @@ async function applyOverleafPlan(
           if (snapshot.attachmentId !== (id ?? null))
             throw new Error('下载期间附件归属已变化')
           const merged = plan.merges.get(path)
-          const content = merged ?? await readFile(join(plan.remoteDir, ...path.split('/')))
-          if (!merged && hashContent(content) !== plan.remoteFiles[path])
-            throw new Error('远端暂存文件已变化，请重新同步。')
+          const content = merged ?? remoteBytes
+          if (!content)
+            throw new Error('缺少远端快照，请重新同步')
           const target = join(root, ...path.split('/'))
           const temp = join(dirname(target), `.download-${crypto.randomUUID()}.tmp`)
           try {
@@ -1355,18 +1381,6 @@ async function applyOverleafPlan(
           delete baseline[path]
           break
         }
-        case 'skip_unconfirmed': {
-          records.push({
-            path,
-            action: 'skip_unconfirmed',
-            status: 'skipped',
-            detail: '未确认',
-          })
-          continue
-        }
-        case 'skip_dirty':
-          records.push({ path, action: item.action, status: 'skipped' })
-          continue
       }
     }
     catch (error) {
@@ -1540,6 +1554,7 @@ export function listOverleafSyncRuns(handle: DbHandle, paperId: string, workspac
   }
   return runs.map(run => ({
     id: run.id,
+    hasHistory: hasOverleafHistory(handle, run.id),
     startedAt: Number(run.startedAt),
     ...(run.finishedAt
       ? {

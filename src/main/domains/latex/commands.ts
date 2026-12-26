@@ -12,6 +12,7 @@ import {
 } from '@main/app/workflows/latexAttachments'
 import { deleteAttachment, deleteAttachmentFolder, moveAttachment, moveAttachmentFolder, renameAttachment, renameAttachmentFolder } from '@main/domains/attachments'
 import { connectOverleafAccount, disconnectOverleafAccount, getOverleafAccountStatus } from '@main/domains/latex/overleafAuth'
+import { recoverOverleafCopies } from '@main/domains/latex/overleafHistory'
 import { createOverleafProject, executeOverleafSync, getOverleafBinding, importOverleafProject, listOverleafBindings, listOverleafProjects, listOverleafSyncRuns, planOverleafSync, readOverleafPlanFile, removeOverleafBinding, setOverleafBinding } from '@main/domains/latex/overleafSync'
 import { cancelCompile, cancelEngineInstall, compile, createWorkspaceEntry, getEngineStatus, getWorkspaceEntryInfo, installEngine, listWorkspaceFiles, readPreview, readSource, readWorkspaceAsset, revealWorkspaceEntry, savePreviewToAttachment, saveSource, synctexEdit } from '@main/domains/latex/service'
 import { type OverleafExecuteDecision, type OverleafSyncProgress } from '@shared/overleaf'
@@ -271,6 +272,13 @@ export const commands: Record<string, Cmd> = {
           d.emit('attachments-changed', { paperId })
         return result
       })
+  },
+  latex_overleaf_recover_copies: (d, a) => {
+    if (typeof a.paperId !== 'string' || !a.paperId || typeof a.workspaceRoot !== 'string'
+      || typeof a.runId !== 'number' || !Number.isSafeInteger(a.runId) || a.runId <= 0) {
+      throw new TypeError('同步恢复参数无效')
+    }
+    return recoverOverleafCopies(d.core.localHandle, a.paperId, a.workspaceRoot, a.runId)
   },
   latex_overleaf_log_list: (d, a) =>
     listOverleafSyncRuns(d.core.localHandle, String(a.paperId ?? ''), String(a.workspaceRoot ?? '')),

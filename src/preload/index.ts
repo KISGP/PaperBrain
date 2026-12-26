@@ -673,6 +673,8 @@ const api = {
     invoke('latex_overleaf_plan_file_read', { paperId, workspaceRoot, planId, path }) as Promise<import('@shared/overleaf').OverleafPlanFilePreview>,
   latexOverleafSyncExecute: (paperId: string, workspaceRoot: string, decision: import('@shared/overleaf').OverleafExecuteDecision) =>
     invoke('latex_overleaf_sync_execute', { paperId, workspaceRoot, ...decision }) as Promise<import('@shared/overleaf').OverleafSyncExecuteResult>,
+  latexOverleafRecoverCopies: (paperId: string, workspaceRoot: string, runId: number) =>
+    invoke('latex_overleaf_recover_copies', { paperId, workspaceRoot, runId }) as Promise<string | null>,
   latexOverleafLogList: (paperId: string, workspaceRoot: string) =>
     invoke('latex_overleaf_log_list', { paperId, workspaceRoot }) as Promise<import('@shared/overleaf').OverleafSyncRunSummary[]>,
   exportPdfToMarkdown: (paperId: string, attachmentId: string) =>

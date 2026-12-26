@@ -219,6 +219,8 @@ export interface OverleafSyncFileRecord {
  * @description 同步日志的一次运行摘要。
  */
 export interface OverleafSyncRunSummary {
+  /** 本机保留了此次同步的历史副本。 */
+  hasHistory: boolean
   /** run id。 */
   id: number
   /** 开始时间（毫秒）。 */

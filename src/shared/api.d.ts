@@ -1096,6 +1096,8 @@ export interface Api extends ZoteroApi {
     workspaceRoot: string,
     decision: OverleafExecuteDecision,
   ) => Promise<OverleafSyncExecuteResult>
+  /** 从指定同步记录恢复独立副本，返回新目录或取消。 */
+  latexOverleafRecoverCopies: (paperId: string, workspaceRoot: string, runId: number) => Promise<string | null>
   /**
    * @description 读取工作区最近的 Overleaf 同步日志（新在前，含文件明细）。
    */
