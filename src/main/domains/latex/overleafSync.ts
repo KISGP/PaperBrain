@@ -125,12 +125,62 @@ function removeImportDirectory(path: string): void {
 // 仅保留最近工作区的大附件摘要。写入前仍需复读原文件。
 let recentScan: { root: string, digests: AttachmentDigests } | undefined
 
+// 仅暂存最近一个项目，服务端禁止缓存或未返回强校验标识时始终重新下载。
+let archiveCache: { projectId: string, etag: string, bytes: Buffer } | undefined
+
+/**
+ * @description 每轮向 Overleaf 验证项目版本。只有服务端确认同一强 ETag 才复用压缩包。
+ */
+async function downloadSyncArchive(client: OverleafClient, projectId: string) {
+  const session = client.getSessionCookiePair()
+  if (!session)
+    throw new Error(OVERLEAF_SESSION_EXPIRED_MESSAGE)
+  const cached = archiveCache?.projectId === projectId
+    ? archiveCache
+    : undefined
+  const headers = new Headers({ Cookie: `${session.name}=${session.value}` })
+  headers.set('Cache-Control', 'no-cache, no-store')
+  if (cached)
+    headers.set('If-None-Match', cached.etag)
+  const response = await appFetch(`${DEFAULT_OVERLEAF_BASE_URL}/project/${encodeURIComponent(projectId)}/download/zip`, {
+    headers,
+    redirect: 'manual',
+    signal: AbortSignal.timeout(90_000),
+  })
+  const etag = response.headers.get('etag')
+  if (cached && response.status === 304 && etag === cached.etag)
+    return Buffer.from(cached.bytes)
+  if (response.status === 401 || response.status === 403)
+    throw new Error(OVERLEAF_SESSION_EXPIRED_MESSAGE)
+  if (response.status === 304 || response.status === 0 || (response.status >= 300 && response.status < 400))
+    return client.downloadProject(projectId)
+  if (!response.ok)
+    throw new Error(`Overleaf 项目下载失败（HTTP ${response.status}）`)
+  if (response.headers.get('content-type')?.includes('text/html'))
+    throw new Error('Overleaf 项目下载返回 HTML，请检查账号和项目访问权限')
+  const bytes = Buffer.from(await response.arrayBuffer())
+  if (etag?.startsWith('"') && etag.endsWith('"') && bytes.length <= 32 * 1024 * 1024
+    && !response.headers.get('cache-control')?.toLowerCase().includes('no-store')) {
+    archiveCache = {
+      projectId,
+      etag,
+      bytes: Buffer.from(bytes),
+    }
+  }
+  else {
+    archiveCache = undefined
+  }
+  return bytes
+}
+
 /**
  * @description 将项目压缩包交给工作线程解压、计算两侧摘要并暂存差异文件。
  * @remarks 未传入本地工作区时为完整导入，返回目录由调用方清理。
  */
 async function snapshotRemoteProject(client: OverleafClient, projectId: string, root?: string) {
-  const bytes = await client.downloadProject(projectId)
+  const bytes = root
+    ? await downloadSyncArchive(client, projectId)
+    : await client.downloadProject(projectId)
   const dir = mkdtempSync(join(tmpdir(), 'paperbrain-overleaf-'))
   try {
     const worker = new Worker(join(__dirname, 'overleafWorker.js'), {
@@ -162,6 +212,8 @@ async function snapshotRemoteProject(client: OverleafClient, projectId: string, 
     return { dir, ...result }
   }
   catch (error) {
+    if (archiveCache?.projectId === projectId)
+      archiveCache = undefined
     removeImportDirectory(dir)
     throw error
   }
