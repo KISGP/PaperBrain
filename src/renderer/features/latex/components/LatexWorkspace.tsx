@@ -335,6 +335,7 @@ interface LatexPreviewToolbarProps {
   loading: boolean
   // Overleaf 同步进行中（含确认弹窗挂起）：同步入口禁用并显示进行中。
   syncBusy: boolean
+  syncLabel: string
   onCompile: () => void
   onCancel: () => void
   onSave: () => void
@@ -347,6 +348,7 @@ function LatexPreviewToolbar({
   manualEntry,
   loading,
   syncBusy,
+  syncLabel,
   onCompile,
   onCancel,
   onSave,
@@ -411,9 +413,7 @@ function LatexPreviewToolbar({
           {syncBusy
             ? <LoaderCircle className="animate-spin" />
             : <RefreshCw />}
-          {syncBusy
-            ? '同步中'
-            : '同步'}
+          {syncLabel}
         </Button>
       </div>
       <Button type="button" variant="ghost" size="icon-sm" onClick={onToggle} aria-label="折叠 PDF 预览" title="折叠 PDF 预览">
@@ -510,6 +510,23 @@ export default function LatexWorkspace({
   const [bottomTab, setBottomTab] = useState<LatexBottomTab>('output')
   const [overleafSyncRunStore] = useState(createOverleafSyncRunStore)
   const overleafSyncBusy = useStore(overleafSyncRunStore, state => state.phase !== 'idle')
+  const syncLabel = useStore(overleafSyncRunStore, (state) => {
+    if (state.phase === 'confirm')
+      return '待确认'
+    if (state.phase !== 'idle')
+      return state.progress || '同步中'
+    if (state.outcome === 'expired')
+      return '需重新连接'
+    if (state.outcome === 'failed')
+      return '重试同步'
+    if (state.pending)
+      return `待处理 ${state.pending}`
+    if (state.edited)
+      return '待同步'
+    return state.outcome === 'current'
+      ? '已同步'
+      : '同步'
+  })
   const overleafAutoSync = useOverleafAutoSyncSetting()
   const [previewCollapsed, setPreviewCollapsed] = useState(false)
   const [dropTargetFile, setDropTargetFile] = useState('')
@@ -2458,6 +2475,8 @@ export default function LatexWorkspace({
   ])
 
   const onChange = useCallback((fileName: string, next: string): void => {
+    if (!overleafSyncRunStore.getState().edited)
+      overleafSyncRunStore.setState({ edited: true })
     updateDocument(fileName, current => ({
       ...current,
       content: next,
@@ -2477,6 +2496,7 @@ export default function LatexWorkspace({
     }, AUTOSAVE_MS))
   }, [
     clearSaveTimer,
+    overleafSyncRunStore,
     saveAfterEdit,
     scheduleLatexAnalysis,
     updateDocument,
@@ -3219,6 +3239,7 @@ export default function LatexWorkspace({
                           manualEntry={manualEntry}
                           loading={loading}
                           syncBusy={overleafSyncBusy}
+                          syncLabel={syncLabel}
                           onCompile={() => { void flushAndCompile(manualEntry) }}
                           onCancel={cancelCompile}
                           onSave={() => { void savePreview() }}

@@ -17,6 +17,10 @@ export interface LatexOverleafSyncRunState {
   phase: LatexOverleafSyncPhase
   // 上次检查后仍需处理的文件数。
   pending: number
+  // 空闲时的最近结果和执行中的进度。
+  outcome: 'none' | 'current' | 'failed' | 'expired'
+  progress: string
+  edited: boolean
 }
 
 /**
@@ -29,5 +33,8 @@ export function createOverleafSyncRunStore(): StoreApi<LatexOverleafSyncRunState
     handledToken: 0,
     phase: 'idle',
     pending: 0,
+    outcome: 'none',
+    progress: '',
+    edited: false,
   }))
 }

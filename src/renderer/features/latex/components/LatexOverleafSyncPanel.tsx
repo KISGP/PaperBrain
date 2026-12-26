@@ -326,12 +326,12 @@ export default function LatexOverleafSyncPanel({
   const autoSync = useOverleafAutoSyncSetting()
   // 自动轮上次发起时刻；挂载即起算，满一个间隔才首轮同步。
   const lastAutoRunRef = useRef(0)
-  const retryAt = useRef(0)
-  const retried = useRef(false)
+  const retryAtRef = useRef(0)
+  const retriedRef = useRef(false)
   const scheduleRetry = useCallback((message: string) => {
-    if (!retried.current && /timeout|timed out|fetch failed|network|ECONNRESET|ETIMEDOUT|超时|网络|\b50[234]\b/i.test(message)) {
-      retried.current = true
-      retryAt.current = Date.now() + 30_000
+    if (!retriedRef.current && /timeout|timed out|fetch failed|network|ECONNRESET|ETIMEDOUT|超时|网络|\b50[234]\b/i.test(message)) {
+      retriedRef.current = true
+      retryAtRef.current = Date.now() + 30_000
     }
   }, [])
   // 自动轮会话过期只 toast 一次，重连成功（任一轮计划或执行成功）后复位。
@@ -344,7 +344,7 @@ export default function LatexOverleafSyncPanel({
   }, [])
 
   const updatePhase = useCallback((next: LatexOverleafSyncPhase) => {
-    syncRunStore.setState({ phase: next })
+    syncRunStore.setState({ phase: next, progress: '' })
   }, [syncRunStore])
 
   const refreshAccount = useCallback(async (): Promise<OverleafAccountStatus> => {
@@ -392,8 +392,10 @@ export default function LatexOverleafSyncPanel({
       if (payload.paperId !== paperId || payload.workspaceRoot !== workspaceRoot)
         return
       setProgress(payload)
+      if (payload.phase === 'executing' && payload.total)
+        syncRunStore.setState({ progress: `${payload.done ?? 0}/${payload.total}` })
     })
-  }, [paperId, workspaceRoot])
+  }, [paperId, workspaceRoot, syncRunStore])
 
   const loadProjects = useCallback(async () => {
     setProjectsLoading(true)
@@ -427,7 +429,14 @@ export default function LatexOverleafSyncPanel({
       const sessionExpired = result.failed.some(failure => isOverleafSessionExpiredMessage(failure.detail))
       if (auto && !sessionExpired)
         scheduleRetry(result.failed.map(file => file.detail).join('\n'))
-      syncRunStore.setState({ pending: result.skipped + result.failed.length })
+      syncRunStore.setState({
+        pending: result.skipped,
+        outcome: sessionExpired
+          ? 'expired'
+          : result.status === 'success'
+            ? 'current'
+            : 'failed',
+      })
       if (result.status === 'success') {
         autoExpiredToastedRef.current = false
         if (!auto) {
@@ -450,6 +459,11 @@ export default function LatexOverleafSyncPanel({
         void onLocalChanged()
     }
     catch (e) {
+      syncRunStore.setState({
+        outcome: isOverleafSessionExpiredMessage((e as Error)?.message)
+          ? 'expired'
+          : 'failed',
+      })
       if (auto) {
         scheduleRetry(String(e))
         if (isOverleafSessionExpiredMessage((e as Error)?.message))
@@ -481,8 +495,8 @@ export default function LatexOverleafSyncPanel({
       return
     updatePhase('checking')
     if (!auto) {
-      retryAt.current = 0
-      retried.current = false
+      retryAtRef.current = 0
+      retriedRef.current = false
     }
     setProgress(null)
     const [accountResult, bindingResult] = await Promise.allSettled([
@@ -490,19 +504,21 @@ export default function LatexOverleafSyncPanel({
       refreshBinding(),
     ])
     if (accountResult.status === 'rejected') {
+      syncRunStore.setState({ outcome: 'failed' })
       if (!auto)
         toast.error(`账号状态读取失败：${String((accountResult.reason as Error)?.message ?? accountResult.reason)}`)
       updatePhase('idle')
       return
     }
     if (bindingResult.status === 'rejected') {
+      syncRunStore.setState({ outcome: 'failed' })
       if (!auto)
         toast.error(`绑定状态读取失败：${String((bindingResult.reason as Error)?.message ?? bindingResult.reason)}`)
       updatePhase('idle')
       return
     }
     if (!bindingResult.value.bound) {
-      syncRunStore.setState({ pending: 0 })
+      syncRunStore.setState({ pending: 0, outcome: 'none', edited: false })
       if (!auto) {
         onOpenPanel()
         if (accountResult.value.connected && projects === null && !projectsLoading)
@@ -512,6 +528,7 @@ export default function LatexOverleafSyncPanel({
       return
     }
     if (!accountResult.value.connected) {
+      syncRunStore.setState({ outcome: 'expired' })
       if (!auto)
         toast.error('请先在「设置 → LaTeX」连接 Overleaf 账号')
       updatePhase('idle')
@@ -522,10 +539,16 @@ export default function LatexOverleafSyncPanel({
     try {
       if (!auto && !(await persistDirtyDocuments()))
         throw new Error('仍有文件未保存，请保存后重试')
+      syncRunStore.setState({ edited: false })
       nextPlan = await window.api.latexOverleafSyncPlan(paperId, workspaceRoot, getDirtyFilePaths(), auto)
       autoExpiredToastedRef.current = false
     }
     catch (e) {
+      syncRunStore.setState({
+        outcome: isOverleafSessionExpiredMessage((e as Error)?.message)
+          ? 'expired'
+          : 'failed',
+      })
       if (auto) {
         scheduleRetry(String(e))
         if (isOverleafSessionExpiredMessage((e as Error)?.message))
@@ -539,10 +562,17 @@ export default function LatexOverleafSyncPanel({
       return
     }
     const awaiting = nextPlan.deleteRemote.length + nextPlan.deleteLocal.length + nextPlan.conflicts.length
-    syncRunStore.setState({ pending: awaiting + nextPlan.skipped.length })
+    syncRunStore.setState({
+      pending: awaiting + nextPlan.skipped.length,
+      outcome: nextPlan.upToDate
+        ? 'current'
+        : 'none',
+    })
     if (nextPlan.upToDate || (auto && !nextPlan.uploads.length && !nextPlan.downloads.length)) {
       if (!auto) {
-        if (nextPlan.skipped.length)
+        if (syncRunStore.getState().edited)
+          toast('检查期间有新修改，等待下一次同步')
+        else if (nextPlan.skipped.length)
           toast(`跳过 ${nextPlan.skipped.length} 个未保存文件，其余文件已是最新`)
         else
           toast.success('两侧内容一致，已是最新')
@@ -598,11 +628,11 @@ export default function LatexOverleafSyncPanel({
         return
       if (compileViewStore?.getState().compileState === 'compiling')
         return
-      const retry = retryAt.current > 0 && Date.now() >= retryAt.current
+      const retry = retryAtRef.current > 0 && Date.now() >= retryAtRef.current
       if (!retry && Date.now() - lastAutoRunRef.current < autoSync.minutes * 60_000)
         return
-      retryAt.current = 0
-      retried.current = retry
+      retryAtRef.current = 0
+      retriedRef.current = retry
       lastAutoRunRef.current = Date.now()
       void runSyncRef.current('auto')
     }, AUTO_SYNC_TICK_MS)
@@ -654,7 +684,7 @@ export default function LatexOverleafSyncPanel({
   const unbind = useCallback(async () => {
     try {
       await window.api.latexOverleafUnbind(paperId, workspaceRoot)
-      syncRunStore.setState({ pending: 0 })
+      syncRunStore.setState({ pending: 0, outcome: 'none', edited: false })
       toast.success('已解除绑定')
     }
     catch (e) {
