@@ -15,6 +15,7 @@ import { type LatexOverleafSyncPhase } from '@renderer/features/latex/lib/overle
 import { useOverleafAutoSyncSetting } from '@renderer/features/latex/store/overleafAutoSync'
 import { cn } from '@renderer/lib/cn'
 import { listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { isOverleafSessionExpiredMessage, type OverleafAccountStatus, type OverleafBindingInfo, type OverleafProjectSummary, type OverleafSyncPlan, type OverleafSyncProgress, type OverleafSyncRunSummary } from '@shared/overleaf'
 import Overleaf from '@thesvg/react/overleaf'
@@ -166,7 +167,7 @@ function FileActionIcon({ action, status }: { action: OverleafSyncRunSummary['fi
  */
 function RunDirectionCounts({ files }: { files: OverleafSyncRunSummary['files'] }) {
   const count = (actions: OverleafSyncRunSummary['files'][number]['action'][]) =>
-    files.filter(file => actions.includes(file.action)).length
+    files.filter(file => file.status === 'done' && actions.includes(file.action)).length
   const uploads = count(['upload'])
   const downloads = count(['download'])
   const deletes = count(['delete_remote', 'delete_local'])
@@ -259,7 +260,7 @@ function RunRow({ run, isFirst, isLast }: { run: OverleafSyncRunSummary, isFirst
               {run.files.length === 0
                 ? (
                     <div className={RUN_GRID_CLS}>
-                      <span className="col-start-3 py-0.5 text-faint">无文件变更。</span>
+                      <span className="col-span-3 col-start-3 py-0.5 wrap-anywhere">{run.error ?? '无文件变更。'}</span>
                     </div>
                   )
                 : (
@@ -325,6 +326,14 @@ export default function LatexOverleafSyncPanel({
   const autoSync = useOverleafAutoSyncSetting()
   // 自动轮上次发起时刻；挂载即起算，满一个间隔才首轮同步。
   const lastAutoRunRef = useRef(0)
+  const retryAt = useRef(0)
+  const retried = useRef(false)
+  const scheduleRetry = useCallback((message: string) => {
+    if (!retried.current && /timeout|timed out|fetch failed|network|ECONNRESET|ETIMEDOUT|超时|网络|\b50[234]\b/i.test(message)) {
+      retried.current = true
+      retryAt.current = Date.now() + 30_000
+    }
+  }, [])
   // 自动轮会话过期只 toast 一次，重连成功（任一轮计划或执行成功）后复位。
   const autoExpiredToastedRef = useRef(false)
   const compileViewStore = use(LatexCompileViewContext)
@@ -416,6 +425,8 @@ export default function LatexOverleafSyncPanel({
         dirtyPaths: getDirtyFilePaths(),
       })
       const sessionExpired = result.failed.some(failure => isOverleafSessionExpiredMessage(failure.detail))
+      if (auto && !sessionExpired)
+        scheduleRetry(result.failed.map(file => file.detail).join('\n'))
       syncRunStore.setState({ pending: result.skipped + result.failed.length })
       if (result.status === 'success') {
         autoExpiredToastedRef.current = false
@@ -440,6 +451,7 @@ export default function LatexOverleafSyncPanel({
     }
     catch (e) {
       if (auto) {
+        scheduleRetry(String(e))
         if (isOverleafSessionExpiredMessage((e as Error)?.message))
           toastSessionExpiredOnce(autoExpiredToastedRef)
       }
@@ -457,6 +469,7 @@ export default function LatexOverleafSyncPanel({
     workspaceRoot,
     refreshAll,
     onLocalChanged,
+    scheduleRetry,
     getDirtyFilePaths,
     syncRunStore,
     updatePhase,
@@ -467,6 +480,10 @@ export default function LatexOverleafSyncPanel({
     if (syncRunStore.getState().phase !== 'idle')
       return
     updatePhase('checking')
+    if (!auto) {
+      retryAt.current = 0
+      retried.current = false
+    }
     setProgress(null)
     const [accountResult, bindingResult] = await Promise.allSettled([
       refreshAccount(),
@@ -510,12 +527,14 @@ export default function LatexOverleafSyncPanel({
     }
     catch (e) {
       if (auto) {
+        scheduleRetry(String(e))
         if (isOverleafSessionExpiredMessage((e as Error)?.message))
           toastSessionExpiredOnce(autoExpiredToastedRef)
       }
       else {
         toast.error(`同步计划失败：${String((e as Error)?.message ?? e)}`)
       }
+      void refreshAll().catch((error: unknown) => logger().error('同步状态更新失败', error))
       updatePhase('idle')
       return
     }
@@ -555,6 +574,7 @@ export default function LatexOverleafSyncPanel({
     refreshBinding,
     getDirtyFilePaths,
     persistDirtyDocuments,
+    scheduleRetry,
     refreshAll,
     executePlan,
     updatePhase,
@@ -581,8 +601,11 @@ export default function LatexOverleafSyncPanel({
         return
       if (compileViewStore?.getState().compileState === 'compiling')
         return
-      if (Date.now() - lastAutoRunRef.current < autoSync.minutes * 60_000)
+      const retry = retryAt.current > 0 && Date.now() >= retryAt.current
+      if (!retry && Date.now() - lastAutoRunRef.current < autoSync.minutes * 60_000)
         return
+      retryAt.current = 0
+      retried.current = retry
       lastAutoRunRef.current = Date.now()
       void runSyncRef.current('auto')
     }, AUTO_SYNC_TICK_MS)
@@ -903,6 +926,9 @@ export default function LatexOverleafSyncPanel({
       <div className="mt-2">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-text">同步日志</span>
+          {logs[0]?.status === 'error' && binding?.bound && (
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={triggerSync}>重新检查并同步</Button>
+          )}
           {logs.length > 0
             ? <span className="text-faint">{logs.length}</span>
             : null}

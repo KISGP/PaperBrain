@@ -48,6 +48,29 @@ import { closeSync, copySync, fstatSync, lstatSync, mkdirSync, mkdtempSync, open
 
 const syncLog = log.scope('latex-overleaf')
 
+/**
+ * @description 在文件级日志创建前保存失败阶段，日志写入异常时保留原始错误。
+ */
+function recordSyncFailure(handle: DbHandle, paperId: string, workspaceRoot: string, projectId: string, startedAt: string, stage: string, error: unknown): void {
+  const message = error instanceof Error
+    ? error.message
+    : String(error)
+  try {
+    handle.db.insert(latexOverleafRuns).values({
+      paperId,
+      workspaceRoot,
+      projectId,
+      startedAt,
+      finishedAt: nowTs(),
+      status: 'error',
+      error: `${stage}：${message.slice(0, 1024)}`,
+    }).run()
+  }
+  catch (cause) {
+    syncLog.warn('同步错误记录写入失败', cause)
+  }
+}
+
 /** 同步进行中的工作区（`paperId::workspaceRoot`），plan 与 execute 共用互斥。 */
 const runningScopes = new Set<string>()
 
@@ -510,16 +533,20 @@ export async function planOverleafSync(
     throw new Error('尚未绑定 Overleaf 项目')
   runningScopes.add(scope)
   let remoteDir: string | null = null
+  const startedAt = nowTs()
+  let stage = '连接 Overleaf'
   try {
     emitProgress('planning')
     sweepStaleSnapshotDirs()
     const client = await createOverleafClient(core)
+    stage = '读取本地工作区'
     const root = workspaceDirectory(core, paperId, workspaceRoot)
     reconcileAttachments(core, paperId, 'write')
     const attachmentIds = new Map(listAttachmentRows(core.handle, paperId).map(row => [
       String(row.fileName),
       String(row.id),
     ]))
+    stage = '下载和比较项目快照'
     const snapshot = await snapshotRemoteProject(client, binding.projectId, root)
     const localFiles = snapshot.localFiles
     remoteDir = snapshot.dir
@@ -648,6 +675,10 @@ export async function planOverleafSync(
         rmSync(evicted.remoteDir, { recursive: true, force: true })
     }
     return plan
+  }
+  catch (error) {
+    recordSyncFailure(core.localHandle, paperId, workspaceRoot, binding.projectId, startedAt, stage, error)
+    throw error
   }
   finally {
     runningScopes.delete(scope)
@@ -929,8 +960,13 @@ export async function executeOverleafSync(
     planOrder.splice(planIndex, 1)
 
   runningScopes.add(scope)
+  const startedAt = nowTs()
   try {
     return await applyOverleafPlan(core, plan, decisions, emitProgress)
+  }
+  catch (error) {
+    recordSyncFailure(core.localHandle, paperId, workspaceRoot, plan.projectId, startedAt, '复查或执行同步', error)
+    throw error
   }
   finally {
     runningScopes.delete(scope)
@@ -1155,7 +1191,6 @@ async function applyOverleafPlan(
           records.push({ path, action: item.action, status: 'skipped' })
           continue
       }
-      done += 1
     }
     catch (error) {
       const detail = error instanceof Error
@@ -1171,6 +1206,8 @@ async function applyOverleafPlan(
       failed.push({ path, detail })
       // 失败项不并入基线，下轮同步按差量重报
     }
+    if (item.action !== 'skip_unconfirmed')
+      done += 1
   }
 
   // 脏缓冲跳过项入账
