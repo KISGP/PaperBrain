@@ -557,11 +557,8 @@ export default function LatexOverleafSyncPanel({
     }
     setPlan(nextPlan)
     setResolutions({})
-    // 删除项默认全部勾选，确认即按计划执行；取消勾选的删除按跳过记账。
-    setApprovedDeletes(new Set([
-      ...nextPlan.deleteRemote,
-      ...nextPlan.deleteLocal,
-    ]))
+    // 删除必须单独确认，批量选择冲突版本不能连带删除其他文件。
+    setApprovedDeletes(new Set())
     updatePhase('confirm')
   }, [
     projects,
@@ -837,6 +834,15 @@ export default function LatexOverleafSyncPanel({
                   workspaceRoot={workspaceRoot}
                   plan={plan}
                   resolutions={resolutions}
+                  onResolveAll={(side) => {
+                    const choices = plan.conflicts
+                      .filter(item => side === 'skip' || item.kind === 'modified_both')
+                      .map(item => [item.path, side] as const)
+                    setResolutions(current => ({
+                      ...current,
+                      ...Object.fromEntries(choices),
+                    }))
+                  }}
                   approvedDeletes={approvedDeletes}
                   onResolve={(path, side) => {
                     setResolutions((current) => {

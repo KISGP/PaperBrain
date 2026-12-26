@@ -242,13 +242,14 @@ function PlanFilePreview({ paperId, workspaceRoot, planId, path, item }: {
   )
 }
 
-export default function OverleafConflictComparison({ paperId, workspaceRoot, plan, resolutions, approvedDeletes, onResolve, onApproveDelete }: {
+export default function OverleafConflictComparison({ paperId, workspaceRoot, plan, resolutions, approvedDeletes, onResolve, onResolveAll, onApproveDelete }: {
   paperId: string
   workspaceRoot: string
   plan: OverleafSyncPlan
   resolutions: Readonly<Record<string, 'local' | 'remote' | 'skip'>>
   approvedDeletes: ReadonlySet<string>
   onResolve: (path: string, side: 'local' | 'remote' | 'skip') => void
+  onResolveAll: (side: 'local' | 'remote' | 'skip') => void
   onApproveDelete: (path: string, approved: boolean) => void
 }) {
   const treeFiles = useMemo<PlanReviewFile[]>(() => [
@@ -258,9 +259,15 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
     ...plan.deleteLocal.map(path => ({ path, action: 'delete_local' as const })),
     ...plan.conflicts.map(conflict => ({ path: conflict.path, action: 'conflict' as const, kind: conflict.kind })),
   ], [plan])
-  const tree = useMemo(() => buildPlanTree(treeFiles), [treeFiles])
+  const [onlyPending, setOnlyPending] = useState(false)
+  const unresolved = treeFiles.filter(file => file.action === 'conflict' && !Object.hasOwn(resolutions, file.path))
+  const filtered = onlyPending && unresolved.length > 0
+  const visible = filtered
+    ? unresolved
+    : treeFiles
+  const tree = buildPlanTree(visible)
   const [activePath, setActivePath] = useState<string>()
-  const active = treeFiles.find(file => file.path === activePath) ?? tree.first
+  const active = visible.find(file => file.path === activePath) ?? tree.first
   const radioId = useId()
   if (!active)
     return null
@@ -288,8 +295,25 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
       <nav aria-label="同步文件" className="overleaf-sync-review-tree min-h-0 min-w-0 overflow-hidden rounded-md border border-hairline bg-panel-soft">
         <div className="flex flex-none items-center justify-between gap-2 border-b border-hairline px-2 py-1.5 text-xs">
           <strong className="font-medium text-text">文件</strong>
-          <span className="text-muted">{treeFiles.length}</span>
+          <span className="text-muted">{visible.length}</span>
         </div>
+        {plan.conflicts.length > 1 && (
+          <div className="flex flex-wrap gap-1 border-b border-hairline p-2 text-xs">
+            <Button type="button" size="sm" variant="ghost" disabled={!unresolved.length} onClick={() => setOnlyPending(!filtered)}>
+              {filtered
+                ? '显示全部'
+                : `仅未处理（${unresolved.length}）`}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => onResolveAll('skip')}>全部跳过冲突</Button>
+            {plan.conflicts.some(item => item.kind === 'modified_both') && (
+              <>
+                <span className="w-full text-muted">仅对双方修改的文件</span>
+                <Button type="button" size="sm" variant="ghost" onClick={() => onResolveAll('local')}>全部保留本地</Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => onResolveAll('remote')}>全部保留远端</Button>
+              </>
+            )}
+          </div>
+        )}
         <div className="min-h-0 flex-1 overflow-y-auto p-1">
           <FileTree
             nodes={tree.nodes}
