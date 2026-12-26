@@ -313,6 +313,7 @@ export default function LatexOverleafSyncPanel({
   const [binding, setBinding] = useState<OverleafBindingInfo | null>(null)
   const [logs, setLogs] = useState<OverleafSyncRunSummary[]>([])
   const phase = useStore(syncRunStore, state => state.phase)
+  const pending = useStore(syncRunStore, state => state.pending)
   const [projects, setProjects] = useState<OverleafProjectSummary[] | null>(null)
   const [projectsLoading, setProjectsLoading] = useState(false)
   const [newProjectName, setNewProjectName] = useState('')
@@ -415,6 +416,7 @@ export default function LatexOverleafSyncPanel({
         dirtyPaths: getDirtyFilePaths(),
       })
       const sessionExpired = result.failed.some(failure => isOverleafSessionExpiredMessage(failure.detail))
+      syncRunStore.setState({ pending: result.skipped + result.failed.length })
       if (result.status === 'success') {
         autoExpiredToastedRef.current = false
         if (!auto) {
@@ -456,6 +458,7 @@ export default function LatexOverleafSyncPanel({
     refreshAll,
     onLocalChanged,
     getDirtyFilePaths,
+    syncRunStore,
     updatePhase,
   ])
 
@@ -482,6 +485,7 @@ export default function LatexOverleafSyncPanel({
       return
     }
     if (!bindingResult.value.bound) {
+      syncRunStore.setState({ pending: 0 })
       if (!auto) {
         onOpenPanel()
         if (accountResult.value.connected && projects === null && !projectsLoading)
@@ -501,7 +505,7 @@ export default function LatexOverleafSyncPanel({
     try {
       if (!auto && !(await persistDirtyDocuments()))
         throw new Error('仍有文件未保存，请保存后重试')
-      nextPlan = await window.api.latexOverleafSyncPlan(paperId, workspaceRoot, getDirtyFilePaths())
+      nextPlan = await window.api.latexOverleafSyncPlan(paperId, workspaceRoot, getDirtyFilePaths(), auto)
       autoExpiredToastedRef.current = false
     }
     catch (e) {
@@ -515,7 +519,9 @@ export default function LatexOverleafSyncPanel({
       updatePhase('idle')
       return
     }
-    if (nextPlan.upToDate) {
+    const awaiting = nextPlan.deleteRemote.length + nextPlan.deleteLocal.length + nextPlan.conflicts.length
+    syncRunStore.setState({ pending: awaiting + nextPlan.skipped.length })
+    if (nextPlan.upToDate || (auto && !nextPlan.uploads.length && !nextPlan.downloads.length)) {
       if (!auto) {
         if (nextPlan.skipped.length)
           toast(`跳过 ${nextPlan.skipped.length} 个未保存文件，其余文件已是最新`)
@@ -526,6 +532,10 @@ export default function LatexOverleafSyncPanel({
       void refreshAll()
       return
     }
+    if (auto || !awaiting) {
+      await executePlan(nextPlan, [], {}, mode)
+      return
+    }
     setPlan(nextPlan)
     setResolutions({})
     // 删除项默认全部勾选，确认即按计划执行；取消勾选的删除按跳过记账。
@@ -533,11 +543,6 @@ export default function LatexOverleafSyncPanel({
       ...nextPlan.deleteRemote,
       ...nextPlan.deleteLocal,
     ]))
-    const needsConfirm = nextPlan.deleteRemote.length + nextPlan.deleteLocal.length + nextPlan.conflicts.length > 0
-    if (!needsConfirm) {
-      await executePlan(nextPlan, [], {}, mode)
-      return
-    }
     updatePhase('confirm')
   }, [
     projects,
@@ -629,6 +634,7 @@ export default function LatexOverleafSyncPanel({
   const unbind = useCallback(async () => {
     try {
       await window.api.latexOverleafUnbind(paperId, workspaceRoot)
+      syncRunStore.setState({ pending: 0 })
       toast.success('已解除绑定')
     }
     catch (e) {
@@ -637,7 +643,12 @@ export default function LatexOverleafSyncPanel({
     }
     setPlan(null)
     void refreshAll()
-  }, [paperId, workspaceRoot, refreshAll])
+  }, [
+    paperId,
+    workspaceRoot,
+    refreshAll,
+    syncRunStore,
+  ])
 
   const busy = phase !== 'idle'
   const cancelPlan = () => {
@@ -883,6 +894,12 @@ export default function LatexOverleafSyncPanel({
         : null}
 
       {/* 日志区 */}
+      {!busy && pending > 0 && binding?.bound && (
+        <Button type="button" variant="ghost" size="sm" onClick={triggerSync}>
+          {pending}
+          {' 个文件待同步，点击检查'}
+        </Button>
+      )}
       <div className="mt-2">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-text">同步日志</span>

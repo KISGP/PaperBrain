@@ -662,8 +662,13 @@ const api = {
     }) as Promise<{ ok: true }>,
   latexOverleafUnbind: (paperId: string, workspaceRoot: string) =>
     invoke('latex_overleaf_unbind', { paperId, workspaceRoot }) as Promise<{ ok: true }>,
-  latexOverleafSyncPlan: (paperId: string, workspaceRoot: string, dirtyPaths: string[]) =>
-    invoke('latex_overleaf_sync_plan', { paperId, workspaceRoot, dirtyPaths }) as Promise<import('@shared/overleaf').OverleafSyncPlan>,
+  latexOverleafSyncPlan: (paperId: string, workspaceRoot: string, dirtyPaths: string[], automatic: boolean) =>
+    invoke('latex_overleaf_sync_plan', {
+      paperId,
+      workspaceRoot,
+      dirtyPaths,
+      automatic,
+    }) as Promise<import('@shared/overleaf').OverleafSyncPlan>,
   latexOverleafPlanFileRead: (paperId: string, workspaceRoot: string, planId: string, path: string) =>
     invoke('latex_overleaf_plan_file_read', { paperId, workspaceRoot, planId, path }) as Promise<import('@shared/overleaf').OverleafPlanFilePreview>,
   latexOverleafSyncExecute: (paperId: string, workspaceRoot: string, decision: import('@shared/overleaf').OverleafExecuteDecision) =>

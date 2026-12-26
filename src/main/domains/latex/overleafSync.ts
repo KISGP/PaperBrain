@@ -488,6 +488,7 @@ export type OverleafProgressEmitter = (phase: OverleafSyncProgress['phase'], ext
  * @param paperId 论文条目 id。
  * @param workspaceRoot 工作区相对附件目录的路径。
  * @param dirtyPaths 编辑器有未保存缓冲的工作区相对路径，命中文件整条跳过。
+ * @param automatic 自动轮只有待确认项目时，立即释放快照。
  * @param emitProgress 进度事件发射器。
  * @returns 计划 JSON；无动作计划返回前已就地刷新基线并标记 upToDate。
  * @remarks 计划结果存主进程内存（限最近数份），执行时凭 planId 取回；只有 converged 变化时
@@ -498,6 +499,7 @@ export async function planOverleafSync(
   paperId: string,
   workspaceRoot: string,
   dirtyPaths: string[],
+  automatic: boolean,
   emitProgress: OverleafProgressEmitter,
 ): Promise<OverleafSyncPlan> {
   const scope = `${paperId}::${workspaceRoot}`
@@ -606,14 +608,14 @@ export async function planOverleafSync(
       skipped,
       upToDate: !hasActions,
     }
-    if (!hasActions) {
+    if (!hasActions || (automatic && !uploads.length && !downloads.length)) {
       const nextBaseline = {
         ...baseline,
         ...converged,
       }
       for (const path of vanished)
         delete nextBaseline[path]
-      saveBindingBaseline(core.localHandle, paperId, workspaceRoot, binding.projectId, nextBaseline, skipped.length === 0)
+      saveBindingBaseline(core.localHandle, paperId, workspaceRoot, binding.projectId, nextBaseline, !hasActions && skipped.length === 0)
       return plan
     }
     activePlans.set(planId, {

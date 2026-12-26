@@ -235,7 +235,7 @@ export const commands: Record<string, Cmd> = {
       ? a.dirtyPaths
       : [])
       .filter((path): path is string => typeof path === 'string')
-    return planOverleafSync(d.core, paperId, workspaceRoot, dirtyPaths, overleafProgressEmitter(d, paperId, workspaceRoot))
+    return planOverleafSync(d.core, paperId, workspaceRoot, dirtyPaths, a.automatic === true, overleafProgressEmitter(d, paperId, workspaceRoot))
   },
   latex_overleaf_plan_file_read: (d, a) => {
     const { paperId, workspaceRoot, planId, path } = a

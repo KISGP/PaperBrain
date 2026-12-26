@@ -15,6 +15,8 @@ export interface LatexOverleafSyncRunState {
   handledToken: number
   // 同步流程所处阶段。
   phase: LatexOverleafSyncPhase
+  // 上次检查后仍需处理的文件数。
+  pending: number
 }
 
 /**
@@ -22,5 +24,10 @@ export interface LatexOverleafSyncRunState {
  * @returns 初始空闲且无待处理触发的存储。
  */
 export function createOverleafSyncRunStore(): StoreApi<LatexOverleafSyncRunState> {
-  return createStore<LatexOverleafSyncRunState>(() => ({ runToken: 0, handledToken: 0, phase: 'idle' }))
+  return createStore<LatexOverleafSyncRunState>(() => ({
+    runToken: 0,
+    handledToken: 0,
+    phase: 'idle',
+    pending: 0,
+  }))
 }

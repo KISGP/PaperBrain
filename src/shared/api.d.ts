@@ -1079,6 +1079,7 @@ export interface Api extends ZoteroApi {
     paperId: string,
     workspaceRoot: string,
     dirtyPaths: string[],
+    automatic: boolean,
   ) => Promise<OverleafSyncPlan>
   /**
    * @description 读取指定同步计划中单个项目的两侧预览。
