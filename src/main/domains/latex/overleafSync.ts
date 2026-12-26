@@ -12,7 +12,7 @@ import { Worker } from 'node:worker_threads'
 import { type FolderEntry, type OverleafClient, type ProjectInfo } from '@aloth/olcli'
 import { captureAttachmentTarget, commitAttachmentDraft, ensureAttachmentParent, getAttachmentByItem, listAttachmentRows, mutationActive, reconcileAttachments, registerExistingAttachment, removeAttachmentContent } from '@main/domains/attachments'
 import { createOverleafClient, DEFAULT_OVERLEAF_BASE_URL } from '@main/domains/latex/overleafAuth'
-import { hashContent, isSafeRemotePart, isWindowsDeviceName } from '@main/domains/latex/overleafFiles'
+import { type AttachmentDigests, hashContent, isSafeRemotePart, isWindowsDeviceName } from '@main/domains/latex/overleafFiles'
 import { workspaceDirectory } from '@main/domains/latex/service'
 import { getPaper } from '@main/domains/papers'
 import { forEachConcurrent } from '@main/infra/concurrent'
@@ -122,6 +122,9 @@ function removeImportDirectory(path: string): void {
   }
 }
 
+// 仅保留最近工作区的大附件摘要。写入前仍需复读原文件。
+let recentScan: { root: string, digests: AttachmentDigests } | undefined
+
 /**
  * @description 将项目压缩包交给工作线程解压、计算两侧摘要并暂存差异文件。
  * @remarks 未传入本地工作区时为完整导入，返回目录由调用方清理。
@@ -131,7 +134,14 @@ async function snapshotRemoteProject(client: OverleafClient, projectId: string, 
   const dir = mkdtempSync(join(tmpdir(), 'paperbrain-overleaf-'))
   try {
     const worker = new Worker(join(__dirname, 'overleafWorker.js'), {
-      workerData: { bytes, dir, root },
+      workerData: {
+        bytes,
+        dir,
+        root,
+        previous: recentScan && recentScan.root === root
+          ? recentScan.digests
+          : new Map(),
+      },
       transferList: bytes.buffer instanceof ArrayBuffer && bytes.byteLength === bytes.buffer.byteLength
         ? [bytes.buffer]
         : [],
@@ -141,11 +151,14 @@ async function snapshotRemoteProject(client: OverleafClient, projectId: string, 
       localFiles: Record<string, string>
       localText: Map<string, string[]>
       remoteText: Map<string, string[]>
+      digests: AttachmentDigests
     }>((resolve, reject) => {
       worker.once('message', resolve)
       worker.once('error', reject)
       worker.once('exit', code => reject(new Error(`Overleaf 快照线程退出，退出码 ${code}`)))
     })
+    if (root)
+      recentScan = { root, digests: result.digests }
     return { dir, ...result }
   }
   catch (error) {

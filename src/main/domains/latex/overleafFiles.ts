@@ -2,6 +2,9 @@ import { isUtf8 } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { hasReservedFileChar } from '@shared/lib/sanitize'
 
+/** 工作线程按相对路径记录大附件版本与摘要，供下一轮扫描复用。 */
+export type AttachmentDigests = Map<string, { version: string, hash: string }>
+
 /**
  * @description 校验远端提供的单段路径名（zip 条目段与上传路径段共用）。
  */

@@ -1,8 +1,9 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
-import { hashContent, isSafeRemotePart, lineEndingHashes } from '@main/domains/latex/overleafFiles'
+import { type AttachmentDigests, hashContent, isSafeRemotePart, lineEndingHashes } from '@main/domains/latex/overleafFiles'
 import { isUnsafePathPart } from '@main/infra/core'
+import { fileVersion } from '@main/infra/files/version'
 import AdmZip from 'adm-zip'
 
 // 同步忽略：隐藏项、系统杂质与常见 LaTeX 编译产物；编译产物本身在独立预览目录，这里兜底手工编译残留
@@ -40,7 +41,7 @@ function isIgnoredEntry(name: string, directory: boolean): boolean {
 /**
  * @description 递归扫描目录，返回相对路径 → 内容哈希（路径正斜杠、应用忽略规则）。
  */
-function scanFilesRecursive(root: string, localText: Map<string, string[]>): Record<string, string> {
+function scanFilesRecursive(root: string, localText: Map<string, string[]>, previous: AttachmentDigests, digests: AttachmentDigests): Record<string, string> {
   const out: Record<string, string> = Object.create(null) as Record<string, string>
   const visit = (dir: string, prefix: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -57,8 +58,19 @@ function scanFilesRecursive(root: string, localText: Map<string, string[]>): Rec
       }
       if (!entry.isFile() || isIgnoredEntry(entry.name, false))
         continue
+      const version = /\.(?:pdf|png|jpg|jpeg|eps|tiff?|webp|zip)$/i.test(rel)
+        ? fileVersion(absolute)
+        : undefined
+      const cached = previous.get(rel)
+      if (version && cached?.version === version) {
+        out[rel] = cached.hash
+        digests.set(rel, cached)
+        continue
+      }
       const data = readFileSync(absolute)
       out[rel] = hashContent(data)
+      if (version && data.length >= 256 * 1024 && fileVersion(absolute) === version)
+        digests.set(rel, { version, hash: out[rel] })
       const hashes = lineEndingHashes(rel, data)
       if (hashes.length)
         localText.set(rel, hashes)
@@ -69,11 +81,17 @@ function scanFilesRecursive(root: string, localText: Map<string, string[]>): Rec
 }
 
 // 导入保留完整工程。同步仅暂存两端不同的文件，供预览和确认后下载使用。
-const { bytes, dir, root } = workerData as { bytes: Uint8Array, dir: string, root?: string }
+const { bytes, dir, root, previous } = workerData as {
+  bytes: Uint8Array
+  dir: string
+  root?: string
+  previous: AttachmentDigests
+}
+const digests: AttachmentDigests = new Map()
 const localText = new Map<string, string[]>()
 const remoteText = new Map<string, string[]>()
 const localFiles = root
-  ? scanFilesRecursive(root, localText)
+  ? scanFilesRecursive(root, localText, previous, digests)
   : {}
 const files: Record<string, string> = Object.create(null) as Record<string, string>
 const zip = new AdmZip(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength))
@@ -110,6 +128,7 @@ for (const entry of zip.getEntries()) {
   writeFileSync(target, data, { flag: 'wx' })
 }
 parentPort?.postMessage({
+  digests,
   files,
   localFiles,
   localText,
