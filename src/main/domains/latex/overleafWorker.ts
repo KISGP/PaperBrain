@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
-import { hashContent, isSafeRemotePart } from '@main/domains/latex/overleafFiles'
+import { hashContent, isSafeRemotePart, lineEndingHashes } from '@main/domains/latex/overleafFiles'
 import { isUnsafePathPart } from '@main/infra/core'
 import AdmZip from 'adm-zip'
 
@@ -40,7 +40,7 @@ function isIgnoredEntry(name: string, directory: boolean): boolean {
 /**
  * @description 递归扫描目录，返回相对路径 → 内容哈希（路径正斜杠、应用忽略规则）。
  */
-function scanFilesRecursive(root: string): Record<string, string> {
+function scanFilesRecursive(root: string, localText: Map<string, string[]>): Record<string, string> {
   const out: Record<string, string> = Object.create(null) as Record<string, string>
   const visit = (dir: string, prefix: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -57,7 +57,11 @@ function scanFilesRecursive(root: string): Record<string, string> {
       }
       if (!entry.isFile() || isIgnoredEntry(entry.name, false))
         continue
-      out[rel] = hashContent(readFileSync(absolute))
+      const data = readFileSync(absolute)
+      out[rel] = hashContent(data)
+      const hashes = lineEndingHashes(rel, data)
+      if (hashes.length)
+        localText.set(rel, hashes)
     }
   }
   visit(root, '')
@@ -66,8 +70,10 @@ function scanFilesRecursive(root: string): Record<string, string> {
 
 // 导入保留完整工程。同步仅暂存两端不同的文件，供预览和确认后下载使用。
 const { bytes, dir, root } = workerData as { bytes: Uint8Array, dir: string, root?: string }
+const localText = new Map<string, string[]>()
+const remoteText = new Map<string, string[]>()
 const localFiles = root
-  ? scanFilesRecursive(root)
+  ? scanFilesRecursive(root, localText)
   : {}
 const files: Record<string, string> = Object.create(null) as Record<string, string>
 const zip = new AdmZip(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength))
@@ -94,8 +100,18 @@ for (const entry of zip.getEntries()) {
     files[name] = hashContent(data)
     if (root && files[name] === localFiles[name])
       continue
+    if (root) {
+      const hashes = lineEndingHashes(name, data)
+      if (hashes.length)
+        remoteText.set(name, hashes)
+    }
   }
   mkdirSync(dirname(target), { recursive: true })
   writeFileSync(target, data, { flag: 'wx' })
 }
-parentPort?.postMessage({ files, localFiles })
+parentPort?.postMessage({
+  files,
+  localFiles,
+  localText,
+  remoteText,
+})

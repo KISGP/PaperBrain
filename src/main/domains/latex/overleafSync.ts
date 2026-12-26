@@ -69,6 +69,8 @@ interface ActivePlan {
   converged: Record<string, string>
   /** 计划期远端内容哈希（下载与冲突选 remote 时写基线用）。 */
   remoteFiles: Record<string, string>
+  // 远端文本的换行等价摘要，供单文件下载复查使用。
+  remoteText: Map<string, string[]>
   /** 生成计划时的本地文件哈希，用于比较和确认。 */
   localFiles: Record<string, string>
   attachmentIds: Map<string, string>
@@ -111,7 +113,12 @@ async function snapshotRemoteProject(client: OverleafClient, projectId: string, 
         ? [bytes.buffer]
         : [],
     })
-    const result = await new Promise<{ files: Record<string, string>, localFiles: Record<string, string> }>((resolve, reject) => {
+    const result = await new Promise<{
+      files: Record<string, string>
+      localFiles: Record<string, string>
+      localText: Map<string, string[]>
+      remoteText: Map<string, string[]>
+    }>((resolve, reject) => {
       worker.once('message', resolve)
       worker.once('error', reject)
       worker.once('exit', code => reject(new Error(`Overleaf 快照线程退出，退出码 ${code}`)))
@@ -536,19 +543,23 @@ export async function planOverleafSync(
       const localHash = localFiles[path]
       const remoteHash = remoteFiles[path]
       const baseHash = baseline[path]
+      const localText = snapshot.localText.get(path)
+      const remoteText = snapshot.remoteText.get(path)
+      const localUnchanged = localHash === baseHash || localText?.includes(baseHash)
+      const remoteUnchanged = remoteHash === baseHash || remoteText?.includes(baseHash)
       if (dirtySet.has(path)) {
         skipped.push({ path, reason: 'dirty' })
         continue
       }
       if (localHash && remoteHash) {
-        if (localHash === remoteHash) {
+        if (localHash === remoteHash || (localText?.[0] && localText[0] === remoteText?.[0])) {
           if (baseHash !== localHash)
             converged[path] = localHash
         }
-        else if (localHash === baseHash) {
+        else if (localUnchanged) {
           downloads.push(path)
         }
-        else if (remoteHash === baseHash) {
+        else if (remoteUnchanged) {
           uploads.push(path)
         }
         else {
@@ -559,7 +570,7 @@ export async function planOverleafSync(
         if (baseHash === undefined) {
           uploads.push(path)
         }
-        else if (localHash === baseHash) {
+        else if (localUnchanged) {
           deleteLocal.push(path)
         }
         else {
@@ -570,7 +581,7 @@ export async function planOverleafSync(
         if (baseHash === undefined) {
           downloads.push(path)
         }
-        else if (remoteHash === baseHash) {
+        else if (remoteUnchanged) {
           deleteRemote.push(path)
         }
         else {
@@ -617,6 +628,7 @@ export async function planOverleafSync(
       conflicts,
       converged,
       remoteFiles,
+      remoteText: snapshot.remoteText,
       localFiles,
       attachmentIds,
       baseline,
@@ -877,7 +889,8 @@ async function recheckConfirmedFiles(client: OverleafClient, root: string, plan:
       : entity?.type === 'file'
         ? hashContent(await client.downloadFile(plan.projectId, entity.id, entity.type))
         : undefined
-    if (entity?.type === 'folder' || Boolean(entity) !== Boolean(expected) || currentHash !== expected) {
+    const sameText = entity?.type === 'doc' && currentHash && plan.remoteText.get(path)?.includes(currentHash)
+    if (entity?.type === 'folder' || Boolean(entity) !== Boolean(expected) || (currentHash !== expected && !sameText)) {
       throw new Error(`文件已变化：${path}。请重新同步。`)
     }
   })

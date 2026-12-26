@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { hasReservedFileChar } from '@shared/lib/sanitize'
 
@@ -20,4 +21,22 @@ export function isWindowsDeviceName(part: string): boolean {
  */
 export function hashContent(content: Buffer): string {
   return createHash('sha1').update(content).digest('hex')
+}
+
+/**
+ * @description 计算同一份 UTF-8 源文件使用 LF 和 CRLF 时的摘要，兼容已保存的原始字节基线。
+ * @remarks 仅用于判断文本是否等价，不改写文件、末尾换行或其他空白。
+ */
+export function lineEndingHashes(path: string, content: Buffer): string[] {
+  if (!/\.(?:tex|bib|sty|cls|bst|bbl|ltx|dtx|ins|txt|md)$/i.test(path)
+    || !content.includes(10) || content.includes(0) || !isUtf8(content)) {
+    return []
+  }
+  const lf = content.toString('utf8').replaceAll('\r\n', '\n')
+  if (lf.includes('\r'))
+    return []
+  return [
+    hashContent(Buffer.from(lf)),
+    hashContent(Buffer.from(lf.replaceAll('\n', '\r\n'))),
+  ]
 }
