@@ -848,21 +848,16 @@ async function downloadOverleafDocument(client: OverleafClient, projectId: strin
 }
 
 /**
- * @description 在首次写入前复查将执行的路径：两侧内容仍与计划快照一致，且没有未保存缓冲。
- * @remarks 复查是全有或全无：任一路径变化即在写入前整体拒绝，不落同步日志。
+ * @description 读取并校验精确路径，避免按文件名匹配到其他目录。
  */
-async function recheckConfirmedFiles(client: OverleafClient, root: string, plan: ActivePlan, paths: string[], dirtyPaths: string[]): Promise<void> {
-  if (paths.length === 0)
-    return
-  const dirty = new Set(dirtyPaths)
-  const dirtyPath = paths.find(path => dirty.has(path))
-  if (dirtyPath)
-    throw new Error(`文件有未保存更改：${dirtyPath}。请保存后重新同步。`)
-
-  // 仅复查确认路径。目录树不完整时不得把未知状态解释为远端删除。
-  const info = await client.getProjectInfo(plan.projectId)
+async function readRemoteTree(client: OverleafClient, projectId: string) {
+  const info = await client.getProjectInfo(projectId)
+  const folders = Object.create(null) as Record<string, string>
   const entities = new Map<string, { id: string, type: 'doc' | 'file' | 'folder' }>()
   const visit = (folder: FolderEntry, prefix: string): void => {
+    if (!folder._id)
+      throw new Error('无法确认 Overleaf 目录标识')
+    folders[prefix.slice(0, -1)] = folder._id
     for (const [type, entries] of [
       ['doc', folder.docs],
       ['file', folder.fileRefs],
@@ -881,8 +876,16 @@ async function recheckConfirmedFiles(client: OverleafClient, root: string, plan:
   if (info.rootFolder.length !== 1)
     throw new Error('无法确认 Overleaf 远端目录，请重新同步。')
   visit(info.rootFolder[0], '')
+  return { entities, folders }
+}
+
+/**
+ * @description 复查远端内容，返回本次核对的实体与目录，供紧接着的写入使用。
+ */
+async function recheckRemote(client: OverleafClient, plan: ActivePlan, paths: string[]) {
+  const tree = await readRemoteTree(client, plan.projectId)
   await forEachConcurrent(paths, 4, async (path) => {
-    const entity = entities.get(path)
+    const entity = tree.entities.get(path)
     const expected = plan.remoteFiles[path]
     const currentHash = entity?.type === 'doc'
       ? hashContent(await downloadOverleafDocument(client, plan.projectId, entity.id))
@@ -894,9 +897,7 @@ async function recheckConfirmedFiles(client: OverleafClient, root: string, plan:
       throw new Error(`文件已变化：${path}。请重新同步。`)
     }
   })
-  await forEachConcurrent(paths, 4, async (path) => {
-    await readPlannedLocalFile(root, path, plan)
-  })
+  return tree
 }
 
 /**
@@ -972,7 +973,16 @@ async function applyOverleafPlan(
   const client = await createOverleafClient(core)
   if (writable.length > 0) {
     emitProgress('executing')
-    await recheckConfirmedFiles(client, root, plan, writable.map(item => item.path), decisions.dirtyPaths)
+    const dirty = new Set(decisions.dirtyPaths)
+    const blocked = writable.find(item => dirty.has(item.path))
+    if (blocked)
+      throw new Error(`文件有未保存更改：${blocked.path}。请保存后重新同步。`)
+    const reads = writable.filter(item => item.action === 'download' || item.action === 'delete_local')
+    if (reads.length)
+      await recheckRemote(client, plan, reads.map(item => item.path))
+    await forEachConcurrent(writable, 4, async ({ path }) => {
+      await readPlannedLocalFile(root, path, plan)
+    })
   }
   if (readBinding(handle, paperId, workspaceRoot)?.projectId !== plan.projectId)
     throw new Error('Overleaf 绑定已变化，请重新同步')
@@ -1045,11 +1055,18 @@ async function applyOverleafPlan(
           emitStep(path)
           if (!localBytes)
             throw new Error('待上传的文件已不存在')
+          const { folders } = await recheckRemote(client, plan, [path])
+          const directory = path.slice(0, path.lastIndexOf('/') + 1)
+          const folderId = await client.resolveFolderId(plan.projectId, folders, directory.slice(0, -1))
+          if (!folderId)
+            throw new Error('无法确认上传目录')
           checkIdentity()
-          const content = localBytes
-          const result = await client.uploadFile(plan.projectId, null, path, content)
+          const result = await client.uploadFile(plan.projectId, folderId, path.slice(directory.length), localBytes)
           if (!result.success)
             throw new Error('远端拒绝上传')
+          const uploaded = (await readRemoteTree(client, plan.projectId)).entities.get(path)
+          if (!uploaded || uploaded.type === 'folder' || (result.entityId && uploaded.id !== result.entityId))
+            throw new Error('无法核实上传位置，请重新同步')
           records.push({ path, action: 'upload', status: 'done' })
           baseline[path] = plan.localFiles[path]
           break
@@ -1096,9 +1113,8 @@ async function applyOverleafPlan(
         }
         case 'delete_remote': {
           emitStep(path)
-          const entity = await client.findEntityByPath(plan.projectId, path)
-          // olcli 在精确路径落空时会按裸名匹配任意目录下的同名条目，命中的一律视为文件已变化
-          if (!entity || entity.type === 'folder' || entity.path !== path)
+          const entity = (await recheckRemote(client, plan, [path])).entities.get(path)
+          if (!entity || entity.type === 'folder')
             throw new Error(`远端文件已变化：${path}。请重新同步。`)
           checkIdentity()
           if (syncFilePath(root, path))

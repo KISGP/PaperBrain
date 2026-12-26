@@ -161,13 +161,24 @@ function toSessionExpiredError(error: unknown): Error {
  * @remarks 会话可能在客户端构造校验之后的调用中过期；IPC 错误契约只透传 message，渲染层按稳定消息识别。
  */
 function withSessionExpiry(client: OverleafClient): OverleafClient {
+  // 上传由同步层明确提供目录 ID，禁止 olcli 在目录失效后改投根目录。
+  const strictUpload = new Proxy(client, {
+    get(target, property, receiver) {
+      if (property === 'getRootFolderId' || property === 'probeRootFolderId')
+        throw new Error('Overleaf 上传目录已变化，请重新同步')
+      return Reflect.get(target, property, receiver) as unknown
+    },
+  })
   return new Proxy(client, {
     get(target, property, receiver) {
       const member: unknown = Reflect.get(target, property, receiver)
       if (typeof member !== 'function')
         return member
       return (...args: unknown[]) => {
-        const result = (member as (...memberArgs: unknown[]) => unknown).apply(target, args)
+        const context = property === 'uploadFile'
+          ? strictUpload
+          : target
+        const result = (member as (...memberArgs: unknown[]) => unknown).apply(context, args)
         return result instanceof Promise
           ? result.catch((error: unknown) => {
               throw toSessionExpiredError(error)
