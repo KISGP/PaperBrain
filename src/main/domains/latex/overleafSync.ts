@@ -1161,6 +1161,7 @@ async function applyOverleafPlan(
   const total = writable.length
   let done = 0
   let mergedLocally = false
+  const uploaded = new Map<string, { entityId?: string, hash: string }>()
 
   const emitStep = (current: string): void => {
     emitProgress('executing', { current, done, total })
@@ -1194,9 +1195,12 @@ async function applyOverleafPlan(
       const result = await client.uploadFile(plan.projectId, folderId, path.slice(directory.length), content)
       if (!result.success)
         throw new Error('远端拒绝上传')
-      const uploaded = (await readRemoteTree(client, plan.projectId)).entities.get(path)
-      if (!uploaded || uploaded.type === 'folder' || (result.entityId && uploaded.id !== result.entityId))
-        throw new Error('无法核实上传位置，请重新同步')
+      uploaded.set(path, {
+        entityId: result.entityId,
+        hash: item.action === 'merge'
+          ? hashContent(content)
+          : plan.localFiles[path],
+      })
     }
     try {
       // 每个动作落笔前复读本地侧：与计划不一致即拒绝该动作
@@ -1209,8 +1213,6 @@ async function applyOverleafPlan(
           if (!localBytes)
             throw new Error('待上传的文件已不存在')
           await upload(localBytes)
-          records.push({ path, action: 'upload', status: 'done' })
-          baseline[path] = plan.localFiles[path]
           break
         }
         case 'merge':
@@ -1257,10 +1259,10 @@ async function applyOverleafPlan(
             mergedLocally = true
             savedMerge = true
             await upload(merged)
-            baseline[path] = hashContent(merged)
-            plan.texts.set(baseline[path], merged.toString('utf8'))
           }
-          records.push({ path, action: item.action, status: 'done' })
+          else {
+            records.push({ path, action: 'download', status: 'done' })
+          }
           break
         }
         case 'delete_remote': {
@@ -1323,6 +1325,45 @@ async function applyOverleafPlan(
       failed.push({ path, detail })
     }
     done += 1
+  }
+
+  // 写入前逐个复查，写入后只读一次目录。位置未确认的上传不能推进基线。
+  if (uploaded.size) {
+    const tree = await readRemoteTree(client, plan.projectId).catch((error: unknown) => {
+      syncLog.warn('上传后目录读取失败', error)
+      return error instanceof Error
+        ? error
+        : new Error(String(error))
+    })
+    for (const [path, expected] of uploaded) {
+      const merged = plan.merges.get(path)
+      const action = merged
+        ? 'merge'
+        : 'upload'
+      const entity = tree instanceof Error
+        ? undefined
+        : tree.entities.get(path)
+      if (!entity || entity.type === 'folder' || (expected.entityId && expected.entityId !== entity.id)) {
+        const reason = tree instanceof Error
+          ? tree.message
+          : '无法核实上传位置，请重新同步'
+        const detail = merged
+          ? `已在本地合并，远端写入未确认：${reason}`
+          : reason
+        records.push({
+          path,
+          action,
+          status: 'failed',
+          detail,
+        })
+        failed.push({ path, detail })
+        continue
+      }
+      baseline[path] = expected.hash
+      if (merged)
+        plan.texts.set(expected.hash, merged.toString('utf8'))
+      records.push({ path, action, status: 'done' })
+    }
   }
 
   // 脏缓冲跳过项入账
