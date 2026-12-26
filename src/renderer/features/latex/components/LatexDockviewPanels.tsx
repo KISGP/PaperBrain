@@ -119,6 +119,7 @@ export interface LatexWorkspaceContextValue {
   onOpenOverleafPanel: () => void
   // 编辑器有未保存缓冲的工作区相对路径清单（同步计划据此整条跳过）。
   getDirtyFilePaths: () => string[]
+  persistDirtyDocuments: () => Promise<boolean>
   // 工作区的 Overleaf 同步运行状态：触发序号与流程阶段，顶栏同步入口与同步面板共用。
   overleafSyncRunStore: StoreApi<LatexOverleafSyncRunState>
   // 同步落地且本地文件变化后重读干净的已开缓冲。
@@ -397,6 +398,7 @@ export function LatexBottomDockPanel() {
           paperId={context.paperId}
           workspaceRoot={context.workspaceRoot}
           getDirtyFilePaths={context.getDirtyFilePaths}
+          persistDirtyDocuments={context.persistDirtyDocuments}
           syncRunStore={context.overleafSyncRunStore}
           onLocalChanged={context.reconcileDocuments}
           onOpenPanel={context.onOpenOverleafPanel}

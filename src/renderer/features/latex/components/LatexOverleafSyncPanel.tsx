@@ -294,6 +294,7 @@ export default function LatexOverleafSyncPanel({
   paperId,
   workspaceRoot,
   getDirtyFilePaths,
+  persistDirtyDocuments,
   syncRunStore,
   onLocalChanged,
   onOpenPanel,
@@ -302,6 +303,7 @@ export default function LatexOverleafSyncPanel({
   paperId: LatexWorkspaceContextValue['paperId']
   workspaceRoot: LatexWorkspaceContextValue['workspaceRoot']
   getDirtyFilePaths: LatexWorkspaceContextValue['getDirtyFilePaths']
+  persistDirtyDocuments: LatexWorkspaceContextValue['persistDirtyDocuments']
   syncRunStore: LatexWorkspaceContextValue['overleafSyncRunStore']
   onLocalChanged: LatexWorkspaceContextValue['reconcileDocuments']
   onOpenPanel: LatexWorkspaceContextValue['onOpenOverleafPanel']
@@ -415,8 +417,12 @@ export default function LatexOverleafSyncPanel({
       const sessionExpired = result.failed.some(failure => isOverleafSessionExpiredMessage(failure.detail))
       if (result.status === 'success') {
         autoExpiredToastedRef.current = false
-        if (!auto)
-          toast.success(`同步完成，共 ${confirmedPlan.uploads.length + confirmedPlan.downloads.length + deletes.length + Object.keys(conflictResolutions).length} 项变更`)
+        if (!auto) {
+          if (result.skipped)
+            toast(`已同步 ${result.changed} 项，跳过 ${result.skipped} 项`)
+          else
+            toast.success(`已同步 ${result.changed} 项变更`)
+        }
       }
       else if (sessionExpired) {
         if (auto)
@@ -493,6 +499,8 @@ export default function LatexOverleafSyncPanel({
     updatePhase('planning')
     let nextPlan: OverleafSyncPlan
     try {
+      if (!auto && !(await persistDirtyDocuments()))
+        throw new Error('仍有文件未保存，请保存后重试')
       nextPlan = await window.api.latexOverleafSyncPlan(paperId, workspaceRoot, getDirtyFilePaths())
       autoExpiredToastedRef.current = false
     }
@@ -508,8 +516,12 @@ export default function LatexOverleafSyncPanel({
       return
     }
     if (nextPlan.upToDate) {
-      if (!auto)
-        toast.success('两侧内容一致，已是最新')
+      if (!auto) {
+        if (nextPlan.skipped.length)
+          toast(`跳过 ${nextPlan.skipped.length} 个未保存文件，其余文件已是最新`)
+        else
+          toast.success('两侧内容一致，已是最新')
+      }
       updatePhase('idle')
       void refreshAll()
       return
@@ -537,6 +549,7 @@ export default function LatexOverleafSyncPanel({
     refreshAccount,
     refreshBinding,
     getDirtyFilePaths,
+    persistDirtyDocuments,
     refreshAll,
     executePlan,
     updatePhase,

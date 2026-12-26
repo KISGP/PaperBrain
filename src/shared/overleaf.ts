@@ -149,7 +149,7 @@ export interface OverleafSyncPlan {
   conflicts: OverleafSyncConflict[]
   /** 不参与本轮同步的文件及原因。 */
   skipped: OverleafSyncSkip[]
-  /** 无任何动作与冲突且基线已就地刷新（两侧内容一致）。 */
+  /** 参与比较的文件已一致，未保存文件另见 skipped。 */
   upToDate: boolean
 }
 
@@ -181,6 +181,10 @@ export interface OverleafExecuteDecision {
  * @description 同步执行结果。
  */
 export interface OverleafSyncExecuteResult {
+  /** 实际完成的文件数。 */
+  changed: number
+  /** 本次跳过的文件数。 */
+  skipped: number
   /** 同步日志的 run id。 */
   runId: number
   /** 全部动作成功为 success，任一失败为 error。 */

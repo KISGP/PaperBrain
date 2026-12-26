@@ -613,7 +613,7 @@ export async function planOverleafSync(
       }
       for (const path of vanished)
         delete nextBaseline[path]
-      saveBindingBaseline(core.localHandle, paperId, workspaceRoot, binding.projectId, nextBaseline, true)
+      saveBindingBaseline(core.localHandle, paperId, workspaceRoot, binding.projectId, nextBaseline, skipped.length === 0)
       return plan
     }
     activePlans.set(planId, {
@@ -1175,7 +1175,7 @@ async function applyOverleafPlan(
     : 'success'
   const localChanged = records.some(record => record.status === 'done' && (record.action === 'download' || record.action === 'delete_local'))
   handle.db.transaction(() => {
-    saveBindingBaseline(handle, paperId, workspaceRoot, plan.projectId, baseline, failed.length === 0)
+    saveBindingBaseline(handle, paperId, workspaceRoot, plan.projectId, baseline, records.every(record => record.status === 'done'))
     for (const record of records) {
       handle.db
         .insert(latexOverleafSyncFiles)
@@ -1205,7 +1205,14 @@ async function applyOverleafPlan(
   emitProgress(status === 'success'
     ? 'success'
     : 'error', { done, total })
-  return { runId, status, failed, localChanged }
+  return {
+    runId,
+    status,
+    failed,
+    localChanged,
+    changed: records.filter(record => record.status === 'done').length,
+    skipped: records.filter(record => record.status === 'skipped').length,
+  }
 }
 
 /**
