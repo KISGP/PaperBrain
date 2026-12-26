@@ -63,10 +63,10 @@ type SyncRunMode = 'manual' | 'auto'
 /**
  * @description 冲突项在确认弹窗中的处理选择。
  */
-type ConflictChoice = 'local' | 'remote' | 'skip'
+type ConflictChoice = 'local' | 'remote' | 'merge' | 'skip'
 
-function toExecuteResolutions(resolutions: Record<string, ConflictChoice>): Record<string, 'local' | 'remote'> {
-  const output: Record<string, 'local' | 'remote'> = {}
+function toExecuteResolutions(resolutions: Record<string, ConflictChoice>) {
+  const output: Record<string, Exclude<ConflictChoice, 'skip'>> = {}
   for (const [path, side] of Object.entries(resolutions)) {
     if (side !== 'skip')
       output[path] = side
@@ -417,7 +417,7 @@ export default function LatexOverleafSyncPanel({
     }
   }, [refreshAccount])
 
-  const executePlan = useCallback(async (confirmedPlan: OverleafSyncPlan, deletes: string[], conflictResolutions: Record<string, 'local' | 'remote'>, mode: SyncRunMode = 'manual') => {
+  const executePlan = useCallback(async (confirmedPlan: OverleafSyncPlan, deletes: string[], conflictResolutions: ReturnType<typeof toExecuteResolutions>, mode: SyncRunMode = 'manual') => {
     setPlan(null)
     updatePhase('executing')
     const auto = mode === 'auto'

@@ -115,6 +115,8 @@ export type OverleafConflictVersion
  * @description 同一条同步计划中可执行项目的两侧文件版本。
  */
 export interface OverleafPlanFilePreview {
+  /** 需要用户明确选择的合并候选原文。 */
+  proposal?: string
   /** 生成计划时记录的本地文件版本。 */
   local: OverleafConflictVersion
   /** 生成计划时下载的远端快照版本。 */
@@ -172,7 +174,7 @@ export interface OverleafExecuteDecision {
   /** planOverleafSync 返回的计划句柄。 */
   planId: string
   /** 冲突裁决：路径 → 保留的一侧；该侧已删除时同步删除。 */
-  resolutions: Record<string, 'local' | 'remote'>
+  resolutions: Record<string, 'local' | 'remote' | 'merge'>
   /** 用户确认执行的删除路径（含删远端与删本地）。 */
   approvedDeletes: string[]
   /** 确认时编辑器仍有未保存缓冲的工作区相对路径。 */

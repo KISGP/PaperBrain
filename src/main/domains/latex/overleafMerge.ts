@@ -69,9 +69,9 @@ function changedRange(base: string[], next: string[]) {
 }
 
 /**
- * @description 仅合并有共同原文且修改区间不相交的源文件。保留本地换行格式，重叠或位置不明确时交给用户。
+ * @description 只自动合并两侧独立的纯插入。替换或删除须预览确认，双侧删行或结果为空时不提供合并。
  */
-export function mergeSources(path: string, texts: Map<string, string>, baseHash: string, localHash: string, remoteHash: string): Buffer | undefined {
+export function mergeSources(path: string, texts: Map<string, string>, baseHash: string, localHash: string, remoteHash: string) {
   if (!SOURCE_PATH.test(path))
     return
   const original = texts.get(baseHash)
@@ -102,7 +102,15 @@ export function mergeSources(path: string, texts: Map<string, string>, baseHash:
     ...last.lines,
     ...base.slice(last.end),
   ]
-  return Buffer.from(merged.join(local.includes('\r\n')
+  if (left.end - left.start > left.lines.length && right.end - right.start > right.lines.length)
+    return
+  const text = merged.join(local.includes('\r\n')
     ? '\r\n'
-    : '\n'))
+    : '\n')
+  if (!text.trim() || Buffer.byteLength(text) > MAX_SOURCE)
+    return
+  return {
+    content: Buffer.from(text),
+    automatic: left.start === left.end && right.start === right.end,
+  }
 }

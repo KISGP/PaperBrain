@@ -110,7 +110,9 @@ function VersionFallback({ version }: { version: OverleafConflictVersion }) {
   )
 }
 
-function PlanFilePreview({ paperId, workspaceRoot, planId, path, item }: {
+function PlanFilePreview({ paperId, workspaceRoot, planId, path, item, selected, onMerge }: {
+  selected: boolean
+  onMerge: () => void
   paperId: string
   workspaceRoot: string
   planId: string
@@ -119,6 +121,7 @@ function PlanFilePreview({ paperId, workspaceRoot, planId, path, item }: {
 }) {
   const [state, setState] = useState<PreviewState>(null)
   const [attempt, setAttempt] = useState(0)
+  const [showProposal, setShowProposal] = useState(selected)
   const theme = useResolvedTheme()
   useEffect(() => {
     let active = true
@@ -154,9 +157,11 @@ function PlanFilePreview({ paperId, workspaceRoot, planId, path, item }: {
   const left = preview?.local.kind === 'text'
     ? preview.local.text
     : ''
-  const right = preview?.remote.kind === 'text'
-    ? preview.remote.text
-    : ''
+  const right = showProposal && preview?.proposal
+    ? preview.proposal
+    : preview?.remote.kind === 'text'
+      ? preview.remote.text
+      : ''
   const sideLabel = (side: 'local' | 'remote', version: OverleafConflictVersion | undefined) => {
     if (version?.kind !== 'deleted') {
       return side === 'local'
@@ -174,9 +179,25 @@ function PlanFilePreview({ paperId, workspaceRoot, planId, path, item }: {
   }
   return (
     <div className="overleaf-conflict-preview flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-hairline">
+      {preview?.proposal && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-hairline p-2">
+          <Button type="button" size="sm" variant="ghost" onClick={() => setShowProposal(!showProposal)}>
+            {showProposal ? '查看远端原文' : '预览合并结果'}
+          </Button>
+          {showProposal && (
+            <Button type="button" size="sm" disabled={selected} onClick={onMerge}>
+              {selected ? '已选择合并结果' : '使用合并结果同步两侧'}
+            </Button>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-2 divide-x divide-hairline border-b border-hairline bg-panel-soft text-sm text-text">
         <div className="min-w-0 truncate px-3 py-1.5">{sideLabel('local', preview?.local)}</div>
-        <div className="min-w-0 truncate px-3 py-1.5">{sideLabel('remote', preview?.remote)}</div>
+        <div className="min-w-0 truncate px-3 py-1.5">
+          {showProposal && preview?.proposal
+            ? '合并结果'
+            : sideLabel('remote', preview?.remote)}
+        </div>
       </div>
       <div className="overleaf-conflict-diff min-h-0 flex-1">
         {!state
@@ -246,9 +267,9 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
   paperId: string
   workspaceRoot: string
   plan: OverleafSyncPlan
-  resolutions: Readonly<Record<string, 'local' | 'remote' | 'skip'>>
+  resolutions: Readonly<Record<string, 'local' | 'remote' | 'skip' | 'merge'>>
   approvedDeletes: ReadonlySet<string>
-  onResolve: (path: string, side: 'local' | 'remote' | 'skip') => void
+  onResolve: (path: string, side: 'local' | 'remote' | 'skip' | 'merge') => void
   onResolveAll: (side: 'local' | 'remote' | 'skip') => void
   onApproveDelete: (path: string, approved: boolean) => void
 }) {
@@ -357,7 +378,9 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
                   ? '保留远端'
                   : resolution === 'skip'
                     ? '跳过'
-                    : ''
+                    : resolution === 'merge'
+                      ? '使用合并结果'
+                      : ''
               const label = `${node.path} · ${status}${resolutionLabel
                 ? ` · ${resolutionLabel}`
                 : ''}${deletionApproved ? ' · 已确认删除' : ''}`
@@ -435,7 +458,16 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
             )}
           </div>
         </div>
-        <PlanFilePreview key={`${plan.planId}:${active.path}`} paperId={paperId} workspaceRoot={workspaceRoot} planId={plan.planId} path={active.path} item={active} />
+        <PlanFilePreview
+          key={`${plan.planId}:${active.path}`}
+          paperId={paperId}
+          workspaceRoot={workspaceRoot}
+          planId={plan.planId}
+          path={active.path}
+          item={active}
+          selected={current === 'merge'}
+          onMerge={() => onResolve(active.path, 'merge')}
+        />
       </section>
     </div>
   )

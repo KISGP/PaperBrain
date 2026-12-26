@@ -246,10 +246,10 @@ export const commands: Record<string, Cmd> = {
   latex_overleaf_sync_execute: (d, a) => {
     const paperId = String(a.paperId ?? '')
     const workspaceRoot = String(a.workspaceRoot ?? '')
-    const resolutions: Array<[string, 'local' | 'remote']> = []
+    const resolutions: Array<[string, OverleafExecuteDecision['resolutions'][string]]> = []
     if (typeof a.resolutions === 'object' && a.resolutions !== null) {
       for (const [path, side] of Object.entries(a.resolutions as Record<string, unknown>)) {
-        if (side === 'local' || side === 'remote')
+        if (side === 'local' || side === 'remote' || side === 'merge')
           resolutions.push([path, side])
       }
     }

@@ -102,6 +102,7 @@ interface ActivePlan {
   baseline: Record<string, string>
   texts: Map<string, string>
   merges: Map<string, Buffer>
+  proposals: Map<string, Buffer>
   skipped: Array<{ path: string, reason: 'dirty' }>
   /** 双侧都已不存在、只剩基线哈希的路径，写回基线时清除。 */
   vanished: string[]
@@ -633,6 +634,7 @@ export async function planOverleafSync(
     const remoteFiles = snapshot.files
     const baseline = parseBaseline(binding.baseline, snapshot.texts)
     const merges = new Map<string, Buffer>()
+    const proposals = new Map<string, Buffer>()
     const dirtySet = new Set(dirtyPaths.filter(p => typeof p === 'string'))
 
     const uploads: string[] = []
@@ -674,10 +676,14 @@ export async function planOverleafSync(
         }
         else {
           const merged = mergeSources(path, snapshot.texts, baseHash, localHash, remoteHash)
-          if (merged)
-            merges.set(path, merged)
-          else
+          if (merged?.automatic) {
+            merges.set(path, merged.content)
+          }
+          else {
+            if (merged)
+              proposals.set(path, merged.content)
             conflicts.push({ path, kind: 'modified_both' })
+          }
         }
       }
       else if (localHash && !remoteHash) {
@@ -751,6 +757,7 @@ export async function planOverleafSync(
       baseline,
       texts: snapshot.texts,
       merges,
+      proposals,
       skipped,
       vanished,
     })
@@ -887,6 +894,7 @@ export function readOverleafPlanFile(
     throw new Error('该文件不在当前同步计划中')
   return {
     local: readConflictVersion(workspaceDirectory(core, paperId, workspaceRoot), path, plan.localFiles[path]),
+    proposal: plan.proposals.get(path)?.toString('utf8'),
     remote: readConflictVersion(plan.remoteDir, path, plan.remoteFiles[path]),
   }
 }
@@ -896,7 +904,7 @@ export function readOverleafPlanFile(
  */
 function resolveConflictAction(
   kind: OverleafSyncConflictKind,
-  side: 'local' | 'remote' | undefined,
+  side: OverleafExecuteDecision['resolutions'][string] | undefined,
 ): OverleafSyncFileRecord['action'] {
   if (side === 'local') {
     return kind === 'local_deleted_remote_modified'
@@ -1082,10 +1090,20 @@ async function applyOverleafPlan(
     ...plan.uploads.map(path => ({ path, action: 'upload' as const })),
     ...plan.downloads.map(path => ({ path, action: 'download' as const })),
     ...Array.from(plan.merges.keys(), path => ({ path, action: 'merge' as const })),
-    ...plan.conflicts.map(({ path, kind }) => ({
-      path,
-      action: resolveConflictAction(kind, decisions.resolutions[path]),
-    })),
+    ...plan.conflicts.map(({ path, kind }): { path: string, action: OverleafSyncFileRecord['action'] } => {
+      const side = decisions.resolutions[path]
+      if (side !== 'merge') {
+        return {
+          path,
+          action: resolveConflictAction(kind, side),
+        }
+      }
+      const proposal = plan.proposals.get(path)
+      if (!proposal || kind !== 'modified_both')
+        throw new Error('该文件没有可用的合并预览，请重新同步')
+      plan.merges.set(path, proposal)
+      return { path, action: 'merge' }
+    }),
     ...plan.deleteRemote.map((path): { path: string, action: OverleafSyncFileRecord['action'] } => ({
       path,
       action: approvedDeletes.has(path)
