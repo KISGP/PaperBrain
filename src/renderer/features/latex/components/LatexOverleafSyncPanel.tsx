@@ -456,6 +456,10 @@ export default function LatexOverleafSyncPanel({
         approvedDeletes: deletes,
         dirtyPaths: getDirtyFilePaths(),
       })
+      if ('paused' in result) {
+        syncRunStore.setState({ outcome: result.paused })
+        return
+      }
       const sessionExpired = result.failed.some(failure => isOverleafSessionExpiredMessage(failure.detail))
       if (auto && !sessionExpired)
         scheduleRetry(result.failed.map(file => file.detail).join('\n'))
@@ -570,7 +574,13 @@ export default function LatexOverleafSyncPanel({
       if (!auto && !(await persistDirtyDocuments()))
         throw new Error('仍有文件未保存，请保存后重试')
       syncRunStore.setState({ edited: false })
-      nextPlan = await window.api.latexOverleafSyncPlan(paperId, workspaceRoot, getDirtyFilePaths(), auto)
+      const result = await window.api.latexOverleafSyncPlan(paperId, workspaceRoot, getDirtyFilePaths(), auto)
+      if ('paused' in result) {
+        syncRunStore.setState({ outcome: result.paused })
+        updatePhase('idle')
+        return
+      }
+      nextPlan = result
       autoExpiredToastedRef.current = false
     }
     catch (e) {

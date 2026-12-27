@@ -261,3 +261,9 @@ export interface OverleafSyncProgress {
   /** 动作总数。 */
   total?: number
 }
+
+/** 自动同步暂停时不产生计划或执行结果。 */
+export interface OverleafSyncPause {
+  /** 在线检查未通过的原因。 */
+  paused: 'collaborators' | 'presenceUnknown'
+}

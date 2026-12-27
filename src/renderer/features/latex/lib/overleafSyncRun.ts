@@ -1,3 +1,4 @@
+import { type OverleafSyncPause } from '@shared/overleaf'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
 /**
@@ -18,7 +19,7 @@ export interface LatexOverleafSyncRunState {
   // 上次检查后仍需处理的文件数。
   pending: number
   // 空闲时的最近结果和执行中的进度。
-  outcome: 'none' | 'current' | 'failed' | 'expired'
+  outcome: 'none' | 'current' | 'failed' | 'expired' | OverleafSyncPause['paused']
   progress: string
   edited: boolean
 }

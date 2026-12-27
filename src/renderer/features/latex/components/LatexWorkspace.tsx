@@ -517,6 +517,10 @@ export default function LatexWorkspace({
       return state.progress || '同步中'
     if (state.outcome === 'expired')
       return '需重新连接'
+    if (state.outcome === 'collaborators')
+      return '协作者在线，自动同步已暂停'
+    if (state.outcome === 'presenceUnknown')
+      return '在线状态未知，自动同步已暂停'
     if (state.outcome === 'failed')
       return '重试同步'
     if (state.pending)

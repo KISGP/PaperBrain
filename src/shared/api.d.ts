@@ -1080,7 +1080,7 @@ export interface Api extends ZoteroApi {
     workspaceRoot: string,
     dirtyPaths: string[],
     automatic: boolean,
-  ) => Promise<OverleafSyncPlan>
+  ) => Promise<OverleafSyncPlan | import('@shared/overleaf').OverleafSyncPause>
   /** 释放尚未执行的 Overleaf 同步计划及其临时文件。 */
   latexOverleafPlanDiscard: (paperId: string, workspaceRoot: string, planId: string) => Promise<{ ok: true }>
   /**
@@ -1097,7 +1097,7 @@ export interface Api extends ZoteroApi {
     paperId: string,
     workspaceRoot: string,
     decision: OverleafExecuteDecision,
-  ) => Promise<OverleafSyncExecuteResult>
+  ) => Promise<OverleafSyncExecuteResult | import('@shared/overleaf').OverleafSyncPause>
   /** 从指定同步记录恢复独立副本，返回新目录或取消。 */
   latexOverleafRecoverCopies: (paperId: string, workspaceRoot: string, runId: number) => Promise<string | null>
   /**

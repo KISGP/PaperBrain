@@ -668,13 +668,13 @@ const api = {
       workspaceRoot,
       dirtyPaths,
       automatic,
-    }) as Promise<import('@shared/overleaf').OverleafSyncPlan>,
+    }) as Promise<import('@shared/overleaf').OverleafSyncPlan | import('@shared/overleaf').OverleafSyncPause>,
   latexOverleafPlanDiscard: (paperId: string, workspaceRoot: string, planId: string) =>
     invoke('latex_overleaf_plan_discard', { paperId, workspaceRoot, planId }) as Promise<{ ok: true }>,
   latexOverleafPlanFileRead: (paperId: string, workspaceRoot: string, planId: string, path: string) =>
     invoke('latex_overleaf_plan_file_read', { paperId, workspaceRoot, planId, path }) as Promise<import('@shared/overleaf').OverleafPlanFilePreview>,
   latexOverleafSyncExecute: (paperId: string, workspaceRoot: string, decision: import('@shared/overleaf').OverleafExecuteDecision) =>
-    invoke('latex_overleaf_sync_execute', { paperId, workspaceRoot, ...decision }) as Promise<import('@shared/overleaf').OverleafSyncExecuteResult>,
+    invoke('latex_overleaf_sync_execute', { paperId, workspaceRoot, ...decision }) as Promise<import('@shared/overleaf').OverleafSyncExecuteResult | import('@shared/overleaf').OverleafSyncPause>,
   latexOverleafRecoverCopies: (paperId: string, workspaceRoot: string, runId: number) =>
     invoke('latex_overleaf_recover_copies', { paperId, workspaceRoot, runId }) as Promise<string | null>,
   latexOverleafLogList: (paperId: string, workspaceRoot: string) =>

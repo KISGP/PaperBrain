@@ -40,6 +40,7 @@ import {
   type OverleafSyncConflictKind,
   type OverleafSyncExecuteResult,
   type OverleafSyncFileRecord,
+  type OverleafSyncPause,
   type OverleafSyncPlan,
   type OverleafSyncProgress,
   type OverleafSyncRunSummary,
@@ -51,6 +52,57 @@ import { closeSync, copySync, fstatSync, lstatSync, mkdirSync, mkdtempSync, open
 
 const syncLog = log.scope('latex-overleaf')
 const EMPTY_HASH = hashContent(Buffer.alloc(0))
+
+/**
+ * @description 只有在线名单明确包含本人且没有其他账号时才放行自动同步。
+ * @remarks olcli 未公开在线查询，集中使用其内部协议。受限账号也会收到空名单。
+ */
+async function checkOverleafPresence(client: OverleafClient, projectId: string): Promise<OverleafSyncPause | null> {
+  const unknown: OverleafSyncPause = { paused: 'presenceUnknown' }
+  const self = client.accountUserId
+  if (!self?.trim()) {
+    syncLog.warn('无法识别 Overleaf 当前账号，暂停自动同步')
+    return unknown
+  }
+  const socket = client as unknown as {
+    openProjectSocket: (id: string, options: { retryOn429: boolean }) => Promise<unknown>
+    socketRpc: (session: unknown, event: string, args: never[]) => Promise<unknown[]>
+    closeProjectSocket: (session: unknown) => Promise<void>
+  }
+  try {
+    const session = await socket.openProjectSocket(projectId, { retryOn429: false })
+    try {
+      const [users] = await socket.socketRpc(session, 'clientTracking.getConnectedUsers', [])
+      const ids = new Set<string>()
+      if (Array.isArray(users)) {
+        for (const user of users as unknown[]) {
+          if (!user || typeof user !== 'object' || !('user_id' in user)
+            || typeof user.user_id !== 'string' || !user.user_id.trim()) {
+            syncLog.warn('Overleaf 在线用户缺少身份，暂停自动同步')
+            return unknown
+          }
+          ids.add(user.user_id)
+        }
+      }
+      if (!ids.has(self)) {
+        syncLog.warn('无法确认 Overleaf 在线名单，暂停自动同步')
+        return unknown
+      }
+      return ids.size > 1
+        ? { paused: 'collaborators' }
+        : null
+    }
+    finally {
+      await socket.closeProjectSocket(session)
+    }
+  }
+  catch (error) {
+    syncLog.warn('Overleaf 在线查询失败，暂停自动同步', error instanceof Error
+      ? error.name
+      : 'unknown')
+    return unknown
+  }
+}
 
 /**
  * @description 在文件级日志创建前保存失败阶段，日志写入异常时保留原始错误。
@@ -82,6 +134,8 @@ const runningScopes = new Set<string>()
  * @description 主进程内存中的待执行计划。
  */
 interface ActivePlan {
+  // 执行阶段沿用计划来源，避免手动同步触发在线检查。
+  automatic: boolean
   paperId: string
   workspaceRoot: string
   projectId: string
@@ -610,7 +664,7 @@ export async function planOverleafSync(
   dirtyPaths: string[],
   automatic: boolean,
   emitProgress: OverleafProgressEmitter,
-): Promise<OverleafSyncPlan> {
+): Promise<OverleafSyncPlan | OverleafSyncPause> {
   const scope = `${paperId}::${workspaceRoot}`
   if (runningScopes.has(scope))
     throw new Error('该工作区正在同步中')
@@ -631,6 +685,11 @@ export async function planOverleafSync(
     emitProgress('planning')
     sweepStaleSnapshotDirs()
     const client = await createOverleafClient(core)
+    if (automatic) {
+      const pause = await checkOverleafPresence(client, binding.projectId)
+      if (pause)
+        return pause
+    }
     stage = '读取本地工作区'
     const root = workspaceDirectory(core, paperId, workspaceRoot)
     reconcileAttachments(core, paperId, 'write')
@@ -782,6 +841,7 @@ export async function planOverleafSync(
       return plan
     }
     activePlans.set(planId, {
+      automatic,
       paperId,
       workspaceRoot,
       projectId: binding.projectId,
@@ -1099,7 +1159,7 @@ export async function executeOverleafSync(
   workspaceRoot: string,
   decisions: OverleafExecuteDecision,
   emitProgress: OverleafProgressEmitter,
-): Promise<OverleafSyncExecuteResult> {
+): Promise<OverleafSyncExecuteResult | OverleafSyncPause> {
   const scope = `${paperId}::${workspaceRoot}`
   if (runningScopes.has(scope))
     throw new Error('该工作区正在同步中')
@@ -1135,7 +1195,7 @@ async function applyOverleafPlan(
   plan: ActivePlan,
   decisions: OverleafExecuteDecision,
   emitProgress: OverleafProgressEmitter,
-): Promise<OverleafSyncExecuteResult> {
+): Promise<OverleafSyncExecuteResult | OverleafSyncPause> {
   const { paperId, workspaceRoot } = plan
   const handle = core.localHandle
   const root = workspaceDirectory(core, paperId, workspaceRoot)
@@ -1182,6 +1242,11 @@ async function applyOverleafPlan(
     await forEachConcurrent(writable, 4, async ({ path }) => {
       await readPlannedLocalFile(root, path, plan)
     })
+    if (plan.automatic) {
+      const pause = await checkOverleafPresence(client, plan.projectId)
+      if (pause)
+        return pause
+    }
   }
   if (readBinding(handle, paperId, workspaceRoot)?.projectId !== plan.projectId)
     throw new Error('Overleaf 绑定已变化，请重新同步')

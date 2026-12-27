@@ -274,7 +274,7 @@ export const commands: Record<string, Cmd> = {
     }
     return executeOverleafSync(d.core, paperId, workspaceRoot, decision, overleafProgressEmitter(d, paperId, workspaceRoot))
       .then((result) => {
-        if (result.localChanged)
+        if ('localChanged' in result && result.localChanged)
           d.emit('attachments-changed', { paperId })
         return result
       })
