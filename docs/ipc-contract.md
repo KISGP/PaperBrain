@@ -63,6 +63,8 @@ Google Docs 域注册 `google_docs_status`、`google_docs_set_client_id`、`goog
 
 `find_unreferenced_pasted_images` 只读扫描全库已保存的 Markdown 笔记与 JSON Canvas 白板，返回 `.assets/image-<UUID>.<扩展名>` 中没有被这些内容引用的粘贴图片附件候选，供 Markdown 设置页人工选择清理；存在打开中的笔记或白板时整篇论文跳过。`delete_attachment` 删除粘贴图片前会拒绝「仍在编辑的文档所在论文」与「仍被笔记或白板引用」的图片。
 
+PDF 下载由当前文库的下载服务管理。两个下载入口均检查 PDF 文件头，同一篇论文同时只允许一个任务。`pdf-download-progress` 更新进度，`pdf-download-done` 通知各窗口刷新附件。发起窗口按原下载请求的返回值或异常结算任务。`cancel_download` 仅发出取消请求，原请求在写流关闭、临时文件清理后结束。
+
 `attach-copy-started/progress/failed/done/batch-done/batch-cancelled` 广播附件复制进度。附件批次事件带 `batchId`；LaTeX 单文件复制事件带独立 `taskId`，避免与 PDF 下载或附件批次共享状态。
 
 PDF 翻译命令 `translate_attachment` 接收附件 id 和可选页码范围（如 `1-3,5`），并返回本次翻译的 `runId`。范围为空时翻译整册，未选页面在完整译文 PDF 中保持原样。主进程通过 `translate-started` 登记任务，后续进度和终态事件携带同一个 `runId`。

@@ -25,25 +25,13 @@ export function useDownloadEvents(): void {
         }),
       )
       unlistens.push(
-        listen('pdf-download-error', (e) => {
-          const p = e.payload
-          useDownloads.getState().fail(p.paperId, p.error)
-        }),
-      )
-      unlistens.push(
         listen('pdf-download-done', (e) => {
           const { paperId } = e.payload
-          useDownloads.getState().clear(paperId)
           invalidateAttachments(paperId)
           // 登记行已换：详情载荷（附件挂载）随事件刷新
           void queryClient.invalidateQueries({
             queryKey: ['paperDetail', paperId],
           })
-        }),
-      )
-      unlistens.push(
-        listen('pdf-download-cancelled', (e) => {
-          useDownloads.getState().clear(e.payload.paperId)
         }),
       )
       // 附件复制进度：形态同下载（itemId + fileName + received/total）

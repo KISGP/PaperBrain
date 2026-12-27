@@ -279,6 +279,12 @@ export interface PaperLocateQuery {
   paperId: string
 }
 
+/** PDF 下载完成、取消或重复发起的返回值，传输和提交失败由 IPC 抛出。 */
+export type PdfDownloadOutcome
+  = | { ok: true, file: string, size: number }
+    | { cancelled: true }
+    | { error: string }
+
 /** 批量入库按提交顺序返回每行结果。 */
 export type BulkAddResult
   = | { status: 'added', paperId: string }

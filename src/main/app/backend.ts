@@ -7,7 +7,7 @@ import { setFileChangeHook } from '@main/app/events'
 import { AgentService, type CanvasSource, type ChatDataSources, type FigureImageSource, type FormulaSource, openChatsConn } from '@main/domains/agent'
 import { assertAttachmentTarget, type AttachmentDeps, captureAttachmentTarget, commitAttachmentDraft, defaultPdfAttachment, getAttachment, getAttachmentByItem, listAttachmentRows, pdfRepairBatch, preparePdfDownload, repairAttachments, scheduleCoverCleanup, setAttachmentCleanup, stopCoverCleanup } from '@main/domains/attachments'
 import { type CanvasService, createCanvasService } from '@main/domains/canvas'
-import { type DownloadWorkflowDeps } from '@main/domains/download'
+import { PdfDownloadService } from '@main/domains/download'
 import { activeFigures, type AttachmentFiles, cancelForFile, createPaperTextSource, createRunner, DetectPool, ExtractorService, type FigureDeps, hasFiguresTaskForPaper, listFigures, listFormulas, onAttachmentsChanged, removeSourceDir, repair, resolveFigureFilePath, rewritePdfPath, rewritePdfPathPrefix, startExtraction, stopRepair } from '@main/domains/extract'
 import { purgeOverleafDataForPaper } from '@main/domains/latex'
 import { EasyScholarService, getPaper } from '@main/domains/papers'
@@ -88,8 +88,8 @@ export interface Deps {
   figDeps: FigureDeps
   /** 附件行读取端口（extract 域命令与图表任务共用）。 */
   files: AttachmentFiles
-  /** PDF 下载编排依赖。 */
-  download: DownloadWorkflowDeps
+  /** 当前文库的 PDF 下载服务。 */
+  download: PdfDownloadService
   /** 附件业务依赖（标签占用与跨域副作用实现在此装配）。 */
   attachmentDeps: AttachmentDeps
   /** 本地文库检索服务（检索 worker 的主进程 RPC 门面）。 */
@@ -141,6 +141,7 @@ export async function initBackend(
         stopCoverCleanup()
         stopRepair(figDeps)
         for (const stop of [
+          () => { void prepared.deps.download.cancelAll() },
           () => easyScholar.close(),
           () => extractor.destroy(),
           () => detectPool.dispose(),
@@ -301,7 +302,7 @@ async function prepareBackend(
     trans,
   }
   // PDF 下载编排：端口由附件域与论文行实现，成功后补齐提取任务
-  const download: DownloadWorkflowDeps = {
+  const download = new PdfDownloadService({
     emit,
     papers: {
       getPaper: (id) => {
@@ -322,10 +323,8 @@ async function prepareBackend(
       folderFor: itemId => resolveFolder(core, itemId),
       preparePdfDownload: (itemId, fileName) => preparePdfDownload(core, itemId, fileName),
     },
-    extract: {
-      onAttachmentsChanged: paperId => onAttachmentsChanged(figDeps, paperId),
-    },
-  }
+    onAttachmentsChanged: paperId => onAttachmentsChanged(figDeps, paperId),
+  })
   // agent 读图工具的图片源能力（extract 域实现；agent 域不 import extract 域）
   const imageSource: FigureImageSource = {
     listFigures: paperId =>

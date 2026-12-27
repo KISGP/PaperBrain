@@ -51,8 +51,6 @@ export interface BackendEventPayload {
   // ---- 下载与附件复制 ----
   'pdf-download-progress': { paperId: string, received: number, total: number }
   'pdf-download-done': { paperId: string, file: string, size: number }
-  'pdf-download-error': { paperId: string, error: string }
-  'pdf-download-cancelled': { paperId: string }
   'attach-copy-started': AttachCopyStarted
   'attach-copy-progress': AttachCopyProgress
   'attach-copy-done': AttachCopyDone

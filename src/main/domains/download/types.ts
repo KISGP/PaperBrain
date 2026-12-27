@@ -42,4 +42,6 @@ export interface DownloadDeps {
   emit: Emitter
   papers: PaperLocator
   attachments: AttachmentSink
+  /** 附件成功提交后补齐提取任务。 */
+  onAttachmentsChanged: (paperId: string) => void
 }

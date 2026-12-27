@@ -72,6 +72,7 @@ import {
   type PaperPage,
   type PaperPatch,
   type PaperQuery,
+  type PdfDownloadOutcome,
   type PdfOutlineNode,
   type PromptPart,
   type Settings,
@@ -243,29 +244,17 @@ export interface Api extends ZoteroApi {
   addPaper: (
     payload: Record<string, unknown>,
   ) => Promise<{ paper?: PaperDetail, error?: string, duplicate?: boolean, paperId?: string }>
-  /** 触发该论文的 PDF 下载（arXiv 直链）；进度/取消经 pdf-download-* 事件 */
+  /** 触发该论文的 PDF 下载（arXiv 直链）；进度与完成经事件广播，取消由请求返回 */
   downloadPdf: (
     id: string,
-  ) => Promise<{
-    ok?: boolean
-    file?: string
-    size?: number
-    error?: string
-    cancelled?: boolean
-  }>
+  ) => Promise<PdfDownloadOutcome>
   /**
-   * @description 按直链下载论文 PDF（网页入库自动下载用）：校验 PDF 魔数后入附件链路；进度/取消经 pdf-download-* 事件。
+   * @description 按直链下载论文 PDF（网页入库自动下载用）：校验 PDF 魔数后入附件链路；进度与完成经事件广播，取消由请求返回。
    */
   downloadPdfFromUrl: (
     id: string,
     url: string,
-  ) => Promise<{
-    ok?: boolean
-    file?: string
-    size?: number
-    error?: string
-    cancelled?: boolean
-  }>
+  ) => Promise<PdfDownloadOutcome>
   /**
    * @description 取消该论文进行中的 PDF 下载；任务不存在（已完成/未开始）为 no-op，仍返回 ok。
    */

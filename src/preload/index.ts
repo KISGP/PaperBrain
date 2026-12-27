@@ -29,7 +29,7 @@ import {
   type SyncRunResult,
   type WebDavConnectionInput,
 } from '@shared/sync'
-import { type AnnotationCardOrder, type AttachmentCopyResult, type AttachmentRevealTarget, type AttachmentSource, type BulkPaperSpec, type PaperLocateQuery, type PaperQuery, type TextWriteResult } from '@shared/types'
+import { type AnnotationCardOrder, type AttachmentCopyResult, type AttachmentRevealTarget, type AttachmentSource, type BulkPaperSpec, type PaperLocateQuery, type PaperQuery, type PdfDownloadOutcome, type TextWriteResult } from '@shared/types'
 import { type UpdaterSnapshot } from '@shared/updater'
 import { type ZoteroSelection } from '@shared/zotero'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
@@ -405,8 +405,8 @@ const api = {
   paperReferenceInfo: (id: string) => invoke('paper_reference_info', { id }),
   bulkAdd: (payloads: Record<string, unknown>[]) => invoke('bulk_add', { payloads }),
   addPaper: (payload: Record<string, unknown>) => invoke('add_paper', { payload }),
-  downloadPdf: (id: string) => invoke('download_pdf', { id }),
-  downloadPdfFromUrl: (id: string, url: string) => invoke('download_pdf_from_url', { id, url }),
+  downloadPdf: (id: string) => invoke('download_pdf', { id }) as Promise<PdfDownloadOutcome>,
+  downloadPdfFromUrl: (id: string, url: string) => invoke('download_pdf_from_url', { id, url }) as Promise<PdfDownloadOutcome>,
   cancelDownload: (id: string) => invoke('cancel_download', { id }),
   updatePaper: (id: string, patch: unknown) => invoke('update_paper', { id, patch }),
   deletePaper: (id: string) => invoke('delete_paper', { id }),

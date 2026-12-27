@@ -15,7 +15,6 @@ import {
   sep,
 } from 'node:path'
 import { type Deps } from '@main/app/backend'
-import { cancelAllDownloads } from '@main/domains/download'
 import { type DbHandle } from '@main/infra/db/client'
 import { setStorageFrozen } from '@main/infra/freeze'
 import {
@@ -298,7 +297,6 @@ export async function migrateStorage(
     throw new Error('已有迁移正在进行')
   const dataDir = deps.core.dataDir
   const probe = probeTarget(dataDir, target)
-  const src = listFiles(dataDir)
   const storedConfig = readStorageConfig()
   if (storedConfig.kind !== 'ok') {
     throw new Error('存储位置配置不可用，无法开始迁移')
@@ -308,9 +306,9 @@ export async function migrateStorage(
   busy = true
   cancelRequested = false
   try {
-    // 冻结后等待在途翻译退出写入路径，再关标签触发保存、停提取与检索并执行 checkpoint。
+    // 冻结后等待下载和翻译退出写入路径，再关标签触发保存、停提取与检索并执行 checkpoint。
     setStorageFrozen(true)
-    cancelAllDownloads()
+    await deps.download.cancelAll()
     await deps.trans.cancelAll()
     const closedDocs = await closeAllTabs()
     if (!closedDocs)
@@ -329,6 +327,8 @@ export async function migrateStorage(
     // 本机库（任务队列/版面缓存/翻译缓存/术语表/设备设置）与 chats.sqlite 一并落盘：副本自洽，旁路文件不复制
     checkpoint(deps.core.localHandle)
     checkpoint(deps.agent.chatsHandle)
+    // 下载清理、标签保存和检查点都可能改变文件清单及大小。
+    const src = listFiles(dataDir)
 
     writeStorageConfig({ ...cfg, pendingCopy: probe.target })
     await mkdir(probe.target, { recursive: true })

@@ -61,12 +61,12 @@ export async function startPdfDownload(target: PdfDownloadTarget): Promise<PdfDo
     const r = arxivId
       ? await window.api.downloadPdf(paperId)
       : await window.api.downloadPdfFromUrl(paperId, url ?? '')
-    if (r?.cancelled) {
+    if ('cancelled' in r) {
       useDownloads.getState().clear(paperId)
       return { status: 'cancelled' }
     }
-    if (!r || r.error) {
-      const message = r?.error ?? 'PDF 下载失败'
+    if ('error' in r) {
+      const message = r.error
       useDownloads.getState().fail(paperId, message)
       return { status: 'failed', message }
     }

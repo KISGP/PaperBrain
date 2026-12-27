@@ -14,6 +14,7 @@ import log from 'electron-log/main'
 export interface DeletePaperDeps {
   core: Core
   emit: Emitter
+  download: { cancel: (paperId: string) => void }
   extractor: {
     cancelByPaper: (paperId: string) => void
     purgePaperData: (paperId: string, attachmentIds: string[]) => void
@@ -31,7 +32,7 @@ export interface DeletePaperDeps {
 }
 
 /**
- * @description 关闭论文阅读标签后删除条目，并清理在途提取/翻译任务、本机数据、Overleaf 记录与绑定聊天会话。
+ * @description 关闭论文阅读标签后删除条目，并清理在途下载、提取和翻译任务、本机数据、Overleaf 记录与绑定聊天会话。
  * @param deps 编排依赖。
  * @param ids 待删除的论文标识。
  * @returns 实际删除的论文数量。
@@ -43,6 +44,7 @@ export async function deletePapers(deps: DeletePaperDeps, ids: string[]): Promis
     throw new Error('已取消删除论文')
   const attachments = new Map<string, string[]>()
   for (const id of ids) {
+    deps.download.cancel(id)
     deps.extractor.cancelByPaper(id)
     const files = attachmentsOf(deps.core.handle, id).map(att => String(att.id))
     attachments.set(id, files)

@@ -1,3 +1,4 @@
+import { logger } from '@renderer/lib/logger'
 import { create } from 'zustand'
 
 /**
@@ -122,7 +123,7 @@ export function tasksByPaper(tasks: Readonly<Record<string, DownloadTask>>): Rec
 /**
  * @description 前端内存态的后台任务表：PDF 下载、附件复制批次与 LaTeX 单文件导入各自使用唯一任务标识。
  */
-export const useDownloads = create<DownloadsState>(set => ({
+export const useDownloads = create<DownloadsState>((set, get) => ({
   tasks: {},
   start: (paperId, name) => {
     const id = pdfTaskId(paperId)
@@ -167,11 +168,21 @@ export const useDownloads = create<DownloadsState>(set => ({
       }
     }),
   cancel: (paperId) => {
-    void window.api.cancelDownload(paperId)
-    set((s) => {
-      const next = { ...s.tasks }
-      delete next[pdfTaskId(paperId)]
-      return { tasks: next }
+    const id = pdfTaskId(paperId)
+    const task = get().tasks[id]
+    if (task?.status !== 'downloading')
+      return
+    const pending: DownloadTask = { ...task, status: 'cancelling' }
+    set(s => ({
+      tasks: { ...s.tasks, [id]: pending },
+    }))
+    void window.api.cancelDownload(paperId).catch((error: unknown) => {
+      logger().error('取消 PDF 下载失败', error)
+      set(s => s.tasks[id] === pending
+        ? {
+            tasks: { ...s.tasks, [id]: task },
+          }
+        : s)
     })
   },
   clear: paperId =>
