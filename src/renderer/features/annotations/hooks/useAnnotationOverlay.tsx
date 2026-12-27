@@ -335,7 +335,7 @@ export default function useAnnotationOverlay(opts: {
     }
   }
 
-  const saveComment = (id: string, value: string) => {
+  const saveComment = async (id: string, value: string) => {
     const a = annotations.find(x => x.id === id)
     const comment = value.trim()
       ? value
@@ -345,8 +345,11 @@ export default function useAnnotationOverlay(opts: {
         return null
       return current
     })
-    if (a && (a.comment || '') !== comment)
-      void onUpdate(id, { comment })
+    if (!a)
+      return false
+    if ((a.comment || '') === comment)
+      return true
+    return (await onUpdate(id, { comment })) === true
   }
 
   const addComment = (id: string) => {

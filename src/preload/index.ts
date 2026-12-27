@@ -698,6 +698,7 @@ const api = {
     invoke('list_annotations', { paperId, fileName }),
   addAnnotation: (payload: Record<string, unknown>) => invoke('add_annotation', { payload }),
   updateAnnotation: (id: string, patch: unknown) => invoke('update_annotation', { id, patch }),
+  mergeAnnotations: (paperId: string, fileName: string, ids: string[]) => invoke('merge_annotations', { paperId, fileName, ids }),
   deleteAnnotation: (id: string) => invoke('delete_annotation', { id }),
   /**
    * @description 读取指定附件的各页手动批注卡片顺序。

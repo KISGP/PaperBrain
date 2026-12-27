@@ -6,7 +6,10 @@ import { type DbHandle, type Json, newId, nowTs } from '@main/infra/db/client'
 import { annotationCardLayouts, annotations, attachments, readingTrace } from '@main/infra/db/drizzle'
 import { parseLoose, rowToAnnotation } from '@main/infra/db/mappers'
 import { bumpPapersVersion } from '@main/infra/papersVersion'
-import { type AnnotationCardOrder } from '@shared/types'
+import { isRecord } from '@main/infra/records'
+import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
+import { sortSegmentsByReadingOrder } from '@shared/lib/readingOrder'
+import { type AnnotationCardOrder, type AnnotationSegment } from '@shared/types'
 import { and, eq } from 'drizzle-orm'
 import log from 'electron-log/main'
 
@@ -158,6 +161,43 @@ export function updateAnnotation(handle: DbHandle, id: string, patch: Json): Jso
  */
 export function deleteAnnotation(handle: DbHandle, id: string): boolean {
   return handle.db.delete(annotations).where(eq(annotations.id, id)).run().changes > 0
+}
+
+/**
+ * @description 在同一事务中重读原批注、写入合并结果并删除原行。每条评论按首个片段的阅读位置收录一次。
+ */
+export function mergeAnnotations(handle: DbHandle, attachmentId: string, ids: string[]): Json {
+  if (ids.length < 2 || new Set(ids).size !== ids.length)
+    throw new Error('请选择至少两条不同的批注')
+  return handle.db.transaction(() => {
+    const rows = ids.map((id) => {
+      const row = getAnnotation(handle, id)
+      if (!row || row.attachmentId !== attachmentId || (row.kind !== 'highlight' && row.kind !== 'underline'))
+        throw new Error('批注不存在或无法合并')
+      if (!Array.isArray(row.segments) || !row.segments.length
+        || row.segments.some((segment: unknown) => !isRecord(segment) || !Number.isInteger(segment.page))) {
+        throw new Error('批注片段无效')
+      }
+      return { row, segments: row.segments as AnnotationSegment[] }
+    })
+    const ordered = sortSegmentsByReadingOrder(rows.flatMap(({ row, segments }) =>
+      segments.map(segment => ({ row, segment }))))
+    const comments = new Set(ordered.map(item => item.row))
+    const first = rows[0].row
+    const merged = insertAnnotation(handle, {
+      attachmentId,
+      color: first.color || DEFAULT_ANN_COLOR,
+      kind: first.kind,
+      style: first.style,
+      segments: ordered.map(item => item.segment),
+      comment: Array.from(comments, row => row.comment).filter(Boolean).join('\n\n'),
+    })
+    for (const id of ids) {
+      if (!deleteAnnotation(handle, id))
+        throw new Error('原批注已变化，无法合并')
+    }
+    return merged
+  })
 }
 
 /**

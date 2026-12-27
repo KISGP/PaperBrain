@@ -65,6 +65,7 @@ function AnnotationCard({
   const id = annotation.id
   const [expanded, setExpanded] = useState(false)
   const modalEditorRef = useRef<Editor | null>(null)
+  const savingRef = useRef(false)
   const { registerCard, cardLayout, activeId, setActiveId, cardDragging, cardW, saveComment, onDelete } = ov
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, isDragging, transform } = useDraggable({ id, disabled: !enabled })
   const suspendHover = cardDragging || isDragging
@@ -88,11 +89,24 @@ function AnnotationCard({
       setCommentDraft(id, annotation.comment || '')
     setExpanded(true)
   }
-  const commitEditor = () => {
-    modalEditorRef.current?.commands.blur()
-    saveComment(id, commentDraftOf(id) ?? (annotation.comment || ''))
-    clearCommentDraft(id)
-    setExpanded(false)
+  const commitEditor = async () => {
+    if (savingRef.current)
+      return
+    savingRef.current = true
+    try {
+      modalEditorRef.current?.commands.blur()
+      const draft = commentDraftOf(id)
+      if (draft === undefined || !(await saveComment(id, draft)))
+        return
+      // 写入期间继续输入的内容仍是未提交草稿。
+      if (commentDraftOf(id) !== draft)
+        return
+      clearCommentDraft(id)
+      setExpanded(false)
+    }
+    finally {
+      savingRef.current = false
+    }
   }
   if (!position)
     return null
@@ -191,7 +205,7 @@ function AnnotationCard({
             <X aria-hidden="true" strokeWidth={2.4} />
           </Button>
         </div>
-        <CardComment a={annotation} paperId={paperId} onSave={saveComment} focusAnnId={focusAnnId} />
+        <CardComment a={annotation} paperId={paperId} onSave={(id, md) => { void saveComment(id, md) }} focusAnnId={focusAnnId} />
       </div>
       {/* 批注层容器 pointer-events-none 且页面包裹带 contain，弹窗须 portal 到 body 才可点、不被裁 */}
       <ModalPresence keepMounted>
@@ -202,7 +216,7 @@ function AnnotationCard({
               ariaLabel="编辑批注"
               escClose
               dismissOnBackdrop
-              onDismiss={commitEditor}
+              onDismiss={() => { void commitEditor() }}
               panelClassName="flex h-[85vh] w-[60rem] flex-col overflow-hidden"
             >
               <div className="flex h-9 shrink-0 items-center justify-between border-b border-panel-border px-3 text-sm text-muted">
@@ -214,7 +228,7 @@ function AnnotationCard({
                   title="关闭并保存"
                   aria-label="关闭并保存"
                   className={CARD_BTN_CLASS}
-                  onClick={commitEditor}
+                  onClick={() => { void commitEditor() }}
                 >
                   <X aria-hidden="true" />
                 </Button>

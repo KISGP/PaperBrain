@@ -1,7 +1,7 @@
 import { basename } from 'node:path'
 import { getAttachmentByItem, readText } from '@main/domains/attachments'
 import { FeishuMarkdownImportError, importMarkdown as importFeishuMarkdown } from '@main/domains/cloudDocs/feishu'
-import { importMarkdown as importGoogleMarkdown } from '@main/domains/cloudDocs/googleDocs'
+import { bindUpload as bindGoogleUpload } from '@main/domains/cloudDocs/googleDocs'
 import { appendDocument, createDocument } from '@main/domains/cloudDocs/tencentDocs'
 import { type Core } from '@main/infra/core'
 import { CLOUD_DOCS_PROVIDER, type CloudDocsProvider, type CloudDocsUploadResult } from '@shared/cloudDocs/provider'
@@ -117,6 +117,9 @@ export async function uploadAttachmentToCloudDocs(core: Core, paperId: string, n
     throw new Error(`Markdown 超出该平台的 ${limit.toLocaleString()} 字符导入上限。`)
   if (provider === CLOUD_DOCS_PROVIDER.google && Buffer.byteLength(markdown, 'utf8') > 5 * 1024 * 1024)
     throw new Error('Markdown 超过 Google Docs 单次导入的 5 MB 上限。')
+  const uploadGoogle = provider === CLOUD_DOCS_PROVIDER.google
+    ? bindGoogleUpload(core)
+    : undefined
   const { body, omittedImages } = await prepareMarkdown(markdown)
   if (!body.trim())
     throw new Error('Markdown 附件没有可导入的正文。')
@@ -158,7 +161,7 @@ export async function uploadAttachmentToCloudDocs(core: Core, paperId: string, n
       return document
     }
     case CLOUD_DOCS_PROVIDER.google: {
-      const file = await importGoogleMarkdown(core, documentTitle(name, 255), body)
+      const file = await uploadGoogle!(documentTitle(name, 255), body)
       return { id: file.id, title: file.name, omittedImages }
     }
   }

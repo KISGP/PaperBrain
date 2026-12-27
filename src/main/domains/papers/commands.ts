@@ -9,7 +9,7 @@ import { deletePapers } from '@main/app/workflows/deletePaper'
 import { exportMarkdown } from '@main/app/workflows/exportMarkdown'
 import { getAttachmentByItem, readablePaperPdf } from '@main/domains/attachments'
 import { locatePaper, normalizePaperLocate, normalizePaperQuery, queryPaperPage, resolveBulkIds } from '@main/domains/papers/query'
-import { deleteAnnotation, insertAnnotation, listAnnotationCardLayouts, parseAnnotationCardOrder, saveAnnotationCardLayout, updateAnnotation } from '@main/domains/papers/repos/annotations'
+import { deleteAnnotation, insertAnnotation, listAnnotationCardLayouts, mergeAnnotations, parseAnnotationCardOrder, saveAnnotationCardLayout, updateAnnotation } from '@main/domains/papers/repos/annotations'
 import { inheritedTagIds } from '@main/domains/papers/repos/easyScholar'
 import { addToGroup, allGroups, deleteGroup, insertGroup, removeFromGroup, renameGroup, reorderGroups } from '@main/domains/papers/repos/groups'
 import { addTag, allTags, attachTagToItems, changeVenueTag, deleteTags, getPaper, graphPapers, membershipCounts, recentReadPapers, renameTag, reorderTags, setTagColor } from '@main/domains/papers/repos/papers'
@@ -209,6 +209,16 @@ export const commands: Record<string, Cmd> = {
       ...payload,
       attachmentId: att.id,
     })
+  },
+  merge_annotations: (d, a) => {
+    if (typeof a.paperId !== 'string' || typeof a.fileName !== 'string'
+      || !Array.isArray(a.ids) || !a.ids.every((id: unknown): id is string => typeof id === 'string' && !!id)) {
+      throw new Error('合并批注参数无效')
+    }
+    const att = getAttachmentByItem(d.core.handle, a.paperId, a.fileName)
+    if (!att)
+      throw new Error('附件不存在，无法合并批注')
+    return mergeAnnotations(d.core.handle, att.id, a.ids)
   },
   update_annotation: (d, a) => {
     const r = updateAnnotation(

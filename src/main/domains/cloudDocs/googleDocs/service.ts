@@ -52,6 +52,7 @@ const TOKEN_API = 'https://oauth2.googleapis.com/token'
 const REVOKE_API = 'https://oauth2.googleapis.com/revoke'
 let connecting: AbortController | undefined
 let savingClient = false
+let connectionRevision = 0
 
 /**
  * @description 校验本机保存的 Google Docs 连接字段。
@@ -372,6 +373,7 @@ export async function connect(core: Core): Promise<GoogleDocsConnection> {
       ...tokens,
     }
     await connection.write(core, credentials, () => controller.signal.throwIfAborted())
+    connectionRevision++
     return { ...account, canUpload: tokens.canUpload }
   }
   catch (error) {
@@ -422,13 +424,15 @@ const getCredentials = createTokenStore({
 /**
  * @description 创建使用应用代理和当前访问令牌的 Google Drive SDK 客户端。
  * @param accessToken Google Drive 访问令牌。
+ * @param assertCurrent 每次实际发送请求前核对授权，覆盖 SDK 内部重试。
  * @returns 配置好的 Drive v3 客户端。
  */
-async function createDriveClient(accessToken: string): Promise<drive_v3.Drive> {
+async function createDriveClient(accessToken: string, assertCurrent: () => void): Promise<drive_v3.Drive> {
   const { drive } = await import('@googleapis/drive')
   return drive({
     version: 'v3',
     fetchImplementation: (input, init) => {
+      assertCurrent()
       const headers = new Headers(init?.headers)
       headers.set('Authorization', `Bearer ${accessToken}`)
       const timeout = AbortSignal.timeout(20_000)
@@ -449,15 +453,22 @@ async function createDriveClient(accessToken: string): Promise<drive_v3.Drive> {
  * @param core 当前应用核心状态。
  * @param operation 当前操作名称。
  * @param request 使用已授权 Drive 客户端执行的请求。
- * @param upload 上传请求是否需要文件创建权限。
+ * @param revision 上传发起时的授权代次，列表读取不传。
  * @returns Google Drive SDK 请求结果。
  */
-async function authorizedDrive<T>(core: Core, operation: string, request: (client: drive_v3.Drive) => Promise<T>, upload = false): Promise<T> {
-  const run = async (credentials: Credentials) => {
-    if (upload && !credentials.canUpload)
-      throw new Error('请在云文档设置中重新连接 Google 账号，并授予创建文档的权限。')
-    return request(await createDriveClient(credentials.accessToken))
+async function authorizedDrive<T>(core: Core, operation: string, request: (client: drive_v3.Drive) => Promise<T>, revision?: number): Promise<T> {
+  const assertCurrent = () => {
+    if (revision !== undefined && revision !== connectionRevision)
+      throw new Error('Google 账号连接已变更，请确认账号后重新上传。')
   }
+  const run = async (credentials: Credentials) => {
+    if (revision !== undefined && !credentials.canUpload)
+      throw new Error('请在云文档设置中重新连接 Google 账号，并授予创建文档的权限。')
+    const client = await createDriveClient(credentials.accessToken, assertCurrent)
+    assertCurrent()
+    return request(client)
+  }
+  assertCurrent()
   let credentials = await getCredentials(core)
   try {
     return await run(credentials)
@@ -471,6 +482,7 @@ async function authorizedDrive<T>(core: Core, operation: string, request: (clien
     if (responseError?.status !== 401)
       throw toGoogleError(operation, error)
   }
+  assertCurrent()
   credentials = await getCredentials(core, true)
   try {
     return await run(credentials)
@@ -545,13 +557,23 @@ export async function listDocuments(core: Core, pageToken?: string): Promise<Goo
 }
 
 /**
+ * @description 在准备正文前绑定当前授权。正常令牌续期不改变连接，断开或重新授权会使旧上传失效。
+ */
+export function bindUpload(core: Core): (title: string, markdown: string) => Promise<GoogleDocsFile> {
+  const revision = connectionRevision
+  if (!connection.loadRaw(core))
+    throw new Error('请先在 Google Docs 设置中连接 Google 账号。')
+  return (title, markdown) => importMarkdown(core, title, markdown, revision)
+}
+
+/**
  * @description 在 Google Drive 根目录将 Markdown 转换为可编辑文档。
  * @remarks 转换和建档在同一个 multipart 请求中完成，调用方保证正文不超过 5 MB。
  */
-export async function importMarkdown(core: Core, title: string, markdown: string): Promise<GoogleDocsFile> {
+async function importMarkdown(core: Core, title: string, markdown: string, revision: number): Promise<GoogleDocsFile> {
   const about = await authorizedDrive(core, '检查 Google Docs 导入格式', async client => (
     await client.about.get({ fields: 'importFormats' })
-  ).data, true)
+  ).data, revision)
   const importFormats: unknown = about?.importFormats
   const markdownMime = isRecord(importFormats) && ['text/markdown', 'text/x-markdown'].find((mime) => {
     const targets = importFormats[mime]
@@ -566,7 +588,7 @@ export async function importMarkdown(core: Core, title: string, markdown: string
       media: { mimeType: markdownMime, body: markdown },
       fields: 'id,name',
     })
-  ).data, true)
+  ).data, revision)
   if (typeof file.id !== 'string' || !/^[\w-]{1,256}$/u.test(file.id))
     throw new Error('Google 未返回有效的文档标识，请刷新文档列表确认创建结果。')
   return {
@@ -584,6 +606,7 @@ export async function importMarkdown(core: Core, title: string, markdown: string
  */
 export async function disconnect(core: Core): Promise<GoogleDocsDisconnectResult> {
   cancelConnect()
+  connectionRevision++
   const raw = connection.loadRaw(core)
   if (!raw)
     return { revoked: true }
@@ -607,6 +630,7 @@ export async function disconnect(core: Core): Promise<GoogleDocsDisconnectResult
       : '未知错误')
   }
   connection.clear(core)
+  connectionRevision++
   return { revoked }
 }
 

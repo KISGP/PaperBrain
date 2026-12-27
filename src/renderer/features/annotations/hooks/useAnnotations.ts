@@ -2,11 +2,9 @@
  * @description 批注数据域：anns 按 docKey 缓存 + IPC CRUD + 合并（阅读序重排）+ 批量删除。
  */
 
-import { sortSegmentsByReadingOrder } from '@renderer/features/annotations/lib/readingOrder'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { paperDocKey } from '@shared/docKey'
-import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import { type Annotation, type AnnotationKind, type AnnotationSegment } from '@shared/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -19,6 +17,7 @@ export default function useAnnotations(active: { key: string, paperId: string, f
   const [anns, setAnns] = useState<Record<string, Annotation[]>>({})
   const [loadedKey, setLoadedKey] = useState<string>()
   const annsRef = useRef(anns)
+  const mergingRef = useRef(new Set<string>())
   annsRef.current = anns
 
   useEffect(() => {
@@ -161,60 +160,19 @@ export default function useAnnotations(active: { key: string, paperId: string, f
     async (paperId: string, fileName: string, ids: string[]) => {
       const key = paperDocKey(paperId, fileName)
       const list = (anns[key] || []).filter(a => ids.includes(a.id))
-      if (list.length < 2)
+      if (list.length < 2 || list.length !== ids.length || mergingRef.current.has(key))
         return
       if (list.some(a => a.kind === 'text')) {
         toast.error('文字标注不能合并')
         return
       }
-      const parts = list.flatMap(a =>
-        (a.segments ?? []).map(segment => ({ segment, comment: a.comment || '' })),
-      )
-      const ordered = sortSegmentsByReadingOrder(parts)
-      const segs: AnnotationSegment[] = ordered.map(o => o.segment)
-      const comment = ordered
-        .map(o => o.comment)
-        .filter(Boolean)
-        .join('\n\n')
-      // 合并允许混合类型：kind/style/color 取创建顺序第一条（list[0]）
-      const color = list[0].color || DEFAULT_ANN_COLOR
-      const kind = list[0].kind === 'underline'
-        ? 'underline'
-        : 'highlight'
-      const style = list[0].style === 'squiggly'
-        ? 'squiggly'
-        : null
+      mergingRef.current.add(key)
       try {
-        const merged = await window.api.addAnnotation({
-          paperId,
-          fileName,
-          color,
-          comment,
-          kind,
-          style,
-          segments: segs,
-        })
-        // 合并两段式（合并行已建 → 逐条删原行）：任一原行删除失败即回滚——
-        // 删掉合并行、保留原批注，终态只有「合并成功」或「原样保留」两种，不留半成品重复
-        for (const a of list) {
-          const ok = await window.api.deleteAnnotation(a.id).catch(() => false)
-          if (!ok) {
-            await window.api.deleteAnnotation(merged.id).catch((e) => {
-              logger().error(
-                '[mergeAnnotations] 回滚失败',
-                e instanceof Error
-                  ? e.stack
-                  : String(e),
-              )
-            })
-            toast.error('合并失败，原批注已保留')
-            return
-          }
-        }
+        const merged = await window.api.mergeAnnotations(paperId, fileName, list.map(item => item.id))
         setAnns(m => ({
           ...m,
           [key]: [
-            ...(m[key] || []).filter(a => !ids.includes(a.id)),
+            ...(m[key] || []).filter(a => !ids.includes(a.id) && a.id !== merged.id),
             merged,
           ],
         }))
@@ -225,6 +183,9 @@ export default function useAnnotations(active: { key: string, paperId: string, f
           ? e.stack
           : String(e))
         toast.error('合并失败')
+      }
+      finally {
+        mergingRef.current.delete(key)
       }
     },
     [anns],

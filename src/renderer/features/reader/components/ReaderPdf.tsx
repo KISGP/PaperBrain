@@ -9,7 +9,6 @@ import SelectionTranslationPanel from '@renderer/features/annotations/components
 import useAnnotationCardLayouts from '@renderer/features/annotations/hooks/useAnnotationCardLayouts'
 import useAnnotations from '@renderer/features/annotations/hooks/useAnnotations'
 import { type AnnotationSpill, firstPageOf } from '@renderer/features/annotations/lib/annotationLayout'
-import { sortAnnotationsByReadingOrder } from '@renderer/features/annotations/lib/readingOrder'
 import FindBar from '@renderer/features/pdf/components/FindBar'
 import PageView from '@renderer/features/pdf/components/PageView'
 import { useFindSession } from '@renderer/features/pdf/hooks/useFindSession'
@@ -37,6 +36,7 @@ import { pdfGapColor, usePdfTheme } from '@renderer/lib/pdfTheme'
 import { loadPenSettings, type PenSettings, savePenSettings } from '@renderer/lib/penStroke'
 import { paperDocKey } from '@shared/docKey'
 import { type AnnColor, annColorsOf, DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
+import { sortAnnotationsByReadingOrder } from '@shared/lib/readingOrder'
 import {
   type Annotation,
   type AnnotationKind,

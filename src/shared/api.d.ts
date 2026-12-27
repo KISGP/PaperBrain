@@ -1190,6 +1190,8 @@ export interface Api extends ZoteroApi {
   ) => Promise<void>
   /** 新建标注行并返回 */
   addAnnotation: (payload: Record<string, unknown>) => Promise<Annotation>
+  /** 原子合并同一附件的高亮和下划线批注。 */
+  mergeAnnotations: (paperId: string, fileName: string, ids: string[]) => Promise<Annotation>
   /** 更新标注字段（仅 patch 指定键）并返回最新行 */
   updateAnnotation: (
     id: string,

@@ -92,6 +92,9 @@ function sortItemsByReadingOrder<T>(
   return ordered.map(entry => entry.item)
 }
 
+/**
+ * @description 根据有效矩形计算阅读位置，缺少几何信息时仅保留页码。
+ */
 function positionOfQuads(page: number, quads: unknown): ReadingPosition {
   const valid: Array<{ x: number, y: number, right: number }> = []
   if (Array.isArray(quads)) {

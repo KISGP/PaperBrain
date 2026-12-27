@@ -3,4 +3,4 @@
  */
 
 export { commands } from './commands'
-export { importMarkdown } from './service'
+export { bindUpload } from './service'
