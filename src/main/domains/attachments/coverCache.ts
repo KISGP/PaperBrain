@@ -3,6 +3,7 @@ import { lstat, mkdir, readdir, readFile, rename, rm, utimes, writeFile } from '
 import { join } from 'node:path'
 import { type Core } from '@main/infra/core'
 import { papers } from '@main/infra/db/drizzle'
+import { latexCoverId } from '@shared/lib/coverVersion'
 import { app } from 'electron'
 import log from 'electron-log/main'
 
@@ -10,7 +11,7 @@ const logger = log.scope('cover-cache')
 const limit = 1024 ** 3
 const target = 800 * 1024 ** 2
 const week = 7 * 86400000
-const pattern = /^([a-f0-9]{64})\.v\d+\.(?:latex\.)?[a-f0-9]{64}\.webp$/
+const pattern = /^([a-f0-9]{64})\.v\d+\.(?:latex\.(?:([a-f0-9]{64})\.)?)?[a-f0-9]{64}\.webp$/
 const temporary = /^[a-f0-9-]{36}\.tmp$/
 let generation = 0
 let barrier = Promise.resolve()
@@ -123,7 +124,7 @@ function valid(bytes: Buffer): boolean {
  */
 function nameFor(id: string, version: string): string {
   const kind = version.startsWith('latex:')
-    ? 'latex.'
+    ? `latex.${digest(latexCoverId(version))}.`
     : ''
   return `${digest(id)}.v1.${kind}${digest(version)}.webp`
 }
@@ -131,13 +132,18 @@ function nameFor(id: string, version: string): string {
 /**
  * @description 命中时更新时间供容量淘汰使用，返回清除代次以拦截迟到的写入。
  */
-export function readCover(id: string, version: string | null) {
+export function readCover(id: string, version: string | string[]) {
   const epoch = generation
   return run(digest(id), async (root) => {
-    // 临时 PDF 已清理时，只允许回读该论文最后保存的编译封面。
-    const name = version === null
-      ? Array.from((await fileIndex(root)).get(digest(id)) ?? []).find(file => file.includes('.latex.'))
-      : nameFor(id, version)
+    // 旧缓存没有入口标识，无法确认归属时不回读。
+    let name: string | undefined
+    if (Array.isArray(version)) {
+      const owners = new Set(version.map(digest))
+      name = Array.from((await fileIndex(root)).get(digest(id)) ?? []).find(file => owners.has(pattern.exec(file)?.[2] ?? ''))
+    }
+    else {
+      name = nameFor(id, version)
+    }
     if (!name)
       return { epoch, bytes: null }
     const path = join(root, name)

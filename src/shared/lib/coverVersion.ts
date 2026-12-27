@@ -7,3 +7,13 @@ export function coverVersion(file: { id: unknown, size?: unknown, mtimeMs?: unkn
     ? `latex:${version}`
     : version
 }
+
+/**
+ * @description 从已与当前附件核对的编译封面版本取出入口标识。
+ */
+export function latexCoverId(version: string): string {
+  const fields: unknown = JSON.parse(version.slice('latex:'.length))
+  if (!Array.isArray(fields) || typeof fields[0] !== 'string' || !fields[0].startsWith('latex:'))
+    throw new Error('编译封面版本无效')
+  return fields[0]
+}

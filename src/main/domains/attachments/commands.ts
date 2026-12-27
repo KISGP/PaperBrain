@@ -104,13 +104,16 @@ export const commands: Record<string, Cmd> = {
   cover_cache_read: async (d, a) => {
     if (typeof a.id !== 'string' || !a.id)
       throw new TypeError('论文标识无效')
-    const pdf = coverSource(d.core, a.id)
-    if (pdf === undefined)
+    const source = coverSource(d.core, a.id)
+    if (source === undefined)
       return { pdf: null, epoch: null, bytes: null }
+    const pdf = Array.isArray(source)
+      ? null
+      : source
     try {
-      const cached = await readCover(a.id, pdf
-        ? coverVersion(pdf)
-        : null)
+      const cached = await readCover(a.id, Array.isArray(source)
+        ? source
+        : coverVersion(source))
       return { pdf, ...cached }
     }
     catch (error) {
@@ -126,7 +129,7 @@ export const commands: Record<string, Cmd> = {
     }
     return writeCover(id, version, epoch, bytes, () => {
       const pdf = coverSource(d.core, id)
-      return pdf
+      return pdf && !Array.isArray(pdf)
         ? coverVersion(pdf)
         : null
     })

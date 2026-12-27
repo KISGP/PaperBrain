@@ -51,7 +51,6 @@ import log from 'electron-log/main'
 import { closeSync, copySync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'fs-extra'
 
 const syncLog = log.scope('latex-overleaf')
-const EMPTY_HASH = hashContent(Buffer.alloc(0))
 
 /**
  * @description 只有在线名单明确包含本人且没有其他账号时才放行自动同步。
@@ -260,6 +259,7 @@ async function snapshotRemoteProject(client: OverleafClient, projectId: string, 
         : [],
     })
     const result = await new Promise<{
+      blank: Set<string>
       files: Record<string, string>
       localFiles: Record<string, string>
       localText: Map<string, string[]>
@@ -329,6 +329,17 @@ function readBinding(handle: DbHandle, paperId: string, workspaceRoot: string) {
 }
 
 /**
+ * @description 文本基线与合并原文统一使用 LF，执行时仍按原始字节复查。
+ */
+function baselineHash(hash: string, equivalents: string[] | undefined, texts: Map<string, string>): string {
+  const canonical = equivalents?.[0] ?? hash
+  const text = texts.get(hash)
+  if (canonical !== hash && text !== undefined)
+    texts.set(canonical, text.replaceAll('\r\n', '\n'))
+  return canonical
+}
+
+/**
  * @description 解析基线 JSON；损坏降级为空快照并记日志。
  */
 function parseBaseline(raw: string, texts: Map<string, string>): Record<string, string> {
@@ -346,6 +357,7 @@ function parseBaseline(raw: string, texts: Map<string, string>): Record<string, 
         out[path] = entry.hash
         if ('text' in entry && typeof entry.text === 'string' && hashContent(Buffer.from(entry.text)) === entry.hash) {
           texts.set(entry.hash, entry.text)
+          out[path] = baselineHash(entry.hash, lineEndingHashes(path, Buffer.from(entry.text)), texts)
           continue
         }
       }
@@ -615,7 +627,10 @@ export async function importOverleafProject(
         workspaceRoot: directory,
         projectId,
         projectName,
-        baseline: encodeBaseline(snapshot.files, snapshot.texts),
+        baseline: encodeBaseline(Object.fromEntries(Object.entries(snapshot.files).map(([path, hash]) => [
+          path,
+          baselineHash(hash, snapshot.remoteText.get(path), snapshot.texts),
+        ])), snapshot.texts),
         lastSyncedAt: nowTs(),
       }).run()
       bindingWritten = true
@@ -754,11 +769,12 @@ export async function planOverleafSync(
       }
       if (localHash && remoteHash) {
         if (localHash === remoteHash || (localText?.[0] && localText[0] === remoteText?.[0])) {
-          if (baseHash !== localHash)
-            converged[path] = localHash
+          const canonical = baselineHash(localHash, localText, snapshot.texts)
+          if (baseHash !== canonical)
+            converged[path] = canonical
         }
-        else if ((!localUnchanged && (localHash === EMPTY_HASH || snapshot.texts.get(localHash)?.trim() === ''))
-          || (!remoteUnchanged && (remoteHash === EMPTY_HASH || snapshot.texts.get(remoteHash)?.trim() === ''))) {
+        else if ((!localUnchanged && snapshot.blank.has(localHash))
+          || (!remoteUnchanged && snapshot.blank.has(remoteHash))) {
           conflicts.push({
             path,
             kind: 'modified_both',
@@ -1424,7 +1440,7 @@ async function applyOverleafPlan(
             await upload(merged)
           }
           else {
-            baseline[path] = plan.remoteFiles[path]
+            baseline[path] = baselineHash(plan.remoteFiles[path], plan.remoteText.get(path), plan.texts)
             records.push({ path, action: 'download', status: 'done' })
           }
           break
@@ -1528,9 +1544,9 @@ async function applyOverleafPlan(
         failed.push({ path, detail })
         continue
       }
-      baseline[path] = expected.hash
       if (merged)
         plan.texts.set(expected.hash, merged.toString('utf8'))
+      baseline[path] = baselineHash(expected.hash, expected.equivalent, plan.texts)
       records.push({ path, action, status: 'done' })
     }
   }

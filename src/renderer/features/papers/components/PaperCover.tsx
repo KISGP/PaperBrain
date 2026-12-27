@@ -27,7 +27,7 @@ export function clearMemoryCovers(ids?: string[]): void {
   }
 }
 
-// 源码内容变化不改变编译产物，只有入口路径增删或编译完成才需要刷新。
+// 同名入口被替换时附件标识会变化，普通源码编辑不影响编译封面。
 function coverInputs(files?: AttachmentFile[]) {
   return JSON.stringify(files?.filter(file => file.ext === 'pdf' || file.ext === 'tex')
     .map(file => file.ext === 'pdf'
@@ -36,7 +36,7 @@ function coverInputs(files?: AttachmentFile[]) {
           file.isMain,
           file.fileName,
         ]
-      : file.fileName))
+      : [file.id, file.fileName]))
 }
 
 async function saveCover(id: string, version: string, epoch: number, bitmap: ImageBitmap, started: number) {

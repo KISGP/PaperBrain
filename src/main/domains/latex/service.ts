@@ -46,6 +46,7 @@ const compileQueues = new Map<string, Promise<unknown>>()
 // 最近一次成功编译使用跳图暂存的入口：键为 `paperId::workspaceRoot::entryFile`，值为该轮
 // 编译的暂存根绝对路径，反查时据此剥掉 Input 记录里的镜像路径前缀
 const stagedSynctexCompiles = new Map<string, string>()
+const previewOwners = new Map<string, string>()
 /**
  * @description 同工作区编译串行队列。
  * @param key 论文与工作区键。
@@ -1449,6 +1450,7 @@ export async function compile(
   if (!cacheDirectory || !isAbsolute(cacheDirectory))
     return { ok: false, needsSetup: true }
   const output = previewFile(paperId, workspaceRoot, entryFile)
+  const owner = getAttachmentByItem(core.handle, paperId, workspaceAttachmentName(workspaceRoot, entryFile))?.id
   const synctexPath = previewSynctexPath(paperId, workspaceRoot, entryFile)
   const outputDir = dirname(output)
   await mkdir(outputDir, { recursive: true })
@@ -1463,6 +1465,7 @@ export async function compile(
       await previous.done
     }
 
+    previewOwners.delete(output)
     await remove(output)
     // synctex.gz 与 PDF 同生同灭：开编译先清掉上一轮产物，失败时不留过期反查数据
     await rm(synctexPath, { force: true }).catch((error: unknown) => {
@@ -1605,6 +1608,8 @@ export async function compile(
       stagedSynctexCompiles.set(stagedKey, stagingRoot)
     else
       stagedSynctexCompiles.delete(stagedKey)
+    if (result.pdfName && owner)
+      previewOwners.set(output, owner)
     emit('latex-preview-changed', { paperId })
     return result
   })
@@ -1612,25 +1617,28 @@ export async function compile(
 
 /**
  * @description 按登记的源码路径查找最近生成的预览。工作区和入口合并后即为附件相对路径。
- * @returns 无源码时返回 undefined，有源码但无预览时返回 null。
+ * @returns 无源码时返回 undefined，有源码但无预览时返回可回读封面的入口标识列表。
  */
 export function latestPreview(core: Core, paperId: string) {
   let latest: { id: string, ext: string, fileName: string, size: number, mtimeMs: number } | null = null
-  let hasSource = false
+  const sources: string[] = []
   for (const row of listAttachmentRows(core.handle, paperId)) {
     const fileName = String(row.fileName)
     if (!/\.tex$/i.test(fileName))
       continue
     try {
-      if (!hasSource)
-        hasSource = existsSync(attachmentPath(core, paperId, fileName))
-      const stat = lstatSync(previewFile(paperId, '', fileName), { throwIfNoEntry: false })
-      if (!stat?.isFile() || !stat.size || (latest && latest.mtimeMs >= stat.mtimeMs))
-        continue
       if (!existsSync(attachmentPath(core, paperId, fileName)))
         continue
+      const id = `latex:${String(row.id)}`
+      sources.push(id)
+      const output = previewFile(paperId, '', fileName)
+      if (previewOwners.get(output) !== String(row.id))
+        continue
+      const stat = lstatSync(output, { throwIfNoEntry: false })
+      if (!stat?.isFile() || !stat.size || (latest && latest.mtimeMs >= stat.mtimeMs))
+        continue
       latest = {
-        id: `latex:${String(row.id)}`,
+        id,
         ext: 'tex',
         fileName,
         size: stat.size,
@@ -1641,8 +1649,8 @@ export function latestPreview(core: Core, paperId: string) {
       latexLog.warn('读取编译预览信息失败', paperId, fileName, error)
     }
   }
-  return hasSource
-    ? latest
+  return sources.length
+    ? latest ?? sources
     : undefined
 }
 
