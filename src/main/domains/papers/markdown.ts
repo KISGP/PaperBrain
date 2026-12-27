@@ -48,7 +48,6 @@ export async function exportPdfToMarkdown(
         core,
         extractor: figDeps.extractor,
         detectPool: figDeps.detectPool,
-        taskWaiters: figDeps.taskWaiters,
         files: figDeps.files,
       },
       paperId,

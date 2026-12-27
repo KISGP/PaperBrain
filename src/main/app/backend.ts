@@ -8,7 +8,7 @@ import { AgentService, type CanvasSource, type ChatDataSources, type FigureImage
 import { assertAttachmentTarget, type AttachmentDeps, captureAttachmentTarget, commitAttachmentDraft, defaultPdfAttachment, getAttachment, getAttachmentByItem, listAttachmentRows, pdfRepairBatch, preparePdfDownload, repairAttachments, scheduleCoverCleanup, setAttachmentCleanup, stopCoverCleanup } from '@main/domains/attachments'
 import { type CanvasService, createCanvasService } from '@main/domains/canvas'
 import { type DownloadWorkflowDeps } from '@main/domains/download'
-import { activeFigures, type AttachmentFiles, cancelForFile, createPaperTextSource, createRunner, DetectPool, ExtractorService, type ExtractResult, type FigureDeps, hasFiguresTaskForPaper, listFigures, listFormulas, onAttachmentsChanged, type PageLayoutResult, removeSourceDir, repair, resolveFigureFilePath, rewritePdfPath, rewritePdfPathPrefix, startExtraction, stopRepair } from '@main/domains/extract'
+import { activeFigures, type AttachmentFiles, cancelForFile, createPaperTextSource, createRunner, DetectPool, ExtractorService, type FigureDeps, hasFiguresTaskForPaper, listFigures, listFormulas, onAttachmentsChanged, removeSourceDir, repair, resolveFigureFilePath, rewritePdfPath, rewritePdfPathPrefix, startExtraction, stopRepair } from '@main/domains/extract'
 import { purgeOverleafDataForPaper } from '@main/domains/latex'
 import { EasyScholarService, getPaper } from '@main/domains/papers'
 import { LibrarySearchClient } from '@main/domains/search/local'
@@ -32,7 +32,7 @@ import {
   normalizeOnnxInferenceDevice,
 } from '@shared/lib/inferenceDevice'
 import { clampRange, DETECT_CONCURRENCY, EXTRACT_CONCURRENCY } from '@shared/lib/settingsMeta'
-import { type PaperDetail, type TranslateDetectResult } from '@shared/types'
+import { type PaperDetail } from '@shared/types'
 import log from 'electron-log/main'
 
 export type Json = Record<string, unknown>
@@ -61,11 +61,7 @@ export interface Deps {
   emit: Emitter
   /** 「活跃阅读」门控（阅读进度证据采纳判定）：由主进程以标签注册表实现 */
   isReadingActive: (paperId: string) => boolean
-  /** 摘要检测任务回值桥（rowId → resolve；任务结算时由 runner 回调兑现） */
-  abstractWaiters: Map<string, (v: PageLayoutResult) => void>
-  /** 手动大纲检测任务回值桥（rowId → resolve）。 */
-  outlineWaiters: Map<string, (v: TranslateDetectResult) => void>
-  /** 翻译服务（编排器：检测回值桥在此域） */
+  /** PDF 翻译编排服务。 */
   trans: TranslateService
   // Overleaf 本机记录清理端口。
   latex: {
@@ -251,67 +247,14 @@ async function prepareBackend(
       }
     },
   }
-  // 摘要检测的 Promise 桥：路由插行后登记，worker 结算时兑现
-  const abstractWaiters = new Map<string, (v: PageLayoutResult) => void>()
-  const outlineWaiters = new Map<string, (v: TranslateDetectResult) => void>()
-  const extractionWaiters = new Map<string, Array<(result: ExtractResult) => void>>()
   // 版面检测池先建（runner 页框供给依赖；并发按设置初值在下方应用）
   const detectPool = new DetectPool({ localHandle })
-  // 翻译服务先行构造（检测回值桥进 runner；extractor 引用在创建后回填）
-  const trans = new TranslateService({
-    core,
-    emit,
-    getSettings: () => getSettings(core),
-  })
-
-  const runner = createRunner(
-    {
-      core,
-      detectPool,
-      emit,
-      taskWaiters: extractionWaiters,
-    },
-    (rowId, result) => {
-      const resolve = abstractWaiters.get(rowId)
-      if (resolve) {
-        abstractWaiters.delete(rowId)
-        resolve(result)
-      }
-    },
-    (rowId, result: TranslateDetectResult) => {
-      trans.resolveDetect(rowId, result)
-      const resolve = outlineWaiters.get(rowId)
-      if (resolve) {
-        outlineWaiters.delete(rowId)
-        resolve(result)
-      }
-    },
-  )
-  // 抢占统计经广播事件推给渲染层（设置页实时展示）
-  const resolveCancelledWaiters = (rowId: string): void => {
-    const abstract = abstractWaiters.get(rowId)
-    if (abstract) {
-      abstractWaiters.delete(rowId)
-      abstract({ abstract: null, error: '任务已取消' })
-    }
-    trans.resolveDetect(rowId, { pages: null, cancelled: true, error: '任务已取消' })
-    const outline = outlineWaiters.get(rowId)
-    if (outline) {
-      outlineWaiters.delete(rowId)
-      outline({ pages: null, error: '任务已取消' })
-    }
-    const waiters = extractionWaiters.get(rowId)
-    if (waiters) {
-      extractionWaiters.delete(rowId)
-      for (const resolve of waiters) resolve({ type: 'cancelled' })
-    }
-  }
+  const runner = createRunner({ core, detectPool, emit })
   const extractor = new ExtractorService(
     core,
     attachmentFiles,
     runner,
     s => emit('extract-stats', s),
-    resolveCancelledWaiters,
   )
   // 并行进程数按设置初值装配
   const settings = getSettings(core)
@@ -321,12 +264,17 @@ async function prepareBackend(
   detectPool.setInferenceDevice(inferenceDevice, gpuDeviceId)
   extractor.setConcurrency(clampRange(settings.extractConcurrency, EXTRACT_CONCURRENCY))
   detectPool.setConcurrency(clampRange(settings.detectConcurrency, DETECT_CONCURRENCY))
+  const trans = new TranslateService({
+    core,
+    extractor,
+    emit,
+    getSettings: () => getSettings(core),
+  })
   const figDeps: FigureDeps = {
     core,
     extractor,
     detectPool,
     emit,
-    taskWaiters: extractionWaiters,
     files: attachmentFiles,
   }
   setAttachmentCleanup(core, (paperId, attachmentId) => {
@@ -378,8 +326,6 @@ async function prepareBackend(
       onAttachmentsChanged: paperId => onAttachmentsChanged(figDeps, paperId),
     },
   }
-  // 回填 extractor 引用（编排期才使用，构造顺序无碍）
-  trans.attachExtractor(extractor)
   // agent 读图工具的图片源能力（extract 域实现；agent 域不 import extract 域）
   const imageSource: FigureImageSource = {
     listFigures: paperId =>
@@ -444,8 +390,6 @@ async function prepareBackend(
     detectPool,
     emit,
     isReadingActive,
-    abstractWaiters,
-    outlineWaiters,
     trans,
     latex: {
       purgeOverleafDataForPaper: paperId => purgeOverleafDataForPaper(localHandle, paperId),

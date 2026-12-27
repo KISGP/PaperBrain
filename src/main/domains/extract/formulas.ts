@@ -2,9 +2,9 @@ import { type AttachmentFiles } from '@main/domains/extract/attachmentFiles'
 import { type DetectPool } from '@main/domains/extract/detectPool'
 import { installedModels, layoutModelFile, requireModels } from '@main/domains/extract/modelAssets'
 import { groupFormulaRegions } from '@main/domains/extract/pipeline/grouping'
-import { activeFormulaAt, activeFormulaAtForAttachment, activeFormulas, getTask, insertTask, latestTaskForAttachment, setPriority } from '@main/domains/extract/repos/extractTasks'
+import { activeFormulaAt, activeFormulaAtForAttachment, activeFormulas, getTask, insertTask, latestTaskForAttachment } from '@main/domains/extract/repos/extractTasks'
 import { findFormulaAt } from '@main/domains/extract/repos/formulas'
-import { type ExtractorService, type ExtractResult } from '@main/domains/extract/service'
+import { type ExtractorService } from '@main/domains/extract/service'
 import { type Core } from '@main/infra/core'
 import { attachmentPath } from '@main/infra/paths'
 import { type FormulaItem, type FormulaRegionRect } from '@shared/types'
@@ -31,7 +31,6 @@ export interface FormulaDeps {
   core: Core
   extractor: ExtractorService
   detectPool: Pick<DetectPool, 'request'>
-  taskWaiters: Map<string, Array<(result: ExtractResult) => void>>
   files: AttachmentFiles
 }
 
@@ -150,7 +149,9 @@ export async function extractAt(
     row => row.attachmentId === attachment.id,
   )
   if (activeFull && (activeFull.state === 'running' || (models.layout && models.formula))) {
-    const result = await waitForTask(deps, activeFull.id, 50)
+    const result = await deps.extractor.waitForExtraction(activeFull.id)
+    if (result.type === 'cancelled')
+      throw new Error('公式提取已取消')
     if (result.type === 'error')
       throw new Error(result.message || '公式提取失败')
     const afterFull = findFormulaAt(
@@ -210,7 +211,7 @@ export async function extractAt(
   if (!taskId)
     throw new Error('无法创建公式识别任务')
 
-  const result = await waitForTask(deps, taskId, 50)
+  const result = await deps.extractor.waitForExtraction(taskId)
   if (result.type === 'error')
     throw new Error(result.message || '公式识别失败')
   if (result.type === 'cancelled')
@@ -249,7 +250,12 @@ export async function ensureAttachmentFormulas(
       paperId,
       attachmentId,
     )
-    for (const active of activePointTasks) await waitForTask(deps, active.id, 50)
+    // 同批点选任务可能乱序结束，必须在首次等待前登记全部任务。
+    if (activePointTasks.length) {
+      const results = await Promise.all(activePointTasks.map(active => deps.extractor.waitForExtraction(active.id)))
+      if (results.some(result => result.type === 'cancelled'))
+        throw new Error('公式识别已取消')
+    }
 
     let task = latestTaskForAttachment(deps.core.localHandle, attachmentId, 'formulas')
     if (task?.state === 'done' && hasFormulaOutputVersion(task.outputs))
@@ -274,33 +280,12 @@ export async function ensureAttachmentFormulas(
     if (!task)
       throw new Error('无法创建公式提取任务')
 
-    const wait = new Promise<ExtractResult>((resolve) => {
-      const callbacks = deps.taskWaiters.get(task.id) ?? []
-      callbacks.push(resolve)
-      deps.taskWaiters.set(task.id, callbacks)
-    })
-    setPriority(deps.core.localHandle, task.id, 50)
-    deps.extractor.notify()
-    const result = await wait
+    const result = await deps.extractor.waitForExtraction(task.id)
     if (result.type === 'error')
       throw new Error(result.message || '公式提取失败')
     if (result.type === 'cancelled')
       throw new Error('公式提取已取消')
   }
-}
-
-/**
- * @description 等待指定任务结算并提升到交互优先级。
- */
-async function waitForTask(deps: FormulaDeps, taskId: string, priority: number): Promise<ExtractResult> {
-  const wait = new Promise<ExtractResult>((resolve) => {
-    const callbacks = deps.taskWaiters.get(taskId) ?? []
-    callbacks.push(resolve)
-    deps.taskWaiters.set(taskId, callbacks)
-  })
-  setPriority(deps.core.localHandle, taskId, priority)
-  deps.extractor.notify()
-  return wait
 }
 
 /**

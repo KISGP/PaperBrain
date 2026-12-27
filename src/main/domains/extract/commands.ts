@@ -65,11 +65,7 @@ export const commands: Record<string, Cmd> = {
     })
     if (!rowId)
       return { abstract: null }
-    const wait = new Promise((resolve) => {
-      d.abstractWaiters.set(rowId, resolve)
-    })
-    d.extractor.notify()
-    return wait
+    return d.extractor.waitForAbstract(rowId)
   },
 
   /* 提取引擎抢占统计（设置页展示；实时增量经 extract-stats 事件） */
@@ -161,7 +157,6 @@ export const commands: Record<string, Cmd> = {
         core: d.core,
         extractor: d.extractor,
         detectPool: d.figDeps.detectPool,
-        taskWaiters: d.figDeps.taskWaiters,
         files: d.files,
       },
       typeof a.paperId === 'string'
@@ -191,7 +186,6 @@ export const commands: Record<string, Cmd> = {
       {
         core: d.core,
         extractor: d.extractor,
-        waiters: d.outlineWaiters,
         files: d.files,
       },
       String(a.paperId ?? ''),

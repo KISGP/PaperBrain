@@ -24,7 +24,6 @@ import { clampRange, TRANSLATE_CACHE_TTL_DEF, TRANSLATE_CONCURRENCY } from '@sha
 import { isCommercialTranslateEngine, isWordEngineExtra, type TranslateCommercialCfgs } from '@shared/lib/translateEngines'
 import {
   type TranslateBlockData,
-  type TranslateDetectResult,
   type TranslatePageData,
   type TranslatePageRange,
   type TranslateProgress,
@@ -36,6 +35,7 @@ import log from 'electron-log/main'
 const trLog = log.scope('translate')
 
 export interface TranslateDeps {
+  extractor: ExtractorService
   core: Core
   emit: Emitter
   getSettings: () => Record<string, unknown>
@@ -286,39 +286,19 @@ function ctxFor(b: TranslateBlockData, docTitle: string | null, recentTitle: str
 
 export class TranslateService {
   private deps: TranslateDeps
-  private extractor: ExtractorService | null = null
   private running = new Map<string, RunningJob>()
-  private detectWaiters = new Map<string, (v: TranslateDetectResult) => void>()
   /** LLM 并发闸：单实例跨论文任务共享额度（容量随设置在 start 时调整） */
   private llmSlots = new DynamicSemaphore(TRANSLATE_CONCURRENCY.def)
 
   /**
    * @description 组装翻译编排服务。
    * @param deps 依赖包（事件广播与设置读取）。
-   * @remarks 构造即接线 LLM 内部警告日志出口（不接线则批失败完全静默）；构造即清扫过期缓存条目（TTL>0 时）。
+   * @remarks 构造即接线 LLM 内部警告日志出口（不接线则批失败完全静默）。
    */
   constructor(deps: TranslateDeps) {
     this.deps = deps
     // LLM/管线内部失败经此出口落日志（不接线则批失败完全静默，排障无据）
     setLlmLogger(msg => trLog.warn(msg))
-  }
-
-  /**
-   * @description 装配期回填提取引擎引用（构造时引擎尚未创建；编排期才使用）。
-   */
-  attachExtractor(extractor: ExtractorService): void {
-    this.extractor = extractor
-  }
-
-  /**
-   * @description 检测任务回值桥（extract 引擎 runner.settled 回调进入）。
-   */
-  resolveDetect(rowId: string, result: TranslateDetectResult): void {
-    const resolve = this.detectWaiters.get(rowId)
-    if (!resolve)
-      return
-    this.detectWaiters.delete(rowId)
-    resolve(result)
   }
 
   /**
@@ -332,9 +312,6 @@ export class TranslateService {
   start(attachmentId: string, pageRange?: string): string {
     if (isStorageFrozen())
       throw new Error('存储位置迁移中，暂时无法开始翻译')
-    const extractor = this.extractor
-    if (!extractor)
-      throw new Error('提取引擎未就绪')
     if (this.running.has(attachmentId))
       throw new Error('该附件正在翻译中')
     const selectedRanges = parsePageRanges(pageRange)
@@ -393,7 +370,7 @@ export class TranslateService {
       commercial,
       abort: new AbortController(),
       completion: Promise.resolve()
-        .then(() => this.orchestrate(job, extractor, cfg, pdfPath, refreshGlossary, cacheCutoffMs))
+        .then(() => this.orchestrate(job, cfg, pdfPath, refreshGlossary, cacheCutoffMs))
         .catch((error: unknown) => {
           trLog.error(`翻译终态广播失败 ${rowId}：`, error)
         }),
@@ -430,9 +407,8 @@ export class TranslateService {
   private abortJob(job: RunningJob): void {
     if (job.abort.signal.aborted)
       return
-    this.extractor?.cancelTask(job.runId)
+    this.deps.extractor.cancelTask(job.runId)
     job.abort.abort()
-    this.resolveDetect(job.runId, { pages: null, cancelled: true })
   }
 
   /**
@@ -458,7 +434,6 @@ export class TranslateService {
   /**
    * @description 编排主流程（后台异步）：检测 → 规则 → 术语 → 翻译 → 回填落附件。
    * @param job 运行中的翻译任务。
-   * @param extractor 版面检测任务的提取引擎。
    * @param cfg 翻译端点配置（仅 LLM 类引擎消费）。
    * @param pdfPath 源 PDF 路径。
    * @param refreshGlossary 当前范围或最近一次部分翻译要求补充术语。
@@ -466,7 +441,6 @@ export class TranslateService {
    */
   private async orchestrate(
     job: RunningJob,
-    extractor: ExtractorService,
     cfg: TranslateLlmConfig,
     pdfPath: string,
     refreshGlossary: boolean,
@@ -475,20 +449,18 @@ export class TranslateService {
     const { core, emit } = this.deps
     const { runId, paperId, attachmentId, fileName } = job
     const signal = job.abort.signal
+    let detecting = true
     let outcome: TranslateOutcome
     try {
       signal.throwIfAborted()
-      const wait = new Promise<TranslateDetectResult>((resolve) => {
-        this.detectWaiters.set(job.runId, resolve)
-      })
       emit('translate-started', {
         runId,
         paperId,
         attachmentId,
         fileName,
       } satisfies TranslateRun)
-      extractor.notify()
-      const detected = await wait
+      const detected = await this.deps.extractor.waitForPages(runId)
+      detecting = false
       if (detected.cancelled)
         job.abort.abort()
       signal.throwIfAborted()
@@ -684,9 +656,9 @@ export class TranslateService {
       outcome = { event: 'translate-done', failedPages }
     }
     catch (error) {
-      if (this.detectWaiters.has(job.runId)) {
+      if (detecting && !signal.aborted) {
         try {
-          extractor.cancelTask(job.runId)
+          this.deps.extractor.cancelTask(job.runId)
         }
         catch (cleanupError) {
           trLog.error(`版面检测清理失败 ${job.runId}：`, cleanupError)
@@ -705,7 +677,6 @@ export class TranslateService {
       }
     }
     finally {
-      this.detectWaiters.delete(job.runId)
       this.running.delete(job.attachmentId)
     }
     const { event, ...details } = outcome

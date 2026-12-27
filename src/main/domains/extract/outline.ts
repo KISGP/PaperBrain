@@ -6,7 +6,7 @@ import { type ExtractorService } from '@main/domains/extract/service'
 import { type Core } from '@main/infra/core'
 import { attachmentPath } from '@main/infra/paths'
 import { LAYOUT_CLS } from '@shared/lib/layoutModel'
-import { type PdfOutlineNode, type TranslateDetectResult } from '@shared/types'
+import { type PdfOutlineNode } from '@shared/types'
 import { existsSync } from 'fs-extra'
 
 /**
@@ -15,7 +15,6 @@ import { existsSync } from 'fs-extra'
 export interface OutlineDeps {
   core: Core
   extractor: ExtractorService
-  waiters: Map<string, (result: TranslateDetectResult) => void>
   files: AttachmentFiles
 }
 
@@ -65,7 +64,7 @@ export function getForAttachment(
 
 /**
  * @description 扫描 PDF 全文并保存识别到的平铺标题大纲。
- * @param deps 检测任务依赖与回值桥。
+ * @param deps 检测任务依赖。
  * @param paperId 论文 id。
  * @param fileName PDF 附件文件名。
  * @returns 按阅读顺序排列的标题节点。
@@ -76,7 +75,7 @@ export async function extractForAttachment(
   paperId: string,
   fileName: string,
 ): Promise<PdfOutlineNode[]> {
-  const { core, extractor, waiters } = deps
+  const { core, extractor } = deps
   const { attachmentId, path } = resolvePdf(core, deps.files, paperId, fileName)
   const saved = get(core.handle, attachmentId)
   if (saved)
@@ -93,9 +92,7 @@ export async function extractForAttachment(
   })
   if (!rowId)
     throw new Error('该 PDF 的大纲正在提取')
-  const wait = new Promise<TranslateDetectResult>(resolve => waiters.set(rowId, resolve))
-  extractor.notify()
-  const result = await wait
+  const result = await extractor.waitForPages(rowId)
   if (!result.pages || result.error)
     throw new Error(result.error || 'PDF 大纲检测失败')
 

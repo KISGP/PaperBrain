@@ -13,10 +13,11 @@
   └─ figures.onAttachmentsChanged：以（paperId, attachmentId, kind=figures, priority=0）插任务行
   └─ extractor.notify()：引擎立即认领派发（有任务即拉起工作进程，无任务零动作）
 
-Add 页摘要 = insertTask(kind=pageLayout, priority=50) + Promise 桥接 rowId（结算时兑现；
-同路径进行中则静默回 {abstract:null}）
-翻译触发 = insertTask(kind=translateDetect, priority=50) + 回值桥（编排层等检测页数据；所选页码范围随任务参数持久化）
-阅读窗提取大纲 = insertTask(kind=outline, priority=50) + 回值桥（全篇收集 paragraph_title 块并保存到 attachment_outlines）
+Add 页摘要 = insertTask(kind=pageLayout, priority=50) + extractor.waitForAbstract(rowId)（同路径进行中则静默回 {abstract:null}）
+翻译触发 = insertTask(kind=translateDetect, priority=50) + extractor.waitForPages(rowId)（所选页码范围随任务参数持久化）
+阅读窗提取大纲 = insertTask(kind=outline, priority=50) + extractor.waitForPages(rowId)（全篇收集 paragraph_title 块并保存到 attachment_outlines）
+图表与公式导出 = extractor.waitForExtraction(rowId)，同一行可供多个请求等待
+提取引擎按任务行登记等待者，抢占和迁移暂停时保留，终态或退出时统一释放。
 手动提取 = 活跃行 priority 改 50（运行中则抢占回流重跑）
 
 引擎 dispatch：pending 行按 priority DESC, seq ASC, created_at ASC → 原子认领（state=running）

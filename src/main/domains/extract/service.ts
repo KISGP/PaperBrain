@@ -8,7 +8,7 @@
 
 import { type AttachmentFiles } from '@main/domains/extract/attachmentFiles'
 import { type ExtractModelPaths, installedModels } from '@main/domains/extract/modelAssets'
-import { activeFigures, activeForAttachment, cancelByPaper, cancelTask, claimById, claimNext, deleteByAttachment, deleteByPaper, maxSeq, peekNextPending, requeueOrphans, requeueTask, setPriority, settleTask, sweepOrphans } from '@main/domains/extract/repos/extractTasks'
+import { activeFigures, activeForAttachment, cancelByPaper, cancelTask, claimById, claimNext, deleteByAttachment, deleteByPaper, getTask, maxSeq, peekNextPending, requeueOrphans, requeueTask, setPriority, settleTask, sweepOrphans } from '@main/domains/extract/repos/extractTasks'
 import { deleteByAttachments } from '@main/domains/extract/repos/layoutCache'
 import { type PoolSlot, SLOT_IDLE_DESTROY_MS, SlotPoolBase } from '@main/domains/extract/slotPool'
 import { type Core } from '@main/infra/core'
@@ -125,6 +125,8 @@ export type ExtractResult
  */
 export interface PageLayoutResult { abstract: string | null, error?: string }
 
+type TaskResult = ExtractResult | PageLayoutResult | TranslateDetectResult
+
 export type { ExtractStats }
 
 /**
@@ -154,8 +156,6 @@ interface Running {
   cancelling: boolean
   /** 取消完成后优先认领的等待行 id（抢占腾位用；null=常规派发） */
   cancelThenClaim: string | null
-  /** 取消完成后是否回 pending（抢占回流 true；纯取消 false） */
-  requeueOnCancel: boolean
   cancelTimer: NodeJS.Timeout | null
   timer: NodeJS.Timeout | null
   pageAbort: AbortController
@@ -178,13 +178,13 @@ export interface RowRunner {
   boxFor: (row: ExtractTaskRow, page: number, models: ExtractModelPaths, signal: AbortSignal) => Promise<LayoutBox[]>
   // 图表提交抛错时，引擎将工作进程的成功回报转换为任务失败。
   commitFigures: (row: ExtractTaskRow, result: Extract<ExtractResult, { type: 'done' }>) => void
-  settled: (row: ExtractTaskRow, result: ExtractResult | PageLayoutResult | TranslateDetectResult) => void
+  settled: (row: ExtractTaskRow, result: ExtractResult) => ExtractResult
 }
 
 /**
  * @description 回值按任务种类归一：检测类带 error 真因（结算记 failed），figures 直接失败
  */
-function errorValue(p: Running, message: string): ExtractResult | PageLayoutResult | TranslateDetectResult {
+function errorValue(p: Running, message: string): TaskResult {
   if (p.kind === 'pageLayout')
     return { abstract: null, error: message }
   if (KIND_INFO[p.kind].isDetect)
@@ -203,8 +203,8 @@ export class ExtractorService extends SlotPoolBase<Running> {
   private seq = 0
   private stats: ExtractStats = { count: 0, wastedMs: 0 }
   private onStats: ((s: ExtractStats) => void) | null
-  /** 排队行被取消时兑现业务 waiter；waiter 表由装配层持有 */
-  private onTaskCancelled: ((rowId: string) => void) | null
+  // 同一任务可被多个导出请求复用，抢占回队时保留等待者。
+  private readonly waiters = new Map<string, Set<(result: TaskResult) => void>>()
   private dispatchEnabled = false
   private dispatching = false
   /** 派发重入期间合并的补派发请求（microtask 续跑） */
@@ -218,14 +218,12 @@ export class ExtractorService extends SlotPoolBase<Running> {
    * @param files 附件读取端口。
    * @param runner 任务结算回调。
    * @param onStats 抢占统计回调。
-   * @param onTaskCancelled 排队任务取消时的 waiter 兑现回调。
    */
   constructor(
     core: Core,
     private readonly files: AttachmentFiles,
     runner: RowRunner,
     onStats?: (s: ExtractStats) => void,
-    onTaskCancelled?: (rowId: string) => void,
   ) {
     super()
     this.core = core
@@ -233,7 +231,6 @@ export class ExtractorService extends SlotPoolBase<Running> {
     this.localHandle = core.localHandle
     this.runner = runner
     this.onStats = onStats ?? null
-    this.onTaskCancelled = onTaskCancelled ?? null
   }
 
   /**
@@ -260,6 +257,82 @@ export class ExtractorService extends SlotPoolBase<Running> {
    */
   notify(): void {
     this.dispatch()
+  }
+
+  /**
+   * @description 先登记结果接收者再派发，避免同步结算丢失；只为仍在队列中的任务等待。
+   * @param rowId 持久化任务行标识。
+   */
+  private waitForResult(rowId: string): Promise<TaskResult> {
+    const pending = this.waiters.get(rowId)
+    if (pending)
+      return new Promise(resolve => pending.add(resolve))
+    const row = getTask(this.localHandle, rowId)
+    if (!row || row.state === 'cancelled')
+      return Promise.resolve({ type: 'cancelled' })
+    if (row.state !== 'pending' && row.state !== 'running')
+      throw new Error(row.lastError || '提取任务已结束，无法再获取结果。')
+    if (row.priority < 50)
+      setPriority(this.localHandle, rowId, 50)
+    const wait = new Promise<TaskResult>((resolve) => {
+      this.waiters.set(rowId, new Set([resolve]))
+    })
+    try {
+      this.dispatch()
+    }
+    catch (error) {
+      this.finishWaiters(rowId, {
+        type: 'error',
+        message: String(error),
+      })
+      throw error
+    }
+    return wait
+  }
+
+  /**
+   * @description 结束指定任务的全部等待，迟到的重复结算不再生效。
+   */
+  private finishWaiters(rowId: string, result: TaskResult): void {
+    const pending = this.waiters.get(rowId)
+    if (!pending)
+      return
+    this.waiters.delete(rowId)
+    for (const resolve of pending) resolve(result)
+  }
+
+  /**
+   * @description 等待图表、公式或点选公式的业务结算结果。
+   */
+  async waitForExtraction(rowId: string): Promise<ExtractResult> {
+    const result = await this.waitForResult(rowId)
+    if (!('type' in result))
+      throw new Error('提取任务结果类型不匹配。')
+    return result
+  }
+
+  /**
+   * @description 等待摘要检测，取消时保留空摘要语义。
+   */
+  async waitForAbstract(rowId: string): Promise<PageLayoutResult> {
+    const result = await this.waitForResult(rowId)
+    if ('abstract' in result)
+      return result
+    if ('type' in result && result.type === 'cancelled')
+      return { abstract: null, error: '任务已取消' }
+    throw new Error('摘要检测结果类型不匹配。')
+  }
+
+  /**
+   * @description 等待翻译或大纲检测并保留显式取消状态。
+   */
+  async waitForPages(rowId: string): Promise<TranslateDetectResult> {
+    const result = await this.waitForResult(rowId)
+    if ('pages' in result)
+      return result
+    if ('type' in result && result.type === 'cancelled')
+      return { pages: null, cancelled: true, error: '任务已取消' }
+    throw new Error('版面检测结果类型不匹配。')
   }
 
   /**
@@ -301,7 +374,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
       }
       else {
         cancelTask(this.localHandle, row.id)
-        this.onTaskCancelled?.(row.id)
+        this.finishWaiters(row.id, { type: 'cancelled' })
       }
     }
     for (const p of runningRows) this.settle(p, { type: 'cancelled' })
@@ -316,7 +389,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
       this.settle(running, { type: 'cancelled' })
     }
     else if (cancelTask(this.localHandle, rowId)) {
-      this.onTaskCancelled?.(rowId)
+      this.finishWaiters(rowId, { type: 'cancelled' })
       this.dispatch()
     }
   }
@@ -332,7 +405,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
     const cancelledIds = cancelByPaper(this.localHandle, paperId)
     for (const id of cancelledIds) {
       if (!runningIds.has(id))
-        this.onTaskCancelled?.(id)
+        this.finishWaiters(id, { type: 'cancelled' })
     }
     for (const p of runningRows) this.settle(p, { type: 'cancelled' })
   }
@@ -364,7 +437,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
       const p = this.runningByRow(row.id)
       if (p) {
         setPriority(this.localHandle, row.id, 50)
-        this.preemptRunning(p, { requeue: true, priority: 50 })
+        this.preemptRunning(p, { priority: 50 })
       }
       else {
         setPriority(this.localHandle, row.id, 50)
@@ -415,7 +488,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
         if (!victim)
           break
         // 协作取消 victim，腾位后由 finishCancel 优先派发 waiter（waiter 仍是 pending，不动）
-        this.preemptRunning(victim, { requeue: true, nextClaimId: waiter.id })
+        this.preemptRunning(victim, { nextClaimId: waiter.id })
         break
       }
     }
@@ -458,7 +531,7 @@ export class ExtractorService extends SlotPoolBase<Running> {
    */
   private preemptRunning(
     p: Running,
-    opts: { requeue: boolean, priority?: number, nextClaimId?: string },
+    opts: { priority?: number, nextClaimId?: string },
   ): void {
     const wastedMs = Math.max(0, Date.now() - p.startedAt)
     this.stats = { count: this.stats.count + 1, wastedMs: this.stats.wastedMs + wastedMs }
@@ -489,7 +562,6 @@ export class ExtractorService extends SlotPoolBase<Running> {
     p.cancelling = true
     p.pageAbort.abort()
     p.cancelThenClaim = opts.nextClaimId ?? null
-    p.requeueOnCancel = opts.requeue
     const proc = p.entry?.proc
     if (!proc) {
       this.finishCancel(p)
@@ -577,7 +649,6 @@ export class ExtractorService extends SlotPoolBase<Running> {
       startedSeq: maxSeq(this.localHandle),
       cancelling: false,
       cancelThenClaim: null,
-      requeueOnCancel: false,
       cancelTimer: null,
       timer: null,
       pageAbort: new AbortController(),
@@ -700,7 +771,10 @@ export class ExtractorService extends SlotPoolBase<Running> {
       return
     }
     if (msg.type === 'cancelled') {
-      this.finishCancel(p)
+      if (p.cancelling)
+        this.finishCancel(p)
+      else
+        this.settle(p, { type: 'cancelled' })
       return
     }
     if (p.kind === 'figures' && p.cancelling && (msg.type === 'done' || msg.type === 'error')) {
@@ -782,9 +856,28 @@ export class ExtractorService extends SlotPoolBase<Running> {
   /**
    * @description 提交图表产物后写入任务终态，再通知业务层并继续派发。
    */
-  private settle(p: Running, result: ExtractResult | PageLayoutResult | TranslateDetectResult): void {
+  private settle(p: Running, result: TaskResult): void {
     if (p.settled)
       return
+    try {
+      this.finishWaiters(p.rowId, this.commitResult(p, result))
+    }
+    catch (error) {
+      const message = `提取任务结算失败：${String(error)}`
+      engLog.error(p.label, message)
+      this.finishWaiters(p.rowId, errorValue(p, message))
+      throw error
+    }
+    finally {
+      if (p.settled)
+        this.dispatch()
+    }
+  }
+
+  /**
+   * @description 释放运行槽，写入持久化终态并完成图表或公式的业务结算。
+   */
+  private commitResult(p: Running, result: TaskResult): TaskResult {
     const cancelled = 'type' in result && result.type === 'cancelled'
     if (cancelled)
       cancelTask(this.localHandle, p.rowId)
@@ -873,14 +966,16 @@ export class ExtractorService extends SlotPoolBase<Running> {
       }
     }
     this.scheduleIdleSweep()
+    if (KIND_INFO[p.kind].isDetect || !('type' in result))
+      return result
     try {
-      this.runner.settled(p.row, result)
+      return this.runner.settled(p.row, result)
     }
     catch (e) {
       engLog.error(`结算回调失败 ${p.label}: ${e instanceof Error
         ? e.message
         : String(e)}`)
-      if (p.kind !== 'figures' && 'type' in result && result.type === 'done') {
+      if (p.kind !== 'figures' && result.type === 'done') {
         try {
           settleTask(this.localHandle, p.rowId, 'failed', {
             lastError: `业务结算失败: ${e instanceof Error
@@ -893,9 +988,10 @@ export class ExtractorService extends SlotPoolBase<Running> {
             ? e2.message
             : String(e2)}`)
         }
+        return errorValue(p, `业务结算失败：${String(e)}`)
       }
+      return result
     }
-    this.dispatch()
   }
 
   /**
@@ -904,15 +1000,16 @@ export class ExtractorService extends SlotPoolBase<Running> {
   private finishCancel(p: Running): void {
     if (p.settled)
       return
-    if (p.cancelTimer) {
-      clearTimeout(p.cancelTimer)
-      p.cancelTimer = null
-    }
+    p.settled = true
     const next = p.cancelThenClaim
-    const requeue = p.requeueOnCancel
     this.detach(p)
-    if (requeue)
+    try {
       requeueTask(this.localHandle, p.rowId)
+    }
+    catch (error) {
+      this.finishWaiters(p.rowId, errorValue(p, `提取任务重新排队失败：${String(error)}`))
+      throw error
+    }
     this.resumeDispatch(next)
   }
 
@@ -922,20 +1019,11 @@ export class ExtractorService extends SlotPoolBase<Running> {
   private forceCancelTimeout(p: Running): void {
     if (p.settled)
       return
-    if (p.cancelTimer) {
-      clearTimeout(p.cancelTimer)
-      p.cancelTimer = null
-    }
-    const next = p.cancelThenClaim
-    const requeue = p.requeueOnCancel
     if (p.entry) {
       this.destroySlot(p.entry)
       p.entry = null
     }
-    this.detach(p)
-    if (requeue)
-      requeueTask(this.localHandle, p.rowId)
-    this.resumeDispatch(next)
+    this.finishCancel(p)
   }
 
   /**
@@ -976,7 +1064,8 @@ export class ExtractorService extends SlotPoolBase<Running> {
     for (const p of running) {
       try {
         cancelTask(this.localHandle, p.rowId)
-        this.runner.settled(p.row, { type: 'cancelled' })
+        if (!KIND_INFO[p.kind].isDetect)
+          this.runner.settled(p.row, { type: 'cancelled' })
       }
       catch (e) {
         engLog.error(`退出清算失败 ${p.label}: ${e instanceof Error
@@ -984,6 +1073,8 @@ export class ExtractorService extends SlotPoolBase<Running> {
           : String(e)}`)
       }
     }
+    for (const id of this.waiters.keys())
+      this.finishWaiters(id, { type: 'cancelled' })
   }
 
   /**

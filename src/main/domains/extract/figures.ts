@@ -9,15 +9,13 @@ import { type AttachmentFiles } from '@main/domains/extract/attachmentFiles'
 import { type DetectPool } from '@main/domains/extract/detectPool'
 import { formulaAtTargetFromOutputs, reusesStoredFormulas } from '@main/domains/extract/formulas'
 import { formulaModelFiles, installedModel, layoutModelFile, requireModels } from '@main/domains/extract/modelAssets'
-import { activeFigures, activeFormulaAtForAttachment, activeFormulas, countActiveDoc, figureTasksByOutputFor, findActiveFigures, getTask, hasActiveDocTask, hasActiveForPaper, insertTask, parseTaskOutputs, parseTranslatePageRanges, setOutputs, setPriority, taskRowsByAttachment } from '@main/domains/extract/repos/extractTasks'
+import { activeFigures, activeFormulaAtForAttachment, activeFormulas, countActiveDoc, figureTasksByOutputFor, findActiveFigures, getTask, hasActiveDocTask, hasActiveForPaper, insertTask, parseTaskOutputs, parseTranslatePageRanges, setOutputs, taskRowsByAttachment } from '@main/domains/extract/repos/extractTasks'
 import { clearFiguresFor, insertFigure, listFiguresForAttachment } from '@main/domains/extract/repos/figures'
 import { clearFormulasFor, clearFormulasWithoutRegion, getFormulaById, insertFormula, listStoredFormulaRegions } from '@main/domains/extract/repos/formulas'
 import { clearReferencesFor, insertReference } from '@main/domains/extract/repos/references'
 import {
   type ExtractEvent,
   type ExtractorService,
-  type ExtractResult,
-  type PageLayoutResult,
   type RowRunner,
 } from '@main/domains/extract/service'
 import { getSettings } from '@main/domains/settings'
@@ -26,7 +24,7 @@ import { type ExtractTaskRow } from '@main/infra/db/drizzle'
 import { checkedFilePath } from '@main/infra/files/operations'
 import { isStorageFrozen } from '@main/infra/freeze'
 import { attachmentPath, attachmentsRoot, figureAssetRelPath, figureKindDirName, figureThumbName, resolveFolder } from '@main/infra/paths'
-import { type FigureKind, type TranslateDetectResult } from '@shared/types'
+import { type FigureKind } from '@shared/types'
 import log from 'electron-log/main'
 import { existsSync, lstatSync, readdirSync, renameSync, rmSync, statSync } from 'fs-extra'
 
@@ -52,7 +50,6 @@ export interface FigureDeps {
   extractor: ExtractorService
   detectPool: DetectPool
   emit: Emitter
-  taskWaiters: Map<string, Array<(result: ExtractResult) => void>>
   files: AttachmentFiles
 }
 
@@ -293,16 +290,14 @@ function discardFigureDirs(itemDir: string, row: ExtractTaskRow): void {
 }
 
 /**
- * @description 为任务引擎提供载荷、页框、产物提交、结算通知和检测结果回调。
+ * @description 为任务引擎提供载荷、页框、产物提交、结算通知和公式结果。
  */
 export function createRunner(
-  deps: Pick<FigureDeps, 'core' | 'detectPool' | 'emit' | 'taskWaiters'>,
-  onAbstract: (rowId: string, result: PageLayoutResult) => void,
-  onTranslateDetect: (rowId: string, result: TranslateDetectResult) => void,
+  deps: Pick<FigureDeps, 'core' | 'detectPool' | 'emit'>,
 ): RowRunner {
-  const { core, detectPool, emit, taskWaiters } = deps
+  const { core, detectPool, emit } = deps
   const figureRuns = new WeakMap<ExtractTaskRow, FigureRun>()
-  const formulaAtRows = new Map<string, string>()
+  const formulaAtRows = new WeakMap<ExtractTaskRow, string>()
   return {
     job(row, models) {
       if (row.kind === 'figures')
@@ -388,7 +383,7 @@ export function createRunner(
           ev.latex,
           ev.region,
         )
-        formulaAtRows.set(row.id, id)
+        formulaAtRows.set(row, id)
         return
       }
       if (row.kind !== 'figures')
@@ -421,23 +416,10 @@ export function createRunner(
         throw new Error('图表或参考文献回报的记录数不完整')
       commitFigureResults(core, row, run)
     },
-    settled(row, result) {
-      if (row.kind === 'pageLayout') {
-        onAbstract(row.id, 'abstract' in result
-          ? result
-          : { abstract: null })
-        return
-      }
-      if (row.kind === 'translateDetect' || row.kind === 'outline') {
-        onTranslateDetect(row.id, 'pages' in result
-          ? result
-          : { pages: null, cancelled: true, error: '任务已取消' })
-        return
-      }
+    settled(row, r) {
       if (row.kind === 'formulas') {
         const paperId = row.paperId ?? ''
         const pdfName = basename(row.pdfPath)
-        const r = result as ExtractResult
         if (r.type === 'done') {
           figLog.info(`formula extraction done ${paperId} :: ${pdfName} formulas=${r.count}`)
           emit('formulas-extracted', { paperId, pdfName, count: r.count })
@@ -452,15 +434,13 @@ export function createRunner(
           }
         }
         emit('formulas-idle', { paperId })
-        resolveTaskWaiters(taskWaiters, row.id, r)
-        return
+        return r
       }
       if (row.kind === 'formulaAt') {
         const paperId = row.paperId ?? ''
         const pdfName = basename(row.pdfPath)
-        const r = result as ExtractResult
-        const formulaId = formulaAtRows.get(row.id)
-        formulaAtRows.delete(row.id)
+        const formulaId = formulaAtRows.get(row)
+        formulaAtRows.delete(row)
         const formula = formulaId && row.paperId && row.attachmentId
           ? getFormulaById(core.handle, row.paperId, row.attachmentId, formulaId)
           : null
@@ -484,58 +464,34 @@ export function createRunner(
         ) {
           emit('formulas-idle', { paperId })
         }
-        resolveTaskWaiters(taskWaiters, row.id, formula && r.type === 'done'
+        return formula && r.type === 'done'
           ? { ...r, formula }
-          : r)
-        return
+          : r
       }
       const paperId = row.paperId ?? ''
       const pdfName = basename(row.pdfPath)
-      const r = result as ExtractResult
       figureRuns.delete(row)
-      try {
-        if (r.type === 'done') {
-          figLog.info(`extract done ${paperId} :: ${pdfName} figures=${r.count}`)
-          emit('figures-extracted', { paperId, pdfName, count: r.count })
-        }
-        else {
-          try {
-            discardFigureDirs(resolveFolder(core, paperId), row)
-          }
-          catch (error) {
-            figLog.warn(`清理图表临时目录失败 ${paperId} :: ${pdfName}：${String(error)}`)
-          }
-          if (r.type === 'error') {
-            figLog.error(`extract FAILED ${paperId} :: ${pdfName} err=${r.message}`)
-            emit('figures-failed', { paperId, pdfName })
-          }
-        }
-        if (!hasActiveForPaper(core.localHandle, paperId))
-          emit('figures-idle', { paperId })
+      if (r.type === 'done') {
+        figLog.info(`extract done ${paperId} :: ${pdfName} figures=${r.count}`)
+        emit('figures-extracted', { paperId, pdfName, count: r.count })
       }
-      finally {
-        resolveTaskWaiters(taskWaiters, row.id, r)
+      else {
+        try {
+          discardFigureDirs(resolveFolder(core, paperId), row)
+        }
+        catch (error) {
+          figLog.warn(`清理图表临时目录失败 ${paperId} :: ${pdfName}：${String(error)}`)
+        }
+        if (r.type === 'error') {
+          figLog.error(`extract FAILED ${paperId} :: ${pdfName} err=${r.message}`)
+          emit('figures-failed', { paperId, pdfName })
+        }
       }
+      if (!hasActiveForPaper(core.localHandle, paperId))
+        emit('figures-idle', { paperId })
+      return r
     },
   }
-}
-
-/**
- * @description 兑现等待指定提取任务的导出请求。
- * @param waiters 任务等待者表。
- * @param taskId 已结算任务 id。
- * @param result 提取终态。
- */
-function resolveTaskWaiters(
-  waiters: FigureDeps['taskWaiters'],
-  taskId: string,
-  result: ExtractResult,
-): void {
-  const callbacks = waiters.get(taskId)
-  if (!callbacks)
-    return
-  waiters.delete(taskId)
-  for (const resolve of callbacks) resolve(result)
 }
 
 /**
@@ -732,20 +688,6 @@ export function startExtraction(deps: FigureDeps, paperId: string): number {
 }
 
 /**
- * @description 等待某个提取任务结算，供 Markdown 导出复用任务引擎的进度与失败结果。
- * @param deps 图表任务依赖。
- * @param taskId 任务行 id。
- * @returns worker 的 done、error 或 cancelled 结果。
- */
-export function waitForTask(deps: FigureDeps, taskId: string): Promise<ExtractResult> {
-  return new Promise((resolve) => {
-    const callbacks = deps.taskWaiters.get(taskId) ?? []
-    callbacks.push(resolve)
-    deps.taskWaiters.set(taskId, callbacks)
-  })
-}
-
-/**
  * @description 确保附件的图表和参考文献提取完成，缺少结果时复用现有任务引擎。
  * @param deps 图表任务依赖。
  * @param paperId 论文 id。
@@ -798,10 +740,7 @@ export async function ensureAttachmentResults(
     if (!task)
       throw new Error('无法创建图表提取任务')
 
-    setPriority(deps.core.localHandle, task.id, 50)
-    const wait = waitForTask(deps, task.id)
-    deps.extractor.notify()
-    const result = await wait
+    const result = await deps.extractor.waitForExtraction(task.id)
     if (result.type === 'error')
       throw new Error(result.message || '图表提取失败')
     if (result.type === 'cancelled')
