@@ -138,7 +138,7 @@ export function fontsDelete(core: Core, id: string): Json {
   const settings = getSettings(core)
   const reset = settings.uiFont === id
   if (reset) {
-    saveSettings(core, { ...settings, uiFont: '' })
+    saveSettings(core, { uiFont: '' })
   }
   fontLog.info(`delete: ${id} reset=${reset}`)
   return { ok: true, resetToSystem: reset }

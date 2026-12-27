@@ -6,6 +6,7 @@
 import { type Core } from '@main/infra/core'
 import { type DbHandle, type Json } from '@main/infra/db/client'
 import { settings } from '@main/infra/db/drizzle'
+import { isRecord } from '@main/infra/records'
 import { agentSystemPromptOf, DEFAULT_AGENT_SYSTEM_PROMPT, isAgentSystemPrompt } from '@shared/agent/systemPrompt'
 import { EASY_SCHOLAR_DEFAULT_METRICS } from '@shared/easyScholar'
 import {
@@ -62,6 +63,15 @@ const ACCOUNT_ROW_KEY = 'account'
  * @description local.sqlite settings 行键（设备偏好整包）。
  */
 const DEVICE_ROW_KEY = 'app'
+
+/**
+ * @description 按偏好字段确定读写所在行。
+ */
+function settingRowKey(field: string): string {
+  return (ACCOUNT_SETTING_KEYS as readonly string[]).includes(field)
+    ? ACCOUNT_ROW_KEY
+    : DEVICE_ROW_KEY
+}
 
 /**
  * @description 读全量设置（缺省值 ∪ server 账号偏好行 ∪ local 设备偏好行，后写者覆盖同键）。
@@ -137,26 +147,7 @@ export function getSettings(core: Core): Json {
     latexOverleafAutoSync: true,
     latexOverleafAutoSyncMinutes: LATEX_OVERLEAF_AUTO_SYNC_MINUTES_DEFAULT,
   }
-  const accountRow = core.handle.db
-    .select({ value: settings.value })
-    .from(settings)
-    .where(eq(settings.key, ACCOUNT_ROW_KEY))
-    .get()
-  const deviceRow = core.localHandle.db
-    .select({ value: settings.value })
-    .from(settings)
-    .where(eq(settings.key, DEVICE_ROW_KEY))
-    .get()
-  for (const row of [accountRow, deviceRow]) {
-    if (!row?.value)
-      continue
-    try {
-      Object.assign(merged, JSON.parse(row.value) as Json)
-    }
-    catch {
-      /* 存量值损坏则用默认 */
-    }
-  }
+  Object.assign(merged, readSettingsRow(core.handle, ACCOUNT_ROW_KEY), readSettingsRow(core.localHandle, DEVICE_ROW_KEY))
   if (!isAgentSystemPrompt(merged.agentSystemPrompt))
     settingsLog.warn('Agent 系统提示词无效，已回退到默认值。')
   merged.agentSystemPrompt = agentSystemPromptOf(merged.agentSystemPrompt)
@@ -190,12 +181,15 @@ export function getSettings(core: Core): Json {
  *  渲染层只传变更键，双窗并发写不同键互不覆盖（读-改-写整包会让后写者把并发改过的其他键回滚）。
  * @param core 存储上下文（两库句柄）。
  * @param patch 变更键值包。
+ * @returns 供即时生效逻辑使用的已规范化变更。
  */
-export function saveSettings(core: Core, patch: Json): void {
+export function saveSettings(core: Core, patch: Json): Json {
   const accountPatch: Json = {}
   const devicePatch: Json = {}
   for (const [k, v] of Object.entries(patch)) {
-    if ((ACCOUNT_SETTING_KEYS as readonly string[]).includes(k))
+    if (k === '__proto__')
+      throw new TypeError('设置字段无效。')
+    if (settingRowKey(k) === ACCOUNT_ROW_KEY)
       accountPatch[k] = v
     else devicePatch[k] = v
   }
@@ -218,10 +212,51 @@ export function saveSettings(core: Core, patch: Json): void {
     devicePatch.uiMotion = normalizeUiMotion(devicePatch.uiMotion)
   if (Object.hasOwn(devicePatch, 'wordbookLayout'))
     devicePatch.wordbookLayout = normalizeWordbookLayout(devicePatch.wordbookLayout)
+  if (Object.hasOwn(devicePatch, 'onnxInferenceDevice'))
+    devicePatch.onnxInferenceDevice = normalizeOnnxInferenceDevice(devicePatch.onnxInferenceDevice)
+  if (Object.hasOwn(devicePatch, 'onnxGpuDeviceId'))
+    devicePatch.onnxGpuDeviceId = normalizeOnnxGpuDeviceId(devicePatch.onnxGpuDeviceId)
+  if (Object.hasOwn(devicePatch, 'mdImagePasteMode'))
+    devicePatch.mdImagePasteMode = normalizeMdImagePasteMode(devicePatch.mdImagePasteMode)
   if (Object.hasOwn(devicePatch, 'latexShortcuts'))
     devicePatch.latexShortcuts = normalizeLatexShortcutDiff(devicePatch.latexShortcuts)
   writeSettingsRow(core.handle, ACCOUNT_ROW_KEY, accountPatch)
   writeSettingsRow(core.localHandle, DEVICE_ROW_KEY, devicePatch)
+  return {
+    ...accountPatch,
+    ...devicePatch,
+  }
+}
+
+/**
+ * @description 读取偏好设置，仅保留归属当前库的字段，避免同步数据覆盖设备配置。
+ * @param handle 设置所在库。
+ * @param key 偏好行键。
+ * @returns 校验后的偏好，缺失或损坏时返回空对象。
+ */
+function readSettingsRow(handle: DbHandle, key: string): Json {
+  const row = handle.db.select({ value: settings.value }).from(settings).where(eq(settings.key, key)).get()
+  if (!row)
+    return {}
+  let value: unknown
+  try {
+    value = JSON.parse(row.value ?? '')
+  }
+  catch {
+    settingsLog.warn('设置行解析失败，已忽略该行。', key)
+    return {}
+  }
+  if (!isRecord(value)) {
+    settingsLog.warn('设置行不是对象，已忽略该行。', key)
+    return {}
+  }
+  for (const field of Object.keys(value)) {
+    if (field === '__proto__' || settingRowKey(field) !== key) {
+      delete value[field]
+      settingsLog.warn('设置字段归属无效，已忽略。', key, field)
+    }
+  }
+  return value
 }
 
 /**
@@ -233,20 +268,7 @@ export function saveSettings(core: Core, patch: Json): void {
 function writeSettingsRow(handle: DbHandle, key: string, patch: Json): void {
   if (!Object.keys(patch).length)
     return
-  let current: Json = {}
-  const row = handle.db
-    .select({ value: settings.value })
-    .from(settings)
-    .where(eq(settings.key, key))
-    .get()
-  if (row?.value) {
-    try {
-      current = JSON.parse(row.value) as Json
-    }
-    catch {
-      /* 存量值损坏则按空合并 */
-    }
-  }
+  const current = readSettingsRow(handle, key)
   const serialized = JSON.stringify({
     ...current,
     ...patch,

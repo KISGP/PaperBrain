@@ -26,6 +26,7 @@ import { bumpPapersVersion, papersVersion } from '@main/infra/papersVersion'
 import { isRecord } from '@main/infra/records'
 import { normalizeDoi } from '@shared/arxiv/domain'
 import { type VenueTagChange } from '@shared/easyScholar'
+import { normalizePaperTitle } from '@shared/lib/paperDuplicateKeys'
 import { parseTimestampMs } from '@shared/lib/paperOrder'
 import { isHexColor } from '@shared/lib/tagColor'
 import { type Paper, type PaperPatch, type PaperSortKey } from '@shared/types'
@@ -298,7 +299,7 @@ export function paperIdsByActivity(handle: DbHandle, text?: string | null, refer
   if (!needle)
     return order.ids
   const titleMatch = referenceSearch
-    ? sql`instr(replace(paper_title_key(${papers.title}), ' ', ''), paper_title_key(${text})) > 0`
+    ? sql`instr(replace(paper_title_key(${papers.title}), ' ', ''), ${normalizePaperTitle(text).replaceAll(' ', '')}) > 0`
     : sql`instr(lower(${papers.title}), ${needle}) > 0`
   const matches = handle.db.select({ id: papers.id }).from(papers).where(sql`${titleMatch} OR instr(lower(${papers.authors}), ${needle}) > 0`).all()
   const ids = new Set(matches.map(row => row.id))

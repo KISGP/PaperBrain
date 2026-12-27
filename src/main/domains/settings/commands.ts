@@ -7,12 +7,11 @@ import { listOnnxGpuDevices } from '@main/domains/settings/gpuDevices'
 import { getSettings, saveSettings } from '@main/domains/settings/service'
 import { type Json } from '@main/infra/db/client'
 import { probeProxy, setAppProxy } from '@main/infra/proxy'
+import { isRecord } from '@main/infra/records'
 import {
   normalizeOnnxGpuDeviceId,
   normalizeOnnxInferenceDevice,
 } from '@shared/lib/inferenceDevice'
-import { normalizeLatexShortcutDiff } from '@shared/lib/latexShortcuts'
-import { normalizeMdImagePasteMode } from '@shared/lib/markdownImages'
 
 /**
  * @description 读取设置与本机 DirectML 硬件显卡清单；无可用 GPU 时将推理模式切回 CPU。
@@ -20,8 +19,10 @@ import { normalizeMdImagePasteMode } from '@shared/lib/markdownImages'
  * @returns 设置值与按 DirectML 编号排列的显卡选项。
  */
 async function getConfig(d: Deps): Promise<Json> {
-  const settings = getSettings(d.core) as Record<string, unknown>
   const onnxGpuDevices = await listOnnxGpuDevices()
+  const settings = getSettings(d.core)
+  if (onnxGpuDevices === null)
+    return settings
   const gpuDeviceId = normalizeOnnxGpuDeviceId(settings.onnxGpuDeviceId)
   if (!onnxGpuDevices.length) {
     if (normalizeOnnxInferenceDevice(settings.onnxInferenceDevice) === 'gpu') {
@@ -32,10 +33,11 @@ async function getConfig(d: Deps): Promise<Json> {
     d.detectPool.setInferenceDevice('cpu', gpuDeviceId)
   }
   else if (!onnxGpuDevices.some(device => device.deviceId === gpuDeviceId)) {
-    settings.onnxGpuDeviceId = 0
+    const fallbackId = onnxGpuDevices[0].deviceId
+    settings.onnxGpuDeviceId = fallbackId
     const inferenceDevice = normalizeOnnxInferenceDevice(settings.onnxInferenceDevice)
-    d.extractor.setInferenceDevice(inferenceDevice, 0)
-    d.detectPool.setInferenceDevice(inferenceDevice, 0)
+    d.extractor.setInferenceDevice(inferenceDevice, fallbackId)
+    d.detectPool.setInferenceDevice(inferenceDevice, fallbackId)
   }
   return { ...settings, onnxGpuDevices }
 }
@@ -43,40 +45,29 @@ async function getConfig(d: Deps): Promise<Json> {
 export const commands: Record<string, Cmd> = {
   config_get: d => getConfig(d),
   config_save: async (d, a) => {
-    const settings = {
-      ...((a.settings ?? {}) as Record<string, unknown>),
-    }
-    if (Object.hasOwn(settings, 'onnxInferenceDevice')) {
-      settings.onnxInferenceDevice = normalizeOnnxInferenceDevice(settings.onnxInferenceDevice)
-    }
-    if (Object.hasOwn(settings, 'onnxGpuDeviceId')) {
-      settings.onnxGpuDeviceId = normalizeOnnxGpuDeviceId(settings.onnxGpuDeviceId)
-    }
-    if (Object.hasOwn(settings, 'mdImagePasteMode'))
-      settings.mdImagePasteMode = normalizeMdImagePasteMode(settings.mdImagePasteMode)
-    if (Object.hasOwn(settings, 'latexShortcuts'))
-      settings.latexShortcuts = normalizeLatexShortcutDiff(settings.latexShortcuts)
-    saveSettings(d.core, settings)
+    if (!isRecord(a.settings))
+      throw new TypeError('设置变更必须是对象。')
+    const settings = saveSettings(d.core, a.settings)
     if (Object.hasOwn(settings, 'latexShortcuts')) {
       d.emit('latex-shortcuts-changed', {
-        shortcuts: normalizeLatexShortcutDiff(settings.latexShortcuts),
+        shortcuts: settings.latexShortcuts,
       })
     }
     if (Object.hasOwn(settings, 'mdImagePasteMode')) {
       d.emit('md-image-paste-mode-changed', {
-        mode: normalizeMdImagePasteMode(settings.mdImagePasteMode),
+        mode: settings.mdImagePasteMode,
       })
     }
     // 期刊指标选择即时生效：撤下未选中指标的标签，并为新增指标排队补查
     if (Object.hasOwn(settings, 'easyScholarMetrics'))
       d.easyScholar.selectionChanged()
     if (Object.hasOwn(settings, 'onnxInferenceDevice') || Object.hasOwn(settings, 'onnxGpuDeviceId')) {
-      const current = getSettings(d.core) as Record<string, unknown>
+      const gpuDevices = await listOnnxGpuDevices()
+      const current = getSettings(d.core)
       const device = normalizeOnnxInferenceDevice(current.onnxInferenceDevice)
       let gpuDeviceId = normalizeOnnxGpuDeviceId(current.onnxGpuDeviceId)
-      const gpuDevices = await listOnnxGpuDevices()
-      if (gpuDevices.length && !gpuDevices.some(item => item.deviceId === gpuDeviceId))
-        gpuDeviceId = 0
+      if (gpuDevices?.length && !gpuDevices.some(item => item.deviceId === gpuDeviceId))
+        gpuDeviceId = gpuDevices[0].deviceId
       d.extractor.setInferenceDevice(device, gpuDeviceId)
       d.detectPool.setInferenceDevice(device, gpuDeviceId)
     }
