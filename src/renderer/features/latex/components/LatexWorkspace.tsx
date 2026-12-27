@@ -8,7 +8,7 @@ import Switch from '@renderer/components/ui/Switch'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@renderer/components/ui/Tooltip'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
-import DocumentRecovery from '@renderer/components/widget/DocumentRecovery'
+import DocumentRecovery, { DocumentNotice } from '@renderer/components/widget/DocumentRecovery'
 import { LatexAssetPreviewPanel, LatexBottomDockPanel, type LatexBottomTab, type LatexCompileLogLine, LatexCompileViewContext, type LatexCompileViewState, type LatexCompileViewStore, type LatexDocumentState, type LatexDocumentStateStore, LatexFilesPanel, LatexPreviewPanel, LatexSourcePanel, LatexWorkspaceContext, LatexWorkspaceHeaderActions, LatexWorkspaceTab, type LatexWorkspaceTabItem } from '@renderer/features/latex/components/LatexDockviewPanels'
 import { disposeLatexEditorModel, moveLatexModel } from '@renderer/features/latex/components/LatexEditor'
 import LatexOutline from '@renderer/features/latex/components/LatexOutline'
@@ -26,7 +26,7 @@ import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
-import { isLatexSourceFile } from '@shared/lib/latexSources'
+import { isLatexSourceFile, missingLatexFileMessage } from '@shared/lib/latexSources'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { sanitizeId } from '@shared/lib/sanitize'
 import { LATEX_OVERLEAF_AUTO_SYNC_MINUTES } from '@shared/lib/settingsMeta'
@@ -1301,6 +1301,81 @@ export default function LatexWorkspace({
   ])
 
   const readsRef = useRef(new Map<string, symbol>())
+  const activateOpenFile = useCallback((fileName: string): boolean => {
+    const tab = openTabsRef.current.find(item => item.fileName === fileName)
+    if (!tab)
+      return false
+    activeFileRef.current = fileName
+    setActiveFile(fileName)
+    if (tab.previewKind) {
+      setLoading(false)
+      setLoadError('')
+      setOutlineRoots([])
+    }
+    else {
+      const documentState = documentsRef.current[fileName]
+      setLoading(documentState?.loading ?? false)
+      setLoadError(documentState?.error ?? '')
+      if (documentState && !documentState.loading)
+        runLatexAnalysis(fileName, documentState.content)
+      else setOutlineRoots([])
+    }
+    return true
+  }, [runLatexAnalysis, setLoading])
+
+  const detachFileTab = useCallback((fileName: string): void => {
+    const index = openTabsRef.current.findIndex(tab => tab.fileName === fileName)
+    if (index < 0)
+      return
+    const wasActive = activeFileRef.current === fileName
+    const nextTabs = openTabsRef.current.filter(tab => tab.fileName !== fileName)
+    replaceOpenTabs(nextTabs)
+    if (wasActive) {
+      const nextActive = nextTabs[index]?.fileName ?? nextTabs[index - 1]?.fileName ?? ''
+      if (nextActive) {
+        activateOpenFile(nextActive)
+      }
+      else {
+        activeFileRef.current = ''
+        setActiveFile('')
+        setLoading(false)
+        setLoadError('')
+      }
+    }
+    const nextDocuments = { ...documentsRef.current }
+    delete nextDocuments[fileName]
+    documentsRef.current = nextDocuments
+    documentStores.delete(fileName)
+    const key = getWorkspaceSourceKey(paperId, workspaceRoot, fileName)
+    missingRef.current.delete(fileName)
+    setMissing(missingRef.current.keys().next().value ?? '')
+    readsRef.current.delete(fileName)
+    conflictsRef.current.delete(fileName)
+    setConflictFile(conflictsRef.current.keys().next().value ?? '')
+    void register(fileName, 'release')
+    diskContentsRef.current.delete(key)
+    if (filesPanelModeRef.current === 'search')
+      setSearchRevision(value => value + 1)
+    clearSaveTimer(fileName)
+  }, [
+    activateOpenFile,
+    clearSaveTimer,
+    register,
+    documentStores,
+    paperId,
+    replaceOpenTabs,
+    setLoading,
+    workspaceRoot,
+  ])
+
+  const closeFileTab = useCallback(async (fileName: string): Promise<boolean> => {
+    if (!(await prepareFileForTransition(fileName)))
+      return false
+    detachFileTab(fileName)
+    return true
+  }, [detachFileTab, prepareFileForTransition])
+
+  const changingEntriesRef = useRef<Array<{ path: string, directory: boolean }>>([])
   const reconcileDocuments = useCallback(async (paths?: string[]): Promise<void> => {
     await saveQueueRef.current.catch(() => undefined)
     const targets = Object.keys(documentsRef.current).filter(name => !paths?.length || paths.includes(workspaceRoot
@@ -1310,16 +1385,33 @@ export default function LatexWorkspace({
       const key = getWorkspaceSourceKey(paperId, workspaceRoot, fileName)
       const token = Symbol(fileName)
       readsRef.current.set(fileName, token)
+      await documentReadsRef.current.get(fileName)
+      const base = diskContentsRef.current.get(key)
+      const currentRead = () => readsRef.current.get(fileName) === token && diskContentsRef.current.get(key) === base
+      const changing = () => changingEntriesRef.current.some(entry => entryContainsPath(entry, fileName))
+      if (!currentRead() || changing())
+        return
       try {
-        await documentReadsRef.current.get(fileName)
-        const base = diskContentsRef.current.get(key)
-        const disk = await window.api.latexSourceRead(paperId, workspaceRoot, fileName)
+        let disk: string
+        try {
+          disk = await window.api.latexSourceRead(paperId, workspaceRoot, fileName)
+        }
+        catch {
+          // 外部编辑器可能先删除再写入，工作区自身的移动和删除由操作结果处理。
+          if (!currentRead() || changing())
+            return
+          await new Promise(resolve => setTimeout(resolve, 250))
+          if (!currentRead() || changing())
+            return
+          disk = await window.api.latexSourceRead(paperId, workspaceRoot, fileName)
+        }
         const doc = documentsRef.current[fileName]
-        if (!doc || readsRef.current.get(fileName) !== token || diskContentsRef.current.get(key) !== base)
+        if (!doc || !currentRead())
           return
-        if (missingRef.current.delete(fileName))
+        const restored = missingRef.current.delete(fileName)
+        if (restored)
           setMissing(missingRef.current.keys().next().value ?? '')
-        if (disk === base && !conflictsRef.current.has(fileName) && !doc.error)
+        if (!restored && disk === base && !conflictsRef.current.has(fileName) && !doc.error)
           return
         const merged = doc.dirty && base !== undefined
           ? mergeDocument(base, doc.content, disk)
@@ -1347,18 +1439,30 @@ export default function LatexWorkspace({
         }
       }
       catch (error) {
-        if (documentsRef.current[fileName] && readsRef.current.get(fileName) === token) {
-          clearSaveTimer(fileName)
-          if (diskContentsRef.current.has(key)) {
-            missingRef.current.add(fileName)
-            setMissing(fileName)
+        const doc = documentsRef.current[fileName]
+        if (!doc || !currentRead() || changing())
+          return
+        if (!doc.dirty || doc.content === base) {
+          if (error instanceof Error && error.message === missingLatexFileMessage(fileName)) {
+            detachFileTab(fileName)
+            return
           }
           logger().warn('[latex] 重读失败', error)
-          toast.error(`${fileName} 无法读取，已保留编辑内容`, { id: `missing-${fileName}` })
+          toast.error(`暂时无法刷新 ${fileName}`, { id: `read-${fileName}` })
+          return
+        }
+        logger().warn('[latex] 重读失败', error)
+        if (base !== undefined && !missingRef.current.has(fileName)) {
+          clearSaveTimer(fileName)
+          conflictsRef.current.delete(fileName)
+          setConflictFile(conflictsRef.current.keys().next().value ?? '')
+          missingRef.current.add(fileName)
+          setMissing(fileName)
         }
       }
     }))
   }, [
+    detachFileTab,
     paperId,
     workspaceRoot,
     clearSaveTimer,
@@ -1386,28 +1490,6 @@ export default function LatexWorkspace({
     setCompare(false)
     setConflictFile(conflictsRef.current.keys().next().value ?? '')
   }
-
-  const activateOpenFile = useCallback((fileName: string): boolean => {
-    const tab = openTabsRef.current.find(item => item.fileName === fileName)
-    if (!tab)
-      return false
-    activeFileRef.current = fileName
-    setActiveFile(fileName)
-    if (tab.previewKind) {
-      setLoading(false)
-      setLoadError('')
-      setOutlineRoots([])
-    }
-    else {
-      const documentState = documentsRef.current[fileName]
-      setLoading(documentState?.loading ?? false)
-      setLoadError(documentState?.error ?? '')
-      if (documentState && !documentState.loading)
-        runLatexAnalysis(fileName, documentState.content)
-      else setOutlineRoots([])
-    }
-    return true
-  }, [runLatexAnalysis, setLoading])
 
   const addFileTab = useCallback((
     fileName: string,
@@ -1612,55 +1694,6 @@ export default function LatexWorkspace({
     workspaceRoot,
   ])
 
-  const closeFileTab = useCallback(async (fileName: string): Promise<boolean> => {
-    if (!(await prepareFileForTransition(fileName)))
-      return false
-    const index = openTabsRef.current.findIndex(tab => tab.fileName === fileName)
-    if (index < 0)
-      return true
-    const wasActive = activeFileRef.current === fileName
-    const nextTabs = openTabsRef.current.filter(tab => tab.fileName !== fileName)
-    replaceOpenTabs(nextTabs)
-    if (wasActive) {
-      const nextActive = nextTabs[index]?.fileName ?? nextTabs[index - 1]?.fileName ?? ''
-      if (nextActive) {
-        activateOpenFile(nextActive)
-      }
-      else {
-        activeFileRef.current = ''
-        setActiveFile('')
-        setLoading(false)
-        setLoadError('')
-      }
-    }
-    const nextDocuments = { ...documentsRef.current }
-    delete nextDocuments[fileName]
-    documentsRef.current = nextDocuments
-    documentStores.delete(fileName)
-    const key = getWorkspaceSourceKey(paperId, workspaceRoot, fileName)
-    missingRef.current.delete(fileName)
-    setMissing(missingRef.current.keys().next().value ?? '')
-    readsRef.current.delete(fileName)
-    conflictsRef.current.delete(fileName)
-    setConflictFile(conflictsRef.current.keys().next().value ?? '')
-    void register(fileName, 'release')
-    diskContentsRef.current.delete(key)
-    if (filesPanelModeRef.current === 'search')
-      setSearchRevision(value => value + 1)
-    clearSaveTimer(fileName)
-    return true
-  }, [
-    activateOpenFile,
-    clearSaveTimer,
-    register,
-    documentStores,
-    paperId,
-    prepareFileForTransition,
-    replaceOpenTabs,
-    setLoading,
-    workspaceRoot,
-  ])
-
   const closeFileTabs = useCallback(async (
     fileNames: string[],
     activateAfterClose?: string,
@@ -1837,6 +1870,9 @@ export default function LatexWorkspace({
     setFileOperationBusy(true)
     try {
       await saveQueueRef.current.catch(() => undefined)
+      changingEntriesRef.current = [
+        { path, directory: isDirectory },
+      ]
       const result = await window.api.latexWorkspaceRename(
         paperId,
         workspaceRoot,
@@ -1876,6 +1912,7 @@ export default function LatexWorkspace({
       return false
     }
     finally {
+      changingEntriesRef.current = []
       setFileOperationBusy(false)
     }
   }
@@ -1983,6 +2020,8 @@ export default function LatexWorkspace({
         await window.api.latexCompileCancel(paperId, workspaceRoot)
         compileViewStore.setState({ compileState: 'idle' })
       }
+      if (operation !== 'copy')
+        changingEntriesRef.current = entries
       const result = await window.api.latexWorkspaceBatch(
         paperId,
         workspaceRoot,
@@ -1992,6 +2031,13 @@ export default function LatexWorkspace({
       )
       const succeeded = result.results.filter(item => item.ok)
       if (succeeded.length > 0) {
+        const deletedEntries = operation === 'delete'
+          ? entries.filter(entry => succeeded.some(item => item.sourcePath === entry.path))
+          : []
+        for (const fileName of openFilesRef.current) {
+          if (deletedEntries.some(entry => entryContainsPath(entry, fileName)))
+            detachFileTab(fileName)
+        }
         const treeBefore = fileTreeRef.current
         const tree = await refreshWorkspaceFiles()
         void scanWorkspaceIndex()
@@ -2030,41 +2076,12 @@ export default function LatexWorkspace({
           }
         }
         else if (operation === 'delete') {
-          const deletedEntries = entries.filter(entry => succeeded.some(item => item.sourcePath === entry.path))
-          const removedFiles = openFilesRef.current.filter(fileName =>
-            deletedEntries.some(entry => entryContainsPath(entry, fileName)),
-          )
           for (const entry of treeBefore) {
             if (!entry.directory
               && /\.(?:tex|bib)$/i.test(entry.path)
               && deletedEntries.some(deleted => entryContainsPath(deleted, entry.path))) {
               removeLatexFileIndex(entry.path)
             }
-          }
-          const activeIndex = openTabsRef.current.findIndex(tab => tab.fileName === activeFileRef.current)
-          const activeWasRemoved = removedFiles.includes(activeFileRef.current)
-          const nextTabs = openTabsRef.current.filter(tab => !removedFiles.includes(tab.fileName))
-          replaceOpenTabs(nextTabs)
-          if (activeWasRemoved) {
-            const nextActive = nextTabs[activeIndex]?.fileName ?? nextTabs[activeIndex - 1]?.fileName ?? ''
-            if (nextActive) {
-              activateOpenFile(nextActive)
-            }
-            else {
-              activeFileRef.current = ''
-              setActiveFile('')
-              setLoading(false)
-              setLoadError('')
-            }
-          }
-          for (const fileName of removedFiles) {
-            void register(fileName, 'release')
-            readsRef.current.delete(fileName)
-            conflictsRef.current.delete(fileName)
-            diskContentsRef.current.delete(getWorkspaceSourceKey(paperId, workspaceRoot, fileName))
-            delete documentsRef.current[fileName]
-            documentStores.delete(fileName)
-            clearSaveTimer(fileName)
           }
           if (fileClipboard) {
             const remaining = fileClipboard.paths.filter(path =>
@@ -2094,6 +2111,7 @@ export default function LatexWorkspace({
       toast.error(`批量${verb}失败：${message}`)
     }
     finally {
+      changingEntriesRef.current = []
       setFileOperationBusy(false)
     }
   }
@@ -2919,6 +2937,7 @@ export default function LatexWorkspace({
         <div ref={workspaceElementRef} className="relative h-full min-h-0 min-w-0 bg-win p-1 text-text">
           {missing && (
             <DocumentRecovery
+              key={missing}
               paperId={paperId}
               fileName={workspaceRoot
                 ? `${workspaceRoot}/${missing}`
@@ -2942,19 +2961,22 @@ export default function LatexWorkspace({
             </ConfirmDialog>
           )}
           {!missing && conflictFile && (
-            <div role="alert" className="absolute inset-x-3 top-3 z-50 rounded-md border bg-panel p-3 shadow-lg">
-              <div className="flex items-center gap-4">
-                <span className="mr-auto">
-                  {conflictFile}
-                  {' '}
-                  在磁盘上已更改，自动保存已暂停
-                </span>
-                <button onClick={() => setCompare(value => !value)}>比较修改</button>
-                <button onClick={() => resolveConflict(false)}>使用磁盘版本</button>
-                <button onClick={() => resolveConflict(true)}>保留我的修改</button>
-              </div>
+            <DocumentNotice
+              key={conflictFile}
+              fileName={conflictFile}
+              message="本地和磁盘修改有冲突，已暂停自动保存"
+              expanded={compare}
+              onDismiss={() => setCompare(false)}
+              actions={(
+                <>
+                  <Button variant="ghost" size="xs" onClick={() => setCompare(value => !value)}>{compare ? '收起对比' : '比较修改'}</Button>
+                  <Button variant="ghost" size="xs" onClick={() => resolveConflict(false)}>使用磁盘版本</Button>
+                  <Button size="xs" onClick={() => resolveConflict(true)}>保留我的修改</Button>
+                </>
+              )}
+            >
               {compare && <DiffEditor height="55vh" original={conflictsRef.current.get(conflictFile) ?? conflictDisk} modified={documentsRef.current[conflictFile]?.content} options={{ readOnly: true }} />}
-            </div>
+            </DocumentNotice>
           )}
           <Grid
             id={`${layoutId}:panels`}

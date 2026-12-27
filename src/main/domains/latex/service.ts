@@ -15,7 +15,7 @@ import { fileVersion } from '@main/infra/files/version'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { appFetch } from '@main/infra/proxy'
 import { serialWorker } from '@main/infra/serialWorker'
-import { isLatexSourceFile } from '@shared/lib/latexSources'
+import { isLatexSourceFile, missingLatexFileMessage } from '@shared/lib/latexSources'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { hasReservedFileChar, sanitizeId } from '@shared/lib/sanitize'
 import { LATEX_PREVIEW_RETENTION_DAYS, LATEX_PREVIEW_RETENTION_DEFAULT } from '@shared/lib/settingsMeta'
@@ -141,7 +141,7 @@ function workspaceFile(root: string, fileName: string, label = 'LaTeX 文件'): 
     }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT')
-        throw new Error(`${label}不存在：${fileName}`)
+        throw new Error(missingLatexFileMessage(fileName, label))
       latexLog.warn('工作区文件读取失败', error)
       throw new Error(`无法访问${label}：${fileName}`)
     }
