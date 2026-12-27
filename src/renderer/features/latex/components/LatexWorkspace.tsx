@@ -3147,7 +3147,7 @@ export default function LatexWorkspace({
                                     previewKind={tab.previewKind}
                                     title={getTabTitle(tab.fileName, openTabs)}
                                     active={activeFile === tab.fileName}
-                                    onActivate={() => { void selectFile(tab.fileName) }}
+                                    onActivate={() => { void selectFile(tab.fileName, false) }}
                                     onClose={() => { void closeFileTab(tab.fileName) }}
                                   />
                                 </div>
