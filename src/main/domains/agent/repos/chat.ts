@@ -1,6 +1,5 @@
 /**
  * @description 聊天持久化仓库：chat_sessions 会话 CRUD + chat_messages 增量读写（独立 chats.sqlite）。
- * 完整消息替换写入保留给兼容调用方，聊天流使用单条追加与按序更新。
  */
 
 import { collectOrphanChatMedia, restoreChatInputParts, storeChatInputParts } from '@main/domains/agent/chatMedia'
@@ -288,69 +287,6 @@ export async function listChatMessages(handle: DbHandle, dataDir: string, sessio
     dur: r.dur,
     createdAt: r.createdAt,
   })))
-}
-
-/**
- * @description 整批替换会话消息（单事务：旧行全删 + 按 seq 重写）；output 为 null 时存 NULL。
- */
-export async function saveChatMessages(handle: DbHandle, dataDir: string, sessionId: string, messages: ChatMessage[]): Promise<void> {
-  try {
-    const prepared = await Promise.all(messages.map(async message => ({
-      message,
-      inputParts: await storeChatInputParts(dataDir, message.inputParts),
-    })))
-    handle.db.transaction((tx) => {
-      const markers = tx.select({ beforeSeq: chatRecoveryMarkers.beforeSeq })
-        .from(chatRecoveryMarkers)
-        .where(eq(chatRecoveryMarkers.sessionId, sessionId))
-        .all()
-      if (markers.length) {
-        // 整批替换必须保留提示之前的消息及边界对应的消息，避免提示移到错误位置。
-        const boundary = Math.max(...markers.map(marker => marker.beforeSeq))
-        const previous = tx.select({ seq: chatMessages.seq, role: chatMessages.role, createdAt: chatMessages.createdAt })
-          .from(chatMessages)
-          .where(eq(chatMessages.sessionId, sessionId))
-          .all()
-        for (const row of previous) {
-          if (row.seq > boundary)
-            continue
-          const next = messages[row.seq]
-          if (!next || next.role !== row.role || next.createdAt !== row.createdAt)
-            throw new Error('聊天消息顺序已变化，无法保留历史恢复提示')
-        }
-        if (messages.length < boundary)
-          throw new Error('聊天消息顺序已变化，无法保留历史恢复提示')
-      }
-      tx.delete(chatMessages).where(eq(chatMessages.sessionId, sessionId)).run()
-      prepared.forEach(({ message: m, inputParts }, i) => {
-        tx.insert(chatMessages)
-          .values({
-            id: m.id,
-            sessionId,
-            seq: i,
-            role: m.role,
-            text: m.text,
-            toolCallId: m.toolCallId,
-            output: m.output
-              ? JSON.stringify(m.output)
-              : null,
-            inputParts,
-            incomplete: m.incomplete,
-            startedAt: m.startedAt,
-            dur: m.dur,
-            createdAt: m.createdAt,
-          })
-          .run()
-      })
-    })
-  }
-  finally {
-    await collectOrphanChatMedia(
-      dataDir,
-      handle.db.select({ parts: chatMessages.inputParts }).from(chatMessages).all().map(row => row.parts ?? ''),
-    )
-  }
-  touchChatSession(handle, sessionId)
 }
 
 /**

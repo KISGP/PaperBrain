@@ -325,7 +325,7 @@ app.whenReady().then(async () => {
       if (deps && !CONFLICT_RECOVERY_COMMANDS.has(cmd) && !draftRecovery && isConflictResolutionBlocked(deps.core))
         throw new Error('同步裁决尚待恢复，请重试同步后再访问文库')
       const result = await invokeRoute(getDeps, cmd, args ?? {}, event.sender)
-      if (cmd === 'config_save' && result === true) {
+      if (cmd === 'config_save') {
         const settingsPatch = args?.settings
         if (settingsPatch && typeof settingsPatch === 'object' && !Array.isArray(settingsPatch)) {
           const enabled = (settingsPatch as Record<string, unknown>).minimizeToTrayOnClose

@@ -187,7 +187,7 @@ export async function resolveSyncConflicts(
         ...(asset.table === 'attachments' && { attachment: true }),
         path: conflictFilePath(core, asset.path),
         hash: remoteHash,
-        before: conflictFileFingerprint(checkedFiles.get(asset.path)),
+        targetBefore: fileFingerprint(asset.path),
       })
       forceLocalFiles.delete(key)
     }
@@ -216,7 +216,7 @@ export async function resolveSyncConflicts(
       path: conflictFilePath(core, asset.path),
       from: conflictFilePath(core, previous.path),
       hash: localFile.hash,
-      before: conflictFileFingerprint(checkedFiles.get(asset.path)),
+      targetBefore: fileFingerprint(asset.path),
     })
     const checkpoint = baseline.files[key]
     if (checkpoint)
@@ -296,7 +296,7 @@ export async function resolveSyncConflicts(
             key: null,
             path,
             hash: null,
-            before: conflictFileFingerprint(statConflictFile(asset.path)),
+            targetBefore: fileFingerprint(asset.path),
           })
           plannedPaths.add(normalized)
         }
@@ -331,8 +331,6 @@ function captureConflictFiles(core: Core, plan: ConflictResolutionPlan): void {
     checkDraft(target)
     if (from)
       checkDraft(from)
-    if (file.targetBefore === undefined)
-      file.targetBefore = fileFingerprint(target)
     if (from && file.sourceBefore === undefined) {
       const source = fileFingerprint(from)
       if (!source)

@@ -217,18 +217,3 @@ function textToolOutput(output: AgentToolOutput[] | undefined): string {
     .map(part => part.text)
     .join('\n') ?? ''
 }
-
-/**
- * @description 判断旧聊天中是否有文字标签但没有可恢复原图的附件引用。
- * @param messages 聊天消息。
- * @returns 存在缺少原始图片数据的旧附件时为 true。
- */
-export function hasMissingLegacyImages(messages: AgentMsg[]): boolean {
-  return messages.some((message) => {
-    if (message.role !== 'user')
-      return false
-    const expectedImages = message.text.match(/\[(?:图片|公式|图表|表格)(?: ·|（|\])/g)?.length ?? 0
-    const restoredImages = message.inputParts?.filter(part => part.type === 'image').length ?? 0
-    return restoredImages < expectedImages
-  })
-}

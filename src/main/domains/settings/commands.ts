@@ -56,8 +56,8 @@ export const commands: Record<string, Cmd> = {
       settings.mdImagePasteMode = normalizeMdImagePasteMode(settings.mdImagePasteMode)
     if (Object.hasOwn(settings, 'latexShortcuts'))
       settings.latexShortcuts = normalizeLatexShortcutDiff(settings.latexShortcuts)
-    const r = saveSettings(d.core, settings)
-    if (r && Object.hasOwn(settings, 'latexShortcuts')) {
+    saveSettings(d.core, settings)
+    if (Object.hasOwn(settings, 'latexShortcuts')) {
       d.emit('latex-shortcuts-changed', {
         shortcuts: normalizeLatexShortcutDiff(settings.latexShortcuts),
       })
@@ -92,7 +92,6 @@ export const commands: Record<string, Cmd> = {
     if (Object.hasOwn(settings, 'proxy')) {
       await setAppProxy(String(settings.proxy ?? ''))
     }
-    return r
   },
   /* 代理连通性测试：用当前输入值临时探测（不改动全局设置） */
   proxy_test: (_d, a) => probeProxy(String(a.value ?? '')),

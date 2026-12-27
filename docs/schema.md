@@ -358,5 +358,5 @@ erDiagram
         INTEGER dur "毫秒，可空"
         TEXT created_at
     }
-    chat_sessions ||--o{ chat_messages : "聊天域内容（turn终态整批替换落库）"
+    chat_sessions ||--o{ chat_messages : "聊天域内容（按序追加和更新）"
 ```

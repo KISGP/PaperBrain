@@ -10,7 +10,7 @@ import { performance } from 'node:perf_hooks'
 import { AdapterPool } from '@main/domains/agent/adapter'
 import { McpBridge } from '@main/domains/agent/mcpBridge'
 import { ProbeService } from '@main/domains/agent/probe'
-import { appendChatMessage, bindAcpSession, cleanupChatMedia, completeChatTurn, createChatSession, deleteChatSession, deletePaperChatSessions, dismissChatRecoveryMarker, ensurePaperChatSession, getChatSession, hasChatMessages, listChatMessages, listChatRecoveryMarkers, listChatSessions, recordChatRecoveryMarker, renameChatSession, saveChatMessages, setAutomaticChatTitle, setChatAgentId, setContextSeedPending, upsertChatMessage } from '@main/domains/agent/repos/chat'
+import { appendChatMessage, bindAcpSession, cleanupChatMedia, completeChatTurn, createChatSession, deleteChatSession, deletePaperChatSessions, dismissChatRecoveryMarker, ensurePaperChatSession, getChatSession, hasChatMessages, listChatMessages, listChatRecoveryMarkers, listChatSessions, recordChatRecoveryMarker, renameChatSession, setAutomaticChatTitle, setChatAgentId, setContextSeedPending, upsertChatMessage } from '@main/domains/agent/repos/chat'
 import { sessionKeyOf, SessionStore } from '@main/domains/agent/sessions'
 import { type AgentUpdate, type CanvasSource, type ChatDataSources, type FigureImageSource, type FormulaSource, IDLE_KILL_MS, type Session, svcLog } from '@main/domains/agent/types'
 import { type Core, type Emitter } from '@main/infra/core'
@@ -441,26 +441,6 @@ export class AgentService {
     if (changed)
       this.emit('chat-recovery-changed', { chatId })
     return { ok: changed }
-  }
-
-  /**
-   * @description turn 终态整批落库（会话内全量替换，seq 按数组序重排）。
-   * @throws 会话不存在时抛错。
-   */
-  async saveChatMessages(sessionId: string, messages: ChatMessage[]): Promise<{ ok: boolean }> {
-    return this.runChatMediaOperation(async () => {
-      if (!getChatSession(this.chatsHandle, sessionId))
-        throw new Error('聊天会话不存在')
-      if (!Array.isArray(messages))
-        throw new TypeError('聊天消息列表无效')
-      const validated = messages.map((message, seq) => {
-        if (!message || typeof message !== 'object')
-          throw new Error('聊天消息无效')
-        return this.validateChatMessage(sessionId, { ...message, seq })
-      })
-      await saveChatMessages(this.chatsHandle, this.dataDir, sessionId, validated)
-      return { ok: true }
-    })
   }
 
   /**

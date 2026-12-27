@@ -190,9 +190,8 @@ export function getSettings(core: Core): Json {
  *  渲染层只传变更键，双窗并发写不同键互不覆盖（读-改-写整包会让后写者把并发改过的其他键回滚）。
  * @param core 存储上下文（两库句柄）。
  * @param patch 变更键值包。
- * @returns 恒 true（IPC 返回语义兼容）。
  */
-export function saveSettings(core: Core, patch: Json): boolean {
+export function saveSettings(core: Core, patch: Json): void {
   const accountPatch: Json = {}
   const devicePatch: Json = {}
   for (const [k, v] of Object.entries(patch)) {
@@ -223,7 +222,6 @@ export function saveSettings(core: Core, patch: Json): boolean {
     devicePatch.latexShortcuts = normalizeLatexShortcutDiff(devicePatch.latexShortcuts)
   writeSettingsRow(core.handle, ACCOUNT_ROW_KEY, accountPatch)
   writeSettingsRow(core.localHandle, DEVICE_ROW_KEY, devicePatch)
-  return true
 }
 
 /**

@@ -12,7 +12,7 @@ import { Worker } from 'node:worker_threads'
 import { type FolderEntry, type OverleafClient, type ProjectInfo } from '@aloth/olcli'
 import { captureAttachmentTarget, commitAttachmentDraft, ensureAttachmentParent, getAttachmentByItem, listAttachmentRows, mutationActive, reconcileAttachments, registerExistingAttachment, removeAttachmentContent } from '@main/domains/attachments'
 import { createOverleafClient, DEFAULT_OVERLEAF_BASE_URL } from '@main/domains/latex/overleafAuth'
-import { type AttachmentDigests, hashContent, isSafeRemotePart, isWindowsDeviceName, lineEndingHashes } from '@main/domains/latex/overleafFiles'
+import { type AttachmentDigests, hashContent, isSafeRemotePart, isWindowsDeviceName, normalizedTextHash } from '@main/domains/latex/overleafFiles'
 import { hasOverleafHistory, saveOverleafVersion } from '@main/domains/latex/overleafHistory'
 import { encodeBaseline, mergeSources } from '@main/domains/latex/overleafMerge'
 import { OverleafRecovery } from '@main/domains/latex/overleafRecovery'
@@ -150,7 +150,7 @@ interface ActivePlan {
   /** 计划期远端内容哈希（下载与冲突选 remote 时写基线用）。 */
   remoteFiles: Record<string, string>
   // 远端文本的换行等价摘要，供单文件下载复查使用。
-  remoteText: Map<string, string[]>
+  remoteText: Map<string, string>
   /** 生成计划时的本地文件哈希，用于比较和确认。 */
   localFiles: Record<string, string>
   attachmentIds: Map<string, string>
@@ -262,8 +262,8 @@ async function snapshotRemoteProject(client: OverleafClient, projectId: string, 
       blank: Set<string>
       files: Record<string, string>
       localFiles: Record<string, string>
-      localText: Map<string, string[]>
-      remoteText: Map<string, string[]>
+      localText: Map<string, string>
+      remoteText: Map<string, string>
       digests: AttachmentDigests
       texts: Map<string, string>
     }>((resolve, reject) => {
@@ -331,8 +331,8 @@ function readBinding(handle: DbHandle, paperId: string, workspaceRoot: string) {
 /**
  * @description 文本基线与合并原文统一使用 LF，执行时仍按原始字节复查。
  */
-function baselineHash(hash: string, equivalents: string[] | undefined, texts: Map<string, string>): string {
-  const canonical = equivalents?.[0] ?? hash
+function baselineHash(hash: string, textHash: string | undefined, texts: Map<string, string>): string {
+  const canonical = textHash ?? hash
   const text = texts.get(hash)
   if (canonical !== hash && text !== undefined)
     texts.set(canonical, text.replaceAll('\r\n', '\n'))
@@ -357,7 +357,7 @@ function parseBaseline(raw: string, texts: Map<string, string>): Record<string, 
         out[path] = entry.hash
         if ('text' in entry && typeof entry.text === 'string' && hashContent(Buffer.from(entry.text)) === entry.hash) {
           texts.set(entry.hash, entry.text)
-          out[path] = baselineHash(entry.hash, lineEndingHashes(path, Buffer.from(entry.text)), texts)
+          out[path] = baselineHash(entry.hash, normalizedTextHash(path, Buffer.from(entry.text)), texts)
           continue
         }
       }
@@ -745,15 +745,17 @@ export async function planOverleafSync(
       const baseHash = baseline[path]
       const localText = snapshot.localText.get(path)
       const remoteText = snapshot.remoteText.get(path)
-      const localUnchanged = localHash === baseHash || localText?.includes(baseHash)
-      const remoteUnchanged = remoteHash === baseHash || remoteText?.includes(baseHash)
+      const localContent = localText ?? localHash
+      const remoteContent = remoteText ?? remoteHash
+      const localUnchanged = localContent === baseHash
+      const remoteUnchanged = remoteContent === baseHash
       if (dirtySet.has(path)) {
         skipped.push({ path, reason: 'dirty' })
         continue
       }
       if (recovery.entries.has(path)) {
         // 上轮可能已写入一侧。只有两侧已经相同时才允许自动解除保护。
-        if (localHash !== remoteHash && !(localText?.[0] && localText[0] === remoteText?.[0])) {
+        if (localContent !== remoteContent) {
           conflicts.push({
             path,
             kind: !localHash
@@ -768,7 +770,7 @@ export async function planOverleafSync(
         settled.push(path)
       }
       if (localHash && remoteHash) {
-        if (localHash === remoteHash || (localText?.[0] && localText[0] === remoteText?.[0])) {
+        if (localContent === remoteContent) {
           const canonical = baselineHash(localHash, localText, snapshot.texts)
           if (baseHash !== canonical)
             converged[path] = canonical
@@ -1146,12 +1148,14 @@ async function recheckRemote(client: OverleafClient, plan: ActivePlan, paths: st
   await forEachConcurrent(paths, 4, async (path) => {
     const entity = tree.entities.get(path)
     const expected = plan.remoteFiles[path]
-    const currentHash = entity?.type === 'doc'
-      ? hashContent(await downloadOverleafDocument(client, plan.projectId, entity.id))
+    const current = entity?.type === 'doc'
+      ? await downloadOverleafDocument(client, plan.projectId, entity.id)
       : entity?.type === 'file'
-        ? hashContent(await client.downloadFile(plan.projectId, entity.id, entity.type))
+        ? await client.downloadFile(plan.projectId, entity.id, entity.type)
         : undefined
-    const sameText = entity?.type === 'doc' && currentHash && plan.remoteText.get(path)?.includes(currentHash)
+    const currentHash = current && hashContent(current)
+    const textHash = plan.remoteText.get(path)
+    const sameText = entity?.type === 'doc' && current && textHash && textHash === normalizedTextHash(path, current)
     if (entity?.type === 'folder' || Boolean(entity) !== Boolean(expected) || (currentHash !== expected && !sameText)) {
       throw new Error(`文件已变化：${path}。请重新同步。`)
     }
@@ -1311,7 +1315,7 @@ async function applyOverleafPlan(
   const total = writable.length
   let done = 0
   let mergedLocally = false
-  const uploaded = new Map<string, { entityId?: string, hash: string, equivalent: string[] }>()
+  const uploaded = new Map<string, { entityId?: string, hash: string, textHash: string | undefined }>()
 
   const emitStep = (current: string): void => {
     emitProgress('executing', { current, done, total })
@@ -1350,7 +1354,7 @@ async function applyOverleafPlan(
         throw new Error('远端拒绝上传')
       uploaded.set(path, {
         entityId: result.entityId,
-        equivalent: lineEndingHashes(path, content),
+        textHash: normalizedTextHash(path, content),
         hash: item.action === 'merge'
           ? hashContent(content)
           : plan.localFiles[path],
@@ -1525,7 +1529,7 @@ async function applyOverleafPlan(
           ? await downloadOverleafDocument(client, plan.projectId, entity.id)
           : await client.downloadFile(plan.projectId, entity.id, entity.type)
         const actual = hashContent(received)
-        if (actual !== expected.hash && !(entity.type === 'doc' && expected.equivalent.includes(actual)))
+        if (actual !== expected.hash && !(entity.type === 'doc' && expected.textHash && normalizedTextHash(path, received) === expected.textHash))
           throw new Error('远端回读内容与上传版本不同，已暂停该文件的自动同步')
       }
       catch (error) {
@@ -1546,7 +1550,7 @@ async function applyOverleafPlan(
       }
       if (merged)
         plan.texts.set(expected.hash, merged.toString('utf8'))
-      baseline[path] = baselineHash(expected.hash, expected.equivalent, plan.texts)
+      baseline[path] = baselineHash(expected.hash, expected.textHash, plan.texts)
       records.push({ path, action, status: 'done' })
     }
   }

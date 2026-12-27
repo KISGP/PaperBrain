@@ -3,12 +3,10 @@
  */
 
 import { Marker, MarkerContent } from '@renderer/components/ui/marker'
-import { type AgentMsg } from '@renderer/features/agent/store'
-import { hasMissingLegacyImages } from '@renderer/features/agent/store/chatRows'
 import { logger } from '@renderer/lib/logger'
 import { type ChatRecoveryMarker } from '@shared/types'
 import { Info, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 
 const NO_MARKERS: ChatRecoveryMarker[] = []
@@ -16,10 +14,9 @@ const NO_MARKERS: ChatRecoveryMarker[] = []
 /**
  * @description 订阅当前会话的历史恢复提示。
  * @param chatId 当前会话标识。
- * @param messages 当前会话的消息。
  * @returns 提示列表和关闭操作。
  */
-export function useChatRecoveryMarkers(chatId: string | null, messages: AgentMsg[]) {
+export function useChatRecoveryMarkers(chatId: string | null) {
   const [state, setState] = useState<{ chatId: string, markers: ChatRecoveryMarker[] } | null>(null)
   useEffect(() => {
     if (!chatId)
@@ -70,17 +67,11 @@ export function useChatRecoveryMarkers(chatId: string | null, messages: AgentMsg
     }
   }, [chatId])
 
-  const stored = state?.chatId === chatId
+  const markers = state?.chatId === chatId
     ? state.markers
     : NO_MARKERS
-  const markers = useMemo(() => stored.map(marker => ({
-    ...marker,
-    missingImages: hasMissingLegacyImages(messages.slice(0, marker.beforeSeq)),
-  })), [stored, messages])
   return { markers, dismiss }
 }
-
-export type DisplayRecoveryMarker = ChatRecoveryMarker & { missingImages: boolean }
 
 export function RecoveryMarkerAt({
   beforeSeq,
@@ -88,12 +79,12 @@ export function RecoveryMarkerAt({
   onDismiss,
 }: {
   beforeSeq: number
-  markers: DisplayRecoveryMarker[]
+  markers: ChatRecoveryMarker[]
   onDismiss: (beforeSeq: number) => Promise<void>
 }) {
   const marker = markers.find(item => item.beforeSeq === beforeSeq)
   return marker
-    ? <RecoveryMarker marker={marker} missingImages={marker.missingImages} onDismiss={onDismiss} />
+    ? <RecoveryMarker marker={marker} onDismiss={onDismiss} />
     : null
 }
 
@@ -102,11 +93,9 @@ export function RecoveryMarkerAt({
  */
 export function RecoveryMarker({
   marker,
-  missingImages,
   onDismiss,
 }: {
   marker: ChatRecoveryMarker
-  missingImages: boolean
   onDismiss: (beforeSeq: number) => Promise<void>
 }) {
   const [expanded, setExpanded] = useState(false)
@@ -143,7 +132,6 @@ export function RecoveryMarker({
         <div className="mt-1 text-center leading-relaxed">
           <div>{marker.pending ? '下一条消息将带入已保存的聊天历史。' : '已将本地聊天历史带入新上下文。'}</div>
           <div>历史工具结果作为文字记录，不会自动重放工具调用。</div>
-          {missingImages && <div>部分旧图片没有保存原始数据，恢复后只保留文字标注。</div>}
         </div>
       )}
     </div>

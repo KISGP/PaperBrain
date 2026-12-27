@@ -27,19 +27,16 @@ export function hashContent(content: Buffer): string {
 }
 
 /**
- * @description 计算同一份 UTF-8 源文件使用 LF 和 CRLF 时的摘要，兼容已保存的原始字节基线。
+ * @description 计算 UTF-8 源文件统一为 LF 后的摘要。
  * @remarks 仅用于判断文本是否等价，不改写文件、末尾换行或其他空白。
  */
-export function lineEndingHashes(path: string, content: Buffer): string[] {
+export function normalizedTextHash(path: string, content: Buffer): string | undefined {
   if (!/\.(?:tex|bib|sty|cls|bst|bbl|ltx|dtx|ins|txt|md)$/i.test(path)
     || !content.includes(10) || content.includes(0) || !isUtf8(content)) {
-    return []
+    return undefined
   }
   const lf = content.toString('utf8').replaceAll('\r\n', '\n')
   if (lf.includes('\r'))
-    return []
-  return [
-    hashContent(Buffer.from(lf)),
-    hashContent(Buffer.from(lf.replaceAll('\n', '\r\n'))),
-  ]
+    return undefined
+  return hashContent(Buffer.from(lf))
 }

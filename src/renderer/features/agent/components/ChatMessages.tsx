@@ -9,15 +9,14 @@ import { ChatInputImages } from '@renderer/features/agent/components/ai/chat-inp
 import { ChatNotice } from '@renderer/features/agent/components/ai/chat-notice'
 import { Message, MessageContent } from '@renderer/features/agent/components/ai/message'
 import { MessageScrollerItem } from '@renderer/features/agent/components/ai/message-scroller'
-import { type DisplayRecoveryMarker, RecoveryMarkerAt, useChatRecoveryMarkers } from '@renderer/features/agent/components/ai/recovery-marker'
+import { RecoveryMarkerAt, useChatRecoveryMarkers } from '@renderer/features/agent/components/ai/recovery-marker'
 import { ReplyActions } from '@renderer/features/agent/components/ai/reply-actions'
 import { StreamingResponse } from '@renderer/features/agent/components/ai/streaming-response'
 import { parseSearchCards, SearchCards } from '@renderer/features/agent/components/SearchCards'
 import { type AgentMsg } from '@renderer/features/agent/store'
 import { type ChatCardItem, useChatStore } from '@renderer/features/agent/store/chat'
+import { type ChatRecoveryMarker } from '@shared/types'
 import { Fragment, memo, useCallback } from 'react'
-
-const NO_MESSAGES: AgentMsg[] = []
 
 const PROSE_CLS
   = 'select-text text-base leading-relaxed text-text '
@@ -58,7 +57,7 @@ function MessageList({
   msgs: AgentMsg[]
   busy: boolean
   offset: number
-  markers: DisplayRecoveryMarker[]
+  markers: ChatRecoveryMarker[]
   onDismiss: (beforeSeq: number) => Promise<void>
   showEnd?: boolean
 }) {
@@ -178,9 +177,7 @@ const History = memo(MessageList, (prev, next) =>
   prev.busy === next.busy
   && prev.offset === next.offset
   && prev.onDismiss === next.onDismiss
-  && prev.markers.length === next.markers.length
-  && prev.markers.every((marker, i) => marker.beforeSeq === next.markers[i].beforeSeq
-    && marker.pending === next.markers[i].pending && marker.missingImages === next.markers[i].missingImages)
+  && prev.markers === next.markers
   && prev.onAddCard === next.onAddCard
   && prev.onLocate === next.onLocate
   && prev.msgs.length === next.msgs.length
@@ -189,7 +186,7 @@ const History = memo(MessageList, (prev, next) =>
 function ChatMessagesInner({ chatId, busy, ...actions }: MessageActions & { chatId: string, busy: boolean }) {
   // 按用户消息划分轮次，工具回填修改历史消息时仍能刷新对应内容。
   const msgs = useChatStore(s => s.convs[chatId]?.msgs)
-  const { markers, dismiss } = useChatRecoveryMarkers(chatId, msgs ?? NO_MESSAGES)
+  const { markers, dismiss } = useChatRecoveryMarkers(chatId)
   if (!msgs)
     return null
   const start = Math.max(0, msgs.findLastIndex(m => m.role === 'user'))

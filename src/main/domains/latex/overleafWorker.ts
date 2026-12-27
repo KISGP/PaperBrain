@@ -2,7 +2,7 @@ import { isUtf8 } from 'node:buffer'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
-import { type AttachmentDigests, hashContent, isSafeRemotePart, lineEndingHashes } from '@main/domains/latex/overleafFiles'
+import { type AttachmentDigests, hashContent, isSafeRemotePart, normalizedTextHash } from '@main/domains/latex/overleafFiles'
 import { OverleafSources } from '@main/domains/latex/overleafMerge'
 import { isUnsafePathPart } from '@main/infra/core'
 import { fileVersion } from '@main/infra/files/version'
@@ -54,7 +54,7 @@ function isIgnoredEntry(name: string, directory: boolean): boolean {
 /**
  * @description 递归扫描目录，返回相对路径 → 内容哈希（路径正斜杠、应用忽略规则）。
  */
-function scanFilesRecursive(root: string, localText: Map<string, string[]>, previous: AttachmentDigests, digests: AttachmentDigests): Record<string, string> {
+function scanFilesRecursive(root: string, localText: Map<string, string>, previous: AttachmentDigests, digests: AttachmentDigests): Record<string, string> {
   const out: Record<string, string> = Object.create(null) as Record<string, string>
   const visit = (dir: string, prefix: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -85,9 +85,9 @@ function scanFilesRecursive(root: string, localText: Map<string, string[]>, prev
       recordSource(rel, out[rel], data)
       if (version && data.length >= 256 * 1024 && !blank.has(out[rel]) && fileVersion(absolute) === version)
         digests.set(rel, { version, hash: out[rel] })
-      const hashes = lineEndingHashes(rel, data)
-      if (hashes.length)
-        localText.set(rel, hashes)
+      const textHash = normalizedTextHash(rel, data)
+      if (textHash)
+        localText.set(rel, textHash)
     }
   }
   visit(root, '')
@@ -102,8 +102,8 @@ const { bytes, dir, root, previous } = workerData as {
   previous: AttachmentDigests
 }
 const digests: AttachmentDigests = new Map()
-const localText = new Map<string, string[]>()
-const remoteText = new Map<string, string[]>()
+const localText = new Map<string, string>()
+const remoteText = new Map<string, string>()
 const localFiles = root
   ? scanFilesRecursive(root, localText, previous, digests)
   : {}
@@ -133,9 +133,9 @@ for (const entry of zip.getEntries()) {
     recordSource(name, files[name], data)
     if (root && files[name] === localFiles[name])
       continue
-    const hashes = lineEndingHashes(name, data)
-    if (hashes.length)
-      remoteText.set(name, hashes)
+    const textHash = normalizedTextHash(name, data)
+    if (textHash)
+      remoteText.set(name, textHash)
   }
   mkdirSync(dirname(target), { recursive: true })
   writeFileSync(target, data, { flag: 'wx' })

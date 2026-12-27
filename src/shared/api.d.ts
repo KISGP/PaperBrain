@@ -1413,13 +1413,6 @@ export interface Api extends ZoteroApi {
    */
   chatRecoveryDismiss: (chatId: string, beforeSeq: number) => Promise<{ ok: boolean }>
   /**
-   * @description turn 终态整批落库（会话内全量替换，seq 按数组序重排）；会话不存在抛错。
-   */
-  chatMessagesSave: (
-    sessionId: string,
-    messages: ChatMessage[],
-  ) => Promise<{ ok: boolean }>
-  /**
    * @description 持久化一条新用户消息，图片文件随消息一起保存。
    */
   chatMessageAppend: (sessionId: string, message: ChatMessage) => Promise<{ seq: number }>
@@ -1527,7 +1520,7 @@ export interface Api extends ZoteroApi {
   /**
    * @description 保存设置（patch 合并语义）：只传变更键，主进程合并写（双窗并发写不同键互不覆盖）。
    */
-  saveConfig: (patch: Partial<Settings>) => Promise<unknown>
+  saveConfig: (patch: Partial<Settings>) => Promise<void>
 
   /**
    * @description 查询当前同步目标设置，返回用于预填密码框的已保存密码。

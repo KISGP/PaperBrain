@@ -185,9 +185,9 @@ function applyConflictFile(
     return
   }
   const savedFile = statConflictFile(backup)
-  if (savedFile && file.targetBefore !== undefined && fileFingerprint(backup) !== file.targetBefore)
+  if (savedFile && fileFingerprint(backup) !== file.targetBefore)
     throw new Error('同步裁决备份已变化，请保留恢复文件')
-  if (!oldFile && !savedFile && file.before !== null && !file.installed)
+  if (!oldFile && !savedFile && file.targetBefore !== null && !file.installed)
     throw new Error('同步裁决原文件已缺失，请保留恢复计划')
   if (file.hash && oldFile && (fileFingerprint(target) === file.installed
     || (statConflictFile(stage) && fileFingerprint(target) === fileFingerprint(stage)))) {
@@ -197,9 +197,7 @@ function applyConflictFile(
     if (oldFile) {
       if (savedFile)
         throw new Error('同步裁决期间正式路径出现了其他文件')
-      if (file.targetBefore !== undefined
-        ? fileFingerprint(target) !== file.targetBefore
-        : conflictFileFingerprint(oldFile) !== file.before) {
+      if (fileFingerprint(target) !== file.targetBefore) {
         throw new Error('同步裁决提交后目标附件发生改动，请先将新文件移到其他位置')
       }
       renameSync(target, backup)
@@ -293,11 +291,7 @@ export function recoverConflictResolution(core: Core, shapes?: TableShape[]): Co
         }
         rmSync(partial, { force: true })
         if (statConflictFile(backup)) {
-          const current = statConflictFile(backup)!
-          const legacy = `${current.ino}:${current.size}:${current.mtimeMs}`
-          if (!committed || (file.targetBefore !== undefined
-            ? fileFingerprint(backup) !== file.targetBefore
-            : !file.before?.startsWith(`${legacy}:`))) {
+          if (!committed || fileFingerprint(backup) !== file.targetBefore) {
             throw new Error('同步裁决备份已变化，请保留恢复文件')
           }
           rmSync(backup)

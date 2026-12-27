@@ -115,13 +115,11 @@ export interface ConflictFileChange {
   attachment?: true
   // 删除文件时为 null。
   hash: string | null
-  // 提交前目标文件的属性签名；文件不存在时为 null。
-  before: string | null
   // 路径裁决保留本机内容时，从此路径移动文件。
   from?: string
-  // 新计划记录改名后仍稳定的文件签名。
+  // 记录改名后仍稳定的文件签名。
   sourceBefore?: string
-  targetBefore?: string | null
+  targetBefore: string | null
   installed?: string
 }
 

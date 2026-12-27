@@ -315,39 +315,15 @@ function sortedActivityIds(handle: DbHandle): string[] {
     .innerJoin(items, eq(papers.id, items.id))
     .leftJoin(readingTrace, eq(papers.id, readingTrace.itemId))
     .where(eq(items.type, 'paper'))
-    .orderBy(desc(items.createdAt))
     .all()
-  rows.sort((a, b) => {
-    const aCreatedAt = parseTimestampMs(a.createdAt)
-    const bCreatedAt = parseTimestampMs(b.createdAt)
-    const aReadAt = parseTimestampMs(a.lastReadAt)
-    const bReadAt = parseTimestampMs(b.lastReadAt)
-    const aActivityAt = aCreatedAt == null
-      ? aReadAt
-      : aReadAt == null
-        ? aCreatedAt
-        : Math.max(aCreatedAt, aReadAt)
-    const bActivityAt = bCreatedAt == null
-      ? bReadAt
-      : bReadAt == null
-        ? bCreatedAt
-        : Math.max(bCreatedAt, bReadAt)
-    if (aActivityAt !== bActivityAt) {
-      if (aActivityAt == null)
-        return 1
-      if (bActivityAt == null)
-        return -1
-      return bActivityAt - aActivityAt
-    }
-    if (aCreatedAt === bCreatedAt)
-      return 0
-    if (aCreatedAt == null)
-      return 1
-    if (bCreatedAt == null)
-      return -1
-    return bCreatedAt - aCreatedAt
+  const ranked = rows.map((row) => {
+    const created = parseTimestampMs(row.createdAt) ?? -Infinity
+    const read = parseTimestampMs(row.lastReadAt) ?? -Infinity
+    const activity = Math.max(created, read)
+    return { id: row.id, created, activity }
   })
-  return rows.map(row => row.id)
+  ranked.sort((a, b) => b.activity - a.activity || b.created - a.created || 0)
+  return ranked.map(row => row.id)
 }
 
 /**

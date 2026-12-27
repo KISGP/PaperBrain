@@ -296,9 +296,8 @@ export function readConflictResolutionPlan(core: Core, shapes: TableShape[]): Co
       && (file.key === null || typeof file.key === 'string')
       && (file.attachment === undefined || (file.attachment === true && typeof file.key === 'string'))
       && (file.hash === null || (typeof file.hash === 'string' && /^[a-f0-9]{64}$/u.test(file.hash)))
-      && (file.before === null || typeof file.before === 'string')
       && (file.sourceBefore === undefined || typeof file.sourceBefore === 'string')
-      && (file.targetBefore === undefined || file.targetBefore === null || typeof file.targetBefore === 'string')
+      && (file.targetBefore === null || typeof file.targetBefore === 'string')
       && (file.installed === undefined || typeof file.installed === 'string')
       && (file.from === undefined || (typeof file.from === 'string' && file.from.length > 0 && typeof file.hash === 'string')),
     )

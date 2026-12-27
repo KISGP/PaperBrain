@@ -770,8 +770,6 @@ const api = {
   chatMessagesList: (sessionId: string) => invoke('chat_messages_list', { sessionId }),
   chatRecoveryList: (chatId: string) => invoke('chat_recovery_list', { chatId }),
   chatRecoveryDismiss: (chatId: string, beforeSeq: number) => invoke('chat_recovery_dismiss', { chatId, beforeSeq }),
-  chatMessagesSave: (sessionId: string, messages: unknown[]) =>
-    invoke('chat_messages_save', { sessionId, messages }),
   chatMessageAppend: (sessionId: string, message: unknown) =>
     invoke('chat_messages_append', { sessionId, message }),
   chatMessageUpsert: (sessionId: string, message: unknown) =>

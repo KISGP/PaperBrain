@@ -135,7 +135,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
   }, [sessionMenu])
 
   const msgs = useMemo(() => conv?.msgs ?? [], [conv?.msgs])
-  const { markers, dismiss } = useChatRecoveryMarkers(chatId, msgs)
+  const { markers, dismiss } = useChatRecoveryMarkers(chatId)
   const busy = conv?.busy ?? false
   const modeOption = (conv?.configOptions ?? []).find(option => option.category === 'mode')
   const reasoningOption = (conv?.configOptions ?? []).find(option => option.category === 'thought_level')
