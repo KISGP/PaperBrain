@@ -22,7 +22,6 @@ import { type VenueTagChange } from '@shared/easyScholar'
 import { normalizeAuthors } from '@shared/lib/paperOrder'
 import { isPaperReferenceId } from '@shared/lib/paperReference'
 import { SIDEBAR_RECENT_LIMIT } from '@shared/lib/settingsMeta'
-import { type BulkPaperSpec } from '@shared/types'
 
 /**
  * @description 将分组名唯一索引冲突（SQLITE_CONSTRAINT_UNIQUE / groups.name）转成中文提示，其它错误原样抛出。
@@ -95,8 +94,7 @@ export const commands: Record<string, Cmd> = {
   },
   papers_locate: (d, a) => locatePaper(d.core.handle, normalizePaperLocate(a)),
   bulk_delete: async (d, a) => {
-    const spec = (a.spec ?? {}) as BulkPaperSpec
-    const ids = resolveBulkIds(d.core.handle, spec)
+    const ids = resolveBulkIds(d.core.handle, a.spec)
     return { deleted: await deletePapers(d, ids) }
   },
   bulk_add: (d, a) => {
@@ -106,13 +104,13 @@ export const commands: Record<string, Cmd> = {
     return bulkAdd(d, rows)
   },
   bulk_add_group: (d, a) => {
-    const ids = resolveBulkIds(d.core.handle, (a.spec ?? {}))
+    const ids = resolveBulkIds(d.core.handle, a.spec)
     if (ids.length)
       addToGroup(d.core.handle, String(a.groupId), ids)
     return { added: ids.length }
   },
   bulk_add_tag: (d, a) => {
-    const ids = resolveBulkIds(d.core.handle, (a.spec ?? {}))
+    const ids = resolveBulkIds(d.core.handle, a.spec)
     return {
       added: attachTagToItems(d.core.handle, String(a.tagId), ids),
     }

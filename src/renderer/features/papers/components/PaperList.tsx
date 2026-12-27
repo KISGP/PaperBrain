@@ -25,7 +25,7 @@ import { logger } from '@renderer/lib/logger'
 import { tasksByPaper, useDownloads } from '@renderer/store/downloads'
 import { useUiStore } from '@renderer/store/store'
 import { buildTagIndex } from '@shared/lib/paperOrder'
-import { type Paper, type PaperFilter, type PaperSortDir, type PaperSortKey } from '@shared/types'
+import { type BulkPaperSpec, type Paper, type PaperFilter, type PaperSortDir, type PaperSortKey } from '@shared/types'
 import { useQueryClient } from '@tanstack/react-query'
 import { CheckSquare } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -169,7 +169,7 @@ export default function PaperList({
   const folderStateRef = useRef(new Map<string, Set<string>>())
   /** 待确认删除的论文（行菜单「删除论文」→ 对话框确认） */
   const [delPrompt, setDelPrompt] = useState<Paper | null>(null)
-  const [bulkDeletePrompt, setBulkDeletePrompt] = useState<{ spec: Record<string, unknown>, count: number } | null>(null)
+  const [bulkDeletePrompt, setBulkDeletePrompt] = useState<{ spec: BulkPaperSpec, count: number } | null>(null)
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const [translatePrompt, setTranslatePrompt] = useState<TranslatePrompt | null>(null)
   const [folderDeletePrompt, setFolderDeletePrompt] = useState<{ paperId: string, path: string } | null>(null)
@@ -333,14 +333,16 @@ export default function PaperList({
   )
 
   /** 批量操作范围：全选 → 查询范围 + 排除；逐行 → 显式 id */
-  const bulkSpec = useMemo(
+  const bulkSpec = useMemo<BulkPaperSpec>(
     () =>
       selectAll
         ? {
+            scope: 'filter',
             filter,
             excludeIds: [...excluded],
           }
         : {
+            scope: 'ids',
             ids: [...selected],
           },
     [filter, selectAll, excluded, selected],

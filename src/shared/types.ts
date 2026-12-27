@@ -212,7 +212,18 @@ export type PaperPatch = Omit<
 /**
  * @description 可排序的列键（与列表列定义同一值域；主进程排序与渲染层共用）。
  */
-export type PaperSortKey = 'title' | 'authors' | 'year' | 'venue' | 'tags' | 'addedAt' | 'lastReadAt'
+export const PAPER_SORT_KEYS = [
+  'title',
+  'authors',
+  'year',
+  'venue',
+  'tags',
+  'addedAt',
+  'lastReadAt',
+] as const
+
+/** 论文列表支持的排序列。 */
+export type PaperSortKey = typeof PAPER_SORT_KEYS[number]
 
 /**
  * @description 排序方向。
@@ -241,7 +252,7 @@ export interface PaperQuery {
   referenceSearch?: boolean
   offset: number
   limit: number
-  /** 排序列；null = 入库时间原序。 */
+  /** 排序列；null = 最近活动降序。 */
   sort: PaperSortKey | null
   dir: PaperSortDir
   filter?: PaperFilter | null
@@ -260,7 +271,7 @@ export interface PaperPage {
  * @description 论文定位查询：求论文在窗口查询排序下的全局行号（跳转列表定位用）。
  */
 export interface PaperLocateQuery {
-  /** 排序列；null = 入库时间原序。 */
+  /** 排序列；null = 最近活动降序。 */
   sort: PaperSortKey | null
   dir: PaperSortDir
   filter?: PaperFilter | null
@@ -277,12 +288,21 @@ export type BulkAddResult
 /**
  * @description 批量操作选中的论文范围：显式 id 列表，或筛选条件 + 排除 id（前端无需持有全库 id）。
  */
-export interface BulkPaperSpec {
-  /** 显式选中的论文 id（逐行勾选）；给出时忽略 filter。 */
-  ids?: string[]
-  filter?: PaperFilter | null
-  excludeIds?: string[]
-}
+export type BulkPaperSpec
+  = | {
+    /** 逐行勾选，空数组表示未选中任何论文。 */
+    scope: 'ids'
+    /** 显式选中的论文。 */
+    ids: string[]
+  }
+  | {
+    /** 全选当前查询结果。 */
+    scope: 'filter'
+    /** 无筛选条件时显式传入 null。 */
+    filter: PaperFilter | null
+    /** 全选后手动取消的论文。 */
+    excludeIds: string[]
+  }
 
 /**
  * @description 字典载荷（标签树 + 分组 + 来源 + 派生计数；论文行按窗口另取）。

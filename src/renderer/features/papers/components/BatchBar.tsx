@@ -9,6 +9,7 @@ import { buildTagRows, ensureTagChain } from '@renderer/features/papers/lib/tagP
 import { cn } from '@renderer/lib/cn'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { effectiveTagColor } from '@shared/lib/tagColor'
+import { type BulkPaperSpec } from '@shared/types'
 import { FolderPlus, GripVertical, Plus, Tag as TagIcon, Trash2, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -22,7 +23,7 @@ export default function BatchBar({
   onClear,
 }: {
   /** 批量操作范围：全选为「查询 + 排除」，逐行为显式 id */
-  spec: Record<string, unknown>
+  spec: BulkPaperSpec
   /** 已选条数（全选按全库总数减排除） */
   count: number
   deleting: boolean

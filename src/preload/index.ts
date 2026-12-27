@@ -29,7 +29,7 @@ import {
   type SyncRunResult,
   type WebDavConnectionInput,
 } from '@shared/sync'
-import { type AnnotationCardOrder, type AttachmentCopyResult, type AttachmentRevealTarget, type AttachmentSource, type TextWriteResult } from '@shared/types'
+import { type AnnotationCardOrder, type AttachmentCopyResult, type AttachmentRevealTarget, type AttachmentSource, type BulkPaperSpec, type PaperLocateQuery, type PaperQuery, type TextWriteResult } from '@shared/types'
 import { type UpdaterSnapshot } from '@shared/updater'
 import { type ZoteroSelection } from '@shared/zotero'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
@@ -387,11 +387,11 @@ const api = {
   /* 论文与图谱 */
   dictLoad: () => invoke('dict_load'),
   graphLoad: () => invoke('graph_load'),
-  papersQuery: (query: unknown) =>
-    invoke('papers_query', { ...(query as Record<string, unknown>) }),
+  papersQuery: (query: PaperQuery) =>
+    invoke('papers_query', { ...query }),
   papersRecent: (limit: number) => invoke('papers_recent', { limit }),
-  papersLocate: (query: unknown) =>
-    invoke('papers_locate', { ...(query as Record<string, unknown>) }),
+  papersLocate: (query: PaperLocateQuery) =>
+    invoke('papers_locate', { ...query }),
   /**
    * @description 扫描全库已保存的笔记和白板内容，列出未引用的粘贴图片。
    * @returns 按论文归属的候选清单。
@@ -410,9 +410,9 @@ const api = {
   cancelDownload: (id: string) => invoke('cancel_download', { id }),
   updatePaper: (id: string, patch: unknown) => invoke('update_paper', { id, patch }),
   deletePaper: (id: string) => invoke('delete_paper', { id }),
-  bulkDelete: (spec: unknown) => invoke('bulk_delete', { spec }),
-  bulkAddGroup: (groupId: string, spec: unknown) => invoke('bulk_add_group', { groupId, spec }),
-  bulkAddTag: (tagId: string, spec: unknown) => invoke('bulk_add_tag', { tagId, spec }),
+  bulkDelete: (spec: BulkPaperSpec) => invoke('bulk_delete', { spec }),
+  bulkAddGroup: (groupId: string, spec: BulkPaperSpec) => invoke('bulk_add_group', { groupId, spec }),
+  bulkAddTag: (tagId: string, spec: BulkPaperSpec) => invoke('bulk_add_tag', { tagId, spec }),
   renameVenue: (id: string, name: string) => invoke('rename_venue', { id, name }),
   deleteVenue: (id: string) => invoke('delete_venue', { id }),
   addVenue: (name: string) => invoke('add_venue', { name }),

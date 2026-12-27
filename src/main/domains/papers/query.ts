@@ -2,13 +2,13 @@
  * @description 论文窗口查询：筛选与排序在主进程完成，排序后的 id 序按（查询键, 数据版本）缓存，窗口请求只切片取行。
  */
 
-import { allTags, groupMemberIds, paperIdsByActivity, papersByIds, paperSortRows, pinnedPaperIds, tagMemberIds } from '@main/domains/papers/repos/papers'
+import { allTags, groupMemberIds, matchingPaperIds, papersByIds, paperSortRows, pinnedPaperIds, sortedActivityIds, tagMemberIds } from '@main/domains/papers/repos/papers'
 import { type DbHandle, type Json } from '@main/infra/db/client'
 import { papersVersion } from '@main/infra/papersVersion'
-import { buildTagIndex, sortPapers } from '@shared/lib/paperOrder'
+import { isRecord } from '@main/infra/records'
+import { buildTagIndex, isPaperSortKey, sortPapers } from '@shared/lib/paperOrder'
 import { tagSubtreeIds } from '@shared/lib/tagTree'
 import {
-  type BulkPaperSpec,
   type Paper,
   type PaperFilter,
   type PaperLocateQuery,
@@ -22,45 +22,80 @@ import {
  */
 const CACHE_LIMIT = 6
 
-interface OrderEntry {
+type FilteredQuery<T> = T & { filter: Required<PaperFilter> }
+
+interface LibraryOrders {
   version: number
-  ids: string[]
+  orders: Map<string, string[]>
+  pinned: Set<string>
+  activity?: string[]
+  tags?: Tag[]
 }
 
-const orderCache = new Map<string, OrderEntry>()
+const ordersByLibrary = new WeakMap<DbHandle, LibraryOrders>()
+
+/**
+ * @description 同一文库的窗口、定位和全选共用当前版本的排序数据，版本变化时整体失效。
+ */
+function libraryOrders(handle: DbHandle): LibraryOrders {
+  const version = papersVersion()
+  const cached = ordersByLibrary.get(handle)
+  if (cached?.version === version)
+    return cached
+  const next: LibraryOrders = {
+    version,
+    orders: new Map(),
+    pinned: new Set(pinnedPaperIds(handle)),
+  }
+  ordersByLibrary.set(handle, next)
+  return next
+}
 
 /**
  * @description 归一化筛选条件：空串与空白视为未设置。
  * @param filter 原始筛选条件。
  * @returns 归一后的筛选条件（无任何条件时四个键均为 null）。
  */
-function normalizeFilter(filter?: PaperFilter | null): Required<PaperFilter> {
+function normalizeFilter(filter: unknown): Required<PaperFilter> {
   const f = filter ?? {}
-  return {
-    groupId: f.groupId || null,
-    tagId: f.tagId || null,
-    excludeGroupId: f.excludeGroupId || null,
-    text: f.text?.trim() || null,
+  if (!isRecord(f))
+    throw new TypeError('论文筛选条件无效。')
+  const fields: Required<PaperFilter> = {
+    groupId: null,
+    tagId: null,
+    excludeGroupId: null,
+    text: null,
   }
+  for (const [key, value] of Object.entries(f)) {
+    if (!Object.hasOwn(fields, key) || (value != null && typeof value !== 'string')) {
+      throw new TypeError('论文筛选字段无效。')
+    }
+    if (typeof value === 'string')
+      fields[key as keyof PaperFilter] = value || null
+  }
+  fields.text = fields.text?.trim() || null
+  return fields
 }
 
 /**
  * @description 由筛选条件构建 id 判定函数（分组 / 标签子树 / 排除分组为交集）。
  * @param handle 数据库句柄。
  * @param filter 已归一化的筛选条件。
- * @returns id → 是否保留。
+ * @param cache 当前文库版本的排序数据。
+ * @returns 有成员筛选条件时返回判定函数，否则返回 null。
  */
 function filterPredicate(
   handle: DbHandle,
   filter: Required<PaperFilter>,
-): (id: string) => boolean {
+  cache: LibraryOrders,
+): ((id: string) => boolean) | null {
   const clauses: Array<(id: string) => boolean> = []
   if (filter.groupId) {
     const members = new Set(groupMemberIds(handle, filter.groupId))
     clauses.push(id => members.has(id))
   }
   if (filter.tagId) {
-    const tags = allTags(handle) as unknown as Tag[]
+    const tags = cache.tags ??= allTags(handle)
     const subtree = [
       ...tagSubtreeIds(tags, filter.tagId),
     ]
@@ -72,7 +107,7 @@ function filterPredicate(
     clauses.push(id => !excluded.has(id))
   }
   if (!clauses.length)
-    return () => true
+    return null
   return id => clauses.every(c => c(id))
 }
 
@@ -83,33 +118,42 @@ function filterPredicate(
  * @returns 排序后的全量 id 数组。
  * @remarks 缓存键含排序列、方向与筛选条件；版本由 papers 域写路径递增，进度等非排序写入不失效。
  */
-export function resolveIds(handle: DbHandle, query: PaperQuery): string[] {
-  const filter = normalizeFilter(query.filter)
+function resolveIds(handle: DbHandle, query: FilteredQuery<Omit<PaperQuery, 'offset' | 'limit'>>): string[] {
+  const filter = query.filter
   const referenceSearch = !query.sort && !!filter.text && query.referenceSearch === true
   const key = JSON.stringify([
     query.sort,
-    query.dir,
+    query.sort && query.dir,
     filter,
     referenceSearch,
   ])
-  const version = papersVersion()
-  const hit = orderCache.get(key)
-  if (hit && hit.version === version)
-    return hit.ids
+  const cache = libraryOrders(handle)
+  const hit = cache.orders.get(key)
+  if (hit)
+    return hit
 
-  const keep = filterPredicate(handle, filter)
+  const keep = filterPredicate(handle, filter, cache)
   let ids: string[]
   if (query.sort) {
     const index = query.sort === 'tags'
-      ? buildTagIndex(allTags(handle) as unknown as Tag[])
+      ? buildTagIndex(cache.tags ??= allTags(handle))
       : new Map<string, Tag>()
-    const rows = paperSortRows(handle, query.sort, filter.text).filter(r => keep(r.id))
-    ids = sortPapers(rows, query.sort, query.dir, index).map(r => r.id)
+    const rows = paperSortRows(handle, query.sort, filter.text)
+    const selected = keep
+      ? rows.filter(row => keep(row.id))
+      : rows
+    ids = sortPapers(selected, query.sort, query.dir, index).map(row => row.id)
   }
   else {
-    ids = paperIdsByActivity(handle, filter.text, referenceSearch).filter(keep)
+    const activity = cache.activity ??= sortedActivityIds(handle)
+    const matches = filter.text
+      ? matchingPaperIds(handle, filter.text, referenceSearch)
+      : null
+    ids = matches || keep
+      ? activity.filter(id => (!matches || matches.has(id)) && (!keep || keep(id)))
+      : activity
   }
-  const pinnedIds = new Set(pinnedPaperIds(handle))
+  const pinnedIds = cache.pinned
   if (pinnedIds.size) {
     const pinned: string[] = []
     const unpinned: string[] = []
@@ -124,7 +168,8 @@ export function resolveIds(handle: DbHandle, query: PaperQuery): string[] {
     ]
   }
 
-  orderCache.set(key, { version, ids })
+  const orderCache = cache.orders
+  orderCache.set(key, ids)
   if (orderCache.size > CACHE_LIMIT) {
     const oldest = orderCache.keys().next().value
     if (oldest !== undefined)
@@ -139,7 +184,7 @@ export function resolveIds(handle: DbHandle, query: PaperQuery): string[] {
  * @param query 窗口查询条件（offset/limit 越界按 0 与 1000 收敛）。
  * @returns 窗口结果。
  */
-export function queryPaperPage(handle: DbHandle, query: PaperQuery): PaperPage {
+export function queryPaperPage(handle: DbHandle, query: FilteredQuery<PaperQuery>): PaperPage {
   const ids = resolveIds(handle, query)
   const offset = Math.max(0, Math.trunc(Number(query.offset)) || 0)
   const limit = Math.max(1, Math.min(1000, Math.trunc(Number(query.limit)) || 200))
@@ -156,14 +201,8 @@ export function queryPaperPage(handle: DbHandle, query: PaperQuery): PaperPage {
  * @param query 定位条件（排序列/方向/筛选 + 论文 id）。
  * @returns 全局行号；论文不在筛选结果内时为 null。
  */
-export function locatePaper(handle: DbHandle, query: PaperLocateQuery): number | null {
-  const index = resolveIds(handle, {
-    offset: 0,
-    limit: 0,
-    sort: query.sort,
-    dir: query.dir,
-    filter: query.filter ?? null,
-  }).indexOf(query.paperId)
+export function locatePaper(handle: DbHandle, query: FilteredQuery<PaperLocateQuery>): number | null {
+  const index = resolveIds(handle, query).indexOf(query.paperId)
   return index === -1
     ? null
     : index
@@ -174,7 +213,7 @@ export function locatePaper(handle: DbHandle, query: PaperLocateQuery): number |
  * @param args 渲染层传入的命令参数包。
  * @returns 定位条件。
  */
-export function normalizePaperLocate(args: Json): PaperLocateQuery {
+export function normalizePaperLocate(args: Json): FilteredQuery<PaperLocateQuery> {
   const q = normalizePaperQuery(args)
   return {
     sort: q.sort,
@@ -185,25 +224,39 @@ export function normalizePaperLocate(args: Json): PaperLocateQuery {
 }
 
 /**
- * @description 解析批量操作的目标 id（显式 id 优先，否则按筛选结果），再去掉排除 id。
- * @param handle 数据库句柄。
- * @param spec 显式 id、筛选条件与排除 id。
- * @returns 去重后的目标 id 数组。
+ * @description 校验批量操作的论文标识，拒绝缺失的排除列表。
  */
-export function resolveBulkIds(handle: DbHandle, spec: BulkPaperSpec): string[] {
-  const excluded = new Set(spec.excludeIds ?? [])
-  const base = spec.ids?.length
-    ? spec.ids
-    : resolveIds(handle, {
-        offset: 0,
-        limit: 0,
-        sort: null,
-        dir: 'asc',
-        filter: spec.filter ?? null,
-      })
-  return [
-    ...new Set(base.filter(id => !excluded.has(id))),
-  ]
+function checkedIds(value: unknown): string[] {
+  if (!Array.isArray(value))
+    throw new TypeError('批量操作的论文标识无效。')
+  for (const id of value) {
+    if (typeof id !== 'string' || !id.trim())
+      throw new TypeError('批量操作的论文标识无效。')
+  }
+  return value as string[]
+}
+
+/**
+ * @description 逐行选择只使用显式列表，全选必须明确提供筛选条件与排除列表。
+ * @param handle 数据库句柄。
+ * @param spec 来自主进程命令入口的选择范围。
+ * @returns 去重后的目标论文标识。
+ */
+export function resolveBulkIds(handle: DbHandle, spec: unknown): string[] {
+  if (!isRecord(spec))
+    throw new TypeError('缺少批量操作范围。')
+  if (spec.scope === 'ids') {
+    const selected = new Set(checkedIds(spec.ids))
+    return [...selected]
+  }
+  if (spec.scope !== 'filter' || spec.filter === undefined || 'ids' in spec)
+    throw new TypeError('批量操作范围无效。')
+  const excluded = new Set(checkedIds(spec.excludeIds))
+  const filter = normalizeFilter(spec.filter)
+  if (spec.filter !== null && !Object.values(filter).some(Boolean))
+    throw new TypeError('全库选择必须显式传入空筛选条件。')
+  const ids = resolveIds(handle, { sort: null, dir: 'asc', filter })
+  return ids.filter(id => !excluded.has(id))
 }
 
 /**
@@ -211,26 +264,14 @@ export function resolveBulkIds(handle: DbHandle, spec: BulkPaperSpec): string[] 
  * @param args 渲染层传入的命令参数包。
  * @returns 查询条件。
  */
-export function normalizePaperQuery(args: Json): PaperQuery {
-  const sortRaw = String(args.sort ?? '')
-  const sortKeys = [
-    'title',
-    'authors',
-    'year',
-    'venue',
-    'tags',
-    'addedAt',
-    'lastReadAt',
-  ]
-  const filter = args.filter && typeof args.filter === 'object'
-    ? (args.filter as PaperFilter)
-    : null
+export function normalizePaperQuery(args: Json): FilteredQuery<PaperQuery> {
+  const filter = normalizeFilter(args.filter)
   return {
     offset: Number(args.offset) || 0,
     referenceSearch: args.referenceSearch === true,
     limit: Number(args.limit) || 200,
-    sort: sortKeys.includes(sortRaw)
-      ? (sortRaw as PaperQuery['sort'])
+    sort: isPaperSortKey(args.sort)
+      ? args.sort
       : null,
     dir: args.dir === 'desc'
       ? 'desc'

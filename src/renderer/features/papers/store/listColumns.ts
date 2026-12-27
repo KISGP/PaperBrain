@@ -5,7 +5,8 @@
  */
 
 import { logger } from '@renderer/lib/logger'
-import { type PaperSortKey } from '@shared/types'
+import { isPaperSortKey } from '@shared/lib/paperOrder'
+import { PAPER_SORT_KEYS, type PaperSortDir, type PaperSortKey } from '@shared/types'
 import { create } from 'zustand'
 
 /**
@@ -29,60 +30,54 @@ export interface ColumnDef {
   minWidth?: number
 }
 
-export const COLUMNS: readonly ColumnDef[] = [
-  {
-    id: 'title',
+const columnOptions: Record<ColumnId, Omit<ColumnDef, 'id'>> = {
+  title: {
     label: '标题',
     flex: true,
     locked: true,
     minWidth: 72,
   },
-  {
-    id: 'authors',
+  authors: {
     label: '作者',
     width: 190,
     minWidth: 72,
   },
-  {
-    id: 'year',
+  year: {
     label: '出版日期',
     width: 84,
     minWidth: 72,
   },
-  {
-    id: 'venue',
+  venue: {
     label: '期刊/来源',
     width: 140,
     minWidth: 72,
   },
-  {
-    id: 'tags',
+  tags: {
     label: '标签',
     width: 150,
     minWidth: 72,
   },
-  {
-    id: 'addedAt',
+  addedAt: {
     label: '添加日期',
     width: 110,
     minWidth: 96,
   },
-  {
-    id: 'lastReadAt',
+  lastReadAt: {
     label: '最后访问时间',
     width: 160,
     minWidth: 128,
   },
-]
+}
 
-export type SortDir = 'asc' | 'desc'
+export const COLUMNS: readonly ColumnDef[] = PAPER_SORT_KEYS.map(id => ({ id, ...columnOptions[id] }))
+
+export type SortDir = PaperSortDir
 
 const LOCKED_ID: ColumnId = 'title'
 const DEFAULT_ORDER: ColumnId[] = COLUMNS.map(c => c.id)
 // 添加日期默认隐藏；最后访问时间默认显示。
 const DEFAULT_HIDDEN: ColumnId[] = ['addedAt']
 const STORAGE_KEY = 'pb:listColumns'
-const KNOWN_IDS = new Set<string>(COLUMNS.map(c => c.id as string))
 const COLUMN_BY_ID = new Map(COLUMNS.map(c => [c.id, c] as const))
 
 /**
@@ -114,7 +109,7 @@ function sanitizeWidths(value: unknown): Partial<Record<ColumnId, number>> {
     const col = COLUMN_BY_ID.get(k as ColumnId)
     if (!col || typeof v !== 'number' || !Number.isFinite(v) || v <= 0)
       continue
-    out[k as ColumnId] = Math.max(col.minWidth ?? FALLBACK_MIN_WIDTH, v)
+    out[col.id] = Math.max(col.minWidth ?? FALLBACK_MIN_WIDTH, v)
   }
   return out
 }
@@ -127,8 +122,8 @@ function sanitizeIds(value: unknown): ColumnId[] {
     return []
   const out: ColumnId[] = []
   for (const v of value) {
-    if (typeof v === 'string' && KNOWN_IDS.has(v) && !out.includes(v as ColumnId))
-      out.push(v as ColumnId)
+    if (isPaperSortKey(v) && !out.includes(v))
+      out.push(v)
   }
   return out
 }
@@ -148,23 +143,13 @@ function readStored(): StoredColumns {
       ? parsed.order
       : []
     const order = sanitizeIds(rawOrder)
-    const missing = COLUMNS
-      .map(c => c.id)
-      .filter(id => !order.includes(id))
-    const olderOrder
-      = missing.length === 1
-        && missing[0] === 'lastReadAt'
-        && rawOrder.length === order.length
-        && order.length === COLUMNS.length - 1
-    if (!order.length || (order.length !== COLUMNS.length && !olderOrder)) {
+    if (!order.length) {
       logger().warn('[listColumns] 列序配置损坏，回退默认', raw)
       return { order: DEFAULT_ORDER, hidden: DEFAULT_HIDDEN, widths: {} }
     }
     const hidden = sanitizeIds(parsed.hidden).filter(id => id !== LOCKED_ID)
     return {
-      order: olderOrder
-        ? [...order, 'lastReadAt']
-        : order,
+      order: order.concat(DEFAULT_ORDER.filter(id => !order.includes(id))),
       hidden,
       widths: sanitizeWidths(parsed.widths),
     }

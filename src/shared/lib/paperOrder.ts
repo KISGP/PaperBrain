@@ -2,7 +2,14 @@
  * @description 论文排序值与比较器：主进程窗口查询与渲染层列表排序共用同一口径，避免两处分页顺序漂移。
  */
 
-import { type Paper, type PaperSortDir, type PaperSortKey, type Tag } from '@shared/types'
+import { type Paper, PAPER_SORT_KEYS, type PaperSortDir, type PaperSortKey, type Tag } from '@shared/types'
+
+/**
+ * @description 校验窗口查询与本地列配置使用的排序键。
+ */
+export function isPaperSortKey(value: unknown): value is PaperSortKey {
+  return typeof value === 'string' && (PAPER_SORT_KEYS as readonly string[]).includes(value)
+}
 
 /**
  * @description 标签 id → 标签行的索引（路径解析复用；一次构建多次查）。

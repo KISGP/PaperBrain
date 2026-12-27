@@ -29,7 +29,7 @@ import { type VenueTagChange } from '@shared/easyScholar'
 import { normalizePaperTitle } from '@shared/lib/paperDuplicateKeys'
 import { parseTimestampMs } from '@shared/lib/paperOrder'
 import { isHexColor } from '@shared/lib/tagColor'
-import { type Paper, type PaperPatch, type PaperSortKey } from '@shared/types'
+import { type Paper, type PaperPatch, type PaperSortKey, type Tag } from '@shared/types'
 import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import log from 'electron-log/main'
 
@@ -276,40 +276,22 @@ export function paperSortRows(handle: DbHandle, key: PaperSortKey, text: string 
   return rows
 }
 
-const activityOrder = new WeakMap<DbHandle, { version: number, ids: string[] }>()
-
 /**
- * @description 全库论文 id 按最近活动时间降序；活动时间并列时按条目创建时间降序。
- * @param handle 数据库句柄。
- * @param text 子串（大小写不敏感，% 与 _ 按字面匹配）。
- * @param referenceSearch 论文引用候选匹配标题时忽略空白。
- * @returns 按添加或最后阅读活动排列的论文 id 数组。
+ * @description 返回题名或作者匹配的论文集合，排序由窗口查询统一处理。
  */
-export function paperIdsByActivity(handle: DbHandle, text?: string | null, referenceSearch = false): string[] {
-  const version = papersVersion()
-  let order = activityOrder.get(handle)
-  if (order?.version !== version) {
-    order = {
-      version,
-      ids: sortedActivityIds(handle),
-    }
-    activityOrder.set(handle, order)
-  }
-  const needle = text?.trim().toLowerCase()
-  if (!needle)
-    return order.ids
+export function matchingPaperIds(handle: DbHandle, text: string, referenceSearch: boolean): Set<string> {
+  const needle = text.toLowerCase()
   const titleMatch = referenceSearch
     ? sql`instr(replace(paper_title_key(${papers.title}), ' ', ''), ${normalizePaperTitle(text).replaceAll(' ', '')}) > 0`
     : sql`instr(lower(${papers.title}), ${needle}) > 0`
   const matches = handle.db.select({ id: papers.id }).from(papers).where(sql`${titleMatch} OR instr(lower(${papers.authors}), ${needle}) > 0`).all()
-  const ids = new Set(matches.map(row => row.id))
-  return order.ids.filter(id => ids.has(id))
+  return new Set(matches.map(row => row.id))
 }
 
 /**
- * @description 同一文库版本的不同搜索词复用活动顺序，避免每次输入都排序。
+ * @description 按最近活动时间降序排列论文，时间相同则按创建时间降序。
  */
-function sortedActivityIds(handle: DbHandle): string[] {
+export function sortedActivityIds(handle: DbHandle): string[] {
   const rows = handle.db
     .select({ id: papers.id, createdAt: items.createdAt, lastReadAt: readingTrace.lastReadAt })
     .from(papers)
@@ -809,7 +791,7 @@ export function graphPapers(
 /**
  * @description 标签字典全量（按名称排序）。
  */
-export function allTags(handle: DbHandle): Json[] {
+export function allTags(handle: DbHandle): Tag[] {
   return handle.db
     .select({
       id: tags.id,
