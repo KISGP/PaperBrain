@@ -10,7 +10,7 @@ const logger = log.scope('cover-cache')
 const limit = 1024 ** 3
 const target = 800 * 1024 ** 2
 const week = 7 * 86400000
-const pattern = /^([a-f0-9]{64})\.v\d+\.[a-f0-9]{64}\.webp$/
+const pattern = /^([a-f0-9]{64})\.v\d+\.(?:latex\.)?[a-f0-9]{64}\.webp$/
 const temporary = /^[a-f0-9-]{36}\.tmp$/
 let generation = 0
 let barrier = Promise.resolve()
@@ -93,13 +93,13 @@ async function fileIndex(root: string) {
 /**
  * @description 删除同一论文的过期版本，保留当前版本。
  */
-async function removeOld(root: string, key: string, keep?: string): Promise<void> {
+async function removeOld(root: string, key: string, keep?: string, preservePreview = false): Promise<void> {
   const files = await fileIndex(root)
   const names = files.get(key)
   if (!names)
     return
   for (const name of names) {
-    if (name !== keep) {
+    if (name !== keep && !(preservePreview && name.includes('.latex.'))) {
       await rm(join(root, name), { force: true })
       names.delete(name)
     }
@@ -122,16 +122,24 @@ function valid(bytes: Buffer): boolean {
  * @description 为指定论文和文件版本生成缓存文件名。
  */
 function nameFor(id: string, version: string): string {
-  return `${digest(id)}.v1.${digest(version)}.webp`
+  const kind = version.startsWith('latex:')
+    ? 'latex.'
+    : ''
+  return `${digest(id)}.v1.${kind}${digest(version)}.webp`
 }
 
 /**
  * @description 命中时更新时间供容量淘汰使用，返回清除代次以拦截迟到的写入。
  */
-export function readCover(id: string, version: string) {
+export function readCover(id: string, version: string | null) {
   const epoch = generation
   return run(digest(id), async (root) => {
-    const name = nameFor(id, version)
+    // 临时 PDF 已清理时，只允许回读该论文最后保存的编译封面。
+    const name = version === null
+      ? Array.from((await fileIndex(root)).get(digest(id)) ?? []).find(file => file.includes('.latex.'))
+      : nameFor(id, version)
+    if (!name)
+      return { epoch, bytes: null }
     const path = join(root, name)
     try {
       const info = await lstat(path)
@@ -179,7 +187,7 @@ export function writeCover(id: string, version: string, epoch: number, bytes: Ui
       const names = files.get(key) ?? new Set<string>()
       names.add(name)
       files.set(key, names)
-      await removeOld(root, key, name)
+      await removeOld(root, key, name, !version.startsWith('latex:'))
     }
     finally {
       await rm(tmp, { force: true })
@@ -190,10 +198,10 @@ export function writeCover(id: string, version: string, epoch: number, bytes: Ui
 /**
  * @description 论文或附件删除后仅清除失效封面，清理失败不影响原操作。
  */
-export function purgeCover(id: string, version?: string): void {
+export function purgeCover(id: string, version?: string | null): void {
   void run(digest(id), root => removeOld(root, digest(id), version
     ? nameFor(id, version)
-    : undefined))
+    : undefined, version !== undefined))
 }
 
 /**

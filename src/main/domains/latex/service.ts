@@ -1605,8 +1605,45 @@ export async function compile(
       stagedSynctexCompiles.set(stagedKey, stagingRoot)
     else
       stagedSynctexCompiles.delete(stagedKey)
+    emit('latex-preview-changed', { paperId })
     return result
   })
+}
+
+/**
+ * @description 按登记的源码路径查找最近生成的预览。工作区和入口合并后即为附件相对路径。
+ * @returns 无源码时返回 undefined，有源码但无预览时返回 null。
+ */
+export function latestPreview(core: Core, paperId: string) {
+  let latest: { id: string, ext: string, fileName: string, size: number, mtimeMs: number } | null = null
+  let hasSource = false
+  for (const row of listAttachmentRows(core.handle, paperId)) {
+    const fileName = String(row.fileName)
+    if (!/\.tex$/i.test(fileName))
+      continue
+    try {
+      if (!hasSource)
+        hasSource = existsSync(attachmentPath(core, paperId, fileName))
+      const stat = lstatSync(previewFile(paperId, '', fileName), { throwIfNoEntry: false })
+      if (!stat?.isFile() || !stat.size || (latest && latest.mtimeMs >= stat.mtimeMs))
+        continue
+      if (!existsSync(attachmentPath(core, paperId, fileName)))
+        continue
+      latest = {
+        id: `latex:${String(row.id)}`,
+        ext: 'tex',
+        fileName,
+        size: stat.size,
+        mtimeMs: stat.mtimeMs,
+      }
+    }
+    catch (error) {
+      latexLog.warn('读取编译预览信息失败', paperId, fileName, error)
+    }
+  }
+  return hasSource
+    ? latest
+    : undefined
 }
 
 // 跳图预览注入入口文件 preamble 的设置块；反查行号回移的行数也取自这里，保持单一来源。

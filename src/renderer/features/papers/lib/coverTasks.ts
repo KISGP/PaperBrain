@@ -53,9 +53,9 @@ function takeWorker() {
 /**
  * @description 仅在取得渲染名额后读入 PDF，正常完成时复用线程，取消或异常时销毁线程。
  */
-export function renderCover(id: string, name: string, signal: AbortSignal) {
+export function renderCover(read: () => Promise<ArrayBuffer>, signal: AbortSignal) {
   return renderQueue(signal, async () => {
-    const bytes = await window.api.readPdf(id, name)
+    const bytes = await read()
     if (signal.aborted)
       return null
     const worker = takeWorker()

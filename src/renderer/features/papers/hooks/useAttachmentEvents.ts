@@ -1,4 +1,4 @@
-import { clearMemoryCovers, watchCoverChanges } from '@renderer/features/papers/components/PaperCover'
+import { clearMemoryCovers, invalidatePreview, watchCoverChanges } from '@renderer/features/papers/components/PaperCover'
 import { invalidateAttachments } from '@renderer/features/papers/store/attachments'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
@@ -18,6 +18,7 @@ export function useAttachmentEvents(): void {
       unlistens.push(watchCoverChanges())
       unlistens.push(
         listen('cover-cache-cleared', () => clearMemoryCovers()),
+        listen('latex-preview-changed', ({ payload }) => invalidatePreview(payload.paperId)),
         listen('papers-changed', ({ payload }) => clearMemoryCovers(payload.deleted)),
         listen('attachments-changed', (e) => {
           const paperId = e.payload?.paperId

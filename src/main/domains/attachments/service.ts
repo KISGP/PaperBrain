@@ -1448,7 +1448,7 @@ export async function deleteAttachmentFolder(
   const remainingPdf = coverPdf(deps.core, id)
   purgeCover(id, remainingPdf
     ? coverVersion(remainingPdf)
-    : undefined)
+    : null)
   deps.emit('figures-removed', { paperId: id })
   deps.emit('attachments-changed', { paperId: id })
   if (wasMain) {
@@ -1563,7 +1563,7 @@ export async function deleteAttachment(
     const remainingPdf = coverPdf(deps.core, id)
     purgeCover(id, remainingPdf
       ? coverVersion(remainingPdf)
-      : undefined)
+      : null)
   }
   if (ok) {
     deps.emit('attachments-changed', {

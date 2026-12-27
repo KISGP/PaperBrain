@@ -83,6 +83,7 @@ export interface BackendEventPayload {
 
   // ---- LaTeX ----
   'latex-compile-output': { paperId: string, workspaceRoot: string, text: string }
+  'latex-preview-changed': { paperId: string }
   'latex-engine-progress': LatexEngineProgress
   'latex-overleaf-progress': OverleafSyncProgress
 

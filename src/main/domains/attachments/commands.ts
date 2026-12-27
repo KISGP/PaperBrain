@@ -14,6 +14,8 @@ import { createNamedAttachment, restoreDocument } from '@main/domains/attachment
 import { reconcileOnFocus } from '@main/domains/attachments/reconcile'
 import { paperExists } from '@main/domains/attachments/repos'
 import { cancelAttachmentCopy, coverPdf, createTextAttachment, defaultFile, deleteAttachment, deleteAttachmentFolder, listAttachments, moveAttachment, openAttachment, readPdf, readText, renameAttachment, renameAttachmentFolder, resolveAttachmentDrag, revealAttachment, savePastedImage, setMainAttachment, writeText } from '@main/domains/attachments/service'
+import { latestPreview } from '@main/domains/latex'
+import { type Core } from '@main/infra/core'
 import { fileVersion } from '@main/infra/files/version'
 import { attachmentPath, resolveFolder } from '@main/infra/paths'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
@@ -23,6 +25,19 @@ import { type AttachmentSource } from '@shared/types'
 import log from 'electron-log/main'
 
 const uploadLog = log.scope('cloud-docs-upload')
+
+/**
+ * @description 保留指定的主 PDF，优先用编译预览代替项目内的普通 PDF 素材。
+ */
+function coverSource(core: Core, id: string) {
+  const pdf = coverPdf(core, id)
+  if (pdf?.isMain)
+    return pdf
+  const preview = latestPreview(core, id)
+  return preview === undefined
+    ? pdf ?? undefined
+    : preview
+}
 
 /**
  * @description 校验附件入库 IPC 载荷的来源路径字段。
@@ -89,11 +104,13 @@ export const commands: Record<string, Cmd> = {
   cover_cache_read: async (d, a) => {
     if (typeof a.id !== 'string' || !a.id)
       throw new TypeError('论文标识无效')
-    const pdf = coverPdf(d.core, a.id)
-    if (!pdf)
-      return { pdf, epoch: null, bytes: null }
+    const pdf = coverSource(d.core, a.id)
+    if (pdf === undefined)
+      return { pdf: null, epoch: null, bytes: null }
     try {
-      const cached = await readCover(a.id, coverVersion(pdf))
+      const cached = await readCover(a.id, pdf
+        ? coverVersion(pdf)
+        : null)
       return { pdf, ...cached }
     }
     catch (error) {
@@ -108,7 +125,7 @@ export const commands: Record<string, Cmd> = {
       throw new TypeError('封面写入参数无效')
     }
     return writeCover(id, version, epoch, bytes, () => {
-      const pdf = coverPdf(d.core, id)
+      const pdf = coverSource(d.core, id)
       return pdf
         ? coverVersion(pdf)
         : null

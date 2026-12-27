@@ -6,7 +6,9 @@ import { type AttachmentFile } from '@shared/types'
 import { FileExclamationPoint, Inbox } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 
-const covers = new Map<string, { revision: string, bitmap: ImageBitmap | null }>()
+const covers = new Map<string, { bitmap: ImageBitmap | null }>()
+const listeners = new Set<(id: string) => void>()
+const pendingPreviews = new Map<string, AbortController>()
 let generation = 0
 
 /**
@@ -15,16 +17,26 @@ let generation = 0
 export function clearMemoryCovers(ids?: string[]): void {
   if (!ids)
     generation++
+  for (const id of ids ?? pendingPreviews.keys()) {
+    pendingPreviews.get(id)?.abort()
+    pendingPreviews.delete(id)
+  }
   for (const id of ids ?? covers.keys()) {
     covers.get(id)?.bitmap?.close()
     covers.delete(id)
   }
 }
 
-function revisionOf(pdf: AttachmentFile | null) {
-  return pdf
-    ? coverVersion(pdf)
-    : 'empty'
+// 源码内容变化不改变编译产物，只有入口路径增删或编译完成才需要刷新。
+function coverInputs(files?: AttachmentFile[]) {
+  return JSON.stringify(files?.filter(file => file.ext === 'pdf' || file.ext === 'tex')
+    .map(file => file.ext === 'pdf'
+      ? [
+          coverVersion(file),
+          file.isMain,
+          file.fileName,
+        ]
+      : file.fileName))
 }
 
 async function saveCover(id: string, version: string, epoch: number, bitmap: ImageBitmap, started: number) {
@@ -60,24 +72,45 @@ async function loadCover(id: string, signal: AbortSignal, started: number) {
     return null
   }
   const { pdf, epoch } = cached
-  const version = revisionOf(pdf)
   if (!pdf || cached.bitmap)
-    return { version, bitmap: cached.bitmap }
-  const bitmap = await renderCover(id, pdf.fileName, signal)
+    return { bitmap: cached.bitmap }
+  const version = coverVersion(pdf)
+  const bitmap = await renderCover(() => pdf.ext === 'tex'
+    ? window.api.latexPreviewRead(id, '', pdf.fileName)
+    : window.api.readPdf(id, pdf.fileName), signal)
   if (bitmap && epoch !== null && !signal.aborted && generation === started) {
-    void writeQueue(signal, async () => {
+    const saving = writeQueue(signal, async () => {
       if (generation === started && !signal.aborted && bitmap.width > 0)
         await saveCover(id, version, epoch, bitmap, started)
     }).catch((error) => {
       logger().warn('[paper-grid] 保存封面缓存失败', id, error)
     })
+    if (pdf.ext === 'tex')
+      await saving
   }
-  return { version, bitmap }
+  return { bitmap }
 }
 
-function selectedPdf(files: AttachmentFile[]) {
-  return files.find(file => file.isMain && file.ext === 'pdf')
-    ?? files.find(file => file.ext === 'pdf') ?? null
+/**
+ * @description 编译后即使网格未挂载也生成封面，写入完成后通知可见卡片。
+ */
+export function invalidatePreview(id: string): void {
+  clearMemoryCovers([id])
+  const controller = new AbortController()
+  pendingPreviews.set(id, controller)
+  void loadCover(id, controller.signal, generation).then((result) => {
+    result?.bitmap?.close()
+  }).catch((error) => {
+    if (!controller.signal.aborted)
+      logger().warn('[paper-grid] 保存编译封面失败', id, error)
+  }).finally(() => {
+    if (pendingPreviews.get(id) !== controller)
+      return
+    pendingPreviews.delete(id)
+    clearMemoryCovers([id])
+    for (const notify of listeners)
+      notify(id)
+  })
 }
 
 /**
@@ -85,10 +118,10 @@ function selectedPdf(files: AttachmentFile[]) {
  */
 export function watchCoverChanges(): () => void {
   return useAttachmentsStore.subscribe((state, previous) => {
-    for (const [id, cached] of covers) {
+    for (const id of covers.keys()) {
       const entry = state.byId[id]
       if (entry?.status === 'ok' && entry !== previous.byId[id]
-        && cached.revision !== revisionOf(selectedPdf(entry.files))) {
+        && coverInputs(entry.files) !== coverInputs(previous.byId[id]?.files)) {
         clearMemoryCovers([id])
       }
     }
@@ -96,31 +129,28 @@ export function watchCoverChanges(): () => void {
 }
 
 export default function PaperCover({ id }: { id: string }) {
-  // 清单按登记时间排序。未读取清单与已确认无 PDF 是两种状态。
-  const pdf = useAttachmentsStore((state) => {
-    const entry = state.byId[id]
-    if (entry?.status !== 'ok')
-      return undefined
-    return selectedPdf(entry.files)
-  })
-  const revision = pdf === undefined
-    ? undefined
-    : revisionOf(pdf)
-  const fileName = pdf?.fileName
+  const inputs = coverInputs(useAttachmentsStore(state => state.byId[id]?.files))
+  const [revision, setRevision] = useState(0)
+  useLayoutEffect(() => {
+    const notify = (changed: string) => {
+      if (changed === id)
+        setRevision(value => value + 1)
+    }
+    listeners.add(notify)
+    return () => {
+      listeners.delete(notify)
+    }
+  }, [id])
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const drawnRef = useRef<string | undefined>(undefined)
   const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error'>('loading')
   useLayoutEffect(() => {
-    if (revision !== undefined && drawnRef.current === revision)
-      return
     const controller = new AbortController()
     const { signal } = controller
-    const draw = (bitmap: ImageBitmap | null, version: string) => {
+    const draw = (bitmap: ImageBitmap | null) => {
       const target = canvasRef.current
       if (!target || signal.aborted)
         return
       if (!bitmap) {
-        drawnRef.current = version
         setStatus('empty')
         return
       }
@@ -128,14 +158,13 @@ export default function PaperCover({ id }: { id: string }) {
       target.height = bitmap.height
       const context = target.getContext('2d')
       context?.drawImage(bitmap, 0, 0)
-      drawnRef.current = context ? version : undefined
       setStatus(context ? 'ready' : 'error')
     }
     const hit = covers.get(id)
-    if (hit && (revision === undefined || hit.revision === revision)) {
+    if (hit) {
       covers.delete(id)
       covers.set(id, hit)
-      draw(hit.bitmap, hit.revision)
+      draw(hit.bitmap)
       return
     }
     // 保留当前画布，等新首页绘制完成后再切换状态。
@@ -145,37 +174,36 @@ export default function PaperCover({ id }: { id: string }) {
         const result = await loadCover(id, signal, started)
         if (!result)
           return
-        const { version, bitmap } = result
+        const { bitmap } = result
         if (signal.aborted) {
           bitmap?.close()
           return
         }
         if (started !== generation) {
-          draw(bitmap, version)
+          draw(bitmap)
           bitmap?.close()
           return
         }
         covers.get(id)?.bitmap?.close()
         covers.delete(id)
-        covers.set(id, { revision: version, bitmap })
+        covers.set(id, { bitmap })
         if (covers.size > 48) {
           const oldest = covers.keys().next().value!
           covers.get(oldest)?.bitmap?.close()
           covers.delete(oldest)
         }
-        draw(bitmap, version)
+        draw(bitmap)
       }
       catch (error) {
         if (!signal.aborted) {
           logger().warn('[paper-grid] 首页预览失败', id, error)
-          drawnRef.current = undefined
           setStatus('error')
         }
       }
     }
     void job()
     return () => controller.abort()
-  }, [id, revision, fileName])
+  }, [id, revision, inputs])
 
   return (
     <>
