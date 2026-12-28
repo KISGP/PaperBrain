@@ -6,6 +6,7 @@ import { Input } from '@renderer/components/ui/Input'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
 import FileTree from '@renderer/components/widget/file-tree/FileTree'
 import { type FileTreeDirectoryNode, type FileTreeNode } from '@renderer/components/widget/file-tree/types'
+import { INTERNAL_DND_TYPE } from '@renderer/features/latex/lib/latexImageDrop'
 import { cn } from '@renderer/lib/cn'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
@@ -27,7 +28,6 @@ import { type KeyboardEvent, type MouseEvent, type DragEvent as ReactDragEvent, 
 import toast from 'react-hot-toast'
 
 type MenuTarget = { path: string, directory: boolean } | null
-const INTERNAL_DND_TYPE = 'application/x-paperbrain-latex-entry'
 const TREE_ICON_CLASS = 'size-3.5 flex-none'
 
 function Branch({ depth, active, file = false }: { depth: number, active: boolean, file?: boolean }) {
@@ -587,7 +587,7 @@ export default function LatexFileTree({
       setSelection(paths)
       selectionAnchorRef.current = path
     }
-    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.effectAllowed = 'copyMove'
     event.dataTransfer.setData(
       INTERNAL_DND_TYPE,
       JSON.stringify({

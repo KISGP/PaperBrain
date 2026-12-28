@@ -123,6 +123,7 @@ export interface LatexWorkspaceContextValue {
   onDelete: (paths: string[]) => void
   onMove: (sourcePaths: string[], targetDirectory: string) => void
   onImport: (entries: LatexImportEntry[], targetDirectory: string) => void
+  onImportImages: (entries: LatexImportEntry[]) => Promise<string[]>
   onReveal: (entryPath: string) => void
   onNavigate: (entry: LatexCompileLogLine) => void
   onSynctexEdit: (point: PdfPreviewSynctexPoint) => void
@@ -256,6 +257,7 @@ export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, curs
   }
   return (
     <LatexEditor
+      onImportImages={context.onImportImages}
       paperId={context.paperId}
       workspaceRoot={context.workspaceRoot}
       files={context.files}

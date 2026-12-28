@@ -2266,9 +2266,10 @@ export default function LatexWorkspace({
   const importWorkspaceEntries = async (
     entries: LatexImportEntry[],
     targetDirectory: string,
-  ): Promise<void> => {
+    resolution?: LatexImportResolution,
+  ): Promise<string[]> => {
     if (fileOperationBusy || pendingImport || entries.length === 0)
-      return
+      return []
     setFileOperationBusy(true)
     try {
       const result = await window.api.latexWorkspaceImport(
@@ -2276,19 +2277,22 @@ export default function LatexWorkspace({
         workspaceRoot,
         targetDirectory,
         entries,
+        resolution,
       )
       if (result.requiresResolution) {
         setPendingImport({ entries, targetDirectory, conflicts: result.conflicts })
-        return
+        return []
       }
       await refreshWorkspaceFiles()
       void scanWorkspaceIndex()
       reportImportResult(result)
+      return result.imported
     }
     catch (e) {
       const message = String((e as Error)?.message ?? e)
       logger().error(`[latex] 外部文件导入失败: ${message}`)
       toast.error(`导入失败：${message}`)
+      return []
     }
     finally {
       setFileOperationBusy(false)
@@ -2986,6 +2990,7 @@ export default function LatexWorkspace({
     },
     onMove: (sourcePaths: string[], targetDirectory: string) => { void actionsRef.current.runWorkspaceBatch('move', sourcePaths, targetDirectory) },
     onImport: (entries: LatexImportEntry[], targetDirectory: string) => { void actionsRef.current.importWorkspaceEntries(entries, targetDirectory) },
+    onImportImages: (entries: LatexImportEntry[]) => actionsRef.current.importWorkspaceEntries(entries, '', 'skip'),
     onReveal: (entryPath: string) => {
       void window.api.latexWorkspaceReveal(paperId, workspaceRoot, entryPath)
         .then((result) => {

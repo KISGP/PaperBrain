@@ -1,5 +1,6 @@
 import Editor from '@monaco-editor/react'
 import { registerLatexEditorShortcuts } from '@renderer/features/latex/lib/latexEditorShortcuts'
+import { type ImportImages, registerImageDrop } from '@renderer/features/latex/lib/latexImageDrop'
 import { ensureLatexProvidersRegistered } from '@renderer/features/latex/lib/latexProviders'
 import { useLatexShortcuts } from '@renderer/features/latex/store/shortcuts'
 import { ensureMonacoConfigured, suppressMonacoFindCloseHover } from '@renderer/lib/monaco'
@@ -172,8 +173,10 @@ function LatexEditor({
   onChange,
   onCursorOffset,
   navigationTarget,
+  onImportImages,
   ...workspace
 }: PreviewWorkspace & {
+  onImportImages: ImportImages
   focused: boolean
   folding: boolean
   lineNumbers: boolean
@@ -190,6 +193,18 @@ function LatexEditor({
   } | null
 }) {
   const [editorInstance, setEditorInstance] = useState<monaco.editor.IStandaloneCodeEditor | null>(null)
+  const { files, paperId, workspaceRoot } = workspace
+  useEffect(() => {
+    if (editorInstance && /\.tex$/i.test(fileName))
+      return registerImageDrop(editorInstance, files, paperId, workspaceRoot, onImportImages)
+  }, [
+    editorInstance,
+    files,
+    paperId,
+    workspaceRoot,
+    fileName,
+    onImportImages,
+  ])
   const { fontSize, lineHeight, zoom, isLoading } = useLatexEditorZoom()
   useEffect(() => {
     const node = editorInstance?.getDomNode()
