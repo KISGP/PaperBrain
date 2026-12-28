@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query'
 import * as monaco from 'monaco-editor'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
+import LatexCursorPreview, { type PreviewWorkspace } from './LatexCursorPreview'
 
 ensureMonacoConfigured()
 
@@ -171,7 +172,8 @@ function LatexEditor({
   onChange,
   onCursorOffset,
   navigationTarget,
-}: {
+  ...workspace
+}: PreviewWorkspace & {
   focused: boolean
   folding: boolean
   lineNumbers: boolean
@@ -329,27 +331,30 @@ function LatexEditor({
   }, [editorInstance, fileName, navigationTarget])
 
   return (
-    <Editor
-      className="[--vscode-cornerRadius-large:var(--radius-md)] [--vscode-cornerRadius-medium:var(--radius-sm)]"
-      height="100%"
-      path={modelPath(fileName)}
-      language={language}
-      theme={theme}
-      value={value}
-      beforeMount={configureLatexLanguage}
-      onMount={(editor) => {
-        suppressMonacoFindCloseHover(editor)
-        setEditorInstance(editor)
-        editor.onDidChangeCursorPosition((event) => {
-          const offset = editor.getModel()?.getOffsetAt(event.position)
-          if (offset !== undefined)
-            onCursorOffsetRef.current?.(offset)
-        })
-      }}
-      onChange={handleChange}
-      keepCurrentModel
-      options={options}
-    />
+    <>
+      {editorInstance && language === 'latex' && <LatexCursorPreview key={fileName} editor={editorInstance} fileName={fileName} {...workspace} />}
+      <Editor
+        className="[--vscode-cornerRadius-large:var(--radius-md)] [--vscode-cornerRadius-medium:var(--radius-sm)]"
+        height="100%"
+        path={modelPath(fileName)}
+        language={language}
+        theme={theme}
+        value={value}
+        beforeMount={configureLatexLanguage}
+        onMount={(editor) => {
+          suppressMonacoFindCloseHover(editor)
+          setEditorInstance(editor)
+          editor.onDidChangeCursorPosition((event) => {
+            const offset = editor.getModel()?.getOffsetAt(event.position)
+            if (offset !== undefined)
+              onCursorOffsetRef.current?.(offset)
+          })
+        }}
+        onChange={handleChange}
+        keepCurrentModel
+        options={options}
+      />
+    </>
   )
 }
 

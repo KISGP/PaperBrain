@@ -88,6 +88,9 @@ const EDITOR_SWITCHES = [
   { key: 'latexFolding', label: '启用代码折叠' },
   { key: 'latexLineNumbers', label: '显示行号' },
   { key: 'latexCursorAnimation', label: '光标动画' },
+  { key: 'latexMathPreview', label: '公式预览' },
+  { key: 'latexImagePreview', label: '图片预览' },
+  { key: 'latexTablePreview', label: '表格预览' },
 ] as const
 
 const SIDEBAR_VIEWS = [
@@ -537,6 +540,9 @@ export default function LatexWorkspace({
     latexFolding: true,
     latexLineNumbers: true,
     latexCursorAnimation: false,
+    latexMathPreview: true,
+    latexImagePreview: true,
+    latexTablePreview: true,
   })
   const [settingsOpen, setSettingsOpen] = useState(false)
   useEffect(() => {
@@ -859,6 +865,9 @@ export default function LatexWorkspace({
           latexFolding: settings.latexFolding !== false,
           latexLineNumbers: settings.latexLineNumbers !== false,
           latexCursorAnimation: settings.latexCursorAnimation === true,
+          latexMathPreview: settings.latexMathPreview !== false,
+          latexImagePreview: settings.latexImagePreview !== false,
+          latexTablePreview: settings.latexTablePreview !== false,
         })
         const autoSaveEnabled = settings.latexAutoSave !== false
         const skipImagesEnabled = settings.latexSkipImages === true
@@ -3350,6 +3359,7 @@ export default function LatexWorkspace({
                                     folding={editorSettings.latexFolding}
                                     lineNumbers={editorSettings.latexLineNumbers}
                                     cursorAnimation={editorSettings.latexCursorAnimation}
+                                    previewSettings={editorSettings}
                                   />
                                 )
                               : null}

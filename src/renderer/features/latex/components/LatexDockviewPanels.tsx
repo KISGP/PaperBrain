@@ -1,6 +1,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import FileIcon from '@renderer/components/ui/FileIcon'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
+import { type PreviewSettings } from '@renderer/features/latex/components/LatexCursorPreview'
 import LatexEditor from '@renderer/features/latex/components/LatexEditor'
 import LatexFileTree from '@renderer/features/latex/components/LatexFileTree'
 import LatexOverleafSyncPanel from '@renderer/features/latex/components/LatexOverleafSyncPanel'
@@ -228,7 +229,8 @@ export function LatexWorkspaceHeaderActions() {
   )
 }
 
-export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, cursorAnimation }: {
+export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, cursorAnimation, previewSettings }: {
+  previewSettings: PreviewSettings
   fileName: string
   focused: boolean
   folding: boolean
@@ -254,10 +256,15 @@ export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, curs
   }
   return (
     <LatexEditor
+      paperId={context.paperId}
+      workspaceRoot={context.workspaceRoot}
+      files={context.files}
+      refreshKey={context.assetPreviewRevision}
       focused={focused}
       folding={folding}
       lineNumbers={lineNumbers}
       cursorAnimation={cursorAnimation}
+      previewSettings={previewSettings}
       fileName={fileName}
       value={document.content}
       onChange={onChange}
