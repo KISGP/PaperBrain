@@ -66,6 +66,9 @@ function scan(source: string) {
       }
     }
     else {
+      // 外层公式不能跨过另一组公式边界去匹配后文的结束符。
+      if (/(?:^|[^\\])(?:\\\\)*\\(?:[[\]()]|(?:begin|end)\s*\{(?:equation\*?|align\*?|gather\*?|displaymath|math)\})/.test(body))
+        continue
       body = body.replace(/\\(?:label|tag)\{[^{}]*\}|\\(?:nonumber|notag)\b/g, '')
       if (/^(?:align|gather)/.test(env)) {
         const name = env.startsWith('align')

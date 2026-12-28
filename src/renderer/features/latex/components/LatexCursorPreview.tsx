@@ -2,6 +2,7 @@ import MathSegments from '@renderer/components/ui/MathSegments'
 import { latexPreviewAt } from '@renderer/features/latex/lib/latexCursorPreview'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { type LatexWorkspaceEntry } from '@shared/types'
+import katex from 'katex'
 import * as monaco from 'monaco-editor'
 import { useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -165,13 +166,42 @@ export default function LatexCursorPreview({ previewSettings, editor, fileName, 
 
   if (!item)
     return null
+  let mathHtml: string | undefined
+  let mathError: string | undefined
+  if (item.kind === 'math') {
+    try {
+      mathHtml = katex.renderToString(item.body, {
+        displayMode: true,
+        throwOnError: true,
+        strict: false,
+        trust: false,
+      })
+    }
+    catch (error) {
+      if (!(error instanceof katex.ParseError))
+        throw error
+      mathError = error.message
+    }
+  }
   const image = item.kind === 'image' && resolveImage(files, fileName, item.body)
   return createPortal(
     <div
       role="tooltip"
       className="my-1 max-h-[40vh] max-w-[min(720px,100%)] overflow-auto rounded-xl border border-hairline bg-panel p-3 font-sans text-text shadow-lg"
     >
-      {item.kind === 'math' && <MathSegments parts={[`\\[${item.body}\\]`]} />}
+      {mathError && (
+        <div className="line-clamp-3 w-[min(520px,65vw)] text-sm leading-5 wrap-anywhere whitespace-normal text-danger-text">
+          {mathError}
+        </div>
+      )}
+      {mathHtml && (
+        <span
+          className="math-block"
+          // KaTeX 禁用受信任命令，仅输出公式标记。
+          // eslint-disable-next-line react/dom-no-dangerously-set-innerhtml
+          dangerouslySetInnerHTML={{ __html: mathHtml }}
+        />
+      )}
       {item.kind === 'table' && <TablePreview body={item.body} />}
       {item.kind === 'image' && (image
         ? (
