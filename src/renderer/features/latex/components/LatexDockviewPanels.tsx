@@ -1,5 +1,6 @@
 import { Button } from '@renderer/components/ui/Button'
 import FileIcon from '@renderer/components/ui/FileIcon'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import LatexEditor from '@renderer/features/latex/components/LatexEditor'
 import LatexFileTree from '@renderer/features/latex/components/LatexFileTree'
 import LatexOverleafSyncPanel from '@renderer/features/latex/components/LatexOverleafSyncPanel'
@@ -13,10 +14,7 @@ import { type LatexImportEntry, type LatexWorkspaceEntry } from '@shared/types'
 import {
   AlertCircle,
   ArrowUpRight,
-  Check,
-  Copy,
   Settings2,
-  SquareTerminal,
   X,
 } from 'lucide-react'
 import { createContext, use, useCallback } from 'react'
@@ -86,11 +84,6 @@ export interface LatexCompileViewState {
 export type LatexCompileViewStore = StoreApi<LatexCompileViewState>
 
 /**
- * @description 底部 dock 面板的显示标签。
- */
-export type LatexBottomTab = 'output' | 'overleaf'
-
-/**
  * @description LaTeX 工作区编辑面板共用的数据和操作。
  */
 export interface LatexWorkspaceContextValue {
@@ -110,12 +103,7 @@ export interface LatexWorkspaceContextValue {
   clipboardMode: 'copy' | 'cut' | null
   busy: boolean
   assetPreviewRevision: number
-  outputCollapsed: boolean
-  // 底部 dock 当前显示的标签。
-  bottomTab: LatexBottomTab
-  // 切换底部 dock 标签。
-  onBottomTabChange: (tab: LatexBottomTab) => void
-  // 展开底部区域并显示 Overleaf 同步页签。
+  // 打开左侧同步面板。
   onOpenOverleafPanel: () => void
   // 编辑器有未保存缓冲的工作区相对路径清单（同步计划据此整条跳过）。
   getDirtyFilePaths: () => string[]
@@ -135,11 +123,9 @@ export interface LatexWorkspaceContextValue {
   onMove: (sourcePaths: string[], targetDirectory: string) => void
   onImport: (entries: LatexImportEntry[], targetDirectory: string) => void
   onReveal: (entryPath: string) => void
-  onCopyLog: () => void
   onNavigate: (entry: LatexCompileLogLine) => void
   onSynctexEdit: (point: PdfPreviewSynctexPoint) => void
   onOpenAppSettings: () => void
-  onToggleOutput: () => void
   onOpenSettings: () => void
 }
 
@@ -186,6 +172,7 @@ export function LatexWorkspaceTab({
 }) {
   const context = useLatexWorkspace()
   const baseName = fileName.slice(fileName.lastIndexOf('/') + 1)
+  const count = useStore(context.getDocumentStore(fileName), document => previewKind ? undefined : document?.content.length)
   const dirty = useStore(
     context.getDocumentStore(fileName),
     document => !previewKind && document?.dirty === true,
@@ -198,7 +185,9 @@ export function LatexWorkspaceTab({
         type="button"
         aria-current={active ? 'page' : undefined}
         className="latex-workspace-tab-title"
-        title={fileName}
+        title={count === undefined
+          ? fileName
+          : `${fileName} · ${count.toLocaleString()} 字符`}
         onClick={onActivate}
       >
         <span className="truncate">{title}</span>
@@ -226,33 +215,26 @@ export function LatexWorkspaceTab({
 export function LatexWorkspaceHeaderActions() {
   const context = useLatexWorkspace()
   return (
-    <div className="flex h-full flex-none items-center gap-1 px-1">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={context.outputCollapsed ? '展开编译输出' : '折叠编译输出'}
-        aria-expanded={!context.outputCollapsed}
-        title={context.outputCollapsed ? '展开编译输出' : '折叠编译输出'}
-        onClick={context.onToggleOutput}
-      >
-        <SquareTerminal />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label="LaTeX 设置"
-        title="LaTeX 设置"
-        onClick={context.onOpenSettings}
-      >
-        <Settings2 />
-      </Button>
-    </div>
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-label="LaTeX 设置"
+      title="LaTeX 设置"
+      onClick={context.onOpenSettings}
+    >
+      <Settings2 />
+    </Button>
   )
 }
 
-export function LatexSourcePanel({ fileName }: { fileName: string }) {
+export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, cursorAnimation }: {
+  fileName: string
+  focused: boolean
+  folding: boolean
+  lineNumbers: boolean
+  cursorAnimation: boolean
+}) {
   const context = useLatexWorkspace()
   const document = useStore(context.getDocumentStore(fileName), value => value)
   const onChange = useCallback(
@@ -272,6 +254,10 @@ export function LatexSourcePanel({ fileName }: { fileName: string }) {
   }
   return (
     <LatexEditor
+      focused={focused}
+      folding={folding}
+      lineNumbers={lineNumbers}
+      cursorAnimation={cursorAnimation}
       fileName={fileName}
       value={document.content}
       onChange={onChange}
@@ -317,100 +303,33 @@ export function LatexFilesPanel() {
   )
 }
 
-export function LatexBottomDockPanel() {
-  const context = useLatexWorkspace()
-  const compileState = useLatexCompileView(state => state.compileState)
-  const hasLog = useLatexCompileView(state => Boolean(state.compileLog))
+export function LatexCompilePanel() {
   const needsSetup = useLatexCompileView(state => state.needsSetup)
-  const bottomTab = context.bottomTab
-  const statusLabel = {
-    idle: '',
-    compiling: '',
-    success: '完成',
-    partial: '有错误，已生成 PDF',
-    error: '失败',
-  }[compileState]
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-hairline bg-panel">
-      <div className="flex h-8 flex-none items-center justify-between border-b border-hairline bg-panel-soft px-3 text-xs text-muted">
-        <div className="flex items-center gap-0.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={cn('h-6 px-2 text-xs', bottomTab === 'output'
-              ? 'bg-accent/10 text-accent'
-              : 'text-muted')}
-            onClick={() => context.onBottomTabChange('output')}
-          >
-            编译输出
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={cn('h-6 px-2 text-xs', bottomTab === 'overleaf'
-              ? 'bg-accent/10 text-accent'
-              : 'text-muted')}
-            onClick={() => context.onBottomTabChange('overleaf')}
-          >
-            Overleaf 同步
-          </Button>
-        </div>
-        {bottomTab === 'output'
-          ? (
-              <div className="flex items-center gap-2">
-                <span className="flex items-center gap-1">
-                  {compileState === 'success'
-                    ? <Check size={13} className="text-green" />
-                    : null}
-                  {compileState === 'error'
-                    ? <AlertCircle size={13} className="text-danger-text" />
-                    : null}
-                  {compileState === 'partial'
-                    ? <AlertCircle size={13} className="text-want-text" />
-                    : null}
-                  {statusLabel}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  disabled={!hasLog}
-                  onClick={context.onCopyLog}
-                  aria-label="复制编译输出"
-                  title="复制编译输出"
-                >
-                  <Copy />
-                </Button>
-              </div>
-            )
-          : null}
-      </div>
-      {!context.outputCollapsed && bottomTab === 'output'
-        ? <LatexCompileOutputBody needsSetup={needsSetup} />
-        : null}
-      <div className={cn(bottomTab === 'overleaf'
-        ? 'contents'
-        : 'hidden')}
-      >
-        <LatexOverleafSyncPanel
-          paperId={context.paperId}
-          workspaceRoot={context.workspaceRoot}
-          getDirtyFilePaths={context.getDirtyFilePaths}
-          persistDirtyDocuments={context.persistDirtyDocuments}
-          syncRunStore={context.overleafSyncRunStore}
-          onLocalChanged={context.reconcileDocuments}
-          onOpenPanel={context.onOpenOverleafPanel}
-          onOpenSettings={context.onOpenSettings}
-        />
-      </div>
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-hairline bg-panel">
+      <LatexCompileOutputBody needsSetup={needsSetup} />
     </div>
   )
 }
 
+export function LatexSyncPanel() {
+  const context = useLatexWorkspace()
+  return (
+    <LatexOverleafSyncPanel
+      paperId={context.paperId}
+      workspaceRoot={context.workspaceRoot}
+      getDirtyFilePaths={context.getDirtyFilePaths}
+      persistDirtyDocuments={context.persistDirtyDocuments}
+      syncRunStore={context.overleafSyncRunStore}
+      onLocalChanged={context.reconcileDocuments}
+      onOpenPanel={context.onOpenOverleafPanel}
+      onOpenSettings={context.onOpenSettings}
+    />
+  )
+}
+
 /**
- * @description 编译输出正文：日志行与引擎配置引导，头部状态由 dock 头部承担。
+ * @description 编译输出正文及引擎配置引导。
  */
 function LatexCompileOutputBody({ needsSetup }: { needsSetup: boolean }) {
   const context = useLatexWorkspace()
@@ -418,40 +337,42 @@ function LatexCompileOutputBody({ needsSetup }: { needsSetup: boolean }) {
   const compileLog = useLatexCompileView(state => state.compileLog)
   return (
     <>
-      <pre className="min-h-0 flex-1 overflow-auto px-3 py-2 font-mono text-[11px] leading-4 wrap-break-word whitespace-pre-wrap text-muted select-text">
-        {needsSetup
-          ? '尚未安装 Tectonic 引擎或尚未配置引擎/宏包目录。请前往 设置 → LaTeX 完成配置后重新编译。'
-          : !compileLog
-              ? '等待编译。'
-              : logLines.map((entry, entryIndex) => {
-                  return (
-                    <span
+      <ScrollPane className="min-h-0 flex-1" viewportClassName="[&>div]:block!">
+        <pre className="px-3 py-2 font-mono text-[11px] leading-4 wrap-break-word whitespace-pre-wrap text-muted select-text">
+          {needsSetup
+            ? '尚未安装 Tectonic 引擎或尚未配置引擎/宏包目录。请前往 设置 → LaTeX 完成配置后重新编译。'
+            : !compileLog
+                ? '等待编译。'
+                : logLines.map((entry, entryIndex) => {
+                    return (
+                      <span
                       // eslint-disable-next-line react/no-array-index-key -- Tectonic 日志存在大量空行，纯内容 key 会成批碰撞；纯列表重渲，索引 key 无身份丢失问题。
-                      key={`${entryIndex}:${entry.fileName ?? ''}:${entry.lineNumber ?? ''}:${entry.columnNumber ?? ''}:${entry.category}:${entry.text}`}
-                      className={cn('block min-h-4', {
-                        'text-danger-text': entry.category === 'error',
-                        'text-want-text': entry.category === 'warning',
-                        'text-accent': entry.category === 'info',
-                        'text-muted': entry.category === 'other',
-                      })}
-                    >
-                      {entry.fileName && entry.lineNumber
-                        ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              onClick={() => context.onNavigate(entry)}
-                              title={`跳转到 ${entry.fileName}:${entry.lineNumber}`}
-                              className="block h-auto w-full justify-start gap-0 rounded-none p-0 text-left [font-size:inherit] wrap-break-word whitespace-pre-wrap text-inherit underline decoration-dotted underline-offset-2 hover:bg-transparent hover:text-inherit hover:decoration-solid"
-                            >
-                              {entry.text || '\u00A0'}
-                            </Button>
-                          )
-                        : entry.text || '\u00A0'}
-                    </span>
-                  )
-                })}
-      </pre>
+                        key={`${entryIndex}:${entry.fileName ?? ''}:${entry.lineNumber ?? ''}:${entry.columnNumber ?? ''}:${entry.category}:${entry.text}`}
+                        className={cn('block min-h-4', {
+                          'text-danger-text': entry.category === 'error',
+                          'text-want-text': entry.category === 'warning',
+                          'text-accent': entry.category === 'info',
+                          'text-muted': entry.category === 'other',
+                        })}
+                      >
+                        {entry.fileName && entry.lineNumber
+                          ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => context.onNavigate(entry)}
+                                title={`跳转到 ${entry.fileName}:${entry.lineNumber}`}
+                                className="block h-auto w-full justify-start gap-0 rounded-none p-0 text-left [font-size:inherit] wrap-break-word whitespace-pre-wrap text-inherit underline decoration-dotted underline-offset-2 hover:bg-transparent hover:text-inherit hover:decoration-solid"
+                              >
+                                {entry.text || '\u00A0'}
+                              </Button>
+                            )
+                          : entry.text || '\u00A0'}
+                      </span>
+                    )
+                  })}
+        </pre>
+      </ScrollPane>
       {needsSetup
         ? (
             <div className="flex flex-none items-center gap-2 border-t border-hairline px-3 py-2">
@@ -469,6 +390,7 @@ function LatexCompileOutputBody({ needsSetup }: { needsSetup: boolean }) {
 export function LatexPreviewPanel() {
   const context = useLatexWorkspace()
   const compiledFile = useLatexCompileView(state => state.compiledFile)
+  const compileState = useLatexCompileView(state => state.compileState)
   const previewVersion = useLatexCompileView(state => state.previewVersion)
   return (
     <div className="h-full min-h-0 overflow-hidden bg-panel">
@@ -476,6 +398,7 @@ export function LatexPreviewPanel() {
         paperId={context.paperId}
         workspaceRoot={context.workspaceRoot}
         entryFile={compiledFile}
+        compileState={compileState}
         version={previewVersion}
         onSynctexEdit={context.onSynctexEdit}
       />

@@ -14,7 +14,7 @@ import { deleteAttachment, deleteAttachmentFolder, moveAttachment, moveAttachmen
 import { connectOverleafAccount, disconnectOverleafAccount, getOverleafAccountStatus } from '@main/domains/latex/overleafAuth'
 import { recoverOverleafCopies } from '@main/domains/latex/overleafHistory'
 import { createOverleafProject, discardOverleafPlan, executeOverleafSync, getOverleafBinding, importOverleafProject, listOverleafBindings, listOverleafProjects, listOverleafSyncRuns, planOverleafSync, readOverleafPlanFile, removeOverleafBinding, setOverleafBinding } from '@main/domains/latex/overleafSync'
-import { cancelCompile, cancelEngineInstall, compile, createWorkspaceEntry, getEngineStatus, getWorkspaceEntryInfo, installEngine, listWorkspaceFiles, readPreview, readSource, readWorkspaceAsset, revealWorkspaceEntry, savePreviewToAttachment, saveSource, synctexEdit } from '@main/domains/latex/service'
+import { cancelCompile, cancelEngineInstall, compile, createWorkspaceEntry, getEngineStatus, getWorkspaceEntryInfo, installEngine, listWorkspaceFiles, readPreview, readSource, readWorkspaceAsset, revealWorkspaceEntry, savePreviewAs, savePreviewToAttachment, saveSource, synctexEdit } from '@main/domains/latex/service'
 import { type OverleafExecuteDecision, type OverleafSyncProgress } from '@shared/overleaf'
 import { type LatexWorkspaceBatchOperation, type LatexWorkspaceBatchResult } from '@shared/types'
 
@@ -421,6 +421,13 @@ export const commands: Record<string, Cmd> = {
       Number(a.pageNumber ?? 0),
       Number(a.x ?? Number.NaN),
       Number(a.y ?? Number.NaN),
+    ),
+  latex_preview_save_as: (d, a) =>
+    savePreviewAs(
+      d.core,
+      String(a.paperId ?? ''),
+      String(a.workspaceRoot ?? ''),
+      String(a.entryFile ?? ''),
     ),
   latex_preview_save: async (d, a) => {
     const paperId = String(a.paperId ?? '')

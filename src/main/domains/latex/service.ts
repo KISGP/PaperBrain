@@ -29,7 +29,7 @@ import {
   type LatexWorkspaceEntry,
 } from '@shared/types'
 import { and, desc, eq, inArray } from 'drizzle-orm'
-import { app, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, type SaveDialogOptions, session, shell } from 'electron'
 import log from 'electron-log/main'
 import { access, constants, copy, createReadStream, createWriteStream, type Dirent, existsSync, lstatSync, mkdir, mkdirSync, mkdtemp, readdirSync, readFile, remove, renameSync, rm, rmdirSync, rmSync, writeFile } from 'fs-extra'
 import { extractExecutable } from './tectonicArchive'
@@ -37,10 +37,11 @@ import { extractExecutable } from './tectonicArchive'
 const querySynctex = serialWorker<SynctexJob, SynctexQueryOutcome>(join(__dirname, 'synctexWorker.js'))
 const latexLog = log.scope('latex')
 const MAX_COMPILE_LOG = 80_000
-const activeCompiles = new Map<
-  string,
-  { child: ChildProcess, cancelled: boolean, done: Promise<void> }
->()
+interface CompileSession {
+  child?: ChildProcess
+  cancelled: boolean
+}
+const activeCompiles = new Map<string, CompileSession>()
 // 同工作区编译串行：检查与登记之间若有 await，两个调用会同时 spawn 并互相覆盖产物
 const compileQueues = new Map<string, Promise<unknown>>()
 // 最近一次成功编译使用跳图暂存的入口：键为 `paperId::workspaceRoot::entryFile`，值为该轮
@@ -53,15 +54,19 @@ const previewOwners = new Map<string, string>()
  * @param task 编译任务。
  * @returns 本轮编译结果。
  */
-function queueCompile<T>(key: string, task: () => Promise<T>): Promise<T> {
+function queueCompile<T>(key: string, task: (session: CompileSession) => Promise<T>): Promise<T> {
+  const session = activeCompiles.get(key) ?? { cancelled: false }
+  activeCompiles.set(key, session)
   const previous = compileQueues.get(key) ?? Promise.resolve()
-  const next = previous.catch(() => undefined).then(task)
+  const next = previous.catch(() => undefined).then(() => task(session))
   compileQueues.set(key, next)
   void next
     .catch(() => undefined)
     .finally(() => {
-      if (compileQueues.get(key) === next)
+      if (compileQueues.get(key) === next) {
         compileQueues.delete(key)
+        activeCompiles.delete(key)
+      }
     })
   return next
 }
@@ -1453,34 +1458,25 @@ export async function compile(
   const owner = getAttachmentByItem(core.handle, paperId, workspaceAttachmentName(workspaceRoot, entryFile))?.id
   const synctexPath = previewSynctexPath(paperId, workspaceRoot, entryFile)
   const outputDir = dirname(output)
-  await mkdir(outputDir, { recursive: true })
-  await mkdir(cacheDirectory, { recursive: true })
-  await access(cacheDirectory, constants.W_OK)
   const key = `${paperId}::${workspaceRoot}`
-  return queueCompile(key, async () => {
-    const previous = activeCompiles.get(key)
-    if (previous) {
-      previous.cancelled = true
-      previous.child.kill()
-      await previous.done
-    }
-
-    previewOwners.delete(output)
-    await remove(output)
-    // synctex.gz 与 PDF 同生同灭：开编译先清掉上一轮产物，失败时不留过期反查数据
-    await rm(synctexPath, { force: true }).catch((error: unknown) => {
-      latexLog.warn(`清理上一轮 synctex 数据失败：${String(error)}`)
-    })
+  return queueCompile(key, async (task) => {
+    if (task.cancelled)
+      return { ok: false, log: '编译已取消' }
+    await mkdir(outputDir, { recursive: true })
+    await mkdir(cacheDirectory, { recursive: true })
+    await access(cacheDirectory, constants.W_OK)
     const env = await tectonicEnvironment()
     env.TECTONIC_CACHE_DIR = resolve(cacheDirectory)
     let input = pathParts(entryFile).join(sep)
     let stagingRoot = ''
-    if (skipImages) {
-      const sourcePath = workspaceFile(root, entryFile)
-      const source = await readFile(sourcePath, 'utf8')
-      const stagedSource = addImageDraft(source)
-      stagingRoot = await mkdtemp(join(outputDir, '.paperbrain-source-'))
-      try {
+    const buildDir = await mkdtemp(join(outputDir, '.paperbrain-build-'))
+    const nextPdf = join(buildDir, basename(output))
+    try {
+      if (skipImages) {
+        const sourcePath = workspaceFile(root, entryFile)
+        const source = await readFile(sourcePath, 'utf8')
+        const stagedSource = addImageDraft(source)
+        stagingRoot = await mkdtemp(join(outputDir, '.paperbrain-source-'))
         // 整个工作区拷入临时根再覆写入口:无论 Tectonic 以输入目录还是工作目录作为
         // 相对资源搜索根,子文件/bib/sty 都能解析,不依赖其源根语义
         await copy(root, stagingRoot)
@@ -1489,130 +1485,142 @@ export async function compile(
         await writeFile(stagedPath, stagedSource, 'utf8')
         input = stagedPath
       }
-      catch (error) {
-        await remove(stagingRoot).catch((cleanupError: unknown) => {
-          latexLog.warn(`清理图片预览源码失败: ${String((cleanupError as Error)?.message ?? cleanupError)}`)
+      const args = [
+        '-X',
+        'compile',
+        '--print',
+        '--untrusted',
+        '--synctex',
+      ]
+      if (continueOnError)
+        args.push('-Z', 'continue-on-errors')
+      args.push('--outdir', buildDir, input)
+      if (task.cancelled)
+        return { ok: false, log: '编译已取消' }
+      const result = await new Promise<LatexCompileResult>((finish) => {
+        const child = spawn(executable, args, {
+          cwd: root,
+          env,
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'pipe'],
         })
-        throw error
-      }
-    }
-    const args = [
-      '-X',
-      'compile',
-      '--print',
-      '--untrusted',
-      '--synctex',
-    ]
-    if (continueOnError)
-      args.push('-Z', 'continue-on-errors')
-    args.push('--outdir', outputDir, input)
-    const result = await new Promise<LatexCompileResult>((finish) => {
-      const child = spawn(executable, args, {
-        cwd: root,
-        env,
-        windowsHide: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
-      let resolveDone = (): void => undefined
-      const done = new Promise<void>((resolveTask) => {
-        resolveDone = resolveTask
-      })
-      const task = { child, cancelled: false, done }
-      activeCompiles.set(key, task)
-      let logText = ''
-      let hasErrors = false
-      let settled = false
-      const complete = (result: LatexCompileResult): void => {
-        if (settled)
-          return
-        settled = true
-        const cleanup = stagingRoot
-          ? remove(stagingRoot).catch((error: unknown) => {
-              latexLog.warn(`清理图片预览源码失败: ${String((error as Error)?.message ?? error)}`)
-            })
-          : Promise.resolve()
-        void cleanup.then(() => finish(result))
-      }
-      const consume = (stream: NodeJS.ReadableStream): void => {
-        stream.on('data', (chunk: Buffer) => {
-          const text = chunk.toString()
-          logText = `${logText}${text}`.slice(-MAX_COMPILE_LOG)
-          emit('latex-compile-output', { paperId, workspaceRoot, text })
-        })
-      }
-      if (child.stdout)
-        consume(child.stdout)
-      if (child.stderr) {
-        consume(child.stderr)
-        // Tectonic 将可恢复错误的汇总写为 stderr 警告，此时仍可能成功退出。
-        const diagnostics = createInterface({ input: child.stderr, crlfDelay: Infinity })
-        diagnostics.on('line', (line) => {
-          if (/^(?:error:|warning: errors were issued by (?:the TeX engine|BibTeX), but were ignored\b)/i.test(stripVTControlCharacters(line)))
+        task.child = child
+        let logText = ''
+        let hasErrors = false
+        let settled = false
+        const complete = (result: LatexCompileResult): void => {
+          if (settled)
+            return
+          settled = true
+          task.child = undefined
+          finish(result)
+        }
+        const consume = (stream: NodeJS.ReadableStream): void => {
+          stream.on('data', (chunk: Buffer) => {
+            const text = chunk.toString()
+            logText = `${logText}${text}`.slice(-MAX_COMPILE_LOG)
+            emit('latex-compile-output', { paperId, workspaceRoot, text })
+          })
+        }
+        if (child.stdout)
+          consume(child.stdout)
+        if (child.stderr) {
+          consume(child.stderr)
+          // Tectonic 将可恢复错误的汇总写为 stderr 警告，此时仍可能成功退出。
+          const diagnostics = createInterface({ input: child.stderr, crlfDelay: Infinity })
+          diagnostics.on('line', (line) => {
+            if (/^(?:error:|warning: errors were issued by (?:the TeX engine|BibTeX), but were ignored\b)/i.test(stripVTControlCharacters(line)))
+              hasErrors = true
+          })
+          diagnostics.on('error', (error) => {
             hasErrors = true
+            latexLog.warn(`读取 Tectonic 错误诊断失败：${String(error)}`)
+          })
+        }
+        child.once('error', (e) => {
+          complete({
+            ok: false,
+            log: String(e.message || e),
+          })
         })
-        diagnostics.on('error', (error) => {
-          hasErrors = true
-          latexLog.warn(`读取 Tectonic 错误诊断失败：${String(error)}`)
+        child.once('close', (code, signal) => {
+          if (task.cancelled || signal) {
+            complete({
+              ok: false,
+              log: task.cancelled
+                ? '编译已取消'
+                : logText.trim() || `Tectonic 被信号终止：${signal}`,
+            })
+            return
+          }
+          if (code === 0 && existsSync(nextPdf)) {
+            complete({
+              ok: !hasErrors,
+              pdfName: basename(output),
+              log: logText.trim(),
+            })
+          }
+          else {
+            complete({
+              ok: false,
+              log: logText.trim()
+                || (code === 0
+                  ? '未找到编译 PDF'
+                  : `Tectonic 退出码：${code}`),
+            })
+          }
+        })
+      })
+      if (!result.pdfName)
+        return result
+      publishPreview(nextPdf, output, synctexPath)
+      const stagedKey = `${paperId}::${workspaceRoot}::${entryFile}`
+      if (skipImages)
+        stagedSynctexCompiles.set(stagedKey, stagingRoot)
+      else
+        stagedSynctexCompiles.delete(stagedKey)
+      if (owner)
+        previewOwners.set(output, owner)
+      else
+        previewOwners.delete(output)
+      emit('latex-preview-changed', { paperId })
+      return result
+    }
+    finally {
+      for (const folder of [buildDir, stagingRoot].filter(Boolean)) {
+        await remove(folder).catch((error: unknown) => {
+          latexLog.warn(`清理临时编译目录失败：${String(error)}`)
         })
       }
-      child.once('error', (e) => {
-        if (activeCompiles.get(key) === task)
-          activeCompiles.delete(key)
-        resolveDone()
-        complete({
-          ok: false,
-          log: String(e.message || e),
-        })
-      })
-      child.once('close', (code, signal) => {
-        if (activeCompiles.get(key) === task)
-          activeCompiles.delete(key)
-        resolveDone()
-        if (task.cancelled || signal) {
-          complete({
-            ok: false,
-            log: task.cancelled
-              ? '编译已取消'
-              : logText.trim() || `Tectonic 被信号终止：${signal}`,
-          })
-          return
-        }
-        if (code === 0 && existsSync(output)) {
-          complete({
-            ok: !hasErrors,
-            pdfName: basename(output),
-            log: logText.trim(),
-          })
-        }
-        else {
-          complete({
-            ok: false,
-            log: logText.trim()
-              || (code === 0
-                ? '未找到编译 PDF'
-                : `Tectonic 退出码：${code}`),
-          })
-        }
-      })
-    })
-    if (!result.pdfName) {
-      await rm(output, { force: true }).catch((error: unknown) => {
-        latexLog.warn(`清理未完成的编译 PDF 失败：${String(error)}`)
-      })
-      await rm(synctexPath, { force: true }).catch((error: unknown) => {
-        latexLog.warn(`清理未完成的 synctex 数据失败：${String(error)}`)
-      })
     }
-    const stagedKey = `${paperId}::${workspaceRoot}::${entryFile}`
-    if (result.pdfName && skipImages)
-      stagedSynctexCompiles.set(stagedKey, stagingRoot)
-    else
-      stagedSynctexCompiles.delete(stagedKey)
-    if (result.pdfName && owner)
-      previewOwners.set(output, owner)
-    emit('latex-preview-changed', { paperId })
-    return result
   })
+}
+
+/**
+ * @description 同步切换反查数据和预览，最后替换 PDF。替换失败时恢复原反查数据。
+ */
+function publishPreview(nextPdf: string, output: string, synctexPath: string): void {
+  const nextSync = join(dirname(nextPdf), basename(synctexPath))
+  const backup = join(dirname(nextPdf), '.previous-sync')
+  const pdf = lstatSync(nextPdf)
+  const sync = lstatSync(nextSync, { throwIfNoEntry: false })
+  if (!pdf.isFile() || !pdf.size || (sync && !sync.isFile()))
+    throw new Error('编译产物无效')
+  const hadSync = existsSync(synctexPath)
+  if (hadSync)
+    renameSync(synctexPath, backup)
+  try {
+    if (sync)
+      renameSync(nextSync, synctexPath)
+    renameSync(nextPdf, output)
+  }
+  catch (error) {
+    if (hadSync)
+      renameSync(backup, synctexPath)
+    else if (sync)
+      rmSync(synctexPath, { force: true })
+    throw error
+  }
 }
 
 /**
@@ -1741,11 +1749,13 @@ async function tectonicEnvironment(): Promise<NodeJS.ProcessEnv> {
  * @returns 是否找到了运行中的编译。
  */
 export function cancelCompile(paperId: string, workspaceRoot: string): { cancelled: boolean } {
-  const task = activeCompiles.get(`${paperId}::${workspaceRoot}`)
+  const key = `${paperId}::${workspaceRoot}`
+  const task = activeCompiles.get(key)
   if (!task)
     return { cancelled: false }
   task.cancelled = true
-  task.child.kill()
+  activeCompiles.delete(key)
+  task.child?.kill()
   return { cancelled: true }
 }
 
@@ -1755,7 +1765,7 @@ export function cancelCompile(paperId: string, workspaceRoot: string): { cancell
 export function cancelAllCompiles(): void {
   for (const task of activeCompiles.values()) {
     task.cancelled = true
-    task.child.kill()
+    task.child?.kill()
   }
   activeCompiles.clear()
 }
@@ -1787,6 +1797,44 @@ export async function readPreview(
   if (!st.isFile() || st.isSymbolicLink())
     throw new Error('预览 PDF 不存在，请重新编译')
   return readFile(target)
+}
+
+/**
+ * @description 将当前编译预览另存到用户在系统对话框中选择的位置。
+ * @returns 保存后的文件名，取消时返回 null。
+ */
+export async function savePreviewAs(core: Core, paperId: string, workspaceRoot: string, entryFile: string): Promise<string | null> {
+  const owner = BrowserWindow.getFocusedWindow()
+  const pdf = await readPreview(core, paperId, workspaceRoot, entryFile)
+  const options: SaveDialogOptions = {
+    title: 'PDF 另存为',
+    defaultPath: `${parse(entryFile).name}.pdf`,
+    filters: [
+      {
+        name: 'PDF 文档',
+        extensions: ['pdf'],
+      },
+    ],
+    properties: ['showOverwriteConfirmation'],
+  }
+  const { canceled, filePath } = owner && !owner.isDestroyed()
+    ? await dialog.showSaveDialog(owner, options)
+    : await dialog.showSaveDialog(options)
+  if (canceled || !filePath)
+    return null
+  if (!isAbsolute(filePath) || extname(filePath).toLowerCase() !== '.pdf')
+    throw new Error('请选择 .pdf 文件')
+  const temporary = join(dirname(filePath), `.paperbrain-${randomUUID()}.tmp`)
+  try {
+    await writeFile(temporary, pdf, { flag: 'wx' })
+    renameSync(temporary, filePath)
+  }
+  finally {
+    await rm(temporary, { force: true }).catch((error: unknown) => {
+      latexLog.warn(`清理另存为临时文件失败：${String(error)}`)
+    })
+  }
+  return basename(filePath)
 }
 
 /**

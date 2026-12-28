@@ -635,6 +635,8 @@ const api = {
       x,
       y,
     }) as Promise<import('@shared/types').LatexSynctexEditResult>,
+  latexPreviewSaveAs: (paperId: string, workspaceRoot: string, entryFile: string) =>
+    invoke('latex_preview_save_as', { paperId, workspaceRoot, entryFile }),
   latexPreviewSave: (paperId: string, workspaceRoot: string, entryFile: string) =>
     invoke('latex_preview_save', { paperId, workspaceRoot, entryFile }),
   latexOverleafStatus: () => invoke('latex_overleaf_status') as Promise<import('@shared/overleaf').OverleafAccountStatus>,

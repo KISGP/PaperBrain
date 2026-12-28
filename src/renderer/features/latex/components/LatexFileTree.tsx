@@ -3,6 +3,7 @@ import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
 import FileIcon from '@renderer/components/ui/FileIcon'
 import { Input } from '@renderer/components/ui/Input'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import FileTree from '@renderer/components/widget/file-tree/FileTree'
 import { type FileTreeDirectoryNode, type FileTreeNode } from '@renderer/components/widget/file-tree/types'
 import { cn } from '@renderer/lib/cn'
@@ -678,224 +679,226 @@ export default function LatexFileTree({
 
   return (
     <ContextMenu.Root>
-      <ContextMenu.Trigger asChild>
-        <div
-          ref={treeRootRef}
-          tabIndex={0}
-          aria-label="LaTeX 工作区文件树"
-          className={cn(
-            'size-full min-h-0 overflow-auto py-2 outline-none focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-accent',
-            dropTarget === '' && 'outline-1 -outline-offset-1 outline-accent',
-          )}
-          onContextMenuCapture={onContextMenuCapture}
-          onKeyDown={onTreeKeyDown}
-          onDragEnterCapture={onDragEnterCapture}
-          onDragOverCapture={onDragOverCapture}
-          onDropCapture={onDropCapture}
-          onDragLeave={onDragLeave}
-        >
-          {tree.length === 0
-            ? (
-                editing?.kind === 'create' && editing.targetDirectory === ''
-                  ? null
-                  : (
-                      <div className="px-3 py-4 text-sm text-faint">文件夹为空</div>
-                    )
-              )
-            : (
-                <FileTree
-                  deferChildren
-                  nodes={tree}
-                  revealPath={editing?.kind === 'create'
-                    ? editing.targetDirectory
-                    : undefined}
-                  renderDirectory={({ node, depth, collapsed, toggle, children }) => {
-                    const FolderIcon = collapsed ? Folder : FolderOpen
-                    const onRoute = activeFile.startsWith(`${node.path}/`)
-                    return (
-                      <Collapsible.Root
-                        open={!collapsed}
-                        data-tree-entry
-                        data-tree-path={node.path}
-                        data-tree-directory="true"
-                        data-route={onRoute || undefined}
-                        className="relative"
-                      >
-                        <Branch depth={depth} active={onRoute} />
-                        {editing?.kind === 'rename' && editing.path === node.path
-                          ? (
-                              <div
-                                className="flex h-7 w-full items-center gap-1.5 truncate pr-2 text-sm"
-                                style={{ paddingLeft: 8 + depth * 14 }}
-                              >
-                                {collapsed
-                                  ? <ChevronRight className={TREE_ICON_CLASS} />
-                                  : <ChevronDown className={TREE_ICON_CLASS} />}
-                                <FolderIcon className={TREE_ICON_CLASS} />
-                                <InlineEditInput
-                                  value={editing.value}
-                                  disabled={busy || renameSubmitting}
-                                  ariaLabel="重命名"
-                                  onValueChange={(value) => {
-                                    setEditing({ ...editing, value })
-                                  }}
-                                  onConfirm={() => {
-                                    void submitEdit()
-                                  }}
-                                  onCancel={cancelRename}
-                                />
-                              </div>
-                            )
-                          : (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                draggable={!busy}
-                                aria-expanded={!collapsed}
-                                aria-pressed={selectedPaths.includes(node.path)}
-                                title={node.path}
-                                onClick={(event) => {
-                                  // 连续点击的后续事件不重复展开，文件行也按此规则避免重复打开。
-                                  if (event.detail > 1)
-                                    return
-                                  selectEntry(node.path, event)
-                                  if (!event.ctrlKey && !event.metaKey && !event.shiftKey)
-                                    toggle()
-                                }}
-                                onDragStart={event => onDragStart(event, node.path)}
-                                className={cn(
-                                  'flex w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
-                                  selectedPaths.includes(node.path) && 'bg-selected text-text',
-                                  collapsed && onRoute && 'font-medium text-accent',
-                                  clipboardMode === 'cut' && clipboardPaths.includes(node.path) && 'opacity-50',
-                                  dropTarget === node.path && 'bg-accent/15 outline-1 -outline-offset-1 outline-accent',
-                                )}
-                                style={{ paddingLeft: 8 + depth * 14 }}
-                              >
-                                <span
-                                  data-tree-toggle
-                                  className={cn(TREE_ICON_CLASS, 'flex items-center justify-center')}
+      <ScrollPane className="size-full min-h-0" viewportClassName="[&>div]:min-h-full [&>div]:grid! [&>div]:grid-cols-[minmax(0,1fr)]">
+        <ContextMenu.Trigger asChild>
+          <div
+            ref={treeRootRef}
+            tabIndex={0}
+            aria-label="LaTeX 工作区文件树"
+            className={cn(
+              'min-w-0 py-2 outline-none focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-accent',
+              dropTarget === '' && 'outline-1 -outline-offset-1 outline-accent',
+            )}
+            onContextMenuCapture={onContextMenuCapture}
+            onKeyDown={onTreeKeyDown}
+            onDragEnterCapture={onDragEnterCapture}
+            onDragOverCapture={onDragOverCapture}
+            onDropCapture={onDropCapture}
+            onDragLeave={onDragLeave}
+          >
+            {tree.length === 0
+              ? (
+                  editing?.kind === 'create' && editing.targetDirectory === ''
+                    ? null
+                    : (
+                        <div className="px-3 py-4 text-sm text-faint">文件夹为空</div>
+                      )
+                )
+              : (
+                  <FileTree
+                    deferChildren
+                    nodes={tree}
+                    revealPath={editing?.kind === 'create'
+                      ? editing.targetDirectory
+                      : undefined}
+                    renderDirectory={({ node, depth, collapsed, toggle, children }) => {
+                      const FolderIcon = collapsed ? Folder : FolderOpen
+                      const onRoute = activeFile.startsWith(`${node.path}/`)
+                      return (
+                        <Collapsible.Root
+                          open={!collapsed}
+                          data-tree-entry
+                          data-tree-path={node.path}
+                          data-tree-directory="true"
+                          data-route={onRoute || undefined}
+                          className="relative"
+                        >
+                          <Branch depth={depth} active={onRoute} />
+                          {editing?.kind === 'rename' && editing.path === node.path
+                            ? (
+                                <div
+                                  className="flex h-7 w-full items-center gap-1.5 truncate pr-2 text-sm"
+                                  style={{ paddingLeft: 8 + depth * 14 }}
+                                >
+                                  {collapsed
+                                    ? <ChevronRight className={TREE_ICON_CLASS} />
+                                    : <ChevronDown className={TREE_ICON_CLASS} />}
+                                  <FolderIcon className={TREE_ICON_CLASS} />
+                                  <InlineEditInput
+                                    value={editing.value}
+                                    disabled={busy || renameSubmitting}
+                                    ariaLabel="重命名"
+                                    onValueChange={(value) => {
+                                      setEditing({ ...editing, value })
+                                    }}
+                                    onConfirm={() => {
+                                      void submitEdit()
+                                    }}
+                                    onCancel={cancelRename}
+                                  />
+                                </div>
+                              )
+                            : (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  draggable={!busy}
+                                  aria-expanded={!collapsed}
+                                  aria-pressed={selectedPaths.includes(node.path)}
+                                  title={node.path}
                                   onClick={(event) => {
-                                    event.stopPropagation()
+                                  // 连续点击的后续事件不重复展开，文件行也按此规则避免重复打开。
                                     if (event.detail > 1)
                                       return
                                     selectEntry(node.path, event)
                                     if (!event.ctrlKey && !event.metaKey && !event.shiftKey)
                                       toggle()
                                   }}
+                                  onDragStart={event => onDragStart(event, node.path)}
+                                  className={cn(
+                                    'flex w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
+                                    selectedPaths.includes(node.path) && 'bg-selected text-text',
+                                    collapsed && onRoute && 'font-medium text-accent',
+                                    clipboardMode === 'cut' && clipboardPaths.includes(node.path) && 'opacity-50',
+                                    dropTarget === node.path && 'bg-accent/15 outline-1 -outline-offset-1 outline-accent',
+                                  )}
+                                  style={{ paddingLeft: 8 + depth * 14 }}
                                 >
-                                  <ChevronRight className={cn(TREE_ICON_CLASS, 'motion-safe:transition-transform', !collapsed && 'rotate-90')} />
-                                </span>
-                                <FolderIcon className={TREE_ICON_CLASS} />
-                                <span className="truncate">{node.name}</span>
-                              </Button>
-                            )}
-                        <Collapsible.Content
-                          className="overflow-hidden motion-safe:data-[state=closed]:animate-pb-tree-close motion-safe:data-[state=open]:animate-pb-tree-open"
-                          inert={collapsed}
+                                  <span
+                                    data-tree-toggle
+                                    className={cn(TREE_ICON_CLASS, 'flex items-center justify-center')}
+                                    onClick={(event) => {
+                                      event.stopPropagation()
+                                      if (event.detail > 1)
+                                        return
+                                      selectEntry(node.path, event)
+                                      if (!event.ctrlKey && !event.metaKey && !event.shiftKey)
+                                        toggle()
+                                    }}
+                                  >
+                                    <ChevronRight className={cn(TREE_ICON_CLASS, 'motion-safe:transition-transform', !collapsed && 'rotate-90')} />
+                                  </span>
+                                  <FolderIcon className={TREE_ICON_CLASS} />
+                                  <span className="truncate">{node.name}</span>
+                                </Button>
+                              )}
+                          <Collapsible.Content
+                            className="overflow-hidden motion-safe:data-[state=closed]:animate-pb-tree-close motion-safe:data-[state=open]:animate-pb-tree-open"
+                            inert={collapsed}
+                          >
+                            {children}
+                          </Collapsible.Content>
+                          {editing?.kind === 'create' && editing.targetDirectory === node.path
+                            ? renderCreateInput(depth + 1)
+                            : null}
+                        </Collapsible.Root>
+                      )
+                    }}
+                    renderFile={({ node, depth }) => {
+                      const entry = node.data
+                      const previewable = getLatexWorkspacePreviewInfo(entry.path) !== null
+                      const openable = entry.editable || previewable
+                      return (
+                        <div
+                          data-tree-entry
+                          data-tree-path={entry.path}
+                          data-tree-directory="false"
+                          data-route={activeFile === entry.path || undefined}
+                          className="relative"
+                          draggable={!busy && !(editing?.kind === 'rename' && editing.path === entry.path)}
+                          onDragStart={event => onDragStart(event, entry.path)}
                         >
-                          {children}
-                        </Collapsible.Content>
-                        {editing?.kind === 'create' && editing.targetDirectory === node.path
-                          ? renderCreateInput(depth + 1)
-                          : null}
-                      </Collapsible.Root>
-                    )
-                  }}
-                  renderFile={({ node, depth }) => {
-                    const entry = node.data
-                    const previewable = getLatexWorkspacePreviewInfo(entry.path) !== null
-                    const openable = entry.editable || previewable
-                    return (
-                      <div
-                        data-tree-entry
-                        data-tree-path={entry.path}
-                        data-tree-directory="false"
-                        data-route={activeFile === entry.path || undefined}
-                        className="relative"
-                        draggable={!busy && !(editing?.kind === 'rename' && editing.path === entry.path)}
-                        onDragStart={event => onDragStart(event, entry.path)}
-                      >
-                        <Branch depth={depth} active={activeFile === entry.path} file />
-                        {editing?.kind === 'rename' && editing.path === entry.path
-                          ? (
-                              <div
-                                className={cn(
-                                  'flex h-7 w-full items-center gap-1.5 truncate pr-2 text-sm',
-                                  activeFile === entry.path
-                                    ? 'bg-selected text-text'
-                                    : 'text-muted',
-                                )}
-                                style={{ paddingLeft: 8 + depth * 14 }}
-                              >
-                                <span className={TREE_ICON_CLASS} />
-                                <FileIcon fileName={entry.name} className={TREE_ICON_CLASS} />
-                                <InlineEditInput
-                                  value={editing.value}
-                                  disabled={busy || renameSubmitting}
-                                  ariaLabel="重命名"
-                                  onValueChange={(value) => {
-                                    setEditing({ ...editing, value })
+                          <Branch depth={depth} active={activeFile === entry.path} file />
+                          {editing?.kind === 'rename' && editing.path === entry.path
+                            ? (
+                                <div
+                                  className={cn(
+                                    'flex h-7 w-full items-center gap-1.5 truncate pr-2 text-sm',
+                                    activeFile === entry.path
+                                      ? 'bg-selected text-text'
+                                      : 'text-muted',
+                                  )}
+                                  style={{ paddingLeft: 8 + depth * 14 }}
+                                >
+                                  <span className={TREE_ICON_CLASS} />
+                                  <FileIcon fileName={entry.name} className={TREE_ICON_CLASS} />
+                                  <InlineEditInput
+                                    value={editing.value}
+                                    disabled={busy || renameSubmitting}
+                                    ariaLabel="重命名"
+                                    onValueChange={(value) => {
+                                      setEditing({ ...editing, value })
+                                    }}
+                                    onConfirm={() => {
+                                      void submitEdit()
+                                    }}
+                                    onCancel={cancelRename}
+                                  />
+                                </div>
+                              )
+                            : (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-disabled={!openable}
+                                  aria-current={activeFile === entry.path
+                                    ? 'page'
+                                    : undefined}
+                                  aria-pressed={selectedPaths.includes(entry.path)}
+                                  title={openable
+                                    ? entry.path
+                                    : `${entry.path}（仅查看文件名）`}
+                                  onClick={(event) => {
+                                    if (event.detail > 1)
+                                      return
+                                    selectEntry(entry.path, event)
+                                    if (
+                                      openable
+                                      && !event.ctrlKey
+                                      && !event.metaKey
+                                      && !event.shiftKey
+                                    ) {
+                                      onSelect(entry.path)
+                                    }
                                   }}
-                                  onConfirm={() => {
-                                    void submitEdit()
-                                  }}
-                                  onCancel={cancelRename}
-                                />
-                              </div>
-                            )
-                          : (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                aria-disabled={!openable}
-                                aria-current={activeFile === entry.path
-                                  ? 'page'
-                                  : undefined}
-                                aria-pressed={selectedPaths.includes(entry.path)}
-                                title={openable
-                                  ? entry.path
-                                  : `${entry.path}（仅查看文件名）`}
-                                onClick={(event) => {
-                                  if (event.detail > 1)
-                                    return
-                                  selectEntry(entry.path, event)
-                                  if (
-                                    openable
-                                    && !event.ctrlKey
-                                    && !event.metaKey
-                                    && !event.shiftKey
-                                  ) {
-                                    onSelect(entry.path)
-                                  }
-                                }}
-                                className={cn(
-                                  'flex w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
-                                  !openable && 'cursor-default opacity-55',
-                                  selectedPaths.includes(entry.path) && 'bg-selected text-text',
-                                  !selectedPaths.includes(entry.path) && activeFile === entry.path && 'bg-selected/50',
-                                  activeFile === entry.path && 'font-medium text-accent',
-                                  clipboardMode === 'cut' && clipboardPaths.includes(entry.path) && 'opacity-50',
-                                )}
-                                style={{ paddingLeft: 8 + depth * 14 }}
-                              >
-                                <span className={TREE_ICON_CLASS} />
-                                <FileIcon fileName={entry.name} className={TREE_ICON_CLASS} />
-                                <span className="truncate">{entry.name}</span>
-                              </Button>
-                            )}
-                      </div>
-                    )
-                  }}
-                />
-              )}
-          {editing?.kind === 'create' && editing.targetDirectory === ''
-            ? renderCreateInput(0)
-            : null}
-        </div>
-      </ContextMenu.Trigger>
+                                  className={cn(
+                                    'flex w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
+                                    !openable && 'cursor-default opacity-55',
+                                    selectedPaths.includes(entry.path) && 'bg-selected text-text',
+                                    !selectedPaths.includes(entry.path) && activeFile === entry.path && 'bg-selected/50',
+                                    activeFile === entry.path && 'font-medium text-accent',
+                                    clipboardMode === 'cut' && clipboardPaths.includes(entry.path) && 'opacity-50',
+                                  )}
+                                  style={{ paddingLeft: 8 + depth * 14 }}
+                                >
+                                  <span className={TREE_ICON_CLASS} />
+                                  <FileIcon fileName={entry.name} className={TREE_ICON_CLASS} />
+                                  <span className="truncate">{entry.name}</span>
+                                </Button>
+                              )}
+                        </div>
+                      )
+                    }}
+                  />
+                )}
+            {editing?.kind === 'create' && editing.targetDirectory === ''
+              ? renderCreateInput(0)
+              : null}
+          </div>
+        </ContextMenu.Trigger>
+      </ScrollPane>
       <ContextMenu.Portal>
         <ContextMenu.Content
           className={MENU_PANEL_CLS}

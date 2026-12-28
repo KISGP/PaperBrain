@@ -1,19 +1,197 @@
+.latex-settings {
+  container-type: inline-size;
+}
+
+.latex-settings-grid {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  height: min(28rem, 100dvh - 3rem);
+}
+
+.latex-settings-grid nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 1.125rem 0.875rem;
+  border-right: 1px solid var(--color-hairline);
+}
+
+.latex-settings-grid h2 {
+  margin-bottom: 1.25rem;
+}
+
+.latex-settings-grid nav button {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 8px;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.latex-settings-grid nav button:hover {
+  background: var(--color-hover);
+}
+
+.latex-settings-grid nav button[aria-pressed="true"] {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.latex-setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 1rem;
+  padding-block: 0.875rem;
+}
+
+div + .latex-setting-row {
+  border-top: 1px solid var(--color-hairline);
+}
+
+@container (width < 38rem) {
+  .latex-settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .latex-settings-grid nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 0.5rem;
+    border-right: none;
+  }
+
+  .latex-settings-grid h2 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .latex-settings-grid nav button {
+    padding: 0.375rem 0.5rem;
+  }
+}
+
+.latex-pdf-toolbar {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.latex-toolbar-glass {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  width: max-content;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-panel) var(--latex-glass-tint, 52%), transparent);
+  backdrop-filter: blur(4px);
+  box-shadow: inset 0 0 0 1px var(--color-hairline), 0 2px 8px rgb(0 0 0 / 9%);
+}
+
+/* 深色主题下 PDF 纸张仍是白色，控件需要比编辑器上更深的底色。 */
+:root[data-theme="dark"] .latex-pdf-toolbar {
+  --latex-glass-tint: 78%;
+  --color-muted: var(--color-text);
+  --color-hairline: color-mix(in srgb, var(--color-text) 24%, transparent);
+}
+
+:root[data-theme="dark"] .latex-toolbar-glass {
+  background: color-mix(in srgb, var(--color-panel-soft) var(--latex-glass-tint, 42%), transparent);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%), 0 2px 8px rgb(0 0 0 / 16%);
+}
+
+:root[data-theme="dark"] .latex-workspace-tab.is-active {
+  color: color-mix(in srgb, var(--color-accent) 58%, var(--color-text));
+}
+
+.latex-pdf-toolbar button,
+.latex-editor-actions button {
+  border-radius: 50%;
+}
+
 .latex-workspace-tabs-scroll {
-  scrollbar-color: var(--color-hairline) transparent;
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
 
-.latex-workspace-tabs-scroll::-webkit-scrollbar {
-  height: 6px;
+.latex-manuscript .latex-pdf-toolbar {
+  top: auto;
+  bottom: 12px;
 }
 
-.latex-workspace-tabs-scroll::-webkit-scrollbar-track {
+.latex-manuscript:has(.find-widget.visible) .latex-document-header {
+  visibility: hidden;
+}
+
+.latex-studio {
+  container-type: inline-size;
+  --latex-rail-width: 2.75rem;
+}
+
+.latex-studio:not([data-mode="focus"]) {
+  padding-inline: calc(var(--latex-rail-width) + 0.25rem);
+}
+
+.latex-studio .latex-manuscript {
+  padding: 0 8px;
+}
+
+.latex-studio .latex-workspace-tab-drag:only-child .latex-workspace-tab {
+  color: var(--color-text);
+  box-shadow: none;
+}
+
+.latex-studio .latex-dim-line {
+  opacity: 0.58;
+}
+
+.latex-studio[data-mode="focus"] .latex-tab-strip {
+  visibility: hidden;
+}
+
+.latex-studio .latex-proof :is(.bg-panel, .bg-panel-soft),
+.latex-studio .latex-navigation .bg-panel {
   background: transparent;
 }
 
-.latex-workspace-tabs-scroll::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: var(--color-hairline);
+.latex-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--latex-rail-width);
+  gap: 4px;
+  padding-block: 6px;
+}
+
+.latex-tools button {
+  border-radius: 7px;
+}
+
+.latex-tools button:enabled:not([aria-disabled="true"]):hover,
+.latex-tools button[aria-pressed="true"] {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.latex-tools button[aria-disabled="true"] {
+  cursor: progress;
+  color: var(--color-accent);
 }
 
 .latex-workspace-tab-drag {
@@ -35,20 +213,19 @@
   display: flex;
   min-width: 0;
   max-width: 320px;
-  height: 32px;
+  height: 24px;
   align-items: center;
   gap: 7px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 999px;
   color: var(--color-muted);
   font-size: var(--text-sm);
   transition: background-color 150ms ease, color 150ms ease;
 }
 
 .latex-workspace-tab.is-active {
-  background: var(--color-panel);
-  box-shadow: var(--shadow-pb);
-  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  color: var(--color-accent);
 }
 
 .latex-workspace-tab-drag:hover .latex-workspace-tab:not(.is-active) {

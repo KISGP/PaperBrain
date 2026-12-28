@@ -1,3 +1,4 @@
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { type OutlineEntry } from '@renderer/features/latex/lib/latexAnalysis'
 import { cn } from '@renderer/lib/cn'
 import { ChevronRight, Image, Sigma, Table2, Tag } from 'lucide-react'
@@ -184,7 +185,7 @@ export default function LatexOutline({
     )
   }
   return (
-    <div ref={containerRef} className="flex size-full flex-none flex-col overflow-y-auto bg-panel py-2">
+    <ScrollPane viewportRef={containerRef} className="size-full flex-none bg-panel" viewportClassName="py-2 [&>div]:flex! [&>div]:flex-col">
       <OutlineRows
         entries={entries}
         onJump={onJump}
@@ -201,6 +202,6 @@ export default function LatexOutline({
         }}
         activeOffset={activeOffset}
       />
-    </div>
+    </ScrollPane>
   )
 }

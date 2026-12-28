@@ -1,8 +1,10 @@
 import { Button } from '@renderer/components/ui/Button'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
+import LatexToolbarGlass from '@renderer/features/latex/components/LatexToolbarGlass'
 import PdfPreviewPage, { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import { logger } from '@renderer/lib/logger'
 import { useSettledWidth } from '@renderer/lib/useSettledWidth'
-import { Minus, MoveHorizontal, Plus } from 'lucide-react'
+import { Check, CircleAlert, LoaderCircle, Minus, MoveHorizontal, Plus } from 'lucide-react'
 import { type PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
@@ -73,43 +75,75 @@ function restoreAnchor(viewport: HTMLDivElement, anchor: PageAnchor): boolean {
 export default function LatexPdfViewport({
   document,
   empty,
+  busy = false,
+  failure = '',
+  showSuccess,
+  initialPlaceholder,
   onSynctexEdit,
 }: {
   document: PDFDocumentProxy | null
   empty: ReactNode
+  busy?: boolean
+  failure?: string
+  showSuccess?: boolean
+  initialPlaceholder?: ReactNode
   onSynctexEdit?: (point: PdfPreviewSynctexPoint) => void
 }) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const width = useSettledWidth(viewportRef, 250)
   const [zoom, setZoom] = useState<Zoom>({ mode: 'fit' })
-  const [base, setBase] = useState<{ document: PDFDocumentProxy, width: number, error: string } | null>(null)
+  const [base, setBase] = useState<{ width: number, height: number, error: string } | null>(null)
   const pendingAnchorRef = useRef<PageAnchor | null>(null)
   const readingAnchorRef = useRef<PageAnchor | null>(null)
   const restoredDocumentRef = useRef<PDFDocumentProxy | null>(null)
   const restoringRef = useRef(false)
+  const [painted, setPainted] = useState<PDFDocumentProxy | null>(null)
+  const [failed, setFailed] = useState<PDFDocumentProxy | null>(null)
+  const [dismissed, setDismissed] = useState<PDFDocumentProxy | null>(null)
+  const onPaint = useCallback((pdf: PDFDocumentProxy, element: HTMLElement, isError: boolean) => {
+    const rect = element.getBoundingClientRect()
+    const bounds = viewportRef.current?.getBoundingClientRect()
+    if (!bounds || rect.bottom <= bounds.top || rect.top >= bounds.bottom)
+      return
+    if (isError)
+      setFailed(pdf)
+    else
+      setPainted(pdf)
+  }, [])
+  const updating = busy || painted !== document
+  const warning = failure || (failed && failed === document
+    ? 'PDF 页面绘制失败'
+    : '')
+  const confirmed = showSuccess && !updating && !warning && document !== dismissed
+  useEffect(() => {
+    if (!confirmed)
+      return
+    const timer = window.setTimeout(setDismissed, 1200, document)
+    return () => window.clearTimeout(timer)
+  }, [confirmed, document])
 
   useEffect(() => {
     if (!document)
       return
     let alive = true
     void document.getPage(1).then((page) => {
-      if (alive)
-        setBase({ document, width: page.getViewport({ scale: 1 }).width, error: '' })
+      if (alive) {
+        const { width, height } = page.getViewport({ scale: 1 })
+        setBase({ width, height, error: '' })
+      }
     }).catch((reason: unknown) => {
       if (!alive)
         return
       const error = String((reason as Error)?.message ?? reason)
       logger().warn(`读取 PDF 页面尺寸失败: ${error}`)
-      setBase({ document, width: 0, error })
+      setBase({ width: 0, height: 0, error })
     })
     return () => {
       alive = false
     }
   }, [document])
 
-  const currentBase = base?.document === document
-    ? base
-    : null
+  const currentBase = document ? base : null
   const fitScale = currentBase && currentBase.width > 0
     ? width / currentBase.width
     : 0
@@ -229,37 +263,53 @@ export default function LatexPdfViewport({
     }
   }, [document, ready])
 
+  const showSkeleton = !!initialPlaceholder && !painted && !warning && !currentBase?.error
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-panel-soft">
-      {document && (
-        <div className="flex h-9 flex-none items-center justify-center gap-1 border-b border-hairline text-sm text-muted">
-          <span className="mr-2 tabular-nums">
-            共
-            {' '}
-            {document.numPages}
-            {' '}
-            页
-          </span>
-          <Button type="button" variant="ghost" size="icon-xs" aria-label="缩小 PDF" title="缩小" disabled={!ready || scale <= MIN_SCALE} onClick={() => setManualScale(scaleRef.current - SCALE_STEP)}>
-            <Minus aria-hidden="true" />
-          </Button>
-          <output className="min-w-12 text-center tabular-nums" aria-label="当前缩放比例">
-            {ready
-              ? `${Math.round(scale * 100)}%`
-              : '—'}
-          </output>
-          <Button type="button" variant="ghost" size="icon-xs" aria-label="放大 PDF" title="放大" disabled={!ready || scale >= MAX_SCALE} onClick={() => setManualScale(scaleRef.current + SCALE_STEP)}>
-            <Plus aria-hidden="true" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-xs" aria-label="适应宽度" title="适应宽度" disabled={!ready} onClick={fitWidth}>
-            <MoveHorizontal aria-hidden="true" />
-          </Button>
+    <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-panel-soft">
+      {showSkeleton && (
+        <div className="absolute inset-0 z-10 overflow-hidden bg-panel-soft p-4">{initialPlaceholder}</div>
+      )}
+      {document && (!initialPlaceholder || painted || warning) && (
+        <div className="latex-pdf-toolbar" role="group" aria-label="PDF 预览工具">
+          <LatexToolbarGlass>
+            {showSuccess !== undefined && (warning || updating || confirmed) && (
+              <span role="status" className="grid size-4 place-items-center" title={warning || undefined}>
+                {warning
+                  ? <CircleAlert size={14} className="text-danger-text" aria-label={warning} />
+                  : updating
+                    ? <LoaderCircle size={14} className="text-accent motion-safe:animate-spin" aria-label="正在更新 PDF" />
+                    : confirmed && <Check size={14} className="text-green" aria-label="编译完成" />}
+              </span>
+            )}
+            <span className="mr-1 border-r border-hairline pr-2">
+              共
+              {' '}
+              {document.numPages}
+              {' '}
+              页
+            </span>
+            <Button type="button" variant="ghost" size="icon-xs" aria-label="缩小 PDF" title="缩小" disabled={!ready || scale <= MIN_SCALE} onClick={() => setManualScale(scaleRef.current - SCALE_STEP)}>
+              <Minus aria-hidden="true" />
+            </Button>
+            <output className="min-w-12 text-center tabular-nums" aria-label="当前缩放比例">
+              {ready
+                ? `${Math.round(scale * 100)}%`
+                : '—'}
+            </output>
+            <Button type="button" variant="ghost" size="icon-xs" aria-label="放大 PDF" title="放大" disabled={!ready || scale >= MAX_SCALE} onClick={() => setManualScale(scaleRef.current + SCALE_STEP)}>
+              <Plus aria-hidden="true" />
+            </Button>
+            <Button type="button" variant="ghost" size="icon-xs" aria-label="适应宽度" title="适应宽度" disabled={!ready} onClick={fitWidth}>
+              <MoveHorizontal aria-hidden="true" />
+            </Button>
+          </LatexToolbarGlass>
         </div>
       )}
-      <div
-        ref={viewportRef}
-        className="min-h-0 flex-1 overflow-auto p-4"
-        style={{ scrollbarGutter: 'stable' }}
+      <ScrollPane
+        viewportRef={viewportRef}
+        horizontal
+        className="isolate min-h-0 min-w-0 flex-1"
+        viewportClassName="p-4"
         onScroll={() => {
           const viewport = viewportRef.current
           if (!viewport || !ready || restoringRef.current)
@@ -269,16 +319,20 @@ export default function LatexPdfViewport({
             ?? readingAnchorRef.current
         }}
       >
-        {ready && document
+        {ready && document && currentBase
           ? (
-              <div className="flex w-max min-w-full flex-col items-center gap-4">
+              <div className="flex w-max min-w-full flex-col items-center gap-7">
                 {Array.from({ length: document.numPages }, (_, index) => index + 1).map(pageNumber => (
-                  <div key={pageNumber} data-latex-page={pageNumber}>
+                  <div className="relative" key={pageNumber} data-latex-page={pageNumber}>
                     <PdfPreviewPage
+                      placeholder={currentBase}
                       document={document}
                       pageNumber={pageNumber}
                       scale={scale}
                       root={viewportRef.current}
+                      onPaint={showSuccess === undefined
+                        ? undefined
+                        : onPaint}
                       className="flex min-h-24 flex-col items-center bg-white shadow-md"
                       onSynctexEdit={onSynctexEdit}
                     />
@@ -286,10 +340,12 @@ export default function LatexPdfViewport({
                 ))}
               </div>
             )
-          : document
-            ? <div className="flex min-h-48 items-center justify-center text-sm text-muted">{currentBase?.error || '正在加载 PDF 页面…'}</div>
-            : empty}
-      </div>
+          : showSkeleton
+            ? null
+            : document
+              ? <div className="flex min-h-48 items-center justify-center text-sm text-muted">{currentBase?.error || '正在加载 PDF 页面…'}</div>
+              : empty}
+      </ScrollPane>
     </div>
   )
 }

@@ -1,10 +1,11 @@
 /**
  * @description Overleaf 项目绑定与双向同步面板。
- * @remarks 面板随底部 dock 常挂载（display 切换显隐），页签未激活时顶栏同步触发与自动同步心跳仍可达；同步流程在本组件内推进，手动轮结果经 toast 反馈，自动轮静默记日志（仅会话过期 toast 一次）。
+ * @remarks 面板随左侧栏 常挂载（display 切换显隐），页签未激活时顶栏同步触发与自动同步心跳仍可达；同步流程在本组件内推进，手动轮结果经 toast 反馈，自动轮静默记日志（仅会话过期 toast 一次）。
  */
 
 import { Button } from '@renderer/components/ui/Button'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { LatexCompileViewContext, type LatexWorkspaceContextValue } from '@renderer/features/latex/components/LatexDockviewPanels'
@@ -175,7 +176,7 @@ function RunDirectionCounts({ files }: { files: OverleafSyncRunSummary['files'] 
   if (uploads + downloads + deletes + merges === 0)
     return <span className="text-faint">无变更</span>
   return (
-    <span className="flex items-center gap-2.5 text-text">
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-text">
       {merges > 0 && <span>{`合并 ${merges}`}</span>}
       {uploads > 0
         ? (
@@ -206,12 +207,7 @@ function RunDirectionCounts({ files }: { files: OverleafSyncRunSummary['files'] 
 }
 
 /**
- * @description 同步日志行与展开明细共享的 grid 列轨道：时间线轴、动作图标、时间/动作标签、计数/路径、尾钮。
- */
-const RUN_GRID_CLS = 'grid grid-cols-[14px_18px_88px_minmax(0,1fr)_24px] items-center gap-x-2'
-
-/**
- * @description 渲染一条时间线式同步日志：状态圆点串在竖向连线上，行内展示短时间与方向计数，点击展开单文件明细；收起行与明细行共享同一组列轨道对齐。
+ * @description 同步时间线按时间展开单次同步的文件明细。
  */
 function RunRow({ run, isFirst, isLast, recover, busy }: {
   run: OverleafSyncRunSummary
@@ -234,7 +230,7 @@ function RunRow({ run, isFirst, isLast, recover, busy }: {
       />
       <span
         className={cn(
-          'absolute top-2.75 left-0.5 size-2.5 rounded-full',
+          'absolute top-2.75 left-1.5 size-2.5 -translate-x-1/2 rounded-full',
           run.status === 'success'
             ? 'bg-green'
             : 'bg-danger',
@@ -242,21 +238,24 @@ function RunRow({ run, isFirst, isLast, recover, busy }: {
       />
       <button
         type="button"
-        className={cn(RUN_GRID_CLS, 'group h-8 w-full rounded-md text-left text-xs text-muted hover:bg-panel-soft')}
+        aria-expanded={expanded}
+        className="group grid min-h-8 w-full grid-cols-[minmax(0,1fr)_16px] items-start gap-x-1 rounded-md py-2 pl-5 text-left text-xs leading-4 text-muted hover:bg-panel-soft"
         onClick={() => setExpanded(value => !value)}
       >
-        <span className="col-start-3 flex-none tabular-nums" title={new Date(run.startedAt).toLocaleString()}>
-          {formatRunTime(run.startedAt)}
+        <span className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span className="tabular-nums" title={new Date(run.startedAt).toLocaleString()}>
+            {formatRunTime(run.startedAt)}
+          </span>
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
+            <RunDirectionCounts files={run.files} />
+            {failedCount > 0
+              ? <span className="flex-none text-danger-text">{`${failedCount} 项失败`}</span>
+              : run.error
+                ? <span className="truncate">{run.error}</span>
+                : null}
+          </span>
         </span>
-        <span className="col-start-4 flex min-w-0 items-center gap-2.5">
-          <RunDirectionCounts files={run.files} />
-          {failedCount > 0
-            ? <span className="flex-none text-danger-text">{`${failedCount} 项失败`}</span>
-            : run.error
-              ? <span className="truncate">{run.error}</span>
-              : null}
-        </span>
-        <span className={cn('col-start-5 justify-self-center text-faint', !expanded && 'opacity-0 transition-opacity group-hover:opacity-100')}>
+        <span className="flex h-4 items-center justify-center text-faint">
           {expanded
             ? <ChevronDown size={13} />
             : <ChevronRight size={13} />}
@@ -264,30 +263,28 @@ function RunRow({ run, isFirst, isLast, recover, busy }: {
       </button>
       {expanded
         ? (
-            <div className="pb-1.5 text-xs">
+            <div className="pb-2 pl-5 text-xs">
               {run.hasHistory && (
-                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={recover}>
+                <Button type="button" size="xs" variant="ghost" className="mb-1 h-auto max-w-full px-0 py-1 whitespace-normal text-accent" disabled={busy} onClick={recover}>
                   恢复副本到新目录
                 </Button>
               )}
               {run.files.length === 0
                 ? (
-                    <div className={RUN_GRID_CLS}>
-                      <span className="col-span-3 col-start-3 py-0.5 wrap-anywhere">{run.error ?? '无文件变更。'}</span>
-                    </div>
+                    <div className="py-0.5 wrap-anywhere">{run.error ?? '无文件变更。'}</div>
                   )
                 : (
                     <div className="flex flex-col gap-y-0.5">
                       {run.files.map(file => (
-                        <div key={`${file.path}:${file.action}`} className={RUN_GRID_CLS}>
-                          <span className="col-start-2 justify-self-start">
+                        <div key={`${file.path}:${file.action}`} className="grid grid-cols-[14px_auto_minmax(0,1fr)] items-center gap-x-1.5 py-1">
+                          <span>
                             <FileActionIcon action={file.action} status={file.status} />
                           </span>
-                          <span className="col-start-3 text-muted">{OVERLEAF_ACTION_LABELS[file.action]}</span>
-                          <span className="col-start-4 flex min-w-0 items-center gap-3">
-                            <span className="truncate text-text" title={file.path}>{file.path}</span>
+                          <span className="text-muted">{OVERLEAF_ACTION_LABELS[file.action]}</span>
+                          <span className="flex min-w-0 flex-col items-start">
+                            <span className="max-w-full truncate text-text" title={file.path}>{file.path}</span>
                             {file.detail
-                              ? <span className="ml-auto truncate text-danger-text" title={file.detail}>{file.detail}</span>
+                              ? <span className="max-w-full truncate text-danger-text" title={file.detail}>{file.detail}</span>
                               : null}
                           </span>
                         </div>
@@ -764,7 +761,7 @@ export default function LatexOverleafSyncPanel({
     : 0
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto px-3 py-2 text-xs text-muted">
+    <ScrollPane className="min-h-0 flex-1 text-xs text-muted" viewportClassName="px-3 py-2 [&>div]:block! [&>div]:@container">
       {account === null
         ? (
             <div className="flex items-center gap-1.5 rounded-md border border-hairline p-2">
@@ -796,14 +793,14 @@ export default function LatexOverleafSyncPanel({
           )
         : binding.bound
           ? (
-              <div className="mt-2 flex items-center gap-2.5 rounded-md bg-panel-soft px-2.5 py-2">
+              <div className="mt-2 grid grid-cols-[16px_minmax(0,1fr)_auto_auto] items-center gap-1 rounded-md bg-panel-soft p-2 @max-[210px]:grid-cols-[16px_minmax(0,1fr)_auto]">
                 <Overleaf aria-hidden="true" className="size-4 flex-none" />
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-sm font-semibold text-text">{binding.projectName}</span>
+                <div className="flex min-w-0 flex-col gap-0.5 @max-[210px]:col-span-2">
+                  <span className="truncate text-sm font-semibold text-text" title={binding.projectName}>{binding.projectName}</span>
                   {binding.lastSyncedAt
                     ? (
                         <span
-                          className="text-xs text-faint"
+                          className="truncate text-xs text-faint"
                           title={`上次同步 ${new Date(binding.lastSyncedAt).toLocaleString()}`}
                         >
                           {`上次同步 ${formatRunTime(binding.lastSyncedAt)}`}
@@ -815,7 +812,7 @@ export default function LatexOverleafSyncPanel({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="ml-auto text-faint"
+                  className="ml-auto text-faint @max-[210px]:col-start-2"
                   aria-label="立即同步"
                   title="立即同步"
                   disabled={busy || !account?.connected}
@@ -842,7 +839,7 @@ export default function LatexOverleafSyncPanel({
           : (
               <div className={cn('mt-2 rounded-md border p-2', account?.connected && 'border-accent/40')}>
                 <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="flex-none">绑定 Overleaf 项目：</span>
                     <Button type="button" variant="ghost" size="sm" disabled={busy || projectsLoading || !account?.connected} onClick={() => void loadProjects()}>
                       {projectsLoading
@@ -853,7 +850,7 @@ export default function LatexOverleafSyncPanel({
                   </div>
                   {projects !== null
                     ? (
-                        <div className="max-h-40 overflow-auto rounded-md border border-hairline">
+                        <ScrollPane className="max-h-40 rounded-md border border-hairline" viewportClassName="max-h-40 [&>div]:block!">
                           {projects.length === 0
                             ? <div className="px-2 py-1.5">账号下暂无项目。</div>
                             : projects.map(project => (
@@ -871,7 +868,7 @@ export default function LatexOverleafSyncPanel({
                                   </span>
                                 </button>
                               ))}
-                        </div>
+                        </ScrollPane>
                       )
                     : null}
                   <div className="flex items-center gap-2">
@@ -1032,6 +1029,6 @@ export default function LatexOverleafSyncPanel({
               ))}
         </div>
       </div>
-    </div>
+    </ScrollPane>
   )
 }

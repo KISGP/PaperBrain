@@ -3,15 +3,17 @@ import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import Segmented from '@renderer/components/ui/Segmented'
 import Switch from '@renderer/components/ui/Switch'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@renderer/components/ui/Tooltip'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import DocumentRecovery, { DocumentNotice } from '@renderer/components/widget/DocumentRecovery'
-import { LatexAssetPreviewPanel, LatexBottomDockPanel, type LatexBottomTab, type LatexCompileLogLine, LatexCompileViewContext, type LatexCompileViewState, type LatexCompileViewStore, type LatexDocumentState, type LatexDocumentStateStore, LatexFilesPanel, LatexPreviewPanel, LatexSourcePanel, LatexWorkspaceContext, LatexWorkspaceHeaderActions, LatexWorkspaceTab, type LatexWorkspaceTabItem } from '@renderer/features/latex/components/LatexDockviewPanels'
-import { disposeLatexEditorModel, moveLatexModel } from '@renderer/features/latex/components/LatexEditor'
+import { LatexAssetPreviewPanel, type LatexCompileLogLine, LatexCompilePanel, LatexCompileViewContext, type LatexCompileViewState, type LatexCompileViewStore, type LatexDocumentState, type LatexDocumentStateStore, LatexFilesPanel, LatexPreviewPanel, LatexSourcePanel, LatexSyncPanel, LatexWorkspaceContext, LatexWorkspaceHeaderActions, LatexWorkspaceTab, type LatexWorkspaceTabItem } from '@renderer/features/latex/components/LatexDockviewPanels'
+import { disposeLatexEditorModel, EDITOR_ZOOM, flushEditorZoom, moveLatexModel, useLatexEditorZoom } from '@renderer/features/latex/components/LatexEditor'
 import LatexOutline from '@renderer/features/latex/components/LatexOutline'
+import LatexToolbarGlass from '@renderer/features/latex/components/LatexToolbarGlass'
 import LatexWorkspaceSearch, { type LatexSearchChange } from '@renderer/features/latex/components/LatexWorkspaceSearch'
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import { analyzeLatex, buildOutlineTree, type LatexAnalysis, type OutlineEntry } from '@renderer/features/latex/lib/latexAnalysis'
@@ -41,16 +43,24 @@ import {
   type LatexWorkspaceEntry,
 } from '@shared/types'
 import {
-  ChevronLeft,
-  ChevronRight,
+  ChevronDown,
+  Download,
+  FilePenLine,
   Files,
+  History,
   ListTree,
   LoaderCircle,
+  Maximize2,
+  Minimize2,
+  Minus,
   Play,
+  Plus,
   RefreshCw,
+  RotateCcw,
   Save,
   Search,
   Square,
+  SquareTerminal,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -68,10 +78,23 @@ const ANALYSIS_DEBOUNCE_MS = 250
 const ANALYSIS_FILE_RE = /\.(?:tex|bib|sty|cls|bst)$/i
 // 主编译入口设置默认值，与 main 侧 getSettings 的合并默认保持一致。
 const DEFAULT_MAIN_ENTRY_FILE = 'main.tex'
+const SETTINGS_SECTIONS = [
+  { label: '编辑器', icon: FilePenLine },
+  { label: '编译', icon: Play },
+  { label: 'Overleaf 同步', icon: RefreshCw },
+] as const
+
+const EDITOR_SWITCHES = [
+  { key: 'latexFolding', label: '启用代码折叠' },
+  { key: 'latexLineNumbers', label: '显示行号' },
+  { key: 'latexCursorAnimation', label: '光标动画' },
+] as const
+
 const SIDEBAR_VIEWS = [
   { mode: 'files', label: '文件', icon: Files },
   { mode: 'outline', label: '大纲', icon: ListTree },
   { mode: 'search', label: '搜索', icon: Search },
+  { mode: 'overleaf', label: 'Overleaf 同步', icon: History },
 ] as const
 // Overleaf 自动同步间隔档位选项（分钟），档位清单同源 settingsMeta。
 const AUTO_SYNC_MINUTE_OPTIONS = LATEX_OVERLEAF_AUTO_SYNC_MINUTES.map(minutes => ({
@@ -301,14 +324,15 @@ function LatexMainEntryRow({
     ? draft.value
     : fileName
   return (
-    <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
+    <div className="latex-setting-row">
       <div className="min-w-0">
         <div className="text-sm font-medium text-text">主编译文件</div>
         <p className="mt-1 text-xs leading-5 text-muted">
-          开启后所有编译都以该文件为入口（按工作区根解析，可填子目录路径，不校验是否存在）；关闭后编译当前聚焦的 `.tex` 文件。
+          {enabled ? '填写相对工作区根目录的路径。' : '当前编译正在编辑的 .tex 文件。'}
         </p>
         <Input
-          className="mt-2 w-64"
+          className="mt-2 w-full font-mono text-sm"
+          aria-label="主编译文件路径"
           value={value}
           placeholder="main.tex"
           disabled={disabled || !enabled}
@@ -338,9 +362,24 @@ interface LatexPreviewToolbarProps {
   syncLabel: string
   onCompile: () => void
   onCancel: () => void
+  outputOpen: boolean
+  onToggleOutput: () => void
   onSave: () => void
+  onSaveAs: () => Promise<void>
   onSync: () => void
-  onToggle: () => void
+  expanded: boolean
+  onCompare: () => void
+}
+
+function LatexToolButton({ label, side = 'left', ...props }: React.ComponentProps<typeof Button> & { label: string, side?: 'left' | 'right' }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} {...props} />
+      </TooltipTrigger>
+      <TooltipContent side={side}>{label}</TooltipContent>
+    </Tooltip>
+  )
 }
 
 function LatexPreviewToolbar({
@@ -351,13 +390,18 @@ function LatexPreviewToolbar({
   syncLabel,
   onCompile,
   onCancel,
+  outputOpen,
+  onToggleOutput,
   onSave,
+  onSaveAs,
   onSync,
-  onToggle,
+  expanded,
+  onCompare,
 }: LatexPreviewToolbarProps) {
   const compileState = useStore(store, state => state.compileState)
   const compiledFile = useStore(store, state => state.compiledFile)
   const previewVersion = useStore(store, state => state.previewVersion)
+  const [savingAs, setSavingAs] = useState(false)
   const compileLabel = {
     idle: '编译',
     compiling: '正在编译',
@@ -367,59 +411,59 @@ function LatexPreviewToolbar({
   }[compileState]
 
   return (
-    <div className="flex min-h-10 flex-none items-center justify-between gap-2 border-b border-hairline bg-panel-soft px-2 py-1">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <Button
-          type="button"
-          size="sm"
-          disabled={!manualEntry || compileState === 'compiling' || loading}
-          onClick={onCompile}
-          title={!manualEntry
-            ? '工作区根目录需要有 main.tex'
-            : `编译 ${manualEntry}`}
-        >
-          {compileState === 'compiling'
-            ? <LoaderCircle className="animate-spin" />
-            : <Play />}
-          {compileLabel}
-        </Button>
+    <TooltipProvider>
+      <div role="group" aria-label="论文操作" className="latex-tools">
         {compileState === 'compiling'
           ? (
-              <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+              <LatexToolButton label="取消编译" onClick={onCancel} className="text-danger-text">
                 <Square />
-                取消
-              </Button>
+              </LatexToolButton>
             )
-          : null}
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={!compiledFile || previewVersion < 1}
-          onClick={onSave}
-          title="将当前 PDF 复制到附件目录并登记为附件"
+          : (
+              <LatexToolButton
+                label={manualEntry
+                  ? `${compileLabel} · ${manualEntry}`
+                  : '工作区根目录需要有 main.tex'}
+                disabled={!manualEntry || loading}
+                onClick={onCompile}
+              >
+                <Play />
+              </LatexToolButton>
+            )}
+        <LatexToolButton
+          label={`${outputOpen ? '收起' : '展开'}编译输出${compileState === 'idle'
+            ? ''
+            : ` · ${compileLabel}`}`}
+          aria-expanded={outputOpen}
+          aria-pressed={outputOpen}
+          onClick={onToggleOutput}
         >
+          <SquareTerminal className={cn(compileState === 'success' && 'text-accent', (compileState === 'error' || compileState === 'partial') && 'text-danger-text')} />
+        </LatexToolButton>
+        <LatexToolButton label="PDF 预览" onClick={onCompare} aria-pressed={expanded}>
+          <img src="./assets/pdf.svg" alt="" className="size-4" draggable={false} />
+        </LatexToolButton>
+        <LatexToolButton label="保存 PDF 到附件" disabled={!compiledFile || previewVersion < 1} onClick={onSave}>
           <Save />
-          保存到附件
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={syncBusy}
-          onClick={onSync}
-          title="与 Overleaf 双向同步"
+        </LatexToolButton>
+        <LatexToolButton
+          label="PDF 另存为…"
+          disabled={!compiledFile || previewVersion < 1 || savingAs}
+          onClick={() => {
+            setSavingAs(true)
+            void onSaveAs().finally(() => setSavingAs(false))
+          }}
         >
+          <Download />
+        </LatexToolButton>
+        <LatexToolButton label={`Overleaf 同步 · ${syncLabel}`} aria-disabled={syncBusy} onClick={syncBusy ? undefined : onSync}>
           {syncBusy
             ? <LoaderCircle className="animate-spin" />
             : <RefreshCw />}
-          {syncLabel}
-        </Button>
+        </LatexToolButton>
+
       </div>
-      <Button type="button" variant="ghost" size="icon-sm" onClick={onToggle} aria-label="折叠 PDF 预览" title="折叠 PDF 预览">
-        <ChevronRight />
-      </Button>
-    </div>
+    </TooltipProvider>
   )
 }
 
@@ -488,7 +532,28 @@ export default function LatexWorkspace({
   const [mainEntryFile, setMainEntryFile] = useState(DEFAULT_MAIN_ENTRY_FILE)
   const [autoCompileReady, setAutoCompileReady] = useState(false)
   const [settingsSaving, setSettingsSaving] = useState(false)
+  const { zoom, isLoading: zoomLoading, fontSize, lineHeight, changeEditorZoom } = useLatexEditorZoom()
+  const [editorSettings, setEditorSettings] = useState({
+    latexFolding: true,
+    latexLineNumbers: true,
+    latexCursorAnimation: false,
+  })
   const [settingsOpen, setSettingsOpen] = useState(false)
+  useEffect(() => {
+    const flush = () => {
+      void flushEditorZoom()
+    }
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [])
+  useEffect(() => {
+    if (settingsOpen)
+      return () => void flushEditorZoom()
+  }, [settingsOpen])
+  const [settingsSection, setSettingsSection] = useState<typeof SETTINGS_SECTIONS[number]['label']>('编辑器')
   const [dirtyPromptOpen, setDirtyPromptOpen] = useState(false)
   const [dirtyPromptBusy, setDirtyPromptBusy] = useState(false)
   const [dirtyPromptFile, setDirtyPromptFile] = useState('')
@@ -504,10 +569,6 @@ export default function LatexWorkspace({
   const [fileOperationBusy, setFileOperationBusy] = useState(false)
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
   const [filesCollapsed, setFilesCollapsed] = useState(false)
-  // 编译输出默认收起，仅经头部的输出按钮手动唤出。
-  const [outputCollapsed, setOutputCollapsed] = useState(true)
-  // 底部 dock 页签；会话内记忆，不落盘。
-  const [bottomTab, setBottomTab] = useState<LatexBottomTab>('output')
   const [overleafSyncRunStore] = useState(createOverleafSyncRunStore)
   const overleafSyncBusy = useStore(overleafSyncRunStore, state => state.phase !== 'idle')
   const syncLabel = useStore(overleafSyncRunStore, (state) => {
@@ -532,10 +593,10 @@ export default function LatexWorkspace({
       : '同步'
   })
   const overleafAutoSync = useOverleafAutoSyncSetting()
-  const [previewCollapsed, setPreviewCollapsed] = useState(false)
+
   const [dropTargetFile, setDropTargetFile] = useState('')
   // 文件列模式与搜索状态仅在当前会话内保留。
-  const [filesPanelMode, setFilesPanelMode] = useState<'files' | 'outline' | 'search'>('files')
+  const [filesPanelMode, setFilesPanelMode] = useState<'files' | 'outline' | 'search' | 'overleaf'>('files')
   const filesPanelModeRef = useRef(filesPanelMode)
   filesPanelModeRef.current = filesPanelMode
   const [searchFocusRequest, setSearchFocusRequest] = useState(0)
@@ -570,7 +631,51 @@ export default function LatexWorkspace({
   const tabFilesRef = useRef(new Set<string>())
   const documentsRef = useRef<Record<string, LatexDocumentState>>({})
   const workspaceGridRef = useGridRef()
-  const editorGridRef = useGridRef()
+  const comparisonGridRef = useGridRef()
+  const [mode, setMode] = useState<'writing' | 'compare' | 'focus' | 'output'>('writing')
+  const modeRef = useRef(mode)
+  const [keepPreview, setKeepPreview] = useState(false)
+  const restoreModeRef = useRef<typeof mode | null>(null)
+  const panelWidthRef = useRef(50)
+  const outputCollapsed = mode !== 'output'
+  const focused = mode === 'focus'
+  const expanded = mode === 'compare' || mode === 'output'
+  const beforeFocusRef = useRef<Record<string, number> | undefined>(undefined)
+  const switchMode = useCallback((next: typeof mode, automatic = false) => {
+    const current = modeRef.current
+    if (!automatic)
+      restoreModeRef.current = null
+    const grid = workspaceGridRef.current
+    if (!grid || current === next)
+      return
+    modeRef.current = next
+    setKeepPreview(automatic && current === 'compare' && next === 'output')
+    if (next === 'focus') {
+      beforeFocusRef.current = grid.getLayout().columns
+      grid.setLayout({
+        columns: { files: 0, content: 100 },
+      })
+    }
+    else if (current === 'focus') {
+      grid.setLayout({ columns: beforeFocusRef.current })
+    }
+    const wasOpen = current === 'compare' || current === 'output'
+    const open = next === 'compare' || next === 'output'
+    if (wasOpen !== open) {
+      const preview = open ? panelWidthRef.current : 0
+      comparisonGridRef.current?.setLayout({
+        columns: { editor: 100 - preview, preview },
+      })
+    }
+    setMode(next)
+  }, [comparisonGridRef, workspaceGridRef])
+  const showCompileErrors = useCallback(() => {
+    // 连续失败时保留首次出错前的布局，手动打开的日志无需恢复。
+    if (modeRef.current !== 'output') {
+      restoreModeRef.current = modeRef.current
+      switchMode('output', true)
+    }
+  }, [switchMode])
   const autoSaveRef = useRef(true)
   const skipImagesRef = useRef(false)
   const mainEntryEnabledRef = useRef(true)
@@ -750,6 +855,11 @@ export default function LatexWorkspace({
         if (!active)
           return
         const enabled = settings.latexAutoCompile !== false
+        setEditorSettings({
+          latexFolding: settings.latexFolding !== false,
+          latexLineNumbers: settings.latexLineNumbers !== false,
+          latexCursorAnimation: settings.latexCursorAnimation === true,
+        })
         const autoSaveEnabled = settings.latexAutoSave !== false
         const skipImagesEnabled = settings.latexSkipImages === true
         const continueOnErrorEnabled = settings.latexContinueOnError !== false
@@ -791,20 +901,18 @@ export default function LatexWorkspace({
   }, [])
 
   const updateLatexSetting = useCallback(async (
-    key: 'latexAutoCompile' | 'latexAutoSave' | 'latexSkipImages' | 'latexContinueOnError' | 'latexMainEntryEnabled',
+    key: 'latexAutoCompile' | 'latexAutoSave' | 'latexSkipImages' | 'latexContinueOnError' | 'latexMainEntryEnabled' | keyof typeof editorSettings,
   ) => {
     if (!autoCompileReadyRef.current || settingsSaving)
       return
-    const current = key === 'latexAutoCompile'
-      ? autoCompileRef.current
-      : key === 'latexAutoSave'
-        ? autoSaveRef.current
-        : key === 'latexSkipImages'
-          ? skipImagesRef.current
-          : key === 'latexContinueOnError'
-            ? continueOnError
-            : mainEntryEnabledRef.current
-    const next = !current
+    const next = !{
+      latexAutoCompile: autoCompileRef.current,
+      latexAutoSave: autoSaveRef.current,
+      latexSkipImages: skipImagesRef.current,
+      latexContinueOnError: continueOnError,
+      latexMainEntryEnabled: mainEntryEnabledRef.current,
+      ...editorSettings,
+    }[key]
     setSettingsSaving(true)
     try {
       if (!(await saveSetting({ [key]: next })))
@@ -826,9 +934,12 @@ export default function LatexWorkspace({
       else if (key === 'latexContinueOnError') {
         setContinueOnError(next)
       }
-      else {
+      else if (key === 'latexMainEntryEnabled') {
         mainEntryEnabledRef.current = next
         setMainEntryEnabled(next)
+      }
+      else {
+        setEditorSettings(previous => ({ ...previous, [key]: next }))
       }
     }
     finally {
@@ -836,6 +947,7 @@ export default function LatexWorkspace({
     }
   }, [
     continueOnError,
+    editorSettings,
     settingsSaving,
   ])
 
@@ -897,21 +1009,6 @@ export default function LatexWorkspace({
       ? 'main.tex'
       : ''
   }, [])
-
-  const copyText = useCallback(
-    async (text: string, label: string): Promise<void> => {
-      try {
-        await navigator.clipboard.writeText(text)
-        toast.success(`${label}已复制`)
-      }
-      catch (e) {
-        const message = String((e as Error)?.message ?? e)
-        logger().error(`[latex] 复制${label}失败: ${message}`)
-        toast.error(`复制${label}失败`)
-      }
-    },
-    [],
-  )
 
   const updateDocument = useCallback(
     (fileName: string, update: (current: LatexDocumentState) => LatexDocumentState) => {
@@ -1150,7 +1247,6 @@ export default function LatexWorkspace({
         compileState: 'compiling',
         compileLog: '',
         logLines: [],
-        compiledFile: '',
       })
       try {
         const result = await window.api.latexCompile(
@@ -1186,6 +1282,14 @@ export default function LatexWorkspace({
         else {
           compileViewStore.setState({ compileLog, logLines, compileState: 'error' })
         }
+        if (!result.ok || !result.pdfName) {
+          showCompileErrors()
+        }
+        else if (restoreModeRef.current) {
+          const previous = restoreModeRef.current
+          restoreModeRef.current = null
+          switchMode(previous, true)
+        }
         return result
       }
       catch (e) {
@@ -1200,12 +1304,15 @@ export default function LatexWorkspace({
             : parseCompileLog(message, fileTreeRef.current, paperId, workspaceRoot),
           compileState: 'error',
         })
+        showCompileErrors()
         return { ok: false, log: message }
       }
     },
     [
       compileViewStore,
       paperId,
+      showCompileErrors,
+      switchMode,
       workspaceRoot,
     ],
   )
@@ -2702,9 +2809,15 @@ export default function LatexWorkspace({
 
   const manualEntry = resolveCompileEntry(activeFile)
 
-  const savePreview = async () => {
+  const savePreview = async (destination: 'attachment' | 'disk') => {
     try {
       const compiledFile = compileViewStore.getState().compiledFile
+      if (destination === 'disk') {
+        const name = await window.api.latexPreviewSaveAs(paperId, workspaceRoot, compiledFile)
+        if (name)
+          toast.success(`已保存 PDF：${name}`)
+        return
+      }
       const result = await window.api.latexPreviewSave(
         paperId,
         workspaceRoot,
@@ -2725,15 +2838,21 @@ export default function LatexWorkspace({
     void window.api.latexCompileCancel(paperId, workspaceRoot)
   }
 
-  const openWorkspaceSearch = useCallback(() => {
+  const expandSidebar = useCallback(() => {
+    if (focused)
+      switchMode('writing')
     const track = workspaceGridRef.current?.getTrackById('column', 'files')
     if (track?.isCollapsed()) {
       track.expand()
       setFilesCollapsed(false)
     }
+  }, [focused, switchMode, workspaceGridRef])
+
+  const openWorkspaceSearch = useCallback(() => {
+    expandSidebar()
     setFilesPanelMode('search')
     setSearchFocusRequest(value => value + 1)
-  }, [workspaceGridRef])
+  }, [expandSidebar])
 
   const selectSidebarView = (view: typeof filesPanelMode) => {
     if (!filesCollapsed && filesPanelMode === view) {
@@ -2744,11 +2863,7 @@ export default function LatexWorkspace({
       openWorkspaceSearch()
       return
     }
-    const track = workspaceGridRef.current?.getTrackById('column', 'files')
-    if (track?.isCollapsed()) {
-      track.expand()
-      setFilesCollapsed(false)
-    }
+    expandSidebar()
     setFilesPanelMode(view)
   }
 
@@ -2793,17 +2908,15 @@ export default function LatexWorkspace({
   }, [])
 
   const toggleOutputPanel = useCallback(() => {
-    toggleGridTrack(editorGridRef.current, 'row', 'output', setOutputCollapsed)
-  }, [editorGridRef])
+    switchMode(modeRef.current === 'output'
+      ? 'writing'
+      : 'output')
+  }, [switchMode])
 
   const openOverleafPanel = useCallback(() => {
-    setBottomTab('overleaf')
-    const track = editorGridRef.current?.getTrackById('row', 'output')
-    if (track?.isCollapsed())
-      track.expand()
-    if (track)
-      setOutputCollapsed(track.isCollapsed())
-  }, [editorGridRef])
+    expandSidebar()
+    setFilesPanelMode('overleaf')
+  }, [expandSidebar])
 
   // 顶栏同步入口仅投递手动同步信号，面板按绑定状态决定是否展开。
   const triggerOverleafSync = useCallback(() => {
@@ -2817,26 +2930,6 @@ export default function LatexWorkspace({
       .map(([fileName]) => fileName),
     [],
   )
-
-  // 输出行声明默认尺寸仍是展开的，挂载时先于首帧收起，避免闪现。
-  useLayoutEffect(() => {
-    editorGridRef.current?.getTrackById('row', 'output')?.collapse()
-  }, [editorGridRef])
-
-  const togglePreviewPanel = useCallback(() => {
-    toggleGridTrack(workspaceGridRef.current, 'column', 'preview', setPreviewCollapsed)
-  }, [workspaceGridRef])
-
-  const syncCollapsedPanels = useCallback(() => {
-    const outerGrid = workspaceGridRef.current
-    const editorGrid = editorGridRef.current
-    if (outerGrid) {
-      setFilesCollapsed(outerGrid.getTrackById('column', 'files').isCollapsed())
-      setPreviewCollapsed(outerGrid.getTrackById('column', 'preview').isCollapsed())
-    }
-    if (editorGrid)
-      setOutputCollapsed(editorGrid.getTrackById('row', 'output').isCollapsed())
-  }, [editorGridRef, workspaceGridRef])
 
   const actions = {
     createWorkspaceEntry,
@@ -2862,9 +2955,6 @@ export default function LatexWorkspace({
     clipboardMode: fileClipboard?.mode ?? null,
     busy: fileOperationBusy || pendingImport !== null,
     assetPreviewRevision,
-    outputCollapsed,
-    bottomTab,
-    onBottomTabChange: setBottomTab,
     onOpenOverleafPanel: openOverleafPanel,
     getDirtyFilePaths,
     persistDirtyDocuments,
@@ -2895,13 +2985,9 @@ export default function LatexWorkspace({
         })
         .catch((e: unknown) => toast.error(`打开失败：${String((e as Error)?.message ?? e)}`))
     },
-    onCopyLog: () => {
-      void copyText(compileViewStore.getState().compileLog, '编译输出')
-    },
     onNavigate: (entry: LatexCompileLogLine) => { void actionsRef.current.navigateToDiagnostic(entry) },
     onSynctexEdit: (point: PdfPreviewSynctexPoint) => { void handleSynctexEdit(point) },
     onOpenAppSettings: () => emit('open-settings', { section: 'latex' }),
-    onToggleOutput: toggleOutputPanel,
     onOpenSettings: () => setSettingsOpen(true),
   }), [
     paperId,
@@ -2914,8 +3000,6 @@ export default function LatexWorkspace({
     fileOperationBusy,
     pendingImport,
     assetPreviewRevision,
-    outputCollapsed,
-    bottomTab,
     getDirtyFilePaths,
     persistDirtyDocuments,
     overleafSyncRunStore,
@@ -2923,18 +3007,15 @@ export default function LatexWorkspace({
     selectFile,
     onChange,
     outlineCursorStore,
-    compileViewStore,
     handleSynctexEdit,
-    toggleOutputPanel,
     openOverleafPanel,
-    copyText,
   ])
   const activeTab = openTabs.find(tab => tab.fileName === activeFile) ?? null
 
   return (
     <LatexCompileViewContext value={compileViewStore}>
       <LatexWorkspaceContext value={panelContext}>
-        <div ref={workspaceElementRef} className="relative h-full min-h-0 min-w-0 bg-win p-1 text-text">
+        <div ref={workspaceElementRef} data-mode={mode} className="latex-studio relative h-full min-h-0 min-w-0 bg-win p-1 text-text">
           {missing && (
             <DocumentRecovery
               key={missing}
@@ -2978,74 +3059,79 @@ export default function LatexWorkspace({
               {compare && <DiffEditor height="55vh" original={conflictsRef.current.get(conflictFile) ?? conflictDisk} modified={documentsRef.current[conflictFile]?.content} options={{ readOnly: true }} />}
             </DocumentNotice>
           )}
+          {!focused && (
+            <div className="absolute top-1 left-1 z-20">
+              <TooltipProvider>
+                <nav
+                  aria-label="LaTeX 侧栏"
+                  className="latex-tools"
+                >
+                  {SIDEBAR_VIEWS.map(({ mode, label, icon: Icon }) => (
+                    <LatexToolButton
+                      key={mode}
+                      side="right"
+                      label={mode === 'search'
+                        ? '搜索（Ctrl+Shift+F）'
+                        : label}
+                      aria-pressed={!filesCollapsed && filesPanelMode === mode}
+                      aria-controls={sidebarContentId}
+                      onClick={() => selectSidebarView(mode)}
+                    >
+                      <Icon />
+                    </LatexToolButton>
+                  ))}
+                </nav>
+              </TooltipProvider>
+            </div>
+          )}
+          {!focused && (
+            <div className="absolute top-1 right-1 z-20">
+              <LatexPreviewToolbar
+                store={compileViewStore}
+                manualEntry={manualEntry}
+                loading={loading}
+                syncBusy={overleafSyncBusy}
+                syncLabel={syncLabel}
+                onCompile={() => { void flushAndCompile(manualEntry) }}
+                onCancel={cancelCompile}
+                outputOpen={!outputCollapsed}
+                onToggleOutput={toggleOutputPanel}
+                onSave={() => { void savePreview('attachment') }}
+                onSaveAs={() => savePreview('disk')}
+                onSync={triggerOverleafSync}
+                expanded={mode === 'compare'}
+                onCompare={() => switchMode(mode === 'compare'
+                  ? 'writing'
+                  : 'compare')}
+              />
+            </div>
+          )}
           <Grid
             id={`${layoutId}:panels`}
             columns={[
               {
                 id: 'files',
-                defaultSize: '20%',
-                minSize: 190,
-                collapsedSize: 44,
+                defaultSize: '18%',
+                minSize: 155,
+                collapsedSize: 0,
                 collapsible: true,
               },
-              { id: 'editor', defaultSize: '45%', minSize: 280 },
               {
-                id: 'preview',
-                defaultSize: '35%',
-                minSize: 220,
-                collapsedSize: 44,
-                collapsible: true,
+                id: 'content',
+                defaultSize: '82%',
+                minSize: expanded ? 480 : 280,
               },
             ]}
             rows={[
-              { id: 'body', minSize: '0%' },
+              { id: 'body', minSize: 0 },
             ]}
             gridRef={workspaceGridRef}
-            onLayoutChanged={syncCollapsedPanels}
+            onLayoutChanged={({ columns }) => setFilesCollapsed(columns.files === 0)}
             resizeTargetMinimumSize={{ coarse: 14, fine: 8 }}
             className="h-full min-h-0 min-w-0 overflow-hidden"
           >
             <Cell row={0} column={0} className="min-h-0 min-w-0 overflow-hidden">
-              <div className="flex h-full min-h-0 min-w-0 overflow-hidden rounded-lg border border-hairline bg-panel">
-                <TooltipProvider>
-                  <nav
-                    aria-label="LaTeX 侧栏"
-                    className={cn(
-                      'flex w-10 flex-none flex-col items-center gap-1 border-r border-hairline bg-panel-soft pt-1.5',
-                      filesCollapsed && 'w-full border-r-0',
-                    )}
-                  >
-                    {SIDEBAR_VIEWS.map(({ mode, label, icon: Icon }) => {
-                      const active = !filesCollapsed && filesPanelMode === mode
-                      return (
-                        <Tooltip key={mode}>
-                          <TooltipTrigger asChild>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              aria-label={label}
-                              aria-pressed={active}
-                              aria-controls={sidebarContentId}
-                              className={cn(
-                                'relative',
-                                active && 'bg-accent/10 text-accent before:absolute before:inset-y-1.5 before:-left-1 before:w-0.5 before:rounded-full before:bg-accent',
-                              )}
-                              onClick={() => selectSidebarView(mode)}
-                            >
-                              <Icon aria-hidden="true" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent side="right">
-                            {mode === 'search'
-                              ? '搜索（Ctrl+Shift+F）'
-                              : label}
-                          </TooltipContent>
-                        </Tooltip>
-                      )
-                    })}
-                  </nav>
-                </TooltipProvider>
+              <div className="latex-navigation flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
                 <div
                   id={sidebarContentId}
                   className={cn('flex min-w-0 flex-1 flex-col overflow-hidden', filesCollapsed && 'hidden')}
@@ -3062,6 +3148,9 @@ export default function LatexWorkspace({
                       : filesPanelMode === 'files'
                         ? <LatexFilesPanel />
                         : null}
+                    <div className={cn('flex h-full min-h-0 flex-col', filesPanelMode !== 'overleaf' && 'hidden')}>
+                      <LatexSyncPanel />
+                    </div>
                     <div className={cn('h-full', filesPanelMode !== 'search' && 'hidden')}>
                       <LatexWorkspaceSearch
                         visible={!filesCollapsed && filesPanelMode === 'search'}
@@ -3084,199 +3173,208 @@ export default function LatexWorkspace({
             <Gridline
               type="column"
               column={1}
+              disabled={focused}
               row={0}
               className="z-10 w-1 justify-self-center bg-transparent transition-colors data-[separator=active]:bg-accent data-[separator=hover]:bg-accent"
             />
             <Cell row={0} column={1} className="min-h-0 min-w-0 overflow-hidden">
-              <Grid
-                id={`${layoutId}:editor`}
-                columns={[
-                  { id: 'content', minSize: '0%' },
-                ]}
-                rows={[
-                  { id: 'source', defaultSize: '68%', minSize: 120 },
-                  {
-                    id: 'output',
-                    defaultSize: '32%',
-                    minSize: 96,
-                    collapsedSize: 0,
-                    collapsible: true,
-                  },
-                ]}
-                gridRef={editorGridRef}
-                onLayoutChanged={syncCollapsedPanels}
-                resizeTargetMinimumSize={{ coarse: 14, fine: 8 }}
-                className="h-full min-h-0 min-w-0 overflow-hidden"
-              >
-                <Cell row={0} column={0} className="min-h-0 min-w-0 overflow-hidden rounded-lg border border-hairline bg-panel">
-                  <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-lg bg-panel">
-                    <div className="flex h-10 min-w-0 flex-none items-center border-b border-hairline bg-panel-soft">
-                      <div
-                        ref={tabScrollRef}
-                        className="latex-workspace-tabs-scroll min-w-0 flex-1 overflow-x-auto"
-                      >
-                        <div
-                          className="flex h-full w-max min-w-full items-center gap-1 px-2"
-                          role="group"
-                          aria-label="打开的文件"
-                        >
-                          {openTabs.map((tab, tabIndex) => (
-                            <ContextMenu.Root key={tab.fileName}>
-                              <ContextMenu.Trigger asChild>
+              <div className="h-full">
+                <Grid
+                  id={`${layoutId}:comparison`}
+                  gridRef={comparisonGridRef}
+                  columns={[
+                    { id: 'editor', defaultSize: '100%', minSize: 280 },
+                    {
+                      id: 'preview',
+                      defaultSize: '0%',
+                      minSize: 200,
+                      collapsedSize: 0,
+                      collapsible: true,
+                    },
+                  ]}
+                  rows={[
+                    { id: 'body', minSize: 0 },
+                  ]}
+                  onLayoutChanged={({ columns }, { isUserInteraction }) => {
+                    if (!isUserInteraction || !expanded)
+                      return
+                    if (columns.preview === 0)
+                      switchMode('writing')
+                    else
+                      panelWidthRef.current = columns.preview
+                  }}
+                  resizeTargetMinimumSize={{ coarse: 14, fine: 8 }}
+                  className="h-full min-h-0 min-w-0 overflow-hidden"
+                >
+                  <Cell row={0} column={0} className="min-h-0 min-w-0 overflow-hidden">
+                    <div className="latex-writing-space h-full">
+                      <div className="latex-manuscript relative isolate mx-auto flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
+                        <div className="latex-document-header pointer-events-none absolute inset-x-5 top-3 z-10 flex items-center gap-2">
+                          <div className="flex min-w-0 flex-1 justify-center">
+                            <div className="latex-tab-strip pointer-events-auto relative isolate min-w-0" hidden={!openTabs.length}>
+                              <LatexToolbarGlass>
                                 <div
-                                  role="presentation"
-                                  data-tab-file={tab.fileName}
-                                  draggable
-                                  className={cn(
-                                    'latex-workspace-tab-drag',
-                                    dropTargetFile === tab.fileName && 'is-drop-target',
-                                  )}
-                                  onDragStart={(event) => {
-                                    if ((event.target as HTMLElement).closest('[data-tab-close]')) {
-                                      event.preventDefault()
-                                      return
-                                    }
-                                    draggedTabRef.current = tab.fileName
-                                    event.dataTransfer.effectAllowed = 'move'
-                                    event.dataTransfer.setData('text/plain', tab.fileName)
-                                  }}
-                                  onDragOver={(event) => {
-                                    if (!draggedTabRef.current)
-                                      return
-                                    event.preventDefault()
-                                    event.dataTransfer.dropEffect = 'move'
-                                    setDropTargetFile(tab.fileName)
-                                  }}
-                                  onDragLeave={(event) => {
-                                    if (!event.currentTarget.contains(event.relatedTarget as Node | null))
-                                      setDropTargetFile('')
-                                  }}
-                                  onDrop={(event) => {
-                                    event.preventDefault()
-                                    const fileName = draggedTabRef.current || event.dataTransfer.getData('text/plain')
-                                    const bounds = event.currentTarget.getBoundingClientRect()
-                                    reorderOpenTabs(
-                                      fileName,
-                                      tab.fileName,
-                                      event.clientX >= bounds.left + bounds.width / 2,
-                                    )
-                                    draggedTabRef.current = ''
-                                    setDropTargetFile('')
-                                  }}
-                                  onDragEnd={() => {
-                                    draggedTabRef.current = ''
-                                    setDropTargetFile('')
+                                  ref={tabScrollRef}
+                                  className="latex-workspace-tabs-scroll overflow-x-auto rounded-full"
+                                  onWheel={({ currentTarget, deltaY, deltaX, ctrlKey }) => {
+                                    if (!ctrlKey && !deltaX)
+                                      currentTarget.scrollLeft += deltaY
                                   }}
                                 >
-                                  <LatexWorkspaceTab
-                                    fileName={tab.fileName}
-                                    previewKind={tab.previewKind}
-                                    title={getTabTitle(tab.fileName, openTabs)}
-                                    active={activeFile === tab.fileName}
-                                    onActivate={() => { void selectFile(tab.fileName, false) }}
-                                    onClose={() => { void closeFileTab(tab.fileName) }}
-                                  />
+                                  <div
+                                    className="flex w-max items-center gap-1"
+                                    role="group"
+                                    aria-label="打开的文件"
+                                  >
+                                    {openTabs.map((tab, tabIndex) => (
+                                      <ContextMenu.Root key={tab.fileName}>
+                                        <ContextMenu.Trigger asChild>
+                                          <div
+                                            role="presentation"
+                                            data-tab-file={tab.fileName}
+                                            draggable
+                                            className={cn(
+                                              'latex-workspace-tab-drag',
+                                              dropTargetFile === tab.fileName && 'is-drop-target',
+                                            )}
+                                            onDragStart={(event) => {
+                                              if ((event.target as HTMLElement).closest('[data-tab-close]')) {
+                                                event.preventDefault()
+                                                return
+                                              }
+                                              draggedTabRef.current = tab.fileName
+                                              event.dataTransfer.effectAllowed = 'move'
+                                              event.dataTransfer.setData('text/plain', tab.fileName)
+                                            }}
+                                            onDragOver={(event) => {
+                                              if (!draggedTabRef.current)
+                                                return
+                                              event.preventDefault()
+                                              event.dataTransfer.dropEffect = 'move'
+                                              setDropTargetFile(tab.fileName)
+                                            }}
+                                            onDragLeave={(event) => {
+                                              if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+                                                setDropTargetFile('')
+                                            }}
+                                            onDrop={(event) => {
+                                              event.preventDefault()
+                                              const fileName = draggedTabRef.current || event.dataTransfer.getData('text/plain')
+                                              const bounds = event.currentTarget.getBoundingClientRect()
+                                              reorderOpenTabs(
+                                                fileName,
+                                                tab.fileName,
+                                                event.clientX >= bounds.left + bounds.width / 2,
+                                              )
+                                              draggedTabRef.current = ''
+                                              setDropTargetFile('')
+                                            }}
+                                            onDragEnd={() => {
+                                              draggedTabRef.current = ''
+                                              setDropTargetFile('')
+                                            }}
+                                          >
+                                            <LatexWorkspaceTab
+                                              fileName={tab.fileName}
+                                              previewKind={tab.previewKind}
+                                              title={getTabTitle(tab.fileName, openTabs)}
+                                              active={activeFile === tab.fileName}
+                                              onActivate={() => { void selectFile(tab.fileName, false) }}
+                                              onClose={() => { void closeFileTab(tab.fileName) }}
+                                            />
+                                          </div>
+                                        </ContextMenu.Trigger>
+                                        <ContextMenu.Portal>
+                                          <ContextMenu.Content className={MENU_PANEL_CLS}>
+                                            <ContextMenu.Item
+                                              disabled={tabIndex >= openTabs.length - 1}
+                                              className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
+                                              onSelect={() => {
+                                                void closeFileTabs(openTabs.slice(tabIndex + 1).map(item => item.fileName))
+                                              }}
+                                            >
+                                              关闭右侧标签
+                                            </ContextMenu.Item>
+                                            <ContextMenu.Item
+                                              disabled={openTabs.length <= 1}
+                                              className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
+                                              onSelect={() => {
+                                                void closeFileTabs(
+                                                  openTabs.filter(item => item.fileName !== tab.fileName).map(item => item.fileName),
+                                                  tab.fileName,
+                                                )
+                                              }}
+                                            >
+                                              关闭其他标签
+                                            </ContextMenu.Item>
+                                            <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
+                                            <ContextMenu.Item
+                                              className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
+                                              onSelect={() => {
+                                                void closeFileTabs(openTabs.map(item => item.fileName))
+                                              }}
+                                            >
+                                              关闭所有标签
+                                            </ContextMenu.Item>
+                                          </ContextMenu.Content>
+                                        </ContextMenu.Portal>
+                                      </ContextMenu.Root>
+                                    ))}
+                                  </div>
                                 </div>
-                              </ContextMenu.Trigger>
-                              <ContextMenu.Portal>
-                                <ContextMenu.Content className={MENU_PANEL_CLS}>
-                                  <ContextMenu.Item
-                                    disabled={tabIndex >= openTabs.length - 1}
-                                    className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
-                                    onSelect={() => {
-                                      void closeFileTabs(openTabs.slice(tabIndex + 1).map(item => item.fileName))
-                                    }}
-                                  >
-                                    关闭右侧标签
-                                  </ContextMenu.Item>
-                                  <ContextMenu.Item
-                                    disabled={openTabs.length <= 1}
-                                    className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
-                                    onSelect={() => {
-                                      void closeFileTabs(
-                                        openTabs.filter(item => item.fileName !== tab.fileName).map(item => item.fileName),
-                                        tab.fileName,
-                                      )
-                                    }}
-                                  >
-                                    关闭其他标签
-                                  </ContextMenu.Item>
-                                  <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
-                                  <ContextMenu.Item
-                                    className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
-                                    onSelect={() => {
-                                      void closeFileTabs(openTabs.map(item => item.fileName))
-                                    }}
-                                  >
-                                    关闭所有标签
-                                  </ContextMenu.Item>
-                                </ContextMenu.Content>
-                              </ContextMenu.Portal>
-                            </ContextMenu.Root>
-                          ))}
+                              </LatexToolbarGlass>
+                            </div>
+                          </div>
+                          <div className="latex-editor-actions pointer-events-auto relative isolate shrink-0">
+                            <LatexToolbarGlass>
+                              {!focused && <LatexWorkspaceHeaderActions />}
+                              <Button variant="ghost" size="icon-sm" onClick={() => switchMode(focused ? 'writing' : 'focus')} title={focused ? '退出专注写作' : '专注写作'} aria-label={focused ? '退出专注写作' : '专注写作'}>
+                                {focused
+                                  ? <Minimize2 />
+                                  : <Maximize2 />}
+                              </Button>
+                            </LatexToolbarGlass>
+                          </div>
+                        </div>
+                        <div className="isolate min-h-0 flex-1 overflow-hidden rounded-lg bg-panel">
+                          {activeTab?.previewKind
+                            ? (
+                                <LatexAssetPreviewPanel key={activeTab.fileName} fileName={activeTab.fileName} />
+                              )
+                            : activeTab
+                              ? (
+                                  <LatexSourcePanel
+                                    key={activeTab.fileName}
+                                    focused={focused}
+                                    fileName={activeTab.fileName}
+                                    folding={editorSettings.latexFolding}
+                                    lineNumbers={editorSettings.latexLineNumbers}
+                                    cursorAnimation={editorSettings.latexCursorAnimation}
+                                  />
+                                )
+                              : null}
                         </div>
                       </div>
-                      <LatexWorkspaceHeaderActions />
                     </div>
-                    <div className="min-h-0 flex-1 overflow-hidden">
-                      {activeTab?.previewKind
-                        ? (
-                            <LatexAssetPreviewPanel key={activeTab.fileName} fileName={activeTab.fileName} />
-                          )
-                        : activeTab
-                          ? (
-                              <LatexSourcePanel key={activeTab.fileName} fileName={activeTab.fileName} />
-                            )
-                          : null}
-                    </div>
-                  </div>
-                </Cell>
-                <Gridline
-                  type="row"
-                  row={1}
-                  column={0}
-                  className="z-10 h-1 w-full justify-self-center bg-transparent transition-colors data-[separator=active]:bg-accent data-[separator=hover]:bg-accent"
-                />
-                <Cell row={1} column={0} className="min-h-0 min-w-0 overflow-hidden">
-                  <LatexBottomDockPanel />
-                </Cell>
-              </Grid>
-            </Cell>
-            <Gridline
-              type="column"
-              column={2}
-              row={0}
-              className="z-10 w-1 justify-self-center bg-transparent transition-colors data-[separator=active]:bg-accent data-[separator=hover]:bg-accent"
-            />
-            <Cell row={0} column={2} className="min-h-0 min-w-0 overflow-hidden">
-              <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-hairline bg-panel">
-                {previewCollapsed
-                  ? (
-                      <div className="flex h-full justify-center pt-1">
-                        <Button type="button" variant="ghost" size="icon-sm" onClick={togglePreviewPanel} aria-label="展开 PDF 预览" title="展开 PDF 预览">
-                          <ChevronLeft />
-                        </Button>
-                      </div>
-                    )
-                  : (
-                      <>
-                        <LatexPreviewToolbar
-                          store={compileViewStore}
-                          manualEntry={manualEntry}
-                          loading={loading}
-                          syncBusy={overleafSyncBusy}
-                          syncLabel={syncLabel}
-                          onCompile={() => { void flushAndCompile(manualEntry) }}
-                          onCancel={cancelCompile}
-                          onSave={() => { void savePreview() }}
-                          onSync={triggerOverleafSync}
-                          onToggle={togglePreviewPanel}
-                        />
-                        <div className="min-h-0 flex-1 overflow-hidden">
+                  </Cell>
+                  <Gridline
+                    type="column"
+                    column={1}
+                    disabled={!expanded}
+                    row={0}
+                    className="z-10 w-1 justify-self-center bg-transparent transition-colors data-[separator=active]:bg-accent data-[separator=hover]:bg-accent"
+                  />
+                  <Cell row={0} column={1} className="min-h-0 min-w-0 overflow-hidden">
+                    <div className="latex-proof relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
+                      {(mode === 'compare' || keepPreview) && (
+                        <div className={keepPreview ? 'invisible absolute inset-0' : 'h-full min-h-0'}>
                           <LatexPreviewPanel />
                         </div>
-                      </>
-                    )}
+                      )}
+                      {mode === 'output' && <LatexCompilePanel />}
+                    </div>
+                  </Cell>
+                </Grid>
               </div>
             </Cell>
           </Grid>
@@ -3437,122 +3535,184 @@ export default function LatexWorkspace({
                     dismissOnBackdrop
                     escClose
                     ariaLabelledBy={settingsTitleId}
-                    panelClassName="w-[30rem] p-5"
+                    panelClassName="latex-settings w-[46rem] overflow-hidden rounded-2xl"
                   >
-                    <div className="flex items-center justify-between">
-                      <h2
-                        id={settingsTitleId}
-                        className="text-md font-semibold text-text"
-                      >
-                        LaTeX 设置
-                      </h2>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => setSettingsOpen(false)}
-                        aria-label="关闭 LaTeX 设置"
-                        title="关闭"
-                      >
-                        <X />
-                      </Button>
-                    </div>
-                    <div className="mt-4 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-text">自动编译</div>
-                        <p className="mt-1 text-xs leading-5 text-muted">
-                          切换或保存 `.tex` 文件时自动编译。
-                        </p>
-                      </div>
-                      <Switch
-                        checked={autoCompile}
-                        label="自动编译"
-                        disabled={!autoCompileReady || settingsSaving}
-                        onChange={() => void updateLatexSetting('latexAutoCompile')}
-                      />
-                    </div>
-                    <LatexMainEntryRow
-                      enabled={mainEntryEnabled}
-                      fileName={mainEntryFile}
-                      disabled={!autoCompileReady || settingsSaving}
-                      onToggle={() => void updateLatexSetting('latexMainEntryEnabled')}
-                      onFileNameCommit={raw => void commitMainEntryFile(raw)}
-                    />
-                    <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-text">自动保存</div>
-                        <p className="mt-1 text-xs leading-5 text-muted">
-                          编辑后自动保存；关闭后按 Ctrl+S 保存。
-                        </p>
-                      </div>
-                      <Switch
-                        checked={autoSave}
-                        label="自动保存"
-                        disabled={!autoCompileReady || settingsSaving}
-                        onChange={() => void updateLatexSetting('latexAutoSave')}
-                      />
-                    </div>
-                    <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-text">跳过图片编译</div>
-                        <p className="mt-1 text-xs leading-5 text-muted">
-                          普通图片显示占位框；PDF 整页和绘图照常编译。
-                        </p>
-                      </div>
-                      <Switch
-                        checked={skipImages}
-                        label="跳过图片编译"
-                        disabled={!autoCompileReady || settingsSaving}
-                        onChange={() => void updateLatexSetting('latexSkipImages')}
-                      />
-                    </div>
-                    <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-text">编译错误处理</div>
-                        <p className="mt-1 text-xs leading-5 text-muted">
-                          开启后遇到可恢复错误时继续编译，仍可预览生成的 PDF。关闭后遇到首个 TeX 错误即停止。
-                        </p>
-                      </div>
-                      <Switch
-                        checked={continueOnError}
-                        label="忽略错误并继续"
-                        disabled={!autoCompileReady || settingsSaving}
-                        onChange={() => void updateLatexSetting('latexContinueOnError')}
-                      />
-                    </div>
-                    <div className="mt-2 flex items-center justify-between gap-5 rounded-lg border border-hairline bg-panel-soft px-4 py-3">
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-text">Overleaf 自动同步</div>
-                        <p className="mt-1 text-xs leading-5 text-muted">
-                          打开的 LaTeX 工作区按设定间隔自动双向同步；删除与冲突仍会弹窗确认。
-                        </p>
-                        <div className="mt-2 w-44">
-                          <Segmented
-                            label="Overleaf 自动同步间隔（分钟）"
-                            value={overleafAutoSync.minutes}
-                            options={AUTO_SYNC_MINUTE_OPTIONS}
-                            disabled={!overleafAutoSync.enabled}
-                            onChange={minutes => void commitOverleafAutoSyncMinutes(minutes)}
-                          />
+                    <div className="latex-settings-grid">
+                      <nav aria-label="设置分类" className="bg-panel-soft">
+                        <h2 id={settingsTitleId} className="px-3 text-base font-semibold text-text">LaTeX 设置</h2>
+                        {SETTINGS_SECTIONS.map(({ label, icon: Icon }) => (
+                          <button
+                            key={label}
+                            type="button"
+                            aria-pressed={settingsSection === label}
+                            onClick={() => setSettingsSection(label)}
+                          >
+                            <Icon className="size-4" />
+                            {label}
+                          </button>
+                        ))}
+                      </nav>
+                      <div className="flex min-h-0 min-w-0 flex-col">
+                        <div className="flex shrink-0 items-center justify-between gap-3 px-6 py-4">
+                          <h3 className="flex-1 text-base font-semibold text-text">{settingsSection}</h3>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => setSettingsOpen(false)}
+                            aria-label="关闭 LaTeX 设置"
+                            title="关闭"
+                          >
+                            <X />
+                          </Button>
                         </div>
+                        <ScrollPane key={settingsSection} className="min-h-0 flex-1" viewportClassName="px-6 pb-5">
+                          {settingsSection === '编辑器' && (
+                            <section>
+                              <div aria-label="代码预览" role="img" style={{ fontSize, lineHeight: `${lineHeight}px` }} className="mb-2 overflow-hidden rounded-lg border border-hairline bg-panel-soft px-4 py-3 font-mono">
+                                {[
+                                  { text: '\\section{Experiments}', color: 'text-accent' },
+                                  { text: 'We evaluate the model on four domains.', color: 'text-text' },
+                                  { text: '% Results and analysis', color: 'text-muted' },
+                                ].map(({ text, color }, index) => (
+                                  <div key={text} className="flex items-center gap-3">
+                                    {editorSettings.latexLineNumbers && <span className="text-muted">{index + 1}</span>}
+                                    {editorSettings.latexFolding && <span className="w-4 shrink-0">{index === 0 && <ChevronDown className="size-4 text-muted" />}</span>}
+                                    <span className={cn('truncate', color)}>{text}</span>
+                                  </div>
+                                ))}
+                              </div>
+                              <div className="divide-y divide-hairline">
+                                <div className="flex items-center justify-between py-3">
+                                  <span className="text-sm font-medium text-text">编辑器缩放</span>
+                                  <div role="group" aria-label="编辑器缩放" className="flex items-center gap-1">
+                                    <Button variant="ghost" size="icon-sm" aria-label="缩小" disabled={zoomLoading || zoom <= EDITOR_ZOOM.min} onClick={() => changeEditorZoom(zoom - EDITOR_ZOOM.step)}>
+                                      <Minus className="size-4" />
+                                    </Button>
+                                    <output className="w-14 text-center text-sm tabular-nums">
+                                      {zoom}
+                                      %
+                                    </output>
+                                    <Button variant="ghost" size="icon-sm" aria-label="放大" disabled={zoomLoading || zoom >= EDITOR_ZOOM.max} onClick={() => changeEditorZoom(zoom + EDITOR_ZOOM.step)}>
+                                      <Plus className="size-4" />
+                                    </Button>
+                                    <Button variant="ghost" size="icon-sm" aria-label="重置缩放" title="重置缩放" disabled={zoomLoading || zoom === EDITOR_ZOOM.default} onClick={() => changeEditorZoom(EDITOR_ZOOM.default)}>
+                                      <RotateCcw className="size-4" />
+                                    </Button>
+                                  </div>
+                                </div>
+                                {EDITOR_SWITCHES.map(({ key, label }) => (
+                                  <div key={key} className="flex items-center justify-between py-3">
+                                    <span className="text-sm font-medium text-text">{label}</span>
+                                    <Switch
+                                      checked={editorSettings[key]}
+                                      label={label}
+                                      disabled={!autoCompileReady || settingsSaving}
+                                      onChange={() => void updateLatexSetting(key)}
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                              <div className="latex-setting-row">
+                                <div className="min-w-0">
+                                  <div className="text-sm font-medium text-text">自动保存</div>
+                                  <p className="mt-1 text-xs leading-5 text-muted">
+                                    关闭后，按 Ctrl+S 保存修改。
+                                  </p>
+                                </div>
+                                <Switch
+                                  checked={autoSave}
+                                  label="自动保存"
+                                  disabled={!autoCompileReady || settingsSaving}
+                                  onChange={() => void updateLatexSetting('latexAutoSave')}
+                                />
+                              </div>
+                            </section>
+                          )}
+                          {settingsSection === 'Overleaf 同步' && (
+                            <section>
+                              <div className="latex-setting-row">
+                                <div className="min-w-0">
+                                  <div className="text-sm font-medium text-text">自动双向同步</div>
+                                  <p className="mt-1 text-xs leading-5 text-muted">
+                                    仅同步打开的工作区。删除文件或发生冲突时仍需确认。
+                                  </p>
+                                  <div className="mt-4 mb-2 text-xs text-muted">同步间隔（分钟）</div>
+                                  <div>
+                                    <Segmented
+                                      label="Overleaf 自动同步间隔（分钟）"
+                                      value={overleafAutoSync.minutes}
+                                      options={AUTO_SYNC_MINUTE_OPTIONS}
+                                      disabled={!overleafAutoSync.enabled || !autoCompileReady || settingsSaving}
+                                      onChange={minutes => void commitOverleafAutoSyncMinutes(minutes)}
+                                    />
+                                  </div>
+                                </div>
+                                <Switch
+                                  checked={overleafAutoSync.enabled}
+                                  label="Overleaf 自动同步"
+                                  disabled={!autoCompileReady || settingsSaving}
+                                  onChange={() => void toggleOverleafAutoSync()}
+                                />
+                              </div>
+                            </section>
+                          )}
+                          {settingsSection === '编译' && (
+                            <section className="min-w-0">
+                              <div className="latex-setting-row">
+                                <div className="min-w-0">
+                                  <div className="text-sm font-medium text-text">自动编译</div>
+                                  <p className="mt-1 text-xs leading-5 text-muted">
+                                    打开新文件或保存 .tex 文件时编译。
+                                  </p>
+                                </div>
+                                <Switch
+                                  checked={autoCompile}
+                                  label="自动编译"
+                                  disabled={!autoCompileReady || settingsSaving}
+                                  onChange={() => void updateLatexSetting('latexAutoCompile')}
+                                />
+                              </div>
+                              <LatexMainEntryRow
+                                enabled={mainEntryEnabled}
+                                fileName={mainEntryFile}
+                                disabled={!autoCompileReady || settingsSaving}
+                                onToggle={() => void updateLatexSetting('latexMainEntryEnabled')}
+                                onFileNameCommit={raw => void commitMainEntryFile(raw)}
+                              />
+                              <div className="latex-setting-row">
+                                <div className="min-w-0">
+                                  <div className="text-sm font-medium text-text">跳过图片编译</div>
+                                  <p className="mt-1 text-xs leading-5 text-muted">
+                                    用占位框替代图片，保留整页 PDF 和绘图。
+                                  </p>
+                                </div>
+                                <Switch
+                                  checked={skipImages}
+                                  label="跳过图片编译"
+                                  disabled={!autoCompileReady || settingsSaving}
+                                  onChange={() => void updateLatexSetting('latexSkipImages')}
+                                />
+                              </div>
+                              <div className="latex-setting-row">
+                                <div className="min-w-0">
+                                  <div className="text-sm font-medium text-text">遇到可恢复错误时继续</div>
+                                  <p className="mt-1 text-xs leading-5 text-muted">
+                                    关闭后，遇到首个 TeX 错误即停止编译。
+                                  </p>
+                                </div>
+                                <Switch
+                                  checked={continueOnError}
+                                  label="遇到可恢复错误时继续"
+                                  disabled={!autoCompileReady || settingsSaving}
+                                  onChange={() => void updateLatexSetting('latexContinueOnError')}
+                                />
+                              </div>
+                            </section>
+                          )}
+                        </ScrollPane>
                       </div>
-                      <Switch
-                        checked={overleafAutoSync.enabled}
-                        label="Overleaf 自动同步"
-                        disabled={!autoCompileReady || settingsSaving}
-                        onChange={() => void toggleOverleafAutoSync()}
-                      />
                     </div>
-                    {!autoCompileReady
-                      ? (
-                          <div className="mt-2 text-xs text-muted">正在读取设置…</div>
-                        )
-                      : null}
-                    {settingsSaving
-                      ? (
-                          <div className="mt-2 text-xs text-muted">正在保存…</div>
-                        )
-                      : null}
                   </ModalShell>
                 )
               : null}

@@ -3,22 +3,92 @@ import { registerLatexEditorShortcuts } from '@renderer/features/latex/lib/latex
 import { ensureLatexProvidersRegistered } from '@renderer/features/latex/lib/latexProviders'
 import { useLatexShortcuts } from '@renderer/features/latex/store/shortcuts'
 import { ensureMonacoConfigured, suppressMonacoFindCloseHover } from '@renderer/lib/monaco'
+import { queryClient } from '@renderer/lib/queryClient'
+import { saveSetting } from '@renderer/lib/settings'
 import { isLatexSourceFile, LATEX_SOURCE_EXTENSIONS } from '@shared/lib/latexSources'
+import { useQuery } from '@tanstack/react-query'
 import * as monaco from 'monaco-editor'
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { create } from 'zustand'
 
 ensureMonacoConfigured()
+
+export const EDITOR_ZOOM = {
+  min: 50,
+  max: 200,
+  step: 10,
+  default: 100,
+} as const
+
+const usePendingZoom = create<number | null>(() => null)
+let zoomTimer: number | undefined
+let savingZoom = false
+
+/**
+ * @description 同一窗口的工作区共享待保存比例，串行写入以免早先的请求覆盖新值。
+ */
+export async function flushEditorZoom(): Promise<void> {
+  window.clearTimeout(zoomTimer)
+  zoomTimer = undefined
+  const value = usePendingZoom.getState()
+  if (value === null || savingZoom)
+    return
+  savingZoom = true
+  try {
+    await saveSetting({ latexEditorZoom: value })
+  }
+  finally {
+    savingZoom = false
+    if (usePendingZoom.getState() === value)
+      usePendingZoom.setState(null)
+    else if (zoomTimer === undefined)
+      void flushEditorZoom()
+  }
+}
+
+function changeEditorZoom(next: number) {
+  usePendingZoom.setState(next)
+  window.clearTimeout(zoomTimer)
+  zoomTimer = window.setTimeout(() => void flushEditorZoom(), 300)
+}
+
+/**
+ * @description 从共享配置读取 LaTeX 编辑器缩放比例，统一计算正文和设置预览的尺寸。
+ */
+export function useLatexEditorZoom() {
+  // 独立阅读器没有挂载 QueryClientProvider，显式复用设置保存时刷新的客户端。
+  const { data, isLoading } = useQuery({
+    queryKey: ['config'],
+    queryFn: () => window.api.getConfig(),
+    select: settings => settings.latexEditorZoom,
+    retry: false,
+  }, queryClient)
+  const saved = typeof data === 'number' && data >= EDITOR_ZOOM.min && data <= EDITOR_ZOOM.max && data % EDITOR_ZOOM.step === 0
+    ? data
+    : EDITOR_ZOOM.default
+  const zoom = usePendingZoom() ?? saved
+  return {
+    changeEditorZoom,
+    zoom,
+    isLoading,
+    fontSize: 15 * zoom / 100,
+    lineHeight: Math.round(24 * zoom / 100),
+  }
+}
 
 const LATEX_EDITOR_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
   automaticLayout: true,
   contextmenu: true,
-  cursorSmoothCaretAnimation: 'on',
-  fontSize: 13,
+  mouseWheelZoom: false,
+  showFoldingControls: 'always',
+  lineDecorationsWidth: 20,
+  renderLineHighlight: 'none',
   minimap: { enabled: false },
   scrollBeyondLastLine: false,
   tabSize: 2,
   wordWrap: 'on',
-  padding: { top: 12, bottom: 12 },
+  padding: { top: 60, bottom: 20 },
+  cursorSurroundingLines: 3,
 }
 
 let latexCommentsConfigured = false
@@ -92,12 +162,20 @@ function configureLatexLanguage(instance: typeof monaco): void {
  * @description Monaco 文本编辑器：使用本地 ESM 与 Web Worker，不访问运行时 CDN。
  */
 function LatexEditor({
+  focused,
+  folding,
+  lineNumbers,
+  cursorAnimation,
   fileName,
   value,
   onChange,
   onCursorOffset,
   navigationTarget,
 }: {
+  focused: boolean
+  folding: boolean
+  lineNumbers: boolean
+  cursorAnimation: boolean
   fileName: string
   value: string
   onChange: (value: string) => void
@@ -110,6 +188,85 @@ function LatexEditor({
   } | null
 }) {
   const [editorInstance, setEditorInstance] = useState<monaco.editor.IStandaloneCodeEditor | null>(null)
+  const { fontSize, lineHeight, zoom, isLoading } = useLatexEditorZoom()
+  useEffect(() => {
+    const node = editorInstance?.getDomNode()
+    if (!node)
+      return
+    let accumulated = 0
+    let lastTime = 0
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey || event.defaultPrevented || !event.deltaY)
+        return
+      event.preventDefault()
+      event.stopPropagation()
+      if (isLoading)
+        return
+      // 触控板会连续发送很小的像素增量，累积后再调整一档。
+      if (event.timeStamp - lastTime > 180 || accumulated * event.deltaY < 0)
+        accumulated = 0
+      lastTime = event.timeStamp
+      accumulated += event.deltaY
+      if (event.deltaMode === 0 && Math.abs(accumulated) < 40)
+        return
+      accumulated = 0
+      const current = usePendingZoom.getState() ?? zoom
+      const next = current - Math.sign(event.deltaY) * EDITOR_ZOOM.step
+      if (next >= EDITOR_ZOOM.min && next <= EDITOR_ZOOM.max)
+        changeEditorZoom(next)
+    }
+    node.addEventListener('wheel', onWheel, { capture: true, passive: false })
+    return () => node.removeEventListener('wheel', onWheel, true)
+  }, [editorInstance, isLoading, zoom])
+  const options = useMemo<monaco.editor.IStandaloneEditorConstructionOptions>(() => ({
+    ...LATEX_EDITOR_OPTIONS,
+    fontSize,
+    lineHeight,
+    folding,
+    lineNumbers: lineNumbers ? 'on' : 'off',
+    cursorSmoothCaretAnimation: cursorAnimation ? 'on' : 'off',
+  }), [
+    cursorAnimation,
+    folding,
+    lineNumbers,
+    fontSize,
+    lineHeight,
+  ])
+  useEffect(() => {
+    if (!editorInstance || !focused)
+      return
+    const marks = editorInstance.createDecorationsCollection()
+    const update = () => {
+      const model = editorInstance.getModel()
+      const position = editorInstance.getPosition()
+      if (!model || !position)
+        return
+      const line = position.lineNumber
+      let start = line
+      let end = line
+      const count = model.getLineCount()
+      while (start > 1 && model.getLineFirstNonWhitespaceColumn(start - 1))
+        start--
+      while (end < count && model.getLineFirstNonWhitespaceColumn(end + 1))
+        end++
+      const dim = (a: number, b: number) => ({
+        range: new monaco.Range(a, 1, b, model.getLineMaxColumn(b)),
+        options: { inlineClassName: 'latex-dim-line' },
+      })
+      const ranges: monaco.editor.IModelDeltaDecoration[] = []
+      if (start > 1)
+        ranges.push(dim(1, start - 1))
+      if (end < count)
+        ranges.push(dim(end + 1, count))
+      marks.set(ranges)
+    }
+    update()
+    const listener = editorInstance.onDidChangeCursorPosition(update)
+    return () => {
+      listener.dispose()
+      marks.clear()
+    }
+  }, [editorInstance, focused])
   const shortcuts = useLatexShortcuts()
   const handledNavigationRef = useRef(0)
   const onCursorOffsetRef = useRef(onCursorOffset)
@@ -191,7 +348,7 @@ function LatexEditor({
       }}
       onChange={handleChange}
       keepCurrentModel
-      options={LATEX_EDITOR_OPTIONS}
+      options={options}
     />
   )
 }

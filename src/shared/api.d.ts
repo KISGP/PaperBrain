@@ -1005,6 +1005,11 @@ export interface Api extends ZoteroApi {
     entryFile: string,
   ) => Promise<{ fileName: string }>
   /**
+   * @description 打开系统保存对话框，将编译预览另存为 PDF。
+   * @returns 保存后的文件名，取消时返回 null。
+   */
+  latexPreviewSaveAs: (paperId: string, workspaceRoot: string, entryFile: string) => Promise<string | null>
+  /**
    * @description 查询 Overleaf 账号连接状态。
    */
   latexOverleafStatus: () => Promise<OverleafAccountStatus>
