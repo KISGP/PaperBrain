@@ -1,0 +1,132 @@
+import { Button } from '@renderer/components/ui/Button'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@renderer/components/ui/Tooltip'
+import { type LatexCompileViewStore } from '@renderer/features/latex/components/LatexDockviewPanels'
+import { cn } from '@renderer/lib/cn'
+import {
+  Download,
+  LoaderCircle,
+  Play,
+  RefreshCw,
+  Save,
+  Square,
+  SquareTerminal,
+} from 'lucide-react'
+import { useState } from 'react'
+import { useStore } from 'zustand'
+
+/**
+ * @description PDF 预览工具栏接收的工作区操作和显示状态存储。
+ */
+interface LatexPreviewToolbarProps {
+  store: LatexCompileViewStore
+  manualEntry: string
+  loading: boolean
+  // Overleaf 同步进行中（含确认弹窗挂起）：同步入口禁用并显示进行中。
+  syncBusy: boolean
+  syncLabel: string
+  onCompile: () => void
+  onCancel: () => void
+  outputOpen: boolean
+  onToggleOutput: () => void
+  onSave: () => void
+  onSaveAs: () => Promise<void>
+  onSync: () => void
+  expanded: boolean
+  onCompare: () => void
+}
+
+export function LatexToolButton({ label, side = 'left', ...props }: React.ComponentProps<typeof Button> & { label: string, side?: 'left' | 'right' }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} {...props} />
+      </TooltipTrigger>
+      <TooltipContent side={side}>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+export function LatexPreviewToolbar({
+  store,
+  manualEntry,
+  loading,
+  syncBusy,
+  syncLabel,
+  onCompile,
+  onCancel,
+  outputOpen,
+  onToggleOutput,
+  onSave,
+  onSaveAs,
+  onSync,
+  expanded,
+  onCompare,
+}: LatexPreviewToolbarProps) {
+  const compileState = useStore(store, state => state.compileState)
+  const compiledFile = useStore(store, state => state.compiledFile)
+  const previewVersion = useStore(store, state => state.previewVersion)
+  const [savingAs, setSavingAs] = useState(false)
+  const compileLabel = {
+    idle: '编译',
+    compiling: '正在编译',
+    success: '编译完成',
+    partial: '编译有错误',
+    error: '编译失败',
+  }[compileState]
+
+  return (
+    <TooltipProvider>
+      <div role="group" aria-label="论文操作" className="latex-tools">
+        {compileState === 'compiling'
+          ? (
+              <LatexToolButton label="取消编译" onClick={onCancel} className="text-danger-text">
+                <Square />
+              </LatexToolButton>
+            )
+          : (
+              <LatexToolButton
+                label={manualEntry
+                  ? `${compileLabel} · ${manualEntry}`
+                  : '工作区根目录需要有 main.tex'}
+                disabled={!manualEntry || loading}
+                onClick={onCompile}
+              >
+                <Play />
+              </LatexToolButton>
+            )}
+        <LatexToolButton
+          label={`${outputOpen ? '收起' : '展开'}编译输出${compileState === 'idle'
+            ? ''
+            : ` · ${compileLabel}`}`}
+          aria-expanded={outputOpen}
+          aria-pressed={outputOpen}
+          onClick={onToggleOutput}
+        >
+          <SquareTerminal className={cn(compileState === 'success' && 'text-accent', (compileState === 'error' || compileState === 'partial') && 'text-danger-text')} />
+        </LatexToolButton>
+        <LatexToolButton label="PDF 预览" onClick={onCompare} aria-pressed={expanded}>
+          <img src="./assets/pdf.svg" alt="" className="size-4" draggable={false} />
+        </LatexToolButton>
+        <LatexToolButton label="保存 PDF 到附件" disabled={!compiledFile || previewVersion < 1} onClick={onSave}>
+          <Save />
+        </LatexToolButton>
+        <LatexToolButton
+          label="PDF 另存为…"
+          disabled={!compiledFile || previewVersion < 1 || savingAs}
+          onClick={() => {
+            setSavingAs(true)
+            void onSaveAs().finally(() => setSavingAs(false))
+          }}
+        >
+          <Download />
+        </LatexToolButton>
+        <LatexToolButton label={`Overleaf 同步 · ${syncLabel}`} aria-disabled={syncBusy} onClick={syncBusy ? undefined : onSync}>
+          {syncBusy
+            ? <LoaderCircle className="animate-spin" />
+            : <RefreshCw />}
+        </LatexToolButton>
+
+      </div>
+    </TooltipProvider>
+  )
+}
