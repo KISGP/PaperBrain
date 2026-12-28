@@ -1,6 +1,6 @@
 /**
  * @description 查找浮条：输入即搜 + 计数 + 上下命中 + 大小写开关；键位与浏览器一致
- * （Enter/Shift+Enter 上下命中、Esc 关闭；Ctrl+F/F3 全局键位由宿主 ReaderPdf 处理）。
+ * （Enter/Shift+Enter 上下命中、Esc 关闭；Ctrl+F/F3 全局键位由宿主 PdfReader 处理）。
  */
 
 import { Button } from '@renderer/components/ui/Button'

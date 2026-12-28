@@ -1,7 +1,7 @@
 import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
 import { Button } from '@renderer/components/ui/Button'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
-import { CloudDocsToolbar } from '@renderer/components/widget/CloudDocsActions'
+import { CloudDocsToolbar } from '@renderer/features/cloud-docs/components/CloudDocsActions'
 import InfiniteListStates from '@renderer/features/cloud-docs/InfiniteListStates'
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { useQueryErrorToast } from '@renderer/features/cloud-docs/useQueryErrorToast'

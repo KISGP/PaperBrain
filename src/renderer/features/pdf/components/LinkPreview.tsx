@@ -4,8 +4,8 @@
  */
 
 import { Button } from '@renderer/components/ui/Button'
+import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@renderer/features/pdf/lib/pdfTheme'
 import { cn } from '@renderer/lib/cn'
-import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@renderer/lib/pdfTheme'
 import { ArrowUpRight } from 'lucide-react'
 
 export default function LinkPreview({

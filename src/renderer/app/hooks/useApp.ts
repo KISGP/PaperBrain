@@ -3,9 +3,9 @@
  */
 
 import { READING_PAPER_PAGE_KEY } from '@renderer/features/papers/hooks/usePaperWindow'
+import { paperToListItem } from '@renderer/features/papers/lib/paper'
 import { bumpPaperPatch, refreshPaperWindow, usePaperWindowRev } from '@renderer/features/papers/store/windowRev'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
-import { paperToListItem } from '@renderer/lib/paper'
 import { useUiStore } from '@renderer/store/store'
 import {
   type BulkPaperSpec,

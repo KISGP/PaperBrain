@@ -15,10 +15,10 @@ import {
   setAttachmentDrag,
 } from '@renderer/features/papers/components/attachmentDrag'
 import { useTrackSpace } from '@renderer/features/papers/components/ListPane'
+import { addedDateTextOf, dateTextOf, lastReadTextOf, shortAuthors } from '@renderer/features/papers/lib/paper'
 import { COLUMN_SHIFT_TRANSITION, type ColumnDef, columnShift, FALLBACK_MIN_WIDTH, fitWidths, gridTemplate, useListColumnsStore, visibleColumns } from '@renderer/features/papers/store/listColumns'
 import { cn } from '@renderer/lib/cn'
 import { fmtBytes } from '@renderer/lib/format'
-import { addedDateTextOf, dateTextOf, lastReadTextOf, shortAuthors } from '@renderer/lib/paper'
 import { usedRootFontSize } from '@renderer/lib/rootFontSize'
 import { DOWNLOAD_KIND_NOUNS, type DownloadTask } from '@renderer/store/downloads'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'

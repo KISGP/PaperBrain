@@ -1,8 +1,8 @@
 import { useAttachmentsStore } from '@renderer/features/papers/store/attachments'
-import { defaultAttachmentOf } from '@renderer/lib/paper'
 import { opensInReader } from '@shared/lib/attachmentKinds'
 import { type AttachmentFile } from '@shared/types'
 import toast from 'react-hot-toast'
+import { defaultAttachmentOf } from './paper'
 
 const opening = new Set<string>()
 

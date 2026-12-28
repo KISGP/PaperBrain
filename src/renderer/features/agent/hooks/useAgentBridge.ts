@@ -1,5 +1,5 @@
 /**
- * @description ReaderPdf ↔ agent 事件桥：订阅 agent-update 流回填面板；处理 agent-annotate-request
+ * @description PdfReader ↔ agent 事件桥：订阅 agent-update 流回填面板；处理 agent-annotate-request
  * （anchorId+keyword → worker 定位 → 现有批注契约落库上屏 → 应答主进程）与
  * agent-annotate-update（agent 补全/改写已有批注笔记 → 缓存刷新 → 应答主进程）。
  */

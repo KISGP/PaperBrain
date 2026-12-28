@@ -1,4 +1,4 @@
-import { MarkdownInput } from '@renderer/components/widget/markdown-input'
+import { MarkdownInput } from '@renderer/features/markdown/components/MarkdownInput'
 import { type Annotation } from '@shared/types'
 import { type Editor } from '@tiptap/core'
 import { useEffect, useRef, useState } from 'react'

@@ -17,16 +17,16 @@ import ProgressRing from '@renderer/features/papers/inspector/components/Progres
 import TagEditor from '@renderer/features/papers/inspector/components/TagEditor'
 import { openDefaultAttachment } from '@renderer/features/papers/lib/openDefaultAttachment'
 import {
+  dateTextOf,
+  defaultAttachmentOf,
+  paperUrl,
+} from '@renderer/features/papers/lib/paper'
+import {
   invalidateAttachments,
   useAttachmentsStore,
 } from '@renderer/features/papers/store/attachments'
 import { cn } from '@renderer/lib/cn'
 import { isUiMotionReduced } from '@renderer/lib/motion'
-import {
-  dateTextOf,
-  defaultAttachmentOf,
-  paperUrl,
-} from '@renderer/lib/paper'
 import { isPaperView, useUiStore } from '@renderer/store/store'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { authorsText } from '@shared/lib/paperOrder'

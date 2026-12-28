@@ -140,11 +140,11 @@ utility（如 `py-1.25`）。
 | 位置 | 原因 |
 | --- | --- |
 | `ui/` 原语自身实现（Switch/Select/Segmented/PartialDateInput 等） | 组件即为原语本体，无再包装对象 |
-| `widget/markdown-input/MarkdownToolbar.tsx` 内 `BubbleButton` | 浮条工具栏 h-6 密度形态，属编辑器内部件（已改用 Button 包装，允许模块内私有） |
+| `features/markdown/components/MarkdownToolbar.tsx` 内 `BubbleButton` | 浮条工具栏 h-6 密度形态，属编辑器内部件（已改用 Button 包装，允许模块内私有） |
 | `settings/components/AnnColors.tsx` Sketch 色卡 | 独立设计定稿：深色卡（14px 圆角、白描边、深阴影），不受面板令牌约束 |
 | `features/latex/components/LatexDockviewPanels.tsx` 工作区页签（标题钮与关闭钮） | 未保存圆点与关闭符的切换、焦点样式由 `LatexWorkspace.css` 的页签状态类承担，`Button` 形态不适配 |
 | `<input type="file" className="hidden">` | 无视觉形态，由相邻的 `Button` 触发文件选择 |
-| `features/reader/components/ReaderToolbar.tsx` 笔宽滑条 `<input type="range" class="pen-range">` | 画笔工具自绘填充轨道（`--pb-fill`），与 `ui/Slider` 外观不同源 |
+| `features/pdf/components/toolbar/PenSlider.tsx` 笔宽滑条 `<input type="range" class="pen-range">` | 画笔工具自绘填充轨道（`--pb-fill`），与 `ui/Slider` 外观不同源 |
 | 列表行网格 `pl-pane-label` / `pl-pane-attach` | 与 `ListPane.PANE_PAD_X` 数值契约耦合，见组件注释 |
 
 ### 检查命令（验收/自查用）

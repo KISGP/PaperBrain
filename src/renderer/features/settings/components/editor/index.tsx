@@ -1,10 +1,10 @@
 import SectionCard from '@renderer/components/ui/SectionCard'
 import Segmented from '@renderer/components/ui/Segmented'
+import { type MdIndentWidth, readMdIndentWidth, writeMdIndentWidth } from '@renderer/features/markdown/lib/mdIndentPref'
 import MdImagePasteCard from '@renderer/features/settings/components/editor/MdImagePaste'
 import MdShortcutsCard from '@renderer/features/settings/components/editor/MdShortcuts'
 import MdToolbarCard from '@renderer/features/settings/components/editor/MdToolbar'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
-import { type MdIndentWidth, readMdIndentWidth, writeMdIndentWidth } from '@renderer/lib/mdIndentPref'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 

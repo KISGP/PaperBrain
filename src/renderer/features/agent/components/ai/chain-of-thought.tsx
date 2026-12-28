@@ -5,7 +5,6 @@
  * 边界：radix 变体无上游 Base-UI 的 keepMounted（摘要收起即卸载步骤，步骤内展开态随重挂复位）。
  */
 
-import { CodeBlock, CodeBlockContent } from '@renderer/components/widget/CodeBlock'
 import { normalizeMathDelimiters, streamdownLayoutClassName, streamdownPlugins } from '@renderer/features/agent/components/ai/streamdownShared'
 import {
   Trace,
@@ -21,6 +20,7 @@ import { cn } from '@renderer/lib/cn'
 import { Brain, CheckCircle2, Loader, Wrench, XCircle } from 'lucide-react'
 import { memo, useState } from 'react'
 import { Streamdown } from 'streamdown'
+import { CodeBlock, CodeBlockContent } from './CodeBlock'
 
 /**
  * @description 工具行状态档（store 标签 `${title} 完成|失败|进行中` 的逆向解析）。

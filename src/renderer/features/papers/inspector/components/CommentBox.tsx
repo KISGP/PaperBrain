@@ -2,7 +2,7 @@
  * @description 注释：Typora 式 Markdown 所见即所得（MarkdownInput）；本地即时输入，350ms 防抖后回写。
  */
 
-import { MarkdownInput } from '@renderer/components/widget/markdown-input'
+import { MarkdownInput } from '@renderer/features/markdown/components/MarkdownInput'
 import { type Paper, type PaperPatch } from '@shared/types'
 import { useRef, useState } from 'react'
 

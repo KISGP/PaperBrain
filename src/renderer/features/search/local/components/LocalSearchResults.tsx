@@ -1,5 +1,5 @@
 import { Button } from '@renderer/components/ui/Button'
-import SearchSkeleton from '@renderer/components/widget/SearchSkeleton'
+import SearchSkeleton from '@renderer/features/search/components/SearchSkeleton'
 import { highlightRanges } from '@renderer/features/search/local/lib/highlight'
 import { LOCAL_SOURCE_LABELS } from '@renderer/features/search/local/lib/labels'
 import { authorsSummary } from '@shared/lib/paperOrder'

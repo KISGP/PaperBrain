@@ -5,7 +5,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
-import { agentIconOf } from '@renderer/lib/agentIcons'
+import { agentIconOf } from '@renderer/features/agent/lib/agentIcons'
 import { cn } from '@renderer/lib/cn'
 import { Bot, Check, ChevronDown } from 'lucide-react'
 import { type ReactNode } from 'react'

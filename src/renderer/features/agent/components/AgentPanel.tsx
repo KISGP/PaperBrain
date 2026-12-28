@@ -1,7 +1,7 @@
 /**
  * @description agent 批注面板：右侧聊天流 + 聊天输入卡 +「自动批注本篇」快捷（仅空会话时出现）。
  * 消息区基于 shadcn AI Elements 改造件（ai/：Message/Bubble/Response/MessageScroller/ChainOfThought）；
- * 会话管理：chats.sqlite 内本论文的会话清单（下拉切换/新建/改名/删除），打开自动恢复由承载方（ReaderPdf）驱动。
+ * 会话管理：chats.sqlite 内本论文的会话清单（下拉切换/新建/改名/删除），打开自动恢复由承载方（PdfReader）驱动。
  */
 
 import { Button } from '@renderer/components/ui/Button'

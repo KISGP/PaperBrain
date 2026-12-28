@@ -24,7 +24,7 @@
 | 文库图谱 | graphology 管理论文与标签的关系，Sigma 通过 WebGL 渲染，d3-force 驱动力导向布局。也可切换为环形布局 |
 | 系统右键菜单 | electron-context-menu（ESM-only，主进程动态 import；中文 labels；BrowserWindow 全局挂 + WebContentsView 逐个挂，destroyed 自清理） |
 | 输入遮罩 | react-imask（imask 模式 `0000{/}00{/}00`，出版日期单框遮罩 + react-day-picker 弹层） |
-| 画布 | @excalidraw/excalidraw（.excalidraw 官方 JSON 作为附件类型；阅读窗 ReaderExcalidraw 分支，编辑器 dynamic import 懒加载 chunk；中文界面/主题跟随；自动保存防抖 800ms 同笔记） |
+| 画布 | @excalidraw/excalidraw（.excalidraw 官方 JSON 作为附件类型；阅读窗 ExcalidrawCanvas 分支，编辑器 dynamic import 懒加载 chunk；中文界面/主题跟随；自动保存防抖 800ms 同笔记） |
 | 白板 | `.canvas` 附件采用 JSON Canvas 格式保存文本卡片、图片节点、分组和连线。在画布按 Ctrl+V 粘贴图片，原图存入论文的 `.assets`，`file` 节点保存相对路径。删除节点保留原图 |
 | 图片预览 | react-zmage（Inspector 图表图集，命令式 `Zmage.browsing`；样式在 main 入口引入） |
 | 后端 | Node/TS；SQLite 用 better-sqlite3@13（同步 API，N-API 预编译随 npm 包分发，无 @types 之外编译步骤） |
@@ -105,15 +105,16 @@ src/
     ├── shims.d.ts               # 环境类型声明（?url / ?worker）
     ├── public/                  # assets/ 静态资源
     ├── app/                     # 壳层域：窗口入口 main.tsx / tabs.tsx / reader.tsx / agent.tsx 留根
-    │   ├── components/          # App / TabsApp / ChatApp / SearchPage / Rail / RailProgress / RailEmptyCard / TopBar / WindowControls / TagsSection / TitlebarControls
+    │   ├── components/          # App / TabsApp / ReaderApp / ChatApp / SearchPage / Rail / RailProgress / RailEmptyCard / TopBar / WindowControls / TagsSection / TitlebarControls
     │   └── hooks/               # useApp（组合上下文）
-    ├── components/              # ui/ 基础控件（Badge、Divider、Drawer、ModalShell 等），widget/ 组合组件（DialogFooter、file-tree/、markdown-input/ 等）
-    ├── features/                # add / agent / annotations / cloud-docs / extract / graph / groups / latex / papers / pdf / reader / rss / search / settings / tags / translate / wordbook / zotero
-    │   │                        #   域内四层 components/ hooks/ store/ lib/；域内不嵌域（papers/inspector 为特例；search 按 net/local 功能分组）；annotations=批注域、pdf=PDF 文档引擎与页面渲染域
-    │   │                        #   专有目录保持：agent/ai-elements/（消息流展示组件）、pdf/pdfWorker/（pdfDocWorker 入口 + pdfDocCtx/pdfDocCitation/pdfDocRender/pdfDocQuote/pdfAnchorMatch/pdfDocTypes/pdfDocApi + pdfClient RPC 客户端）
-    │   │                        #   papers/store/{listColumns,figureJobs,attachments,windowRev}；settings/ui.tsx=设置域专属原语（SettingRow/GroupCaption）；reader/components/：ReaderMarkdown（md 笔记）/ ReaderExcalidraw+ExcalidrawEditor（画布，懒加载 chunk）
+    ├── components/              # ui/ 基础控件（Badge、Divider、Drawer、ModalShell 等），widget/ 组合组件（DialogFooter、file-tree/ 等）
+    ├── features/                # add / agent / annotations / cloud-docs / excalidraw / extract / graph / groups / latex / markdown / papers / pdf / rss / search / settings / tags / translate / whiteboard / wordbook / zotero
+    │   │                        #   域内四层 components/ hooks/ store/ lib/；域内不嵌域（papers/inspector 为特例；search 按 net/local 功能分组）；annotations=批注域、pdf=PDF 阅读器、文档引擎与页面渲染，markdown=笔记页面与可复用的 Markdown 输入组件
+    │   │                        #   专有目录保持：markdown/tiptap/（编辑器扩展、快捷键和内容转换）、agent/ai-elements/（消息流展示组件）、pdf/pdfWorker/（pdfDocWorker 入口 + pdfDocCtx/pdfDocCitation/pdfDocRender/pdfDocQuote/pdfAnchorMatch/pdfDocTypes/pdfDocApi + pdfClient RPC 客户端）
+    │   │                        #   papers/store/{listColumns,figureJobs,attachments,windowRev}；settings/ui.tsx=设置域专属原语（SettingRow/GroupCaption）
+    │   │                        #   app/components/ReaderApp 按附件类型懒加载 pdf、markdown、excalidraw、whiteboard 和 latex 的入口。
     ├── hooks/                   # 跨 feature 共享 hook（useGroupToggle）
-    ├── lib/                     # 跨域共享逻辑与工具（ipc / logger / theme / toast / paper / paperPayload / pdfTheme / fonts / settings / mdShortcuts / mdToolbarPref / agentIcons / cn / useSettledWidth / pageGeometry / useDismiss / mermaid / monaco）
+    ├── lib/                     # 跨域共享逻辑与工具（ipc / logger / theme / toast / paperPayload / fonts / settings / cn / useSettledWidth / pageGeometry / penStroke / useDismiss / monaco）
     ├── store/                   # 跨域共享状态（store / downloads / pdfDownload / projectProgress）
     └── styles/                  # 样式单一事实源：index.css（@theme 令牌）+ menu.ts（MENU_PANEL_CLS / menuItemCls / MENU_SEPARATOR_CLS）+ overlayZ.ts（浮层 z 阶梯）+ cloudDocs.ts（云文档焦点环）
 resources/                       # 应用资源

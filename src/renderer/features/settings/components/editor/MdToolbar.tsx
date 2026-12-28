@@ -5,11 +5,11 @@
 
 import SectionCard from '@renderer/components/ui/SectionCard'
 import Switch from '@renderer/components/ui/Switch'
-import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import {
   readMdToolbarPinned,
   writeMdToolbarPinned,
-} from '@renderer/lib/mdToolbarPref'
+} from '@renderer/features/markdown/lib/mdToolbarPref'
+import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { useState } from 'react'
 
 export default function MdToolbarCard() {

@@ -8,7 +8,7 @@
 
 import WindowControls from '@renderer/app/components/WindowControls'
 import { Button } from '@renderer/components/ui/Button'
-import ReaderLoading from '@renderer/features/reader/components/ReaderLoading'
+import ReaderLoading from '@renderer/components/widget/ReaderLoading'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { cn } from '@renderer/lib/cn'
 import { isUiMotionReduced } from '@renderer/lib/motion'

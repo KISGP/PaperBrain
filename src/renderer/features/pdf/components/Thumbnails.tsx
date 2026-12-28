@@ -1,7 +1,7 @@
 import { Button } from '@renderer/components/ui/Button'
+import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@renderer/features/pdf/lib/pdfTheme'
 import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { cn } from '@renderer/lib/cn'
-import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@renderer/lib/pdfTheme'
 import { type KeyboardEvent, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from 'react-window'
 

@@ -3,7 +3,7 @@
  * remark-math 只认 $ / $$，\( \[ 必须在文本进入 Streamdown 前完成转换。
  */
 
-import { mermaidDiagramPlugin } from '@renderer/lib/mermaid'
+import { mermaidDiagramPlugin } from '@renderer/features/agent/lib/mermaid'
 import { cjk } from '@streamdown/cjk'
 import { createMathPlugin } from '@streamdown/math'
 

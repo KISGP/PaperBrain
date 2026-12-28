@@ -25,7 +25,7 @@ const REFINE_RETRY_MAX = 20
  * @param args.pageCount PDF 总页数。
  * @param args.page 当前页，用作搜索结果排序的起始锚点。
  * @param args.renderPages 当前挂载的页集合（虚拟化窗口内），仅这些页做 DOM 精确化。
- * @param args.getPageSurface 页文本层表面（未渲染返回 null），复用 ReaderPdf 既有取面。
+ * @param args.getPageSurface 页文本层表面（未渲染返回 null），复用 PdfReader 既有取面。
  * @param args.goToPos 将阅读位置滚动到指定页面和垂直比例。
  * @returns hitsByPage：页 → 逐命中 quads（未精确化页为 worker 近似框）；activePage/activeIndexInPage：
  *          当前命中所在页与页内序号（activePage=null 表示无当前命中）。
