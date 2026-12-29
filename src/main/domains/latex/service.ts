@@ -626,6 +626,7 @@ export function listWorkspaceFiles(core: Core, paperId: string, workspaceRoot: s
       }
       else if (child.isFile()) {
         entries.push({
+          absolutePath: join(folder, child.name),
           path,
           name: child.name,
           directory: false,

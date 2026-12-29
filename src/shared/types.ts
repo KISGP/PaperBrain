@@ -434,6 +434,8 @@ export type AttachmentRevealTarget = 'file' | 'directory'
  * @description LaTeX 工作区中的文件树条目。
  */
 export interface LatexWorkspaceEntry {
+  /** 文件在本机的绝对路径，目录不提供。 */
+  absolutePath?: string
   /** 相对工作区根目录的路径。 */
   path: string
   /** 条目名称。 */

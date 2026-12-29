@@ -16,10 +16,12 @@ import {
   ChevronRight,
   ClipboardPaste,
   Copy,
+  FileCode,
   FilePlus2,
   Folder,
   FolderOpen,
   FolderPlus,
+  Link2,
   Pencil,
   Scissors,
   Trash2,
@@ -393,6 +395,25 @@ export default function LatexFileTree({
       menuPathsRef.current = selectedPathsRef.current
     }
     setMenuTarget({ path, directory: row.dataset.treeDirectory === 'true' })
+  }
+
+  const copyFilePath = async (path: string, absolute: boolean): Promise<void> => {
+    const value = absolute
+      ? files.find(entry => entry.path === path)?.absolutePath
+      : path
+    if (!value) {
+      toast.error('无法获取文件地址')
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(value)
+    }
+    catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : String(error)
+      toast.error(`复制路径失败：${message}`)
+    }
   }
 
   const editFocusFromMenuRef = useRef(false)
@@ -922,6 +943,18 @@ export default function LatexFileTree({
             <FolderOpen size={14} />
             资源管理器打开
           </ContextMenu.Item>
+          {menuTarget && !menuTarget.directory && menuPathsRef.current.length === 1 && (
+            <>
+              <ContextMenu.Item className={menuItemCls(false)} onSelect={() => void copyFilePath(menuTarget.path, true)}>
+                <Link2 size={14} />
+                复制文件地址
+              </ContextMenu.Item>
+              <ContextMenu.Item className={menuItemCls(false)} onSelect={() => void copyFilePath(menuTarget.path, false)}>
+                <FileCode size={14} />
+                复制相对路径
+              </ContextMenu.Item>
+            </>
+          )}
           {menuTarget
             ? (
                 <>
