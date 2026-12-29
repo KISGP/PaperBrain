@@ -740,7 +740,7 @@ export default function LatexWorkspace({
               onCancel={() => setDiskEntry('')}
               onConfirm={() => {
                 setDiskEntry('')
-                void compileFile(diskEntry, true)
+                void compileFile(diskEntry, 'manualDisk')
               }}
             >
               源码存在冲突或文件缺失，编译将使用磁盘上的文件，所有未保存内容将保留。

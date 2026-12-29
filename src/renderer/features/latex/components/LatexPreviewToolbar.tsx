@@ -85,9 +85,7 @@ export function LatexPreviewToolbar({
             )
           : (
               <LatexToolButton
-                label={manualEntry
-                  ? `${compileLabel} · ${manualEntry}`
-                  : '工作区根目录需要有 main.tex'}
+                label={manualEntry ? '编译' : '工作区根目录需要有 main.tex'}
                 disabled={!manualEntry || loading}
                 onClick={onCompile}
               >

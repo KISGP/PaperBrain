@@ -112,6 +112,7 @@ interface Options {
  */
 export function useLatexSettings({ timerRef, fileTreeRef }: Options) {
   const [autoCompile, setAutoCompile] = useState(true)
+  const [previewAfterCompile, setPreviewAfterCompile] = useState(true)
   const [autoSave, setAutoSave] = useState(true)
   const [skipImages, setSkipImages] = useState(false)
   const [continueOnError, setContinueOnError] = useState(true)
@@ -182,6 +183,7 @@ export function useLatexSettings({ timerRef, fileTreeRef }: Options) {
         mainEntryFileRef.current = mainEntryFileValue
         autoCompileReadyRef.current = true
         setAutoCompile(enabled)
+        setPreviewAfterCompile(settings.latexPreviewAfterCompile !== false)
         setAutoSave(autoSaveEnabled)
         setSkipImages(skipImagesEnabled)
         setContinueOnError(continueOnErrorEnabled)
@@ -211,12 +213,13 @@ export function useLatexSettings({ timerRef, fileTreeRef }: Options) {
   }, [])
 
   const updateLatexSetting = useCallback(async (
-    key: 'latexAutoCompile' | 'latexAutoSave' | 'latexSkipImages' | 'latexContinueOnError' | 'latexMainEntryEnabled' | keyof typeof editorSettings,
+    key: 'latexAutoCompile' | 'latexPreviewAfterCompile' | 'latexAutoSave' | 'latexSkipImages' | 'latexContinueOnError' | 'latexMainEntryEnabled' | keyof typeof editorSettings,
   ) => {
     if (!autoCompileReadyRef.current || settingsSaving)
       return
     const next = !{
       latexAutoCompile: autoCompileRef.current,
+      latexPreviewAfterCompile: previewAfterCompile,
       latexAutoSave: autoSaveRef.current,
       latexSkipImages: skipImagesRef.current,
       latexContinueOnError: continueOnError,
@@ -230,6 +233,9 @@ export function useLatexSettings({ timerRef, fileTreeRef }: Options) {
       if (key === 'latexAutoCompile') {
         autoCompileRef.current = next
         setAutoCompile(next)
+      }
+      else if (key === 'latexPreviewAfterCompile') {
+        setPreviewAfterCompile(next)
       }
       else if (key === 'latexAutoSave') {
         autoSaveRef.current = next
@@ -258,6 +264,7 @@ export function useLatexSettings({ timerRef, fileTreeRef }: Options) {
   }, [
     continueOnError,
     editorSettings,
+    previewAfterCompile,
     settingsSaving,
     timerRef,
   ])
@@ -322,6 +329,7 @@ export function useLatexSettings({ timerRef, fileTreeRef }: Options) {
   }, [fileTreeRef])
   return {
     autoCompile,
+    previewAfterCompile,
     autoSave,
     skipImages,
     continueOnError,
@@ -356,6 +364,7 @@ export function useLatexSettings({ timerRef, fileTreeRef }: Options) {
 export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof useLatexSettings> }) {
   const {
     autoCompile,
+    previewAfterCompile,
     autoSave,
     skipImages,
     continueOnError,
@@ -532,6 +541,20 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                             label="自动编译"
                             disabled={!autoCompileReady || settingsSaving}
                             onChange={() => void updateLatexSetting('latexAutoCompile')}
+                          />
+                        </div>
+                        <div className="latex-setting-row">
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium text-text">编译后自动打开 PDF 预览</div>
+                            <p className="mt-1 text-xs leading-5 text-muted">
+                              仅在手动编译成功后打开。
+                            </p>
+                          </div>
+                          <Switch
+                            checked={previewAfterCompile}
+                            label="编译后自动打开 PDF 预览"
+                            disabled={!autoCompileReady || settingsSaving}
+                            onChange={() => void updateLatexSetting('latexPreviewAfterCompile')}
                           />
                         </div>
                         <LatexMainEntryRow

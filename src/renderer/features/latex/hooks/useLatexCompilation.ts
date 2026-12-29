@@ -118,7 +118,7 @@ interface Options {
  * @description 管理编译、日志、预览布局和导出。
  */
 export function useLatexCompilation({ paperId, workspaceRoot, files, timerRef, fileTreeRef, settings, documents }: Options) {
-  const { autoSaveRef, skipImagesRef, autoCompileRef, autoCompileReadyRef, resolveCompileEntry } = settings
+  const { autoSaveRef, skipImagesRef, autoCompileRef, autoCompileReadyRef, previewAfterCompile, resolveCompileEntry } = settings
   const {
     missingRef,
     conflictsRef,
@@ -226,8 +226,8 @@ export function useLatexCompilation({ paperId, workspaceRoot, files, timerRef, f
   ])
 
   const compileFile = useCallback(
-    async (entryFile: string, diskOnly = false): Promise<LatexCompileResult | null> => {
-      if (!entryFile || (!diskOnly && (conflictsRef.current.size || missingRef.current.size)))
+    async (entryFile: string, trigger: 'auto' | 'manual' | 'manualDisk' = 'auto'): Promise<LatexCompileResult | null> => {
+      if (!entryFile || (trigger !== 'manualDisk' && (conflictsRef.current.size || missingRef.current.size)))
         return null
       clearTimeout(compileTimerRef.current)
       editVersionRef.current = null
@@ -275,6 +275,9 @@ export function useLatexCompilation({ paperId, workspaceRoot, files, timerRef, f
         if (!result.ok || !result.pdfName) {
           showCompileErrors()
         }
+        else if (trigger !== 'auto' && previewAfterCompile) {
+          switchMode('compare')
+        }
         else if (restoreModeRef.current) {
           const previous = restoreModeRef.current
           restoreModeRef.current = null
@@ -304,6 +307,7 @@ export function useLatexCompilation({ paperId, workspaceRoot, files, timerRef, f
       fileTreeRef,
       missingRef,
       paperId,
+      previewAfterCompile,
       showCompileErrors,
       skipImagesRef,
       switchMode,
@@ -372,7 +376,7 @@ export function useLatexCompilation({ paperId, workspaceRoot, files, timerRef, f
       for (const fileName of timerRef.current.keys()) clearSaveTimer(fileName)
       if (!(await persistDirtyDocuments()))
         return
-      await compileFile(entryFile)
+      await compileFile(entryFile, 'manual')
     },
     [
       clearSaveTimer,
