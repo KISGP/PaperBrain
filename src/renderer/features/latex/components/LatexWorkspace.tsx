@@ -872,7 +872,8 @@ export default function LatexWorkspace({
                   resizeTargetMinimumSize={{ coarse: 14, fine: 8 }}
                   className="latex-layout-grid h-full min-h-0 min-w-0 overflow-hidden"
                 >
-                  <Cell row={0} column={0} className="min-h-0 min-w-0 overflow-hidden">
+                  {/* Monaco 的浮动菜单挂在编辑器内，跨栏时需要高于预览，低于分隔线。 */}
+                  <Cell row={0} column={0} className="z-1 min-h-0 min-w-0 overflow-hidden">
                     <div className="latex-writing-space h-full">
                       <div className="latex-manuscript relative isolate mx-auto flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
                         <div className="latex-document-header pointer-events-none absolute inset-x-5 top-3 z-10 flex items-center gap-2">
