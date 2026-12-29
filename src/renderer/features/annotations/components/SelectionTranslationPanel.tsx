@@ -44,7 +44,7 @@ export default function SelectionTranslationPanel({
     requestId: request.id,
     value: { status: 'loading', text: request.text },
   }))
-  const translation = translationResult.requestId === request.id
+  const translation = translationResult.requestId === request.id && translationResult.value.text === request.text
     ? translationResult.value
     : { status: 'loading' as const, text: request.text }
   const [retryCount, setRetryCount] = useState(0)
@@ -63,10 +63,6 @@ export default function SelectionTranslationPanel({
 
   useEffect(() => {
     let active = true
-    setTranslationResult({
-      requestId: request.id,
-      value: { status: 'loading', text: request.text },
-    })
     void window.api
       .translateSelection(request.text)
       .then((result) => {
