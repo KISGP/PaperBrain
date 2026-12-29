@@ -158,30 +158,34 @@ export default function LatexPdfViewport({
       : zoom.scale
   }
   const ready = !!document && scale > 0
-  // 拖动时复用已有画布，宽度稳定后才按新比例栅格化并恢复页内位置。
+  // 以可视区顶部为缩放原点，避免侧栏动画期间逐帧重排所有页面。
   useLayoutEffect(() => {
     const viewport = viewportRef.current
     const pages = pagesRef.current
     if (!viewport || !pages || !ready || zoom.mode !== 'fit' || !width)
       return
+    const resetScale = () => {
+      pages.style.removeProperty('transform')
+      pages.style.removeProperty('transform-origin')
+    }
     const observer = new ResizeObserver(([entry]) => {
       const live = entry.contentRect.width
       if (live <= 0 || Math.abs(live - width) < 0.5) {
-        pages.style.removeProperty('zoom')
+        resetScale()
         return
       }
-      const bounds = viewport.getBoundingClientRect()
-      const anchor = captureAnchor(viewport, bounds.left + bounds.width / 2, bounds.top)
-      pages.style.zoom = String(live / width)
-      if (anchor && !restoringRef.current) {
-        restoreAnchor(viewport, anchor)
-        readingAnchorRef.current = anchor
+      if (!pages.style.transform && !restoringRef.current) {
+        const bounds = viewport.getBoundingClientRect()
+        readingAnchorRef.current = captureAnchor(viewport, bounds.left + width / 2, bounds.top)
+          ?? readingAnchorRef.current
       }
+      pages.style.transformOrigin = `0 ${viewport.scrollTop}px`
+      pages.style.transform = `scale(${live / width})`
     })
     observer.observe(viewport)
     return () => {
       observer.disconnect()
-      pages.style.removeProperty('zoom')
+      resetScale()
     }
   }, [ready, width, zoom.mode])
   useLayoutEffect(() => {
@@ -401,7 +405,13 @@ export default function LatexPdfViewport({
       >
         {ready && document && currentBase
           ? (
-              <div ref={pagesRef} className="flex w-max min-w-full flex-col items-center gap-7">
+              <div
+                ref={pagesRef}
+                className="flex w-max min-w-full flex-col items-center gap-7"
+                style={zoom.mode === 'fit'
+                  ? { minWidth: width }
+                  : undefined}
+              >
                 {Array.from({ length: document.numPages }, (_, index) => index + 1).map(pageNumber => (
                   <div className="relative" key={pageNumber} data-latex-page={pageNumber}>
                     <PdfPreviewPage
