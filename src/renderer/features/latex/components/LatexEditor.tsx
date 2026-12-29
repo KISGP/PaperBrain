@@ -174,6 +174,7 @@ function LatexEditor({
   value,
   onChange,
   onCursorOffset,
+  onTabsHiddenChange,
   navigationTarget,
   onImportImages,
   ...workspace
@@ -189,6 +190,7 @@ function LatexEditor({
   value: string
   onChange: (value: string) => void
   onCursorOffset?: (offset: number) => void
+  onTabsHiddenChange?: (hidden: boolean) => void
   navigationTarget: {
     fileName: string
     lineNumber: number
@@ -198,6 +200,18 @@ function LatexEditor({
 }) {
   const [editorInstance, setEditorInstance] = useState<monaco.editor.IStandaloneCodeEditor | null>(null)
   const { files, paperId, workspaceRoot } = workspace
+  useEffect(() => {
+    if (!editorInstance || !onTabsHiddenChange)
+      return
+    let previousScrollTop = editorInstance.getScrollTop()
+    const listener = editorInstance.onDidScrollChange(({ scrollTopChanged, scrollTop }) => {
+      if (!scrollTopChanged)
+        return
+      onTabsHiddenChange(scrollTop > 0 && scrollTop > previousScrollTop)
+      previousScrollTop = scrollTop
+    })
+    return () => listener.dispose()
+  }, [editorInstance, onTabsHiddenChange])
   useEffect(() => {
     const model = editorInstance?.getModel()
     if (!model || !diagnostics)

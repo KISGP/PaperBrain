@@ -86,6 +86,11 @@ export default function LatexWorkspace({
     && workspaceLoad.initialFile === initialFile
   const filesLoaded = workspaceLoadMatches && workspaceLoad.filesLoaded
   const [activeFile, setActiveFile] = useState('')
+  const [tabsHidden, setTabsHidden] = useState(false)
+  const selectActiveFile = useCallback((fileName: string) => {
+    setTabsHidden(false)
+    setActiveFile(fileName)
+  }, [])
   const loading = !workspaceLoadMatches || workspaceLoad.loading
   const setLoading = useCallback((nextLoading: boolean): void => {
     setWorkspaceLoad(current => current.loading === nextLoading
@@ -217,7 +222,7 @@ export default function LatexWorkspace({
     paperId,
     workspaceRoot,
     setFiles,
-    setActiveFile,
+    setActiveFile: selectActiveFile,
     setLoading,
     setLoadError,
     filesPanelModeRef,
@@ -879,7 +884,13 @@ export default function LatexWorkspace({
                     <div className="latex-writing-space h-full">
                       <div className="latex-manuscript relative isolate mx-auto flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
                         <div className="latex-document-header pointer-events-none absolute inset-x-5 top-3 z-10 flex items-center gap-2">
-                          <div className="flex min-w-0 flex-1 justify-center">
+                          <div
+                            className={cn(
+                              'flex min-w-0 flex-1 justify-center transition-opacity motion-reduce:transition-none',
+                              editorSettings.latexHideTabsOnScroll && tabsHidden && 'pointer-events-none opacity-0',
+                            )}
+                            inert={editorSettings.latexHideTabsOnScroll && tabsHidden}
+                          >
                             <LatexTabStrip activeFile={activeFile} tabs={tabs} />
                           </div>
                           <div className="latex-editor-actions pointer-events-auto relative isolate shrink-0">
@@ -908,6 +919,7 @@ export default function LatexWorkspace({
                                     lineNumbers={editorSettings.latexLineNumbers}
                                     wordWrap={editorSettings.latexWordWrap}
                                     cursorAnimation={editorSettings.latexCursorAnimation}
+                                    onTabsHiddenChange={setTabsHidden}
                                     previewSettings={editorSettings}
                                   />
                                 )

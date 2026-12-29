@@ -230,7 +230,7 @@ export function LatexWorkspaceHeaderActions() {
   )
 }
 
-export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, wordWrap, cursorAnimation, previewSettings }: {
+export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, wordWrap, cursorAnimation, previewSettings, onTabsHiddenChange }: {
   previewSettings: PreviewSettings
   fileName: string
   focused: boolean
@@ -238,6 +238,7 @@ export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, word
   lineNumbers: boolean
   wordWrap: boolean
   cursorAnimation: boolean
+  onTabsHiddenChange?: (hidden: boolean) => void
 }) {
   const context = useLatexWorkspace()
   const document = useStore(context.getDocumentStore(fileName), value => value)
@@ -277,6 +278,7 @@ export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, word
       value={document.content}
       onChange={onChange}
       onCursorOffset={context.onCursorOffset}
+      onTabsHiddenChange={onTabsHiddenChange}
       navigationTarget={context.navigationTarget}
     />
   )
