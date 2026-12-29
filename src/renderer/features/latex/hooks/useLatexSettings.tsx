@@ -35,6 +35,7 @@ const SETTINGS_SECTIONS = [
 const EDITOR_SWITCHES = [
   { key: 'latexFolding', label: '启用代码折叠' },
   { key: 'latexLineNumbers', label: '显示行号' },
+  { key: 'latexWordWrap', label: '自动换行' },
   { key: 'latexCursorAnimation', label: '光标动画' },
   { key: 'latexMathPreview', label: '公式预览' },
   { key: 'latexImagePreview', label: '图片预览' },
@@ -122,6 +123,7 @@ export function useLatexSettings({ timerRef, fileTreeRef }: Options) {
   const [editorSettings, setEditorSettings] = useState({
     latexFolding: true,
     latexLineNumbers: true,
+    latexWordWrap: true,
     latexCursorAnimation: false,
     latexMathPreview: true,
     latexImagePreview: true,
@@ -162,6 +164,7 @@ export function useLatexSettings({ timerRef, fileTreeRef }: Options) {
         setEditorSettings({
           latexFolding: settings.latexFolding !== false,
           latexLineNumbers: settings.latexLineNumbers !== false,
+          latexWordWrap: settings.latexWordWrap !== false,
           latexCursorAnimation: settings.latexCursorAnimation === true,
           latexMathPreview: settings.latexMathPreview !== false,
           latexImagePreview: settings.latexImagePreview !== false,
@@ -427,10 +430,10 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                             { text: 'We evaluate the model on four domains.', color: 'text-text' },
                             { text: '% Results and analysis', color: 'text-muted' },
                           ].map(({ text, color }, index) => (
-                            <div key={text} className="flex items-center gap-3">
+                            <div key={text} className="flex items-start gap-3">
                               {editorSettings.latexLineNumbers && <span className="text-muted">{index + 1}</span>}
                               {editorSettings.latexFolding && <span className="w-4 shrink-0">{index === 0 && <ChevronDown className="size-4 text-muted" />}</span>}
-                              <span className={cn('truncate', color)}>{text}</span>
+                              <span className={cn(editorSettings.latexWordWrap ? 'min-w-0 wrap-anywhere' : 'truncate', color)}>{text}</span>
                             </div>
                           ))}
                         </div>

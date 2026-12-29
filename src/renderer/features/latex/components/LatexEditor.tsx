@@ -88,7 +88,6 @@ const LATEX_EDITOR_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions =
   minimap: { enabled: false },
   scrollBeyondLastLine: false,
   tabSize: 2,
-  wordWrap: 'on',
   padding: { top: 60, bottom: 20 },
   cursorSurroundingLines: 3,
 }
@@ -167,6 +166,7 @@ function LatexEditor({
   focused,
   folding,
   lineNumbers,
+  wordWrap,
   cursorAnimation,
   fileName,
   value,
@@ -180,6 +180,7 @@ function LatexEditor({
   focused: boolean
   folding: boolean
   lineNumbers: boolean
+  wordWrap: boolean
   cursorAnimation: boolean
   fileName: string
   value: string
@@ -241,11 +242,13 @@ function LatexEditor({
     lineHeight,
     folding,
     lineNumbers: lineNumbers ? 'on' : 'off',
+    wordWrap: wordWrap ? 'on' : 'off',
     cursorSmoothCaretAnimation: cursorAnimation ? 'on' : 'off',
   }), [
     cursorAnimation,
     folding,
     lineNumbers,
+    wordWrap,
     fontSize,
     lineHeight,
   ])

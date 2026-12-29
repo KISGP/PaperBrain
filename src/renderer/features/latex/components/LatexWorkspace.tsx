@@ -1054,6 +1054,7 @@ export default function LatexWorkspace({
                                     fileName={activeTab.fileName}
                                     folding={editorSettings.latexFolding}
                                     lineNumbers={editorSettings.latexLineNumbers}
+                                    wordWrap={editorSettings.latexWordWrap}
                                     cursorAnimation={editorSettings.latexCursorAnimation}
                                     previewSettings={editorSettings}
                                   />

@@ -230,12 +230,13 @@ export function LatexWorkspaceHeaderActions() {
   )
 }
 
-export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, cursorAnimation, previewSettings }: {
+export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, wordWrap, cursorAnimation, previewSettings }: {
   previewSettings: PreviewSettings
   fileName: string
   focused: boolean
   folding: boolean
   lineNumbers: boolean
+  wordWrap: boolean
   cursorAnimation: boolean
 }) {
   const context = useLatexWorkspace()
@@ -265,6 +266,7 @@ export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, curs
       focused={focused}
       folding={folding}
       lineNumbers={lineNumbers}
+      wordWrap={wordWrap}
       cursorAnimation={cursorAnimation}
       previewSettings={previewSettings}
       fileName={fileName}
