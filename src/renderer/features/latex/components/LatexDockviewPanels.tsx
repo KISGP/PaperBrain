@@ -241,6 +241,9 @@ export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, word
 }) {
   const context = useLatexWorkspace()
   const document = useStore(context.getDocumentStore(fileName), value => value)
+  const diagnostics = useLatexCompileView(state => state.compileState === 'error' || state.compileState === 'partial'
+    ? state.logLines
+    : undefined)
   const onChange = useCallback(
     (value: string) => context.onChange(fileName, value),
     [context, fileName],
@@ -258,6 +261,7 @@ export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, word
   }
   return (
     <LatexEditor
+      diagnostics={diagnostics}
       onImportImages={context.onImportImages}
       paperId={context.paperId}
       workspaceRoot={context.workspaceRoot}
@@ -398,7 +402,7 @@ function LatexCompileOutputBody({ needsSetup }: { needsSetup: boolean }) {
   )
 }
 
-export function LatexPreviewPanel() {
+export function LatexPreviewPanel({ visible }: { visible: boolean }) {
   const context = useLatexWorkspace()
   const compiledFile = useLatexCompileView(state => state.compiledFile)
   const compileState = useLatexCompileView(state => state.compileState)
@@ -406,6 +410,8 @@ export function LatexPreviewPanel() {
   return (
     <div className="h-full min-h-0 overflow-hidden bg-panel">
       <LatexPdfPreview
+        key={JSON.stringify([context.paperId, context.workspaceRoot, compiledFile])}
+        visible={visible}
         paperId={context.paperId}
         workspaceRoot={context.workspaceRoot}
         entryFile={compiledFile}

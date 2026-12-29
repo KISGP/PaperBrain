@@ -63,6 +63,15 @@ export function LatexPreviewToolbar({
   onCompare,
 }: LatexPreviewToolbarProps) {
   const compileState = useStore(store, state => state.compileState)
+  const needsSetup = useStore(store, state => state.needsSetup)
+  const errorCount = useStore(store, state => state.compileState === 'error' || state.compileState === 'partial'
+    ? state.logLines.filter(line => line.category === 'error').length
+    : 0)
+  const issue = needsSetup
+    ? '请配置 LaTeX 环境'
+    : errorCount
+      ? `${errorCount} 个错误`
+      : ''
   const compiledFile = useStore(store, state => state.compiledFile)
   const previewVersion = useStore(store, state => state.previewVersion)
   const [savingAs, setSavingAs] = useState(false)
@@ -93,14 +102,24 @@ export function LatexPreviewToolbar({
               </LatexToolButton>
             )}
         <LatexToolButton
-          label={`${outputOpen ? '收起' : '展开'}编译输出${compileState === 'idle'
-            ? ''
-            : ` · ${compileLabel}`}`}
+          className="relative"
+          label={`${outputOpen ? '收起' : '展开'}编译输出${issue
+            ? ` · ${issue}`
+            : compileState === 'idle'
+              ? ''
+              : ` · ${compileLabel}`}`}
           aria-expanded={outputOpen}
           aria-pressed={outputOpen}
           onClick={onToggleOutput}
         >
           <SquareTerminal className={cn(compileState === 'success' && 'text-accent', (compileState === 'error' || compileState === 'partial') && 'text-danger-text')} />
+          {(needsSetup || compileState === 'error' || compileState === 'partial') && (
+            <span className="latex-error-count" aria-hidden="true">
+              {errorCount > 99
+                ? '99+'
+                : errorCount || '!'}
+            </span>
+          )}
         </LatexToolButton>
         <LatexToolButton label="PDF 预览" onClick={onCompare} aria-pressed={expanded}>
           <img src="./assets/pdf.svg" alt="" className="size-4" draggable={false} />

@@ -9,7 +9,6 @@ import {
 } from '@shared/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useGridRef } from 'react-resizable-panels'
 import { createStore } from 'zustand/vanilla'
 
 const MAX_LOG_LENGTH = 50_000
@@ -105,6 +104,8 @@ function parseCompileLog(
 }
 
 interface Options {
+  outputCollapsed: boolean
+  revealPreview: () => void
   paperId: string
   workspaceRoot: string
   files: LatexWorkspaceEntry[]
@@ -115,9 +116,9 @@ interface Options {
 }
 
 /**
- * @description 管理编译、日志、预览布局和导出。
+ * @description 管理编译、日志和预览导出。
  */
-export function useLatexCompilation({ paperId, workspaceRoot, files, timerRef, fileTreeRef, settings, documents }: Options) {
+export function useLatexCompilation({ outputCollapsed, revealPreview, paperId, workspaceRoot, files, timerRef, fileTreeRef, settings, documents }: Options) {
   const { autoSaveRef, skipImagesRef, autoCompileRef, autoCompileReadyRef, previewAfterCompile, resolveCompileEntry } = settings
   const {
     missingRef,
@@ -138,52 +139,6 @@ export function useLatexCompilation({ paperId, workspaceRoot, files, timerRef, f
     needsSetup: false,
   })))
   const [diskEntry, setDiskEntry] = useState('')
-  const workspaceGridRef = useGridRef()
-  const comparisonGridRef = useGridRef()
-  const [mode, setMode] = useState<'writing' | 'compare' | 'focus' | 'output'>('writing')
-  const modeRef = useRef(mode)
-  const [keepPreview, setKeepPreview] = useState(false)
-  const restoreModeRef = useRef<typeof mode | null>(null)
-  const panelWidthRef = useRef(50)
-  const outputCollapsed = mode !== 'output'
-  const focused = mode === 'focus'
-  const expanded = mode === 'compare' || mode === 'output'
-  const beforeFocusRef = useRef<Record<string, number> | undefined>(undefined)
-  const switchMode = useCallback((next: typeof mode, automatic = false) => {
-    const current = modeRef.current
-    if (!automatic)
-      restoreModeRef.current = null
-    const grid = workspaceGridRef.current
-    if (!grid || current === next)
-      return
-    modeRef.current = next
-    setKeepPreview(automatic && current === 'compare' && next === 'output')
-    if (next === 'focus') {
-      beforeFocusRef.current = grid.getLayout().columns
-      grid.setLayout({
-        columns: { files: 0, content: 100 },
-      })
-    }
-    else if (current === 'focus') {
-      grid.setLayout({ columns: beforeFocusRef.current })
-    }
-    const wasOpen = current === 'compare' || current === 'output'
-    const open = next === 'compare' || next === 'output'
-    if (wasOpen !== open) {
-      const preview = open ? panelWidthRef.current : 0
-      comparisonGridRef.current?.setLayout({
-        columns: { editor: 100 - preview, preview },
-      })
-    }
-    setMode(next)
-  }, [comparisonGridRef, workspaceGridRef])
-  const showCompileErrors = useCallback(() => {
-    // 连续失败时保留首次出错前的布局，手动打开的日志无需恢复。
-    if (modeRef.current !== 'output') {
-      restoreModeRef.current = modeRef.current
-      switchMode('output', true)
-    }
-  }, [switchMode])
   const compileTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const editVersionRef = useRef<symbol | null>(null)
   const compileSequenceRef = useRef(0)
@@ -252,7 +207,7 @@ export function useLatexCompilation({ paperId, workspaceRoot, files, timerRef, f
           return result
         }
         const compileLog = result.log ?? ''
-        const logLines = collapsedRef.current
+        const logLines = collapsedRef.current && result.ok && result.pdfName
           ? []
           : parseCompileLog(
               compileLog,
@@ -272,17 +227,8 @@ export function useLatexCompilation({ paperId, workspaceRoot, files, timerRef, f
         else {
           compileViewStore.setState({ compileLog, logLines, compileState: 'error' })
         }
-        if (!result.ok || !result.pdfName) {
-          showCompileErrors()
-        }
-        else if (trigger !== 'auto' && previewAfterCompile) {
-          switchMode('compare')
-        }
-        else if (restoreModeRef.current) {
-          const previous = restoreModeRef.current
-          restoreModeRef.current = null
-          switchMode(previous, true)
-        }
+        if (result.ok && result.pdfName && trigger !== 'auto' && previewAfterCompile)
+          revealPreview()
         return result
       }
       catch (e) {
@@ -292,12 +238,9 @@ export function useLatexCompilation({ paperId, workspaceRoot, files, timerRef, f
         logger().error(`[latex] 编译失败 ${entryFile}: ${message}`)
         compileViewStore.setState({
           compileLog: message,
-          logLines: collapsedRef.current
-            ? []
-            : parseCompileLog(message, fileTreeRef.current, paperId, workspaceRoot),
+          logLines: parseCompileLog(message, fileTreeRef.current, paperId, workspaceRoot),
           compileState: 'error',
         })
-        showCompileErrors()
         return { ok: false, log: message }
       }
     },
@@ -308,9 +251,8 @@ export function useLatexCompilation({ paperId, workspaceRoot, files, timerRef, f
       missingRef,
       paperId,
       previewAfterCompile,
-      showCompileErrors,
+      revealPreview,
       skipImagesRef,
-      switchMode,
       workspaceRoot,
     ],
   )
@@ -485,16 +427,6 @@ export function useLatexCompilation({ paperId, workspaceRoot, files, timerRef, f
     compileViewStore,
     diskEntry,
     setDiskEntry,
-    workspaceGridRef,
-    comparisonGridRef,
-    mode,
-    modeRef,
-    keepPreview,
-    panelWidthRef,
-    outputCollapsed,
-    focused,
-    expanded,
-    switchMode,
     resetCompilation,
     editVersionRef,
     invalidateCompilation,

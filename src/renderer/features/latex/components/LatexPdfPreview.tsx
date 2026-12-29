@@ -1,5 +1,6 @@
 import LatexPdfViewport from '@renderer/features/latex/components/LatexPdfViewport'
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
+import { logger } from '@renderer/lib/logger'
 import { FileWarning } from 'lucide-react'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -13,7 +14,7 @@ function PaperSkeleton({ compiling }: { compiling: boolean }) {
   return (
     <div role="status" className="aspect-210/297 w-full overflow-hidden bg-panel px-[8%] pt-[11%] shadow-md ring-1 ring-hairline">
       <span className="sr-only">{compiling ? '正在编译 PDF' : '正在加载 PDF'}</span>
-      <div aria-hidden="true" className="text-muted motion-safe:animate-pulse">
+      <div aria-hidden="true" className="text-muted">
         <div className="mx-auto aspect-26/1 w-4/5 rounded bg-current opacity-25" />
         <div className="mx-auto mt-[3%] aspect-18/1 w-1/3 rounded bg-current opacity-15" />
         <div className="mt-[10%] grid grid-cols-2 gap-[5%]">
@@ -40,6 +41,7 @@ function PaperSkeleton({ compiling }: { compiling: boolean }) {
  * @description 加载 LaTeX 编译结果，并按预览版本刷新 PDF。
  */
 export default function LatexPdfPreview({
+  visible,
   paperId,
   workspaceRoot,
   entryFile,
@@ -47,6 +49,7 @@ export default function LatexPdfPreview({
   version,
   onSynctexEdit,
 }: {
+  visible: boolean
   paperId: string
   workspaceRoot: string
   entryFile: string
@@ -55,14 +58,12 @@ export default function LatexPdfPreview({
   onSynctexEdit?: (point: PdfPreviewSynctexPoint) => void
 }) {
   const compiling = compileState === 'compiling'
-  const documentKey = JSON.stringify([paperId, workspaceRoot, entryFile])
-  const previewKey = JSON.stringify([documentKey, version])
   const [result, setResult] = useState<{
-    key: string
+    version: number
     document: PDFDocumentProxy | null
     error: string
   } | null>(null)
-  const current = result?.key === previewKey
+  const current = result?.version === version
     ? result
     : null
   const canLoad = version >= 1 && !!entryFile
@@ -71,51 +72,52 @@ export default function LatexPdfPreview({
     : null
   const loading = canLoad && current === null
   const error = current?.error ?? ''
-  if (!canLoad && result)
+  if (!canLoad && result) {
     setResult(null)
-
-  const [firstCompile, setFirstCompile] = useState(false)
-  if (compiling && !canLoad && !firstCompile)
-    setFirstCompile(true)
-  if (firstCompile && (error || (!compiling && !canLoad) || (compiling && canLoad)))
-    setFirstCompile(false)
+  }
+  else if (!visible && current?.error) {
+    setResult(current.document
+      ? { ...current, version: 0 }
+      : null)
+  }
 
   useEffect(() => () => {
     if (document)
-      void document.destroy()
+      void document.destroy().catch((error: unknown) => logger().warn(`释放 PDF 预览失败：${String(error)}`))
   }, [document])
 
   useEffect(() => {
-    if (!canLoad)
+    if (!canLoad || !visible || current)
       return
     let alive = true
+    let task: ReturnType<typeof pdfjs.getDocument> | undefined
     void window.api
       .latexPreviewRead(paperId, workspaceRoot, entryFile)
-      .then(bytes => pdfjs.getDocument({
-        data: new Uint8Array(bytes),
-      }).promise)
-      .then(async (next) => {
-        try {
-          await next.getPage(1)
-        }
-        catch (reason) {
-          void next.destroy()
-          throw reason
-        }
-        if (!alive) {
-          void next.destroy()
+      .then(async (bytes) => {
+        if (!alive)
           return
-        }
+        task = pdfjs.getDocument({
+          data: new Uint8Array(bytes),
+        })
+        const next = await task.promise
+        if (!alive)
+          return
+        await next.getPage(1)
+        if (!alive)
+          return
+        // 成功后由显示中的文档接管资源，加载任务只负责未完成的请求。
+        task = undefined
         setResult({
-          key: previewKey,
+          version,
           document: next,
           error: '',
         })
       })
       .catch((reason: unknown) => {
         if (alive) {
+          logger().warn(`读取 PDF 预览失败：${String(reason)}`)
           setResult(previous => ({
-            key: previewKey,
+            version,
             document: previous?.document ?? null,
             error: String((reason as Error)?.message ?? reason),
           }))
@@ -123,18 +125,24 @@ export default function LatexPdfPreview({
       })
     return () => {
       alive = false
+      void task?.destroy().catch((error: unknown) => logger().warn(`取消 PDF 加载失败：${String(error)}`))
     }
   }, [
     canLoad,
     entryFile,
     paperId,
-    previewKey,
+    current,
+    version,
+    visible,
     workspaceRoot,
   ])
 
   let message: ReactNode = null
-  if (loading)
-    message = '正在加载 PDF…'
+  if (!canLoad && !compiling) {
+    message = compileState === 'error'
+      ? '编译失败，请查看编译输出'
+      : '编译后在这里预览 PDF'
+  }
   if (error) {
     message = (
       <span className="flex max-w-md items-center gap-2 text-danger-text">
@@ -146,7 +154,6 @@ export default function LatexPdfPreview({
 
   return (
     <LatexPdfViewport
-      key={documentKey}
       document={document}
       onSynctexEdit={onSynctexEdit}
       busy={compiling || loading}
@@ -154,7 +161,7 @@ export default function LatexPdfPreview({
         ? '编译出错，请查看编译输出'
         : '')}
       showSuccess={compileState === 'success'}
-      initialPlaceholder={firstCompile && !error
+      initialPlaceholder={(compiling || canLoad) && !error
         ? <PaperSkeleton compiling={compiling} />
         : null}
       empty={message && (

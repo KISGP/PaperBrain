@@ -90,7 +90,8 @@ export default function LatexPdfViewport({
   onSynctexEdit?: (point: PdfPreviewSynctexPoint) => void
 }) {
   const viewportRef = useRef<HTMLDivElement>(null)
-  const width = useSettledWidth(viewportRef, 250)
+  const pagesRef = useRef<HTMLDivElement>(null)
+  const width = useSettledWidth(viewportRef)
   const [zoom, setZoom] = useState<Zoom>({ mode: 'fit' })
   const [base, setBase] = useState<{ width: number, height: number, error: string } | null>(null)
   const pendingAnchorRef = useRef<PageAnchor | null>(null)
@@ -154,6 +155,38 @@ export default function LatexPdfViewport({
       : zoom.scale
   }
   const ready = !!document && scale > 0
+  // 拖动时复用已有画布，宽度稳定后才按新比例栅格化并恢复页内位置。
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    const pages = pagesRef.current
+    if (!viewport || !pages || !ready || zoom.mode !== 'fit' || !width)
+      return
+    const observer = new ResizeObserver(([entry]) => {
+      const live = entry.contentRect.width
+      if (live <= 0 || Math.abs(live - width) < 0.5) {
+        pages.style.removeProperty('zoom')
+        return
+      }
+      const bounds = viewport.getBoundingClientRect()
+      const anchor = captureAnchor(viewport, bounds.left + bounds.width / 2, bounds.top)
+      pages.style.zoom = String(live / width)
+      if (anchor && !restoringRef.current) {
+        restoreAnchor(viewport, anchor)
+        readingAnchorRef.current = anchor
+      }
+    })
+    observer.observe(viewport)
+    return () => {
+      observer.disconnect()
+      pages.style.removeProperty('zoom')
+    }
+  }, [ready, width, zoom.mode])
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    const anchor = readingAnchorRef.current
+    if (viewport && anchor && !restoringRef.current && zoom.mode === 'fit' && !pendingAnchorRef.current)
+      restoreAnchor(viewport, anchor)
+  }, [width, zoom.mode])
   const scaleRef = useRef(scale)
   scaleRef.current = scale
 
@@ -263,11 +296,16 @@ export default function LatexPdfViewport({
     }
   }, [document, ready])
 
-  const showSkeleton = !!initialPlaceholder && !painted && !warning && !currentBase?.error
+  const showSkeleton = !!initialPlaceholder && !painted && !failed && !currentBase?.error
   return (
     <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-panel-soft">
-      {showSkeleton && (
-        <div className="absolute inset-0 z-10 overflow-hidden bg-panel-soft p-4">{initialPlaceholder}</div>
+      {initialPlaceholder && (
+        <div
+          aria-hidden={!showSkeleton}
+          className="pointer-events-none absolute inset-0 z-10 overflow-hidden bg-panel-soft p-4 aria-hidden:opacity-0 motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out"
+        >
+          {initialPlaceholder}
+        </div>
       )}
       {document && (!initialPlaceholder || painted || warning) && (
         <div className="latex-pdf-toolbar" role="group" aria-label="PDF 预览工具">
@@ -321,7 +359,7 @@ export default function LatexPdfViewport({
       >
         {ready && document && currentBase
           ? (
-              <div className="flex w-max min-w-full flex-col items-center gap-7">
+              <div ref={pagesRef} className="flex w-max min-w-full flex-col items-center gap-7">
                 {Array.from({ length: document.numPages }, (_, index) => index + 1).map(pageNumber => (
                   <div className="relative" key={pageNumber} data-latex-page={pageNumber}>
                     <PdfPreviewPage

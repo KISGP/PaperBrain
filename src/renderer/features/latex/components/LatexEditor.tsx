@@ -12,6 +12,7 @@ import * as monaco from 'monaco-editor'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import LatexCursorPreview, { type PreviewWorkspace } from './LatexCursorPreview'
+import { type LatexCompileLogLine } from './LatexDockviewPanels'
 
 ensureMonacoConfigured()
 
@@ -168,6 +169,7 @@ function LatexEditor({
   lineNumbers,
   wordWrap,
   cursorAnimation,
+  diagnostics,
   fileName,
   value,
   onChange,
@@ -182,6 +184,7 @@ function LatexEditor({
   lineNumbers: boolean
   wordWrap: boolean
   cursorAnimation: boolean
+  diagnostics?: LatexCompileLogLine[]
   fileName: string
   value: string
   onChange: (value: string) => void
@@ -195,6 +198,32 @@ function LatexEditor({
 }) {
   const [editorInstance, setEditorInstance] = useState<monaco.editor.IStandaloneCodeEditor | null>(null)
   const { files, paperId, workspaceRoot } = workspace
+  useEffect(() => {
+    const model = editorInstance?.getModel()
+    if (!model || !diagnostics)
+      return
+    const markers: monaco.editor.IMarkerData[] = []
+    for (const { category, fileName: path, lineNumber, columnNumber, text } of diagnostics) {
+      if (category !== 'error' || path !== fileName || !lineNumber || lineNumber > model.getLineCount())
+        continue
+      const end = model.getLineMaxColumn(lineNumber)
+      markers.push({
+        severity: monaco.MarkerSeverity.Error,
+        message: text,
+        startLineNumber: lineNumber,
+        startColumn: Math.min(columnNumber || 1, end),
+        endLineNumber: lineNumber,
+        endColumn: end,
+      })
+    }
+    if (!markers.length)
+      return
+    monaco.editor.setModelMarkers(model, 'latex-compile', markers)
+    return () => {
+      if (!model.isDisposed())
+        monaco.editor.setModelMarkers(model, 'latex-compile', [])
+    }
+  }, [diagnostics, editorInstance, fileName])
   useEffect(() => {
     if (editorInstance && /\.tex$/i.test(fileName))
       return registerImageDrop(editorInstance, files, paperId, workspaceRoot, onImportImages)

@@ -31,6 +31,7 @@ const activeCompiles = new Map<string, CompileSession>()
 const compileQueues = new Map<string, Promise<unknown>>()
 const stagedSynctexCompiles = new Map<string, string>()
 const previewOwners = new Map<string, string>()
+const partialPreviews = new Set<string>()
 
 /**
  * @description 同工作区编译串行队列。
@@ -253,7 +254,16 @@ export async function compile(
       })
       if (!result.pdfName)
         return result
+      // 已有完整预览时保留对应的 PDF 与 SyncTeX，避免显示和导出不同版本。
+      if (!result.ok && !partialPreviews.has(output) && existsSync(output)
+        && (!owner || !previewOwners.has(output) || previewOwners.get(output) === owner)) {
+        return { ok: false, log: result.log }
+      }
       publishPreview(nextPdf, output, synctexPath)
+      if (result.ok)
+        partialPreviews.delete(output)
+      else
+        partialPreviews.add(output)
       const stagedKey = `${paperId}::${workspaceRoot}::${entryFile}`
       if (skipImages)
         stagedSynctexCompiles.set(stagedKey, stagingRoot)
@@ -734,8 +744,11 @@ export function cleanupPreviews(retentionValue: unknown): void {
       if (!child.isFile())
         continue
       try {
-        if (lstatSync(target).mtimeMs < cutoff)
+        if (lstatSync(target).mtimeMs < cutoff) {
           rmSync(target, { force: true })
+          partialPreviews.delete(target)
+          previewOwners.delete(target)
+        }
       }
       catch (e) {
         latexLog.warn(`临时预览文件删除失败: ${target}: ${String((e as Error)?.message ?? e)}`)

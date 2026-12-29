@@ -517,7 +517,7 @@ export interface LatexCompileResult {
   ok: boolean
   /** 引擎或引擎/宏包目录尚未配置完整，需要用户到设置页完成 LaTeX 环境配置。 */
   needsSetup?: boolean
-  /** 引擎以零退出码生成的预览 PDF 文件名，可与编译错误同时返回。 */
+  /** 本次发布的预览 PDF 文件名，保留已有预览时省略。 */
   pdfName?: string
   /** 编译输出或失败原因。 */
   log?: string

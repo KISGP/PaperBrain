@@ -35,7 +35,6 @@ interface Options {
   paperId: string
   workspaceRoot: string
   setFiles: React.Dispatch<React.SetStateAction<LatexWorkspaceEntry[]>>
-  activeFile: string
   setActiveFile: (name: string) => void
   setLoading: (loading: boolean) => void
   setLoadError: (error: string) => void
@@ -55,7 +54,6 @@ export function useLatexTabs({
   paperId,
   workspaceRoot,
   setFiles,
-  activeFile,
   setActiveFile,
   setLoading,
   setLoadError,
@@ -100,8 +98,6 @@ export function useLatexTabs({
   const openFilesRef = useRef<string[]>([])
   const openTabsRef = useRef<LatexWorkspaceTabItem[]>([])
   const tabFilesRef = useRef(new Set<string>())
-  const draggedTabRef = useRef('')
-  const tabScrollRef = useRef<HTMLDivElement | null>(null)
   const replaceOpenTabs = useCallback((nextTabs: LatexWorkspaceTabItem[]) => {
     openTabsRef.current = nextTabs
     openFilesRef.current = nextTabs.map(tab => tab.fileName)
@@ -126,16 +122,6 @@ export function useLatexTabs({
       for (const fileName of fileNames) disposeLatexEditorModel(fileName)
     })
   }, [])
-
-  useEffect(() => {
-    if (!activeFile)
-      return
-    const activeTab = [
-      ...(tabScrollRef.current?.querySelectorAll<HTMLElement>('[data-tab-file]') ?? []),
-    ]
-      .find(tab => tab.dataset.tabFile === activeFile)
-    activeTab?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
-  }, [activeFile])
 
   const documentReadsRef = useRef(new Map<string, Promise<void>>())
   const loadDocument = useCallback(async (fileName: string): Promise<void> => {
@@ -739,8 +725,6 @@ export function useLatexTabs({
     navigationSequenceRef,
     tabSelectionSequenceRef,
     openFilesRef,
-    draggedTabRef,
-    tabScrollRef,
     detachFileTab,
     closeFileTab,
     changingEntriesRef,

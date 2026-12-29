@@ -82,6 +82,7 @@ div + .latex-setting-row {
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
+  max-width: calc(100% - 16px);
   white-space: nowrap;
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
@@ -101,8 +102,8 @@ div + .latex-setting-row {
   border-radius: 999px;
   color: var(--color-text);
   background: color-mix(in srgb, var(--color-panel) var(--latex-glass-tint, 52%), transparent);
-  backdrop-filter: blur(4px);
-  box-shadow: inset 0 0 0 1px var(--color-hairline), 0 2px 8px rgb(0 0 0 / 9%);
+  backdrop-filter: blur(12px) saturate(125%);
+  box-shadow: inset 0 0 0 1px var(--color-hairline), 0 2px 6px rgb(0 0 0 / 6%);
 }
 
 /* 深色主题下 PDF 纸张仍是白色，控件需要比编辑器上更深的底色。 */
@@ -128,6 +129,60 @@ div + .latex-setting-row {
 
 .latex-workspace-tabs-scroll {
   scrollbar-width: none;
+  min-width: 0;
+  overscroll-behavior-inline: contain;
+}
+
+.latex-tab-strip {
+  max-width: 100%;
+}
+
+.latex-writing-space,
+.latex-proof {
+  container-type: inline-size;
+}
+
+.latex-proof {
+  border-radius: 10px;
+}
+
+.latex-proof .latex-pdf-toolbar .latex-toolbar-glass {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+@container (width < 360px) {
+  .latex-document-header {
+    inset-inline: 10px;
+    gap: 4px;
+  }
+
+  .latex-toolbar-glass {
+    padding-inline: 4px;
+  }
+
+  .latex-pdf-toolbar .latex-toolbar-glass > .border-r {
+    display: none;
+  }
+}
+
+.latex-error-count {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  min-width: 15px;
+  height: 15px;
+  padding-inline: 3px;
+  border-radius: 99px;
+  background: var(--color-danger-text);
+  color: var(--color-panel);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 .latex-manuscript .latex-pdf-toolbar {
@@ -141,7 +196,8 @@ div + .latex-setting-row {
 
 .latex-studio {
   container-type: inline-size;
-  --latex-rail-width: 2.75rem;
+  --latex-rail-width: 2.5rem;
+  --latex-glass-tint: 80%;
 }
 
 .latex-studio:not([data-mode="focus"]) {
@@ -149,7 +205,7 @@ div + .latex-setting-row {
 }
 
 .latex-studio .latex-manuscript {
-  padding: 0 8px;
+  padding: 0 6px;
 }
 
 .latex-studio .latex-workspace-tab-drag:only-child .latex-workspace-tab {
@@ -170,6 +226,53 @@ div + .latex-setting-row {
   background: transparent;
 }
 
+/* 收起时用旧快照覆盖尚未收完的网格，展开时直接显示实时布局。 */
+.latex-studio:is([data-panel-motion="proof"], [data-panel-motion="focus"]):is([data-mode="compare"], [data-mode="output"]) .latex-proof {
+  view-transition-name: latex-proof;
+}
+
+.latex-studio:is([data-panel-motion="focus"], [data-panel-motion="files"]):not([data-mode="focus"]) .latex-navigation[data-collapsed="false"] {
+  view-transition-name: latex-files;
+}
+
+:root:active-view-transition-type(latex-panels)::view-transition {
+  pointer-events: none;
+}
+
+:root:active-view-transition-type(latex-panels)::view-transition-old(root) {
+  display: none;
+}
+
+:root:active-view-transition-type(latex-panels)::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-group(latex-proof),
+::view-transition-group(latex-files) {
+  animation-duration: 150ms;
+  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  --latex-panel-clip: inset(0 0 0 100%);
+}
+
+::view-transition-group(latex-files) {
+  --latex-panel-clip: inset(0 100% 0 0);
+}
+
+::view-transition-old(latex-proof):only-child,
+::view-transition-old(latex-files):only-child {
+  animation: latex-panel-exit 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes latex-panel-exit {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: var(--latex-panel-clip);
+  }
+}
+
 .latex-tools {
   display: flex;
   flex-direction: column;
@@ -180,10 +283,16 @@ div + .latex-setting-row {
 }
 
 .latex-tools button {
-  border-radius: 7px;
+  color: var(--color-muted);
+  border-radius: 9px;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
 }
 
-.latex-tools button:enabled:not([aria-disabled="true"]):hover,
+.latex-tools button:enabled:not([aria-disabled="true"]):hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
 .latex-tools button[aria-pressed="true"] {
   color: var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 12%, transparent);
@@ -196,7 +305,7 @@ div + .latex-setting-row {
 
 .latex-workspace-tab-drag {
   flex: none;
-  max-width: 320px;
+  max-width: clamp(112px, 42cqi, 240px);
   cursor: grab;
 }
 
@@ -224,8 +333,15 @@ div + .latex-setting-row {
 }
 
 .latex-workspace-tab.is-active {
-  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 11%, transparent);
   color: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .latex-studio .latex-workspace-tab,
+  .latex-studio .latex-tools button {
+    transition: none;
+  }
 }
 
 .latex-workspace-tab-drag:hover .latex-workspace-tab:not(.is-active) {

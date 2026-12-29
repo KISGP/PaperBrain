@@ -1,14 +1,14 @@
 import { DiffEditor } from '@monaco-editor/react'
-import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
 import { TooltipProvider } from '@renderer/components/ui/Tooltip'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import DocumentRecovery, { DocumentNotice } from '@renderer/components/widget/DocumentRecovery'
-import { LatexAssetPreviewPanel, type LatexCompileLogLine, LatexCompilePanel, LatexCompileViewContext, LatexFilesPanel, LatexPreviewPanel, LatexSourcePanel, LatexSyncPanel, LatexWorkspaceContext, LatexWorkspaceHeaderActions, LatexWorkspaceTab } from '@renderer/features/latex/components/LatexDockviewPanels'
+import { LatexAssetPreviewPanel, type LatexCompileLogLine, LatexCompilePanel, LatexCompileViewContext, LatexFilesPanel, LatexPreviewPanel, LatexSourcePanel, LatexSyncPanel, LatexWorkspaceContext, LatexWorkspaceHeaderActions } from '@renderer/features/latex/components/LatexDockviewPanels'
 import LatexOutline from '@renderer/features/latex/components/LatexOutline'
 import { LatexPreviewToolbar, LatexToolButton } from '@renderer/features/latex/components/LatexPreviewToolbar'
+import LatexTabStrip from '@renderer/features/latex/components/LatexTabStrip'
 import LatexToolbarGlass from '@renderer/features/latex/components/LatexToolbarGlass'
 import LatexWorkspaceSearch from '@renderer/features/latex/components/LatexWorkspaceSearch'
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
@@ -16,16 +16,17 @@ import { useLatexAnalysis } from '@renderer/features/latex/hooks/useLatexAnalysi
 import { useLatexCompilation } from '@renderer/features/latex/hooks/useLatexCompilation'
 import { AUTOSAVE_MS, type DirtyDecision, useLatexDocuments } from '@renderer/features/latex/hooks/useLatexDocuments'
 import { useLatexFileOperations } from '@renderer/features/latex/hooks/useLatexFileOperations'
+import { useLatexLayout } from '@renderer/features/latex/hooks/useLatexLayout'
+import { useLatexNavigation } from '@renderer/features/latex/hooks/useLatexNavigation'
 import { useLatexSearch } from '@renderer/features/latex/hooks/useLatexSearch'
 import { DEFAULT_MAIN_ENTRY_FILE, LatexSettingsDialog, useLatexSettings } from '@renderer/features/latex/hooks/useLatexSettings'
 import { useLatexTabs } from '@renderer/features/latex/hooks/useLatexTabs'
 import { type OutlineEntry } from '@renderer/features/latex/lib/latexAnalysis'
 import { restoreLatexTabs, saveLatexTabs } from '@renderer/features/latex/lib/latexTabState'
-import { getTabTitle, normalizeBatchPaths } from '@renderer/features/latex/lib/latexWorkspacePaths'
+import { normalizeBatchPaths } from '@renderer/features/latex/lib/latexWorkspacePaths'
 import { createOverleafSyncRunStore } from '@renderer/features/latex/lib/overleafSyncRun'
 import { cn } from '@renderer/lib/cn'
 import { emit } from '@renderer/lib/ipc'
-import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import {
@@ -43,7 +44,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Cell, Grid, type GridImperativeHandle, Gridline } from 'react-resizable-panels'
+import { Cell, Grid, Gridline } from 'react-resizable-panels'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import './LatexWorkspace.css'
@@ -60,21 +61,6 @@ interface Props {
   workspaceRoot: string
   initialFile: string
   restoreSelection: boolean
-}
-
-function toggleGridTrack(
-  grid: GridImperativeHandle | null,
-  axis: 'column' | 'row',
-  id: string,
-  setCollapsed: (collapsed: boolean) => void,
-): void {
-  if (!grid)
-    return
-  const track = grid.getTrackById(axis, id)
-  if (track.isCollapsed())
-    track.expand()
-  else track.collapse()
-  setCollapsed(track.isCollapsed())
 }
 
 /**
@@ -107,7 +93,6 @@ export default function LatexWorkspace({
       : { ...current, loading: nextLoading })
   }, [])
   const [loadError, setLoadError] = useState('')
-  const [filesCollapsed, setFilesCollapsed] = useState(false)
   const [overleafSyncRunStore] = useState(createOverleafSyncRunStore)
   const overleafSyncBusy = useStore(overleafSyncRunStore, state => state.phase !== 'idle')
   const syncLabel = useStore(overleafSyncRunStore, (state) => {
@@ -132,14 +117,33 @@ export default function LatexWorkspace({
       : '同步'
   })
 
-  const [dropTargetFile, setDropTargetFile] = useState('')
-  // 文件列模式与搜索状态仅在当前会话内保留。
-  const [filesPanelMode, setFilesPanelMode] = useState<'files' | 'outline' | 'search' | 'overleaf'>('files')
-  const filesPanelModeRef = useRef(filesPanelMode)
-  filesPanelModeRef.current = filesPanelMode
-  const [searchFocusRequest, setSearchFocusRequest] = useState(0)
-
   const workspaceElementRef = useRef<HTMLDivElement>(null)
+  const layout = useLatexLayout(workspaceElementRef, paperId, workspaceRoot)
+  const {
+    workspaceGridRef,
+    comparisonGridRef,
+    mode,
+    retainedPreviewWidth,
+    initialFilesWidth,
+    rememberWidth,
+    outputCollapsed,
+    focused,
+    expanded,
+    switchMode,
+    toggleFocus,
+    toggleOutputPanel,
+    togglePreview,
+    revealPreview,
+  } = layout
+  const {
+    filesCollapsed,
+    setFilesCollapsed,
+    filesPanelMode,
+    filesPanelModeRef,
+    searchFocusRequest,
+    selectSidebarView,
+    openOverleafPanel,
+  } = useLatexNavigation(workspaceElementRef, layout)
   const [outlineCursorStore] = useState(() => createStore<{ offset: number }>(() => ({ offset: 0 })))
   const timerRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const initialTabsOpenedRef = useRef(false)
@@ -186,6 +190,8 @@ export default function LatexWorkspace({
   const { outlineRoots, analysisTimersRef, scheduleLatexAnalysis, scanWorkspaceIndex } = analysis
 
   const compilation = useLatexCompilation({
+    outputCollapsed,
+    revealPreview,
     paperId,
     workspaceRoot,
     files,
@@ -198,16 +204,6 @@ export default function LatexWorkspace({
     compileViewStore,
     diskEntry,
     setDiskEntry,
-    workspaceGridRef,
-    comparisonGridRef,
-    mode,
-    modeRef,
-    keepPreview,
-    panelWidthRef,
-    outputCollapsed,
-    focused,
-    expanded,
-    switchMode,
     resetCompilation,
     editVersionRef,
     compileFile,
@@ -221,7 +217,6 @@ export default function LatexWorkspace({
     paperId,
     workspaceRoot,
     setFiles,
-    activeFile,
     setActiveFile,
     setLoading,
     setLoadError,
@@ -246,17 +241,12 @@ export default function LatexWorkspace({
     setCompare,
     navigationSequenceRef,
     tabSelectionSequenceRef,
-    draggedTabRef,
-    tabScrollRef,
-    closeFileTab,
     reconcileDocuments,
     resolveConflict,
-    reorderOpenTabs,
     selectFile,
     navigateToDiagnostic,
     handleSynctexEdit,
     refreshWorkspaceFiles,
-    closeFileTabs,
   } = tabs
 
   const fileOperations = useLatexFileOperations({
@@ -556,48 +546,6 @@ export default function LatexWorkspace({
 
   const manualEntry = resolveCompileEntry(activeFile)
 
-  const expandSidebar = useCallback(() => {
-    if (focused)
-      switchMode('writing')
-    const track = workspaceGridRef.current?.getTrackById('column', 'files')
-    if (track?.isCollapsed()) {
-      track.expand()
-      setFilesCollapsed(false)
-    }
-  }, [focused, switchMode, workspaceGridRef])
-
-  const openWorkspaceSearch = useCallback(() => {
-    expandSidebar()
-    setFilesPanelMode('search')
-    setSearchFocusRequest(value => value + 1)
-  }, [expandSidebar])
-
-  const selectSidebarView = (view: typeof filesPanelMode) => {
-    if (!filesCollapsed && filesPanelMode === view) {
-      toggleGridTrack(workspaceGridRef.current, 'column', 'files', setFilesCollapsed)
-      return
-    }
-    if (view === 'search') {
-      openWorkspaceSearch()
-      return
-    }
-    expandSidebar()
-    setFilesPanelMode(view)
-  }
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || !event.shiftKey || event.key.toLowerCase() !== 'f')
-        return
-      if (!(event.target instanceof Node) || !workspaceElementRef.current?.contains(event.target))
-        return
-      event.preventDefault()
-      openWorkspaceSearch()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [openWorkspaceSearch])
-
   const navigateSearchMatch = useCallback(async (
     fileName: string,
     match: { lineNumber: number, columnNumber: number },
@@ -629,17 +577,6 @@ export default function LatexWorkspace({
       requestId: ++navigationSequenceRef.current,
     })
   }, [activeFileRef, navigationSequenceRef, setNavigationTarget])
-
-  const toggleOutputPanel = useCallback(() => {
-    switchMode(modeRef.current === 'output'
-      ? 'writing'
-      : 'output')
-  }, [modeRef, switchMode])
-
-  const openOverleafPanel = useCallback(() => {
-    expandSidebar()
-    setFilesPanelMode('overleaf')
-  }, [expandSidebar])
 
   // 顶栏同步入口仅投递手动同步信号，面板按绑定状态决定是否展开。
   const triggerOverleafSync = useCallback(() => {
@@ -827,9 +764,7 @@ export default function LatexWorkspace({
                 onSaveAs={() => savePreview('disk')}
                 onSync={triggerOverleafSync}
                 expanded={mode === 'compare'}
-                onCompare={() => switchMode(mode === 'compare'
-                  ? 'writing'
-                  : 'compare')}
+                onCompare={togglePreview}
               />
             </div>
           )}
@@ -838,14 +773,14 @@ export default function LatexWorkspace({
             columns={[
               {
                 id: 'files',
-                defaultSize: '18%',
+                defaultSize: `${initialFilesWidth}%`,
                 minSize: 155,
                 collapsedSize: 0,
                 collapsible: true,
               },
               {
                 id: 'content',
-                defaultSize: '82%',
+                defaultSize: `${100 - initialFilesWidth}%`,
                 minSize: expanded ? 480 : 280,
               },
             ]}
@@ -853,12 +788,16 @@ export default function LatexWorkspace({
               { id: 'body', minSize: 0 },
             ]}
             gridRef={workspaceGridRef}
-            onLayoutChanged={({ columns }) => setFilesCollapsed(columns.files === 0)}
+            onLayoutChanged={({ columns }, { isUserInteraction }) => {
+              setFilesCollapsed(columns.files === 0)
+              if (isUserInteraction)
+                rememberWidth('files', columns.files)
+            }}
             resizeTargetMinimumSize={{ coarse: 14, fine: 8 }}
-            className="h-full min-h-0 min-w-0 overflow-hidden"
+            className="latex-layout-grid h-full min-h-0 min-w-0 overflow-hidden"
           >
             <Cell row={0} column={0} className="min-h-0 min-w-0 overflow-hidden">
-              <div className="latex-navigation flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
+              <div data-collapsed={filesCollapsed} className="latex-navigation flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
                 <div
                   id={sidebarContentId}
                   className={cn('flex min-w-0 flex-1 flex-col overflow-hidden', filesCollapsed && 'hidden')}
@@ -926,136 +865,24 @@ export default function LatexWorkspace({
                     if (!isUserInteraction || !expanded)
                       return
                     if (columns.preview === 0)
-                      switchMode('writing')
+                      switchMode('writing', false)
                     else
-                      panelWidthRef.current = columns.preview
+                      rememberWidth('preview', columns.preview)
                   }}
                   resizeTargetMinimumSize={{ coarse: 14, fine: 8 }}
-                  className="h-full min-h-0 min-w-0 overflow-hidden"
+                  className="latex-layout-grid h-full min-h-0 min-w-0 overflow-hidden"
                 >
                   <Cell row={0} column={0} className="min-h-0 min-w-0 overflow-hidden">
                     <div className="latex-writing-space h-full">
                       <div className="latex-manuscript relative isolate mx-auto flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
                         <div className="latex-document-header pointer-events-none absolute inset-x-5 top-3 z-10 flex items-center gap-2">
                           <div className="flex min-w-0 flex-1 justify-center">
-                            <div className="latex-tab-strip pointer-events-auto relative isolate min-w-0" hidden={!openTabs.length}>
-                              <LatexToolbarGlass>
-                                <div
-                                  ref={tabScrollRef}
-                                  className="latex-workspace-tabs-scroll overflow-x-auto rounded-full"
-                                  onWheel={({ currentTarget, deltaY, deltaX, ctrlKey }) => {
-                                    if (!ctrlKey && !deltaX)
-                                      currentTarget.scrollLeft += deltaY
-                                  }}
-                                >
-                                  <div
-                                    className="flex w-max items-center gap-1"
-                                    role="group"
-                                    aria-label="打开的文件"
-                                  >
-                                    {openTabs.map((tab, tabIndex) => (
-                                      <ContextMenu.Root key={tab.fileName}>
-                                        <ContextMenu.Trigger asChild>
-                                          <div
-                                            role="presentation"
-                                            data-tab-file={tab.fileName}
-                                            draggable
-                                            className={cn(
-                                              'latex-workspace-tab-drag',
-                                              dropTargetFile === tab.fileName && 'is-drop-target',
-                                            )}
-                                            onDragStart={(event) => {
-                                              if ((event.target as HTMLElement).closest('[data-tab-close]')) {
-                                                event.preventDefault()
-                                                return
-                                              }
-                                              draggedTabRef.current = tab.fileName
-                                              event.dataTransfer.effectAllowed = 'move'
-                                              event.dataTransfer.setData('text/plain', tab.fileName)
-                                            }}
-                                            onDragOver={(event) => {
-                                              if (!draggedTabRef.current)
-                                                return
-                                              event.preventDefault()
-                                              event.dataTransfer.dropEffect = 'move'
-                                              setDropTargetFile(tab.fileName)
-                                            }}
-                                            onDragLeave={(event) => {
-                                              if (!event.currentTarget.contains(event.relatedTarget as Node | null))
-                                                setDropTargetFile('')
-                                            }}
-                                            onDrop={(event) => {
-                                              event.preventDefault()
-                                              const fileName = draggedTabRef.current || event.dataTransfer.getData('text/plain')
-                                              const bounds = event.currentTarget.getBoundingClientRect()
-                                              reorderOpenTabs(
-                                                fileName,
-                                                tab.fileName,
-                                                event.clientX >= bounds.left + bounds.width / 2,
-                                              )
-                                              draggedTabRef.current = ''
-                                              setDropTargetFile('')
-                                            }}
-                                            onDragEnd={() => {
-                                              draggedTabRef.current = ''
-                                              setDropTargetFile('')
-                                            }}
-                                          >
-                                            <LatexWorkspaceTab
-                                              fileName={tab.fileName}
-                                              previewKind={tab.previewKind}
-                                              title={getTabTitle(tab.fileName, openTabs)}
-                                              active={activeFile === tab.fileName}
-                                              onActivate={() => { void selectFile(tab.fileName, false) }}
-                                              onClose={() => { void closeFileTab(tab.fileName) }}
-                                            />
-                                          </div>
-                                        </ContextMenu.Trigger>
-                                        <ContextMenu.Portal>
-                                          <ContextMenu.Content className={MENU_PANEL_CLS}>
-                                            <ContextMenu.Item
-                                              disabled={tabIndex >= openTabs.length - 1}
-                                              className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
-                                              onSelect={() => {
-                                                void closeFileTabs(openTabs.slice(tabIndex + 1).map(item => item.fileName))
-                                              }}
-                                            >
-                                              关闭右侧标签
-                                            </ContextMenu.Item>
-                                            <ContextMenu.Item
-                                              disabled={openTabs.length <= 1}
-                                              className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
-                                              onSelect={() => {
-                                                void closeFileTabs(
-                                                  openTabs.filter(item => item.fileName !== tab.fileName).map(item => item.fileName),
-                                                  tab.fileName,
-                                                )
-                                              }}
-                                            >
-                                              关闭其他标签
-                                            </ContextMenu.Item>
-                                            <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
-                                            <ContextMenu.Item
-                                              className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
-                                              onSelect={() => {
-                                                void closeFileTabs(openTabs.map(item => item.fileName))
-                                              }}
-                                            >
-                                              关闭所有标签
-                                            </ContextMenu.Item>
-                                          </ContextMenu.Content>
-                                        </ContextMenu.Portal>
-                                      </ContextMenu.Root>
-                                    ))}
-                                  </div>
-                                </div>
-                              </LatexToolbarGlass>
-                            </div>
+                            <LatexTabStrip activeFile={activeFile} tabs={tabs} />
                           </div>
                           <div className="latex-editor-actions pointer-events-auto relative isolate shrink-0">
                             <LatexToolbarGlass>
                               {!focused && <LatexWorkspaceHeaderActions />}
-                              <Button variant="ghost" size="icon-sm" onClick={() => switchMode(focused ? 'writing' : 'focus')} title={focused ? '退出专注写作' : '专注写作'} aria-label={focused ? '退出专注写作' : '专注写作'}>
+                              <Button variant="ghost" size="icon-sm" onClick={toggleFocus} title={focused ? '退出专注写作' : '专注写作'} aria-label={focused ? '退出专注写作' : '专注写作'}>
                                 {focused
                                   ? <Minimize2 />
                                   : <Maximize2 />}
@@ -1095,9 +922,15 @@ export default function LatexWorkspace({
                   />
                   <Cell row={0} column={1} className="min-h-0 min-w-0 overflow-hidden">
                     <div className="latex-proof relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
-                      {(mode === 'compare' || keepPreview) && (
-                        <div className={keepPreview ? 'invisible absolute inset-0' : 'h-full min-h-0'}>
-                          <LatexPreviewPanel />
+                      {(mode === 'compare' || retainedPreviewWidth > 0) && (
+                        <div
+                          className={retainedPreviewWidth ? 'invisible absolute inset-y-0 left-0' : 'h-full min-h-0'}
+                          style={retainedPreviewWidth
+                            ? { width: retainedPreviewWidth }
+                            : undefined}
+                          inert={retainedPreviewWidth > 0}
+                        >
+                          <LatexPreviewPanel visible={mode === 'compare'} />
                         </div>
                       )}
                       {mode === 'output' && <LatexCompilePanel />}
