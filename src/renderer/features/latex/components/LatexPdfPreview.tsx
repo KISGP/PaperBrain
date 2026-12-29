@@ -5,7 +5,7 @@ import { FileWarning } from 'lucide-react'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { type PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { type LatexCompileViewState } from './LatexDockviewPanels'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
@@ -47,6 +47,7 @@ export default function LatexPdfPreview({
   entryFile,
   compileState,
   version,
+  jumpRef,
   onSynctexEdit,
 }: {
   visible: boolean
@@ -55,6 +56,7 @@ export default function LatexPdfPreview({
   entryFile: string
   compileState: LatexCompileViewState['compileState']
   version: number
+  jumpRef: Ref<(fileName: string, line: number) => void>
   onSynctexEdit?: (point: PdfPreviewSynctexPoint) => void
 }) {
   const compiling = compileState === 'compiling'
@@ -72,6 +74,31 @@ export default function LatexPdfPreview({
     : null
   const loading = canLoad && current === null
   const error = current?.error ?? ''
+  const sequenceRef = useRef(0)
+  const [jump, setJump] = useState<{ version: number, point: PdfPreviewSynctexPoint } | null>(null)
+  if (jump && (!visible || jump.version !== version))
+    setJump(null)
+  useLayoutEffect(() => () => {
+    sequenceRef.current++
+  }, [visible, version])
+  useImperativeHandle(jumpRef, () => (fileName, line) => {
+    if (!canLoad)
+      return
+    const request = ++sequenceRef.current
+    setJump(null)
+    void window.api.latexPreviewSynctexView(paperId, workspaceRoot, entryFile, fileName, line)
+      .then((point) => {
+        if (point && request === sequenceRef.current)
+          setJump({ version, point })
+      })
+      .catch((reason: unknown) => logger().warn(`大纲定位 PDF 失败：${String(reason)}`))
+  }, [
+    canLoad,
+    entryFile,
+    paperId,
+    version,
+    workspaceRoot,
+  ])
   if (!canLoad && result) {
     setResult(null)
   }
@@ -155,6 +182,9 @@ export default function LatexPdfPreview({
   return (
     <LatexPdfViewport
       document={document}
+      jump={current && !error
+        ? jump?.point
+        : undefined}
       onSynctexEdit={onSynctexEdit}
       busy={compiling || loading}
       failure={error || (compileState === 'error' || compileState === 'partial'

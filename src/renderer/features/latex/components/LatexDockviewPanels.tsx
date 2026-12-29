@@ -18,7 +18,7 @@ import {
   Settings2,
   X,
 } from 'lucide-react'
-import { createContext, use, useCallback } from 'react'
+import { createContext, type Ref, use, useCallback } from 'react'
 import { useStore } from 'zustand'
 import { type StoreApi } from 'zustand/vanilla'
 
@@ -402,7 +402,10 @@ function LatexCompileOutputBody({ needsSetup }: { needsSetup: boolean }) {
   )
 }
 
-export function LatexPreviewPanel({ visible }: { visible: boolean }) {
+export function LatexPreviewPanel({ visible, jumpRef }: {
+  visible: boolean
+  jumpRef: Ref<(fileName: string, line: number) => void>
+}) {
   const context = useLatexWorkspace()
   const compiledFile = useLatexCompileView(state => state.compiledFile)
   const compileState = useLatexCompileView(state => state.compileState)
@@ -417,6 +420,7 @@ export function LatexPreviewPanel({ visible }: { visible: boolean }) {
         entryFile={compiledFile}
         compileState={compileState}
         version={previewVersion}
+        jumpRef={visible ? jumpRef : null}
         onSynctexEdit={context.onSynctexEdit}
       />
     </div>

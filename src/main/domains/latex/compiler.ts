@@ -11,7 +11,7 @@ import { attachmentPath } from '@main/infra/paths'
 import { serialWorker } from '@main/infra/serialWorker'
 import { sanitizeId } from '@shared/lib/sanitize'
 import { LATEX_PREVIEW_RETENTION_DAYS, LATEX_PREVIEW_RETENTION_DEFAULT } from '@shared/lib/settingsMeta'
-import { type LatexCompileResult, type LatexSynctexEditResult } from '@shared/types'
+import { type LatexCompileResult, type LatexSynctexEditResult, type LatexSynctexPoint } from '@shared/types'
 import { app, BrowserWindow, dialog, type SaveDialogOptions, session } from 'electron'
 import log from 'electron-log/main'
 import { access, constants, copy, type Dirent, existsSync, lstatSync, mkdir, mkdtemp, readdirSync, readFile, remove, renameSync, rm, rmdirSync, rmSync, writeFile } from 'fs-extra'
@@ -592,6 +592,48 @@ async function stagedInsertionLine(root: string, entryFile: string): Promise<num
   if (!match)
     return null
   return source.slice(0, match.index).split('\n').length
+}
+
+/**
+ * @description 查询指定源文件中最接近大纲行的预览位置。
+ * @returns 页面坐标，缺少同步数据或同文件记录时返回空值。
+ */
+export async function synctexView(
+  core: Core,
+  paperId: string,
+  workspaceRoot: string,
+  entryFile: string,
+  fileName: string,
+  lineNumber: number,
+): Promise<LatexSynctexPoint | null> {
+  if (!Number.isSafeInteger(lineNumber) || lineNumber < 1)
+    throw new Error('源码行号无效')
+  if (extname(entryFile).toLowerCase() !== '.tex')
+    throw new Error('编译入口必须是 .tex 文件')
+  const root = workspaceDirectory(core, paperId, workspaceRoot)
+  const entry = workspaceFile(root, entryFile)
+  const source = workspaceFile(root, fileName)
+  const stagingRoot = stagedSynctexCompiles.get(`${paperId}::${workspaceRoot}::${entryFile}`)
+  const staged = stagingRoot || (getSettings(core) as Record<string, unknown>).latexSkipImages === true
+  if (staged && !relative(entry, source)) {
+    const insertion = await stagedInsertionLine(root, entryFile)
+    if (insertion !== null && lineNumber >= insertion)
+      lineNumber += imageDraftPreambleLines()
+  }
+  try {
+    const result = await querySynctex({
+      path: previewSynctexPath(paperId, workspaceRoot, entryFile),
+      root,
+      stagingRoot,
+      fileName,
+      lineNumber,
+    })
+    return result.point ?? null
+  }
+  catch (error) {
+    latexLog.warn(`查询 PDF 位置失败：${fileName}: ${String(error)}`)
+    return null
+  }
 }
 
 /**

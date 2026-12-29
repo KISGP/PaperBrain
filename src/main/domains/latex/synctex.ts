@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
+import { relative, resolve } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { fileVersion } from '@main/infra/files/version'
 import { serveWorker } from '@main/infra/serialWorker'
+import { type LatexSynctexPoint } from '@shared/types'
 
 /** 1bp 对应的 TeX 缩放点数（1pt = 72/72.27bp，1pt = 65536sp）。 */
 const SP_PER_BP = 65536 * 72.27 / 72
@@ -21,8 +23,11 @@ export interface SynctexSourceHit {
   column: number
 }
 
-export interface SynctexJob { path: string, pageNumber: number, x: number, y: number }
+export type SynctexJob
+  = | { path: string, pageNumber: number, x: number, y: number }
+    | { path: string, root: string, stagingRoot?: string, fileName: string, lineNumber: number }
 export interface SynctexQueryOutcome {
+  point?: LatexSynctexPoint
   hit: SynctexSourceHit | null
   rawPath?: string
   missing?: boolean
@@ -206,7 +211,8 @@ function indexSynctex(data: Buffer) {
 
 let cached: { path: string, version: string, index: ReturnType<typeof indexSynctex> } | undefined
 
-serveWorker(({ path, pageNumber, x, y }: SynctexJob): SynctexQueryOutcome => {
+serveWorker((job: SynctexJob): SynctexQueryOutcome => {
+  const { path } = job
   let version: string
   try {
     version = fileVersion(path)
@@ -223,6 +229,33 @@ serveWorker(({ path, pageNumber, x, y }: SynctexJob): SynctexQueryOutcome => {
       index: indexSynctex(readFileSync(path)),
     }
   }
+  if ('lineNumber' in job) {
+    const tags = new Set<number>()
+    const source = resolve(job.root, job.fileName)
+    const staged = job.stagingRoot && resolve(job.stagingRoot, job.fileName)
+    for (const [tag, raw] of cached.index.inputPaths) {
+      const input = resolve(job.root, raw.replaceAll('\\', '/'))
+      if (!relative(source, input) || (staged && !relative(staged, input)))
+        tags.add(tag)
+    }
+    let distance = Infinity
+    let point: LatexSynctexPoint | undefined
+    for (const [pageNumber, targets] of cached.index.pages) {
+      for (const record of targets) {
+        if (!tags.has(record.tag) || record.line < 1 || !Number.isFinite(record.y0) || !Number.isFinite(record.x0))
+          continue
+        const delta = Math.abs(record.line - job.lineNumber)
+        if (delta >= distance)
+          continue
+        distance = delta
+        point = { pageNumber, x: record.x0, y: record.y0 }
+        if (!delta)
+          return { hit: null, point }
+      }
+    }
+    return { hit: null, point }
+  }
+  const { pageNumber, x, y } = job
   const records = cached.index.pages.get(pageNumber) ?? []
   let best: { record: ParsedSynctexTarget, area: number } | null = null
   for (const record of records) {

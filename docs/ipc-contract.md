@@ -105,6 +105,8 @@ LaTeX 工作区关闭确认先通过 `latex-workspace-ready` 标记关闭监听�
 
 LaTeX 环境命令由 `src/main/domains/latex/commands.ts` 注册：`latex_engine_status`、`latex_engine_install`、`latex_engine_cancel`、`latex_project_create`、`latex_workspace_files`、`latex_workspace_create`、`latex_workspace_rename`、`latex_workspace_batch`、`latex_workspace_import`、`latex_workspace_asset_read` 等；`latex_workspace_batch` 接受 `copy`、`move`、`delete` 操作并逐项返回结果，单项失败不会中止后续条目；`latex_workspace_asset_read` 只读取当前工作区内受支持的图片或 PDF，并拒绝越界路径与软链接；`latex_compile` 的 `skipImages` 控制普通图片占位预览，PDF 页面导入仍正常编译，引擎或引擎/宏包目录未配置时返回 `needsSetup` 由渲染层引导到 设置 → LaTeX；工作区文件操作限制在当前工作区，拒绝软链接，系统拖入的普通文件和文件夹会复制到工作区并保留目录结构，目标同名文件先返回冲突清单，再由渲染层选择统一覆盖或跳过，同名文件夹会合并；内部拖动会移动当前选中条目组；`attach-copy-*` 复用附件复制进度事件，删除会永久清理磁盘文件和附件记录；`latex-engine-progress` 广播安装开始、下载字节数及完成、失败或取消状态。
 
+`latex_preview_synctex_view` 根据当前编译入口、工作区相对源文件路径和一基行号查询 PDF 位置。跳图编译时仅调整入口文件的行号。优先匹配同一行，否则取同文件中行号最近的记录。返回一基页码和相对页面左上角的 PDF bp 坐标，缺少同步数据或匹配记录时返回 `null`。查询不触发编译。
+
 `latex_compile` 发布新预览时返回 `pdfName`。若有可恢复错误且已有完整预览，保留原 PDF 和 SyncTeX，仅返回失败及日志。没有完整预览时允许发布带错误的 PDF，同时返回 `ok: false`。非零退出时仅清理本次临时产物。
 
 `latex_preview_synctex_edit` 反查预览 PDF 上的一个点（页面左上原点 PDF bp 坐标）对应的源码位置。编译带 `--synctex`，发布新 PDF 时一并更新同步数据，保留旧 PDF 时保留原同步数据。返回 `ok` 命中（工作区相对源文件路径 + 一基行列号）、`missing`（同步数据缺失或已过期）或 `unmapped`（该区域无源码记录，如 `\includepdf` 导入页）。跳图编译在入口文件注入 preamble，命中入口文件时行号按注入点回移。渲染层预览页叠加 TextLayer，双击命中文字才发起反查，命中后经 `navigationTarget` 跳转源码。

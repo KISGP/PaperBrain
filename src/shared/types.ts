@@ -524,6 +524,18 @@ export interface LatexCompileResult {
 }
 
 /**
+ * @description 预览页上的 SyncTeX 坐标。
+ */
+export interface LatexSynctexPoint {
+  /** 一基页码。 */
+  pageNumber: number
+  /** 相对页面左上角的横坐标（PDF bp）。 */
+  x: number
+  /** 相对页面左上角的纵坐标（PDF bp）。 */
+  y: number
+}
+
+/**
  * @description LaTeX 预览反查结果。
  */
 export type LatexSynctexEditResult

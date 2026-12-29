@@ -567,6 +567,7 @@ export default function LatexWorkspace({
   ])
 
   // 大纲条目点击：跳转到当前文件内对应位置（复用编译诊断的导航通道）。
+  const jumpToPdfRef = useRef<(fileName: string, line: number) => void>(null)
   const handleOutlineJump = useCallback((entry: OutlineEntry): void => {
     if (!activeFileRef.current)
       return
@@ -576,6 +577,7 @@ export default function LatexWorkspace({
       columnNumber: entry.position.columnNumber,
       requestId: ++navigationSequenceRef.current,
     })
+    jumpToPdfRef.current?.(activeFileRef.current, entry.position.lineNumber)
   }, [activeFileRef, navigationSequenceRef, setNavigationTarget])
 
   // 顶栏同步入口仅投递手动同步信号，面板按绑定状态决定是否展开。
@@ -931,7 +933,7 @@ export default function LatexWorkspace({
                             : undefined}
                           inert={retainedPreviewWidth > 0}
                         >
-                          <LatexPreviewPanel visible={mode === 'compare'} />
+                          <LatexPreviewPanel visible={mode === 'compare'} jumpRef={jumpToPdfRef} />
                         </div>
                       )}
                       {mode === 'output' && <LatexCompilePanel />}

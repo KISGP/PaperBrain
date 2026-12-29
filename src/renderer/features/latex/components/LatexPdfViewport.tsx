@@ -79,6 +79,7 @@ export default function LatexPdfViewport({
   failure = '',
   showSuccess,
   initialPlaceholder,
+  jump,
   onSynctexEdit,
 }: {
   document: PDFDocumentProxy | null
@@ -87,6 +88,7 @@ export default function LatexPdfViewport({
   failure?: string
   showSuccess?: boolean
   initialPlaceholder?: ReactNode
+  jump?: PdfPreviewSynctexPoint
   onSynctexEdit?: (point: PdfPreviewSynctexPoint) => void
 }) {
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -279,11 +281,16 @@ export default function LatexPdfViewport({
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current
-    if (!document || !ready || !viewport || restoredDocumentRef.current === document)
+    if (!document || !ready || !viewport)
+      return
+    const point = jump && jump.pageNumber >= 1 && jump.pageNumber <= document.numPages
+      ? jump
+      : null
+    if (!point && restoredDocumentRef.current === document)
       return
     restoredDocumentRef.current = document
     const anchor = readingAnchorRef.current
-    if (!anchor) {
+    if (!anchor && !point) {
       viewport.scrollTop = 0
       viewport.scrollLeft = 0
       return
@@ -294,12 +301,28 @@ export default function LatexPdfViewport({
     let attempts = 0
     const restore = () => {
       const pages = Array.from(viewport.querySelectorAll<HTMLElement>('[data-latex-page]'))
-      const target = Math.min(anchor.page, pages.length)
+      const target = point?.pageNumber ?? Math.min(anchor?.page ?? 1, pages.length)
       const settled = target > 0 && pages.slice(0, target).every((page) => {
         const child = page.firstElementChild
         return child instanceof HTMLElement && child.style.height !== ''
       })
-      if (settled && restoreAnchor(viewport, { ...anchor, page: target })) {
+      if (settled && point && pages[target - 1]) {
+        const page = pages[target - 1].getBoundingClientRect()
+        const bounds = viewport.getBoundingClientRect()
+        const x = page.left - bounds.left + point.x * scaleRef.current
+        restoringRef.current = false
+        viewport.scrollTo({
+          top: viewport.scrollTop + page.top - bounds.top + point.y * scaleRef.current - viewport.clientHeight * 0.25,
+          left: x < 0 || x > viewport.clientWidth
+            ? viewport.scrollLeft + x - viewport.clientWidth / 2
+            : viewport.scrollLeft,
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'instant'
+            : 'smooth',
+        })
+        return
+      }
+      if (settled && anchor && restoreAnchor(viewport, { ...anchor, page: target })) {
         restoringRef.current = false
         return
       }
@@ -311,11 +334,13 @@ export default function LatexPdfViewport({
     frame = requestAnimationFrame(restore)
     return () => {
       cancelAnimationFrame(frame)
+      if (point)
+        viewport.scrollTo({ top: viewport.scrollTop, left: viewport.scrollLeft, behavior: 'instant' })
       if (restoringRef.current)
         restoredDocumentRef.current = null
       restoringRef.current = false
     }
-  }, [document, ready])
+  }, [document, jump, ready])
 
   const showSkeleton = !!initialPlaceholder && !painted && !failed && !currentBase?.error
   return (

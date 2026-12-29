@@ -63,6 +63,7 @@ import {
   type LatexImportResolution,
   type LatexImportResult,
   type LatexSynctexEditResult,
+  type LatexSynctexPoint,
   type LatexWorkspaceBatchOperation,
   type LatexWorkspaceBatchResult,
   type LatexWorkspaceEntry,
@@ -993,6 +994,14 @@ export interface Api extends ZoteroApi {
     x: number,
     y: number,
   ) => Promise<LatexSynctexEditResult>
+  /** @description 查询同一源文件内最接近指定行的 PDF 位置。 */
+  latexPreviewSynctexView: (
+    paperId: string,
+    workspaceRoot: string,
+    entryFile: string,
+    fileName: string,
+    lineNumber: number,
+  ) => Promise<LatexSynctexPoint | null>
   /**
    * @description 将临时 PDF 保存到附件目录并登记为附件。
    * @param paperId 论文条目 id。

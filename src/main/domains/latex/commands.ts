@@ -15,7 +15,7 @@ import { connectOverleafAccount, disconnectOverleafAccount, getOverleafAccountSt
 import { recoverOverleafCopies } from '@main/domains/latex/overleafHistory'
 import { type OverleafExecuteDecision, type OverleafSyncProgress } from '@shared/overleaf'
 import { type LatexWorkspaceBatchOperation, type LatexWorkspaceBatchResult } from '@shared/types'
-import { cancelCompile, compile, readPreview, savePreviewAs, savePreviewToAttachment, synctexEdit } from './compiler'
+import { cancelCompile, compile, readPreview, savePreviewAs, savePreviewToAttachment, synctexEdit, synctexView } from './compiler'
 import { cancelEngineInstall, getEngineStatus, installEngine } from './engine'
 import { createOverleafProject, importOverleafProject, listOverleafProjects } from './overleafProjects'
 import { discardOverleafPlan, executeOverleafSync, planOverleafSync, readOverleafPlanFile } from './overleafSync'
@@ -415,6 +415,15 @@ export const commands: Record<string, Cmd> = {
       String(a.paperId ?? ''),
       String(a.workspaceRoot ?? ''),
       String(a.entryFile ?? ''),
+    ),
+  latex_preview_synctex_view: (d, a) =>
+    synctexView(
+      d.core,
+      String(a.paperId ?? ''),
+      String(a.workspaceRoot ?? ''),
+      String(a.entryFile ?? ''),
+      String(a.fileName ?? ''),
+      Number(a.lineNumber),
     ),
   latex_preview_synctex_edit: (d, a) =>
     synctexEdit(

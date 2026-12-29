@@ -635,6 +635,14 @@ const api = {
       x,
       y,
     }) as Promise<import('@shared/types').LatexSynctexEditResult>,
+  latexPreviewSynctexView: (paperId: string, workspaceRoot: string, entryFile: string, fileName: string, lineNumber: number) =>
+    invoke('latex_preview_synctex_view', {
+      paperId,
+      workspaceRoot,
+      entryFile,
+      fileName,
+      lineNumber,
+    }) as Promise<import('@shared/types').LatexSynctexPoint | null>,
   latexPreviewSaveAs: (paperId: string, workspaceRoot: string, entryFile: string) =>
     invoke('latex_preview_save_as', { paperId, workspaceRoot, entryFile }),
   latexPreviewSave: (paperId: string, workspaceRoot: string, entryFile: string) =>

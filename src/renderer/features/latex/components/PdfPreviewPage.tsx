@@ -1,4 +1,5 @@
 import { logger } from '@renderer/lib/logger'
+import { type LatexSynctexPoint } from '@shared/types'
 import { TextLayer } from 'pdfjs-dist'
 import { type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist/types/src/display/api'
 import { useEffect, useRef, useState } from 'react'
@@ -6,16 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 const MAX_CANVAS_PIXELS = 16_000_000
 const MAX_CANVAS_SIDE = 16_384
 
-/**
- * @description 预览页上的反查请求坐标。
- */
-export interface PdfPreviewSynctexPoint {
-  pageNumber: number
-  /** 页面左上原点的横坐标（PDF bp，已除以渲染缩放）。 */
-  x: number
-  /** 页面左上原点的纵坐标（PDF bp，已除以渲染缩放）。 */
-  y: number
-}
+export type PdfPreviewSynctexPoint = LatexSynctexPoint
 
 export default function PdfPreviewPage({
   placeholder,
