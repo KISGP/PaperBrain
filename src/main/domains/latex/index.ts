@@ -5,6 +5,6 @@
 export { commands } from './commands'
 export { cancelAllCompiles, cleanupPreviews, latestPreview } from './compiler'
 export { cancelEngineInstall, cleanupEngineArtifacts } from './engine'
-export { purgeOverleafDataForPaper } from './overleafSync'
+export { purgeOverleafDataForPaper } from './overleafSyncStore'
 export { createProject, resolveOpenedWorkspace } from './service'
 export { copyWorkspaceEntry, importWorkspaceEntries } from './workspaceImport'

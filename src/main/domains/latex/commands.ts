@@ -13,11 +13,13 @@ import {
 import { deleteAttachment, deleteAttachmentFolder, moveAttachment, moveAttachmentFolder, renameAttachment, renameAttachmentFolder } from '@main/domains/attachments'
 import { connectOverleafAccount, disconnectOverleafAccount, getOverleafAccountStatus } from '@main/domains/latex/overleafAuth'
 import { recoverOverleafCopies } from '@main/domains/latex/overleafHistory'
-import { createOverleafProject, discardOverleafPlan, executeOverleafSync, getOverleafBinding, importOverleafProject, listOverleafBindings, listOverleafProjects, listOverleafSyncRuns, planOverleafSync, readOverleafPlanFile, removeOverleafBinding, setOverleafBinding } from '@main/domains/latex/overleafSync'
 import { type OverleafExecuteDecision, type OverleafSyncProgress } from '@shared/overleaf'
 import { type LatexWorkspaceBatchOperation, type LatexWorkspaceBatchResult } from '@shared/types'
 import { cancelCompile, compile, readPreview, savePreviewAs, savePreviewToAttachment, synctexEdit } from './compiler'
 import { cancelEngineInstall, getEngineStatus, installEngine } from './engine'
+import { createOverleafProject, importOverleafProject, listOverleafProjects } from './overleafProjects'
+import { discardOverleafPlan, executeOverleafSync, planOverleafSync, readOverleafPlanFile } from './overleafSync'
+import { getOverleafBinding, listOverleafBindings, listOverleafSyncRuns, removeOverleafBinding, setOverleafBinding } from './overleafSyncStore'
 import { createWorkspaceEntry, getWorkspaceEntryInfo, listWorkspaceFiles, readSource, readWorkspaceAsset, revealWorkspaceEntry, saveSource } from './service'
 
 /**

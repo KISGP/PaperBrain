@@ -1,130 +1,64 @@
 /**
- * @description Overleaf 双向同步引擎：本地/远端快照、三方对比计划、确认后执行与基线维护、同步日志。
- * @remarks 基线保留逐文件摘要和有限的共同原文。可确认的独立修改在本地合并后整文件上传。
- *  远端 zip 是不可信输入，
- *  落盘前逐段校验路径。
+ * @description 比较本地、远端和共同基线，生成同步计划并执行已确认的文件操作。
+ * @remarks 待执行计划持有远端快照，执行或丢弃计划时释放。上传后回读验证成功才推进对应文件的基线。
  */
 
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { Worker } from 'node:worker_threads'
-import { type FolderEntry, type OverleafClient, type ProjectInfo } from '@aloth/olcli'
-import { captureAttachmentTarget, commitAttachmentDraft, ensureAttachmentParent, getAttachmentByItem, listAttachmentRows, mutationActive, reconcileAttachments, registerExistingAttachment, removeAttachmentContent } from '@main/domains/attachments'
-import { createOverleafClient, DEFAULT_OVERLEAF_BASE_URL } from '@main/domains/latex/overleafAuth'
-import { type AttachmentDigests, hashContent, isSafeRemotePart, isWindowsDeviceName, normalizedTextHash } from '@main/domains/latex/overleafFiles'
-import { hasOverleafHistory, saveOverleafVersion } from '@main/domains/latex/overleafHistory'
-import { encodeBaseline, mergeSources } from '@main/domains/latex/overleafMerge'
+import { type OverleafClient } from '@aloth/olcli'
+import {
+  captureAttachmentTarget,
+  commitAttachmentDraft,
+  ensureAttachmentParent,
+  getAttachmentByItem,
+  listAttachmentRows,
+  mutationActive,
+  reconcileAttachments,
+  removeAttachmentContent,
+} from '@main/domains/attachments'
+import { createOverleafClient } from '@main/domains/latex/overleafAuth'
+import { hashContent, isSafeRemotePart, normalizedTextHash } from '@main/domains/latex/overleafFiles'
+import { saveOverleafVersion } from '@main/domains/latex/overleafHistory'
+import { mergeSources } from '@main/domains/latex/overleafMerge'
 import { OverleafRecovery } from '@main/domains/latex/overleafRecovery'
-import { getPaper } from '@main/domains/papers'
 import { forEachConcurrent } from '@main/infra/concurrent'
 import { type Core } from '@main/infra/core'
-import { type DbHandle, newId, nowTs } from '@main/infra/db/client'
-import { latexOverleafBindings, latexOverleafRuns, latexOverleafSyncFiles, papers } from '@main/infra/db/drizzle'
+import { newId, nowTs } from '@main/infra/db/client'
+import { latexOverleafRuns, latexOverleafSyncFiles } from '@main/infra/db/drizzle'
 import { checkDraft } from '@main/infra/documentFiles'
 import { fileVersion } from '@main/infra/files/version'
-import { isStorageFrozen } from '@main/infra/freeze'
-import { attachmentPath, resolveFolder } from '@main/infra/paths'
-import { appFetch } from '@main/infra/proxy'
-import { sanitizeFileBase } from '@shared/lib/sanitize'
 import {
   OVERLEAF_CONFLICT_PREVIEW_MAX_BYTES,
-  OVERLEAF_SESSION_EXPIRED_MESSAGE,
-  type OverleafBindingInfo,
   type OverleafConflictVersion,
   type OverleafExecuteDecision,
   type OverleafPlanFilePreview,
-  type OverleafProjectImportResult,
-  type OverleafProjectSummary,
   type OverleafSyncConflictKind,
   type OverleafSyncExecuteResult,
   type OverleafSyncFileRecord,
   type OverleafSyncPause,
   type OverleafSyncPlan,
   type OverleafSyncProgress,
-  type OverleafSyncRunSummary,
-  type OverleafWorkspaceBinding,
 } from '@shared/overleaf'
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import log from 'electron-log/main'
-import { closeSync, copySync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'fs-extra'
+import {
+  closeSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'fs-extra'
+import { checkOverleafPresence, downloadOverleafDocument, readRemoteTree, removeImportDirectory, snapshotRemoteProject } from './overleafRemote'
+import { baselineHash, parseBaseline, readBinding, recordSyncFailure, saveBindingBaseline } from './overleafSyncStore'
 import { workspaceDirectory } from './workspacePaths'
 
 const syncLog = log.scope('latex-overleaf')
-
-/**
- * @description 只有在线名单明确包含本人且没有其他账号时才放行自动同步。
- * @remarks olcli 未公开在线查询，集中使用其内部协议。受限账号也会收到空名单。
- */
-async function checkOverleafPresence(client: OverleafClient, projectId: string): Promise<OverleafSyncPause | null> {
-  const unknown: OverleafSyncPause = { paused: 'presenceUnknown' }
-  const self = client.accountUserId
-  if (!self?.trim()) {
-    syncLog.warn('无法识别 Overleaf 当前账号，暂停自动同步')
-    return unknown
-  }
-  const socket = client as unknown as {
-    openProjectSocket: (id: string, options: { retryOn429: boolean }) => Promise<unknown>
-    socketRpc: (session: unknown, event: string, args: never[]) => Promise<unknown[]>
-    closeProjectSocket: (session: unknown) => Promise<void>
-  }
-  try {
-    const session = await socket.openProjectSocket(projectId, { retryOn429: false })
-    try {
-      const [users] = await socket.socketRpc(session, 'clientTracking.getConnectedUsers', [])
-      const ids = new Set<string>()
-      if (Array.isArray(users)) {
-        for (const user of users as unknown[]) {
-          if (!user || typeof user !== 'object' || !('user_id' in user)
-            || typeof user.user_id !== 'string' || !user.user_id.trim()) {
-            syncLog.warn('Overleaf 在线用户缺少身份，暂停自动同步')
-            return unknown
-          }
-          ids.add(user.user_id)
-        }
-      }
-      if (!ids.has(self)) {
-        syncLog.warn('无法确认 Overleaf 在线名单，暂停自动同步')
-        return unknown
-      }
-      return ids.size > 1
-        ? { paused: 'collaborators' }
-        : null
-    }
-    finally {
-      await socket.closeProjectSocket(session)
-    }
-  }
-  catch (error) {
-    syncLog.warn('Overleaf 在线查询失败，暂停自动同步', error instanceof Error
-      ? error.name
-      : 'unknown')
-    return unknown
-  }
-}
-
-/**
- * @description 在文件级日志创建前保存失败阶段，日志写入异常时保留原始错误。
- */
-function recordSyncFailure(handle: DbHandle, paperId: string, workspaceRoot: string, projectId: string, startedAt: string, stage: string, error: unknown): void {
-  const message = error instanceof Error
-    ? error.message
-    : String(error)
-  try {
-    handle.db.insert(latexOverleafRuns).values({
-      paperId,
-      workspaceRoot,
-      projectId,
-      startedAt,
-      finishedAt: nowTs(),
-      status: 'error',
-      error: `${stage}：${message.slice(0, 1024)}`,
-    }).run()
-  }
-  catch (cause) {
-    syncLog.warn('同步错误记录写入失败', cause)
-  }
-}
 
 /** 同步进行中的工作区（`paperId::workspaceRoot`），plan 与 execute 共用互斥。 */
 const runningScopes = new Set<string>()
@@ -173,117 +107,6 @@ const writingProjects = new Set<string>()
 const MAX_ACTIVE_PLANS = 4
 
 /**
- * @description 清理本次下载产生的临时目录或尚未导入完成的工作区。
- */
-function removeImportDirectory(path: string): void {
-  try {
-    rmSync(path, { recursive: true, force: true })
-  }
-  catch (error) {
-    syncLog.warn(`清理 Overleaf 目录失败 ${path}: ${String(error)}`)
-  }
-}
-
-// 仅保留最近工作区的大附件摘要。写入前仍需复读原文件。
-let recentScan: { root: string, digests: AttachmentDigests } | undefined
-
-// 仅暂存最近一个项目，服务端禁止缓存或未返回强校验标识时始终重新下载。
-let archiveCache: { projectId: string, etag: string, bytes: Buffer } | undefined
-
-/**
- * @description 每轮向 Overleaf 验证项目版本。只有服务端确认同一强 ETag 才复用压缩包。
- */
-async function downloadSyncArchive(client: OverleafClient, projectId: string) {
-  const session = client.getSessionCookiePair()
-  if (!session)
-    throw new Error(OVERLEAF_SESSION_EXPIRED_MESSAGE)
-  const cached = archiveCache?.projectId === projectId
-    ? archiveCache
-    : undefined
-  const headers = new Headers({ Cookie: `${session.name}=${session.value}` })
-  headers.set('Cache-Control', 'no-cache, no-store')
-  if (cached)
-    headers.set('If-None-Match', cached.etag)
-  const response = await appFetch(`${DEFAULT_OVERLEAF_BASE_URL}/project/${encodeURIComponent(projectId)}/download/zip`, {
-    headers,
-    redirect: 'manual',
-    signal: AbortSignal.timeout(90_000),
-  })
-  const etag = response.headers.get('etag')
-  if (cached && response.status === 304 && etag === cached.etag)
-    return Buffer.from(cached.bytes)
-  if (response.status === 401 || response.status === 403)
-    throw new Error(OVERLEAF_SESSION_EXPIRED_MESSAGE)
-  if (response.status === 304 || response.status === 0 || (response.status >= 300 && response.status < 400))
-    return client.downloadProject(projectId)
-  if (!response.ok)
-    throw new Error(`Overleaf 项目下载失败（HTTP ${response.status}）`)
-  if (response.headers.get('content-type')?.includes('text/html'))
-    throw new Error('Overleaf 项目下载返回 HTML，请检查账号和项目访问权限')
-  const bytes = Buffer.from(await response.arrayBuffer())
-  if (etag?.startsWith('"') && etag.endsWith('"') && bytes.length <= 32 * 1024 * 1024
-    && !response.headers.get('cache-control')?.toLowerCase().includes('no-store')) {
-    archiveCache = {
-      projectId,
-      etag,
-      bytes: Buffer.from(bytes),
-    }
-  }
-  else {
-    archiveCache = undefined
-  }
-  return bytes
-}
-
-/**
- * @description 将项目压缩包交给工作线程解压、计算两侧摘要并暂存差异文件。
- * @remarks 未传入本地工作区时为完整导入，返回目录由调用方清理。
- */
-async function snapshotRemoteProject(client: OverleafClient, projectId: string, root?: string) {
-  const bytes = root
-    ? await downloadSyncArchive(client, projectId)
-    : await client.downloadProject(projectId)
-  const dir = mkdtempSync(join(tmpdir(), 'paperbrain-overleaf-'))
-  try {
-    const worker = new Worker(join(__dirname, 'overleafWorker.js'), {
-      workerData: {
-        bytes,
-        dir,
-        root,
-        previous: recentScan && recentScan.root === root
-          ? recentScan.digests
-          : new Map(),
-      },
-      transferList: bytes.buffer instanceof ArrayBuffer && bytes.byteLength === bytes.buffer.byteLength
-        ? [bytes.buffer]
-        : [],
-    })
-    const result = await new Promise<{
-      blank: Set<string>
-      files: Record<string, string>
-      localFiles: Record<string, string>
-      localText: Map<string, string>
-      remoteText: Map<string, string>
-      digests: AttachmentDigests
-      texts: Map<string, string>
-    }>((resolve, reject) => {
-      worker.once('message', resolve)
-      worker.once('error', reject)
-      worker.once('exit', code => reject(new Error(`Overleaf 快照线程退出，退出码 ${code}`)))
-    })
-    if (root)
-      recentScan = { root, digests: result.digests }
-    return { dir, ...result }
-  }
-  catch (error) {
-    if (archiveCache?.projectId === projectId)
-      archiveCache = undefined
-    removeImportDirectory(dir)
-    throw error
-  }
-}
-
-/**
  * @description 清理历次同步遗留的远端快照临时目录；在册待执行计划的快照豁免，其余一小时前创建的尽力删除。
  */
 function sweepStaleSnapshotDirs(): void {
@@ -311,347 +134,6 @@ function sweepStaleSnapshotDirs(): void {
     syncLog.warn(`清理同步临时目录失败: ${error instanceof Error
       ? error.message
       : String(error)}`)
-  }
-}
-
-/**
- * @description 解析绑定行；未绑定为 null。
- */
-function readBinding(handle: DbHandle, paperId: string, workspaceRoot: string) {
-  return handle.db
-    .select()
-    .from(latexOverleafBindings)
-    .where(and(
-      eq(latexOverleafBindings.paperId, paperId),
-      eq(latexOverleafBindings.workspaceRoot, workspaceRoot),
-    ))
-    .get()
-}
-
-/**
- * @description 文本基线与合并原文统一使用 LF，执行时仍按原始字节复查。
- */
-function baselineHash(hash: string, textHash: string | undefined, texts: Map<string, string>): string {
-  const canonical = textHash ?? hash
-  const text = texts.get(hash)
-  if (canonical !== hash && text !== undefined)
-    texts.set(canonical, text.replaceAll('\r\n', '\n'))
-  return canonical
-}
-
-/**
- * @description 解析基线 JSON；损坏降级为空快照并记日志。
- */
-function parseBaseline(raw: string, texts: Map<string, string>): Record<string, string> {
-  try {
-    const value: unknown = JSON.parse(raw)
-    if (typeof value !== 'object' || value === null || Array.isArray(value))
-      throw new Error('无效的基线结构')
-    const out = Object.create(null) as Record<string, string>
-    for (const [path, entry] of Object.entries(value as Record<string, unknown>)) {
-      if (typeof entry === 'string') {
-        out[path] = entry
-        continue
-      }
-      if (entry && typeof entry === 'object' && 'hash' in entry && typeof entry.hash === 'string') {
-        out[path] = entry.hash
-        if ('text' in entry && typeof entry.text === 'string' && hashContent(Buffer.from(entry.text)) === entry.hash) {
-          texts.set(entry.hash, entry.text)
-          out[path] = baselineHash(entry.hash, normalizedTextHash(path, Buffer.from(entry.text)), texts)
-          continue
-        }
-      }
-      syncLog.warn(`同步原文损坏，跳过自动合并：${path}`)
-    }
-    return out
-  }
-  catch (error) {
-    syncLog.warn(`同步基线损坏，按空快照处理: ${error instanceof Error
-      ? error.message
-      : String(error)}`)
-    return {}
-  }
-}
-
-/**
- * @description 查询工作区的 Overleaf 绑定信息。
- */
-export function getOverleafBinding(handle: DbHandle, paperId: string, workspaceRoot: string): OverleafBindingInfo {
-  const row = readBinding(handle, paperId, workspaceRoot)
-  if (!row)
-    return { bound: false }
-  return {
-    bound: true,
-    projectId: row.projectId,
-    projectName: row.projectName,
-    ...(row.lastSyncedAt
-      ? {
-          lastSyncedAt: Number(row.lastSyncedAt),
-        }
-      : {}),
-  }
-}
-
-/**
- * @description 列出所有本机工作区的 Overleaf 绑定，并补充论文标题。
- */
-export function listOverleafBindings(core: Core): OverleafWorkspaceBinding[] {
-  const rows = core.localHandle.db
-    .select()
-    .from(latexOverleafBindings)
-    .orderBy(asc(latexOverleafBindings.projectName), asc(latexOverleafBindings.paperId), asc(latexOverleafBindings.workspaceRoot))
-    .all()
-  if (rows.length === 0)
-    return []
-
-  const paperIds = new Set(rows.map(row => row.paperId))
-  const titles = new Map<string, string>()
-  for (const paper of core.handle.db
-    .select({ id: papers.id, title: papers.title })
-    .from(papers)
-    .where(inArray(papers.id, [...paperIds]))
-    .all()) {
-    if (typeof paper.title === 'string' && paper.title.length > 0)
-      titles.set(paper.id, paper.title)
-  }
-
-  return rows.map((row) => {
-    const binding: OverleafWorkspaceBinding = {
-      paperId: row.paperId,
-      workspaceRoot: row.workspaceRoot,
-      projectId: row.projectId,
-      projectName: row.projectName,
-    }
-    const paperTitle = titles.get(row.paperId)
-    if (paperTitle)
-      binding.paperTitle = paperTitle
-    if (row.lastSyncedAt)
-      binding.lastSyncedAt = Number(row.lastSyncedAt)
-    return binding
-  })
-}
-
-/**
- * @description 写入或更换绑定；同项目重绑保留基线，换绑清空基线（旧项目哈希对新远端无意义）。
- */
-export function setOverleafBinding(handle: DbHandle, paperId: string, workspaceRoot: string, projectId: string, projectName: string): void {
-  handle.db
-    .insert(latexOverleafBindings)
-    .values({
-      paperId,
-      workspaceRoot,
-      projectId,
-      projectName,
-      baseline: '{}',
-    })
-    .onConflictDoUpdate({
-      target: [latexOverleafBindings.paperId, latexOverleafBindings.workspaceRoot],
-      set: {
-        projectId,
-        projectName,
-        baseline: sql`CASE WHEN ${latexOverleafBindings.projectId} = excluded.project_id THEN ${latexOverleafBindings.baseline} ELSE '{}' END`,
-      },
-    })
-    .run()
-}
-
-/**
- * @description 移除绑定（同步日志保留）。
- */
-export function removeOverleafBinding(handle: DbHandle, paperId: string, workspaceRoot: string): void {
-  handle.db
-    .delete(latexOverleafBindings)
-    .where(and(
-      eq(latexOverleafBindings.paperId, paperId),
-      eq(latexOverleafBindings.workspaceRoot, workspaceRoot),
-    ))
-    .run()
-}
-
-/**
- * @description 删除论文绑定与同步历史，并由外键级联删除文件明细。
- */
-export function purgeOverleafDataForPaper(handle: DbHandle, paperId: string): void {
-  handle.db.transaction((tx) => {
-    tx.delete(latexOverleafBindings)
-      .where(eq(latexOverleafBindings.paperId, paperId))
-      .run()
-    tx.delete(latexOverleafRuns)
-      .where(eq(latexOverleafRuns.paperId, paperId))
-      .run()
-  })
-}
-
-/**
- * @description 持久化基线快照。
- * @param handle 设备库句柄。
- * @param paperId 论文条目 id。
- * @param workspaceRoot 工作区相对附件目录的路径。
- * @param projectId 基线所属的 Overleaf 项目 id。
- * @param baseline 逐文件内容哈希快照。
- * @param texts 以摘要索引的候选原文。
- * @param synced 本轮是否全部成功；成功时一并刷新最近同步时间。
- * @remarks 仅当绑定仍指向 projectId 时写入：同步执行期间换绑后，旧项目的哈希不得写进新绑定。
- */
-function saveBindingBaseline(handle: DbHandle, paperId: string, workspaceRoot: string, projectId: string, baseline: Record<string, string>, texts: Map<string, string>, synced: boolean): void {
-  handle.db
-    .update(latexOverleafBindings)
-    .set({
-      baseline: encodeBaseline(baseline, texts),
-      ...(synced
-        ? {
-            lastSyncedAt: nowTs(),
-          }
-        : {}),
-    })
-    .where(and(
-      eq(latexOverleafBindings.paperId, paperId),
-      eq(latexOverleafBindings.workspaceRoot, workspaceRoot),
-      eq(latexOverleafBindings.projectId, projectId),
-    ))
-    .run()
-}
-
-/**
- * @description 列出账号可见的 Overleaf 项目（不含已归档与回收站）。
- */
-export async function listOverleafProjects(core: Core): Promise<OverleafProjectSummary[]> {
-  const client = await createOverleafClient(core)
-  const projects = await client.listProjects()
-  return projects.map(project => ({
-    id: project.id,
-    name: project.name,
-    lastUpdated: project.lastUpdated ?? '',
-  }))
-}
-
-/**
- * @description 在 Overleaf 新建空白项目。
- */
-export async function createOverleafProject(core: Core, name: string): Promise<OverleafProjectSummary> {
-  const client = await createOverleafClient(core)
-  const created = await client.createProject(name.trim(), { template: 'blank' })
-  return { id: created.id, name: created.name, lastUpdated: '' }
-}
-
-/**
- * @description 在 Overleaf 文件树中定位根文档相对于项目的路径。
- */
-function findRootDocument(info: ProjectInfo): string | undefined {
-  function visit(folder: FolderEntry, prefix: string): string | undefined {
-    const doc = folder.docs.find(doc => doc._id === info.rootDoc_id)
-    if (doc)
-      return `${prefix}${doc.name}`
-    for (const child of folder.folders) {
-      const file = visit(child, `${prefix}${child.name}/`)
-      if (file)
-        return file
-    }
-    return undefined
-  }
-
-  if (!info.rootDoc_id)
-    return undefined
-  for (const folder of info.rootFolder) {
-    const file = visit(folder, '')
-    if (file)
-      return file
-  }
-  return undefined
-}
-
-/**
- * @description 下载 Overleaf 项目到论文的新工作区，登记入口附件并保存同步基线。
- * @remarks 下载和入口检查在创建附件目录前完成；附件事务失败时撤销本机绑定。
- */
-export async function importOverleafProject(
-  core: Core,
-  paperId: string,
-  projectId: string,
-  projectName: string,
-): Promise<OverleafProjectImportResult> {
-  if (!getPaper(core.handle, paperId))
-    throw new Error('论文不存在')
-  const client = await createOverleafClient(core)
-  const rootDoc = await client.getProjectInfo(projectId)
-    .then(findRootDocument)
-    .catch((error: unknown) => {
-      syncLog.warn(`读取 Overleaf 主文件失败 ${projectId}: ${String(error)}`)
-      return undefined
-    })
-  const snapshot = await snapshotRemoteProject(client, projectId)
-  try {
-    const sources = Object.keys(snapshot.files).filter(path => /\.tex$/i.test(path)).sort()
-    const entryFile = (rootDoc && sources.includes(rootDoc)
-      ? rootDoc
-      : undefined)
-    ?? sources.find(path => path.toLowerCase() === 'main.tex')
-    ?? sources.find(path => !path.includes('/'))
-    ?? sources[0]
-    if (!entryFile)
-      throw new Error('Overleaf 项目没有可打开的 .tex 文件')
-    if (!getPaper(core.handle, paperId))
-      throw new Error('论文不存在')
-    if (isStorageFrozen())
-      throw new Error('资料库正在迁移，请稍后重试')
-
-    const safeName = sanitizeFileBase(projectName.slice(0, 96)).replace(/^\.+|\.{2,}/g, '_') || 'Overleaf-Project'
-    const baseName = isWindowsDeviceName(safeName)
-      ? `_${safeName}`
-      : safeName
-    mkdirSync(resolveFolder(core, paperId), { recursive: true })
-    const base = workspaceDirectory(core, paperId, '')
-    const occupied = new Set(readdirSync(base).map(name => name.toLowerCase()))
-    for (const row of listAttachmentRows(core.handle, paperId)) {
-      if (typeof row.fileName === 'string')
-        occupied.add(row.fileName.split('/')[0].toLowerCase())
-    }
-    for (const { workspaceRoot } of core.localHandle.db.select({ workspaceRoot: latexOverleafBindings.workspaceRoot })
-      .from(latexOverleafBindings)
-      .where(eq(latexOverleafBindings.paperId, paperId))
-      .all()) {
-      occupied.add(workspaceRoot.split('/')[0].toLowerCase())
-    }
-    let directory = baseName
-    for (let suffix = 2; occupied.has(directory.toLowerCase()); suffix++)
-      directory = `${baseName}-${suffix}`
-
-    const projectPath = attachmentPath(core, paperId, directory)
-    const fileName = `${directory}/${entryFile}`
-    mkdirSync(projectPath)
-    let bindingWritten = false
-    try {
-      copySync(snapshot.dir, projectPath, { overwrite: false, errorOnExist: true })
-      core.localHandle.db.insert(latexOverleafBindings).values({
-        paperId,
-        workspaceRoot: directory,
-        projectId,
-        projectName,
-        baseline: encodeBaseline(Object.fromEntries(Object.entries(snapshot.files).map(([path, hash]) => [
-          path,
-          baselineHash(hash, snapshot.remoteText.get(path), snapshot.texts),
-        ])), snapshot.texts),
-        lastSyncedAt: nowTs(),
-      }).run()
-      bindingWritten = true
-      registerExistingAttachment(core, paperId, fileName)
-    }
-    catch (error) {
-      if (bindingWritten) {
-        try {
-          removeOverleafBinding(core.localHandle, paperId, directory)
-        }
-        catch (rollbackError) {
-          syncLog.error(`撤销 Overleaf 绑定失败 ${directory}: ${String(rollbackError)}`)
-        }
-      }
-      removeImportDirectory(projectPath)
-      throw error
-    }
-    return { directory, fileName }
-  }
-  finally {
-    removeImportDirectory(snapshot.dir)
   }
 }
 
@@ -1059,85 +541,6 @@ async function readPlannedLocalFile(root: string, path: string, plan: ActivePlan
   if ((bytes && hashContent(bytes)) !== plan.localFiles[path])
     throw new Error(`文件已变化：${path}。请重新同步。`)
   return bytes
-}
-
-/**
- * @description 从 Overleaf 文档下载端点读取当前文档内容。
- * @param client 已登录的 Overleaf 客户端。
- * @param projectId Overleaf 项目 id。
- * @param documentId Overleaf 文档 id。
- * @returns 文档原始字节。
- * @remarks 文档下载端点返回纯文本；olcli 的 downloadFile 仍请求不带 download 后缀的旧 JSON 路径。
- */
-async function downloadOverleafDocument(client: OverleafClient, projectId: string, documentId: string): Promise<Buffer> {
-  const sessionCookie = client.getSessionCookiePair()
-  if (!sessionCookie)
-    throw new Error(OVERLEAF_SESSION_EXPIRED_MESSAGE)
-
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 10_000)
-  try {
-    const response = await appFetch(
-      `${DEFAULT_OVERLEAF_BASE_URL}/project/${encodeURIComponent(projectId)}/doc/${encodeURIComponent(documentId)}/download`,
-      {
-        headers: {
-          Cookie: `${sessionCookie.name}=${sessionCookie.value}`,
-        },
-        signal: controller.signal,
-      },
-    )
-    const finalPath = response.url
-      ? new URL(response.url).pathname
-      : ''
-    const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
-    if (response.redirected && finalPath === '/login')
-      throw new Error(OVERLEAF_SESSION_EXPIRED_MESSAGE)
-    if (!response.ok)
-      throw new Error(`Overleaf 文档下载失败（HTTP ${response.status}）`)
-    if (contentType.includes('text/html'))
-      throw new Error('Overleaf 文档下载返回了 HTML，请检查账号连接和项目访问权限。')
-    return Buffer.from(await response.arrayBuffer())
-  }
-  catch (error) {
-    if (controller.signal.aborted)
-      throw new Error('读取 Overleaf 文档超时')
-    throw error
-  }
-  finally {
-    clearTimeout(timeout)
-  }
-}
-
-/**
- * @description 读取并校验精确路径，避免按文件名匹配到其他目录。
- */
-async function readRemoteTree(client: OverleafClient, projectId: string) {
-  const info = await client.getProjectInfo(projectId)
-  const folders = Object.create(null) as Record<string, string>
-  const entities = new Map<string, { id: string, type: 'doc' | 'file' | 'folder' }>()
-  const visit = (folder: FolderEntry, prefix: string): void => {
-    if (!folder._id)
-      throw new Error('无法确认 Overleaf 目录标识')
-    folders[prefix.slice(0, -1)] = folder._id
-    for (const [type, entries] of [
-      ['doc', folder.docs],
-      ['file', folder.fileRefs],
-      ['folder', folder.folders],
-    ] as const) {
-      for (const entry of entries) {
-        const path = prefix + entry.name
-        if (!entry._id || !isSafeRemotePart(entry.name) || entities.has(path))
-          throw new Error('Overleaf 远端目录树无效，请重新同步。')
-        entities.set(path, { id: entry._id, type })
-      }
-    }
-    for (const child of folder.folders)
-      visit(child, `${prefix + child.name}/`)
-  }
-  if (info.rootFolder.length !== 1)
-    throw new Error('无法确认 Overleaf 远端目录，请重新同步。')
-  visit(info.rootFolder[0], '')
-  return { entities, folders }
 }
 
 /**
@@ -1617,58 +1020,4 @@ async function applyOverleafPlan(
     changed: records.filter(record => record.status === 'done').length,
     skipped: records.filter(record => record.status === 'skipped').length,
   }
-}
-
-/**
- * @description 读取工作区最近的同步日志（新在前，含文件明细）。
- */
-export function listOverleafSyncRuns(handle: DbHandle, paperId: string, workspaceRoot: string, limit = 20): OverleafSyncRunSummary[] {
-  const runs = handle.db
-    .select()
-    .from(latexOverleafRuns)
-    .where(and(
-      eq(latexOverleafRuns.paperId, paperId),
-      eq(latexOverleafRuns.workspaceRoot, workspaceRoot),
-    ))
-    .orderBy(desc(latexOverleafRuns.id))
-    .limit(limit)
-    .all()
-  if (runs.length === 0)
-    return []
-  const files = handle.db
-    .select()
-    .from(latexOverleafSyncFiles)
-    .where(inArray(latexOverleafSyncFiles.runId, runs.map(run => run.id)))
-    .orderBy(asc(latexOverleafSyncFiles.id))
-    .all()
-  const byRun = new Map<number, OverleafSyncRunSummary['files']>()
-  for (const file of files) {
-    const list = byRun.get(file.runId) ?? []
-    list.push({
-      path: file.path,
-      action: file.action as OverleafSyncFileRecord['action'],
-      status: file.status as OverleafSyncFileRecord['status'],
-      ...(file.detail
-        ? { detail: file.detail }
-        : {}),
-    })
-    byRun.set(file.runId, list)
-  }
-  return runs.map(run => ({
-    id: run.id,
-    hasHistory: hasOverleafHistory(handle, run.id),
-    startedAt: Number(run.startedAt),
-    ...(run.finishedAt
-      ? {
-          finishedAt: Number(run.finishedAt),
-        }
-      : {}),
-    status: run.status === 'running'
-      ? 'error'
-      : run.status as OverleafSyncRunSummary['status'],
-    ...(run.error
-      ? { error: run.error }
-      : {}),
-    files: byRun.get(run.id) ?? [],
-  }))
 }
