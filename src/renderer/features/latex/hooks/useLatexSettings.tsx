@@ -424,7 +424,13 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                   <ScrollPane key={settingsSection} className="min-h-0 flex-1" viewportClassName="px-6 pb-5">
                     {settingsSection === '编辑器' && (
                       <section>
-                        <div aria-label="代码预览" role="img" style={{ fontSize, lineHeight: `${lineHeight}px` }} className="mb-2 overflow-hidden rounded-lg border border-hairline bg-panel-soft px-4 py-3 font-mono">
+                        {/* 隔离预览内容的固有尺寸，避免长行撑宽滚动容器。 */}
+                        <div
+                          aria-label="代码预览"
+                          role="img"
+                          style={{ fontSize, lineHeight: `${lineHeight}px`, contain: 'size' }}
+                          className="mb-2 h-28 overflow-x-hidden overflow-y-auto rounded-lg border border-hairline bg-panel-soft px-4 py-3 font-mono"
+                        >
                           {[
                             { text: '\\section{Experiments}', color: 'text-accent' },
                             { text: 'We evaluate the model on four domains.', color: 'text-text' },
