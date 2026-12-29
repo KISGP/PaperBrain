@@ -6,5 +6,5 @@ export { commands } from './commands'
 
 export { isConflictResolutionBlocked } from './engine/conflictCommit'
 export { readIntentionallyMissingAttachments, writeIntentionallyMissingAttachments } from './engine/state'
+export { isSyncRunning } from './lock'
 export { recoverConflictResolutionOnStartup, startScheduler } from './service'
-export { isSyncRunning } from '@main/domains/sync/service'

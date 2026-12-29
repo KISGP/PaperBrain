@@ -1,5 +1,4 @@
 import { type Cmd } from '@main/app/backend'
-import { configureR2, configureS3, configureWebDav, getConfiguration, getHistory, rebuildRemote, resolveConflicts, setSyncEnabled, setSyncInterval, setSyncMode, sync } from '@main/domains/sync/service'
 import {
   type R2ConnectionInput,
   type S3ConnectionInput,
@@ -7,6 +6,9 @@ import {
   type SyncMode,
   type WebDavConnectionInput,
 } from '@shared/sync'
+import { getHistory } from './history'
+import { getConfiguration, rebuildRemote, resolveConflicts, setSyncEnabled, setSyncInterval, setSyncMode, sync } from './service'
+import { configureR2, configureS3, configureWebDav } from './target'
 
 export const commands: Record<string, Cmd> = {
   sync_get_configuration: d => getConfiguration(d.core),
