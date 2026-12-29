@@ -91,6 +91,7 @@ export default function LatexPdfViewport({
 }) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const pagesRef = useRef<HTMLDivElement>(null)
+  const [currentPage, setCurrentPage] = useState(1)
   const width = useSettledWidth(viewportRef)
   const [zoom, setZoom] = useState<Zoom>({ mode: 'fit' })
   const [base, setBase] = useState<{ width: number, height: number, error: string } | null>(null)
@@ -197,6 +198,26 @@ export default function LatexPdfViewport({
     const rect = viewport.getBoundingClientRect()
     return captureAnchor(viewport, rect.left + viewport.clientWidth / 2, rect.top + viewport.clientHeight / 2)
   }, [])
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    const pages = pagesRef.current
+    if (!ready || !viewport || !pages)
+      return
+    const updatePage = () => {
+      const center = captureCenter()
+      if (center)
+        setCurrentPage(center.page)
+    }
+    const observer = new ResizeObserver(updatePage)
+    observer.observe(viewport)
+    observer.observe(pages)
+    viewport.addEventListener('scroll', updatePage, { passive: true })
+    return () => {
+      observer.disconnect()
+      viewport.removeEventListener('scroll', updatePage)
+    }
+  }, [captureCenter, document, ready])
 
   const setManualScale = useCallback((value: number, point?: { x: number, y: number }) => {
     const viewport = viewportRef.current
@@ -319,12 +340,8 @@ export default function LatexPdfViewport({
                     : confirmed && <Check size={14} className="text-green" aria-label="编译完成" />}
               </span>
             )}
-            <span className="mr-1 border-r border-hairline pr-2">
-              共
-              {' '}
-              {document.numPages}
-              {' '}
-              页
+            <span className="mr-1 shrink-0 border-r border-hairline pr-2">
+              {`${Math.min(currentPage, document.numPages)} / ${document.numPages}`}
             </span>
             <Button type="button" variant="ghost" size="icon-xs" aria-label="缩小 PDF" title="缩小" disabled={!ready || scale <= MIN_SCALE} onClick={() => setManualScale(scaleRef.current - SCALE_STEP)}>
               <Minus aria-hidden="true" />

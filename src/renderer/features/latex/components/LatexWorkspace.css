@@ -161,9 +161,6 @@ div + .latex-setting-row {
     padding-inline: 4px;
   }
 
-  .latex-pdf-toolbar .latex-toolbar-glass > .border-r {
-    display: none;
-  }
 }
 
 .latex-error-count {
