@@ -1,7 +1,48 @@
-import { type AttachEntry, ROW_HEIGHT, type RowItem } from '@renderer/features/papers/components/PaperListRow'
 import { type PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
+import { type AttachEntry } from '@renderer/features/papers/store/attachments'
 import { type DownloadTask } from '@renderer/store/downloads'
 import { type Paper } from '@shared/types'
+
+export const ROW_HEIGHT = 40
+
+/**
+ * @description 论文表格行的内容类型。
+ */
+export type RowItem
+  = | { type: 'paper', p: Paper, open: boolean }
+    | { type: 'skeleton' }
+    | {
+      type: 'state' | 'empty'
+      ownerId: string
+      text: string
+      title?: string
+    }
+    | {
+      type: 'file'
+      ownerId: string
+      depth: number
+      file: {
+        id: string
+        ext: string
+        fileName: string
+        size?: number
+        isMain?: boolean
+      }
+    }
+    | {
+      type: 'folder'
+      ownerId: string
+      name: string
+      path: string
+      depth: number
+      collapsed: boolean
+    }
+    | {
+      type: 'download'
+      p: Paper
+      ownerId: string
+      task: DownloadTask
+    }
 
 /**
  * @description 按位置存储高度差并查询前缀高度。

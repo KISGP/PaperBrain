@@ -5,8 +5,16 @@
  * 先清后拉会让可见的文件行闪成「正在读取附件…」再复原。
  */
 
-import { type AttachEntry } from '@renderer/features/papers/components/PaperListRow'
+import { type AttachmentFile } from '@shared/types'
 import { create } from 'zustand'
+
+export interface AttachEntry {
+  status: 'loading' | 'ok' | 'err'
+  files: AttachmentFile[]
+  directories: string[]
+  folder: string
+  error?: string
+}
 
 // 同一论文的并发读取合并；读取期间发生的变更合并为一次后续重读。
 const pendingLoads = new Map<string, { done: Promise<void>, invalidated: boolean }>()
