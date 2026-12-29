@@ -16,7 +16,6 @@ import { type AttachmentDigests, hashContent, isSafeRemotePart, isWindowsDeviceN
 import { hasOverleafHistory, saveOverleafVersion } from '@main/domains/latex/overleafHistory'
 import { encodeBaseline, mergeSources } from '@main/domains/latex/overleafMerge'
 import { OverleafRecovery } from '@main/domains/latex/overleafRecovery'
-import { workspaceDirectory } from '@main/domains/latex/service'
 import { getPaper } from '@main/domains/papers'
 import { forEachConcurrent } from '@main/infra/concurrent'
 import { type Core } from '@main/infra/core'
@@ -49,6 +48,7 @@ import {
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import log from 'electron-log/main'
 import { closeSync, copySync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'fs-extra'
+import { workspaceDirectory } from './workspacePaths'
 
 const syncLog = log.scope('latex-overleaf')
 

@@ -14,9 +14,11 @@ import { deleteAttachment, deleteAttachmentFolder, moveAttachment, moveAttachmen
 import { connectOverleafAccount, disconnectOverleafAccount, getOverleafAccountStatus } from '@main/domains/latex/overleafAuth'
 import { recoverOverleafCopies } from '@main/domains/latex/overleafHistory'
 import { createOverleafProject, discardOverleafPlan, executeOverleafSync, getOverleafBinding, importOverleafProject, listOverleafBindings, listOverleafProjects, listOverleafSyncRuns, planOverleafSync, readOverleafPlanFile, removeOverleafBinding, setOverleafBinding } from '@main/domains/latex/overleafSync'
-import { cancelCompile, cancelEngineInstall, compile, createWorkspaceEntry, getEngineStatus, getWorkspaceEntryInfo, installEngine, listWorkspaceFiles, readPreview, readSource, readWorkspaceAsset, revealWorkspaceEntry, savePreviewAs, savePreviewToAttachment, saveSource, synctexEdit } from '@main/domains/latex/service'
 import { type OverleafExecuteDecision, type OverleafSyncProgress } from '@shared/overleaf'
 import { type LatexWorkspaceBatchOperation, type LatexWorkspaceBatchResult } from '@shared/types'
+import { cancelCompile, compile, readPreview, savePreviewAs, savePreviewToAttachment, synctexEdit } from './compiler'
+import { cancelEngineInstall, getEngineStatus, installEngine } from './engine'
+import { createWorkspaceEntry, getWorkspaceEntryInfo, listWorkspaceFiles, readSource, readWorkspaceAsset, revealWorkspaceEntry, saveSource } from './service'
 
 /**
  * @description 判断业务命令返回值是否为错误结果。

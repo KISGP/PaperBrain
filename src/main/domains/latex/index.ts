@@ -3,5 +3,8 @@
  */
 
 export { commands } from './commands'
+export { cancelAllCompiles, cleanupPreviews, latestPreview } from './compiler'
+export { cancelEngineInstall, cleanupEngineArtifacts } from './engine'
 export { purgeOverleafDataForPaper } from './overleafSync'
-export { cancelAllCompiles, cancelEngineInstall, cleanupEngineArtifacts, cleanupPreviews, copyWorkspaceEntry, createProject, importWorkspaceEntries, latestPreview, resolveOpenedWorkspace } from './service'
+export { createProject, resolveOpenedWorkspace } from './service'
+export { copyWorkspaceEntry, importWorkspaceEntries } from './workspaceImport'
