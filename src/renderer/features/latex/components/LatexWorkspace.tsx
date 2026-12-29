@@ -20,6 +20,7 @@ import { useLatexSearch } from '@renderer/features/latex/hooks/useLatexSearch'
 import { DEFAULT_MAIN_ENTRY_FILE, LatexSettingsDialog, useLatexSettings } from '@renderer/features/latex/hooks/useLatexSettings'
 import { useLatexTabs } from '@renderer/features/latex/hooks/useLatexTabs'
 import { type OutlineEntry } from '@renderer/features/latex/lib/latexAnalysis'
+import { restoreLatexTabs, saveLatexTabs } from '@renderer/features/latex/lib/latexTabState'
 import { getTabTitle, normalizeBatchPaths } from '@renderer/features/latex/lib/latexWorkspacePaths'
 import { createOverleafSyncRunStore } from '@renderer/features/latex/lib/overleafSyncRun'
 import { cn } from '@renderer/lib/cn'
@@ -58,6 +59,7 @@ interface Props {
   paperId: string
   workspaceRoot: string
   initialFile: string
+  restoreSelection: boolean
 }
 
 function toggleGridTrack(
@@ -82,6 +84,7 @@ export default function LatexWorkspace({
   paperId,
   workspaceRoot,
   initialFile,
+  restoreSelection,
 }: Props) {
   const layoutId = `latex-dockview-editor:${paperId}:${workspaceRoot || 'root'}`
   const [files, setFiles] = useState<LatexWorkspaceEntry[]>([])
@@ -140,6 +143,7 @@ export default function LatexWorkspace({
   const [outlineCursorStore] = useState(() => createStore<{ offset: number }>(() => ({ offset: 0 })))
   const timerRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const initialTabsOpenedRef = useRef(false)
+  const [tabsRestored, setTabsRestored] = useState(false)
   const pendingOpenFileRef = useRef('')
   const fileTreeRef = useRef(files)
   fileTreeRef.current = files
@@ -231,6 +235,7 @@ export default function LatexWorkspace({
   })
   const {
     openTabs,
+    openFilesRef,
     assetPreviewRevision,
     navigationTarget,
     setNavigationTarget,
@@ -317,7 +322,7 @@ export default function LatexWorkspace({
           paperId,
           workspaceRoot,
           initialFile,
-          filesLoaded: true,
+          filesLoaded: false,
           loading: false,
         })
       })
@@ -354,15 +359,29 @@ export default function LatexWorkspace({
       return
     initialTabsOpenedRef.current = true
     void (async () => {
-      if (initialSourceFile) {
-        const initialTask = selectFile(initialSourceFile, false)
+      const requested = pendingOpenFileRef.current || (restoreSelection ? '' : initialFile)
+      pendingOpenFileRef.current = ''
+      const { paths, active } = restoreLatexTabs(paperId, workspaceRoot, files, initialSourceFile, requested)
+      for (const path of paths) {
+        await selectFile(path, false, true)
+      }
+      const target = openFilesRef.current.includes(active)
+        ? active
+        : openFilesRef.current[0]
+      if (tabSelectionSequenceRef.current !== 0)
+        return
+      if (target) {
+        const initialTask = selectFile(target, false)
         const initialSequence = tabSelectionSequenceRef.current
         await initialTask
+        window.api.emit('reader-page-ready', {})
         // 保留期内重新打开：按解析出的编译入口尝试复用已有预览，缺失时保持未编译态等待用户编译
-        const previewEntry = resolveCompileEntry(initialSourceFile)
+        const previewEntry = resolveCompileEntry(target)
         if (previewEntry) {
           try {
             await window.api.latexPreviewRead(paperId, workspaceRoot, previewEntry)
+            if (tabSelectionSequenceRef.current !== initialSequence)
+              return
             compileViewStore.setState({
               compiledFile: previewEntry,
               previewVersion: 1,
@@ -373,30 +392,20 @@ export default function LatexWorkspace({
             /* 预览已过期或被清理，等待本次编译 */
           }
         }
-        const pendingFile = pendingOpenFileRef.current
-        if (pendingFile && pendingFile !== initialSourceFile) {
-          pendingOpenFileRef.current = ''
-          if (tabSelectionSequenceRef.current === initialSequence)
-            await selectFile(pendingFile)
-        }
-        else if (pendingFile) {
-          pendingOpenFileRef.current = ''
-        }
         return
       }
-      else {
-        activeFileRef.current = ''
-        setActiveFile('')
-        setLoading(false)
-      }
-      const pendingFile = pendingOpenFileRef.current
-      if (pendingFile) {
-        pendingOpenFileRef.current = ''
-        if (tabSelectionSequenceRef.current === 0)
-          await selectFile(pendingFile)
-      }
-    })()
+      if (paths.length)
+        throw new Error('无法打开工作区标签，请检查文件是否已在其他窗口打开。')
+      setLoading(false)
+    })().then(() => setTabsRestored(true)).catch((error: unknown) => {
+      setLoading(false)
+      setLoadError(String(error))
+    })
   }, [
+    files,
+    initialFile,
+    restoreSelection,
+    openFilesRef,
     filesLoaded,
     initialSourceFile,
     paperId,
@@ -406,7 +415,22 @@ export default function LatexWorkspace({
     workspaceRoot,
     compileViewStore,
     tabSelectionSequenceRef,
-    activeFileRef,
+  ])
+
+  useLayoutEffect(() => {
+    if (!tabsRestored || !filesLoaded)
+      return
+    const paths = openTabs.map(tab => tab.fileName)
+    if (paths.length && !paths.includes(activeFile))
+      return
+    saveLatexTabs(paperId, workspaceRoot, { paths, active: activeFile })
+  }, [
+    activeFile,
+    filesLoaded,
+    openTabs,
+    paperId,
+    tabsRestored,
+    workspaceRoot,
   ])
 
   useEffect(() => {
@@ -414,6 +438,10 @@ export default function LatexWorkspace({
       const fileName = event.payload.fileName
       if (!fileName)
         return
+      if (!filesLoaded) {
+        pendingOpenFileRef.current = fileName
+        return
+      }
       void (async () => {
         let entry = fileTreeRef.current.find(candidate => candidate.path === fileName)
         if (!entry) {
@@ -421,15 +449,9 @@ export default function LatexWorkspace({
           await refreshWorkspaceFiles()
           entry = fileTreeRef.current.find(candidate => candidate.path === fileName)
         }
-        if (!entry && !filesLoaded) {
-          pendingOpenFileRef.current = fileName
-          return
-        }
         if (!entry || (!entry.editable && !getLatexWorkspacePreviewInfo(fileName)))
           return
-        if (filesLoaded)
-          await selectFile(fileName)
-        else pendingOpenFileRef.current = fileName
+        await selectFile(fileName)
       })()
     })
     return off

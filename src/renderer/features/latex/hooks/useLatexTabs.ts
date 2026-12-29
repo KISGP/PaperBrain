@@ -427,14 +427,19 @@ export function useLatexTabs({
   }, [replaceOpenTabs])
 
   const selectFile = useCallback(
-    async (fileName: string, shouldCompile = true): Promise<void> => {
+    async (fileName: string, shouldCompile = true, background = false): Promise<void> => {
       const entry = fileTreeRef.current.find(candidate => candidate.path === fileName)
       const previewInfo = getLatexWorkspacePreviewInfo(fileName)
       if (!entry || (!entry.editable && !previewInfo))
         return
-      const selectionSequence = ++tabSelectionSequenceRef.current
+      // 后台恢复只注册文档和添加标签，不参与前台选择。
+      const selectionSequence = background
+        ? null
+        : ++tabSelectionSequenceRef.current
       const existing = openTabsRef.current.find(tab => tab.fileName === fileName)
       if (existing) {
+        if (background)
+          return
         const wasActive = activeFileRef.current === existing.fileName
         activateOpenFile(fileName)
         if (entry.editable && shouldCompile && !wasActive && autoCompileReadyRef.current && autoCompileRef.current && fileName.toLowerCase().endsWith('.tex')) {

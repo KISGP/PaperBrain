@@ -269,8 +269,9 @@ export async function invokeRoute(
         ? getAttachmentByItem(current.core.handle, pid, fname)?.id
         : undefined
       const owner = current && documentOwner(attachmentPath(current.core, pid, fname))
+      const restoreSelection = a.restoreLatexSelection === true && isLatexSourceFile(fname)
       if (owner) {
-        focusDocumentOwner(owner.id, fname)
+        focusDocumentOwner(owner.id, fname, restoreSelection)
         return null
       }
       if (isLatexSourceFile(fname)) {
@@ -278,7 +279,7 @@ export async function invokeRoute(
         if (!deps)
           throw new Error('后端未初始化')
         const workspace = resolveOpenedWorkspace(deps.core, pid, fname)
-        openLatexTab(pid, workspace.workspaceRoot, workspace.entryFile)
+        openLatexTab(pid, workspace.workspaceRoot, workspace.entryFile, restoreSelection)
         return null
       }
       if (isTextAttachment(fname)) {

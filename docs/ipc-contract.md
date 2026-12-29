@@ -114,3 +114,5 @@ Overleaf 账号命令由 `src/main/domains/latex/commands.ts` 注册：`latex_ov
 论文右键菜单使用 `latex_overleaf_project_import`（`paperId`、`projectId`、`projectName`）将远端项目导入新的本机工作区。成功后登记 LaTeX 入口附件和绑定基线，广播 `attachments-changed`，返回相对于论文附件目录的 `{ directory, fileName }`。远端新建使用单独的 `latex_overleaf_project_create`，本机导入失败时可用已创建的 `projectId` 重试。
 
 同步确认弹窗使用只读命令 `latex_overleaf_plan_file_read`（`paperId`、`workspaceRoot`、`planId`、`path`）。命令仅返回当前计划中的上传、下载、删除或冲突项目的本地与远端预览；远端使用计划快照，每侧文本上限为 512 KiB。`latex_overleaf_sync_execute` 接收确认时的 `dirtyPaths`，并在首次写入前复查全部待执行路径的两侧内容：任一路径与计划快照不一致或存在未保存缓冲即整体拒绝，不落同步日志。同步执行期间换绑时，本轮基线不写回新绑定。确认弹窗中的删除项默认全部勾选，取消勾选的删除按跳过记账；冲突中选择已删除的一侧会将删除同步到另一侧。
+
+`open_reader` 的可选布尔参数 `restoreLatexSelection` 用于从论文默认附件进入 LaTeX 工作区。传入 `true` 时保留工作区选中项，省略时优先显示指定源码。两种入口均恢复本机保存的标签顺序。

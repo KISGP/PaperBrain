@@ -1054,8 +1054,13 @@ const api = {
   /**
    * @description 打开阅读标签，可选指定 PDF 页码。
    */
-  openReader: (paperId?: string, fileName?: string, page?: number) =>
-    invoke('open_reader', { paperId, fileName, page }),
+  openReader: (paperId?: string, fileName?: string, page?: number, restoreLatexSelection?: boolean) =>
+    invoke('open_reader', {
+      paperId,
+      fileName,
+      page,
+      restoreLatexSelection,
+    }),
   /**
    * @description 在主窗口的论文列表中定位条目。
    * @param paperId 目标论文标识。

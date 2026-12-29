@@ -29,7 +29,7 @@ export async function openDefaultAttachment(id: string, attachment?: AttachmentF
     }
     const { fileName } = attachment
     if (opensInReader(fileName))
-      await window.api.openReader(id, fileName)
+      await window.api.openReader(id, fileName, undefined, true)
     else
       await window.api.openAttachment(id, fileName)
   }

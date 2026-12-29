@@ -28,6 +28,7 @@ function ReaderDocument() {
   const params = new URLSearchParams(window.location.search)
   const { paperId, fileName } = docInfo
   const workspace = params.has('latexWorkspace')
+  const [reload] = useState(() => performance.getEntriesByType('navigation').some(entry => (entry as PerformanceNavigationTiming).type === 'reload'))
   const editable = !workspace && (isNoteAttachment(fileName) || isCanvasAttachment(fileName) || isWhiteboardAttachment(fileName))
   const [revision, setRevision] = useState(0)
   useEffect(() => window.api.on('attachments-changed', ({ payload }) => {
@@ -75,6 +76,7 @@ function ReaderDocument() {
         paperId={docInfo.paperId}
         workspaceRoot={workspaceRoot}
         initialFile={activeFile}
+        restoreSelection={params.has('restoreLatexSelection') || reload}
       />
     )
   }

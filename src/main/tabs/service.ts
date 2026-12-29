@@ -687,8 +687,9 @@ export function readerPageReady(webContentsId: number): void {
  * @param paperId 条目 id。
  * @param workspaceRoot 工作区相对附件目录的路径。
  * @param entryFile 工作区内的初始源码文件。
+ * @param restoreSelection 从默认附件进入时保留工作区选择。
  */
-export function openLatexTab(paperId: string, workspaceRoot: string, entryFile: string): void {
+export function openLatexTab(paperId: string, workspaceRoot: string, entryFile: string, restoreSelection = false): void {
   const fileName = workspaceRoot
     ? `${workspaceRoot}/${entryFile}`
     : entryFile
@@ -700,10 +701,12 @@ export function openLatexTab(paperId: string, workspaceRoot: string, entryFile: 
       break
     if (!win.isVisible())
       win.show()
-    t.view.webContents.send('event', {
-      event: 'latex-open-file',
-      payload: { fileName: entryFile },
-    })
+    if (!restoreSelection) {
+      t.view.webContents.send('event', {
+        event: 'latex-open-file',
+        payload: { fileName: entryFile },
+      })
+    }
     focusTab(t.id)
     win.focus()
     return
@@ -738,6 +741,9 @@ export function openLatexTab(paperId: string, workspaceRoot: string, entryFile: 
   void loadEntry(view.webContents, 'reader.html', {
     doc: paperDocKey(paperId, fileName),
     latexWorkspace: workspaceRoot,
+    ...(restoreSelection
+      ? { restoreLatexSelection: '1' }
+      : {}),
   })
   pushTabs(shellId)
 }
@@ -1122,7 +1128,7 @@ export function destroyAll(): void {
 /**
  * @description 重复打开时激活持有该文档的阅读标签。
  */
-export function focusDocumentOwner(id: number, name: string): void {
+export function focusDocumentOwner(id: number, name: string, restoreSelection = false): void {
   for (const tab of tabs.values()) {
     if (tab.kind !== 'paper' || tab.view.webContents.id !== id)
       continue
@@ -1130,7 +1136,7 @@ export function focusDocumentOwner(id: number, name: string): void {
     shell?.show()
     focusTab(tab.id)
     shell?.focus()
-    if (tab.latexWorkspace !== undefined) {
+    if (tab.latexWorkspace !== undefined && !restoreSelection) {
       const fileName = tab.latexWorkspace
         ? name.slice(tab.latexWorkspace.length + 1)
         : name

@@ -770,6 +770,7 @@ export interface Api extends ZoteroApi {
     paperId?: string,
     fileName?: string,
     page?: number,
+    restoreLatexSelection?: boolean,
   ) => Promise<unknown>
   /** 在主窗口的论文列表中定位条目。 */
   showPaperInLibrary: (paperId: string) => Promise<unknown>
