@@ -17,6 +17,7 @@ import { useUiStore } from '@renderer/store/store'
 export default function InterfaceSection() {
   const { settings } = useApp()
   const listLayout = listLayoutOf(settings.listLayout)
+  const gridCover3d = settings.gridCover3d === true
   const listMultiExpand = settings.listMultiExpand !== false
   const roundedPanels = settings.roundedPanels === true
 
@@ -80,6 +81,19 @@ export default function InterfaceSection() {
             />
           )}
         />
+        {listLayout === 'grid' && (
+          <SettingRow
+            label="3D 效果"
+            description="悬停时封面随指针倾斜。单击封面翻面后可打开附件，单击标题选中论文。开启后不再双击打开附件。"
+            control={(
+              <Switch
+                checked={gridCover3d}
+                label="3D 效果"
+                onChange={() => void saveSetting({ gridCover3d: !gridCover3d })}
+              />
+            )}
+          />
+        )}
       </SectionCard>
     </>
   )

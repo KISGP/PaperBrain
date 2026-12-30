@@ -92,6 +92,7 @@ export default function PaperRowsView({
     return (
       <PaperCardList
         grid={grid}
+        gridCover3d={settings.gridCover3d === true}
         total={win.total}
         paperAt={win.paperAt}
         ensureRange={win.ensureRange}

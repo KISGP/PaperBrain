@@ -91,6 +91,7 @@ export function getSettings(core: Core): Json {
     attachmentDeleteWarn: true,
     // 论文列表布局：表格、卡片、网格。
     listLayout: 'table',
+    gridCover3d: false,
     wordbookLayout: WORDBOOK_LAYOUT.def,
     // 论文列表允许同时展开多篇附件。
     listMultiExpand: true,
@@ -158,6 +159,10 @@ export function getSettings(core: Core): Json {
   merged.sidebarRecentLimit = sidebarRecentLimit
   merged.uiFontSize = normalizeUiFontSize(merged.uiFontSize)
   merged.uiMotion = normalizeUiMotion(merged.uiMotion)
+  if (typeof merged.gridCover3d !== 'boolean') {
+    settingsLog.warn('论文网格 3D 效果设置无效，已回退为关闭。')
+    merged.gridCover3d = false
+  }
   const wordbookLayout = normalizeWordbookLayout(merged.wordbookLayout)
   if (wordbookLayout !== merged.wordbookLayout) {
     settingsLog.warn('词句收藏布局无效，已回退为单列。')
@@ -210,6 +215,8 @@ export function saveSettings(core: Core, patch: Json): Json {
     devicePatch.uiFontSize = normalizeUiFontSize(devicePatch.uiFontSize)
   if (Object.hasOwn(devicePatch, 'uiMotion'))
     devicePatch.uiMotion = normalizeUiMotion(devicePatch.uiMotion)
+  if (Object.hasOwn(devicePatch, 'gridCover3d') && typeof devicePatch.gridCover3d !== 'boolean')
+    throw new TypeError('论文网格 3D 效果设置无效。')
   if (Object.hasOwn(devicePatch, 'wordbookLayout'))
     devicePatch.wordbookLayout = normalizeWordbookLayout(devicePatch.wordbookLayout)
   if (Object.hasOwn(devicePatch, 'onnxInferenceDevice'))

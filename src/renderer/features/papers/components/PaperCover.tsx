@@ -129,7 +129,11 @@ export function watchCoverChanges(): () => void {
   })
 }
 
-export default function PaperCover({ id, title }: { id: string, title: string }) {
+export default function PaperCover({ id, title, onReadyChange }: {
+  id: string
+  title: string
+  onReadyChange?: (ready: boolean) => void
+}) {
   const inputs = coverInputs(useAttachmentsStore(state => state.byId[id]?.files))
   const [revision, setRevision] = useState(0)
   useLayoutEffect(() => {
@@ -152,6 +156,7 @@ export default function PaperCover({ id, title }: { id: string, title: string })
       if (!target || signal.aborted)
         return
       if (!bitmap) {
+        onReadyChange?.(false)
         setStatus('empty')
         return
       }
@@ -159,6 +164,7 @@ export default function PaperCover({ id, title }: { id: string, title: string })
       target.height = bitmap.height
       const context = target.getContext('2d')
       context?.drawImage(bitmap, 0, 0)
+      onReadyChange?.(!!context)
       setStatus(context ? 'ready' : 'error')
     }
     const hit = covers.get(id)
@@ -168,7 +174,8 @@ export default function PaperCover({ id, title }: { id: string, title: string })
       draw(hit.bitmap)
       return
     }
-    // 保留当前画布，等新首页绘制完成后再切换状态。
+    // 保留当前画布，重绘期间暂停旧封面的交互。
+    onReadyChange?.(false)
     const started = generation
     const job = async () => {
       try {
@@ -204,7 +211,7 @@ export default function PaperCover({ id, title }: { id: string, title: string })
     }
     void job()
     return () => controller.abort()
-  }, [id, revision, inputs])
+  }, [id, revision, inputs, onReadyChange])
 
   return (
     <>

@@ -684,6 +684,7 @@ export default function PaperList({
                   />
                   <PaperCardList
                     grid={grid}
+                    gridCover3d={settings.gridCover3d === true}
                     viewportRef={setCardViewport}
                     listRef={listRef}
                     key={`${sortKey ?? 'none'}:${sortDir}`}

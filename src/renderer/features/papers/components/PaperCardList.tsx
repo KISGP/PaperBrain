@@ -12,6 +12,7 @@ import MathText from '@renderer/components/ui/MathText'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
 import VirtualGrid, { type VirtualGridHandle } from '@renderer/components/widget/VirtualGrid'
 import PaperCover from '@renderer/features/papers/components/PaperCover'
+import PaperFlipCover from '@renderer/features/papers/components/PaperFlipCover'
 import { PaperMenuItems } from '@renderer/features/papers/components/PaperMenuItems'
 import { type PaperTableHandle } from '@renderer/features/papers/components/PaperTable'
 import { type PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
@@ -58,6 +59,8 @@ interface RowRange {
 export interface PaperCardListProps {
   // 网格使用窗口索引处理换行、定位与方向键。
   grid?: PaperWindow
+  // 仅网格布局启用封面翻转。
+  gridCover3d: boolean
   /** 列表滚动容器就绪时通知定位控制器。 */
   viewportRef?: (element: HTMLDivElement | null) => void
   /** 论文定位使用的滚动接口。 */
@@ -182,6 +185,7 @@ function DownloadStatus({
  */
 interface CardRowData {
   isGrid: boolean
+  flipEnabled: boolean
   paperAt: (index: number) => Paper | null
   tasks: Record<string, DownloadTask[]>
   onCancelAttachmentCopy: (batchId: string) => void
@@ -223,6 +227,7 @@ type PaperCardProps = Omit<CardRowProps, 'index' | 'paperAt' | 'tasks' | 'selId'
 
 const PaperCard = memo(({
   isGrid,
+  flipEnabled,
   p,
   active,
   checked,
@@ -252,25 +257,32 @@ const PaperCard = memo(({
       </div>
     )
   }
-  const canOpen = isGrid && !selectMode
+  const openOnDoubleClick = isGrid && !selectMode && !flipEnabled
+  const Title = flipEnabled ? 'button' : 'div'
+  const coverClass = cn(
+    'flex items-center justify-center overflow-hidden rounded-sm border border-chipborder bg-white shadow-sm group-hover:border-accent/60',
+    (active || checked) && 'ring-2 ring-accent',
+  )
   const body = (
     <div
       data-paper-id={p.id}
-      role="button"
-      tabIndex={0}
+      role={flipEnabled ? 'group' : 'button'}
+      tabIndex={flipEnabled
+        ? -1
+        : 0}
       onClick={(event) => {
-        if (!canOpen || event.detail <= 1)
+        if (!isGrid || selectMode || event.detail <= 1)
           onPaperClick(p.id)
       }}
       onDoubleClick={(event) => {
-        if (!canOpen || (event.target as HTMLElement).closest('button, input, [role="checkbox"]'))
+        if (!openOnDoubleClick || (event.target as HTMLElement).closest('button, input, [role="checkbox"]'))
           return
         if (!active)
           onPaperClick(p.id)
         void openDefaultAttachment(p.id)
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault()
           onPaperClick(p.id)
         }
@@ -281,15 +293,20 @@ const PaperCard = memo(({
         !isGrid && (active ? 'bg-accent/10' : 'hover:bg-hover'),
       )}
     >
-      {isGrid && (
-        <div className={cn(
-          'flex aspect-[1/1.414] items-center justify-center overflow-hidden rounded-sm border border-chipborder bg-white shadow-sm group-hover:border-accent/60',
-          (active || checked) && 'ring-2 ring-accent',
-        )}
-        >
-          <PaperCover key={p.id} id={p.id} title={p.title || '无标题'} />
-        </div>
-      )}
+      {isGrid && (flipEnabled
+        ? (
+            <PaperFlipCover
+              key={p.id}
+              paper={p}
+              coverClass={coverClass}
+              onRevealPaperFolder={onRevealPaperFolder}
+            />
+          )
+        : (
+            <div className={cn('aspect-[1/1.414]', coverClass)}>
+              <PaperCover key={p.id} id={p.id} title={p.title || '无标题'} />
+            </div>
+          ))}
       {selectMode && onToggleSelect
         ? (
             <div className={isGrid ? 'absolute top-2 left-2 flex rounded bg-panel p-1' : 'contents'}>
@@ -303,7 +320,14 @@ const PaperCard = memo(({
           )
         : null}
       <div className={isGrid ? 'mt-2 min-w-0' : 'min-w-0 flex-1'}>
-        <div className={cn('flex min-h-4.5 min-w-0 items-center gap-1.5 font-medium text-text', isGrid ? 'text-md leading-5' : 'text-lg leading-snug')}>
+        <Title
+          type={flipEnabled ? 'button' : undefined}
+          className={cn(
+            'flex min-h-4.5 min-w-0 items-center gap-1.5 font-medium text-text',
+            isGrid ? 'text-md leading-5' : 'text-lg leading-snug',
+            flipEnabled && 'w-full cursor-pointer text-left',
+          )}
+        >
           <span className="min-w-0 flex-1 truncate" title={isGrid ? p.title : undefined}>
             <MathText text={p.title || (isGrid ? '无标题' : '')} />
           </span>
@@ -319,7 +343,7 @@ const PaperCard = memo(({
                 </span>
               )
             : null}
-        </div>
+        </Title>
         {!isGrid && (
           <>
             <div
@@ -417,6 +441,7 @@ function measurePapers(width: number, rem: number) {
  */
 export default function PaperCardList({
   grid,
+  gridCover3d,
   viewportRef,
   listRef,
   total,
@@ -448,6 +473,7 @@ export default function PaperCardList({
   /** 覆盖式滚动容器的 Viewport：react-window 以它为滚动元素测量可视区 */
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
   const isGrid = !!grid
+  const flipEnabled = isGrid && gridCover3d
   const gridRef = useRef<VirtualGridHandle>(null)
   const virtualListRef = useRef<ListImperativeAPI>(null)
   const focusPaperRef = useRef<string | undefined>(undefined)
@@ -566,6 +592,7 @@ export default function PaperCardList({
   const rowProps = useMemo<CardRowData>(
     () => ({
       isGrid,
+      flipEnabled,
       paperAt,
       tasks: tasksByPaperId,
       onCancelAttachmentCopy,
@@ -588,6 +615,7 @@ export default function PaperCardList({
     }),
     [
       isGrid,
+      flipEnabled,
       paperAt,
       tasksByPaperId,
       onCancelAttachmentCopy,
