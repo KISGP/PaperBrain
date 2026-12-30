@@ -45,6 +45,7 @@ export default function Wordbook() {
   const [editId, setEditId] = useState<string | null>(null)
   const [meaningDraft, setMeaningDraft] = useState('')
   const [previewId, setPreviewId] = useState<string | null>(null)
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
   const preview = previewId === null
     ? undefined
     : entries.find(entry => entry.id === previewId)
@@ -327,8 +328,11 @@ export default function Wordbook() {
       </div>
 
       {/* 列表 */}
-      <ScrollPane key={layout} className="min-h-0 flex-1">
-        <div className="px-2.5 py-1.5">
+      <ScrollPane key={layout} className="min-h-0 flex-1" viewportRef={setViewport}>
+        <div className={layout === 'grid'
+          ? undefined
+          : 'px-2.5 py-1.5'}
+        >
           {filtered.length === 0
             ? (
                 <div className="py-16 text-center text-base text-faint">
@@ -338,7 +342,7 @@ export default function Wordbook() {
                 </div>
               )
             : layout === 'grid'
-              ? <WordbookGrid entries={filtered} onOpen={openPreview} onDelete={del} />
+              ? viewport && <WordbookGrid viewport={viewport} entries={filtered} previewId={previewId} onOpen={openPreview} onDelete={del} />
               : (
                   <ul className="flex flex-col">
                     <VirtualRows items={filtered} rowHeight={76} keep={it => editId === it.id}>

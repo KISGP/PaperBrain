@@ -27,7 +27,7 @@ import {
   Plus,
   RefreshCw,
 } from 'lucide-react'
-import { type ComponentType, type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { List, type ListImperativeAPI, useDynamicRowHeight } from 'react-window'
 
@@ -64,57 +64,18 @@ function fmtDate(ts: string | null): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/**
- * 摘要块：默认 2 行截断，展开后显示全文，用 max-height 过渡做展开/收起动画。
- * @description scrollHeight 取全文高度、行高×2 取截断高度，据此判定是否溢出，溢出与否经 onTruncatedChange 上报给行组件，
- *   由行组件在操作行渲染展开/收起图标；本组件只负责文本裁剪与过渡。
- * @remarks 展开高度按测量缓存，经 ResizeObserver 在容器尺寸变化后重测，避免宽度变化后展开内容被旧高度裁剪。
- */
-function AbsBlock({
-  text,
-  open,
-  onTruncatedChange,
-}: {
-  text: string
-  open: boolean
-  onTruncatedChange: (truncated: boolean) => void
-}) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [fullH, setFullH] = useState(0)
-  const [clampH, setClampH] = useState(0)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el)
-      return
-    const measure = () => {
-      const lh = Number.parseFloat(getComputedStyle(el).lineHeight) || 0
-      const ch = lh * 2
-      const fh = el.scrollHeight
-      setClampH(ch)
-      setFullH(fh)
-      onTruncatedChange(fh > ch + 2)
-    }
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [text, onTruncatedChange])
-  const maxH = open ? fullH : clampH
-  return (
-    <div className="mt-1.5">
-      <div
-        ref={ref}
-        style={{
-          maxHeight: maxH > 0
-            ? `${maxH}px`
-            : undefined,
-        }}
-        className="overflow-hidden text-base leading-[1.6] whitespace-pre-wrap text-muted transition-[max-height] duration-300 ease-out"
-      >
-        {text}
-      </div>
-    </div>
-  )
+// 同一批摘要共用字号和行高。只观察内层全文，外层展开动画不会触发重复测量。
+const summaries = new ResizeObserver((entries) => {
+  const lineHeight = Number.parseFloat(getComputedStyle(entries[0].target).lineHeight)
+  for (const { target, contentRect } of entries)
+    target.toggleAttribute('data-truncated', contentRect.height > lineHeight * 2 + 1)
+})
+
+function observeSummary(element: HTMLDivElement | null) {
+  if (!element)
+    return
+  summaries.observe(element)
+  return () => summaries.unobserve(element)
 }
 
 /**
@@ -161,7 +122,6 @@ function RssRow({
   onOpenExternal,
 }: RssRowProps) {
   const it = items[index]
-  const [truncated, setTruncated] = useState(false)
   if (!it)
     return null
   const open = expandedIds.has(it.id)
@@ -178,7 +138,7 @@ function RssRow({
             it.unread ? 'bg-accent' : 'bg-transparent',
           )}
         />
-        <div className="min-w-0 flex-1 select-text">
+        <div className="group/entry min-w-0 flex-1 select-text">
           {/* 标题 + 已入库徽标 */}
           <div className="flex items-start gap-2">
             <span className="min-w-0 flex-1 text-lg leading-[1.45] font-semibold text-text">
@@ -207,25 +167,27 @@ function RssRow({
           {/* 摘要：2 行截断（可切换原文/译文） */}
           {it.summary
             ? (
-                <AbsBlock
-                  text={showTranslated && translated
-                    ? translated
-                    : it.summary}
-                  open={open}
-                  onTruncatedChange={setTruncated}
-                />
+                <div
+                  className={cn(
+                    'mt-1.5 max-h-max overflow-hidden text-base leading-[1.6] whitespace-pre-wrap text-muted transition-[height] duration-300 ease-out [interpolate-size:allow-keywords]',
+                    open ? 'h-auto' : 'h-[2lh]',
+                  )}
+                >
+                  <div ref={observeSummary}>{showTranslated ? translated : it.summary}</div>
+                </div>
               )
             : null}
           {/* 操作行：纯图标常显（展开/收起 在最左，紧跟入库、查看原文、翻译） */}
           <div className="mt-2 flex items-center gap-1.5">
-            {it.summary && (truncated || open)
+            {it.summary
               ? (
                   <Button
                     variant="ghost"
                     type="button"
                     onClick={() => onToggle(it)}
+                    aria-expanded={open}
                     title={open ? '收起' : '展开'}
-                    className={OP_CLS}
+                    className={cn(OP_CLS, !open && 'hidden group-has-data-truncated/entry:flex')}
                   >
                     {open
                       ? <ChevronUp size={15} />

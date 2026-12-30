@@ -1,7 +1,7 @@
 /**
  * @description 论文卡片与首页网格共用条目操作，多选由工具栏「多选」按钮进入，
  * 下载状态显示在行右端。各布局共用同一份排序、筛选结果；
- * 行按需挂载（react-window 动态行高 + 覆盖式滚动容器），长列表不再为每篇论文常驻卡片与菜单根。
+ * 文字列表动态测量行高，封面网格按索引渲染可视区，两者共用覆盖式滚动容器。
  */
 
 import type React from 'react'
@@ -10,6 +10,7 @@ import { Button } from '@renderer/components/ui/Button'
 import Checkbox from '@renderer/components/ui/Checkbox'
 import MathText from '@renderer/components/ui/MathText'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
+import VirtualGrid, { type VirtualGridHandle } from '@renderer/components/widget/VirtualGrid'
 import PaperCover from '@renderer/features/papers/components/PaperCover'
 import { PaperMenuItems } from '@renderer/features/papers/components/PaperMenuItems'
 import { type PaperTableHandle } from '@renderer/features/papers/components/PaperTable'
@@ -17,6 +18,7 @@ import { type PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow
 import { openDefaultAttachment } from '@renderer/features/papers/lib/openDefaultAttachment'
 import { dateTextOf } from '@renderer/features/papers/lib/paper'
 import { cn } from '@renderer/lib/cn'
+import { gridLayout } from '@renderer/lib/gridLayout'
 import { usedRootFontSize } from '@renderer/lib/rootFontSize'
 import { DOWNLOAD_KIND_NOUNS, type DownloadTask, tasksByPaper, useDownloads } from '@renderer/store/downloads'
 import { useUiStore } from '@renderer/store/store'
@@ -179,7 +181,7 @@ function DownloadStatus({
  * @description 虚拟列表行数据：index/style 由 List 注入，其余字段经 rowProps 透传（与父级单源）。
  */
 interface CardRowData {
-  columns: number
+  isGrid: boolean
   paperAt: (index: number) => Paper | null
   tasks: Record<string, DownloadTask[]>
   onCancelAttachmentCopy: (batchId: string) => void
@@ -220,7 +222,7 @@ type PaperCardProps = Omit<CardRowProps, 'index' | 'paperAt' | 'tasks' | 'selId'
 }
 
 const PaperCard = memo(({
-  columns,
+  isGrid,
   p,
   active,
   checked,
@@ -246,11 +248,11 @@ const PaperCard = memo(({
   if (!p) {
     return (
       <div style={style} aria-hidden className="px-2.5 py-2">
-        <div className={cn('animate-pulse rounded-lg bg-chipbg/60', columns ? 'aspect-[1/1.414]' : 'h-18')} />
+        <div className={cn('animate-pulse rounded-lg bg-chipbg/60', isGrid ? 'aspect-[1/1.414]' : 'h-18')} />
       </div>
     )
   }
-  const canOpen = columns > 0 && !selectMode
+  const canOpen = isGrid && !selectMode
   const body = (
     <div
       data-paper-id={p.id}
@@ -275,11 +277,11 @@ const PaperCard = memo(({
       }}
       className={cn(
         'group relative cursor-pointer',
-        columns ? 'min-w-0 select-none' : 'flex items-center gap-2.5 rounded-lg px-2.5 py-2',
-        !columns && (active ? 'bg-accent/10' : 'hover:bg-hover'),
+        isGrid ? 'min-w-0 select-none' : 'flex items-center gap-2.5 rounded-lg px-2.5 py-2',
+        !isGrid && (active ? 'bg-accent/10' : 'hover:bg-hover'),
       )}
     >
-      {columns > 0 && (
+      {isGrid && (
         <div className={cn(
           'flex aspect-[1/1.414] items-center justify-center overflow-hidden rounded-sm border border-chipborder bg-white shadow-sm group-hover:border-accent/60',
           (active || checked) && 'ring-2 ring-accent',
@@ -290,7 +292,7 @@ const PaperCard = memo(({
       )}
       {selectMode && onToggleSelect
         ? (
-            <div className={columns ? 'absolute top-2 left-2 flex rounded bg-panel p-1' : 'contents'}>
+            <div className={isGrid ? 'absolute top-2 left-2 flex rounded bg-panel p-1' : 'contents'}>
               <Checkbox
                 checked={checked}
                 onChange={() => onToggleSelect(p.id)}
@@ -300,10 +302,10 @@ const PaperCard = memo(({
             </div>
           )
         : null}
-      <div className={columns ? 'mt-2 min-w-0' : 'min-w-0 flex-1'}>
-        <div className={cn('flex min-h-4.5 min-w-0 items-center gap-1.5 font-medium text-text', columns ? 'text-md leading-5' : 'text-lg leading-snug')}>
-          <span className="min-w-0 flex-1 truncate" title={columns ? p.title : undefined}>
-            <MathText text={p.title || (columns ? '无标题' : '')} />
+      <div className={isGrid ? 'mt-2 min-w-0' : 'min-w-0 flex-1'}>
+        <div className={cn('flex min-h-4.5 min-w-0 items-center gap-1.5 font-medium text-text', isGrid ? 'text-md leading-5' : 'text-lg leading-snug')}>
+          <span className="min-w-0 flex-1 truncate" title={isGrid ? p.title : undefined}>
+            <MathText text={p.title || (isGrid ? '无标题' : '')} />
           </span>
           {p.pinned
             ? (
@@ -318,7 +320,7 @@ const PaperCard = memo(({
               )
             : null}
         </div>
-        {!columns && (
+        {!isGrid && (
           <>
             <div
               className="mt-0.5 min-h-4.5 truncate text-sm text-muted"
@@ -341,12 +343,12 @@ const PaperCard = memo(({
         )}
       </div>
       {paperTasks?.length
-        ? <div className={columns ? 'absolute top-2 right-2 rounded bg-panel p-1' : 'contents'}><DownloadStatus tasks={paperTasks} onCancelAttachmentCopy={onCancelAttachmentCopy} /></div>
+        ? <div className={isGrid ? 'absolute top-2 right-2 rounded bg-panel p-1' : 'contents'}><DownloadStatus tasks={paperTasks} onCancelAttachmentCopy={onCancelAttachmentCopy} /></div>
         : null}
     </div>
   )
   return (
-    <div style={style} className={columns ? 'min-w-0' : 'pb-px'} {...(ariaAttributes ?? {})}>
+    <div style={style} className={isGrid ? 'min-w-0' : 'pb-px'} {...(ariaAttributes ?? {})}>
       {hasContextMenu
         ? (
             <ContextMenu.Root>
@@ -398,22 +400,20 @@ function CardRow({ index, paperAt, tasks, selId, isSelected, ...props }: CardRow
 
 const gridCellStyle: CSSProperties = {}
 
-function GridRow({ index, style, ariaAttributes, total, ...data }: CardRowProps & { total: number }) {
-  const start = index * data.columns
-  return (
-    <div {...ariaAttributes} className="grid items-start" style={{ ...style, gridTemplateColumns: `repeat(${data.columns}, minmax(0, 1fr))`, columnGap: 16 }}>
-      {Array.from({
-        length: Math.min(data.columns, total - start),
-      }, (_, offset) => (
-        <CardRow key={start + offset} {...data} index={start + offset} style={gridCellStyle} />
-      ))}
-    </div>
-  )
+// 封面按纸张比例排版，标题与上边距占 1.75rem，行尾留 16px。
+function measurePapers(width: number, rem: number) {
+  return gridLayout(width, {
+    minWidth: 200,
+    gap: 16,
+    insetX: 16,
+    insetY: 16,
+    height: cellWidth => Math.ceil(cellWidth * 1.414 + 1.75 * rem + 16),
+  })
 }
 
 /**
  * @description 文字卡片动态测量行高，首页网格按可用宽度计算每行篇数和行高。
- * @remarks 行按需挂载（react-window 动态行高 + 覆盖式滚动容器）；选中态与多选集合由父级持有，离屏行不渲染。
+ * @remarks 行按需挂载，选中态与多选集合由父级持有，离屏行不渲染。
  */
 export default function PaperCardList({
   grid,
@@ -447,26 +447,11 @@ export default function PaperCardList({
   }, [cancelCopy])
   /** 覆盖式滚动容器的 Viewport：react-window 以它为滚动元素测量可视区 */
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
-  const [width, setWidth] = useState(0)
   const isGrid = !!grid
-  useLayoutEffect(() => {
-    if (!viewport || !isGrid)
-      return
-    const update = () => setWidth(viewport.clientWidth)
-    const observer = new ResizeObserver(update)
-    observer.observe(viewport)
-    return () => observer.disconnect()
-  }, [viewport, isGrid])
-  // 每列至少 200px，列间距 16px，窄面板允许单列收缩。
-  const columns = isGrid
-    ? Math.max(1, Math.floor((width - 16) / 216))
-    : 0
-  const stride = columns || 1
+  const gridRef = useRef<VirtualGridHandle>(null)
   const virtualListRef = useRef<ListImperativeAPI>(null)
   const focusPaperRef = useRef<string | undefined>(undefined)
   const handleViewport = useCallback((element: HTMLDivElement | null) => {
-    if (element)
-      setWidth(element.clientWidth)
     setViewport(element)
     viewportRef?.(element)
   }, [viewportRef])
@@ -480,19 +465,22 @@ export default function PaperCardList({
       row.focus({ preventScroll: true })
     }
   }, [viewport])
+  const handleRange = useCallback((start: number, last: number) => {
+    ensureRange(start, last)
+    focusRow()
+  }, [ensureRange, focusRow])
   useImperativeHandle(listRef, () => ({
-    scrollToPaper(index, _align, focusId) {
-      if (!virtualListRef.current || index < 0 || index >= total)
+    scrollToPaper(index, align, focusId) {
+      if (index < 0 || index >= total)
         return
       focusPaperRef.current = focusId
-      virtualListRef.current.scrollToRow({
-        index: Math.floor(index / stride),
-        align: 'smart',
-        behavior: 'instant',
-      })
+      if (isGrid)
+        gridRef.current?.scrollToIndex(index, align)
+      else
+        virtualListRef.current?.scrollToRow({ index, align: 'smart', behavior: 'instant' })
       focusRow()
     },
-  }), [focusRow, total, stride])
+  }), [focusRow, total, isGrid])
   useLayoutEffect(focusRow)
   /** 根字号使用值：行高估算与测量缓存都以它为基准 */
   const rootFontSize = usedRootFontSize()
@@ -502,33 +490,18 @@ export default function PaperCardList({
     key: rootFontSize,
   })
 
-  // 左右各留 16px，标题与上边距占 1.75rem，行尾保留 16px。
-  const coverWidth = Math.max(1, (width - 32 - (stride - 1) * 16) / stride)
-  const gridHeight = Math.ceil(coverWidth * 1.414 + 1.75 * rootFontSize + 16)
   const pendingRef = useRef<number | null>(null)
-  const prevHeightRef = useRef(gridHeight)
-  const prevColumnsRef = useRef(columns)
+  // 查询变化后相同下标可能指向另一篇论文，丢弃旧的跨页导航。
+  useLayoutEffect(() => {
+    pendingRef.current = null
+    focusPaperRef.current = undefined
+  }, [grid?.queryKey])
   const selectedIndex = selId
     ? grid?.paperIndexes.get(selId)
     : undefined
   useLayoutEffect(() => {
-    if (!grid || !viewport || !width)
+    if (!grid || !viewport)
       return
-    if (prevHeightRef.current !== gridHeight || prevColumnsRef.current !== columns) {
-      const first = Math.floor(viewport.scrollTop / prevHeightRef.current) * prevColumnsRef.current
-      const last = Math.ceil((viewport.scrollTop + viewport.clientHeight) / prevHeightRef.current) * prevColumnsRef.current
-      const anchor = selectedIndex !== undefined && selectedIndex >= first && selectedIndex < last
-        ? selectedIndex
-        : first
-      prevHeightRef.current = gridHeight
-      prevColumnsRef.current = columns
-      if (anchor < total) {
-        virtualListRef.current?.scrollToRow({
-          index: Math.floor(anchor / columns),
-          align: 'auto',
-        })
-      }
-    }
     const index = pendingRef.current
     if (index === null)
       return
@@ -546,10 +519,6 @@ export default function PaperCardList({
   }, [
     grid,
     viewport,
-    width,
-    columns,
-    gridHeight,
-    selectedIndex,
     total,
     paperAt,
     focusRow,
@@ -562,6 +531,7 @@ export default function PaperCardList({
     const current = pendingRef.current ?? (id
       ? grid.paperIndexes.get(id)
       : selectedIndex)
+    const columns = gridRef.current?.columns ?? 1
     const moves: Record<string, number> = {
       ArrowLeft: -1,
       ArrowRight: 1,
@@ -578,10 +548,7 @@ export default function PaperCardList({
       : event.key === 'Home' || current === undefined
         ? 0
         : Math.min(total - 1, Math.max(0, current + delta))
-    virtualListRef.current?.scrollToRow({
-      index: Math.floor(index / columns),
-      align: 'auto',
-    })
+    gridRef.current?.scrollToIndex(index, 'auto')
     const paper = paperAt(index)
     pendingRef.current = paper ? null : index
     if (!paper) {
@@ -598,8 +565,7 @@ export default function PaperCardList({
 
   const rowProps = useMemo<CardRowData>(
     () => ({
-      columns,
-      total,
+      isGrid,
       paperAt,
       tasks: tasksByPaperId,
       onCancelAttachmentCopy,
@@ -621,8 +587,7 @@ export default function PaperCardList({
       hasContextMenu,
     }),
     [
-      columns,
-      total,
+      isGrid,
       paperAt,
       tasksByPaperId,
       onCancelAttachmentCopy,
@@ -655,33 +620,35 @@ export default function PaperCardList({
       }}
     >
       <ScrollPane className="min-h-0 flex-1" viewportRef={handleViewport}>
-        {/* 内缩在 List 根节点之外：绝对定位行以 List 根的 padding 边为基准，padding 必须落在祖先上 */}
-        <div
-          className={isGrid ? undefined : 'p-2'}
-          style={isGrid
-            ? { padding: 16 }
-            : undefined}
-        >
-          {viewport && (!isGrid || width > 0)
-            ? (
+        {viewport && (isGrid
+          ? (
+              <VirtualGrid
+                key={grid?.queryKey}
+                ref={gridRef}
+                viewport={viewport}
+                count={total}
+                measure={measurePapers}
+                preferredIndex={selectedIndex}
+                onRange={handleRange}
+              >
+                {index => <CardRow {...rowProps} index={index} style={gridCellStyle} />}
+              </VirtualGrid>
+            )
+          : (
+              <div className="p-2">
                 <ListAny
                   listRef={virtualListRef}
                   scrollElement={viewport}
-                  rowComponent={isGrid ? GridRow : CardRow}
-                  rowCount={Math.ceil(total / stride)}
-                  rowHeight={isGrid ? gridHeight : rowHeight}
+                  rowComponent={CardRow}
+                  rowCount={total}
+                  rowHeight={rowHeight}
                   rowProps={rowProps}
                   defaultHeight={600}
-                  overscanCount={isGrid ? 1 : OVERSCAN}
-                  onRowsRendered={(visible: RowRange, overscan: RowRange) => {
-                    const range = isGrid ? overscan : visible
-                    ensureRange(range.startIndex * stride, Math.min(total - 1, (range.stopIndex + 1) * stride - 1))
-                    focusRow()
-                  }}
+                  overscanCount={OVERSCAN}
+                  onRowsRendered={(visible: RowRange) => handleRange(visible.startIndex, visible.stopIndex)}
                 />
-              )
-            : null}
-        </div>
+              </div>
+            ))}
       </ScrollPane>
     </div>
   )
