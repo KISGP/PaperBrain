@@ -1,4 +1,5 @@
 import { logger } from '@renderer/lib/logger'
+import { type PdfDownloadTarget } from '@renderer/store/pdfDownload'
 import { create } from 'zustand'
 
 /**
@@ -30,7 +31,20 @@ export interface DownloadTask {
   speed: number
   lastTs?: number
   error?: string
+  // 直链可能与论文网址不同，仅失败后保留原下载目标供重试。
+  retryTarget?: PdfDownloadTarget
   failures?: Array<{ fileName: string, error: string }>
+}
+
+/**
+ * @description 已确认成功的文件传输，仅供侧栏短暂显示，避免占用在途任务键。
+ */
+interface CompletedTransfer {
+  id: string
+  paperId: string
+  name: string
+  kind: DownloadTaskKind
+  finishedAt: number
 }
 
 /**
@@ -38,11 +52,13 @@ export interface DownloadTask {
  */
 interface DownloadsState {
   tasks: Record<string, DownloadTask>
+  completed: CompletedTransfer[]
+  forgetCompleted: (through: number) => void
   start: (paperId: string, name: string) => void
   progress: (paperId: string, received: number, total: number) => void
-  fail: (paperId: string, error?: string) => void
+  fail: (target: PdfDownloadTarget, error: string) => void
   cancel: (paperId: string) => void
-  clear: (paperId: string) => void
+  finishPdf: (paperId: string, cancelled: boolean) => void
   startAttachmentCopy: (batchId: string, paperId: string, fileName: string) => void
   progressAttachmentCopy: (batchId: string, paperId: string, fileName: string, received: number, total: number) => void
   failAttachmentCopy: (batchId: string, paperId: string, fileName: string, error: string) => void
@@ -50,7 +66,7 @@ interface DownloadsState {
   cancelAttachmentCopy: (batchId: string) => Promise<void>
   progressLatexCopy: (taskId: string, paperId: string, fileName: string, received: number, total: number) => void
   failLatexCopy: (taskId: string, paperId: string, fileName: string, error: string) => void
-  clearTask: (taskId: string) => void
+  finishLatexCopy: (taskId: string) => void
 }
 
 /**
@@ -120,14 +136,42 @@ export function tasksByPaper(tasks: Readonly<Record<string, DownloadTask>>): Rec
   return result
 }
 
+function finishTransfer(state: DownloadsState, id: string, cancelled: boolean) {
+  const task = state.tasks[id]
+  if (!task || task.status === 'error')
+    return state
+  const tasks = { ...state.tasks }
+  delete tasks[id]
+  if (cancelled)
+    return { tasks }
+  const { paperId, name, kind } = task
+  // 批量导入会连续完成大量小文件，最多保留侧栏一屏的三条反馈。
+  const completed = [
+    ...state.completed,
+    {
+      id,
+      paperId,
+      name,
+      kind,
+      finishedAt: performance.now(),
+    },
+  ].slice(-3)
+  return { tasks, completed }
+}
+
 /**
  * @description 前端内存态的后台任务表：PDF 下载、附件复制批次与 LaTeX 单文件导入各自使用唯一任务标识。
  */
 export const useDownloads = create<DownloadsState>((set, get) => ({
   tasks: {},
+  completed: [],
+  forgetCompleted: through => set(s => ({
+    completed: s.completed.filter(t => t.finishedAt > through),
+  })),
   start: (paperId, name) => {
     const id = pdfTaskId(paperId)
     set(s => ({
+      completed: s.completed.filter(t => t.id !== id),
       tasks: {
         ...s.tasks,
         [id]: {
@@ -154,16 +198,21 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
         tasks: { ...s.tasks, [id]: updated },
       }
     }),
-  fail: (paperId, error) =>
+  fail: (target, error) =>
     set((s) => {
-      const id = pdfTaskId(paperId)
+      const id = pdfTaskId(target.paperId)
       const task = s.tasks[id]
       if (!task)
         return s
       return {
         tasks: {
           ...s.tasks,
-          [id]: { ...task, status: 'error', error },
+          [id]: {
+            ...task,
+            status: 'error',
+            error,
+            retryTarget: target,
+          },
         },
       }
     }),
@@ -185,12 +234,7 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
         : s)
     })
   },
-  clear: paperId =>
-    set((s) => {
-      const next = { ...s.tasks }
-      delete next[pdfTaskId(paperId)]
-      return { tasks: next }
-    }),
+  finishPdf: (paperId, cancelled) => set(s => finishTransfer(s, pdfTaskId(paperId), cancelled)),
   startAttachmentCopy: (batchId, paperId, fileName) =>
     set((s) => {
       const id = copyTaskId(batchId)
@@ -272,11 +316,8 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
       const task = s.tasks[id]
       if (!task)
         return s
-      if (!task.failures?.length) {
-        const next = { ...s.tasks }
-        delete next[id]
-        return { tasks: next }
-      }
+      if (!task.failures?.length)
+        return finishTransfer(s, id, cancelled)
       const failures = task.failures
       return {
         tasks: {
@@ -292,17 +333,15 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
     }),
   cancelAttachmentCopy: async (batchId) => {
     const id = copyTaskId(batchId)
-    set((s) => {
-      const task = s.tasks[id]
-      if (!task || task.status === 'error')
-        return s
-      return {
-        tasks: {
-          ...s.tasks,
-          [id]: { ...task, status: 'cancelling' },
-        },
-      }
-    })
+    const current = get().tasks[id]
+    if (!current || current.status === 'error' || current.status === 'cancelling')
+      return
+    set(s => ({
+      tasks: {
+        ...s.tasks,
+        [id]: { ...current, status: 'cancelling' },
+      },
+    }))
     try {
       await window.api.cancelAttachmentCopy(batchId)
     }
@@ -314,7 +353,7 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
         return {
           tasks: {
             ...s.tasks,
-            [id]: { ...task, status: 'copying' },
+            [id]: { ...task, status: current.status },
           },
         }
       })
@@ -363,10 +402,5 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
         },
       }
     }),
-  clearTask: taskId =>
-    set((s) => {
-      const next = { ...s.tasks }
-      delete next[taskId]
-      return { tasks: next }
-    }),
+  finishLatexCopy: taskId => set(s => finishTransfer(s, latexTaskId(taskId), false)),
 }))

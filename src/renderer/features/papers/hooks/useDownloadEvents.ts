@@ -68,7 +68,7 @@ export function useDownloadEvents(): void {
         listen('attach-copy-done', (e) => {
           const { itemId, batchId, taskId } = e.payload
           if (taskId) {
-            useDownloads.getState().clearTask(`latex:${taskId}`)
+            useDownloads.getState().finishLatexCopy(taskId)
             invalidateAttachments(itemId)
           }
           if (!batchId && !taskId)

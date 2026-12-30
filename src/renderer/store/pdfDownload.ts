@@ -62,20 +62,20 @@ export async function startPdfDownload(target: PdfDownloadTarget): Promise<PdfDo
       ? await window.api.downloadPdf(paperId)
       : await window.api.downloadPdfFromUrl(paperId, url ?? '')
     if ('cancelled' in r) {
-      useDownloads.getState().clear(paperId)
+      useDownloads.getState().finishPdf(paperId, true)
       return { status: 'cancelled' }
     }
     if ('error' in r) {
       const message = r.error
-      useDownloads.getState().fail(paperId, message)
+      useDownloads.getState().fail(target, message)
       return { status: 'failed', message }
     }
-    useDownloads.getState().clear(paperId)
+    useDownloads.getState().finishPdf(paperId, false)
     return { status: 'done' }
   }
   catch (e) {
     const message = String((e as Error)?.message || e)
-    useDownloads.getState().fail(paperId, message)
+    useDownloads.getState().fail(target, message)
     return { status: 'failed', message }
   }
 }

@@ -14,6 +14,19 @@
 /* ===== PaperBrain 设计令牌（Tailwind v4 @theme，单一事实来源） ===== */
 /* 组件样式通过 var(--color-*) 读取同名变量；新代码优先用 utility。 */
 @theme {
+  --animate-rail-transfer: rail-transfer 1.35s linear infinite;
+  --animate-rail-complete: rail-complete 1.4s ease-out forwards;
+
+  @keyframes rail-transfer {
+    from { transform: translateX(-100%) }
+    to { transform: translateX(300%) }
+  }
+
+  @keyframes rail-complete {
+    0%, 85% { opacity: 1 }
+    100% { opacity: 0 }
+  }
+
   --animate-pb-tree-draw: pb-tree-draw 240ms ease-out;
   --animate-pb-tree-open: pb-tree-open 190ms ease-out;
   --animate-pb-tree-close: pb-tree-close 150ms ease-in;

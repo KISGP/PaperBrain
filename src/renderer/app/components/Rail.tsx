@@ -475,7 +475,7 @@ export default function Rail() {
         ))}
       </div>
 
-      {/* 进度任务区（下载+翻译统一）：有任务时出现在分组区下（展开态折叠列表 / 收起态由 Badge 承担） */}
+      {/* 展开时显示任务列表，收起时由底部进度环承载。 */}
       {sideOpen
         ? (
             <RailProgressSection
