@@ -134,6 +134,8 @@ export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElemen
 
   /** 列头点击循环排序：无关列→升序→降序→取消（恢复最近活动默认顺序）。 */
   const cycleSort = (id: ColumnId) => {
+    if (id === 'readingDays')
+      return
     const s = useListColumnsStore.getState()
     if (s.sortKey !== id)
       s.setSort(id, 'asc')
@@ -278,7 +280,9 @@ export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElemen
                   : undefined}
                 data-col={col.id}
                 style={cellStyle}
-                title={`点击按「${col.label}」排序`}
+                title={col.id === 'readingDays'
+                  ? '近 30 天每日阅读时长，每篇独立缩放'
+                  : `点击按「${col.label}」排序`}
                 className={cn(
                   'group/cell relative flex min-w-0 items-center gap-1 pr-3 select-none ',
                   slot > 0

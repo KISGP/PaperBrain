@@ -12,6 +12,7 @@ import { type CloudDocsProvider } from '@shared/cloudDocs/provider'
 import { type VenueTagChange } from '@shared/easyScholar'
 import { type ExtractModelId } from '@shared/extractModels'
 import { type TextAttachmentKind } from '@shared/lib/attachmentKinds'
+import { type ReadingDelta } from '@shared/lib/reading'
 import {
   normalizeSchemePair,
   normalizeThemeSchemeRef,
@@ -733,7 +734,7 @@ const api = {
   }),
 
   /* 阅读进度 */
-  reportReading: (paperId: string, delta: unknown) => invoke('report_reading', { paperId, delta }),
+  reportReading: (paperId: string, delta: ReadingDelta) => invoke('report_reading', { paperId, delta }),
   resetReadingProgress: (paperId: string) => invoke('reset_reading_progress', { paperId }),
 
   /* ACP agent（面板/独立聊天窗/全局聊天页共用） */

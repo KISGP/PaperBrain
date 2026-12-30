@@ -28,4 +28,5 @@ export {
   updatePaperRow,
   userTagIdsOf,
 } from './repos/papers'
+export { addReadingSeconds, getReadingProgress, readingStatsById } from './repos/reading'
 export { addPaper, addPapers, deletePapers, fetchBibtex, findUnreferencedPastedImages, paperFileAnnotations, updatePaper } from './service'

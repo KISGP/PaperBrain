@@ -12,7 +12,7 @@
 
 | 分组 | 表 |
 | --- | --- |
-| 文库核心 | items、papers、venues、annotations、annotation_card_layouts、tags、item_tags、groups、item_groups、reading_trace（含最后阅读时间）、attachments |
+| 文库核心 | items、papers、venues、annotations、annotation_card_layouts、tags、item_tags、groups、item_groups、reading_trace（含最后阅读时间）、reading_daily、attachments |
 | 出处标签与等级 | venue_tags、venue_easyscholar、venue_easyscholar_metrics、venue_easyscholar_failures |
 | 提取结果 | figures、formulas、formula_regions、paper_refs、attachment_outlines |
 | RSS | feeds、feed_items |
@@ -20,6 +20,10 @@
 | 偏好 | settings 中 key=account 的设置行 |
 
 `settings` 的 `account` 行表示随文库数据保存的偏好集合，包括 EasyScholar 指标选择；`local.sqlite` 中 key=app 的设置行属于设备设置。同步只包含 `server.sqlite` 中的行，不会同步设备设置。
+
+阅读窗口在前台获得焦点时，主进程每秒统计已加载的可见条目。PDF、Markdown 笔记、LaTeX 工作区、白板和画布都计入所属条目。分屏展示两个不同条目时各计一秒，同一条目的多个附件只计一秒。静置时继续计时，窗口失焦或最小化时暂停。文库详情栏和外部应用不计时。
+
+每台设备按本地日期累加自己的 `reading_daily` 行，双向同步后按条目汇总不同设备的秒数。重复同步同一行不会重复计时。每日记录随条目保留，列表显示全部累计时长和包含今天在内的最近 30 天曲线。PDF 的 `reading_trace` 只为阅读进度提供证据，其他附件的计时不会改变 PDF 进度。
 
 文件资产由文库登记记录定位：
 
@@ -43,6 +47,7 @@
 | latex_overleaf_bindings | LaTeX 工作区与 Overleaf 项目的绑定、逐文件同步基线和最近同步时间 |
 | latex_overleaf_runs、latex_overleaf_sync_files | Overleaf 同步日志：各工作区最近的同步运行与逐文件明细 |
 | settings，key=app | 设备偏好，如界面字体、字号与动效模式、ONNX 推理设备与 GPU 适配器选择，以及 API Key、代理、引擎路径和并发项 |
+| settings，reading.deviceId | 首次记录阅读时长时生成的随机标识。设备设置留在本机，统计行携带该标识以区分来源。 |
 | settings，googleDocs.clientId、googleDocs.clientSecret、googleDocs.connection | Google Docs 的 OAuth 客户端标识、加密的客户端密钥和加密的账号连接 |
 | settings，tencentDocs.token | 通过 Electron safeStorage 加密保存的腾讯文档个人 Token |
 | settings，easyScholar.secretKey | 通过 Electron safeStorage 加密保存的 EasyScholar 密钥 |

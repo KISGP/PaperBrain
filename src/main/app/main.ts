@@ -10,6 +10,7 @@ import { broadcast, broadcastBackendEvent, installEventChannel } from '@main/app
 import { invokeRoute } from '@main/app/ipc'
 import { installPbimgProtocol } from '@main/app/protocol'
 import { cleanupPreviousDir, inspectWelcomeStorage, type WelcomeStorage } from '@main/app/welcome'
+import { startReadingTimer } from '@main/app/workflows/readingTime'
 import { stopAnnotatedPdfExports, stopModelDownloads } from '@main/domains/extract'
 import { cancelAllCompiles, cancelEngineInstall, cleanupEngineArtifacts, cleanupPreviews } from '@main/domains/latex'
 import { AttachmentWatcher } from '@main/domains/papers'
@@ -82,6 +83,7 @@ let backend: Backend | null = null
 let startingBackend = false
 let attachmentWatcher: AttachmentWatcher | null = null
 let stopSyncScheduler: (() => void) | null = null
+let stopReadingTimer: (() => void) | null = null
 let quitPreparationStarted = false
 let quitCanProceed = false
 let appTray: Tray | null = null
@@ -266,6 +268,7 @@ async function startApplication(storage: WelcomeStorage): Promise<boolean> {
   }
 
   stopSyncScheduler = startScheduler(currentDeps.core, currentDeps.emit)
+  stopReadingTimer = startReadingTimer(currentDeps)
   startUpdater(currentDeps.emit)
   scheduleStartupCheck()
   startupTimings.backend = performance.now() - backendStartedAt
@@ -434,6 +437,8 @@ app.on('before-quit', (event) => {
       cancelEngineInstall()
       stopSyncScheduler?.()
       stopSyncScheduler = null
+      stopReadingTimer?.()
+      stopReadingTimer = null
       destroyAll()
       const deps = getDeps()
       deps?.agent.dispose()

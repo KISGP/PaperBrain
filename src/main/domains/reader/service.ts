@@ -4,7 +4,7 @@
  * 「恢复自动」不存快照，重算即可。标注证据不进 trace（annotations 表可现算）。
  */
 
-import { annotatedPagesOf, getPaper, getReadingTrace, normalizeTrace, saveReadingTrace, scoreAuto, updatePaperRow } from '@main/domains/papers'
+import { annotatedPagesOf, getPaper, getReadingProgress, getReadingTrace, normalizeTrace, saveReadingTrace, scoreAuto, updatePaperRow } from '@main/domains/papers'
 import { type Core, type Emitter } from '@main/infra/core'
 import { type Json } from '@main/infra/db/client'
 
@@ -30,7 +30,7 @@ const MAX_DELTA_SECONDS = 60
 export function reportReading(d: ReadingDeps, paperId: string, delta: Json): Json {
   if (!paperId)
     throw new Error('paperId 必填')
-  const paper = getPaper(d.core.handle, paperId)
+  const paper = getReadingProgress(d.core.handle, paperId)
   if (!paper)
     throw new Error(`paper not found: ${paperId}`)
   const source = paper.progressSource === 'manual'
@@ -56,10 +56,11 @@ export function reportReading(d: ReadingDeps, paperId: string, delta: Json): Jso
         : 0))
     }
   }
-  const activeSeconds = delta.activeSeconds
-  if (typeof activeSeconds === 'number' && Number.isFinite(activeSeconds) && activeSeconds > 0) {
-    trace.activeSeconds += Math.min(MAX_DELTA_SECONDS, activeSeconds)
-  }
+  const activeSeconds = delta.activeSeconds ?? 0
+  if (typeof activeSeconds !== 'number' || !Number.isInteger(activeSeconds) || activeSeconds < 0 || activeSeconds > MAX_DELTA_SECONDS)
+    throw new TypeError('阅读时长增量无效。')
+  // PDF 停留仅用于进度评分，条目时长由阅读窗口统一采集。
+  trace.activeSeconds += activeSeconds
   const dwell = delta.dwell as Record<string, unknown> | undefined
   if (dwell && typeof dwell === 'object') {
     for (const [page, sec] of Object.entries(dwell)) {
@@ -98,7 +99,7 @@ export function reportReading(d: ReadingDeps, paperId: string, delta: Json): Jso
  * @description 弃用手动值：从持久化 trace 重算自动进度并写回（progress_source='auto'）。
  */
 export function resetReadingProgress(d: Omit<ReadingDeps, 'isReadingActive'>, paperId: string): Json {
-  const paper = getPaper(d.core.handle, paperId)
+  const paper = getReadingProgress(d.core.handle, paperId)
   if (!paper)
     throw new Error(`paper not found: ${paperId}`)
   const trace = normalizeTrace(getReadingTrace(d.core.handle, paperId))

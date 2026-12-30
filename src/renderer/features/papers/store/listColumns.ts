@@ -10,9 +10,9 @@ import { PAPER_SORT_KEYS, type PaperSortDir, type PaperSortKey } from '@shared/t
 import { create } from 'zustand'
 
 /**
- * @description 可排序列键（与主进程窗口排序共用同一值域）。
+ * @description 阅读记录只展示趋势，不参与排序。
  */
-export type ColumnId = PaperSortKey
+export type ColumnId = PaperSortKey | 'readingDays'
 
 /**
  * @description 单列定义与宽度策略。
@@ -70,9 +70,20 @@ const columnOptions: Record<ColumnId, Omit<ColumnDef, 'id'>> = {
     width: 160,
     minWidth: 128,
   },
+  readingSeconds: {
+    label: '阅读时长',
+    width: 132,
+    minWidth: 90,
+  },
+  readingDays: {
+    label: '阅读记录',
+    width: 174,
+    minWidth: 100,
+  },
 }
 
-export const COLUMNS: readonly ColumnDef[] = PAPER_SORT_KEYS.map(id => ({ id, ...columnOptions[id] }))
+const columnIds: ColumnId[] = [...PAPER_SORT_KEYS, 'readingDays']
+export const COLUMNS: readonly ColumnDef[] = columnIds.map(id => ({ id, ...columnOptions[id] }))
 
 export type SortDir = PaperSortDir
 
@@ -122,8 +133,8 @@ function sanitizeIds(value: unknown): ColumnId[] {
   if (!Array.isArray(value))
     return []
   const out: ColumnId[] = []
-  for (const v of value) {
-    if (isPaperSortKey(v) && !out.includes(v))
+  for (const v of value as unknown[]) {
+    if ((isPaperSortKey(v) || v === 'readingDays') && !out.includes(v))
       out.push(v)
   }
   return out
@@ -154,6 +165,9 @@ function readStored(): StoredColumns {
       if (!hidden.includes('titleTranslation'))
         hidden.push('titleTranslation')
     }
+    // 已保存的自定义列序中，新增列跟随最后访问时间，保留其他列的相对位置。
+    if (order.includes('lastReadAt') && !order.includes('readingSeconds') && !order.includes('readingDays'))
+      order.splice(order.indexOf('lastReadAt') + 1, 0, 'readingSeconds', 'readingDays')
     return {
       order: order.concat(DEFAULT_ORDER.filter(id => !order.includes(id))),
       hidden,
@@ -186,7 +200,7 @@ interface ListColumnsState {
   /** 手动调宽覆盖表（id→px）；缺条目用列默认宽，标题宽度为优先预留值，仍可吸收剩余空间 */
   widths: Partial<Record<ColumnId, number>>
   /** 当前排序列（null = 按添加或最后访问时间的较新者降序；会话级，不持久化）。 */
-  sortKey: ColumnId | null
+  sortKey: PaperSortKey | null
   /** 排序方向 */
   sortDir: SortDir
 
@@ -195,7 +209,7 @@ interface ListColumnsState {
   /** 切换一列显隐并同步持久化。 */
   toggleColumn: (id: ColumnId) => void
   /** 气泡选择排序：激活某列即独占排序 */
-  setSort: (key: ColumnId, dir: SortDir) => void
+  setSort: (key: PaperSortKey, dir: SortDir) => void
   /** 恢复按最近活动时间排列的默认顺序。 */
   clearSort: () => void
 

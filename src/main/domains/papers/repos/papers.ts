@@ -4,6 +4,7 @@
 
 import { attachmentsOf } from '@main/domains/attachments'
 import { groupIdsOf } from '@main/domains/papers/repos/groups'
+import { readingStatsById, totalReadingSeconds } from '@main/domains/papers/repos/reading'
 import { pruneZeroRefTags } from '@main/domains/papers/repos/tagPrune'
 import { ensureVenue, venueNameMap } from '@main/domains/papers/repos/venues'
 import { type DbHandle, type Json, newId, nowTs, type Tx } from '@main/infra/db/client'
@@ -14,6 +15,7 @@ import {
   itemTags,
   papers,
   paperTagMemberships,
+  readingDaily,
   readingTrace,
   tags,
   venueEasyScholar,
@@ -134,6 +136,7 @@ export function getPaper(handle: DbHandle, id: string): Json | null {
   )
   return {
     ...view,
+    ...readingStatsById(handle, [id]).get(id),
     editableTagIds: userTagIdsOf(handle, id),
   }
 }
@@ -274,6 +277,18 @@ export function paperSortRows(handle: DbHandle, key: PaperSortKey, text: string 
         (row.tagIds ??= []).push(tagId)
     }
   }
+  if (key === 'readingSeconds') {
+    const byId = new Map(rows.map(row => [row.id, row]))
+    const totals = handle.db.select({ itemId: readingDaily.itemId, seconds: totalReadingSeconds })
+      .from(readingDaily)
+      .groupBy(readingDaily.itemId)
+      .all()
+    for (const { itemId, seconds } of totals) {
+      const row = byId.get(itemId)
+      if (row)
+        row.readingSeconds = seconds
+    }
+  }
   return rows
 }
 
@@ -342,6 +357,7 @@ export function papersByIds(handle: DbHandle, ids: string[]): Json[] {
     .where(inArray(papers.id, ids))
     .all()
   const byId = new Map(rows.map(r => [r.paper.id, r] as const))
+  const stats = readingStatsById(handle, ids)
   const tagsByItem = new Map<string, string[]>()
   for (const t of handle.db
     .select({ itemId: paperTagMemberships.itemId, tagId: paperTagMemberships.tagId })
@@ -371,8 +387,8 @@ export function papersByIds(handle: DbHandle, ids: string[]): Json[] {
     const r = byId.get(id)
     if (!r)
       continue
-    out.push(
-      rowToPaper(
+    out.push({
+      ...rowToPaper(
         r.paper,
         r.createdAt ?? null,
         'list',
@@ -384,7 +400,8 @@ export function papersByIds(handle: DbHandle, ids: string[]): Json[] {
           : null,
         r.lastReadAt ?? null,
       ),
-    )
+      ...stats.get(id),
+    })
   }
   return out
 }
@@ -738,7 +755,7 @@ export function updatePaperRow(handle: DbHandle, id: string, patch: Json): Json 
 }
 
 /**
- * @description 级联删除条目：items 行删除经 ON DELETE CASCADE 连带 papers/attachments/annotations/figures/paper_refs/reading_trace/item_tags/item_groups 各表行。
+ * @description 删除条目时通过外键级联清理论文、附件、标注、阅读证据、每日时长和标签分组关系。
  * @remarks 删除顺带清零引用标签（仅被该条目引用的标签随删）；extract_tasks/layout_page_cache/paper_glossary 在本机库，跨库无 FK，由删论文命令编排层清理。
  */
 export function deletePapers(handle: DbHandle, ids: string[]): string[] {

@@ -17,6 +17,8 @@ export const PAPER_PAGE_SIZE = 200
  * @description 依赖最近阅读时间的论文页缓存前缀，用于在顺序变化时结束在途取数。
  */
 export const READING_PAPER_PAGE_KEY = ['paperPage', 'reading'] as const
+/** 按累计阅读时长排列的页缓存。 */
+export const DURATION_PAPER_PAGE_KEY = ['paperPage', 'duration'] as const
 
 /**
  * @description 预取边界：可视区外额外保持一页。
@@ -96,8 +98,11 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
   const rev = usePaperWindowRev(s => s.rev)
   const refresh = usePaperWindowRev(s => s.refresh)
   const patchRev = usePaperWindowRev(s => s.patch)
-  const usesReadingOrder = sort === null || sort === 'lastReadAt'
-  const readingOrder = usePaperWindowRev(s => usesReadingOrder ? s.readingOrder : null)
+  const orderField = sort === 'readingSeconds'
+    ? 'durationOrder'
+    : 'readingOrder'
+  const usesReadingOrder = sort === null || sort === 'lastReadAt' || sort === 'readingSeconds'
+  const readingOrder = usePaperWindowRev(s => usesReadingOrder ? s[orderField] : null)
   const mainWindowFocused = usePaperWindowRev(s => usesReadingOrder && s.mainWindowFocused)
   /** 上一次已知全库总数：纪元重置后首屏返回前用它撑住行数与滚动条，避免列表闪空 */
   const lastTotalRef = useRef(0)
@@ -137,14 +142,21 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
   const isOrderCurrent = useCallback((): boolean => {
     const current = usePaperWindowRev.getState()
     return current.rev === rev && state.refresh === current.refresh
-      && (state.readingOrder === null || state.readingOrder === current.readingOrder)
-  }, [rev, state.refresh, state.readingOrder])
+      && (state.readingOrder === null || state.readingOrder === current[orderField])
+  }, [
+    rev,
+    state.refresh,
+    state.readingOrder,
+    orderField,
+  ])
   const pageQuery = useCallback((version: number, readVersion: number | null, page: number) => ({
     gcTime: 5000,
     queryKey: readVersion === null
       ? ['paperPage', key, version, page]
       : [
-          ...READING_PAPER_PAGE_KEY,
+          ...sort === 'readingSeconds'
+            ? DURATION_PAPER_PAGE_KEY
+            : READING_PAPER_PAGE_KEY,
           key,
           version,
           readVersion,
@@ -181,7 +193,7 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
     const isLatest = (): boolean => {
       const current = usePaperWindowRev.getState()
       return current.rev === rev && current.refresh === refresh
-        && (readingOrder === null || current.readingOrder === readingOrder)
+        && (readingOrder === null || current[orderField] === readingOrder)
     }
     if (!isLatest())
       return
@@ -224,6 +236,7 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
   }, [
     key,
     pageQuery,
+    orderField,
     queryClient,
     range,
     readingOrder,
@@ -290,8 +303,8 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
       if (prev.range?.first === first && prev.range.last === last)
         return prev
       const range = { first, last }
-      const { refresh, readingOrder } = usePaperWindowRev.getState()
-      if (prev.refresh !== refresh || (prev.readingOrder !== null && prev.readingOrder !== readingOrder))
+      const current = usePaperWindowRev.getState()
+      if (prev.refresh !== current.refresh || (prev.readingOrder !== null && prev.readingOrder !== current[orderField]))
         return { ...prev, range }
       return {
         ...prev,
@@ -299,7 +312,7 @@ export function usePaperWindow({ sort, dir, filter }: PaperWindowQuery): PaperWi
         pages: pagesForRange(range),
       }
     })
-  }, [])
+  }, [orderField])
 
   return {
     queryKey: key,

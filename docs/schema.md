@@ -151,8 +151,14 @@ erDiagram
     }
     reading_trace {
         TEXT item_id PK "等于papers.id，FK ON DELETE CASCADE"
-        TEXT trace "JSON证据：totalPages/pageChars/dwell"
+        TEXT trace "进度证据包括 totalPages、pageChars、activeSeconds 和 dwell"
         TEXT last_read_at "论文最后阅读时间，可空"
+    }
+    reading_daily {
+        TEXT item_id PK "论文标识，FK 指向 papers，删除时级联清理"
+        TEXT day PK "采集设备的本地日期 YYYY-MM-DD"
+        TEXT device_id PK "本机生成的统计来源标识"
+        INTEGER seconds "本机当天的累计阅读秒数"
     }
     wordbook {
         TEXT id PK "nanoid"
@@ -217,6 +223,7 @@ erDiagram
     attachments ||--o{ paper_refs : "附件域内容"
     attachments ||--o| attachment_outlines : "附件域内容（生成大纲）"
     papers ||--|| reading_trace : "论文域内容"
+    papers ||--o{ reading_daily : "按日期和设备累计阅读时长"
     feeds ||--o{ feed_items : "订阅域内容（拉取条目）"
     items |o..o| feed_items : "入库回链（无FK，读侧校验存在性）"
 ```

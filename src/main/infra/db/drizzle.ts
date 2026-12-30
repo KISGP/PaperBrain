@@ -475,6 +475,20 @@ export const readingTrace = sqliteTable('reading_trace', {
   deleted: integer('deleted').notNull().default(0),
 })
 
+// 每台设备只写自己的每日累计值，不同设备离线阅读同一篇时同步记录互不覆盖。
+export const readingDaily = sqliteTable('reading_daily', {
+  itemId: text('item_id').notNull().references(() => papers.id, { onDelete: 'cascade' }),
+  day: text('day').notNull(),
+  deviceId: text('device_id').notNull(),
+  seconds: integer('seconds').notNull(),
+  updatedAt: text('updated_at').$onUpdate(nowTs),
+  deleted: integer('deleted').notNull().default(0),
+}, t => [
+  primaryKey({
+    columns: [t.itemId, t.day, t.deviceId],
+  }),
+])
+
 // 翻译块缓存（断点续翻/重生成零 token）：键 = 引擎 + 参数快照 + 原文块，译文命中直接复用
 export const translationCache = sqliteTable(
   'translation_cache',
@@ -698,6 +712,7 @@ export const serverTables: SQLiteTable[] = [
   groups,
   itemGroups,
   readingTrace,
+  readingDaily,
   wordbook,
   feeds,
   feedItems,

@@ -5,6 +5,7 @@ import MathText from '@renderer/components/ui/MathText'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@renderer/components/ui/Tooltip'
 import { resolveAttachmentDragFromTransfer } from '@renderer/features/papers/components/attachmentDrag'
 import { TagContentWidthContext } from '@renderer/features/papers/components/ListPane'
+import { ReadingCurve, readingDuration } from '@renderer/features/papers/components/ReadingCurve'
 import { addedDateTextOf, dateTextOf, lastReadTextOf, shortAuthors } from '@renderer/features/papers/lib/paper'
 import {
   COLUMN_SHIFT_TRANSITION,
@@ -225,6 +226,28 @@ function Cell({
         </div>
       )
     }
+    case 'readingSeconds':
+      return (
+        <div
+          className={cn('flex min-w-0 items-center pr-3 text-muted tabular-nums', sepCls)}
+          style={cellStyle}
+          title={p.readingSeconds
+            ? readingDuration(p.readingSeconds, true)
+            : undefined}
+        >
+          <span className="truncate">
+            {p.readingSeconds
+              ? readingDuration(p.readingSeconds)
+              : ''}
+          </span>
+        </div>
+      )
+    case 'readingDays':
+      return (
+        <div className={cn('flex min-w-0 items-center pr-3', sepCls)} style={cellStyle}>
+          {p.readingDays && <ReadingCurve key={p.id} days={p.readingDays} />}
+        </div>
+      )
     case 'venue':
       return (
         <div

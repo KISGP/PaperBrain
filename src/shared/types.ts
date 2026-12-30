@@ -165,6 +165,10 @@ export interface Paper {
   progressSource?: 'auto' | 'manual'
   /** 论文最后阅读时间。 */
   lastReadAt?: string | null
+  /** 启用每日统计后的全部设备累计阅读秒数。 */
+  readingSeconds?: number
+  /** 近三十天的阅读秒数，以采集地的日历日期为键。 */
+  readingDays?: Record<string, number>
   /** 注释：arXiv comment 或用户自记（Markdown） */
   comment?: string
   url?: string
@@ -194,7 +198,7 @@ export interface PaperDetail extends Paper {
  */
 export type PaperPatch = Omit<
   Partial<Paper>,
-  'title' | 'abstract' | 'comment' | 'url' | 'doi' | 'venue' | 'volume' | 'issue' | 'pages' | 'authors' | 'lastReadAt'
+  'title' | 'abstract' | 'comment' | 'url' | 'doi' | 'venue' | 'volume' | 'issue' | 'pages' | 'authors' | 'lastReadAt' | 'readingSeconds' | 'readingDays'
 > & {
   title?: string | null
   abstract?: string | null
@@ -212,7 +216,7 @@ export type PaperPatch = Omit<
 }
 
 /**
- * @description 可排序的列键（与列表列定义同一值域；主进程排序与渲染层共用）。
+ * @description 主进程排序与渲染层共用的可排序列键。
  */
 export const PAPER_SORT_KEYS = [
   'title',
@@ -223,6 +227,7 @@ export const PAPER_SORT_KEYS = [
   'tags',
   'addedAt',
   'lastReadAt',
+  'readingSeconds',
 ] as const
 
 /** 论文列表支持的排序列。 */

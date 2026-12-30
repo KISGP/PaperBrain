@@ -1,6 +1,7 @@
 import { type ExtractModelDownloadEvent } from '@shared/extractModels'
 import { type AnnColor } from '@shared/lib/annColors'
 import { type LatexShortcutDiff } from '@shared/lib/latexShortcuts'
+import { type ReadingStats } from '@shared/lib/reading'
 import { type ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import { type OverleafSyncProgress } from '@shared/overleaf'
 import { type ReaderTabIcon } from '@shared/readerTabs'
@@ -100,6 +101,7 @@ export interface BackendEventPayload {
   // ---- 阅读 ----
   'reading-progress-changed': { paperId: string, progress: number, progressSource: 'auto' | 'manual' }
   'reading-last-read-changed': { paperId: string, lastReadAt: string }
+  'reading-stats-changed': { paperId: string } & ReadingStats
 
   // ---- 画布 ----
   'canvas-changed': { paperId: string, fileName: string }

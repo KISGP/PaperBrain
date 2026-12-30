@@ -2,9 +2,9 @@
  * @description 统一的应用上下文 Hook：组合 Zustand（UI 状态）+ TanStack Query（字典与窗口数据）。
  */
 
-import { READING_PAPER_PAGE_KEY } from '@renderer/features/papers/hooks/usePaperWindow'
+import { DURATION_PAPER_PAGE_KEY, READING_PAPER_PAGE_KEY } from '@renderer/features/papers/hooks/usePaperWindow'
 import { paperToListItem } from '@renderer/features/papers/lib/paper'
-import { bumpPaperPatch, refreshPaperWindow, usePaperWindowRev } from '@renderer/features/papers/store/windowRev'
+import { bumpPaperPatch, refreshPaperWindow, updateReadingDates, usePaperWindowRev } from '@renderer/features/papers/store/windowRev'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { useUiStore } from '@renderer/store/store'
 import {
@@ -65,7 +65,19 @@ function patchWindowRows(qc: QueryClient, id: string, patch: PaperPatch | Paper)
 export function usePaperReadingEvents(): void {
   const qc = useQueryClient()
   useEffect(() => {
-    const onFocus = (): void => usePaperWindowRev.setState({ mainWindowFocused: true })
+    let midnight: number
+    const schedule = (): void => {
+      window.clearTimeout(midnight)
+      updateReadingDates()
+      const next = new Date()
+      next.setHours(24, 0, 0, 0)
+      midnight = window.setTimeout(schedule, Math.max(1, next.getTime() - Date.now()))
+    }
+    schedule()
+    const onFocus = (): void => {
+      schedule()
+      usePaperWindowRev.setState({ mainWindowFocused: true })
+    }
     const onBlur = (): void => usePaperWindowRev.setState({ mainWindowFocused: false })
     window.addEventListener('focus', onFocus)
     window.addEventListener('blur', onBlur)
@@ -73,6 +85,7 @@ export function usePaperReadingEvents(): void {
       mainWindowFocused: document.hasFocus(),
     })
     return () => {
+      window.clearTimeout(midnight)
       window.removeEventListener('focus', onFocus)
       window.removeEventListener('blur', onBlur)
     }
@@ -91,6 +104,12 @@ export function usePaperReadingEvents(): void {
       if (!payload?.paperId || typeof payload.progress !== 'number')
         return
       patchWindowRows(qc, payload.paperId, { progress: payload.progress, progressSource: payload.progressSource })
+    }),
+    window.api.on('reading-stats-changed', ({ payload }) => {
+      const { paperId, readingSeconds, readingDays } = payload
+      void qc.cancelQueries({ queryKey: DURATION_PAPER_PAGE_KEY })
+      usePaperWindowRev.setState(s => ({ durationOrder: s.durationOrder + 1 }))
+      patchWindowRows(qc, paperId, { id: paperId, readingSeconds, readingDays })
     }),
     window.api.on('reading-last-read-changed', ({ payload }) => {
       if (!payload?.paperId || !payload.lastReadAt)

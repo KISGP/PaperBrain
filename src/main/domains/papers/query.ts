@@ -3,6 +3,7 @@
  */
 
 import { allTags, groupMemberIds, matchingPaperIds, papersByIds, paperSortRows, pinnedPaperIds, sortedActivityIds, tagMemberIds } from '@main/domains/papers/repos/papers'
+import { readingDurationVersion } from '@main/domains/papers/repos/reading'
 import { type DbHandle, type Json } from '@main/infra/db/client'
 import { papersVersion } from '@main/infra/papersVersion'
 import { isRecord } from '@main/infra/records'
@@ -26,7 +27,7 @@ type FilteredQuery<T> = T & { filter: Required<PaperFilter> }
 
 interface LibraryOrders {
   version: number
-  orders: Map<string, string[]>
+  orders: Map<string, { ids: string[], durationVersion: number }>
   pinned: Set<string>
   activity?: string[]
   tags?: Tag[]
@@ -129,8 +130,11 @@ function resolveIds(handle: DbHandle, query: FilteredQuery<Omit<PaperQuery, 'off
   ])
   const cache = libraryOrders(handle)
   const hit = cache.orders.get(key)
-  if (hit)
-    return hit
+  const durationVersion = query.sort === 'readingSeconds'
+    ? readingDurationVersion()
+    : 0
+  if (hit?.durationVersion === durationVersion)
+    return hit.ids
 
   const keep = filterPredicate(handle, filter, cache)
   let ids: string[]
@@ -169,7 +173,7 @@ function resolveIds(handle: DbHandle, query: FilteredQuery<Omit<PaperQuery, 'off
   }
 
   const orderCache = cache.orders
-  orderCache.set(key, ids)
+  orderCache.set(key, { ids, durationVersion })
   if (orderCache.size > CACHE_LIMIT) {
     const oldest = orderCache.keys().next().value
     if (oldest !== undefined)

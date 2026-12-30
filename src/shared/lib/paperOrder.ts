@@ -162,6 +162,8 @@ export function paperSortValue(
       return addedDateSortValue(p)
     case 'lastReadAt':
       return parseTimestampMs(p.lastReadAt)
+    case 'readingSeconds':
+      return p.readingSeconds ?? 0
     case 'venue':
       return p.venue?.trim() || null
     case 'tags':

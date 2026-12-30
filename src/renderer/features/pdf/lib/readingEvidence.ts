@@ -5,6 +5,8 @@
  */
 
 import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { logger } from '@renderer/lib/logger'
+import { type ReadingDelta } from '@shared/lib/reading'
 import { type MutableRefObject, useEffect, useRef } from 'react'
 
 const TICK_MS = 1000
@@ -12,12 +14,6 @@ const TICK_MS = 1000
  * @description 每 N 个心跳批量上报一次（损失上界 ≈ N 秒）。
  */
 const FLUSH_EVERY_TICKS = 10
-
-interface ReadingDelta {
-  doc?: { totalPages: number, pageChars: number[] }
-  activeSeconds?: number
-  dwell?: Record<string, number>
-}
 
 /**
  * @description 阅读证据采集 hook：周期累计可见页停留与文档结构（一次上报），经 reportReading 发主进程；被「活跃阅读」门控拒绝的批次直接丢弃。
@@ -68,8 +64,8 @@ export function useReadingEvidence(opts: {
         delta.dwell = dwell
       if (!delta.doc && !delta.activeSeconds && !delta.dwell)
         return
-      window.api.reportReading(paperId, delta).catch(() => {
-        /* 主进程不可达：丢本批（周期上报自愈） */
+      window.api.reportReading(paperId, delta).catch((error) => {
+        logger().warn('上报 PDF 阅读进度证据失败', paperId, error)
       })
     }
 

@@ -395,30 +395,37 @@ export function getTabContextMenuState(
 }
 
 /**
- * @description 该论文当前是否处于「活跃阅读」：壳窗可见且聚焦，且该论文是可见槽中的标签。
- *  （分屏时左右两槽都算正在看；后台标签/失焦窗口不计有效停留）。
+ * @description 取前台阅读窗口中已加载的内置附件所属条目。分屏两侧都计时，同一条目只计一次。
  */
-export function isPaperActivelyRead(paperId: string): boolean {
+export function visibleReadingPaperIds(): Set<string> {
+  const ids = new Set<string>()
   for (const [shellId, win] of shells) {
-    if (win.isDestroyed() || !win.isVisible() || !win.isFocused())
+    if (win.isDestroyed() || !win.isVisible() || win.isMinimized() || !win.isFocused())
       continue
     const split = splitState.get(shellId)
-    if (split) {
-      for (const id of [split.leftId, split.rightId]) {
-        const t = tabs.get(id)
-        if (t?.kind === 'paper' && t.paperId === paperId)
-          return true
-      }
-      continue
+    const slots = split
+      ? [split.leftId, split.rightId]
+      : [
+          activeTab.get(shellId),
+        ]
+    const mounted = win.contentView.children
+    for (const id of slots) {
+      const tab = id && tabs.get(id)
+      if (!tab || tab.kind !== 'paper' || tab.shellId !== shellId || !tab.readerReady)
+        continue
+      const { view } = tab
+      if (!view.webContents.isDestroyed() && !view.webContents.isCrashed() && mounted.includes(view) && view.getVisible())
+        ids.add(tab.paperId)
     }
-    const tabId = activeTab.get(shellId)
-    const t = tabId
-      ? tabs.get(tabId)
-      : null
-    if (t?.kind === 'paper' && t.paperId === paperId)
-      return true
   }
-  return false
+  return ids
+}
+
+/**
+ * @description 校验 PDF 进度证据是否来自当前可见的条目。
+ */
+export function isPaperActivelyRead(paperId: string): boolean {
+  return visibleReadingPaperIds().has(paperId)
 }
 
 /**

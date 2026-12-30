@@ -11,6 +11,7 @@ import { type TencentDocsEntry, type TencentDocsPage, type TencentDocsStatus } f
 import { type EasyScholarStatus, type EasyScholarVenueStatus, type VenueTagChange } from '@shared/easyScholar'
 import { type ExtractModelId, type ExtractModelsStatus } from '@shared/extractModels'
 import { type TextAttachmentKind } from '@shared/lib/attachmentKinds'
+import { type ReadingDelta } from '@shared/lib/reading'
 import { type OverleafAccountStatus, type OverleafBindingInfo, type OverleafExecuteDecision, type OverleafPlanFilePreview, type OverleafProjectImportResult, type OverleafProjectSummary, type OverleafSyncExecuteResult, type OverleafSyncPlan, type OverleafSyncRunSummary, type OverleafWorkspaceBinding } from '@shared/overleaf'
 import { type ReaderTabEventPayload } from '@shared/readerTabs'
 import { type SearchFilters } from '@shared/search/filters'
@@ -1217,16 +1218,11 @@ export interface Api extends ZoteroApi {
   deleteAnnotation: (id: string) => Promise<boolean>
 
   /**
-   * @description 上报阅读证据增量（主进程按「活跃阅读」门控后合并 trace 并重算自动进度；手动值不受影响）。
+   * @description 上报 PDF 阅读证据并重算自动进度。条目时长由主进程单独统计。
    */
   reportReading: (
     paperId: string,
-    delta: {
-      doc?: { totalPages: number, pageChars: number[] }
-      /** 聚焦阅读时长（秒），每个心跳仅计一次。 */
-      activeSeconds?: number
-      dwell?: Record<string, number>
-    },
+    delta: ReadingDelta,
   ) => Promise<{
     accepted: boolean
     progress?: number
