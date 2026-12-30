@@ -259,11 +259,13 @@ export default function useTextLayer(opts: {
         return
       let alive = true
       let layer: TextLayer | null = null
+      let cancelRead: (() => void) | undefined
       let disposeSelectionEnd: (() => void) | null = null
       let task: TextLayerBuildTask
       buildScaleRef.current = targetScale
       const dispose = () => {
         alive = false
+        cancelRead?.()
         cancelTextLayerBuild(task)
         disposeSelectionEnd?.()
         disposeSelectionEnd = null
@@ -284,8 +286,16 @@ export default function useTextLayer(opts: {
         isAlive: () => alive,
         run: async () => {
           try {
-            const tc = await client.text(pageNumber)
-            if (!alive)
+            // 重新编译会直接终止旧 Worker，未返回的取文请求不能阻塞共享队列。
+            const cancelled = new Promise<null>((resolve) => {
+              cancelRead = () => resolve(null)
+            })
+            const tc = await Promise.race([
+              client.text(pageNumber),
+              cancelled,
+            ])
+            cancelRead = undefined
+            if (!alive || !tc)
               return
             const vw = pageInfo.width * targetScale
             const vh = pageInfo.height * targetScale

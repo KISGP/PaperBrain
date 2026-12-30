@@ -404,9 +404,10 @@ function LatexCompileOutputBody({ needsSetup }: { needsSetup: boolean }) {
   )
 }
 
-export function LatexPreviewPanel({ visible, jumpRef }: {
+export function LatexPreviewPanel({ visible, jumpRef, transitionFocus }: {
   visible: boolean
   jumpRef: Ref<(fileName: string, line: number) => void>
+  transitionFocus: (update: () => void) => void
 }) {
   const context = useLatexWorkspace()
   const compiledFile = useLatexCompileView(state => state.compiledFile)
@@ -423,6 +424,7 @@ export function LatexPreviewPanel({ visible, jumpRef }: {
         compileState={compileState}
         version={previewVersion}
         jumpRef={visible ? jumpRef : null}
+        transitionFocus={transitionFocus}
         onSynctexEdit={context.onSynctexEdit}
       />
     </div>

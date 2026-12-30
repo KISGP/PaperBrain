@@ -98,7 +98,7 @@ div + .latex-setting-row {
   width: max-content;
   max-width: 100%;
   min-height: 32px;
-  padding: 4px 8px;
+  padding: 4px;
   border-radius: 999px;
   color: var(--color-text);
   background: color-mix(in srgb, var(--color-panel) var(--latex-glass-tint, 52%), transparent);
@@ -124,6 +124,11 @@ div + .latex-setting-row {
 
 .latex-pdf-toolbar button,
 .latex-editor-actions button {
+  border-radius: 50%;
+}
+
+.latex-editor-actions .latex-toolbar-glass:has(> button:only-of-type) {
+  min-height: 0;
   border-radius: 50%;
 }
 
@@ -156,11 +161,6 @@ div + .latex-setting-row {
     inset-inline: 10px;
     gap: 4px;
   }
-
-  .latex-toolbar-glass {
-    padding-inline: 4px;
-  }
-
 }
 
 .latex-error-count {
@@ -201,6 +201,31 @@ div + .latex-setting-row {
   padding-inline: calc(var(--latex-rail-width) + 0.25rem);
 }
 
+/* 只扩大预览层，避免两层网格和 Monaco 跟随专注切换重新测量。 */
+.latex-studio[data-mode="compare"]:has([data-preview-focus]) {
+  > .latex-side-tools,
+  .latex-navigation,
+  .latex-writing-space,
+  .latex-layout-grid > [data-separator] {
+    /* 按钮会过渡继承的可见性，容器须在切换当帧隐藏整棵子树。 */
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .latex-proof {
+    position: absolute;
+    inset: 0.25rem;
+    height: auto;
+    z-index: 10;
+  }
+
+  /* 专注阅读时让工具栏独立合成，滚动纸张无需逐帧采样背景。 */
+  .latex-pdf-toolbar .latex-toolbar-glass {
+    backdrop-filter: none !important;
+    --latex-glass-tint: 96%;
+  }
+}
+
 .latex-studio .latex-manuscript {
   padding: 0 6px;
 }
@@ -230,6 +255,32 @@ div + .latex-setting-row {
 
 .latex-studio:is([data-panel-motion="focus"], [data-panel-motion="files"]):not([data-mode="focus"]) .latex-navigation[data-collapsed="false"] {
   view-transition-name: latex-files;
+}
+
+.latex-studio[data-panel-motion="preview-focus"][data-mode="compare"] .latex-proof {
+  view-transition-name: latex-preview-focus;
+}
+
+/* 过渡组插值左右边界，内部保留新视口的实际比例，避免拉伸纸张和工具栏。 */
+::view-transition-group(latex-preview-focus) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  overflow: clip;
+  border-radius: 10px;
+  background: var(--color-win);
+}
+
+::view-transition-old(latex-preview-focus) {
+  display: none;
+}
+
+::view-transition-new(latex-preview-focus) {
+  animation: none;
+  mix-blend-mode: normal;
+  width: auto;
+  height: 100%;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 :root:active-view-transition-type(latex-panels)::view-transition {

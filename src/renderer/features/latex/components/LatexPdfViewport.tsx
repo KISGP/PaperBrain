@@ -2,353 +2,254 @@ import { Button } from '@renderer/components/ui/Button'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
 import LatexToolbarGlass from '@renderer/features/latex/components/LatexToolbarGlass'
 import PdfPreviewPage, { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
-import { logger } from '@renderer/lib/logger'
-import { useSettledWidth } from '@renderer/lib/useSettledWidth'
-import { Check, CircleAlert, LoaderCircle, Minus, MoveHorizontal, Plus } from 'lucide-react'
-import { type PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api'
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type LatexPdfDocument } from '@renderer/features/latex/hooks/useLatexPdfDocument'
+import { useViewport } from '@renderer/features/pdf/hooks/useViewport'
+import { PdfViewportEngine, type ViewportInputs } from '@renderer/features/pdf/lib/viewportEngine'
+import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { Check, CircleAlert, LoaderCircle, Maximize2, Minimize2, Minus, MoveHorizontal, Plus } from 'lucide-react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useStore } from 'zustand'
 
 const MIN_SCALE = 0.4
 const MAX_SCALE = 4
 const SCALE_STEP = 0.2
-
-// 页面内的位置用比例表示，重排后仍可定位同一处内容。
-interface PageAnchor {
-  page: number
-  x: number
-  y: number
-  offsetX: number
-  offsetY: number
+const PADDING = 16
+const EMPTY: ViewportInputs = {
+  pageSizes: [],
+  pageCount: 0,
+  client: null,
+  annotationsVisible: false,
 }
 
-type Zoom = { mode: 'fit' } | { mode: 'manual', scale: number }
-
-/** @description 记录视口坐标对应的页内位置。 */
-function captureAnchor(viewport: HTMLDivElement, clientX: number, clientY: number): PageAnchor | null {
-  const pages = viewport.querySelectorAll<HTMLElement>('[data-latex-page]')
-  if (!pages.length)
-    return null
-  let low = 0
-  let high = pages.length - 1
-  while (low < high) {
-    const mid = Math.floor((low + high) / 2)
-    if (pages[mid].getBoundingClientRect().bottom < clientY)
-      low = mid + 1
-    else
-      high = mid
-  }
-  const page = pages[low]
-  const rect = page.getBoundingClientRect()
-  if (rect.width <= 0 || rect.height <= 0)
-    return null
-  const x = Math.max(rect.left, Math.min(rect.right, clientX))
-  const y = Math.max(rect.top, Math.min(rect.bottom, clientY))
-  const viewportRect = viewport.getBoundingClientRect()
-  return {
-    page: low + 1,
-    x: (x - rect.left) / rect.width,
-    y: (y - rect.top) / rect.height,
-    offsetX: x - viewportRect.left,
-    offsetY: y - viewportRect.top,
-  }
+function fitScale(width: number, pageWidth: number) {
+  return Math.max(0.2, Math.min(6, +((width - 2 * PADDING) / pageWidth).toFixed(3)))
 }
 
-/** @description 在页面布局完成后恢复页内位置。 */
-function restoreAnchor(viewport: HTMLDivElement, anchor: PageAnchor): boolean {
-  const pages = viewport.querySelectorAll<HTMLElement>('[data-latex-page]')
-  const page = pages[Math.min(anchor.page, pages.length) - 1]
-  if (!page)
-    return false
-  const rect = page.getBoundingClientRect()
-  if (rect.width <= 0 || rect.height <= 0)
-    return false
-  const viewportRect = viewport.getBoundingClientRect()
-  viewport.scrollLeft += rect.left + anchor.x * rect.width - viewportRect.left - anchor.offsetX
-  viewport.scrollTop += rect.top + anchor.y * rect.height - viewportRect.top - anchor.offsetY
-  return true
+// 连续缩放期间只有数字订阅临时比例，页面由引擎直接变换。
+function ZoomLabel({ engine, scale }: { engine: PdfViewportEngine, scale: number }) {
+  const preview = useStore(engine.previewScale)
+  return (
+    <output className="min-w-12 text-center tabular-nums" aria-label="当前缩放比例">
+      {scale
+        ? `${Math.round((preview ?? scale) * 100)}%`
+        : '—'}
+    </output>
+  )
 }
 
 /**
- * @description 展示 LaTeX 工作区 PDF，提供适宽、手动缩放和页内定位。
- * @param props PDF 文档、空状态和反查回调。
+ * @description 在虚拟视口展示编译输出或项目内的 PDF，保留专注切换和源码定位。
  */
 export default function LatexPdfViewport({
-  document,
+  document: display,
   empty,
   busy = false,
   failure = '',
   showSuccess,
   initialPlaceholder,
+  transitionFocus,
   jump,
   onSynctexEdit,
 }: {
-  document: PDFDocumentProxy | null
+  document: LatexPdfDocument | null
   empty: ReactNode
   busy?: boolean
   failure?: string
   showSuccess?: boolean
   initialPlaceholder?: ReactNode
+  transitionFocus?: (update: () => void) => void
   jump?: PdfPreviewSynctexPoint
   onSynctexEdit?: (point: PdfPreviewSynctexPoint) => void
 }) {
+  const [engine] = useState(() => new PdfViewportEngine())
   const viewportRef = useRef<HTMLDivElement>(null)
-  const pagesRef = useRef<HTMLDivElement>(null)
-  const [currentPage, setCurrentPage] = useState(1)
-  const width = useSettledWidth(viewportRef)
-  const [zoom, setZoom] = useState<Zoom>({ mode: 'fit' })
-  const [base, setBase] = useState<{ width: number, height: number, error: string } | null>(null)
-  const pendingAnchorRef = useRef<PageAnchor | null>(null)
-  const readingAnchorRef = useRef<PageAnchor | null>(null)
-  const restoredDocumentRef = useRef<PDFDocumentProxy | null>(null)
-  const restoringRef = useRef(false)
-  const [painted, setPainted] = useState<PDFDocumentProxy | null>(null)
-  const [failed, setFailed] = useState<PDFDocumentProxy | null>(null)
-  const [dismissed, setDismissed] = useState<PDFDocumentProxy | null>(null)
-  const onPaint = useCallback((pdf: PDFDocumentProxy, element: HTMLElement, isError: boolean) => {
-    const rect = element.getBoundingClientRect()
-    const bounds = viewportRef.current?.getBoundingClientRect()
-    if (!bounds || rect.bottom <= bounds.top || rect.top >= bounds.bottom)
+  const clientRef = useRef<PdfDocClient | null>(null)
+  const layout = useViewport(engine, s => s.layout)
+  const width = useViewport(engine, s => s.containerW)
+  const height = useViewport(engine, s => s.containerH)
+  const currentPage = useViewport(engine, s => s.page)
+  const pages = useViewport(engine, s => s.renderPages)
+  const pageError = useViewport(engine, s => s.bitmaps[s.page]?.failed)
+  const scale = layout.scale
+  const frame = layout.frame(width, height, 0)
+  const ready = !!display && layout.count > 0
+  const fitRef = useRef(true)
+  const restoreRef = useRef<{ page: number, ratio: number } | null>(null)
+  const [beforeFocus, setBeforeFocus] = useState<{ fit: boolean, scale: number } | null>(null)
+  const focused = beforeFocus !== null
+  const focusLabel = focused ? '退出专注预览' : '专注预览'
+  const lastJumpRef = useRef<PdfPreviewSynctexPoint | undefined>(undefined)
+  const [painted, setPainted] = useState<PdfDocClient | null>(null)
+  const [dismissed, setDismissed] = useState<PdfDocClient | null>(null)
+  const warning = failure || pageError || ''
+  const updating = busy || painted !== display?.client
+  const confirmed = showSuccess && !updating && !warning && painted !== dismissed
+  if (!display && painted)
+    setPainted(null)
+
+  useLayoutEffect(() => {
+    const client = display?.client
+    if (!client)
       return
-    if (isError)
-      setFailed(pdf)
-    else
-      setPainted(pdf)
-  }, [])
-  const updating = busy || painted !== document
-  const warning = failure || (failed && failed === document
-    ? 'PDF 页面绘制失败'
-    : '')
-  const confirmed = showSuccess && !updating && !warning && document !== dismissed
+    const stop = engine.store.subscribe((state) => {
+      if (state.bitmaps[state.page]?.bitmap) {
+        stop()
+        setPainted(client)
+      }
+    })
+    return stop
+  }, [engine, display?.client])
   useEffect(() => {
     if (!confirmed)
       return
-    const timer = window.setTimeout(setDismissed, 1200, document)
+    const timer = window.setTimeout(setDismissed, 1200, painted)
     return () => window.clearTimeout(timer)
-  }, [confirmed, document])
+  }, [confirmed, painted])
 
-  useEffect(() => {
-    if (!document)
+  useLayoutEffect(() => {
+    const el = viewportRef.current
+    if (!el)
       return
-    let alive = true
-    void document.getPage(1).then((page) => {
-      if (alive) {
-        const { width, height } = page.getViewport({ scale: 1 })
-        setBase({ width, height, error: '' })
-      }
-    }).catch((reason: unknown) => {
-      if (!alive)
-        return
-      const error = String((reason as Error)?.message ?? reason)
-      logger().warn(`读取 PDF 页面尺寸失败: ${error}`)
-      setBase({ width: 0, height: 0, error })
+    engine.setContainer(el)
+    const unsubscribe = engine.previewScale.subscribe((next) => {
+      if (next !== null)
+        fitRef.current = false
     })
     return () => {
-      alive = false
+      unsubscribe()
+      clientRef.current = null
+      engine.setInputs(EMPTY)
+      engine.destroy()
     }
-  }, [document])
+  }, [engine])
 
-  const currentBase = document ? base : null
-  const fitScale = currentBase && currentBase.width > 0
-    ? width / currentBase.width
-    : 0
-  let scale = 0
-  if (currentBase && currentBase.width > 0) {
-    scale = zoom.mode === 'fit'
-      ? fitScale
-      : zoom.scale
+  useLayoutEffect(() => {
+    engine.syncContainerSize()
+  }, [engine, focused])
+
+  useLayoutEffect(() => {
+    if (!display) {
+      engine.setInputs(EMPTY)
+      clientRef.current = null
+      return
+    }
+    const inputs: ViewportInputs = {
+      client: display.client,
+      pageCount: display.pages.length,
+      pageSizes: display.pages.map(page => ({ w: page.width, h: page.height })),
+      annotationsVisible: false,
+      rasterLimits: { buffer: 4, pixels: 16_000_000, side: 16_384 },
+      wheelScale: { min: MIN_SCALE, max: MAX_SCALE },
+      spacing: { gap: 28, padding: PADDING },
+    }
+    if (clientRef.current === display.client) {
+      engine.setInputs(inputs)
+    }
+    else {
+      const position = engine.getReadingPosition()
+      const el = viewportRef.current
+      const initialScale = fitRef.current && el?.clientWidth
+        ? fitScale(el.clientWidth, display.pages[0].width)
+        : engine.store.getState().scale
+      engine.setInputs(inputs, { page: position?.page ?? 1, ratioY: position?.ratioY, scale: initialScale })
+    }
+    clientRef.current = display.client
+  }, [display, engine])
+
+  useLayoutEffect(() => {
+    if (!display || !fitRef.current || !width)
+      return
+    const liveWidth = viewportRef.current?.clientWidth
+    if (liveWidth && liveWidth === width)
+      engine.setScale(fitScale(width, display.pages[0].width))
+  }, [display, engine, width, focused])
+
+  useLayoutEffect(() => {
+    if (!display || layout !== engine.store.getState().layout)
+      return
+    engine.applyMeasuredScroll(layout)
+    engine.syncPageSlots(layout, 0)
+    const anchor = restoreRef.current
+    const el = viewportRef.current
+    if (anchor && el && width === el.clientWidth && anchor.page <= layout.count) {
+      restoreRef.current = null
+      const row = layout.row(anchor.page)
+      el.scrollTop = row.offset + row.height * anchor.ratio - el.clientHeight / 2
+    }
+  }, [
+    display,
+    engine,
+    layout,
+    pages,
+    width,
+    height,
+    focused,
+  ])
+
+  useLayoutEffect(() => {
+    if (!jump) {
+      lastJumpRef.current = undefined
+      return
+    }
+    const el = viewportRef.current
+    if (!el || !display || jump === lastJumpRef.current || focused
+      || jump.pageNumber < 1 || jump.pageNumber > layout.count || layout !== engine.store.getState().layout) {
+      return
+    }
+    lastJumpRef.current = jump
+    const page = display.pages[jump.pageNumber - 1]
+    const pos = layout.frame(el.clientWidth, el.clientHeight, 0).position(jump.pageNumber)
+    const x = pos.left + jump.x * scale
+    if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth)
+      el.scrollLeft = x - el.clientWidth / 2
+    engine.goToPos(jump.pageNumber, jump.y / page.height, el.clientHeight * 0.25, window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'instant'
+      : 'smooth')
+  }, [
+    display,
+    engine,
+    focused,
+    jump,
+    layout,
+    scale,
+  ])
+
+  const toggleFocus = () => {
+    if (beforeFocus) {
+      const el = viewportRef.current
+      if (el && ready) {
+        // 取退出瞬间的屏幕中心，保留刚滚过的段落，避免依赖尚未刷新的页码。
+        const center = el.scrollTop + el.clientHeight / 2
+        const row = layout.rowAt(center)
+        restoreRef.current = { page: row.pages[0], ratio: (center - row.offset) / row.height }
+      }
+      fitRef.current = beforeFocus.fit
+      if (!beforeFocus.fit)
+        engine.setScale(beforeFocus.scale)
+      setBeforeFocus(null)
+    }
+    else if (ready) {
+      const current = engine.previewScale.getState() ?? scale
+      setBeforeFocus({ fit: fitRef.current, scale: current })
+      fitRef.current = false
+      engine.setScale(current)
+    }
   }
-  const ready = !!document && scale > 0
-  // 以可视区顶部为缩放原点，避免侧栏动画期间逐帧重排所有页面。
-  useLayoutEffect(() => {
-    const viewport = viewportRef.current
-    const pages = pagesRef.current
-    if (!viewport || !pages || !ready || zoom.mode !== 'fit' || !width)
+  const stepScale = (step: number) => {
+    fitRef.current = false
+    engine.setScale(value => Math.min(MAX_SCALE, Math.max(MIN_SCALE, value + step)))
+  }
+  const fitWidth = () => {
+    const el = viewportRef.current
+    if (!el || !display)
       return
-    const resetScale = () => {
-      pages.style.removeProperty('transform')
-      pages.style.removeProperty('transform-origin')
-    }
-    const observer = new ResizeObserver(([entry]) => {
-      const live = entry.contentRect.width
-      if (live <= 0 || Math.abs(live - width) < 0.5) {
-        resetScale()
-        return
-      }
-      if (!pages.style.transform && !restoringRef.current) {
-        const bounds = viewport.getBoundingClientRect()
-        readingAnchorRef.current = captureAnchor(viewport, bounds.left + width / 2, bounds.top)
-          ?? readingAnchorRef.current
-      }
-      pages.style.transformOrigin = `0 ${viewport.scrollTop}px`
-      pages.style.transform = `scale(${live / width})`
-    })
-    observer.observe(viewport)
-    return () => {
-      observer.disconnect()
-      resetScale()
-    }
-  }, [ready, width, zoom.mode])
-  useLayoutEffect(() => {
-    const viewport = viewportRef.current
-    const anchor = readingAnchorRef.current
-    if (viewport && anchor && !restoringRef.current && zoom.mode === 'fit' && !pendingAnchorRef.current)
-      restoreAnchor(viewport, anchor)
-  }, [width, zoom.mode])
-  const scaleRef = useRef(scale)
-  scaleRef.current = scale
+    fitRef.current = true
+    engine.setScale(fitScale(el.clientWidth, display.pages[0].width))
+  }
 
-  const captureCenter = useCallback((): PageAnchor | null => {
-    const viewport = viewportRef.current
-    if (!viewport)
-      return null
-    const rect = viewport.getBoundingClientRect()
-    return captureAnchor(viewport, rect.left + viewport.clientWidth / 2, rect.top + viewport.clientHeight / 2)
-  }, [])
-
-  useLayoutEffect(() => {
-    const viewport = viewportRef.current
-    const pages = pagesRef.current
-    if (!ready || !viewport || !pages)
-      return
-    const updatePage = () => {
-      const center = captureCenter()
-      if (center)
-        setCurrentPage(center.page)
-    }
-    const observer = new ResizeObserver(updatePage)
-    observer.observe(viewport)
-    observer.observe(pages)
-    viewport.addEventListener('scroll', updatePage, { passive: true })
-    return () => {
-      observer.disconnect()
-      viewport.removeEventListener('scroll', updatePage)
-    }
-  }, [captureCenter, document, ready])
-
-  const setManualScale = useCallback((value: number, point?: { x: number, y: number }) => {
-    const viewport = viewportRef.current
-    if (!viewport || scaleRef.current <= 0)
-      return
-    if (
-      (value < scaleRef.current && scaleRef.current <= MIN_SCALE)
-      || (value > scaleRef.current && scaleRef.current >= MAX_SCALE)
-    ) {
-      return
-    }
-    const next = Math.max(MIN_SCALE, Math.min(MAX_SCALE, +value.toFixed(3)))
-    if (Math.abs(next - scaleRef.current) < 0.0005)
-      return
-    pendingAnchorRef.current = point
-      ? captureAnchor(viewport, point.x, point.y)
-      : captureCenter()
-    scaleRef.current = next
-    setZoom({ mode: 'manual', scale: next })
-  }, [captureCenter])
-
-  const fitWidth = useCallback(() => {
-    if (fitScale <= 0)
-      return
-    if (Math.abs(fitScale - scaleRef.current) >= 0.0005)
-      pendingAnchorRef.current = captureCenter()
-    scaleRef.current = fitScale
-    setZoom({ mode: 'fit' })
-  }, [captureCenter, fitScale])
-
-  useEffect(() => {
-    const viewport = viewportRef.current
-    if (!viewport || !ready)
-      return
-    const onWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey)
-        return
-      event.preventDefault()
-      let unit = 1
-      if (event.deltaMode === 1)
-        unit = 16
-      else if (event.deltaMode === 2)
-        unit = viewport.clientHeight
-      const delta = Math.max(-100, Math.min(100, event.deltaY * unit))
-      setManualScale(scaleRef.current * Math.exp(-delta * 0.002), { x: event.clientX, y: event.clientY })
-    }
-    viewport.addEventListener('wheel', onWheel, { passive: false })
-    return () => viewport.removeEventListener('wheel', onWheel)
-  }, [ready, setManualScale])
-
-  useLayoutEffect(() => {
-    const viewport = viewportRef.current
-    const anchor = pendingAnchorRef.current
-    if (!viewport || !ready || !anchor)
-      return
-    pendingAnchorRef.current = null
-    restoreAnchor(viewport, anchor)
-  }, [ready, scale, zoom])
-
-  useLayoutEffect(() => {
-    const viewport = viewportRef.current
-    if (!document || !ready || !viewport)
-      return
-    const point = jump && jump.pageNumber >= 1 && jump.pageNumber <= document.numPages
-      ? jump
-      : null
-    if (!point && restoredDocumentRef.current === document)
-      return
-    restoredDocumentRef.current = document
-    const anchor = readingAnchorRef.current
-    if (!anchor && !point) {
-      viewport.scrollTop = 0
-      viewport.scrollLeft = 0
-      return
-    }
-    // 新文档各页尺寸异步就位，等待目标页之前的布局完成。
-    restoringRef.current = true
-    let frame = 0
-    let attempts = 0
-    const restore = () => {
-      const pages = Array.from(viewport.querySelectorAll<HTMLElement>('[data-latex-page]'))
-      const target = point?.pageNumber ?? Math.min(anchor?.page ?? 1, pages.length)
-      const settled = target > 0 && pages.slice(0, target).every((page) => {
-        const child = page.firstElementChild
-        return child instanceof HTMLElement && child.style.height !== ''
-      })
-      if (settled && point && pages[target - 1]) {
-        const page = pages[target - 1].getBoundingClientRect()
-        const bounds = viewport.getBoundingClientRect()
-        const x = page.left - bounds.left + point.x * scaleRef.current
-        restoringRef.current = false
-        viewport.scrollTo({
-          top: viewport.scrollTop + page.top - bounds.top + point.y * scaleRef.current - viewport.clientHeight * 0.25,
-          left: x < 0 || x > viewport.clientWidth
-            ? viewport.scrollLeft + x - viewport.clientWidth / 2
-            : viewport.scrollLeft,
-          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-            ? 'instant'
-            : 'smooth',
-        })
-        return
-      }
-      if (settled && anchor && restoreAnchor(viewport, { ...anchor, page: target })) {
-        restoringRef.current = false
-        return
-      }
-      if (++attempts < 240)
-        frame = requestAnimationFrame(restore)
-      else
-        restoringRef.current = false
-    }
-    frame = requestAnimationFrame(restore)
-    return () => {
-      cancelAnimationFrame(frame)
-      if (point)
-        viewport.scrollTo({ top: viewport.scrollTop, left: viewport.scrollLeft, behavior: 'instant' })
-      if (restoringRef.current)
-        restoredDocumentRef.current = null
-      restoringRef.current = false
-    }
-  }, [document, jump, ready])
-
-  const showSkeleton = !!initialPlaceholder && !painted && !failed && !currentBase?.error
+  const showSkeleton = !!initialPlaceholder && !painted && !warning
   return (
-    <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-panel-soft">
+    <div data-preview-focus={focused || undefined} className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-panel-soft">
       {initialPlaceholder && (
         <div
           aria-hidden={!showSkeleton}
@@ -357,7 +258,7 @@ export default function LatexPdfViewport({
           {initialPlaceholder}
         </div>
       )}
-      {document && (!initialPlaceholder || painted || warning) && (
+      {(focused || (display && (!initialPlaceholder || painted || warning))) && (
         <div className="latex-pdf-toolbar" role="group" aria-label="PDF 预览工具">
           <LatexToolbarGlass>
             {showSuccess !== undefined && (warning || updating || confirmed) && (
@@ -370,71 +271,50 @@ export default function LatexPdfViewport({
               </span>
             )}
             <span className="mr-1 shrink-0 border-r border-hairline pr-2">
-              {`${Math.min(currentPage, document.numPages)} / ${document.numPages}`}
+              {display
+                ? `${Math.min(currentPage, display.pages.length)} / ${display.pages.length}`
+                : '—'}
             </span>
-            <Button type="button" variant="ghost" size="icon-xs" aria-label="缩小 PDF" title="缩小" disabled={!ready || scale <= MIN_SCALE} onClick={() => setManualScale(scaleRef.current - SCALE_STEP)}>
+            <Button type="button" variant="ghost" size="icon-xs" aria-label="缩小 PDF" title="缩小" disabled={!ready || scale <= MIN_SCALE} onClick={() => stepScale(-SCALE_STEP)}>
               <Minus aria-hidden="true" />
             </Button>
-            <output className="min-w-12 text-center tabular-nums" aria-label="当前缩放比例">
-              {ready
-                ? `${Math.round(scale * 100)}%`
-                : '—'}
-            </output>
-            <Button type="button" variant="ghost" size="icon-xs" aria-label="放大 PDF" title="放大" disabled={!ready || scale >= MAX_SCALE} onClick={() => setManualScale(scaleRef.current + SCALE_STEP)}>
+            <ZoomLabel engine={engine} scale={ready ? scale : 0} />
+            <Button type="button" variant="ghost" size="icon-xs" aria-label="放大 PDF" title="放大" disabled={!ready || scale >= MAX_SCALE} onClick={() => stepScale(SCALE_STEP)}>
               <Plus aria-hidden="true" />
             </Button>
             <Button type="button" variant="ghost" size="icon-xs" aria-label="适应宽度" title="适应宽度" disabled={!ready} onClick={fitWidth}>
               <MoveHorizontal aria-hidden="true" />
             </Button>
+            {transitionFocus && (
+              <Button type="button" variant="ghost" size="icon-xs" aria-label={focusLabel} title={focusLabel} disabled={!focused && !ready} onClick={() => transitionFocus(toggleFocus)}>
+                {focused
+                  ? <Minimize2 />
+                  : <Maximize2 />}
+              </Button>
+            )}
           </LatexToolbarGlass>
         </div>
       )}
-      <ScrollPane
-        viewportRef={viewportRef}
-        horizontal
-        className="isolate min-h-0 min-w-0 flex-1"
-        viewportClassName="p-4"
-        onScroll={() => {
-          const viewport = viewportRef.current
-          if (!viewport || !ready || restoringRef.current)
-            return
-          const rect = viewport.getBoundingClientRect()
-          readingAnchorRef.current = captureAnchor(viewport, rect.left + viewport.clientWidth / 2, rect.top)
-            ?? readingAnchorRef.current
-        }}
-      >
-        {ready && document && currentBase
+      <ScrollPane viewportRef={viewportRef} horizontal className="isolate min-h-0 min-w-0 flex-1">
+        {ready && display
           ? (
-              <div
-                ref={pagesRef}
-                className="flex w-max min-w-full flex-col items-center gap-7"
-                style={zoom.mode === 'fit'
-                  ? { minWidth: width }
-                  : undefined}
-              >
-                {Array.from({ length: document.numPages }, (_, index) => index + 1).map(pageNumber => (
-                  <div className="relative" key={pageNumber} data-latex-page={pageNumber}>
+              <div className="relative" style={{ width: frame.contentW, height: frame.contentH }}>
+                {pages.filter(n => n <= display.pages.length).map(pageNumber => (
+                  <div key={pageNumber} data-pdf-slot={pageNumber} className="absolute origin-top-left" style={frame.position(pageNumber)}>
                     <PdfPreviewPage
-                      placeholder={currentBase}
-                      document={document}
+                      engine={engine}
+                      client={display.client}
+                      pageInfo={display.pages[pageNumber - 1]}
                       pageNumber={pageNumber}
                       scale={scale}
-                      root={viewportRef.current}
-                      onPaint={showSuccess === undefined
-                        ? undefined
-                        : onPaint}
-                      className="flex min-h-24 flex-col items-center bg-white shadow-md"
-                      onSynctexEdit={onSynctexEdit}
+                      priority={pageNumber === currentPage}
+                      onSynctexEdit={focused ? undefined : onSynctexEdit}
                     />
                   </div>
                 ))}
               </div>
             )
-          : showSkeleton
-            ? null
-            : document
-              ? <div className="flex min-h-48 items-center justify-center text-sm text-muted">{currentBase?.error || '正在加载 PDF 页面…'}</div>
-              : empty}
+          : !showSkeleton && empty}
       </ScrollPane>
     </div>
   )

@@ -52,7 +52,7 @@ function usePanelMotion(workspaceElementRef: WorkspaceRef, modeRef: React.RefObj
     transitionRef.current?.skipTransition()
     transitionRef.current = null
   }, [])
-  const transitionPanel = useCallback((panel: 'files' | 'proof' | 'focus', update: () => void, animate = true) => {
+  const transitionPanel = useCallback((panel: 'files' | 'proof' | 'focus' | 'preview-focus', update: () => void, animate = true) => {
     const workspace = workspaceElementRef.current
     // 侧栏操作不能取消尚未应用的预览或专注模式更新。
     if (!workspace || (panel === 'files' && modeRef.current !== appliedModeRef.current)) {
@@ -70,11 +70,17 @@ function usePanelMotion(workspaceElementRef: WorkspaceRef, modeRef: React.RefObj
       update()
       return
     }
-    const grids = Array.from(workspace.querySelectorAll<HTMLElement>('.latex-layout-grid'))
+    // 专注预览只改变预览层的边界，网格保持原宽度。
+    const previewFocus = panel === 'preview-focus'
+    const grids = previewFocus
+      ? []
+      : Array.from(workspace.querySelectorAll<HTMLElement>('.latex-layout-grid'))
     const previous = grids.map(grid => grid.getAnimations().some(animation => previousAnimations.includes(animation))
       ? currentColumns(grid)
       : grid.style.gridTemplateColumns)
-    const padding = getComputedStyle(workspace).paddingInlineStart
+    const padding = previewFocus
+      ? ''
+      : getComputedStyle(workspace).paddingInlineStart
     previousAnimations.forEach(animation => animation.cancel())
     const filesOpen = workspace.querySelector('.latex-navigation[data-collapsed="false"]')
     const proofOpen = appliedModeRef.current === 'compare' || appliedModeRef.current === 'output'
@@ -89,6 +95,8 @@ function usePanelMotion(workspaceElementRef: WorkspaceRef, modeRef: React.RefObj
           // 浏览器在回调结束时捕获新快照，面板必须在此之前挂载完成。
           // eslint-disable-next-line react/dom-no-flush-sync
           flushSync(update)
+          if (previewFocus)
+            return
           const timing = { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
           const targetPadding = getComputedStyle(workspace).paddingInlineStart
           const proof = workspace.querySelector<HTMLElement>('.latex-proof')

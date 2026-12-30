@@ -1,12 +1,8 @@
 import LatexPdfViewport from '@renderer/features/latex/components/LatexPdfViewport'
+import { useLatexPdfDocument } from '@renderer/features/latex/hooks/useLatexPdfDocument'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { FileWarning } from 'lucide-react'
-import * as pdfjs from 'pdfjs-dist'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { type PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api'
-import { type ReactNode, useEffect, useState } from 'react'
-
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+import { type ReactNode, useCallback, useEffect, useState } from 'react'
 
 export default function LatexWorkspaceAssetPreview({
   paperId,
@@ -26,66 +22,40 @@ export default function LatexWorkspaceAssetPreview({
     fileName,
     refreshKey,
   ])
-  const [result, setResult] = useState<{
-    key: string
-    imageUrl: string
-    document: PDFDocumentProxy | null
-    error: string
-  } | null>(null)
-  const currentResult = result?.key === previewKey
+  const read = useCallback(() => window.api.latexWorkspaceAssetRead(paperId, workspaceRoot, fileName), [paperId, workspaceRoot, fileName])
+  const isPdf = previewInfo?.kind === 'pdf'
+  const pdf = useLatexPdfDocument(isPdf ? previewKey : null, true, read)
+  const [result, setResult] = useState<{ key: string, imageUrl: string, error: string } | null>(null)
+  const current = result?.key === previewKey
     ? result
     : null
-  const imageUrl = currentResult?.imageUrl ?? ''
-  const document = currentResult?.document ?? null
-  const loading = !!previewInfo && currentResult === null
-  const error = previewInfo
-    ? currentResult?.error ?? ''
-    : '该文件类型不支持预览'
+  const imageUrl = current?.imageUrl ?? ''
+  const loading = isPdf
+    ? pdf.loading
+    : !!previewInfo && !current
+  const error = isPdf
+    ? pdf.error
+    : previewInfo
+      ? current?.error
+      : '该文件类型不支持预览'
 
   useEffect(() => {
-    if (!previewInfo)
+    if (previewInfo?.kind !== 'image')
       return
     let alive = true
     let objectUrl = ''
-    let loadedDocument: PDFDocumentProxy | null = null
-    void window.api
-      .latexWorkspaceAssetRead(paperId, workspaceRoot, fileName)
-      .then(async (bytes) => {
-        if (previewInfo.kind === 'image') {
-          objectUrl = URL.createObjectURL(new Blob([bytes], { type: previewInfo.mimeType }))
-          if (!alive) {
-            URL.revokeObjectURL(objectUrl)
-            return
-          }
-          setResult({
-            key: previewKey,
-            imageUrl: objectUrl,
-            document: null,
-            error: '',
-          })
+    void read()
+      .then((bytes) => {
+        if (!alive)
           return
-        }
-        const nextDocument = await pdfjs.getDocument({
-          data: new Uint8Array(bytes),
-        }).promise
-        loadedDocument = nextDocument
-        if (!alive) {
-          await nextDocument.destroy()
-          return
-        }
-        setResult({
-          key: previewKey,
-          imageUrl: '',
-          document: nextDocument,
-          error: '',
-        })
+        objectUrl = URL.createObjectURL(new Blob([bytes], { type: previewInfo.mimeType }))
+        setResult({ key: previewKey, imageUrl: objectUrl, error: '' })
       })
       .catch((reason: unknown) => {
         if (alive) {
           setResult({
             key: previewKey,
             imageUrl: '',
-            document: null,
             error: String((reason as Error)?.message ?? reason),
           })
         }
@@ -94,17 +64,8 @@ export default function LatexWorkspaceAssetPreview({
       alive = false
       if (objectUrl)
         URL.revokeObjectURL(objectUrl)
-      if (loadedDocument)
-        void loadedDocument.destroy()
     }
-  }, [
-    fileName,
-    paperId,
-    previewInfo,
-    previewKey,
-    refreshKey,
-    workspaceRoot,
-  ])
+  }, [previewInfo, previewKey, read])
 
   let message: ReactNode = '无法显示预览'
   if (loading) {
@@ -124,8 +85,16 @@ export default function LatexWorkspaceAssetPreview({
     </div>
   )
 
-  if (previewInfo?.kind === 'pdf') {
-    return <LatexPdfViewport key={JSON.stringify([paperId, workspaceRoot, fileName])} document={document} empty={empty} />
+  if (isPdf) {
+    return (
+      <LatexPdfViewport
+        key={JSON.stringify([paperId, workspaceRoot, fileName])}
+        document={pdf.loading || error
+          ? null
+          : pdf.document}
+        empty={empty}
+      />
+    )
   }
 
   return (

@@ -1,14 +1,10 @@
 import LatexPdfViewport from '@renderer/features/latex/components/LatexPdfViewport'
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
+import { useLatexPdfDocument } from '@renderer/features/latex/hooks/useLatexPdfDocument'
 import { logger } from '@renderer/lib/logger'
 import { FileWarning } from 'lucide-react'
-import * as pdfjs from 'pdfjs-dist'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { type PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api'
-import { type ReactNode, type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, type Ref, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { type LatexCompileViewState } from './LatexDockviewPanels'
-
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
 function PaperSkeleton({ compiling }: { compiling: boolean }) {
   return (
@@ -48,6 +44,7 @@ export default function LatexPdfPreview({
   compileState,
   version,
   jumpRef,
+  transitionFocus,
   onSynctexEdit,
 }: {
   visible: boolean
@@ -57,23 +54,15 @@ export default function LatexPdfPreview({
   compileState: LatexCompileViewState['compileState']
   version: number
   jumpRef: Ref<(fileName: string, line: number) => void>
+  transitionFocus: (update: () => void) => void
   onSynctexEdit?: (point: PdfPreviewSynctexPoint) => void
 }) {
   const compiling = compileState === 'compiling'
-  const [result, setResult] = useState<{
-    version: number
-    document: PDFDocumentProxy | null
-    error: string
-  } | null>(null)
-  const current = result?.version === version
-    ? result
-    : null
   const canLoad = version >= 1 && !!entryFile
-  const document = canLoad
-    ? result?.document ?? null
-    : null
-  const loading = canLoad && current === null
-  const error = current?.error ?? ''
+  const read = useCallback(() => window.api.latexPreviewRead(paperId, workspaceRoot, entryFile), [paperId, workspaceRoot, entryFile])
+  const { document, loading, error } = useLatexPdfDocument(canLoad
+    ? String(version)
+    : null, visible, read)
   const sequenceRef = useRef(0)
   const [jump, setJump] = useState<{ version: number, point: PdfPreviewSynctexPoint } | null>(null)
   if (jump && (!visible || jump.version !== version))
@@ -99,70 +88,6 @@ export default function LatexPdfPreview({
     version,
     workspaceRoot,
   ])
-  if (!canLoad && result) {
-    setResult(null)
-  }
-  else if (!visible && current?.error) {
-    setResult(current.document
-      ? { ...current, version: 0 }
-      : null)
-  }
-
-  useEffect(() => () => {
-    if (document)
-      void document.destroy().catch((error: unknown) => logger().warn(`释放 PDF 预览失败：${String(error)}`))
-  }, [document])
-
-  useEffect(() => {
-    if (!canLoad || !visible || current)
-      return
-    let alive = true
-    let task: ReturnType<typeof pdfjs.getDocument> | undefined
-    void window.api
-      .latexPreviewRead(paperId, workspaceRoot, entryFile)
-      .then(async (bytes) => {
-        if (!alive)
-          return
-        task = pdfjs.getDocument({
-          data: new Uint8Array(bytes),
-        })
-        const next = await task.promise
-        if (!alive)
-          return
-        await next.getPage(1)
-        if (!alive)
-          return
-        // 成功后由显示中的文档接管资源，加载任务只负责未完成的请求。
-        task = undefined
-        setResult({
-          version,
-          document: next,
-          error: '',
-        })
-      })
-      .catch((reason: unknown) => {
-        if (alive) {
-          logger().warn(`读取 PDF 预览失败：${String(reason)}`)
-          setResult(previous => ({
-            version,
-            document: previous?.document ?? null,
-            error: String((reason as Error)?.message ?? reason),
-          }))
-        }
-      })
-    return () => {
-      alive = false
-      void task?.destroy().catch((error: unknown) => logger().warn(`取消 PDF 加载失败：${String(error)}`))
-    }
-  }, [
-    canLoad,
-    entryFile,
-    paperId,
-    current,
-    version,
-    visible,
-    workspaceRoot,
-  ])
 
   let message: ReactNode = null
   if (!canLoad && !compiling) {
@@ -181,8 +106,9 @@ export default function LatexPdfPreview({
 
   return (
     <LatexPdfViewport
+      transitionFocus={transitionFocus}
       document={document}
-      jump={current && !error
+      jump={!loading && !error
         ? jump?.point
         : undefined}
       onSynctexEdit={onSynctexEdit}

@@ -731,7 +731,7 @@ export default function LatexWorkspace({
             </DocumentNotice>
           )}
           {!focused && (
-            <div className="absolute top-1 left-1 z-20">
+            <div className="latex-side-tools absolute top-1 left-1 z-20">
               <TooltipProvider>
                 <nav
                   aria-label="LaTeX 侧栏"
@@ -756,7 +756,7 @@ export default function LatexWorkspace({
             </div>
           )}
           {!focused && (
-            <div className="absolute top-1 right-1 z-20">
+            <div className="latex-side-tools absolute top-1 right-1 z-20">
               <LatexPreviewToolbar
                 store={compileViewStore}
                 manualEntry={manualEntry}
@@ -945,7 +945,11 @@ export default function LatexWorkspace({
                             : undefined}
                           inert={retainedPreviewWidth > 0}
                         >
-                          <LatexPreviewPanel visible={mode === 'compare'} jumpRef={jumpToPdfRef} />
+                          <LatexPreviewPanel
+                            visible={mode === 'compare'}
+                            jumpRef={jumpToPdfRef}
+                            transitionFocus={update => layout.transitionPanel('preview-focus', update)}
+                          />
                         </div>
                       )}
                       {mode === 'output' && <LatexCompilePanel />}

@@ -1,324 +1,82 @@
-import { logger } from '@renderer/lib/logger'
+import useTextLayer from '@renderer/features/pdf/hooks/useTextLayer'
+import { useViewport } from '@renderer/features/pdf/hooks/useViewport'
+import { type PdfViewportEngine } from '@renderer/features/pdf/lib/viewportEngine'
+import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { type PageInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { type LatexSynctexPoint } from '@shared/types'
-import { TextLayer } from 'pdfjs-dist'
-import { type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist/types/src/display/api'
-import { useEffect, useRef, useState } from 'react'
-
-const MAX_CANVAS_PIXELS = 16_000_000
-const MAX_CANVAS_SIDE = 16_384
+import { memo, useLayoutEffect, useRef } from 'react'
 
 export type PdfPreviewSynctexPoint = LatexSynctexPoint
 
-export default function PdfPreviewPage({
-  placeholder,
-  document,
+function PdfPreviewPage({
+  engine,
+  client,
+  pageInfo,
   pageNumber,
   scale,
-  root,
-  className,
-  onPaint,
+  priority,
   onSynctexEdit,
 }: {
-  placeholder: { width: number, height: number }
-  document: PDFDocumentProxy
+  engine: PdfViewportEngine
+  client: PdfDocClient
+  pageInfo: PageInfo
   pageNumber: number
   scale: number
-  root: HTMLElement | null
-  className: string
-  onPaint?: (pdf: PDFDocumentProxy, element: HTMLElement, failed: boolean) => void
+  priority: boolean
   onSynctexEdit?: (point: PdfPreviewSynctexPoint) => void
 }) {
-  const pageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const paintedPdfRef = useRef<PDFDocumentProxy | null>(null)
   const textLayerRef = useRef<HTMLDivElement>(null)
-  const renderTaskRef = useRef<RenderTask | null>(null)
-  const [pageResult, setPageResult] = useState<{
-    document: PDFDocumentProxy
-    pageNumber: number
-    page: PDFPageProxy
-  } | null>(null)
-  const page = pageResult?.document === document && pageResult.pageNumber === pageNumber
-    ? pageResult.page
-    : null
-  const [nearViewport, setNearViewport] = useState(false)
-  const [renderScale, setRenderScale] = useState(scale)
-  const [errorResult, setErrorResult] = useState<{
-    document: PDFDocumentProxy
-    pageNumber: number
-    error: string
-  } | null>(null)
-  const error = errorResult?.document === document && errorResult.pageNumber === pageNumber
-    ? errorResult.error
-    : ''
-
-  if (pageResult && pageResult.document !== document)
-    setPageResult(null)
-  if (errorResult && errorResult.document !== document)
-    setErrorResult(null)
-
-  useEffect(() => {
-    if (!nearViewport) {
-      paintedPdfRef.current = null
-      return
-    }
-    if (page)
-      return
-    let alive = true
-    void document.getPage(pageNumber).then((nextPage) => {
-      if (alive) {
-        setPageResult({ document, pageNumber, page: nextPage })
-      }
-    }).catch((reason: unknown) => {
-      if (alive) {
-        setErrorResult({
-          document,
-          pageNumber,
-          error: String((reason as Error)?.message ?? reason),
-        })
-      }
-    })
-    return () => {
-      alive = false
-    }
-  }, [
-    document,
-    pageNumber,
-    nearViewport,
-    page,
-  ])
-
-  useEffect(() => {
-    const element = pageRef.current
-    if (!element)
-      return
-    const observer = new IntersectionObserver(
-      entries => setNearViewport(entries[0]?.isIntersecting === true),
-      { root, rootMargin: '1200px 0px' },
-    )
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [root])
-
-  // 未加载的页面按首页尺寸占位，避免长文档首次布局时所有页面都进入预加载区。
-  const baseViewport = page?.getViewport({ scale: 1 }) ?? placeholder
-  const pageWidth = Math.ceil(baseViewport.width * scale)
-  const pageHeight = Math.ceil(baseViewport.height * scale)
-
-  // 连续缩放时先调整页面尺寸，停稳后重新绘制画布和文字层。
-  useEffect(() => {
-    if (scale === renderScale)
-      return
-    const timer = window.setTimeout(setRenderScale, 100, scale)
-    return () => window.clearTimeout(timer)
-  }, [scale, renderScale])
-
-  useEffect(() => {
+  const error = useViewport(engine, state => state.bitmaps[pageNumber]?.failed)
+  useLayoutEffect(() => {
     const canvas = canvasRef.current
-    if (!page || !nearViewport || !canvas || renderScale <= 0)
+    const textLayer = textLayerRef.current
+    if (!canvas || !textLayer)
       return
-    let alive = true
-    let task: RenderTask | null = null
-    let overlay: HTMLCanvasElement | null = null
-    setErrorResult({ document, pageNumber, error: '' })
-    const render = async (): Promise<void> => {
-      const previousTask = renderTaskRef.current
-      if (previousTask) {
-        previousTask.cancel()
-        await previousTask.promise.catch((reason: unknown) => {
-          if ((reason as { name?: string })?.name !== 'RenderingCancelledException')
-            throw reason
-        })
-      }
-      if (!alive)
-        return
-      const viewport = page.getViewport({ scale: renderScale })
-      // 先绘制到独立画布，避免刷新时清空正在阅读的页面。
-      const buffer = canvas.ownerDocument.createElement('canvas')
-      const context = buffer.getContext('2d')
-      if (!context)
-        throw new Error('无法创建 PDF 画布')
-      // 高倍缩放时限制画布像素，避免单页占用过多内存。
-      const ratio = Math.min(
-        window.devicePixelRatio || 1,
-        2,
-        Math.sqrt(MAX_CANVAS_PIXELS / (viewport.width * viewport.height)),
-        MAX_CANVAS_SIDE / viewport.width,
-        MAX_CANVAS_SIDE / viewport.height,
-      )
-      buffer.width = Math.ceil(viewport.width * ratio)
-      buffer.height = Math.ceil(viewport.height * ratio)
-      context.setTransform(ratio, 0, 0, ratio, 0, 0)
-      task = page.render({ canvasContext: context, viewport })
-      renderTaskRef.current = task
-      try {
-        await task.promise
-        if (!alive)
-          return
-        const output = canvas.getContext('2d')
-        if (!output)
-          throw new Error('无法更新 PDF 画布')
-        if (onPaint && paintedPdfRef.current !== document && canvas.dataset.painted && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          overlay = buffer
-          buffer.className = 'pointer-events-none absolute inset-0 size-full'
-          canvas.after(buffer)
-          const fade = buffer.animate([
-            { opacity: 0 },
-            { opacity: 1 },
-          ], { duration: 150, fill: 'forwards' })
-          try {
-            await fade.finished
-          }
-          finally {
-            buffer.remove()
-          }
-          if (!alive)
-            return
-        }
-        canvas.width = buffer.width
-        canvas.height = buffer.height
-        output.drawImage(buffer, 0, 0)
-        canvas.dataset.painted = 'true'
-        paintedPdfRef.current = document
-        onPaint?.(document, canvas, false)
-      }
-      finally {
-        if (renderTaskRef.current === task)
-          renderTaskRef.current = null
-      }
-    }
-    void render().catch((reason: unknown) => {
-      if (alive && (reason as { name?: string })?.name !== 'RenderingCancelledException') {
-        setErrorResult({
-          document,
-          pageNumber,
-          error: String((reason as Error)?.message ?? reason),
-        })
-      }
-    })
-    return () => {
-      alive = false
-      task?.cancel()
-      overlay?.remove()
-    }
-  }, [
-    document,
-    nearViewport,
-    onPaint,
-    page,
+    engine.registerSurface(pageNumber, { canvas, textLayer })
+    return () => engine.unregisterSurface(pageNumber)
+  }, [engine, pageNumber])
+  useTextLayer({
+    client,
+    engine,
+    pageInfo,
     pageNumber,
-    renderScale,
-  ])
-
-  useEffect(() => {
-    if (error && pageRef.current)
-      onPaint?.(document, pageRef.current, true)
-  }, [document, error, onPaint])
-
-  // 文本层跟随可视范围与缩放重建，为原生拖选和双击反查提供文字目标
-  useEffect(() => {
-    const container = textLayerRef.current
-    if (!page || !nearViewport || !container || renderScale <= 0)
-      return
-    let alive = true
-    let layer: TextLayer | null = null
-    const build = async (): Promise<void> => {
-      try {
-        const textContent = await page.getTextContent()
-        if (!alive)
-          return
-        const viewport = page.getViewport({ scale: renderScale })
-        container.innerHTML = ''
-        container.style.width = `${viewport.width}px`
-        container.style.height = `${viewport.height}px`
-        container.style.setProperty('--scale-factor', String(renderScale))
-        layer = new TextLayer({ textContentSource: textContent as never, container, viewport })
-        await layer.render()
-      }
-      catch (reason: unknown) {
-        if (alive)
-          logger().warn(`预览文本层构建失败 page=${pageNumber}: ${String((reason as Error)?.message ?? reason)}`)
-      }
-    }
-    void build()
-    return () => {
-      alive = false
-      try {
-        layer?.cancel()
-      }
-      catch {
-        /* 在途构建被取消属常规路径 */
-      }
-    }
-  }, [
-    page,
-    nearViewport,
-    renderScale,
-    pageNumber,
-  ])
+    scale,
+    priority,
+    textLayerRef,
+  })
 
   return (
     <div
-      ref={pageRef}
-      className={className}
-      style={{ width: pageWidth, height: pageHeight }}
+      className="relative overflow-hidden bg-white shadow-md"
+      style={{ width: pageInfo.width * scale, height: pageInfo.height * scale }}
       onMouseDown={(event) => {
-        // 双击反查不走浏览器默认选词，拦截 detail>=2 的按下即可保留第一次按下的拖选起点
         if (event.detail >= 2)
           event.preventDefault()
       }}
       onDoubleClick={(event) => {
-        const target = event.target
-        // 只在命中文字时反查；空白与图片区域保持静默
-        if (!(target instanceof HTMLElement) || !target.closest('.textLayer span'))
+        if (!onSynctexEdit || !(event.target instanceof HTMLElement) || !event.target.closest('.textLayer span'))
           return
-        const canvas = canvasRef.current
-        if (!canvas)
+        // 滚轮缩放期间槽位使用临时变换，按可见纸张尺寸反推原始坐标。
+        const rect = event.currentTarget.getBoundingClientRect()
+        if (!rect.width || !rect.height)
           return
-        const rect = canvas.getBoundingClientRect()
-        if (rect.width < 1 || rect.height < 1)
-          return
-        onSynctexEdit?.({
+        onSynctexEdit({
           pageNumber,
-          x: (event.clientX - rect.left) / scale,
-          y: (event.clientY - rect.top) / scale,
+          x: (event.clientX - rect.left) * pageInfo.width / rect.width,
+          y: (event.clientY - rect.top) * pageInfo.height / rect.height,
         })
       }}
     >
-      {nearViewport
-        ? (
-            <div className="relative flex-none" style={{ width: pageWidth, height: pageHeight }}>
-              <canvas
-                ref={canvasRef}
-                className="block"
-                style={{ width: pageWidth, height: pageHeight }}
-                aria-label={`PDF 第 ${pageNumber} 页`}
-              />
-              <div
-                className="absolute top-0 left-0"
-                style={{
-                  width: baseViewport.width * renderScale,
-                  height: baseViewport.height * renderScale,
-                  transformOrigin: 'top left',
-                  transform: `scale(${scale / renderScale})`,
-                }}
-              >
-                <div ref={textLayerRef} className="textLayer" />
-              </div>
-            </div>
-          )
-        : null}
-      {error
-        ? (
-            <div className="p-4 text-xs text-danger-text">
-              第
-              {pageNumber}
-              {' '}
-              页：
-              {error}
-            </div>
-          )
-        : null}
+      <canvas ref={canvasRef} className="block" aria-label={`PDF 第 ${pageNumber} 页`} />
+      <div ref={textLayerRef} className="textLayer" />
+      {error && (
+        <div className="absolute inset-0 z-10 bg-panel p-4 text-xs text-danger-text">
+          {`第 ${pageNumber} 页：${error}`}
+        </div>
+      )}
     </div>
   )
 }
+
+export default memo(PdfPreviewPage)

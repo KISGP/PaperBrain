@@ -102,6 +102,12 @@ export interface ViewportInputs {
   client: PdfDocClient | null
   annotationsVisible: boolean
   gutterPages?: ReadonlySet<number>
+  /** 限制预览窗口的缓存和高倍缩放时的单页显存占用。 */
+  rasterLimits?: { buffer: number, pixels: number, side: number }
+  /** 滚轮缩放与宿主工具栏使用相同的范围。 */
+  wheelScale?: { min: number, max: number }
+  /** 纵向单栏的页间距和上下留白。 */
+  spacing?: { gap: number, padding: number }
 }
 
 /**
@@ -124,8 +130,14 @@ export interface PageSurfaceEls {
 /**
  * @description 原始尺寸只在换文档、补测或切换模式时累加。页间距和边距始终以 CSS 像素计。
  */
-function buildLayout(mode: ViewMode, sizes: ViewportInputs['pageSizes'], initialScale: number, gutterPages?: ReadonlySet<number>) {
+function buildLayout(mode: ViewMode, sizes: ViewportInputs['pageSizes'], initialScale: number, gutterPages?: ReadonlySet<number>, spacing?: ViewportInputs['spacing']) {
   const horizontal = mode === 'horizontal'
+  const gap = mode === 'vertical'
+    ? spacing?.gap ?? PDF_PAGE_GAP
+    : PDF_PAGE_GAP
+  const padding = mode === 'vertical'
+    ? spacing?.padding ?? PADY
+    : PADY
   const step = mode === 'dual'
     ? 2
     : 1
@@ -162,7 +174,7 @@ function buildLayout(mode: ViewMode, sizes: ViewportInputs['pageSizes'], initial
   }
 
   const atScale = (scale: number) => {
-    const offset = (i: number) => (horizontal ? PADX : PADY) + groups[i].fixed + groups[i].start * scale + i * PDF_PAGE_GAP
+    const offset = (i: number) => (horizontal ? PADX : padding) + groups[i].fixed + groups[i].start * scale + i * gap
     const index = (page: number) => Math.floor((page - 1) / step)
     const row = (page: number) => {
       const i = index(page)
@@ -192,7 +204,7 @@ function buildLayout(mode: ViewMode, sizes: ViewportInputs['pageSizes'], initial
         pages.push(...groups[i].pages)
       return pages
     }
-    const extent = length * scale + Math.max(0, groups.length - 1) * PDF_PAGE_GAP
+    const extent = length * scale + Math.max(0, groups.length - 1) * gap
     const pair = step === 2 && count > 1
     const widest = maxWidth * scale + (pair ? PDF_PAGE_GAP : 0)
     const frame = (w: number, h: number, gutter: number) => {
@@ -204,7 +216,7 @@ function buildLayout(mode: ViewMode, sizes: ViewportInputs['pageSizes'], initial
         : Math.max(w, widest) + 2 * inset
       const contentH = (horizontal
         ? maxHeight * scale
-        : extent) + 2 * PADY
+        : extent) + 2 * padding
       const position = (page: number) => {
         const i = index(page)
         if (horizontal) {
@@ -352,6 +364,7 @@ export class PdfViewportEngine {
     const guttersChanged = this.store.getState().layout.horizontal && prev !== inputs.gutterPages
       && (prev?.size !== inputs.gutterPages?.size || Array.from(prev ?? []).some(page => !inputs.gutterPages?.has(page)))
     const sizesChanged = inputs.pageSizes !== this.inputs.pageSizes || guttersChanged
+      || inputs.spacing?.gap !== this.inputs.spacing?.gap || inputs.spacing?.padding !== this.inputs.spacing?.padding
     const documentChanged = inputs.client !== this.inputs.client
     if (documentChanged || initialView)
       this.cancelZoom()
@@ -694,7 +707,7 @@ export class PdfViewportEngine {
    */
   private relayout(restoreScroll = true): void {
     const s = this.store.getState()
-    const layout = buildLayout(s.viewMode, this.inputs.pageSizes, s.scale, this.inputs.gutterPages)
+    const layout = buildLayout(s.viewMode, this.inputs.pageSizes, s.scale, this.inputs.gutterPages, this.inputs.spacing)
     this.restoreLayout = restoreScroll && s.layout.count
       ? layout
       : null
@@ -714,7 +727,7 @@ export class PdfViewportEngine {
           ...s.layout.atScale(next),
           atScale: s.layout.atScale,
         }
-      : buildLayout(s.viewMode, this.inputs.pageSizes, next, this.inputs.gutterPages)
+      : buildLayout(s.viewMode, this.inputs.pageSizes, next, this.inputs.gutterPages, this.inputs.spacing)
     this.restoreLayout = this.pendingZoom ? null : layout
     this.store.setState({ scale: next, layout })
     this.recomputeVirtualization()
@@ -773,7 +786,7 @@ export class PdfViewportEngine {
     ])
     const prev = s.renderPages.filter(p => p >= 1 && p <= n)
     for (const p of prev.sort((a, b) => Math.abs(a - s.page) - Math.abs(b - s.page))) {
-      if (required.size >= BUFFER)
+      if (required.size >= (this.inputs.rasterLimits?.buffer ?? BUFFER))
         break
       required.add(p)
     }
@@ -828,6 +841,20 @@ export class PdfViewportEngine {
       this.settleTimer = 0
       this.settle()
     }, SETTLE_QUIET_MS)
+  }
+
+  /**
+   * @description 离散布局切换后立即采用最终视口，避免按旧宽度缩放和排队重绘。
+   */
+  syncContainerSize(): void {
+    if (!this.el)
+      return
+    this.onResize()
+    if (this.settleTimer) {
+      window.clearTimeout(this.settleTimer)
+      this.settleTimer = 0
+      this.settle()
+    }
   }
 
   /**
@@ -1070,7 +1097,8 @@ export class PdfViewportEngine {
           ? 100
           : 1
       const delta = Math.max(-100, Math.min(100, e.deltaY * unit))
-      this.zoom.target = Math.max(SCALE_MIN, Math.min(SCALE_MAX, this.zoom.target * 1.1 ** (-delta / 100)))
+      const limits = this.inputs.wheelScale
+      this.zoom.target = Math.max(limits?.min ?? SCALE_MIN, Math.min(limits?.max ?? SCALE_MAX, this.zoom.target * 1.1 ** (-delta / 100)))
       if (!this.zoomFrame) {
         this.zoomFrame = requestAnimationFrame(() => {
           this.zoomFrame = 0
@@ -1131,8 +1159,13 @@ export class PdfViewportEngine {
 
   // ---------- 内部：栅格调度与位图 ----------
 
-  private dpr(): number {
-    return Math.min(window.devicePixelRatio || 1, 2)
+  private dpr(page: number, scale: number): number {
+    const ratio = Math.min(window.devicePixelRatio || 1, 2)
+    const limits = this.inputs.rasterLimits
+    if (!limits)
+      return ratio
+    const { w, h } = this.inputs.pageSizes[page - 1]
+    return Math.min(ratio, Math.sqrt(limits.pixels / (w * h)) / scale, limits.side / (Math.max(w, h) * scale))
   }
 
   /**
@@ -1232,7 +1265,7 @@ export class PdfViewportEngine {
     const epoch = this.docEpoch
     this.inFlight.set(page, scale)
     client
-      .render(page, scale, this.dpr(), `page:${page}`)
+      .render(page, scale, this.dpr(page, scale), `page:${page}`)
       .then((res) => {
         if (epoch !== this.docEpoch) {
           res?.bitmap.close()
