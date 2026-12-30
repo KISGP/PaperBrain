@@ -1,4 +1,5 @@
 import { type SyncProgress } from '@shared/sync'
+import { type TitleBatchStatus } from '@shared/types'
 import { create } from 'zustand'
 
 /**
@@ -17,6 +18,7 @@ export interface ZoteroImportProgress {
  * @description 主窗口跨页面进度状态。
  */
 interface ProjectProgressState {
+  titleBatch: TitleBatchStatus | null
   syncProgress: SyncProgress | null
   syncProgressKnown: boolean
   zoteroImport: ZoteroImportProgress | null
@@ -31,6 +33,7 @@ interface ProjectProgressState {
  * @description 汇总少数尚未由跨页面任务 store 持有的主窗口进度。
  */
 export const useProjectProgress = create<ProjectProgressState>(set => ({
+  titleBatch: null,
   syncProgress: null,
   syncProgressKnown: false,
   zoteroImport: null,

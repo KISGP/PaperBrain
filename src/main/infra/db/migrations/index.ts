@@ -2,6 +2,7 @@ import { chatsV2 } from '@main/infra/db/migrations/chats/v2'
 import { localV2 } from '@main/infra/db/migrations/local/v2'
 import { type MigrationStep } from '@main/infra/db/migrations/runner'
 import { serverV2 } from '@main/infra/db/migrations/server/v2'
+import { serverV3 } from '@main/infra/db/migrations/server/v3'
 
 export { ensureSchema, type MigrationStep, SchemaGateError } from '@main/infra/db/migrations/runner'
 
@@ -13,7 +14,7 @@ export const BASELINE_SCHEMA_VERSION = 1
 /**
  * @description 文库按目标版本顺序登记的迁移步骤。
  */
-export const serverMigrations: readonly MigrationStep[] = [serverV2]
+export const serverMigrations: readonly MigrationStep[] = [serverV2, serverV3]
 
 /**
  * @description 设备库按目标版本顺序登记的迁移步骤。

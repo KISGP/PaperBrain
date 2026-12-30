@@ -375,7 +375,7 @@ export default function TranslateSettings() {
       <SectionCard>
         <SettingRow
           label="翻译引擎"
-          description="划词选中词组或整句、订阅条目摘要翻译使用的引擎。"
+          description="划词选中词组或整句、论文标题和订阅条目摘要翻译使用的引擎。"
           control={(
             <Select
               ariaLabel="句子翻译引擎"
@@ -434,7 +434,7 @@ export default function TranslateSettings() {
               onClick={() => void clearGlossary()}
             >
               <Trash2 />
-              清空术语表
+              清空术语
             </Button>
           )}
         />

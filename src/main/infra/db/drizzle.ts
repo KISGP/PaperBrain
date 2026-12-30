@@ -36,6 +36,7 @@ export const papers = sqliteTable(
     // 双表同体：items 行删除连带 papers 行（反向同）
     id: text('id').primaryKey().references(() => items.id, { onDelete: 'cascade' }),
     title: text('title'),
+    titleTranslation: text('title_translation'),
     authors: text('authors'),
     year: integer('year'),
     /** 出版月/日：年必填语义不变，月日可空（有日必有月） */

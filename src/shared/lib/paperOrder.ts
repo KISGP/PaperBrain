@@ -152,6 +152,8 @@ export function paperSortValue(
   switch (key) {
     case 'title':
       return p.title || null
+    case 'titleTranslation':
+      return p.titleTranslation || null
     case 'authors':
       return authorsText(p) || null
     case 'year':

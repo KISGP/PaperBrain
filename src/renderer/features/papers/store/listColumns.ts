@@ -15,17 +15,15 @@ import { create } from 'zustand'
 export type ColumnId = PaperSortKey
 
 /**
- * @description 单列定义：宽度策略 + 是否锁定（锁定=不可隐藏，但可拖动换位）。
+ * @description 单列定义与宽度策略。
  */
 export interface ColumnDef {
   id: ColumnId
   label: string
   /** 默认宽度 px（被手动调宽覆盖） */
   width?: number
-  /** 弹性占满剩余宽度；恒以此列吸收容器剩余空间，任何时刻列表都会被填满（同一时刻至多一列） */
+  /** 可见时占满剩余宽度。 */
   flex?: boolean
-  /** 锁定列：不出现在显隐菜单（主标识列且默认承载弹性宽度） */
-  locked?: boolean
   /** 调宽下限 px（全列统一，保证压缩态下表头标签仍可读） */
   minWidth?: number
 }
@@ -35,8 +33,12 @@ const columnOptions: Record<ColumnId, Omit<ColumnDef, 'id'>> = {
     label: '标题',
     flex: true,
     width: 180,
-    locked: true,
     minWidth: 72,
+  },
+  titleTranslation: {
+    label: '标题翻译',
+    width: 300,
+    minWidth: 110,
   },
   authors: {
     label: '作者',
@@ -74,10 +76,8 @@ export const COLUMNS: readonly ColumnDef[] = PAPER_SORT_KEYS.map(id => ({ id, ..
 
 export type SortDir = PaperSortDir
 
-const LOCKED_ID: ColumnId = 'title'
 const DEFAULT_ORDER: ColumnId[] = COLUMNS.map(c => c.id)
-// 添加日期默认隐藏；最后访问时间默认显示。
-const DEFAULT_HIDDEN: ColumnId[] = ['addedAt']
+const DEFAULT_HIDDEN: ColumnId[] = ['addedAt', 'titleTranslation']
 const STORAGE_KEY = 'pb:listColumns'
 const COLUMN_BY_ID = new Map(COLUMNS.map(c => [c.id, c] as const))
 
@@ -132,7 +132,7 @@ function sanitizeIds(value: unknown): ColumnId[] {
 /**
  * @description 读取持久化的列配置（localStorage）。
  * @returns 校验后的列序与显隐集合；缺省或损坏时回退默认并记日志。
- * @remarks 旧配置仅缺最后访问时间列时保留其余偏好并补入新列；其它列序损坏时回退默认。
+ * @remarks 旧配置缺少标题翻译列时，在标题后插入并默认隐藏。
  */
 function readStored(): StoredColumns {
   try {
@@ -148,7 +148,12 @@ function readStored(): StoredColumns {
       logger().warn('[listColumns] 列序配置损坏，回退默认', raw)
       return { order: DEFAULT_ORDER, hidden: DEFAULT_HIDDEN, widths: {} }
     }
-    const hidden = sanitizeIds(parsed.hidden).filter(id => id !== LOCKED_ID)
+    const hidden = sanitizeIds(parsed.hidden)
+    if (!order.includes('titleTranslation')) {
+      order.splice(order.indexOf('title') + 1, 0, 'titleTranslation')
+      if (!hidden.includes('titleTranslation'))
+        hidden.push('titleTranslation')
+    }
     return {
       order: order.concat(DEFAULT_ORDER.filter(id => !order.includes(id))),
       hidden,
@@ -176,7 +181,7 @@ function persistStored(s: StoredColumns): void {
 interface ListColumnsState {
   /** 全部列的当前顺序（含隐藏列） */
   order: ColumnId[]
-  /** 当前隐藏的列 id 集合（不含题名） */
+  /** 当前隐藏的列 id 集合。 */
   hidden: ColumnId[]
   /** 手动调宽覆盖表（id→px）；缺条目用列默认宽，标题宽度为优先预留值，仍可吸收剩余空间 */
   widths: Partial<Record<ColumnId, number>>
@@ -185,9 +190,9 @@ interface ListColumnsState {
   /** 排序方向 */
   sortDir: SortDir
 
-  /** 提交可见列的新顺序（槽位=可见列空间，含题名）；隐藏列保持原锚位，同步持久化 */
+  /** 提交可见列的新顺序，隐藏列保持原锚位，同步持久化。 */
   applyVisibleOrder: (nextVisible: ColumnId[]) => void
-  /** 切换一列显隐（题名不可隐藏）；同步持久化 */
+  /** 切换一列显隐并同步持久化。 */
   toggleColumn: (id: ColumnId) => void
   /** 气泡选择排序：激活某列即独占排序 */
   setSort: (key: ColumnId, dir: SortDir) => void
@@ -253,8 +258,6 @@ export const useListColumnsStore = create<ListColumnsState>((set, get) => ({
   },
 
   toggleColumn: (id) => {
-    if (id === LOCKED_ID)
-      return
     const { order, hidden, widths } = get()
     const nextHidden = hidden.includes(id)
       ? hidden.filter(h => h !== id)

@@ -6,7 +6,7 @@ import { type OverleafSyncProgress } from '@shared/overleaf'
 import { type ReaderTabIcon } from '@shared/readerTabs'
 import { type LibrarySearchProgress } from '@shared/search/local/types'
 import { type SyncProgress } from '@shared/sync'
-import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type AttachmentRevealTarget, type ChatAttachOp, type ChatSession, type MdImagePasteMode, type ThemeSetting, type TranslateProgress, type TranslateRun, type UiMotionSetting } from '@shared/types'
+import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type AttachmentRevealTarget, type ChatAttachOp, type ChatSession, type MdImagePasteMode, type ThemeSetting, type TitleBatchStatus, type TranslateProgress, type TranslateRun, type UiMotionSetting } from '@shared/types'
 import { type UpdaterSnapshot } from '@shared/updater'
 import { type ZoteroConnectorBindFailure } from '@shared/zotero'
 
@@ -17,6 +17,10 @@ import { type ZoteroConnectorBindFailure } from '@shared/zotero'
 export interface BackendEventPayload {
   // ---- 库与字典 ----
   'server-changed': null
+  /** 单条标题译文写入成功。 */
+  'paper-title-translated': { paperId: string, titleTranslation: string, batch: boolean }
+  /** 全库标题翻译进度。 */
+  'title-batch-progress': TitleBatchStatus
   /** 本机封面磁盘缓存已清除。 */
   'cover-cache-cleared': null
   /** 主库已提交的论文增删，每批一次。 */

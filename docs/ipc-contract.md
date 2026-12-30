@@ -1,5 +1,7 @@
 # IPC 契约（唯一通道）
 
+论文标题翻译使用 `translate_paper_title`，传入 `paperId`、原题 `title` 和旧译文 `previous`。传入 `value` 时保存手动编辑，否则使用当前句子引擎。列表批量任务由 `title_batch` 控制，操作为 `missing/all/retry/cancel/status`。启动时必须传入当前列表的 `filter`，全库显式传 `null`，分组和标签沿用列表全选范围。重试沿用原批次失败项。写入后广播 `paper-title-translated`，批次进度通过 `title-batch-progress` 广播。
+
 > 返回 [development-guide.md](./development-guide.md)（技术栈 / 目录树 / 渲染层约定）。
 
 `renderer → window.api.*（preload 方法表）→ ipcRenderer.invoke("invoke", cmd, args) → src/main/app/ipc.ts 命令总表 → 各域 commands.ts`

@@ -49,7 +49,7 @@ export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElemen
     () =>
       order
         .map(id => COLUMNS.find(c => c.id === id))
-        .filter((c): c is ColumnDef => c != null && !c.locked),
+        .filter((c): c is ColumnDef => c != null),
     [order],
   )
   /** 可见列 id 序（拖拽槽位空间与落位提交的基准，含题名） */

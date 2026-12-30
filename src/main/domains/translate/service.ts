@@ -15,6 +15,7 @@ import { applySkipRules, mergeSlivers } from '@main/domains/translate/pipeline/s
 import { buildGlossary, glossaryBlockFor } from '@main/domains/translate/pipeline/terms'
 import { cacheGet, cacheGetMany, cachePurgeExpired, cacheSet, glossaryDeleteByPaper, glossaryList, glossaryReplace } from '@main/domains/translate/repos'
 import { DynamicSemaphore } from '@main/domains/translate/semaphore'
+import { TitleTranslations } from '@main/domains/translate/titles'
 import { type Core, type Emitter } from '@main/infra/core'
 import { type DbHandle } from '@main/infra/db/client'
 import { isStorageFrozen } from '@main/infra/freeze'
@@ -132,6 +133,7 @@ function cacheCutoff(ttlMin: number): number | null {
  * @param commercial 商业引擎凭证表（仅商业引擎消费；解析整表透传）。
  * @param signal 中止信号。
  * @param cutoffMs 过期判定截止毫秒时间戳；null=不判过期。
+ * @param fresh 跳过缓存读取，重新请求引擎。
  * @returns 成功 { text }，失败 { error }。
  */
 export async function translateText(
@@ -142,6 +144,7 @@ export async function translateText(
   commercial: TranslateCommercialCfgs,
   signal: AbortSignal,
   cutoffMs: number | null,
+  fresh = false,
 ): Promise<{ text?: string, error?: string }> {
   const src = text.trim()
   if (!src)
@@ -152,7 +155,7 @@ export async function translateText(
       ? cacheParams(cfg)
       : JSON.stringify({ tl: 'zh-CN' }),
   }
-  const hit = cacheGet(handle, ckey, src, cutoffMs)
+  const hit = !fresh && cacheGet(handle, ckey, src, cutoffMs)
   if (hit)
     return { text: hit }
   try {
@@ -162,7 +165,8 @@ export async function translateText(
     const t = out?.[0]
     if (!t)
       return { error: '翻译失败' }
-    cacheSet(handle, ckey, src, t)
+    if (!signal.aborted && !isStorageFrozen())
+      cacheSet(handle, ckey, src, t)
     return { text: t }
   }
   catch (err) {
@@ -181,22 +185,25 @@ export async function translateText(
  * @param text 待翻译文本（内部去首尾空白）。
  * @param settings 全量设置（读 wordTranslateEngine / sentenceTranslateEngine / translateProfiles / translateCacheTtl）。
  * @param signal 中止信号。
+ * @param title 标题始终使用句子引擎并请求最新译文。
  * @returns 成功时返回译文；失败时返回可读的错误信息。
- * @remarks 路由只看文本语言单位，与调用方场景无关；新增翻译点一律走本函数。
  */
 export async function translate(
   cacheHandle: DbHandle,
   text: string,
   settings: Record<string, unknown>,
   signal: AbortSignal,
+  title = false,
 ): Promise<{ ok: true, text: string } | { ok: false, error: string }> {
   const src = text.trim()
   if (!src)
     return { ok: false, error: '内容为空' }
   const cutoff = cacheCutoff(Number(settings.translateCacheTtl))
-  if (cutoff !== null)
+  if (!title && cutoff !== null)
     cachePurgeExpired(cacheHandle, cutoff)
-  const word = detectSingleWord(src)
+  const word = title
+    ? null
+    : detectSingleWord(src)
   const choice = word ? settings.wordTranslateEngine : settings.sentenceTranslateEngine
   try {
     // 词典类单词引擎在解析器值域之外，先行分流（查询成功落缓存，失败不缓存）
@@ -242,6 +249,7 @@ export async function translate(
       resolved.commercial,
       signal,
       cutoff,
+      title,
     )
     return r.text !== undefined
       ? { ok: true, text: r.text }
@@ -285,6 +293,7 @@ function ctxFor(b: TranslateBlockData, docTitle: string | null, recentTitle: str
 }
 
 export class TranslateService {
+  readonly titles: TitleTranslations
   private deps: TranslateDeps
   private running = new Map<string, RunningJob>()
   /** LLM 并发闸：单实例跨论文任务共享额度（容量随设置在 start 时调整） */
@@ -297,6 +306,7 @@ export class TranslateService {
    */
   constructor(deps: TranslateDeps) {
     this.deps = deps
+    this.titles = new TitleTranslations(deps, translate)
     // LLM/管线内部失败经此出口落日志（不接线则批失败完全静默，排障无据）
     setLlmLogger(msg => trLog.warn(msg))
   }
@@ -415,6 +425,7 @@ export class TranslateService {
    * @description 取消全部进行中的翻译并等待退出写入路径，已落库的缓存和术语可供续翻。
    */
   async cancelAll(): Promise<void> {
+    await this.titles.stop()
     const results = await Promise.allSettled(Array.from(
       this.running.values(),
       job => this.cancelRun(job.attachmentId, job.runId),

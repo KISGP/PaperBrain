@@ -13,6 +13,7 @@ import { useProjectProgress, type ZoteroImportProgress } from '@renderer/store/p
 import { useUiStore } from '@renderer/store/store'
 import { type LibrarySearchProgress } from '@shared/search/local/types'
 import { type SyncProgress } from '@shared/sync'
+import { type TitleBatchStatus } from '@shared/types'
 import {
   Activity,
   BookOpen,
@@ -27,6 +28,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
+import toast from 'react-hot-toast'
 
 /**
  * @description 字节数 → 人话大小（任务行右端已收字节与悬停速度显示用）。
@@ -64,6 +66,7 @@ interface ProgressRow {
   kind:
     | 'download'
     | 'translate'
+    | 'title-batch'
     | 'latex-engine'
     | 'extract-model'
     | 'library-index'
@@ -114,6 +117,7 @@ function buildRows(
   rssJobs: Record<string, RssImportJob>,
   syncProgress: SyncProgress | null,
   zoteroImport: ZoteroImportProgress | null,
+  titleBatch: TitleBatchStatus | null,
 ): ProgressRow[] {
   const rows: ProgressRow[] = []
   if (libraryProgress.indexing || libraryProgress.error) {
@@ -301,6 +305,32 @@ function buildRows(
       definite,
     })
   }
+  if (titleBatch && (titleBatch.state === 'running' || titleBatch.failed > 0)) {
+    const { state, processed, total, failed, skipped, error } = titleBatch
+    const complete = state !== 'running'
+    const text = `${processed}/${total} 篇${failed
+      ? ` · 失败 ${failed}`
+      : ''}`
+    rows.push({
+      kind: 'title-batch',
+      dismissKey: 'title-batch',
+      cancelKey: 'title-batch',
+      paperId: null,
+      name: '标题翻译',
+      failed: complete,
+      title: [
+        '标题翻译',
+        text,
+        skipped && `跳过 ${skipped} 篇`,
+        error,
+      ].filter(Boolean).join(' · '),
+      text,
+      pct: complete
+        ? 1
+        : processed / Math.max(1, total),
+      definite: total > 0,
+    })
+  }
   if (zoteroImport) {
     const definite = zoteroImport.total > 0
     rows.push({
@@ -360,6 +390,7 @@ function useProgressRows(): ProgressRow[] {
   const rssJobs = useRssImportStore(s => s.jobs)
   const syncProgress = useProjectProgress(s => s.syncProgress)
   const zoteroImport = useProjectProgress(s => s.zoteroImport)
+  const titleBatch = useProjectProgress(s => s.titleBatch)
   const rows = useMemo(
     () => buildRows(
       downloads,
@@ -371,6 +402,7 @@ function useProgressRows(): ProgressRow[] {
       rssJobs,
       syncProgress,
       zoteroImport,
+      titleBatch,
     ),
     [
       downloads,
@@ -382,6 +414,7 @@ function useProgressRows(): ProgressRow[] {
       rssJobs,
       syncProgress,
       zoteroImport,
+      titleBatch,
     ],
   )
   const dismissed = useUiStore(s => s.railProgressDismissed)
@@ -446,6 +479,7 @@ function TaskRow({
   const Icon = {
     'download': Download,
     'translate': Languages,
+    'title-batch': Languages,
     'latex-engine': Download,
     'extract-model': Activity,
     'library-index': Search,
@@ -455,6 +489,7 @@ function TaskRow({
     'zotero-import': BookOpen,
   }[row.kind]
   const cancellable = row.kind === 'download'
+    || row.kind === 'title-batch'
     || row.translateRunId !== undefined
     || row.kind === 'latex-engine'
     || row.kind === 'extract-model'
@@ -464,7 +499,7 @@ function TaskRow({
       ? 'bg-accent/50'
       : 'bg-accent'
   const cancelLabel
-    = row.kind === 'translate'
+    = row.kind === 'translate' || row.kind === 'title-batch'
       ? '取消翻译'
       : row.kind === 'latex-engine'
         ? '取消 Tectonic 下载'
@@ -474,6 +509,9 @@ function TaskRow({
   const onCancel = (): void => {
     if (row.kind === 'download') {
       cancelDownload(row.cancelKey)
+    }
+    else if (row.kind === 'title-batch') {
+      void window.api.titleBatch('cancel').catch(error => toast.error(String(error)))
     }
     else if (row.translateRunId) {
       void cancelTranslate(row.cancelKey, row.translateRunId)

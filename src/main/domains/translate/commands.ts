@@ -12,6 +12,7 @@ import {
   commercialCfgsOf,
   isCommercialTranslateEngine,
 } from '@shared/lib/translateEngines'
+import { TITLE_BATCH_ACTIONS } from '@shared/types'
 import log from 'electron-log/main'
 
 const trLog = log.scope('translate')
@@ -102,6 +103,23 @@ export const commands: Record<string, Cmd> = {
           : String(err),
       }
     }
+  },
+
+  /** 单篇标题翻译与手动编辑。 */
+  translate_paper_title: (d, { paperId, title, previous, value }) => {
+    if (typeof paperId !== 'string' || !paperId || typeof title !== 'string' || !title.trim()
+      || typeof previous !== 'string' || (value !== undefined && typeof value !== 'string')) {
+      throw new Error('标题翻译参数无效')
+    }
+    return d.trans.titles.single({ id: paperId, title, previous }, value)
+  },
+
+  /** 按当前列表范围翻译标题。 */
+  title_batch: (d, a) => {
+    const action = TITLE_BATCH_ACTIONS.find(item => item === a.action)
+    if (!action)
+      throw new Error('标题翻译操作无效')
+    return d.trans.titles.control(action, a.filter)
   },
 
   /* 划词：按语言单位路由翻译（缓存优先） */

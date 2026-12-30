@@ -78,6 +78,15 @@ export function usePaperReadingEvents(): void {
     }
   }, [])
   useIpcEvents(() => [
+    window.api.on('paper-title-translated', ({ payload }) => {
+      patchWindowRows(qc, payload.paperId, { titleTranslation: payload.titleTranslation })
+      if (!payload.batch)
+        refreshPaperWindow()
+    }),
+    window.api.on('title-batch-progress', ({ payload }) => {
+      if (payload.state !== 'running')
+        refreshPaperWindow()
+    }),
     window.api.on('reading-progress-changed', ({ payload }) => {
       if (!payload?.paperId || typeof payload.progress !== 'number')
         return

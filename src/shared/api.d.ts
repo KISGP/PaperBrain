@@ -79,6 +79,8 @@ import {
   type Settings,
   type Tag,
   type TextWriteResult,
+  type TitleBatchAction,
+  type TitleBatchStatus,
   type UnreferencedPastedImageCandidate,
   type WelcomeStatus,
   type WordbookEntry,
@@ -674,6 +676,10 @@ export interface Api extends ZoteroApi {
   translateSelection: (
     text: string,
   ) => Promise<{ ok: boolean, text?: string, error?: string }>
+  /** 未提供译文时使用当前句子引擎，否则保存手动编辑结果。 */
+  translatePaperTitle: (paperId: string, title: string, previous: string, value?: string) => Promise<void>
+  /** 启动时显式指定列表范围，重试沿用原批次。 */
+  titleBatch: (action: TitleBatchAction, filter?: PaperQuery['filter']) => Promise<TitleBatchStatus>
   /**
    * @description 清理区统计（缓存条数 / 有术语表的论文数）；实时增量订阅 translate-* 事件。
    */

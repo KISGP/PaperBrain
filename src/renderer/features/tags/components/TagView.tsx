@@ -5,6 +5,7 @@
 import { useApp } from '@renderer/app/hooks/useApp'
 import PaperRowsView from '@renderer/features/papers/components/PaperRowsView'
 import ResetSortButton from '@renderer/features/papers/components/ResetSortButton'
+import { TitleTranslationMenu } from '@renderer/features/papers/components/TitleTranslationMenu'
 import { usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import { useListColumnsStore } from '@renderer/features/papers/store/listColumns'
 import { useGroupToggle } from '@renderer/hooks/useGroupToggle'
@@ -76,6 +77,7 @@ export default function TagView() {
         <span className="flex-none text-sm text-faint tabular-nums">
           {win.total}
         </span>
+        <TitleTranslationMenu key={tag.id} filter={{ tagId: tag.id }} />
         <ResetSortButton />
       </div>
 

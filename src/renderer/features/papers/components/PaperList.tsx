@@ -13,6 +13,7 @@ import PaperCardList from '@renderer/features/papers/components/PaperCardList'
 import { PaperDeleteDialog } from '@renderer/features/papers/components/PaperDeleteDialog'
 import PaperTable, { type PaperTableHandle } from '@renderer/features/papers/components/PaperTable'
 import ResetSortButton from '@renderer/features/papers/components/ResetSortButton'
+import { TitleTranslationMenu } from '@renderer/features/papers/components/TitleTranslationMenu'
 import TranslateRangeDialog from '@renderer/features/papers/components/TranslateRangeDialog'
 import useAttachments from '@renderer/features/papers/hooks/useAttachments'
 import { type PaperWindow, usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
@@ -615,6 +616,7 @@ export default function PaperList({
         >
           <CheckSquare />
         </Button>
+        <TitleTranslationMenu filter={filter} />
         <ResetSortButton />
         {selectMode
           ? (

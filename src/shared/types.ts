@@ -144,6 +144,8 @@ export interface Venue {
 export interface Paper {
   id: string
   title?: string
+  /** 由句子翻译生成或用户录入的标题译文。 */
+  titleTranslation?: string
   authors?: string | string[]
   year?: number | null
   /** 出版月/日：年必填；月日可空（有日必有月） */
@@ -214,6 +216,7 @@ export type PaperPatch = Omit<
  */
 export const PAPER_SORT_KEYS = [
   'title',
+  'titleTranslation',
   'authors',
   'year',
   'venue',
@@ -224,6 +227,32 @@ export const PAPER_SORT_KEYS = [
 
 /** 论文列表支持的排序列。 */
 export type PaperSortKey = typeof PAPER_SORT_KEYS[number]
+
+export const TITLE_BATCH_ACTIONS = [
+  'missing',
+  'all',
+  'retry',
+  'cancel',
+  'status',
+] as const
+export type TitleBatchAction = typeof TITLE_BATCH_ACTIONS[number]
+
+export interface TitleBatchStatus {
+  /** 启动时的列表范围，null 表示整个文库。 */
+  filter: PaperFilter | null
+  /** 批次执行阶段。 */
+  state: 'idle' | 'running' | 'cancelled' | 'done'
+  /** 本批次候选论文数。 */
+  total: number
+  /** 已处理篇数，含失败和跳过。 */
+  processed: number
+  /** 翻译失败篇数。 */
+  failed: number
+  /** 原题或译文变化等导致跳过的篇数。 */
+  skipped: number
+  /** 最近一次失败原因。 */
+  error?: string
+}
 
 /**
  * @description 排序方向。

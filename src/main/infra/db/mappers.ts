@@ -48,6 +48,7 @@ export function rowToPaper(
   const base: Json = {
     id: r.id,
     title: r.title ?? null,
+    titleTranslation: r.titleTranslation ?? '',
     authors: parseLoose(r.authors, []),
     year: r.year ?? null,
     month: r.month ?? null,

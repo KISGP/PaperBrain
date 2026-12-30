@@ -26,6 +26,7 @@ import toast from 'react-hot-toast'
 import { DownloadRow, FileRow, FolderRow, StateRow } from './AttachmentRows'
 import { PaperMenuItems } from './PaperMenuItems'
 import { type RowItem } from './PaperTableModel'
+import { TitleTranslationCell } from './TitleTranslationCell'
 
 /* grid 列模板由列配置 store 派生（style 注入），类名只保留列无关部分 */
 const ROW_BASE
@@ -164,6 +165,12 @@ function Cell({
                 </Button>
               )
             : null}
+        </div>
+      )
+    case 'titleTranslation':
+      return (
+        <div className={cn('flex min-w-0 items-center pr-3', sepCls)} style={cellStyle}>
+          <TitleTranslationCell key={p.id} paper={p} />
         </div>
       )
     case 'authors':

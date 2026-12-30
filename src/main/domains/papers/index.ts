@@ -9,6 +9,7 @@ export { createDuplicateIndex, findDuplicate } from './duplicate'
 export { EasyScholarService } from './easyScholar'
 export { exportPdfToMarkdown } from './markdown'
 export { autoProgressOf, normalizeTrace, scoreAuto, type Trace } from './progress'
+export { resolveBulkIds } from './query'
 export {
   annotatedPagesOf,
   getAnnotation,

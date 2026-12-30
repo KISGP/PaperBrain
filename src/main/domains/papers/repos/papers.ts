@@ -246,6 +246,7 @@ export function paperSortRows(handle: DbHandle, key: PaperSortKey, text: string 
     id: papers.id,
     createdAt: items.createdAt,
     ...key === 'title' && { title: papers.title },
+    ...key === 'titleTranslation' && { titleTranslation: papers.titleTranslation },
     ...key === 'authors' && { authors: papers.authors },
     ...key === 'year' && { year: papers.year, month: papers.month, day: papers.day },
     ...key === 'venue' && { venue: venues.name },
@@ -598,6 +599,11 @@ export function updatePaperRow(handle: DbHandle, id: string, patch: Json): Json 
           ? normalizeDoi(v) || null
           : v
       }
+    }
+    if ('title' in set) {
+      const current = tx.select({ title: papers.title }).from(papers).where(eq(papers.id, id)).get()
+      if (current?.title !== set.title)
+        set.titleTranslation = null
     }
     if ('venue' in patch) {
       set.venueId = venueId
