@@ -153,7 +153,7 @@ const Thumb = memo(({
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className={cn(`size-full ${skin.canvas}`, status !== 'ready' && 'invisible')}
+        className={cn('size-full', skin.canvas, status !== 'ready' && 'invisible')}
         style={pdfBitmapStyle(pdfTheme)}
       />
       {status === 'failed' && (
@@ -162,7 +162,7 @@ const Thumb = memo(({
         </div>
       )}
       {status === 'loading' && (
-        <div className={cn(`absolute inset-0 ${skin.loading}`, canRender && skin.skeleton)} />
+        <div className={cn('absolute inset-0', skin.loading, canRender && skin.skeleton)} />
       )}
     </div>
   )
@@ -364,7 +364,8 @@ function Thumbnails({
                 type="button"
                 tabIndex={-1}
                 className={cn(
-                  `flex size-full flex-col items-center ${skin.thumbnail}`,
+                  'flex size-full flex-col items-center',
+                  skin.thumbnail,
                   current ? skin.selected : skin.idle,
                 )}
                 style={{ gap: BUTTON_GAP, padding: BUTTON_PADDING }}
@@ -385,7 +386,7 @@ function Thumbnails({
                   end={offset + size}
                 />
                 <span
-                  className={cn(`select-none ${skin.label}`, current ? skin.accent : skin.hint)}
+                  className={cn('select-none', skin.label, current ? skin.accent : skin.hint)}
                   style={{ lineHeight: `${LABEL_HEIGHT}px` }}
                 >
                   {n}

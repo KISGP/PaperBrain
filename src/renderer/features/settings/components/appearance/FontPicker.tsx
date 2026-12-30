@@ -56,7 +56,8 @@ function FontPicker({
           type="button"
           className={cn(
             inputVariants({ size: 'field' }),
-            `flex cursor-pointer items-center justify-between ${skin.ButtonFontNormal}`,
+            'flex cursor-pointer items-center justify-between',
+            skin.ButtonFontNormal,
           )}
         >
           <span

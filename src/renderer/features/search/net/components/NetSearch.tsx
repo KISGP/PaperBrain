@@ -248,7 +248,8 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                   <span className={cn('flex flex-none items-center', skin.label3)}>
                     <span
                       className={cn(
-                        `inline-flex h-4.5 items-center ${skin.label4}`,
+                        'inline-flex h-4.5 items-center',
+                        skin.label4,
                         SOURCE_BADGE_CLS[it.__source] || '',
                       )}
                     >
@@ -324,10 +325,11 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
           type="button"
           size="icon"
           className={cn(
-            `flex-none ${skin.action}`,
+            'flex-none',
+            skin.action,
             showLabel
-              ? `w-auto ${skin.action2}`
-              : `w-8.5 ${skin.action3}`,
+              ? ['w-auto', skin.action2]
+              : ['w-8.5', skin.action3],
           )}
           title={effSel === 'all'
             ? '全部来源'
@@ -359,7 +361,8 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
           type="button"
           size="icon"
           className={cn(
-            `flex-none ${skin.action4}`,
+            'flex-none',
+            skin.action4,
             hasActiveFilters(filters) && skin.action5,
           )}
           aria-label="高级搜索"
@@ -396,13 +399,13 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
   return (
     <div className={cn('absolute inset-0 flex overflow-hidden', skin.panel)}>
       <div className="relative min-h-0 min-w-0 flex-1 overflow-auto">
-        <div className={cn(`relative box-border min-h-full max-w-205 ${skin.container2}`, layoutAtTop && skin.pb16)}>
+        <div className={cn('relative box-border min-h-full max-w-205', skin.container2, layoutAtTop && skin.pb16)}>
           <div
             className={cn(
               'relative',
               layoutAtTop
                 ? skin.container3
-                : `absolute inset-x-6 top-1/2 -translate-y-1/2 max-[700px]:static max-[700px]:translate-y-0 ${skin.container4}`,
+                : ['absolute inset-x-6 top-1/2 -translate-y-1/2 max-[700px]:static max-[700px]:translate-y-0', skin.container4],
             )}
             ref={searchLayoutRef}
           >
@@ -431,7 +434,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
           <div className={cn(
             layoutAtTop
               ? 'relative'
-              : `absolute inset-x-0 top-[calc(50%+3.5rem)] max-[700px]:static ${skin.container5}`,
+              : ['absolute inset-x-0 top-[calc(50%+3.5rem)] max-[700px]:static', skin.container5],
           )}
           >
             {/* 最近搜索：条目 = 词 + 筛选快照，点击完整还原筛选重搜（纯筛选无词条目显示筛选摘要） */}

@@ -126,7 +126,7 @@ export default function ModalShell({
   return (
     <div
       ref={shellRef}
-      className={cn(`modal-shell fixed inset-0 flex items-center justify-center ${skin.container}`, backdropClassName)}
+      className={cn('modal-shell fixed inset-0 flex items-center justify-center', skin.container, backdropClassName)}
       style={{
         zIndex: z,
         visibility: keepMounted && !visible
@@ -150,7 +150,8 @@ export default function ModalShell({
     >
       <div
         className={cn(
-          `modal-shell-panel max-w-full ${skin.container2}`,
+          'modal-shell-panel max-w-full',
+          skin.container2,
           panelClassName,
         )}
       >

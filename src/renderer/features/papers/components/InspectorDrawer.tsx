@@ -326,7 +326,8 @@ export default function InspectorDrawer() {
     ? (
         <div
           className={cn(
-            `size-full min-w-0 overflow-y-auto ${skin.panel}`,
+            'size-full min-w-0 overflow-y-auto',
+            skin.panel,
             !floating && skin.divBorderL,
           )}
         >

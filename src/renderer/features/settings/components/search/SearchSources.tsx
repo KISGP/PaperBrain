@@ -85,13 +85,13 @@ export default function SearchSourcesPanel() {
                       src={def.icon}
                       alt=""
                       aria-hidden
-                      className={cn(`flex-none ${skin.img}`, !available && skin.img2)}
+                      className={cn('flex-none', skin.img, !available && skin.img2)}
                     />
                   )
                 : (
                     <Globe size={16} className={cn('flex-none', skin.Globe)} aria-hidden />
                   )}
-              <span className={cn(`min-w-0 ${skin.label}`, available ? skin.label2 : skin.hint)}>
+              <span className={cn('min-w-0', skin.label, available ? skin.label2 : skin.hint)}>
                 {def.label}
               </span>
               {/* 右侧固定列：开关列 w-11（2.75rem）+ 折叠列 w-7（1.75rem），缺项留空以跨行对齐 */}

@@ -64,8 +64,9 @@ function SidebarSectionRow({
         transition,
       }}
       className={cn(
-        `flex items-center ${skin.container}`,
-        isDragging && `z-10 ${skin.container2}`,
+        'flex items-center',
+        skin.container,
+        isDragging && ['z-10', skin.container2],
       )}
     >
       <span

@@ -424,7 +424,8 @@ export default function AttachmentsSection({
       <Section label="附件" action={addButton} collapsible collapsed={collapsed} onToggle={onToggle}>
         <div
           className={cn(
-            `flex flex-col ${skin.container3}`,
+            'flex flex-col',
+            skin.container3,
             dragOver && skin.container4,
           )}
           onDragOver={(e) => {

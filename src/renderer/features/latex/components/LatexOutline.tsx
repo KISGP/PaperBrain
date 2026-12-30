@@ -98,9 +98,10 @@ function OutlineRow({
         role="button"
         tabIndex={-1}
         className={cn(
-          `group flex items-center ${skin.action}`,
+          'group flex items-center',
+          skin.action,
           active
-            ? `cursor-pointer ${skin.divBgAccent}`
+            ? ['cursor-pointer', skin.divBgAccent]
             : 'cursor-pointer',
         )}
         style={{ paddingLeft: 6 + depth * 14 }}

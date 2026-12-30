@@ -62,7 +62,8 @@ export default function ThemeSchemeSelect({
           variant="ghost"
           className={cn(
             inputVariants({ size: 'field' }),
-            `flex w-full cursor-pointer items-center justify-between ${skin.ButtonFontNormal}`,
+            'flex w-full cursor-pointer items-center justify-between',
+            skin.ButtonFontNormal,
           )}
           aria-label="配色方案"
         >

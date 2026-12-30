@@ -42,7 +42,8 @@ function OutlineTree({
             <div
               className={
                 cn(
-                  `group flex items-center ${skin.action}`,
+                  'group flex items-center',
+                  skin.action,
                   (jumpable ? 'cursor-pointer' : 'cursor-default'),
                 )
 

@@ -19,7 +19,8 @@ export default function Divider({
     <div
       aria-hidden="true"
       className={cn(
-        `flex-none ${skin.divBgHairline}`,
+        'flex-none',
+        skin.divBgHairline,
         orientation === 'horizontal'
           ? 'h-px w-full'
           : 'w-px self-stretch',

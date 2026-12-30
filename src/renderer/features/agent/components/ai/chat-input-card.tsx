@@ -212,7 +212,8 @@ function ChatInputCardBody({
     <div
       data-chat-input
       className={cn(
-        `relative isolate ${skin.pb25}`,
+        'relative isolate',
+        skin.pb25,
         className,
       )}
       onDragOver={(e) => {
@@ -250,7 +251,8 @@ function ChatInputCardBody({
             <span
               key={c.id}
               className={cn(
-                `group flex max-w-50 items-center ${skin.label}`,
+                'group flex max-w-50 items-center',
+                skin.label,
                 c.status === 'failed'
                   ? skin.spanBorderDanger
                   : skin.spanBorderPanelBorder,
@@ -378,9 +380,10 @@ function ChatInputCardBody({
                   ? null
                   : 'mode'))}
                 className={cn(
-                  `flex h-6.5 max-w-37.5 cursor-pointer items-center ${skin.action2}`,
+                  'flex h-6.5 max-w-37.5 cursor-pointer items-center',
+                  skin.action2,
                   seg === 'mode' && skin.ButtonBgText,
-                  !hasModeMenu && `cursor-default ${skin.action3}`,
+                  !hasModeMenu && ['cursor-default', skin.action3],
                   fullAccess && skin.ButtonTextDangerText,
                 )}
                 title={activeModeOption?.name ?? modeLabel}
@@ -388,7 +391,7 @@ function ChatInputCardBody({
               >
                 {fullAccess && <ShieldAlert size={12} className={cn('flex-none', skin.ShieldAlert)} />}
                 <span className={cn('min-w-0', skin.label2)}>{modeLabel}</span>
-                {hasModeMenu && <ChevronDown size={11} className={cn(`flex-none ${skin.ChevronDown}`, fullAccess && skin.ChevronDown2)} />}
+                {hasModeMenu && <ChevronDown size={11} className={cn('flex-none', skin.ChevronDown, fullAccess && skin.ChevronDown2)} />}
               </Button>
               {seg === 'mode' && hasModeMenu && (
                 <div className={MENU_CLS}>
@@ -403,14 +406,14 @@ function ChatInputCardBody({
                             logger().info(`[agent-mode] 用户选择 configId=${activeModeOption.id} value=${choice.value}`)
                             onModeOptionChange?.(activeModeOption.id, choice.value)
                           }}
-                          className={cn(`flex w-full cursor-pointer items-center justify-between text-left ${skin.action4}`, isFullAccessMode(choice.value, choice.name) && skin.ButtonTextDangerText)}
+                          className={cn('flex w-full cursor-pointer items-center justify-between text-left', skin.action4, isFullAccessMode(choice.value, choice.name) && skin.ButtonTextDangerText)}
                         >
                           <span className={skin.label2}>
                             {choice.group
                               ? `${choice.group} · ${agentModeLabel(choice.name)}`
                               : agentModeLabel(choice.name)}
                           </span>
-                          {choice.value === activeModeOption.currentValue && <Check size={12} className={cn(`flex-none ${skin.Check}`, isFullAccessMode(choice.value, choice.name) && skin.Check2)} />}
+                          {choice.value === activeModeOption.currentValue && <Check size={12} className={cn('flex-none', skin.Check, isFullAccessMode(choice.value, choice.name) && skin.Check2)} />}
                         </Button>
                       ))
                     : nativeModes.map(mode => (
@@ -423,11 +426,11 @@ function ChatInputCardBody({
                             logger().info(`[agent-mode] 用户选择 modeId=${mode.id}`)
                             onModeChange?.(mode.id)
                           }}
-                          className={cn(`flex w-full cursor-pointer items-center justify-between text-left ${skin.action4}`, isFullAccessMode(mode.id, mode.name) && skin.ButtonTextDangerText)}
+                          className={cn('flex w-full cursor-pointer items-center justify-between text-left', skin.action4, isFullAccessMode(mode.id, mode.name) && skin.ButtonTextDangerText)}
                           title={mode.description}
                         >
                           <span className={skin.label2}>{agentModeLabel(mode.name)}</span>
-                          {mode.id === modeState?.currentModeId && <Check size={12} className={cn(`flex-none ${skin.Check}`, isFullAccessMode(mode.id, mode.name) && skin.Check2)} />}
+                          {mode.id === modeState?.currentModeId && <Check size={12} className={cn('flex-none', skin.Check, isFullAccessMode(mode.id, mode.name) && skin.Check2)} />}
                         </Button>
                       ))}
                 </div>
@@ -471,8 +474,9 @@ function ChatInputCardBody({
                             ? null
                             : 'model'))}
                           className={cn(
-                            `flex h-6.5 cursor-pointer items-center ${skin.action5}`,
-                            !hasModelMenu && `cursor-default ${skin.action3}`,
+                            'flex h-6.5 cursor-pointer items-center',
+                            skin.action5,
+                            !hasModelMenu && ['cursor-default', skin.action3],
                           )}
                           title={combinedModelLabel}
                           aria-haspopup={hasModelMenu

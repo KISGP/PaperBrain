@@ -196,7 +196,7 @@ export function ModelReasoningMenu({ id, modelOption, modelLabel, reasoningOptio
                             }
                             void change('model', model.value)
                           }}
-                          className={cn(`flex h-8 w-full items-center justify-between text-left ${skin.action2}`, model.value === modelOption.currentValue && skin.accent)}
+                          className={cn('flex h-8 w-full items-center justify-between text-left', skin.action2, model.value === modelOption.currentValue && skin.accent)}
                         >
                           <span className={skin.label}>{model.name}</span>
                           {model.value === modelOption.currentValue && <Check size={13} className="flex-none" />}

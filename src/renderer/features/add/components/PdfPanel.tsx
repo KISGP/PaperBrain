@@ -258,7 +258,8 @@ export default function PdfPanel() {
             ? (
                 <div
                   className={cn(
-                    `flex items-center justify-between ${skin.container3}`,
+                    'flex items-center justify-between',
+                    skin.container3,
                     dragOver ? skin.divBorderAccent : skin.divBorderPanelBorder,
                   )}
                 >
@@ -285,7 +286,8 @@ export default function PdfPanel() {
               ? (
                   <div
                     className={cn(
-                      `flex items-center ${skin.container4}`,
+                      'flex items-center',
+                      skin.container4,
                       dragOver ? skin.divBorderAccent : skin.divBorderPanelBorder,
                     )}
                   >
@@ -316,7 +318,8 @@ export default function PdfPanel() {
               : (
                   <div
                     className={cn(
-                      `text-center ${skin.container5}`,
+                      'text-center',
+                      skin.container5,
                       dragOver ? skin.divBorderAccent : skin.divBorderPanelBorder,
                     )}
                   >

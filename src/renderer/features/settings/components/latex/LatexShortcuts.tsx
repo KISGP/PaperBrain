@@ -172,7 +172,8 @@ export default function LatexShortcutsCard() {
               ? -1
               : undefined}
             className={cn(
-              `group flex min-h-11 min-w-0 items-center ${skin.container2}`,
+              'group flex min-h-11 min-w-0 items-center',
+              skin.container2,
               active && skin.container3,
             )}
           >

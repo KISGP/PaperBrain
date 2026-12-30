@@ -26,7 +26,8 @@ function TagChip({ tag, tagIndex, removable = false, removeLabel, removeDisabled
   return (
     <span
       className={cn(
-        `inline-flex max-w-full items-center whitespace-nowrap ${skin.label}`,
+        'inline-flex max-w-full items-center whitespace-nowrap',
+        skin.label,
         removable && skin.label2,
         className,
       )}

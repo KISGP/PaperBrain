@@ -499,7 +499,8 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
                       type="button"
                       onClick={() => jumpToc(i)}
                       className={cn(
-                        `block w-full cursor-pointer text-left ${skin.ButtonBorder0}`,
+                        'block w-full cursor-pointer text-left',
+                        skin.ButtonBorder0,
                         a.originalLevel === 1
                           ? skin.label
                           : '',
@@ -547,7 +548,8 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
           ref={scrollRef}
           style={{ '--md-note-zoom': zoomScale } as CSSProperties}
           className={cn(
-            `relative min-h-0 flex-1 ${skin.panel}`,
+            'relative min-h-0 flex-1',
+            skin.panel,
             sourceMode ? 'overflow-hidden' : 'overflow-y-auto',
           )}
         >

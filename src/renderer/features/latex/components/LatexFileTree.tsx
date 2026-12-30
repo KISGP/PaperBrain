@@ -45,7 +45,7 @@ function Branch({ depth, active, file = false }: { depth: number, active: boolea
     >
       <path
         className={active
-          ? `motion-safe:[stroke-dasharray:1] ${skin.path}`
+          ? cn('motion-safe:[stroke-dasharray:1]', skin.path)
           : undefined}
         d={`M1 7 Q1 14 8 14 H${file ? 23 : 10}`}
         pathLength="1"
@@ -710,7 +710,8 @@ export default function LatexFileTree({
             tabIndex={0}
             aria-label="LaTeX 工作区文件树"
             className={cn(
-              `min-w-0 ${skin.container2}`,
+              'min-w-0',
+              skin.container2,
               dropTarget === '' && skin.container3,
             )}
             onContextMenuCapture={onContextMenuCapture}
@@ -791,7 +792,8 @@ export default function LatexFileTree({
                                   }}
                                   onDragStart={event => onDragStart(event, node.path)}
                                   className={cn(
-                                    `flex w-full justify-start text-left ${skin.action}`,
+                                    'flex w-full justify-start text-left',
+                                    skin.action,
                                     selectedPaths.includes(node.path) && skin.ButtonBgSelected,
                                     collapsed && onRoute && skin.label,
                                     clipboardMode === 'cut' && clipboardPaths.includes(node.path) && skin.action2,
@@ -848,7 +850,8 @@ export default function LatexFileTree({
                             ? (
                                 <div
                                   className={cn(
-                                    `flex h-7 w-full items-center ${skin.container}`,
+                                    'flex h-7 w-full items-center',
+                                    skin.container,
                                     activeFile === entry.path
                                       ? skin.divBgSelected
                                       : skin.secondary,
@@ -898,8 +901,9 @@ export default function LatexFileTree({
                                     }
                                   }}
                                   className={cn(
-                                    `flex w-full justify-start text-left ${skin.action}`,
-                                    !openable && `cursor-default ${skin.action3}`,
+                                    'flex w-full justify-start text-left',
+                                    skin.action,
+                                    !openable && ['cursor-default', skin.action3],
                                     selectedPaths.includes(entry.path) && skin.ButtonBgSelected,
                                     !selectedPaths.includes(entry.path) && activeFile === entry.path && skin.ButtonBgSelected2,
                                     activeFile === entry.path && skin.label,

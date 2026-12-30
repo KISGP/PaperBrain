@@ -387,7 +387,7 @@ export default function LatexWorkspaceSearch({
                                 ? `…${match.prefix.slice(-24)}`
                                 : match.prefix}
                             </span>
-                            <span className={cn(`max-w-[55%] shrink-0 ${skin.label2}`, replaceExpanded ? skin.spanBgRed500 : skin.spanBgAccent)}>{match.preview || '∅'}</span>
+                            <span className={cn('max-w-[55%] shrink-0', skin.label2, replaceExpanded ? skin.spanBgRed500 : skin.spanBgAccent)}>{match.preview || '∅'}</span>
                             {replaceExpanded
                               ? <span className={cn('max-w-[40%] shrink-0', skin.label3)}>{expandLatexReplacement(text, match, replacement, regex).replace(/\r?\n/g, ' ↵ ') || '∅'}</span>
                               : null}

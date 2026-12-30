@@ -285,7 +285,8 @@ export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElemen
                   ? '近 30 天每日阅读时长，每篇独立缩放'
                   : `点击按「${col.label}」排序`}
                 className={cn(
-                  `group/cell relative flex min-w-0 items-center select-none ${skin.container}`,
+                  'group/cell relative flex min-w-0 items-center select-none',
+                  skin.container,
                   slot > 0
                     ? skin.divBorderL
                     : '',
@@ -477,7 +478,8 @@ function WidthResizer({ col }: { col: ColumnDef }) {
     >
       <span
         className={cn(
-          `h-full w-px ${skin.label2}`,
+          'h-full w-px',
+          skin.label2,
           resizing
             ? skin.spanBgAccent
             : skin.spanBgTransparent,
@@ -487,7 +489,8 @@ function WidthResizer({ col }: { col: ColumnDef }) {
         size={10}
         aria-hidden="true"
         className={cn(
-          `pointer-events-none absolute top-1/2 left-1/2 -translate-1/2 ${skin.GripVertical}`,
+          'pointer-events-none absolute top-1/2 left-1/2 -translate-1/2',
+          skin.GripVertical,
           resizing
             ? skin.GripVertical2
             : skin.GripVertical3,

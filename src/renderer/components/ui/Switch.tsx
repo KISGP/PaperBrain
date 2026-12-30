@@ -30,16 +30,18 @@ export default function Switch({ checked, onChange, label, disabled }: SwitchPro
       disabled={disabled}
       onClick={onChange}
       className={cn(
-        `relative h-5.5 w-9.5 flex-none ${skin.button}`,
+        'relative h-5.5 w-9.5 flex-none',
+        skin.button,
         disabled
-          ? `cursor-default ${skin.button2}`
+          ? ['cursor-default', skin.button2]
           : 'cursor-pointer',
         checked ? skin.buttonBgPrimary : skin.chip,
       )}
     >
       <span
         className={cn(
-          `absolute top-0.5 left-0.5 ${skin.label}`,
+          'absolute top-0.5 left-0.5',
+          skin.label,
           checked ? 'translate-x-4' : 'translate-x-0',
         )}
       />

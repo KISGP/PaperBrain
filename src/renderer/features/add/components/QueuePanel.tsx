@@ -70,7 +70,8 @@ function QueueRowItem({
     <div>
       <div
         className={cn(
-          `flex cursor-pointer items-start ${skin.container}`,
+          'flex cursor-pointer items-start',
+          skin.container,
           selected ? skin.divBgBlueSoft : skin.action,
         )}
         onClick={onSelect}
@@ -90,7 +91,7 @@ function QueueRowItem({
         </Button>
         <FileText
           size={16}
-          className={cn(`flex-none ${skin.FileText}`, row.status === 'failed'
+          className={cn('flex-none', skin.FileText, row.status === 'failed'
             ? skin.FileText2
             : skin.FileText3)}
         />

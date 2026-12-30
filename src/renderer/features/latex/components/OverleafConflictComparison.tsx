@@ -402,7 +402,7 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
                 >
                   <FileIcon fileName={node.name} className={TREE_ICON_CLASS} />
                   <span className={cn('min-w-0 flex-1', skin.label)}>{node.name}</span>
-                  <span className={cn(`max-w-20 flex-none ${skin.label2}`, node.data.action === 'conflict'
+                  <span className={cn('max-w-20 flex-none', skin.label2, node.data.action === 'conflict'
                     ? skin.label3
                     : skin.secondary2)}
                   >
@@ -432,7 +432,7 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
             {choices.map(({ side, label }) => (
               <label
                 key={label}
-                className={cn(`flex min-h-8 cursor-pointer items-center ${skin.label4}`, current === side
+                className={cn('flex min-h-8 cursor-pointer items-center', skin.label4, current === side
                   ? skin.label5
                   : skin.label6)}
               >

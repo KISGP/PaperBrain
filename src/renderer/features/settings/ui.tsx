@@ -23,8 +23,8 @@ export function DetailField({
   className?: string
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'>) {
   return (
-    <div className={cn(`flex items-center ${skin.container}`, className)}>
-      <span className={cn(labelWidth, `flex-none ${skin.secondary}`)}>{label}</span>
+    <div className={cn('flex items-center', skin.container, className)}>
+      <span className={cn(labelWidth, 'flex-none', skin.secondary)}>{label}</span>
       <Input {...input} className="min-w-0 flex-1" />
     </div>
   )

@@ -132,7 +132,8 @@ export default function VenueCombobox({
                   role="option"
                   aria-selected={i === hi}
                   className={cn(
-                    `flex cursor-pointer items-center justify-between ${skin.container2}`,
+                    'flex cursor-pointer items-center justify-between',
+                    skin.container2,
                     i === hi
                       ? skin.container3
                       : skin.action,
@@ -156,7 +157,8 @@ export default function VenueCombobox({
                       role="option"
                       aria-selected={hi === filtered.length}
                       className={cn(
-                        `flex cursor-pointer items-center ${skin.accent}`,
+                        'flex cursor-pointer items-center',
+                        skin.accent,
                         hi === filtered.length
                           ? skin.container3
                           : skin.action,

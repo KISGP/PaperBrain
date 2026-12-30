@@ -95,9 +95,10 @@ export default function TagEditor({
   }
   const rowCls = (active: boolean, muted?: boolean): string =>
     cn(
-      `h-auto w-full justify-start text-left ${skin.rowCls}`,
+      'h-auto w-full justify-start text-left',
+      skin.rowCls,
       muted
-        ? `cursor-default ${skin.rowCls2}`
+        ? ['cursor-default', skin.rowCls2]
         : skin.rowCls3,
       active && skin.rowCls4,
     )
@@ -181,7 +182,8 @@ export default function TagEditor({
                       size="sm"
                       type="button"
                       className={cn(
-                        `h-auto w-full justify-start text-left ${skin.action}`,
+                        'h-auto w-full justify-start text-left',
+                        skin.action,
                         highlightIndex === 0 && skin.action2,
                       )}
                       onClick={() => activateRow(0)}

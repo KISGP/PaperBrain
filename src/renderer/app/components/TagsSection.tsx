@@ -143,7 +143,8 @@ function TagTreeRow({
       title={row.tag.name}
       onClick={onOpen}
       className={cn(
-        `group relative flex h-8.5 w-full cursor-pointer items-center overflow-hidden whitespace-nowrap ${skin.container}`,
+        'group relative flex h-8.5 w-full cursor-pointer items-center overflow-hidden whitespace-nowrap',
+        skin.container,
         active && skin.divBgSelected,
         isOver && skin.container2,
         isDragging && skin.container3,
@@ -723,7 +724,8 @@ function CompactRootRow({
       >
         <span
           className={cn(
-            `flex flex-none items-center justify-center ${skin.label4}`,
+            'flex flex-none items-center justify-center',
+            skin.label4,
             active
               ? skin.spanBorderTransparent
               : skin.spanBorderTransparent2,
@@ -926,7 +928,8 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
   return (
     <div
       className={cn(
-        `relative flex flex-col ${skin.container6}`,
+        'relative flex flex-col',
+        skin.container6,
         tagsCollapsed ? 'flex-none' : 'max-h-max min-h-0 flex-1',
       )}
       aria-label="标签"

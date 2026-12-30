@@ -26,7 +26,7 @@
 - `pdf.css` 保留 PDF.js 文本层的定位、选择和光标行为。选区底色归各主题的 `pdf.css`。`katex.css` 在需要公式的窗口单独加载，保持公式基础样式与排版规则的顺序。
 - `menu.ts` 组合菜单结构与主题的 `Menu` 部件，`overlayZ.ts` 维护浮层层级。域内专用结构跟随功能目录。审查时检查共享入口是否新增了业务选择器、装饰值或仅供一套主题使用的规则。
 
-`npm run themes:check` 会检查旧的 `src/renderer/styles/` 目录是否重新出现，并检查共享 CSS 是否包含主题选择器或关键帧。
+`npm run lint:themes` 会检查旧的 `src/renderer/styles/` 目录是否重新出现，并检查共享 CSS 是否包含主题选择器或关键帧。
 
 ### 新增或调整一个部件
 
@@ -39,7 +39,7 @@
 
 ### 验证边界
 
-运行 `npm run themes:check` 核对两侧部件键、每个工具类的前缀和常见静态类名，再运行 `npm run typecheck` 与 `npm run lint`。静态检查无法覆盖任意字符串拼接、全局 CSS、SVG、Canvas、第三方样式和运行时测量。评审时检查新增选择器、内联值和跨主题引用，确认修改一套主题不需要调整另一套。
+提交前运行 `npm run typecheck` 与 `npm run lint`。后者包含主题检查，会核对两侧部件键、每个工具类的前缀和常见静态类名。静态检查无法覆盖任意字符串拼接、全局 CSS、SVG、Canvas、第三方样式和运行时测量。评审时检查新增选择器、内联值和跨主题引用，确认修改一套主题不需要调整另一套。
 
 在已运行的应用中分别切换经典和玻璃，交叉检查明暗模式、窄窗口、键盘焦点和减少动效。关注弹层、Portal、独立窗口、拖拽预览、编辑器选区和 PDF 阅读位置。玻璃工具栏空白处应能点击正文，打开侧栏时工具栏位置应保持稳定。
 
@@ -154,8 +154,8 @@ utility（如 `py-1.25`）。
 - **胶囊选择钮**：`ui/Chip`（`selected` / `dimmed` 表状态，`size="xs"` 为对话框内候选项）。
 - **搜索框**：`ui/SearchField`——`size`: `field` 面板与浮层内 / `lg` 录入页 / `hero` 检索页主
   搜索条；`icon` 换前导图标（URL 录入用 Globe），`children` 放输入框后的行内控件。
-- **条件类名一律 cn()**：`className` 内的字符串拼接（`"a" + x`、模板串插值）禁止——
-  一律 `cn("a", x)`（`lib/cn.ts`，clsx+tailwind-merge）。把 `Button` 经 `render` 交给第三方
+- **条件类名一律 cn()**。JSX 的 `className` 和 `cn()` 参数中禁止用模板字符串或字符串加法生成类名，包括条件分支。静态类名用普通字符串，多个类名分别传入，如 `cn('flex', skin.label, active && skin.active)`。单个动态类名用完整类名映射，避免拆成多个参数。
+  把 `Button` 经 `render` 交给第三方
   原语时，外观类写在 `Button` 的 className 上、不同时传给原语：原语按字符串拼接合并，不消解
   冲突，而样式表里 `.border-0` 排在 `.border` 之后会胜出。
 - **菜单**：面板用 `themes/shared/menu.ts` 的 `MENU_PANEL_CLS`，条目用 `menuItemCls(active)`，

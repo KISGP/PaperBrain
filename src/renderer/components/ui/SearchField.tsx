@@ -34,7 +34,7 @@ function SearchField({
         }),
         'flex items-center',
         hero
-          ? `search-hero h-13.5 ${skin.action}`
+          ? ['search-hero h-13.5', skin.action]
           : skin.container,
         className,
       )}
@@ -50,7 +50,8 @@ function SearchField({
         {...props}
         size="bare"
         className={cn(
-          `h-full min-w-0 flex-1 ${skin.Input}`,
+          'h-full min-w-0 flex-1',
+          skin.Input,
           hero && skin.Input2,
         )}
       />

@@ -86,7 +86,7 @@ export default function GroupEditor({
     else toggle(item.id)
   }
   const rowCls = (active: boolean): string =>
-    cn(`h-auto w-full justify-start text-left ${skin.rowCls}`, active && skin.rowCls2)
+    cn('h-auto w-full justify-start text-left', skin.rowCls, active && skin.rowCls2)
   /** 收起胶囊输入回 chip：清过滤词与高亮（勾选/建组成功后不收，支持连续多选） */
   const collapse = (): void => {
     setCreating(false)
@@ -175,7 +175,8 @@ export default function GroupEditor({
                       size="sm"
                       type="button"
                       className={cn(
-                        `h-auto w-full justify-start text-left ${skin.action2}`,
+                        'h-auto w-full justify-start text-left',
+                        skin.action2,
                         highlightIndex === 0 && skin.action3,
                       )}
                       onClick={() => activateRow(0)}
@@ -216,7 +217,8 @@ export default function GroupEditor({
                   >
                     <span
                       className={cn(
-                        `flex shrink-0 items-center justify-center ${skin.label2}`,
+                        'flex shrink-0 items-center justify-center',
+                        skin.label2,
                         on ? skin.spanBorderAccent : skin.spanBorderChipborder2,
                       )}
                     >

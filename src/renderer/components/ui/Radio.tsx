@@ -22,7 +22,7 @@ export default function Radio({
   ...rest
 }: RadioProps): React.JSX.Element {
   return (
-    <span className={cn(`inline-grid place-items-center ${skin.label}`, className)}>
+    <span className={cn('inline-grid place-items-center', skin.label, className)}>
       <input
         {...rest}
         type="radio"

@@ -9,7 +9,8 @@ export function Kbd({ className, ...props }: ComponentProps<'kbd'>) {
   return (
     <kbd
       className={cn(
-        `inline-flex min-h-5 min-w-5 items-center justify-center ${skin.kbd}`,
+        'inline-flex min-h-5 min-w-5 items-center justify-center',
+        skin.kbd,
         className,
       )}
       {...props}
@@ -21,5 +22,5 @@ export function Kbd({ className, ...props }: ComponentProps<'kbd'>) {
  * @description 将同时按下的键位排列成一组。
  */
 export function KbdGroup({ className, ...props }: ComponentProps<'span'>) {
-  return <span className={cn(`inline-flex items-center ${skin.label}`, className)} {...props} />
+  return <span className={cn('inline-flex items-center', skin.label, className)} {...props} />
 }

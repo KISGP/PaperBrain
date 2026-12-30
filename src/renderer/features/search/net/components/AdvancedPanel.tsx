@@ -142,7 +142,7 @@ function CategoryPicker({
       </Button>
       {open
         ? (
-            <div className={cn(CATEGORY_POPOVER_CLS, `w-[20rem] ${skin.container}`)} role="listbox" aria-label="分类过滤">
+            <div className={cn(CATEGORY_POPOVER_CLS, 'w-[20rem]', skin.container)} role="listbox" aria-label="分类过滤">
               <Input
                 className={cn('h-7', skin.Input)}
                 value={q}

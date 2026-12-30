@@ -39,7 +39,7 @@ export function DrawerOverlay({ className, style, ref, ...props }: DrawerOverlay
     <Dialog.Overlay
       ref={ref}
       data-slot="drawer-overlay"
-      className={cn(`fixed inset-0 app-motion-reduce:[animation-duration:1ms] ${skin.DialogOverlay}`, className)}
+      className={cn('fixed inset-0 app-motion-reduce:[animation-duration:1ms]', skin.DialogOverlay, className)}
       style={{ zIndex: OVERLAY_Z.modal, ...style }}
       {...props}
     />
@@ -73,7 +73,8 @@ export function DrawerContent({ className, side = 'right', overlay = true, style
         data-slot="drawer-content"
         data-side={side}
         className={cn(
-          `pb-drawer fixed z-50 flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto app-motion-reduce:[animation-duration:1ms] ${skin.DialogContent}`,
+          'pb-drawer fixed z-50 flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto app-motion-reduce:[animation-duration:1ms]',
+          skin.DialogContent,
           sideClassName,
           className,
         )}
@@ -93,7 +94,7 @@ export function DrawerHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="drawer-header"
-      className={cn(`flex flex-col ${skin.divBorderB}`, className)}
+      className={cn('flex flex-col', skin.divBorderB, className)}
       {...props}
     />
   )
@@ -106,7 +107,7 @@ export function DrawerFooter({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="drawer-footer"
-      className={cn(`flex flex-col ${skin.divBorderT}`, className)}
+      className={cn('flex flex-col', skin.divBorderT, className)}
       {...props}
     />
   )

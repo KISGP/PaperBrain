@@ -511,7 +511,8 @@ function PageView({
           background: pdfSurfaceColor(pdfTheme),
         }}
         className={cn(
-          `relative flex-none contain-layout ${skin.container}`,
+          'relative flex-none contain-layout',
+          skin.container,
           ov.selBar && 'z-40',
         )}
         onMouseUp={(e) => {

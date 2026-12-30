@@ -32,7 +32,8 @@ function Chip({
       size="sm"
       aria-pressed={selected}
       className={cn(
-        `max-w-full ${skin.action}`,
+        'max-w-full',
+        skin.action,
         CHIP_SIZE[size],
         selected
           ? skin.ButtonBorderAccentLine

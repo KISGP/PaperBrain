@@ -38,7 +38,8 @@ function TooltipContent({
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          `z-50 w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) ${skin.TooltipPrimitiveContent}`,
+          'z-50 w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin)',
+          skin.TooltipPrimitiveContent,
           className,
         )}
         {...props}

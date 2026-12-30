@@ -34,8 +34,9 @@ export default function Segmented<T extends string | number>({
     <div
       ref={listRef}
       className={cn(
-        `pb-segments relative flex h-(--control-height) w-full ${skin.pbSegments}`,
-        disabled && `pointer-events-none ${skin.container}`,
+        'pb-segments relative flex h-(--control-height) w-full',
+        skin.pbSegments,
+        disabled && ['pointer-events-none', skin.container],
       )}
       role="group"
       aria-label={label}
@@ -56,7 +57,8 @@ export default function Segmented<T extends string | number>({
             aria-pressed={active}
             disabled={disabled}
             className={cn(
-              `relative h-full flex-1 cursor-pointer ${skin.button}`,
+              'relative h-full flex-1 cursor-pointer',
+              skin.button,
               active
                 ? skin.label
                 : skin.buttonBgTransparent,

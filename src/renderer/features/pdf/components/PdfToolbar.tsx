@@ -463,7 +463,7 @@ export default function PdfToolbar({
       <div
         ref={toolbarRef}
         tabIndex={0}
-        className={cn(`flex h-full min-w-0 items-center overflow-x-auto overflow-y-hidden ${skin.secondaryTools}`, hasVisibleSecondary && 'pdf-secondary')}
+        className={cn('flex h-full min-w-0 items-center overflow-x-auto overflow-y-hidden', skin.secondaryTools, hasVisibleSecondary && 'pdf-secondary')}
       >
         {hasVisibleSecondary && <ToolbarBackdrop />}
         {/* 视图形态：纵向双栏 / 横向滚动（互斥，再点回纵向单栏；偏好不记忆，每次打开默认纵向单栏） */}

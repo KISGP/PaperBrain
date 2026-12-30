@@ -131,7 +131,7 @@ export default function LinkPreview({
                       const occurrence = lineOccurrences.get(line) ?? 0
                       lineOccurrences.set(line, occurrence + 1)
                       return (
-                        <div key={JSON.stringify([line, occurrence])} className={cn(kind === 'url' && `break-all ${skin.accent}`)}>
+                        <div key={JSON.stringify([line, occurrence])} className={cn(kind === 'url' && ['break-all', skin.accent])}>
                           {line || '\u00A0'}
                         </div>
                       )

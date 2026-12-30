@@ -157,7 +157,7 @@ function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
           sideOffset={8}
           collisionPadding={8}
           aria-label={label}
-          className={cn(MENU_PANEL_CLS, `starting:-translate-x-1 ${skin.PopoverContent}`)}
+          className={cn(MENU_PANEL_CLS, 'starting:-translate-x-1', skin.PopoverContent)}
           onPointerEnter={() => window.clearTimeout(closeTimerRef.current)}
           onPointerLeave={handlePointerLeave}
           onKeyDown={(event) => {
@@ -185,7 +185,7 @@ function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
               key={id}
               type="button"
               variant="ghost"
-              className={cn(menuItemCls(view === id), `h-auto justify-start ${skin.action}`)}
+              className={cn(menuItemCls(view === id), 'h-auto justify-start', skin.action)}
               aria-current={view === id
                 ? 'page'
                 : undefined}
@@ -414,7 +414,7 @@ export default function Rail() {
                             <Button
                               variant="ghost"
                               type="button"
-                              className={cn(rowCls(view === id), `h-7 ${skin.action3}`)}
+                              className={cn(rowCls(view === id), 'h-7', skin.action3)}
                               aria-current={view === id
                                 ? 'page'
                                 : undefined}

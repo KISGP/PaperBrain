@@ -712,7 +712,7 @@ export default function TabsApp() {
           const dragged = localDrag?.id === key
           if (dragged) {
             // 占位：保持布局空间（跟手 ghost 浮层另渲染）
-            return <div key={key} className={cn(`h-8 ${skin.container2}`, ENTRY_W)} />
+            return <div key={key} className={cn('h-8', skin.container2, ENTRY_W)} />
           }
           if (entry.kind === 'split') {
             // 分屏组条目：左右两槽合并渲染，双标题并排（羽化溢出），点标题半=切焦点槽；
@@ -805,7 +805,7 @@ export default function TabsApp() {
               }}
               className={
                 cn('reader-tab group flex h-8 items-center overflow-hidden', skin.divBorder02, solo ? '' : 'cursor-pointer ', ENTRY_W, entry.active
-                  ? `is-selected ${skin.container3}`
+                  ? ['is-selected', skin.container3]
                   : skin.divBgTransparent)
               }
               style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
@@ -874,7 +874,7 @@ export default function TabsApp() {
         disabled={attachDisabled}
         className={
           cn('flex h-full w-10.5 flex-none cursor-pointer items-center justify-center', skin.action3, attachDisabled
-            ? `disabled:pointer-events-auto disabled:cursor-default ${skin.hint}`
+            ? ['disabled:pointer-events-auto disabled:cursor-default', skin.hint]
             : skin.secondary)
         }
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}

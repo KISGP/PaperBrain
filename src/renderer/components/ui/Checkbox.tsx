@@ -23,7 +23,7 @@ export default function Checkbox({
   ...rest
 }: CheckboxProps): React.JSX.Element {
   return (
-    <span className={cn(`inline-grid place-items-center ${skin.label}`, className)}>
+    <span className={cn('inline-grid place-items-center', skin.label, className)}>
       <input
         {...rest}
         type="checkbox"

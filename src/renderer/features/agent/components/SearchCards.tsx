@@ -94,7 +94,8 @@ function SearchCard({
                   onClick={onAdd}
                   disabled={st === 'adding' || st === 'added'}
                   className={cn(
-                    `flex cursor-pointer items-center disabled:cursor-default ${skin.action}`,
+                    'flex cursor-pointer items-center disabled:cursor-default',
+                    skin.action,
                     st === 'added'
                       ? skin.divider
                       : skin.ButtonBorderAccent,

@@ -119,7 +119,8 @@ export function NumberInput({
         onChange={handleChange}
         className={cn(
           fieldClassName,
-          `appearance-none [&::-webkit-inner-spin-button]:[-webkit-appearance:none] [&::-webkit-outer-spin-button]:[-webkit-appearance:none] ${skin.Input}`,
+          'appearance-none [&::-webkit-inner-spin-button]:[-webkit-appearance:none] [&::-webkit-outer-spin-button]:[-webkit-appearance:none]',
+          skin.Input,
         )}
       />
       <div className={cn('absolute inset-y-0 right-1 flex items-center', skin.container)}>

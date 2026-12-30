@@ -593,7 +593,8 @@ export default function ZoteroMigrate() {
                           key={paper.id}
                           style={{ height: 64 }}
                           className={cn(
-                            `flex cursor-pointer items-center ${skin.divBorderB3}`,
+                            'flex cursor-pointer items-center',
+                            skin.divBorderB3,
                             isFocused ? skin.divBgBlueSoft : skin.action2,
                           )}
                           onClick={() => setFocusedId(paper.id)}

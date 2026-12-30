@@ -49,7 +49,7 @@ function TraceTitle({ className, ...props }: React.ComponentProps<'span'>) {
   return (
     <span
       data-slot="trace-title"
-      className={cn(`min-w-0 ${skin.label}`, className)}
+      className={cn('min-w-0', skin.label, className)}
       {...props}
     />
   )
@@ -59,7 +59,7 @@ function TraceDescription({ className, ...props }: React.ComponentProps<'span'>)
   return (
     <span
       data-slot="trace-description"
-      className={cn(`shrink-0 ${skin.hint}`, className)}
+      className={cn('shrink-0', skin.hint, className)}
       {...props}
     />
   )
@@ -108,7 +108,8 @@ function TraceCollapsibleTrigger({
     <CollapsibleTrigger
       data-slot="trace-collapsible-trigger"
       className={cn(
-        `group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center text-left ${skin.CollapsibleTrigger}`,
+        'group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center text-left',
+        skin.CollapsibleTrigger,
         className,
       )}
       {...props}
@@ -161,7 +162,7 @@ function TraceCollapsibleContent({
         {(open || keepContent || forceMount) && (
           <div
             data-slot="trace-collapsible-content-inner"
-            className={cn(`min-w-0 wrap-break-word ${skin.secondary2}`, className)}
+            className={cn('min-w-0 wrap-break-word', skin.secondary2, className)}
           >
             {children}
           </div>

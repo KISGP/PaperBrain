@@ -346,7 +346,8 @@ export default function TopBar() {
   return (
     <div
       className={cn(
-        `relative flex h-11 w-full flex-none items-center ${skin.divBgTransparent}`,
+        'relative flex h-11 w-full flex-none items-center',
+        skin.divBgTransparent,
         shareHeader && 'pointer-events-none',
       )}
       data-drag-region={shareHeader ? undefined : ''}

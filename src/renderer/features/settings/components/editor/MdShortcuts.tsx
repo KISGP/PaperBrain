@@ -96,7 +96,8 @@ function MdShortcutRow({
             onClick={onRecord}
             className={cn(
               inputVariants({ size: 'field' }),
-              `w-33 flex-none ${skin.action2}`,
+              'w-33 flex-none',
+              skin.action2,
               recording
                 ? skin.ButtonBorderAccent
                 : value === null

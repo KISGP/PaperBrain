@@ -48,7 +48,7 @@ function CodeBlockHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="code-block-header"
-      className={cn(`flex min-w-0 shrink-0 items-center *:has-[>[data-slot=code-block-title]]:min-w-0 ${skin.divBorderB}`, className)}
+      className={cn('flex min-w-0 shrink-0 items-center *:has-[>[data-slot=code-block-title]]:min-w-0', skin.divBorderB, className)}
       {...props}
     />
   )
@@ -58,7 +58,7 @@ function CodeBlockTitle({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="code-block-title"
-      className={cn(`min-w-0 [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle ${skin.hint}`, className)}
+      className={cn('min-w-0 [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle', skin.hint, className)}
       {...props}
     />
   )
@@ -72,7 +72,8 @@ function CodeBlockActions({
     <div
       data-slot="code-block-actions"
       className={cn(
-        `flex shrink-0 items-center ${skin.container2}`,
+        'flex shrink-0 items-center',
+        skin.container2,
         className,
       )}
       {...props}
@@ -150,7 +151,8 @@ function CodeBlockContent({
       tabIndex={0}
       style={{ counterReset: `line ${startLine - 1}`, ...style }}
       className={cn(
-        `min-h-0 min-w-0 overflow-auto text-start select-text ${skin.pre}`,
+        'min-h-0 min-w-0 overflow-auto text-start select-text',
+        skin.pre,
         wrap && 'wrap-break-word whitespace-pre-wrap',
         className,
       )}

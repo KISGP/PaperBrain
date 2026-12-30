@@ -84,7 +84,8 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
                 key={kind}
                 type="button"
                 className={cn(
-                  `h-pane-label w-full justify-baseline text-left ${skin.action2}`,
+                  'h-pane-label w-full justify-baseline text-left',
+                  skin.action2,
                   cur && skin.action3,
                 )}
                 onClick={() => {

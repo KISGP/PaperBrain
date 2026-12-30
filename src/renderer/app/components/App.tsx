@@ -309,7 +309,8 @@ function AppShell() {
           saveRailWidth(pxToRailWidth(px))
         }}
         className={cn(
-          `workspace-shell relative h-screen w-screen overflow-hidden ${skin.Grid}`,
+          'workspace-shell relative h-screen w-screen overflow-hidden',
+          skin.Grid,
           settings.roundedPanels === true && 'has-rounded-panels',
         )}
       >

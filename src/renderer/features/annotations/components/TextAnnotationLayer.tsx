@@ -308,7 +308,8 @@ function TextAnnotationBox({
     <div
       ref={boxRef}
       className={cn(
-        `absolute z-1 ${skin.divBgTransparent}`,
+        'absolute z-1',
+        skin.divBgTransparent,
         editing
           ? skin.container
           : skin.container2,

@@ -725,7 +725,7 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                           {!searchQuery
                             ? (
                                 <div
-                                  className={cn(`flex-1 ${skin.container6}`, dragSourceToken && `min-h-8 ${skin.container7}`, dropTargetKey === '' && DROP_HIGHLIGHT)}
+                                  className={cn('flex-1', skin.container6, dragSourceToken && ['min-h-8', skin.container7], dropTargetKey === '' && DROP_HIGHLIGHT)}
                                   {...treeDrag.dropProps([])}
                                 >
                                   {dropTargetKey === ''

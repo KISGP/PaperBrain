@@ -42,7 +42,7 @@ function GridField({
   children: React.ReactNode
 }) {
   return (
-    <div className={cn(`flex min-w-0 flex-col ${skin.container}`, full && 'col-span-2')}>
+    <div className={cn('flex min-w-0 flex-col', skin.container, full && 'col-span-2')}>
       <label htmlFor={htmlFor} className={skin.label}>
         {label}
         {required
@@ -81,7 +81,8 @@ function PropRow({
   return (
     <div
       className={cn(
-        `grid grid-cols-[6rem_minmax(0,1fr)] ${skin.container2}`,
+        'grid grid-cols-[6rem_minmax(0,1fr)]',
+        skin.container2,
         start ? 'items-start' : 'items-center',
       )}
     >
@@ -300,7 +301,7 @@ export function PaperFields({
         <Textarea
           id={`${idPrefix}-abstract`}
           size="prop"
-          className={cn(PROP_COMPACT, `min-h-0 resize-y ${skin.Textarea}`)}
+          className={cn(PROP_COMPACT, 'min-h-0 resize-y', skin.Textarea)}
           value={form.abstract}
           onChange={set('abstract')}
           placeholder="论文摘要"
@@ -312,7 +313,7 @@ export function PaperFields({
         <Textarea
           id={`${idPrefix}-comment`}
           size="prop"
-          className={cn(PROP_COMPACT, `min-h-0 resize-y ${skin.Textarea}`)}
+          className={cn(PROP_COMPACT, 'min-h-0 resize-y', skin.Textarea)}
           value={form.comment}
           onChange={set('comment')}
           placeholder="arXiv 注释（页数、录用信息等）或随手记"

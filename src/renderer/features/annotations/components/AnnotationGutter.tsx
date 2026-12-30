@@ -117,10 +117,11 @@ function AnnotationCard({
       <div
         ref={setRef}
         className={cn(
-          `absolute z-10 ${skin.container}`,
+          'absolute z-10',
+          skin.container,
           suspendHover ? 'pointer-events-none' : 'pointer-events-auto',
           !suspendHover && activeId === id && skin.container2,
-          isDragging && `z-30 ${skin.container3}`,
+          isDragging && ['z-30', skin.container3],
         )}
         style={{
           [position.side]: 0,

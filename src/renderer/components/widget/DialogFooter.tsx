@@ -32,7 +32,7 @@ interface DialogFooterProps {
 
 function DialogFooter({ cancel, confirm, children, className }: DialogFooterProps) {
   return (
-    <div className={cn(`flex items-center justify-end ${skin.container}`, className)}>
+    <div className={cn('flex items-center justify-end', skin.container, className)}>
       {children}
       {cancel
         ? (

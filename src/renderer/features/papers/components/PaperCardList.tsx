@@ -261,7 +261,8 @@ const PaperCard = memo(({
   const openOnDoubleClick = isGrid && !selectMode && !flipEnabled
   const Title = flipEnabled ? 'button' : 'div'
   const coverClass = cn(
-    `flex items-center justify-center overflow-hidden ${skin.coverClass}`,
+    'flex items-center justify-center overflow-hidden',
+    skin.coverClass,
     (active || checked) && skin.coverClass2,
   )
   const body = (
@@ -292,7 +293,7 @@ const PaperCard = memo(({
         'group relative cursor-pointer',
         isGrid
           ? 'min-w-0 select-none'
-          : `flex items-center ${skin.container4}`,
+          : ['flex items-center', skin.container4],
         !isGrid && (active ? skin.divBgAccent : skin.action2),
       )}
     >
@@ -313,7 +314,7 @@ const PaperCard = memo(({
       {selectMode && onToggleSelect
         ? (
             <div className={isGrid
-              ? `absolute top-2 left-2 flex ${skin.panel}`
+              ? cn('absolute top-2 left-2 flex', skin.panel)
               : 'contents'}
             >
               <Checkbox
@@ -326,13 +327,14 @@ const PaperCard = memo(({
           )
         : null}
       <div className={isGrid
-        ? `min-w-0 ${skin.container5}`
+        ? cn('min-w-0', skin.container5)
         : 'min-w-0 flex-1'}
       >
         <Title
           type={flipEnabled ? 'button' : undefined}
           className={cn(
-            `flex min-h-4.5 min-w-0 items-center ${skin.Title}`,
+            'flex min-h-4.5 min-w-0 items-center',
+            skin.Title,
             isGrid ? skin.Title2 : skin.Title3,
             flipEnabled && 'w-full cursor-pointer text-left',
           )}
@@ -378,7 +380,7 @@ const PaperCard = memo(({
       {paperTasks?.length
         ? (
             <div className={isGrid
-              ? `absolute top-2 right-2 ${skin.panel}`
+              ? cn('absolute top-2 right-2', skin.panel)
               : 'contents'}
             >
               <DownloadStatus tasks={paperTasks} onCancelAttachmentCopy={onCancelAttachmentCopy} />

@@ -16,8 +16,10 @@
     "package:win64": "npm run build && electron-builder --win nsis --x64 --publish never",
     "start": "electron .",
     "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
-    "lint": "eslint . --cache",
-    "themes:check": "node tools/check-themes.mjs",
+    "lint": "npm run lint:eslint && npm run lint:themes",
+    "lint:eslint": "eslint . --cache",
+    "lint:themes": "node tools/check-themes.mjs",
+    "themes:check": "npm run lint:themes",
     "lint:fix": "eslint . --fix",
     "db:check": "npm run build && electron . --db-check"
   },

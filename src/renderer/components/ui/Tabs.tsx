@@ -87,7 +87,8 @@ export default function Tabs<T extends string>({
       role="tablist"
       aria-label={label}
       className={cn(
-        `pb-segments relative inline-flex flex-none items-stretch ${skin.pbSegments}`,
+        'pb-segments relative inline-flex flex-none items-stretch',
+        skin.pbSegments,
         className,
       )}
     >
@@ -111,7 +112,8 @@ export default function Tabs<T extends string>({
             onKeyDown={event => onKeyDown(event, index)}
             onClick={() => onChange(id)}
             className={cn(
-              `relative cursor-pointer ${skin.button}`,
+              'relative cursor-pointer',
+              skin.button,
               active ? skin.button2 : skin.secondary,
               itemClassName,
             )}

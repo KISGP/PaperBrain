@@ -203,7 +203,8 @@ function AnnotationList({
                     <ContextMenu.Trigger asChild>
                       <div
                         className={cn(
-                          `group relative flex items-start ${skin.container2}`,
+                          'group relative flex items-start',
+                          skin.container2,
                           checked ? skin.divBgActive : skin.action,
                         )}
                       >
@@ -215,7 +216,8 @@ function AnnotationList({
                           aria-checked={checked}
                           aria-label={`选中第 ${firstPageOf(a)} 页的批注`}
                           className={cn(
-                            `flex-none ${skin.action2}`,
+                            'flex-none',
+                            skin.action2,
                             checked
                               ? skin.ButtonBorderAccent
                               : skin.ButtonBorderPanelBorder,
@@ -324,9 +326,10 @@ function AnnotationList({
                                   <div
                                     className={cn(
                                       a.comment
-                                        ? `wrap-break-word whitespace-pre-wrap ${skin.container5}`
+                                        ? ['wrap-break-word whitespace-pre-wrap', skin.container5]
                                         : skin.hint2,
-                                      `cursor-text ${skin.container6}`,
+                                      'cursor-text',
+                                      skin.container6,
                                     )}
                                     onClick={(ev) => {
                                       ev.stopPropagation()
@@ -410,7 +413,8 @@ function AnnotationList({
                                   <ContextMenu.Item
                                     key={s.key}
                                     className={cn(
-                                      `flex cursor-pointer items-center select-none ${skin.ContextMenuItem3}`,
+                                      'flex cursor-pointer items-center select-none',
+                                      skin.ContextMenuItem3,
                                       (a.style || 'straight') === s.key
                                         ? skin.ContextMenuItem4
                                         : '',

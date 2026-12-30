@@ -121,7 +121,8 @@ export function FolderRow({
               .catch(error => toast.error(String((error as Error)?.message || error)))
           }}
           className={cn(
-            `overflow-hidden ${skin.divBorderB2}`,
+            'overflow-hidden',
+            skin.divBorderB2,
             dragOverFolder ? skin.divBgAccent : skin.divBgPanelSoft,
           )}
         >
@@ -257,9 +258,10 @@ export function DownloadRow({
       style={style}
       data-paper-id={row.ownerId}
       className={cn(
-        `relative overflow-hidden ${skin.divBorderB}`,
+        'relative overflow-hidden',
+        skin.divBorderB,
         canRetry
-          ? `cursor-pointer ${skin.action2}`
+          ? ['cursor-pointer', skin.action2]
           : isErr ? skin.divBgDangerSoft : 'cursor-default',
       )}
       role={canRetry ? 'button' : undefined}
@@ -401,7 +403,8 @@ export function FileRow({
           style={style}
           data-paper-id={row.ownerId}
           className={cn(
-            `cursor-pointer overflow-hidden ${skin.divBorderB3}`,
+            'cursor-pointer overflow-hidden',
+            skin.divBorderB3,
             skin.divBgPanelSoft,
           )}
           role="button"

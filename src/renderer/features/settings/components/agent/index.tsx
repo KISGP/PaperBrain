@@ -367,12 +367,13 @@ export default function AgentSettingsPanel() {
                   {(() => {
                     const icon = agentIconOf(a.id)
                     return icon
-                      ? <BrandIcon source={icon} className={cn(`flex-none ${skin.BrandIcon}`, !a.available && skin.BrandIcon2)} />
+                      ? <BrandIcon source={icon} className={cn('flex-none', skin.BrandIcon, !a.available && skin.BrandIcon2)} />
                       : null
                   })()}
                   <span
                     className={cn(
-                      `flex-none ${skin.label}`,
+                      'flex-none',
+                      skin.label,
                       a.available ? skin.label2 : skin.hint,
                     )}
                   >
@@ -381,7 +382,7 @@ export default function AgentSettingsPanel() {
                   {status
                     ? (
                         <span
-                          className={cn(`min-w-0 ${skin.label3}`, status.cls)}
+                          className={cn('min-w-0', skin.label3, status.cls)}
                         >
                           {status.text}
                         </span>
@@ -435,7 +436,8 @@ export default function AgentSettingsPanel() {
                             <div className={cn('flex min-w-0 items-center', skin.container5)}>
                               <span
                                 className={cn(
-                                  `min-w-0 ${skin.label4}`,
+                                  'min-w-0',
+                                  skin.label4,
                                   a.enginePath ? skin.label2 : skin.spanTextDangerText,
                                 )}
                                 title={engineDir ?? a.enginePath ?? undefined}

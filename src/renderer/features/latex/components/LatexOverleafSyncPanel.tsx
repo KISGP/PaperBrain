@@ -223,7 +223,8 @@ function RunRow({ run, isFirst, isLast, recover, busy }: {
     <div className="relative">
       <span
         className={cn(
-          `absolute inset-y-0 left-1.5 w-px ${skin.spanBgHairline}`,
+          'absolute inset-y-0 left-1.5 w-px',
+          skin.spanBgHairline,
           isFirst && 'top-4',
           isLast && 'bottom-auto h-4',
           isFirst && isLast && 'hidden',
@@ -231,7 +232,8 @@ function RunRow({ run, isFirst, isLast, recover, busy }: {
       />
       <span
         className={cn(
-          `absolute top-2.75 left-1.5 -translate-x-1/2 ${skin.label4}`,
+          'absolute top-2.75 left-1.5 -translate-x-1/2',
+          skin.label4,
           run.status === 'success'
             ? skin.spanBgGreen
             : skin.spanBgDanger,

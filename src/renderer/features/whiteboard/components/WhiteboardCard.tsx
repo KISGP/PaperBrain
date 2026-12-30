@@ -206,7 +206,8 @@ export function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>
     <div
       ref={cardRef}
       className={cn(
-        `pb-whiteboard-card relative box-border size-full ${skin.pbWhiteboardCard}`,
+        'pb-whiteboard-card relative box-border size-full',
+        skin.pbWhiteboardCard,
         skin.container2,
         editing ? 'cursor-text' : 'cursor-grab active:cursor-grabbing',
         cardShadowClass,

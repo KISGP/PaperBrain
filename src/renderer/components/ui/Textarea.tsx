@@ -15,7 +15,8 @@ function Textarea({
       data-size={size}
       className={cn(
         inputVariants({ size }),
-        `block h-auto min-h-18 resize-none ${skin.textarea}`,
+        'block h-auto min-h-18 resize-none',
+        skin.textarea,
         className,
       )}
       {...props}

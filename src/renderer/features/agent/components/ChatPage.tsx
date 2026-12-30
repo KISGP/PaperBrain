@@ -180,7 +180,7 @@ function NewSessionMenu({
         disabled={usable.length === 0}
         className={iconOnly
           ? ICON_BTN
-          : `flex cursor-pointer items-center disabled:cursor-default ${skin.action3}`}
+          : cn('flex cursor-pointer items-center disabled:cursor-default', skin.action3)}
         title="新建会话"
       >
         <Plus size={iconOnly ? 15 : 14} />
@@ -188,7 +188,8 @@ function NewSessionMenu({
       {open && (
         <div
           className={cn(
-            `absolute top-full z-30 w-52 ${skin.container2}`,
+            'absolute top-full z-30 w-52',
+            skin.container2,
             // 收起态窄条内左锚右弹（菜单完全落在页面内）；展开态右锚左弹进侧栏自身宽度
             iconOnly ? 'left-0' : 'right-0',
           )}
@@ -621,7 +622,8 @@ export default function ChatPage() {
       <aside
         ref={sidebarRef}
         className={cn(
-          `workspace-nav flex min-h-0 flex-none flex-col ${skin.aside}`,
+          'workspace-nav flex min-h-0 flex-none flex-col',
+          skin.aside,
           sidebarOpen ? 'w-56' : 'w-11',
         )}
       >
@@ -633,10 +635,11 @@ export default function ChatPage() {
           {/* 展开层：带标签新建钮，固定宽 224px 左锚 */}
           <div
             className={cn(
-              `absolute top-0 left-0 flex h-11 w-56 items-center justify-end ${skin.container4}`,
+              'absolute top-0 left-0 flex h-11 w-56 items-center justify-end',
+              skin.container4,
               sidebarOpen
                 ? skin.container5
-                : `pointer-events-none ${skin.container6}`,
+                : ['pointer-events-none', skin.container6],
             )}
           >
             <NewSessionMenu
@@ -648,9 +651,10 @@ export default function ChatPage() {
           {/* 收起层：纯图标新建钮，固定宽 44px 左锚（避开展开层折叠钮槽位） */}
           <div
             className={cn(
-              `absolute top-0 left-0 flex w-11 flex-col items-start ${skin.container7}`,
+              'absolute top-0 left-0 flex w-11 flex-col items-start',
+              skin.container7,
               sidebarOpen
-                ? `pointer-events-none ${skin.container6}`
+                ? ['pointer-events-none', skin.container6]
                 : skin.container5,
             )}
           >

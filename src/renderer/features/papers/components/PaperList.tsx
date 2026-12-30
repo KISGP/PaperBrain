@@ -590,7 +590,8 @@ export default function PaperList({
       {/* 不带拖拽区：app-region 按树序并集结算，工具行的 drag 会盖回浮动窗控的 no-drag；条带拖拽由顶栏行兜底 */}
       <div
         className={cn(
-          `relative z-40 flex h-11 flex-none items-center ${skin.container}`,
+          'relative z-40 flex h-11 flex-none items-center',
+          skin.container,
           'paper-toolbar',
           inspectorOpen ? skin.container2 : skin.container3,
           toolbarStart ? skin.container4 : skin.container5,
@@ -628,7 +629,8 @@ export default function PaperList({
                   size="sm"
                   aria-pressed={selectAll}
                   className={cn(
-                    `[-webkit-app-region:no-drag] ${skin.action2}`,
+                    '[-webkit-app-region:no-drag]',
+                    skin.action2,
                     selectAll && skin.action,
                   )}
                   onClick={toggleSelectAll}

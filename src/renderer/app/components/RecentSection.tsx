@@ -49,7 +49,8 @@ export default function RecentSection({
   return (
     <section
       className={cn(
-        `relative flex flex-col ${skin.section}`,
+        'relative flex flex-col',
+        skin.section,
         canShowRows ? 'max-h-max min-h-0 flex-1' : 'flex-none',
       )}
       aria-label="最近访问"

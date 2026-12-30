@@ -135,11 +135,11 @@ export const RailProgressRow = memo(({ task, multiple, onNavigate }: {
     <>
       <Icon
         aria-hidden="true"
-        className={cn(`shrink-0 ${skin.Icon2}`, failed && skin.Icon3, done && skin.Icon4)}
+        className={cn('shrink-0', skin.Icon2, failed && skin.Icon3, done && skin.Icon4)}
       />
       <span className={cn('min-w-0 flex-1', skin.label)}>{name}</span>
       {failed || partial
-        ? <span className={cn(`shrink-0 ${skin.label2}`, partial ? skin.label3 : skin.spanTextDangerText)}>{partial ? '部分失败' : '失败'}</span>
+        ? <span className={cn('shrink-0', skin.label2, partial ? skin.label3 : skin.spanTextDangerText)}>{partial ? '部分失败' : '失败'}</span>
         : !done && ratio !== null && (
             <span className={cn('shrink-0', skin.secondary)}>
               {Math.round(ratio * 100)}
@@ -153,7 +153,8 @@ export const RailProgressRow = memo(({ task, multiple, onNavigate }: {
     <li
       title={title}
       className={cn(
-        `relative flex flex-col ${skin.li}`,
+        'relative flex flex-col',
+        skin.li,
         onNavigate && skin.li2,
         navigate && skin.li3,
         done && skin.li4,
@@ -164,7 +165,7 @@ export const RailProgressRow = memo(({ task, multiple, onNavigate }: {
             <Button
               variant="ghost"
               type="button"
-              className={cn(labelClass, `after:absolute after:inset-0 ${skin.action2}`)}
+              className={cn(labelClass, 'after:absolute after:inset-0', skin.action2)}
               onClick={() => {
                 navigate()
                 onNavigate?.()
@@ -180,7 +181,7 @@ export const RailProgressRow = memo(({ task, multiple, onNavigate }: {
         </div>
       )}
       <div className={cn('flex h-5 items-center', skin.container3)}>
-        <span className={cn(`min-w-0 flex-1 ${skin.secondary2}`, done && skin.label4)}>
+        <span className={cn('min-w-0 flex-1', skin.secondary2, done && skin.label4)}>
           {detail}
         </span>
         {cancel && (

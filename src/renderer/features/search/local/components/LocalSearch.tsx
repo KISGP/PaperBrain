@@ -51,7 +51,7 @@ export default function LocalSearch({ tabs }: { tabs: ReactNode }) {
 
   return (
     <div className={cn('absolute inset-0 overflow-auto', skin.panel)}>
-      <div className={cn(`relative box-border min-h-full max-w-205 ${skin.container}`, started && skin.pb16)}>
+      <div className={cn('relative box-border min-h-full max-w-205', skin.container, started && skin.pb16)}>
         {started
           ? (
               <>

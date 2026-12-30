@@ -91,9 +91,10 @@ function CoverGlare({ behind = false }: { behind?: boolean }) {
     <div
       aria-hidden
       className={cn(
-        `pointer-events-none absolute inset-0 app-motion-reduce:hidden ${skin.container5}`,
+        'pointer-events-none absolute inset-0 app-motion-reduce:hidden',
+        skin.container5,
         behind
-          ? `-z-10 ${skin.container6}`
+          ? ['-z-10', skin.container6]
           : skin.container7,
       )}
       style={{
@@ -228,7 +229,7 @@ export default function PaperFlipCover({ paper, coverClass, onRevealPaperFolder 
           {(flipped || face === 'returning') && (
             <div
               inert={!flipped}
-              className={cn(faceClass, coverClass, hoverClass, `transform-[rotateY(180deg)] flex-col items-stretch overflow-hidden ${skin.panel}`)}
+              className={cn(faceClass, coverClass, hoverClass, 'transform-[rotateY(180deg)] flex-col items-stretch overflow-hidden', skin.panel)}
             >
               <CoverGlare behind />
               <CoverBack paper={paper} onRevealPaperFolder={onRevealPaperFolder} />

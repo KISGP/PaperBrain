@@ -396,7 +396,8 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                     type="button"
                                     onClick={() => void deleteSession(s.id)}
                                     className={cn(
-                                      `flex cursor-pointer items-center justify-center ${skin.action2}`,
+                                      'flex cursor-pointer items-center justify-center',
+                                      skin.action2,
                                       pendingDelete === s.id
                                         ? skin.ButtonTextDangerText
                                         : skin.hint3,

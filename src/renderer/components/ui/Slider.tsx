@@ -39,7 +39,8 @@ export default function Slider({ value, min, max, step = 1, onChange, label }: S
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
         className={cn(
-          `block cursor-pointer ${skin.SliderPrimitiveThumb}`,
+          'block cursor-pointer',
+          skin.SliderPrimitiveThumb,
           skin.SliderPrimitiveThumb2,
         )}
       />

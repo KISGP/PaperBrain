@@ -25,7 +25,8 @@ function AuthorizationProgress({ step }: { step: 1 | 2 }) {
     <ol
       aria-label="连接进度"
       className={cn(
-        `grid min-h-20 w-full max-w-53 flex-1 grid-cols-1 grid-rows-[1fr_auto_1fr_auto_1fr] before:col-start-1 before:row-start-2 before:row-end-5 before:w-px before:-translate-x-1/2 ${skin.ol}`,
+        'grid min-h-20 w-full max-w-53 flex-1 grid-cols-1 grid-rows-[1fr_auto_1fr_auto_1fr] before:col-start-1 before:row-start-2 before:row-end-5 before:w-px before:-translate-x-1/2',
+        skin.ol,
         step === 2
           ? skin.ol2
           : skin.ol3,
@@ -40,7 +41,8 @@ function AuthorizationProgress({ step }: { step: 1 | 2 }) {
             <span
               aria-hidden="true"
               className={cn(
-                `grid shrink-0 place-items-center ${skin.label}`,
+                'grid shrink-0 place-items-center',
+                skin.label,
                 current || complete
                   ? skin.spanBorderAccentLine
                   : skin.spanBorderChipborder,
@@ -53,7 +55,8 @@ function AuthorizationProgress({ step }: { step: 1 | 2 }) {
             </span>
             <span
               className={cn(
-                `min-w-0 flex-1 ${skin.label2}`,
+                'min-w-0 flex-1',
+                skin.label2,
                 current
                   ? skin.spanBgBlueSoft2
                   : skin.secondary,

@@ -164,7 +164,8 @@ export default function Wordbook() {
       rows={1}
       placeholder="（无释义，点击添加）"
       className={cn(
-        `field-sizing-content min-h-0 wrap-anywhere select-text ${skin.Textarea}`,
+        'field-sizing-content min-h-0 wrap-anywhere select-text',
+        skin.Textarea,
         inPreview ? skin.Textarea2 : skin.Textarea3,
       )}
       value={editId === entry.id

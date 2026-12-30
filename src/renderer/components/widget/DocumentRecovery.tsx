@@ -30,7 +30,7 @@ export function DocumentNotice({ fileName, message, actions, children, expanded,
     )
   }
   return (
-    <div className={cn(`absolute right-3 bottom-3 z-50 max-w-[calc(100%-1.5rem)] overflow-hidden ${skin.container}`, expanded ? 'left-3' : 'w-80')}>
+    <div className={cn('absolute right-3 bottom-3 z-50 max-w-[calc(100%-1.5rem)] overflow-hidden', skin.container, expanded ? 'left-3' : 'w-80')}>
       <div role="status" className={cn('flex items-start', skin.container2)}>
         <FileWarning className={cn('shrink-0', skin.FileWarning)} />
         <div className="min-w-0 flex-1">

@@ -164,6 +164,8 @@ out/                             # electron-vite 产物（可随时删）
 - 组件优先与按钮/图标/条件类名/菜单/输入/模态/z 层级的具体硬约定见 [style-guide.md](./style-guide.md)「组件优先」（Button 三档变体、操作钮带图标、禁裸 `<button>` 与裸输入、条件类名一律 cn()、菜单三件套、ui/Input 五档、Chip/SearchField/DialogFooter、ModalShell/ConfirmDialog、OVERLAY_Z 阶梯）
 - AI 对话类 UI 优先取用 [shadcn AI Elements](https://ui.shadcn.com/docs/ai-elements) 组件：手动复制源码改造（radix 变体，不 npx），shadcn 令牌类改写为项目令牌；原子件入 `components/ui/`、组合件入 `components/widget/`（多域共用时），AI 消息域专用件留 `features/agent/components/ai/`；组件源码在 GitHub 仓库 `apps/v4/registry/bases/radix/ui`（文档页不含源码）
 - 域间引用：渲染层不设域门面，跨 feature 直连具体文件（`@renderer/features/<域>/<文件>`），feature 内同层用 `./`
-- 数据统一使用 `useApp()`。业务组件只保留结构、功能约束和状态选择。视觉类从 `themes/parts/<域>` 具名导入，使用 `cn()` 合并。提交涉及界面的变更前运行 `npm run themes:check`，并按审查清单复核动态样式。
+- 数据统一使用 `useApp()`。业务组件只保留结构、功能约束和状态选择。视觉类从 `themes/parts/<域>` 具名导入，使用 `cn()` 合并。涉及界面的变更还需按审查清单复核动态样式。
+- `paperbrain/no-classname-concat` 禁止在 JSX 的 `className` 和 `cn()` 参数中用模板字符串或字符串加法生成类名。用 `cn('flex', skin.label, className)` 分别传入完整类名。原生 DOM 赋值不在此规则范围内。
+- `npm run lint` 先执行 `npm run lint:eslint`，通过后执行 `npm run lint:themes`。两项可单独运行。项目自定义 ESLint 规则放在 `tools/`，由 `eslint.config.mjs` 注册。跨文件主题检查由 `tools/check-themes.mjs` 执行。
 - 无边框拖拽区：`data-drag-region` 属性（样式表全局规则转 `-webkit-app-region`），按钮区 `no-drag` 工具类
 - 原生文件拖入：`@/lib/ipc` 的 `onDragDropEvent`（HTML5 合成 + `window.api.pathForFile`）

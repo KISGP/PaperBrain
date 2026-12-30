@@ -40,7 +40,8 @@ export function useThemeMenu(setMoreOpen: (open: boolean) => void) {
     >
       <span
         className={cn(
-          `flex-none ${skin.swatch}`,
+          'flex-none',
+          skin.swatch,
           !theme.color && skin.paper,
         )}
         style={theme.color
@@ -130,7 +131,8 @@ export function useThemeMenu(setMoreOpen: (open: boolean) => void) {
                 themeOption(
                   theme,
                   cn(
-                    `h-auto w-full justify-start text-left ${skin.option}`,
+                    'h-auto w-full justify-start text-left',
+                    skin.option,
                     theme.value === pdfTheme && skin.selected,
                   ),
                   () => {

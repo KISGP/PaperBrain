@@ -31,7 +31,7 @@ function Heading({ progress }: { progress: Progress }) {
       <span className={skin.label}>后台任务</span>
       {running > 0 && <span className={skin.label2}>{running}</span>}
       {failed + partial > 0 && (
-        <span className={cn(`flex items-center ${skin.label3}`, failed ? skin.spanTextDangerText : skin.label4)}>
+        <span className={cn('flex items-center', skin.label3, failed ? skin.spanTextDangerText : skin.label4)}>
           <CircleAlert className={skin.CircleAlert} />
           {failed + partial}
           {' 项需处理'}
@@ -105,7 +105,7 @@ function ProgressRing({ progress: { running, failed, partial, ratio } }: { progr
   return (
     <span className={cn('relative grid place-items-center', skin.label5)} aria-hidden="true">
       <svg
-        className={cn(`absolute inset-0 size-full ${skin.svg}`, ratio === null && skin.svg2)}
+        className={cn('absolute inset-0 size-full', skin.svg, ratio === null && skin.svg2)}
         viewBox="0 0 26 26"
         fill="none"
         strokeWidth="2.5"
@@ -129,7 +129,7 @@ function ProgressRing({ progress: { running, failed, partial, ratio } }: { progr
           ? '99+'
           : running}
       </span>
-      {failed + partial > 0 && <span className={cn(`absolute -top-0.5 -right-0.5 ${skin.label7}`, failed ? skin.spanBgDanger : skin.spanBgWant)} />}
+      {failed + partial > 0 && <span className={cn('absolute -top-0.5 -right-0.5', skin.label7, failed ? skin.spanBgDanger : skin.spanBgWant)} />}
     </span>
   )
 }

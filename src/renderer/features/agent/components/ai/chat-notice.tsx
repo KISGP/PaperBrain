@@ -10,7 +10,8 @@ import { CircleAlert, Info } from 'lucide-react'
 export function ChatNotice({ kind, text }: { kind: 'system' | 'error', text: string }) {
   return (
     <Marker className={cn(
-      `items-start select-text ${skin.Marker}`,
+      'items-start select-text',
+      skin.Marker,
       kind === 'error'
         ? skin.Marker2
         : skin.Marker3,

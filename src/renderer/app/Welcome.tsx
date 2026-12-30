@@ -132,11 +132,12 @@ function StepDots({ active, firstLabel }: { active: 1 | 2 | 3, firstLabel: strin
   const labels = [firstLabel, '存储目录', '外观']
   const dotCls = (isActive: boolean): string =>
     cn(
-      `flex flex-none items-center justify-center ${skin.dotCls}`,
+      'flex flex-none items-center justify-center',
+      skin.dotCls,
       isActive ? skin.dotCls2 : skin.dotCls3,
     )
   const labelCls = (isActive: boolean): string =>
-    cn(`flex items-center ${skin.labelCls}`, isActive ? skin.labelCls2 : skin.labelCls3)
+    cn('flex items-center', skin.labelCls, isActive ? skin.labelCls2 : skin.labelCls3)
   return (
     <div className={cn('flex items-center', skin.container)}>
       {labels.map((label, index) => (

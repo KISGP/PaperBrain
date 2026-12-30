@@ -16,7 +16,8 @@ const ITEM
 const TRIGGER
   = cn(
     inputVariants({ size: 'field' }),
-    `flex cursor-pointer items-center justify-between ${skin.TRIGGER}`,
+    'flex cursor-pointer items-center justify-between',
+    skin.TRIGGER,
   )
 
 export interface SelectOption {
@@ -75,7 +76,7 @@ export default function Select({
         <DropdownMenu.Content
           align="start"
           sideOffset={4}
-          className={cn(`pb-menu z-50 max-h-80 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto ${skin.DropdownMenuContent}`, contentClassName)}
+          className={cn('pb-menu z-50 max-h-80 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto', skin.DropdownMenuContent, contentClassName)}
         >
           {options.map(o => (
             <DropdownMenu.Item

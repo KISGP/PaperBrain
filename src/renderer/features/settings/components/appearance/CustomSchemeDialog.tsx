@@ -130,14 +130,16 @@ export default function CustomSchemeDialog({
               >
                 <span
                   className={cn(
-                    `h-8.5 ${skin.label4}`,
+                    'h-8.5',
+                    skin.label4,
                     active ? skin.spanBorderAccent : skin.spanBorderChipborder2,
                   )}
                   style={{ backgroundColor: color }}
                 />
                 <span
                   className={cn(
-                    `text-center ${skin.label5}`,
+                    'text-center',
+                    skin.label5,
                     active ? skin.heading2 : skin.secondary3,
                   )}
                 >
@@ -173,14 +175,16 @@ export default function CustomSchemeDialog({
               >
                 <span
                   className={cn(
-                    `h-8.5 ${skin.label4}`,
+                    'h-8.5',
+                    skin.label4,
                     active ? skin.spanBorderAccent : skin.spanBorderChipborder2,
                   )}
                   style={{ backgroundColor: color }}
                 />
                 <span
                   className={cn(
-                    `text-center ${skin.label5}`,
+                    'text-center',
+                    skin.label5,
                     active ? skin.heading2 : skin.secondary3,
                   )}
                 >

@@ -111,7 +111,7 @@ export default function LatexTabStrip({ activeFile, tabs }: { activeFile: string
                   <ContextMenu.Content className={MENU_PANEL_CLS}>
                     <ContextMenu.Item
                       disabled={tabIndex >= openTabs.length - 1}
-                      className={cn(menuItemCls(false), `data-disabled:pointer-events-none ${skin.ContextMenuItem}`)}
+                      className={cn(menuItemCls(false), 'data-disabled:pointer-events-none', skin.ContextMenuItem)}
                       onSelect={() => {
                         void closeFileTabs(openTabs.slice(tabIndex + 1).map(item => item.fileName))
                       }}
@@ -120,7 +120,7 @@ export default function LatexTabStrip({ activeFile, tabs }: { activeFile: string
                     </ContextMenu.Item>
                     <ContextMenu.Item
                       disabled={openTabs.length <= 1}
-                      className={cn(menuItemCls(false), `data-disabled:pointer-events-none ${skin.ContextMenuItem}`)}
+                      className={cn(menuItemCls(false), 'data-disabled:pointer-events-none', skin.ContextMenuItem)}
                       onSelect={() => {
                         void closeFileTabs(
                           openTabs.filter(item => item.fileName !== tab.fileName).map(item => item.fileName),
@@ -132,7 +132,7 @@ export default function LatexTabStrip({ activeFile, tabs }: { activeFile: string
                     </ContextMenu.Item>
                     <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
                     <ContextMenu.Item
-                      className={cn(menuItemCls(false), `data-disabled:pointer-events-none ${skin.ContextMenuItem}`)}
+                      className={cn(menuItemCls(false), 'data-disabled:pointer-events-none', skin.ContextMenuItem)}
                       onSelect={() => {
                         void closeFileTabs(openTabs.map(item => item.fileName))
                       }}

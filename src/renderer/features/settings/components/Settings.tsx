@@ -284,7 +284,8 @@ function SectionButton({
       aria-pressed={active}
       onClick={() => onSelect(id)}
       className={cn(
-        `relative h-8 w-full justify-start text-left ${skin.action}`,
+        'relative h-8 w-full justify-start text-left',
+        skin.action,
         active && skin.ButtonBgSelected,
       )}
     >
@@ -296,7 +297,8 @@ function SectionButton({
       <Icon
         aria-hidden="true"
         className={cn(
-          `shrink-0 ${skin.Icon}`,
+          'shrink-0',
+          skin.Icon,
           active && skin.Icon2,
         )}
       />

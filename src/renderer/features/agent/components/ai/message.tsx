@@ -30,7 +30,7 @@ function MessageAvatar({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="message-avatar"
-      className={cn(`flex w-fit shrink-0 items-center justify-center self-end overflow-hidden ${skin.container}`, className)}
+      className={cn('flex w-fit shrink-0 items-center justify-center self-end overflow-hidden', skin.container, className)}
       {...props}
     />
   )

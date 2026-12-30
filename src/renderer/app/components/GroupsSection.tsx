@@ -95,7 +95,8 @@ function groupInitial(name: string): string {
 
 function labelCls(open: boolean) {
   return cn(
-    `min-w-0 flex-1 text-left ${skin.labelCls}`,
+    'min-w-0 flex-1 text-left',
+    skin.labelCls,
     open ? skin.labelCls2 : skin.labelCls3,
   )
 }
@@ -165,10 +166,11 @@ function GroupRow({
       onClick={onOpen}
       onKeyDown={onRowKeyDown}
       className={cn(
-        `group relative flex h-8.5 w-full items-center overflow-hidden whitespace-nowrap ${skin.container}`,
+        'group relative flex h-8.5 w-full items-center overflow-hidden whitespace-nowrap',
+        skin.container,
         active && skin.divBgSelected,
         sideOpen && !editing && 'cursor-pointer',
-        isDragging && `z-10 ${skin.container2}`,
+        isDragging && ['z-10', skin.container2],
       )}
     >
       {active
@@ -208,7 +210,8 @@ function GroupRow({
           : (
               <span
                 className={cn(
-                  `flex flex-none items-center justify-center ${skin.label2}`,
+                  'flex flex-none items-center justify-center',
+                  skin.label2,
                   active
                     ? skin.spanBorderTransparent
                     : skin.spanBorderChipborder,
@@ -281,7 +284,8 @@ function GroupRow({
                   <>
                     <span
                       className={cn(
-                        `flex-none group-hover:hidden ${skin.hint}`,
+                        'flex-none group-hover:hidden',
+                        skin.hint,
                         sideOpen ? skin.label4 : skin.label5,
                       )}
                     >
@@ -859,7 +863,8 @@ export default function GroupsSection({
   return (
     <section
       className={cn(
-        `relative flex flex-col ${skin.section}`,
+        'relative flex flex-col',
+        skin.section,
         groupsCollapsed ? 'flex-none' : 'max-h-max min-h-0 flex-1',
       )}
       aria-label="分组"
@@ -867,7 +872,7 @@ export default function GroupsSection({
       <ContextMenu.Root>
         <ContextMenu.Trigger asChild>
           <div className={cn('flex flex-none items-center justify-between', sideOpen ? 'h-6.5' : 'h-8.5')}>
-            <div className={cn(`flex min-w-0 items-center ${skin.container3}`, !sideOpen && 'hidden')}>
+            <div className={cn('flex min-w-0 items-center', skin.container3, !sideOpen && 'hidden')}>
               <Button
                 type="button"
                 variant="ghost"
@@ -890,7 +895,7 @@ export default function GroupsSection({
               variant="ghost"
               type="button"
               size="icon-xs"
-              className={cn(`flex-none ${skin.action3}`, !sideOpen && `h-8.5 w-8 ${skin.action4}`)}
+              className={cn('flex-none', skin.action3, !sideOpen && ['h-8.5 w-8', skin.action4])}
               aria-label={!sideOpen
                 ? '分组'
                 : '新建分组'}

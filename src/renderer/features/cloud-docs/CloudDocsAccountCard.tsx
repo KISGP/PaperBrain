@@ -54,7 +54,7 @@ export default function CloudDocsAccountCard({
           <div className="min-w-0">
             <div className={cn('flex flex-wrap items-center', skin.container2)}>
               <span className={cn('min-w-0', skin.label3)} title={title}>{title}</span>
-              <span aria-live="polite" className={cn(`inline-flex items-center ${skin.spanFontNormal}`, status.tone)}>
+              <span aria-live="polite" className={cn('inline-flex items-center', skin.spanFontNormal, status.tone)}>
                 {state === 'loading'
                   ? <LoaderCircle aria-hidden="true" className={skin.LoaderCircle} />
                   : <span aria-hidden="true" className={skin.label4} />}

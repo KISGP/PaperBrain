@@ -890,8 +890,9 @@ export default function LatexWorkspace({
                         <div className={cn('latex-document-header z-10 flex items-center', skin.latexDocumentHeader)}>
                           <div
                             className={cn(
-                              `flex min-w-0 flex-1 ${skin.container}`,
-                              latex.allowTabAutoHide && editorSettings.latexHideTabsOnScroll && tabsHidden && `pointer-events-none ${skin.container2}`,
+                              'flex min-w-0 flex-1',
+                              skin.container,
+                              latex.allowTabAutoHide && editorSettings.latexHideTabsOnScroll && tabsHidden && ['pointer-events-none', skin.container2],
                             )}
                             inert={latex.allowTabAutoHide && editorSettings.latexHideTabsOnScroll && tabsHidden}
                           >

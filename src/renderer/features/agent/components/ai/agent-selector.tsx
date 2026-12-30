@@ -112,7 +112,7 @@ export function AgentIdentity({
         onSelect={next => next !== id && onChange(next)}
         label={`选择 Agent，当前为 ${displayName}`}
         side="top"
-        className={cn(`h-7 max-w-48 min-w-0 ${skin.AgentMenu}`, className)}
+        className={cn('h-7 max-w-48 min-w-0', skin.AgentMenu, className)}
         trigger={(
           <>
             {identity}
@@ -123,7 +123,7 @@ export function AgentIdentity({
     )
   }
   return (
-    <span className={cn(`flex max-w-48 min-w-0 items-center ${skin.secondary}`, className)} title={displayName}>
+    <span className={cn('flex max-w-48 min-w-0 items-center', skin.secondary, className)} title={displayName}>
       {identity}
     </span>
   )

@@ -26,7 +26,7 @@ export function Section({
 }) {
   return (
     <section className={cn('relative', skin.sectionBorderT)}>
-      <div className={cn(`flex items-center justify-between ${skin.container}`, !collapsed && skin.container2)}>
+      <div className={cn('flex items-center justify-between', skin.container, !collapsed && skin.container2)}>
         <div className={cn('flex items-start', skin.container3)}>
           {collapsible
             ? (

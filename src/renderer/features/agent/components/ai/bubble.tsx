@@ -60,7 +60,7 @@ function BubbleContent({
   return (
     <Comp
       data-slot="bubble-content"
-      className={cn(`w-fit max-w-full min-w-0 overflow-hidden wrap-break-word ${skin.Comp}`, className)}
+      className={cn('w-fit max-w-full min-w-0 overflow-hidden wrap-break-word', skin.Comp, className)}
       {...props}
     />
   )

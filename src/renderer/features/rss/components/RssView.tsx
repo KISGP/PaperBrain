@@ -135,7 +135,8 @@ function RssRow({
       <div className={cn('flex items-start', skin.container)}>
         <span
           className={cn(
-            `flex-none ${skin.label}`,
+            'flex-none',
+            skin.label,
             it.unread ? skin.spanBgAccent : skin.spanBgTransparent,
           )}
         />
@@ -170,7 +171,8 @@ function RssRow({
             ? (
                 <div
                   className={cn(
-                    `max-h-max overflow-hidden whitespace-pre-wrap [interpolate-size:allow-keywords] ${skin.secondary2}`,
+                    'max-h-max overflow-hidden whitespace-pre-wrap [interpolate-size:allow-keywords]',
+                    skin.secondary2,
                     open ? 'h-auto' : 'h-[2lh]',
                   )}
                 >
@@ -203,7 +205,7 @@ function RssRow({
                     type="button"
                     disabled
                     title="已在库"
-                    className={cn(OP_CLS, `cursor-default ${skin.accent}`)}
+                    className={cn(OP_CLS, 'cursor-default', skin.accent)}
                   >
                     <Check size={15} />
                   </Button>
@@ -564,7 +566,8 @@ export default function RssView() {
     <div className={cn('absolute inset-0 flex flex-col overflow-hidden', skin.panel)}>
       <div
         className={cn(
-          `workspace-bar relative z-40 flex flex-none items-center ${skin.workspaceBar}`,
+          'workspace-bar relative z-40 flex flex-none items-center',
+          skin.workspaceBar,
         )}
         data-drag-region
       >
@@ -584,7 +587,8 @@ export default function RssView() {
                   ? `上次刷新失败：${t.error}`
                   : undefined}
                 className={cn(
-                  `flex h-7 flex-none items-center [-webkit-app-region:no-drag] ${skin.action2}`,
+                  'flex h-7 flex-none items-center [-webkit-app-region:no-drag]',
+                  skin.action2,
                   on
                     ? skin.ButtonBgSelected
                     : skin.secondary3,

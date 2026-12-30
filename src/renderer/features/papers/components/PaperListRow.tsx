@@ -136,7 +136,7 @@ function Cell({
     case 'title':
       return (
         <div
-          className={cn(`flex min-w-0 items-center ${skin.container}`, sepCls)}
+          className={cn('flex min-w-0 items-center', skin.container, sepCls)}
           style={cellStyle}
         >
           <span
@@ -171,7 +171,7 @@ function Cell({
       )
     case 'titleTranslation':
       return (
-        <div className={cn(`flex min-w-0 items-center ${skin.container}`, sepCls)} style={cellStyle}>
+        <div className={cn('flex min-w-0 items-center', skin.container, sepCls)} style={cellStyle}>
           <TitleTranslationCell key={p.id} paper={p} />
         </div>
       )
@@ -179,7 +179,8 @@ function Cell({
       return (
         <div
           className={cn(
-            `flex min-w-0 items-center ${skin.secondary}`,
+            'flex min-w-0 items-center',
+            skin.secondary,
             sepCls,
           )}
           style={cellStyle}
@@ -192,7 +193,8 @@ function Cell({
       return (
         <div
           className={cn(
-            `flex items-center ${skin.hint}`,
+            'flex items-center',
+            skin.hint,
             sepCls,
           )}
           style={cellStyle}
@@ -204,7 +206,8 @@ function Cell({
       return (
         <div
           className={cn(
-            `flex min-w-0 items-center ${skin.hint2}`,
+            'flex min-w-0 items-center',
+            skin.hint2,
             sepCls,
           )}
           style={cellStyle}
@@ -217,7 +220,8 @@ function Cell({
       return (
         <div
           className={cn(
-            `flex min-w-0 items-center ${skin.hint2}`,
+            'flex min-w-0 items-center',
+            skin.hint2,
             sepCls,
           )}
           style={cellStyle}
@@ -230,7 +234,7 @@ function Cell({
     case 'readingSeconds':
       return (
         <div
-          className={cn(`flex min-w-0 items-center ${skin.secondary2}`, sepCls)}
+          className={cn('flex min-w-0 items-center', skin.secondary2, sepCls)}
           style={cellStyle}
           title={p.readingSeconds
             ? readingDuration(p.readingSeconds, true)
@@ -245,7 +249,7 @@ function Cell({
       )
     case 'readingDays':
       return (
-        <div className={cn(`flex min-w-0 items-center ${skin.container}`, sepCls)} style={cellStyle}>
+        <div className={cn('flex min-w-0 items-center', skin.container, sepCls)} style={cellStyle}>
           {p.readingDays && <ReadingCurve key={p.id} days={p.readingDays} />}
         </div>
       )
@@ -253,7 +257,8 @@ function Cell({
       return (
         <div
           className={cn(
-            `flex min-w-0 items-center ${skin.secondary}`,
+            'flex min-w-0 items-center',
+            skin.secondary,
             sepCls,
           )}
           style={cellStyle}
@@ -302,7 +307,8 @@ function TagCell({ p, tagIndex, sepCls, cellStyle }: {
   return (
     <div
       className={cn(
-        `flex min-w-0 items-center overflow-hidden ${skin.container2}`,
+        'flex min-w-0 items-center overflow-hidden',
+        skin.container2,
         sepCls,
       )}
       style={cellStyle}
