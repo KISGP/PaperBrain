@@ -10,6 +10,7 @@ import { PaperFields } from '@renderer/features/add/components/fields'
 import { type FormState } from '@renderer/features/add/lib/form'
 import { type QueueRow } from '@renderer/features/add/store'
 import { cn } from '@renderer/lib/cn'
+import { QueuePanel as skin } from '@renderer/themes/parts/add'
 import { ChevronDown, ChevronRight, FileText, RefreshCw, X } from 'lucide-react'
 import { useState } from 'react'
 
@@ -18,17 +19,17 @@ import { useState } from 'react'
  */
 function StatusChip({ row }: { row: QueueRow }) {
   if (row.dup)
-    return <span className="flex-none text-faint">已在库</span>
+    return <span className={cn('flex-none', skin.hint)}>已在库</span>
   if (row.submitError) {
     return (
-      <span className="flex-none text-danger-text" title={row.submitError}>
+      <span className={cn('flex-none', skin.spanTextDangerText)} title={row.submitError}>
         入库失败
       </span>
     )
   }
   if (row.status === 'failed') {
     return (
-      <span className="flex-none text-danger-text" title={row.error ?? ''}>
+      <span className={cn('flex-none', skin.spanTextDangerText)} title={row.error ?? ''}>
         提取失败
       </span>
     )
@@ -69,8 +70,8 @@ function QueueRowItem({
     <div>
       <div
         className={cn(
-          'flex cursor-pointer items-start gap-1.5 py-1.5 pr-2 pl-1.5 transition-colors',
-          selected ? 'bg-blue-soft' : 'hover:bg-hover',
+          `flex cursor-pointer items-start ${skin.container}`,
+          selected ? skin.divBgBlueSoft : skin.action,
         )}
         onClick={onSelect}
       >
@@ -78,7 +79,7 @@ function QueueRowItem({
           variant="ghost"
           type="button"
           size="icon-xs"
-          className="mt-1 flex-none"
+          className={cn('flex-none', skin.action2)}
           onClick={onToggle}
           aria-label={expanded ? '收起' : '展开全部字段'}
           aria-expanded={expanded}
@@ -89,16 +90,16 @@ function QueueRowItem({
         </Button>
         <FileText
           size={16}
-          className={cn('mt-2 flex-none', row.status === 'failed'
-            ? 'text-faint'
-            : 'text-accent')}
+          className={cn(`flex-none ${skin.FileText}`, row.status === 'failed'
+            ? skin.FileText2
+            : skin.FileText3)}
         />
         <div className="min-w-0 flex-1">
           <Input
             size="prop"
             className={cn(
-              'py-1 font-medium',
-              row.status === 'failed' && 'text-faint disabled:opacity-100',
+              skin.Input,
+              row.status === 'failed' && skin.Input2,
             )}
             value={row.form.title}
             placeholder={row.status === 'failed'
@@ -109,17 +110,17 @@ function QueueRowItem({
             disabled={row.status === 'failed'}
             onChange={e => onEdit({ title: e.target.value })}
           />
-          <div className="flex items-center gap-1 px-2 text-xs text-faint">
-            <span className="max-w-[45%] flex-none truncate">{row.name}</span>
+          <div className={cn('flex items-center', skin.hint2)}>
+            <span className={cn('max-w-[45%] flex-none', skin.label)}>{row.name}</span>
             {row.form.authors
               ? (
                   <>
                     <span className="flex-none">·</span>
-                    <span className="truncate">{row.form.authors}</span>
+                    <span className={skin.label}>{row.form.authors}</span>
                   </>
                 )
               : null}
-            <span className="ml-auto flex items-center gap-1 pl-2">
+            <span className={cn('flex items-center', skin.label2)}>
               <StatusChip row={row} />
             </span>
           </div>
@@ -130,7 +131,7 @@ function QueueRowItem({
                 variant="ghost"
                 type="button"
                 size="sm"
-                className="mt-1 flex-none px-1.5"
+                className={cn('flex-none', skin.action3)}
                 onClick={onRetry}
                 title="重新提取"
               >
@@ -143,7 +144,7 @@ function QueueRowItem({
           variant="ghost"
           type="button"
           size="icon-sm"
-          className="mt-1 flex-none"
+          className={cn('flex-none', skin.action2)}
           onClick={onRemove}
           aria-label="移除该文件"
           title="移除"
@@ -153,7 +154,7 @@ function QueueRowItem({
       </div>
       {expanded
         ? (
-            <div className="divide-y divide-hairline border-t border-hairline">
+            <div className={skin.divBorderT}>
               <PaperFields
                 idPrefix={row.id}
                 layout="row"
@@ -197,7 +198,7 @@ export default function QueuePanel({
     })
 
   return (
-    <div className="divide-y divide-hairline overflow-hidden rounded-lg border border-panel-border bg-panel">
+    <div className={cn('overflow-hidden', skin.container2)}>
       {rows.map(row => (
         <QueueRowItem
           key={row.id}

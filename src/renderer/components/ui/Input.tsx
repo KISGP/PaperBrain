@@ -7,19 +7,20 @@
 
 import type * as React from 'react'
 import { cn } from '@renderer/lib/cn'
+import { Input as skin } from '@renderer/themes/parts/components'
 import { cva, type VariantProps } from 'class-variance-authority'
 
 const inputVariants = cva(
-  'w-full min-w-0 rounded-md text-base text-text transition-colors outline-none placeholder:text-faint disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
+  `w-full min-w-0 disabled:pointer-events-none disabled:cursor-not-allowed ${skin.inputVariants}`,
   {
     variants: {
       size: {
-        field: 'h-8 border border-chipborder bg-panel px-2.5 hover:border-accent-line focus:border-accent',
-        lg: 'h-9 border border-panel-border bg-panel px-3 hover:border-accent-line focus:border-accent',
-        inline: 'rounded border border-accent bg-panel px-1 py-0.5',
-        prop: 'rounded bg-transparent px-2 py-1.5 hover:bg-hover focus:bg-chipbg',
-        bare: 'h-auto border-0 bg-transparent px-2 py-1.5',
-        underline: 'rounded-none border-0 border-b border-hairline bg-transparent px-0 py-1.25 text-sm focus:border-accent',
+        field: `h-(--control-height) ${skin.field}`,
+        lg: `h-(--control-height-lg) ${skin.lg}`,
+        inline: skin.inline,
+        prop: skin.prop,
+        bare: `h-auto ${skin.bare}`,
+        underline: skin.underline,
       },
     },
     defaultVariants: {
@@ -40,7 +41,7 @@ function Input({
       data-slot="input"
       data-size={size}
       // 单行输入行高压到字号本身：分数缩放下文字行框不触下边框；组件层添加，共享档保持多行 Textarea 的行距
-      className={cn('leading-none', inputVariants({ size }), className)}
+      className={cn(skin.input, inputVariants({ size }), className)}
       {...props}
     />
   )

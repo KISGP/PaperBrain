@@ -2,6 +2,8 @@ import { Button } from '@renderer/components/ui/Button'
 import { Chip } from '@renderer/components/ui/Chip'
 import { Input } from '@renderer/components/ui/Input'
 import { TagChip } from '@renderer/components/ui/TagChip'
+import { cn } from '@renderer/lib/cn'
+import { VenueTags as skin } from '@renderer/themes/parts/tags'
 import { isPlaceholderVenue, type VenueTagChange } from '@shared/easyScholar'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
 import { type Tag, type Venue } from '@shared/types'
@@ -77,9 +79,9 @@ export default function VenueTags({ venue, tags, onEditingChange }: {
   }
 
   return (
-    <section className="mt-6" aria-labelledby="venue-tags-title">
-      <div className="flex min-h-7 items-center justify-between gap-2">
-        <h3 id="venue-tags-title" className="text-sm font-semibold text-muted" title={canRefresh ? undefined : lastResult}>
+    <section className={skin.section} aria-labelledby="venue-tags-title">
+      <div className={cn('flex min-h-7 items-center justify-between', skin.container)}>
+        <h3 id="venue-tags-title" className={skin.h3} title={canRefresh ? undefined : lastResult}>
           期刊标签
         </h3>
         {canRefresh && (
@@ -89,7 +91,7 @@ export default function VenueTags({ venue, tags, onEditingChange }: {
           </Button>
         )}
       </div>
-      <div className="mt-3 flex max-h-44 flex-wrap items-center gap-1.5 overflow-y-auto">
+      <div className={cn('flex max-h-44 flex-wrap items-center overflow-y-auto', skin.container2)}>
         {data?.tagIds.map((id) => {
           const tag = tagIndex.get(id)
           if (!tag)
@@ -111,7 +113,7 @@ export default function VenueTags({ venue, tags, onEditingChange }: {
         {draft === null
           ? (
               <Chip
-                className="gap-1"
+                className={skin.Chip}
                 disabled={changeTag.isPending}
                 onClick={() => {
                   setDraft('')
@@ -147,7 +149,7 @@ export default function VenueTags({ venue, tags, onEditingChange }: {
                 aria-label="新建标签"
                 spellCheck={false}
                 placeholder="新标签名，支持 a/b"
-                className="h-pane-label w-44 rounded-full border-accent-line px-3 py-0 text-sm"
+                className={cn('h-pane-label w-44', skin.Input)}
               />
             )}
       </div>

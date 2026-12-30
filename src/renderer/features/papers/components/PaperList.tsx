@@ -25,6 +25,7 @@ import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { tasksByPaper, useDownloads } from '@renderer/store/downloads'
 import { useUiStore } from '@renderer/store/store'
+import { PaperList as skin } from '@renderer/themes/parts/papers'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { type BulkPaperSpec, type Paper, type PaperFilter, type PaperSortDir, type PaperSortKey } from '@shared/types'
 import { useQueryClient } from '@tanstack/react-query'
@@ -579,7 +580,7 @@ export default function PaperList({
 
   return (
     <div
-      className="absolute inset-0 flex flex-col overflow-hidden bg-panel"
+      className={cn('absolute inset-0 flex flex-col overflow-hidden', skin.panel)}
       onKeyDown={onKeyDown}
       onClick={(e) => {
         if (e.target === e.currentTarget)
@@ -589,57 +590,59 @@ export default function PaperList({
       {/* 不带拖拽区：app-region 按树序并集结算，工具行的 drag 会盖回浮动窗控的 no-drag；条带拖拽由顶栏行兜底 */}
       <div
         className={cn(
-          'relative z-40 flex h-11 flex-none items-center gap-1 border-b border-hairline',
+          `relative z-40 flex h-11 flex-none items-center ${skin.container}`,
           'paper-toolbar',
-          inspectorOpen ? 'pr-3' : 'pr-titlebar-reserve',
-          toolbarStart ? 'pl-pane-label' : 'pl-3',
+          inspectorOpen ? skin.container2 : skin.container3,
+          toolbarStart ? skin.container4 : skin.container5,
         )}
       >
         {toolbarStart}
-        <ListLayoutSwitch />
-        <Button
-          variant="ghost"
-          type="button"
-          size="icon-sm"
-          aria-pressed={selectMode}
-          aria-label="多选"
-          title="多选"
-          onClick={() => {
-            setSelectMode((v) => {
-              const nv = !v
-              if (!nv)
-                clearSelect()
-              return nv
-            })
-          }}
-          className={cn('[-webkit-app-region:no-drag]', selectMode && 'bg-hover text-text')}
-        >
-          <CheckSquare />
-        </Button>
-        <TitleTranslationMenu filter={filter} />
-        <ResetSortButton />
-        {selectMode
-          ? (
-              <Button
-                variant="ghost"
-                type="button"
-                size="sm"
-                aria-pressed={selectAll}
-                className={cn(
-                  'px-2 [-webkit-app-region:no-drag]',
-                  selectAll && 'bg-hover text-text',
-                )}
-                onClick={toggleSelectAll}
-              >
-                <CheckSquare />
-                {selectAll ? '取消全选' : '全选'}
-              </Button>
-            )
-          : null}
-        <div className="ml-auto flex flex-none items-center gap-1">
+        <div className={cn('library-actions flex min-w-0 items-center', skin.container)}>
+          <ListLayoutSwitch />
+          <Button
+            variant="ghost"
+            type="button"
+            size="icon-sm"
+            aria-pressed={selectMode}
+            aria-label="多选"
+            title="多选"
+            onClick={() => {
+              setSelectMode((v) => {
+                const nv = !v
+                if (!nv)
+                  clearSelect()
+                return nv
+              })
+            }}
+            className={cn('[-webkit-app-region:no-drag]', selectMode && skin.action)}
+          >
+            <CheckSquare />
+          </Button>
+          <TitleTranslationMenu filter={filter} />
+          <ResetSortButton />
+          {selectMode
+            ? (
+                <Button
+                  variant="ghost"
+                  type="button"
+                  size="sm"
+                  aria-pressed={selectAll}
+                  className={cn(
+                    `[-webkit-app-region:no-drag] ${skin.action2}`,
+                    selectAll && skin.action,
+                  )}
+                  onClick={toggleSelectAll}
+                >
+                  <CheckSquare />
+                  {selectAll ? '取消全选' : '全选'}
+                </Button>
+              )
+            : null}
+        </div>
+        <div className={cn('flex flex-none items-center', skin.container6)}>
           {showTotal
             ? (
-                <span className="pr-1 text-sm text-faint tabular-nums">
+                <span className={skin.hint}>
                   共
                   {' '}
                   {win.total}
@@ -654,7 +657,7 @@ export default function PaperList({
       <div className="relative min-h-0 flex-1">
         {win.total === 0
           ? (
-              <div className="flex flex-col items-center gap-2 px-3 py-4.5 text-center text-sm text-faint">
+              <div className={cn('flex flex-col items-center text-center', skin.hint2)}>
                 <span>
                   {win.error
                     ? `加载失败：${win.error}`
@@ -856,7 +859,7 @@ export default function PaperList({
                 onConfirm={() => void confirmDeleteAttachmentFolder()}
                 onCancel={() => setFolderDeletePrompt(null)}
               >
-                <div className="mt-2 text-base break-all text-text">
+                <div className={cn('break-all', skin.container7)}>
                   {folderDeletePrompt.path}
                 </div>
               </ConfirmDialog>

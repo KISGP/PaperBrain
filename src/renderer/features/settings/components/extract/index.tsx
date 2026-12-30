@@ -11,7 +11,9 @@ import Switch from '@renderer/components/ui/Switch'
 import ExtractModelsSettings from '@renderer/features/settings/components/extract/ExtractModelsSettings'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
+import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
+import { index as skin } from '@renderer/themes/parts/settings'
 import { normalizeOnnxGpuDeviceId, normalizeOnnxInferenceDevice, ONNX_INFERENCE_DEVICE_OPTIONS, type OnnxGpuDevice, type OnnxInferenceDevice } from '@shared/lib/inferenceDevice'
 import {
   clampRange,
@@ -117,34 +119,34 @@ function ExtractRecordsTable({
     return <EmptyHint text="暂无任务记录" />
   }
   return (
-    <div className="max-h-80 overflow-auto rounded-md border border-panel-border bg-panel">
-      <table className="w-full table-fixed border-collapse">
+    <div className={cn('max-h-80 overflow-auto', skin.container11)}>
+      <table className={cn('w-full table-fixed', skin.table)}>
         <thead>
-          <tr className="text-xs text-faint">
-            <th className="sticky top-0 z-1 w-18 border-b border-hairline bg-panel px-3 py-1.5 text-left font-normal">
+          <tr className={skin.tr}>
+            <th className={cn('sticky top-0 z-1 w-18 text-left', skin.th)}>
               状态
             </th>
-            <th className="sticky top-0 z-1 w-13 border-b border-hairline bg-panel px-3 py-1.5 text-left font-normal">
+            <th className={cn('sticky top-0 z-1 w-13 text-left', skin.th)}>
               类型
             </th>
-            <th className="sticky top-0 z-1 border-b border-hairline bg-panel px-3 py-1.5 text-left font-normal">
+            <th className={cn('sticky top-0 z-1 text-left', skin.th)}>
               论文
             </th>
-            <th className="sticky top-0 z-1 w-24 border-b border-hairline bg-panel px-3 py-1.5 text-right font-normal">
+            <th className={cn('sticky top-0 z-1 w-24 text-right', skin.th)}>
               结果
             </th>
-            <th className="sticky top-0 z-1 w-24 border-b border-hairline bg-panel px-3 py-1.5 text-right font-normal">
+            <th className={cn('sticky top-0 z-1 w-24 text-right', skin.th)}>
               时间
             </th>
           </tr>
         </thead>
         <tbody>
           {tasks.map(t => (
-            <tr key={t.id} className="border-t border-hairline text-sm">
-              <td className="px-3 py-1.5 text-muted">
+            <tr key={t.id} className={skin.tr2}>
+              <td className={skin.td}>
                 {TASK_STATE_LABEL[t.state] ?? t.state}
               </td>
-              <td className="px-3 py-1.5 text-muted">
+              <td className={skin.td}>
                 {t.kind === 'figures'
                   ? '图表'
                   : t.kind === 'formulas' || t.kind === 'formulaAt'
@@ -153,18 +155,18 @@ function ExtractRecordsTable({
                       ? '翻译检测'
                       : '摘要'}
               </td>
-              <td className="px-3 py-1.5">
+              <td className={skin.td2}>
                 <span
-                  className="block truncate text-text"
+                  className={cn('block', skin.label6)}
                   title={t.title ?? t.pdfPath}
                 >
                   {t.title || t.pdfPath.split(/[\\/]/).pop() || t.pdfPath}
                 </span>
               </td>
-              <td className="px-3 py-1.5 text-right text-muted">
+              <td className={cn('text-right', skin.td)}>
                 {taskResultText(t)}
               </td>
-              <td className="px-3 py-1.5 text-right text-faint tabular-nums">
+              <td className={cn('text-right', skin.td3)}>
                 {fmtTaskTime(t.finishedAt ?? t.createdAt)}
               </td>
             </tr>
@@ -364,8 +366,8 @@ export default function ExtractPanel() {
       </SectionCard>
       <GroupCaption>任务记录</GroupCaption>
       <SectionCard>
-        <div className="py-3">
-          <div className="mb-2 flex items-center justify-end text-sm text-muted">
+        <div className={skin.container2}>
+          <div className={cn('flex items-center justify-end', skin.secondary5)}>
             最近
             {' '}
             {tasks.length}

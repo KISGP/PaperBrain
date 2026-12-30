@@ -7,11 +7,13 @@ import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { Textarea } from '@renderer/components/ui/Textarea'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { CloudDocActionsMenu, CloudDocsToolbar } from '@renderer/features/cloud-docs/components/CloudDocsActions'
+import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@renderer/features/cloud-docs/components/layout'
 import InfiniteListStates from '@renderer/features/cloud-docs/InfiniteListStates'
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
-import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@renderer/styles/cloudDocs'
-import { menuItemCls } from '@renderer/styles/menu'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { cn } from '@renderer/lib/cn'
+import { TencentDocsPage as skin } from '@renderer/themes/parts/cloudDocs'
+import { menuItemCls } from '@renderer/themes/shared/menu'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { type TencentDocsEntry } from '@shared/cloudDocs/tencentDocs'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, FilePlus2, FileText, Folder, Home, Plus, RefreshCw } from 'lucide-react'
@@ -42,16 +44,16 @@ function DocumentActions({ file, editorFallback, openingBrowser, onOpenInBrowser
   const url = file.url
 
   return (
-    <ModalShell z={OVERLAY_Z.modal} ariaLabel={file.title || '腾讯文档'} panelClassName="w-full max-w-lg p-5">
+    <ModalShell z={OVERLAY_Z.modal} ariaLabel={file.title || '腾讯文档'} panelClassName={`w-full max-w-lg ${skin.ModalShell}`}>
       <form
-        className="space-y-3"
+        className={skin.form}
         onSubmit={(event) => {
           event.preventDefault()
           if (!busy && smart.data && content.trim())
             append.mutate()
         }}
       >
-        <h2 className="text-md font-semibold wrap-break-word text-text">{file.title || '无标题文档'}</h2>
+        <h2 className={cn('wrap-break-word', skin.h2)}>{file.title || '无标题文档'}</h2>
         {editorFallback
           ? url
             ? (
@@ -60,14 +62,14 @@ function DocumentActions({ file, editorFallback, openingBrowser, onOpenInBrowser
                   在浏览器打开
                 </Button>
               )
-            : <p className="text-sm text-muted">此文档未返回网页链接。</p>
+            : <p className={skin.secondary}>此文档未返回网页链接。</p>
           : null}
         {smart.isPending
-          ? <p role="status" className="text-sm text-muted">正在读取文档类型…</p>
+          ? <p role="status" className={skin.secondary}>正在读取文档类型…</p>
           : null}
         {smart.isError
           ? (
-              <div className="flex items-center gap-2 text-sm text-danger-text">
+              <div className={cn('flex items-center', skin.divTextDangerText)}>
                 <p role="alert">{smart.error.message}</p>
                 <Button variant="ghost" size="sm" type="button" disabled={smart.isFetching} onClick={() => void smart.refetch()}>
                   <RefreshCw />
@@ -78,12 +80,12 @@ function DocumentActions({ file, editorFallback, openingBrowser, onOpenInBrowser
           : null}
         {smart.data
           ? (
-              <label className="block space-y-1.5 text-sm text-text">
+              <label className={cn('block', skin.label)}>
                 <span>追加正文</span>
                 <Textarea
                   rows={6}
                   maxLength={100_000}
-                  className="px-3"
+                  className={skin.Textarea}
                   placeholder="输入文本或 Markdown，追加到文档末尾"
                   disabled={busy}
                   value={content}
@@ -93,10 +95,10 @@ function DocumentActions({ file, editorFallback, openingBrowser, onOpenInBrowser
             )
           : null}
         {smart.data === false && !editorFallback
-          ? <p className="text-sm text-muted">仅腾讯智能文档支持追加正文。</p>
+          ? <p className={skin.secondary}>仅腾讯智能文档支持追加正文。</p>
           : null}
         {append.isError
-          ? <p role="alert" className="text-sm text-danger-text">{append.error.message}</p>
+          ? <p role="alert" className={skin.pTextDangerText}>{append.error.message}</p>
           : null}
         <DialogFooter
           cancel={{ label: '关闭', onClick: onClose, disabled: busy }}
@@ -164,16 +166,16 @@ function DocumentList() {
         refreshing={files.isFetching}
         onRefresh={() => void client.resetQueries({ queryKey: folderKey })}
         leading={(
-          <nav aria-label="腾讯文档目录" className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <nav aria-label="腾讯文档目录" className={cn('flex min-w-0 flex-wrap items-center', skin.nav)}>
             <Button type="button" variant="ghost" size="sm" disabled={!path.length || create.isPending} onClick={() => setPath([])}>
               <Home />
               我的文档
             </Button>
             {path.map((folder, index) => (
-              <span className="flex min-w-0 items-center gap-1.5 text-muted" key={folder.id}>
+              <span className={cn('flex min-w-0 items-center', skin.secondary2)} key={folder.id}>
                 /
                 {index === path.length - 1
-                  ? <span className="truncate text-sm text-text" aria-current="page">{folder.title}</span>
+                  ? <span className={skin.label2} aria-current="page">{folder.title}</span>
                   : <Button type="button" variant="ghost" size="sm" disabled={create.isPending} onClick={() => setPath(path.slice(0, index + 1))}>{folder.title}</Button>}
               </span>
             ))}
@@ -197,7 +199,7 @@ function DocumentList() {
       {title !== null
         ? (
             <form
-              className="flex shrink-0 flex-wrap items-center gap-2 rounded-md border border-panel-border p-3"
+              className={cn('flex shrink-0 flex-wrap items-center', skin.form2)}
               onSubmit={(event) => {
                 event.preventDefault()
                 if (!create.isPending && title.trim())
@@ -213,13 +215,13 @@ function DocumentList() {
               </Button>
               <Button type="button" size="sm" variant="ghost" disabled={create.isPending} onClick={() => setTitle(null)}>取消</Button>
               {create.isError
-                ? <p role="alert" className="w-full text-sm text-danger-text">{create.error.message}</p>
+                ? <p role="alert" className={cn('w-full', skin.pTextDangerText)}>{create.error.message}</p>
                 : null}
             </form>
           )
         : null}
       <ScrollPane className={CLOUD_DOCS_LIST_CLS}>
-        <div className="flex min-w-0 flex-1 flex-col p-2">
+        <div className={cn('flex min-w-0 flex-1 flex-col', skin.container)}>
           <InfiniteListStates
             query={files}
             hasItems={entries.length > 0}
@@ -229,7 +231,7 @@ function DocumentList() {
           >
             {entries.length > 0
               ? (
-                  <ul className="space-y-0.5">
+                  <ul className={skin.ul}>
                     {entries.map((entry) => {
                       const name = entry.title || '无标题'
                       const url = entry.url
@@ -251,9 +253,9 @@ function DocumentList() {
                             }}
                           >
                             {entry.isFolder
-                              ? <Folder aria-hidden="true" className="text-muted" />
-                              : <FileText aria-hidden="true" className="text-muted" />}
-                            <span className="min-w-0 flex-1 truncate text-left" title={name}>{name}</span>
+                              ? <Folder aria-hidden="true" className={skin.Folder} />
+                              : <FileText aria-hidden="true" className={skin.FileText} />}
+                            <span className={cn('min-w-0 flex-1 text-left', skin.label3)} title={name}>{name}</span>
                           </Button>
                           {!entry.isFolder
                             ? (
@@ -261,13 +263,13 @@ function DocumentList() {
                                   {url
                                     ? (
                                         <DropdownMenu.Item className={menuItemCls(false)} disabled={openInBrowser.isPending} onSelect={() => openInBrowser.mutate(url)}>
-                                          <ExternalLink aria-hidden="true" className="size-3.5" />
+                                          <ExternalLink aria-hidden="true" className={skin.ExternalLink} />
                                           在浏览器打开
                                         </DropdownMenu.Item>
                                       )
                                     : null}
                                   <DropdownMenu.Item className={menuItemCls(false)} onSelect={() => setSelected({ file: entry })}>
-                                    <FilePlus2 aria-hidden="true" className="size-3.5" />
+                                    <FilePlus2 aria-hidden="true" className={skin.FilePlus2} />
                                     追加正文
                                   </DropdownMenu.Item>
                                 </CloudDocActionsMenu>
@@ -307,17 +309,17 @@ export default function TencentDocsPage({ openSettings }: { openSettings: () => 
     retry: false,
   })
   return (
-    <section className="flex h-full flex-col bg-panel" aria-label="腾讯文档">
-      <header className="relative z-40 flex h-11 shrink-0 items-center gap-6 border-b border-hairline pr-titlebar-reserve pl-5" data-drag-region>
-        <h1 className="shrink-0 font-semibold whitespace-nowrap text-text">腾讯文档</h1>
+    <section className={cn('flex h-full flex-col', skin.sectionBgPanel)} aria-label="腾讯文档">
+      <header className={cn('workspace-bar relative z-40 flex h-11 shrink-0 items-center', skin.header)} data-drag-region>
+        <h1 className={cn('shrink-0 whitespace-nowrap', skin.h1)}>腾讯文档</h1>
         <TitlebarControlsSlot />
       </header>
       {status.isPending
-        ? <p role="status" className="m-5 text-sm text-muted">正在读取腾讯文档连接…</p>
+        ? <p role="status" className={skin.secondary3}>正在读取腾讯文档连接…</p>
         : status.isError
           ? (
-              <div className="m-5 space-y-3">
-                <p role="alert" className="text-sm text-danger-text">{status.error.message}</p>
+              <div className={skin.container2}>
+                <p role="alert" className={skin.pTextDangerText}>{status.error.message}</p>
                 <Button variant="ghost" onClick={() => void status.refetch()}>
                   <RefreshCw />
                   重试
@@ -327,7 +329,7 @@ export default function TencentDocsPage({ openSettings }: { openSettings: () => 
           : status.data.connected
             ? <DocumentList />
             : (
-                <div className="m-5 space-y-3 text-sm text-muted">
+                <div className={skin.secondary4}>
                   <p>连接腾讯文档后即可浏览文档和创建智能文档。</p>
                   <Button variant="ghost" onClick={openSettings}>
                     <ExternalLink />

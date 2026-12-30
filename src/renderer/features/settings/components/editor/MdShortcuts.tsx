@@ -12,6 +12,7 @@ import { effectiveMdBinding, isRecordableKey, MD_SHORTCUT_ACTIONS, mdKeyDisplay,
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
+import { MdShortcuts as skin } from '@renderer/themes/parts/settings'
 import { RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -39,7 +40,7 @@ function MdShortcutRow({
   const modified = action.id in diff
   const note = overriddenBy
     ? (
-        <span className="text-want-text">
+        <span className={skin.label}>
           键位已让给「
           {overriddenBy}
           」
@@ -49,7 +50,7 @@ function MdShortcutRow({
       ? (
           hint
             ? (
-                <span className="text-want-text">{hint}</span>
+                <span className={skin.label}>{hint}</span>
               )
             : (
                 '按下新组合；Esc 取消，Backspace/Delete 清除绑定。'
@@ -64,7 +65,7 @@ function MdShortcutRow({
           {action.label}
           {action.docOnly
             ? (
-                <span className="ml-1.5 text-sm text-faint">仅整页笔记</span>
+                <span className={skin.hint}>仅整页笔记</span>
               )
             : null}
         </>
@@ -79,7 +80,7 @@ function MdShortcutRow({
                     variant="ghost"
                     type="button"
                     size="sm"
-                    className="h-8 px-1"
+                    className={cn('h-8', skin.action)}
                     aria-label={`恢复「${action.label}」默认快捷键`}
                     onClick={onRestore}
                   >
@@ -95,14 +96,14 @@ function MdShortcutRow({
             onClick={onRecord}
             className={cn(
               inputVariants({ size: 'field' }),
-              'w-33 flex-none tabular-nums',
+              `w-33 flex-none ${skin.action2}`,
               recording
-                ? 'border-accent bg-hover text-accent hover:border-accent'
+                ? skin.ButtonBorderAccent
                 : value === null
-                  ? 'text-faint hover:bg-hover'
+                  ? skin.hint2
                   : modified
-                    ? 'text-accent hover:bg-hover'
-                    : 'hover:bg-hover',
+                    ? skin.accent
+                    : skin.action3,
             )}
           >
             {recording

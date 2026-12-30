@@ -5,6 +5,8 @@
 
 import { Button } from '@renderer/components/ui/Button'
 import Slider from '@renderer/components/ui/Slider'
+import { cn } from '@renderer/lib/cn'
+import { ProgressRing as skin } from '@renderer/themes/parts/papers'
 import { type Paper, type PaperPatch } from '@shared/types'
 import { RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -77,9 +79,9 @@ export default function ProgressRing({
         title={`阅读进度 ${val}%`}
         aria-label={`阅读进度 ${val}%`}
         onClick={() => setOpen(o => !o)}
-        className="h-5 px-1 [&_svg]:size-4"
+        className={cn('h-5', skin.action)}
       >
-        <svg width="16" height="16" viewBox="0 0 18 18" className="flex-none -rotate-90">
+        <svg width="16" height="16" viewBox="0 0 18 18" className={cn('flex-none', skin.svg)}>
           <circle cx="9" cy="9" r={R} fill="none" stroke="var(--color-hairline)" strokeWidth="2.5" />
           <circle
             cx="9"
@@ -90,20 +92,20 @@ export default function ProgressRing({
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeDasharray={`${dash} ${C}`}
-            className="transition-[stroke-dasharray] duration-200"
+            className={skin.circle}
           />
         </svg>
-        <span className="w-8 shrink-0 text-right tabular-nums">
+        <span className={cn('w-8 shrink-0 text-right', skin.label)}>
           {val}
           %
         </span>
       </Button>
       {open
         ? (
-            <div className="absolute top-full right-0 z-20 mt-1 w-44 rounded-md border border-panel-border bg-panel p-2.5 shadow-pb-md">
-              <div className="mb-1.5 flex items-center justify-between text-xs text-muted">
+            <div className={cn('absolute top-full right-0 z-20 w-44', skin.container)}>
+              <div className={cn('flex items-center justify-between', skin.secondary)}>
                 <span>阅读进度</span>
-                <span className="text-text tabular-nums">
+                <span className={skin.label2}>
                   {val}
                   %
                 </span>
@@ -121,7 +123,7 @@ export default function ProgressRing({
                 type="button"
                 size="xs"
                 onClick={() => void resetToAuto()}
-                className="mt-1.5 h-5 w-full"
+                className={cn('h-5 w-full', skin.action2)}
               >
                 <RotateCcw />
                 恢复自动估算

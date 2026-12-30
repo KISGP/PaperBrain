@@ -8,8 +8,9 @@ import { cn } from '@renderer/lib/cn'
 import { broadcastUiFontSize, UI_FONT_SIZES } from '@renderer/lib/fonts'
 import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
-import { broadcastUiTheme, broadcastUiThemeScheme, normalizeTheme, THEME_OPTIONS } from '@renderer/lib/theme'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { Welcome as skin } from '@renderer/themes/parts/app'
+import { broadcastUiTheme, broadcastUiThemeScheme, normalizeTheme, THEME_OPTIONS } from '@renderer/themes/runtime'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { normalizeUiFontSize, type UiFontSize } from '@shared/lib/settingsMeta'
 import { normalizeThemeSchemeRef, THEME_SCHEMES, type ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import { type ThemeSetting, type WelcomeStatus } from '@shared/types'
@@ -131,17 +132,17 @@ function StepDots({ active, firstLabel }: { active: 1 | 2 | 3, firstLabel: strin
   const labels = [firstLabel, '存储目录', '外观']
   const dotCls = (isActive: boolean): string =>
     cn(
-      'flex size-5 flex-none items-center justify-center rounded-full border text-[11px]',
-      isActive ? 'border-primary bg-primary text-white' : 'border-chipborder bg-panel-soft text-muted',
+      `flex flex-none items-center justify-center ${skin.dotCls}`,
+      isActive ? skin.dotCls2 : skin.dotCls3,
     )
   const labelCls = (isActive: boolean): string =>
-    cn('flex items-center gap-1.5', isActive ? 'font-medium text-text' : 'text-muted')
+    cn(`flex items-center ${skin.labelCls}`, isActive ? skin.labelCls2 : skin.labelCls3)
   return (
-    <div className="mb-5 flex items-center gap-2 text-xs">
+    <div className={cn('flex items-center', skin.container)}>
       {labels.map((label, index) => (
-        <span key={label} className="flex items-center gap-2">
+        <span key={label} className={cn('flex items-center', skin.label)}>
           {index > 0
-            ? <span aria-hidden="true" className="h-px w-7 flex-none bg-chipborder" />
+            ? <span aria-hidden="true" className={cn('h-px w-7 flex-none', skin.spanBgChipborder)} />
             : null}
           <span className={labelCls(active === index + 1)}>
             <span className={dotCls(active === index + 1)}>{index + 1}</span>
@@ -190,17 +191,17 @@ function AppearanceStep({ settings, onFinish }: { settings: boolean, onFinish: (
   return (
     <>
       <StepDots active={3} firstLabel={settings ? '选择' : '欢迎'} />
-      <h1 className="text-xl leading-6 font-semibold">外观偏好</h1>
-      <p className="mt-1 text-sm leading-6 text-muted">
+      <h1 className={skin.h1}>外观偏好</h1>
+      <p className={skin.secondary}>
         选择界面外观，选卡即时生效并保存；保持默认也可以，之后随时在设置中调整。
       </p>
-      <div className="mt-5">
-        <div className="mb-2 text-sm font-medium text-muted">主题</div>
+      <div className={skin.container2}>
+        <div className={skin.label2}>主题</div>
         <Segmented label="主题" value={themeSetting} options={THEME_OPTIONS} onChange={saveTheme} />
       </div>
-      <div className="mt-4">
-        <div className="mb-2 text-sm font-medium text-muted">配色方案</div>
-        <div className="flex flex-wrap gap-2">
+      <div className={skin.container3}>
+        <div className={skin.label2}>配色方案</div>
+        <div className={cn('flex flex-wrap', skin.container4)}>
           {THEME_SCHEMES.map(scheme => (
             <Button
               key={scheme.id}
@@ -209,10 +210,10 @@ function AppearanceStep({ settings, onFinish }: { settings: boolean, onFinish: (
               aria-pressed={schemeRef === scheme.id}
               onClick={() => saveScheme(scheme.id)}
               className={cn(
-                'rounded-md border px-3 py-1.5 text-sm',
+                skin.action,
                 schemeRef === scheme.id
-                  ? 'border-primary bg-blue-soft text-primary hover:bg-blue-soft'
-                  : 'border-chipborder bg-panel text-text hover:bg-hover',
+                  ? skin.ButtonBorderPrimary
+                  : skin.ButtonBorderChipborder,
               )}
             >
               {scheme.name}
@@ -220,12 +221,12 @@ function AppearanceStep({ settings, onFinish }: { settings: boolean, onFinish: (
           ))}
         </div>
       </div>
-      <div className="mt-4">
-        <div className="mb-2 text-sm font-medium text-muted">界面字号</div>
+      <div className={skin.container3}>
+        <div className={skin.label2}>界面字号</div>
         <Segmented label="界面字号" value={uiFontSize} options={UI_FONT_SIZES} onChange={saveFontSize} />
       </div>
-      <div className="mt-7 flex items-center justify-end">
-        <Button type="button" size="lg" onClick={onFinish} className="text-sm">
+      <div className={cn('flex items-center justify-end', skin.container5)}>
+        <Button type="button" size="lg" onClick={onFinish} className={skin.action2}>
           <Check />
           {settings ? '完成' : '进入 PaperBrain'}
         </Button>
@@ -498,16 +499,16 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
   const content = settings && restarting
     ? (
         <div>
-          <div className="text-xl leading-6 font-semibold">正在切换库</div>
-          <p className="mt-2 text-sm leading-6 break-all text-muted">{path}</p>
-          <p className="mt-1 text-sm leading-6 text-muted">配置已保存，应用即将自动重启以切换到新库。</p>
+          <div className={skin.heading}>正在切换库</div>
+          <p className={cn('break-all', skin.secondary2)}>{path}</p>
+          <p className={skin.secondary}>配置已保存，应用即将自动重启以切换到新库。</p>
         </div>
       )
     : (
         <>
           {flow === null
             ? (
-                <div className="rounded-md border border-panel-border bg-panel-soft p-3 text-sm text-muted">正在读取设置并检查数据库…</div>
+                <div className={skin.container6}>正在读取设置并检查数据库…</div>
               )
             : flow === 'appearance'
               ? (
@@ -517,34 +518,34 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                 ? (
                     <>
                       <StepDots active={1} firstLabel={settings ? '选择' : '欢迎'} />
-                      <div className="flex items-center gap-3">
-                        <BrandLogo className="size-11 flex-none" />
-                        <h1 className="text-xl leading-6 font-semibold">
+                      <div className={cn('flex items-center', skin.container7)}>
+                        <BrandLogo className={cn('flex-none', skin.BrandLogo)} />
+                        <h1 className={skin.h1}>
                           {settings ? '选择论文库' : '欢迎使用 PaperBrain'}
                         </h1>
                       </div>
-                      <div className="mt-6 flex flex-col gap-3">
+                      <div className={cn('flex flex-col', skin.container8)}>
                         <Button
                           variant="ghost"
                           type="button"
                           disabled={busy}
                           onClick={() => beginFirstSetup('first-create')}
-                          className="h-auto border border-chipborder px-4 py-3 text-left"
+                          className={cn('h-auto text-left', skin.ButtonBorderChipborder2)}
                         >
                           <Plus />
-                          <span className="flex-none text-sm font-medium">创建新库</span>
-                          <span className="min-w-0 text-xs leading-5 whitespace-normal text-muted">选择一个空文件夹，新建 PaperBrain 数据库</span>
+                          <span className={cn('flex-none', skin.label3)}>创建新库</span>
+                          <span className={cn('min-w-0 whitespace-normal', skin.secondary3)}>选择一个空文件夹，新建 PaperBrain 数据库</span>
                         </Button>
                         <Button
                           variant="ghost"
                           type="button"
                           disabled={busy}
                           onClick={() => beginFirstSetup('first-open')}
-                          className="h-auto border border-chipborder px-4 py-3 text-left"
+                          className={cn('h-auto text-left', skin.ButtonBorderChipborder2)}
                         >
                           <FolderOpen />
-                          <span className="flex-none text-sm font-medium">打开已有库</span>
-                          <span className="min-w-0 text-xs leading-5 whitespace-normal text-muted">定位包含 PaperBrain 数据库的现有文件夹</span>
+                          <span className={cn('flex-none', skin.label3)}>打开已有库</span>
+                          <span className={cn('min-w-0 whitespace-normal', skin.secondary3)}>定位包含 PaperBrain 数据库的现有文件夹</span>
                         </Button>
                         {settings && currentDataDir
                           ? (
@@ -553,11 +554,11 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                 type="button"
                                 disabled={busy}
                                 onClick={enterAppearance}
-                                className="h-auto border border-chipborder px-4 py-3 text-left"
+                                className={cn('h-auto text-left', skin.ButtonBorderChipborder2)}
                               >
                                 <Bookmark />
-                                <span className="flex-none text-sm font-medium">保持当前库</span>
-                                <span className="min-w-0 text-xs leading-5 whitespace-normal text-muted">{currentDataDir}</span>
+                                <span className={cn('flex-none', skin.label3)}>保持当前库</span>
+                                <span className={cn('min-w-0 whitespace-normal', skin.secondary3)}>{currentDataDir}</span>
                               </Button>
                             )
                           : null}
@@ -569,16 +570,16 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                       <StepDots active={2} firstLabel={settings ? '选择' : '欢迎'} />
                       {fromChoose
                         ? (
-                            <Button variant="ghost" type="button" size="xs" onClick={backToFirstSetup} className="mb-4 h-auto">
+                            <Button variant="ghost" type="button" size="xs" onClick={backToFirstSetup} className={cn('h-auto', skin.action3)}>
                               <ArrowLeft />
                               返回
                             </Button>
                           )
                         : null}
-                      <h1 className="text-xl leading-6 font-semibold">{titleFor(status, flow)}</h1>
-                      <p className="mt-1 text-sm leading-6 text-muted">{descriptionFor(status, flow, settings)}</p>
-                      <label htmlFor="storage-path" className="mt-5 mb-1.5 block text-sm font-medium text-muted">存储目录</label>
-                      <div className="flex gap-2">
+                      <h1 className={skin.h1}>{titleFor(status, flow)}</h1>
+                      <p className={skin.secondary}>{descriptionFor(status, flow, settings)}</p>
+                      <label htmlFor="storage-path" className={cn('block', skin.label4)}>存储目录</label>
+                      <div className={cn('flex', skin.container4)}>
                         <Input
                           id="storage-path"
                           size="lg"
@@ -594,7 +595,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                           placeholder="输入现有文件夹的绝对路径"
                           className="min-w-0 flex-1"
                         />
-                        <Button variant="ghost" type="button" size="lg" disabled={busy} onClick={() => void choosePath()} className="shrink-0 px-3 text-sm">
+                        <Button variant="ghost" type="button" size="lg" disabled={busy} onClick={() => void choosePath()} className={cn('shrink-0', skin.action4)}>
                           <FolderOpen />
                           浏览…
                         </Button>
@@ -602,7 +603,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
 
                       {showDetails
                         ? (
-                            <div className="mt-4 max-h-28 overflow-auto rounded-md border border-panel-border bg-panel-soft px-3 py-2 font-mono text-xs leading-5 text-muted">
+                            <div className={cn('max-h-28 overflow-auto', skin.container9)}>
                               {actionError || detailFor(status)}
                             </div>
                           )
@@ -610,18 +611,18 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
 
                       {confirmVisible
                         ? (
-                            <div className="mt-6 rounded-md border border-panel-border bg-panel-soft p-3">
-                              <div className="text-sm break-all text-text">
+                            <div className={skin.container10}>
+                              <div className={cn('break-all', skin.container11)}>
                                 切换到
                                 {path}
                                 ？
                               </div>
-                              <div className="mt-1 text-xs leading-5 text-muted">
+                              <div className={skin.secondary4}>
                                 数据不会复制，原库保留在原位置；应用将重启以生效。
                                 {confirmCreate ? ' 新库初始为空，稍后可通过迁移导入现有数据。' : ''}
                               </div>
                               <DialogFooter
-                                className="mt-3"
+                                className={skin.DialogFooter}
                                 cancel={{
                                   onClick: () => setConfirming(false),
                                   disabled: busy,
@@ -635,8 +636,8 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                             </div>
                           )
                         : (
-                            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-                              <div className="flex flex-wrap gap-2">
+                            <div className={cn('flex flex-wrap items-center justify-between', skin.container8)}>
+                              <div className={cn('flex flex-wrap', skin.container4)}>
                                 {status?.kind === 'directory-no-database' && status.empty && flow !== 'first-open'
                                   ? (
                                       settings
@@ -649,14 +650,14 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                                 setConfirmCreate(true)
                                                 setConfirming(true)
                                               }}
-                                              className="px-3.5 text-sm"
+                                              className={skin.action5}
                                             >
                                               <Plus />
                                               在此新建库
                                             </Button>
                                           )
                                         : (
-                                            <Button type="button" size="lg" disabled={busy} onClick={() => void applySelectedPath(true)} className="px-3.5 text-sm">
+                                            <Button type="button" size="lg" disabled={busy} onClick={() => void applySelectedPath(true)} className={skin.action5}>
                                               <Database />
                                               新建数据库并启动
                                             </Button>
@@ -665,7 +666,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                   : null}
                                 {status?.kind === 'directory-no-database' && status.empty && flow === 'first-open'
                                   ? (
-                                      <Button type="button" disabled={busy} onClick={() => setFlow('first-create')} variant="ghost" size="lg" className="px-3">
+                                      <Button type="button" disabled={busy} onClick={() => setFlow('first-create')} variant="ghost" size="lg" className={skin.action6}>
                                         <ArrowLeftRight />
                                         切换到创建新库
                                       </Button>
@@ -684,14 +685,14 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                                 setConfirmCreate(false)
                                                 setConfirming(true)
                                               }}
-                                              className="px-3.5 text-sm"
+                                              className={skin.action5}
                                             >
                                               <Check />
                                               切换到此库
                                             </Button>
                                           )
                                         : (
-                                            <Button type="button" size="lg" disabled={busy} onClick={() => void applySelectedPath(false)} className="px-3.5 text-sm">
+                                            <Button type="button" size="lg" disabled={busy} onClick={() => void applySelectedPath(false)} className={skin.action5}>
                                               <Play />
                                               使用此库并启动
                                             </Button>
@@ -700,7 +701,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                   : null}
                                 {status?.kind === 'directory-ready' && flow === 'first-create'
                                   ? (
-                                      <Button type="button" disabled={busy} onClick={() => setFlow('first-open')} variant="ghost" size="lg" className="px-3">
+                                      <Button type="button" disabled={busy} onClick={() => setFlow('first-open')} variant="ghost" size="lg" className={skin.action6}>
                                         <ArrowLeftRight />
                                         切换到打开已有库
                                       </Button>
@@ -708,7 +709,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                   : null}
                                 {status?.kind === 'config-unreadable' || status?.kind === 'config-invalid'
                                   ? (
-                                      <Button type="button" size="lg" disabled={busy} onClick={retryCurrent} className="px-3.5 text-sm">
+                                      <Button type="button" size="lg" disabled={busy} onClick={retryCurrent} className={skin.action5}>
                                         <Wrench />
                                         修复后重试
                                       </Button>
@@ -716,7 +717,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                   : null}
                                 {status?.kind === 'config-write-error'
                                   ? (
-                                      <Button type="button" size="lg" disabled={busy} onClick={() => void applySelectedPath(false)} className="px-3.5 text-sm">
+                                      <Button type="button" size="lg" disabled={busy} onClick={() => void applySelectedPath(false)} className={skin.action5}>
                                         <RefreshCw />
                                         重试保存
                                       </Button>
@@ -724,7 +725,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                   : null}
                                 {status?.kind === 'setup-marker-write-error'
                                   ? (
-                                      <Button type="button" size="lg" disabled={busy} onClick={retryCurrent} className="px-3.5 text-sm">
+                                      <Button type="button" size="lg" disabled={busy} onClick={retryCurrent} className={skin.action5}>
                                         <RefreshCw />
                                         重试保存
                                       </Button>
@@ -732,7 +733,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                   : null}
                                 {status?.kind === 'directory-missing' || status?.kind === 'directory-unavailable' || status?.kind === 'database-corrupt'
                                   ? (
-                                      <Button type="button" size="lg" disabled={busy} onClick={retryCurrent} className="px-3.5 text-sm">
+                                      <Button type="button" size="lg" disabled={busy} onClick={retryCurrent} className={skin.action5}>
                                         <Wrench />
                                         修复后重试
                                       </Button>
@@ -742,7 +743,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                   && status?.kind !== 'config-missing'
                                   && (status?.kind !== 'directory-no-database' || !status.empty)
                                   ? (
-                                      <Button variant="ghost" type="button" size="lg" onClick={() => void reveal(databasePath)} className="px-3 text-sm">
+                                      <Button variant="ghost" type="button" size="lg" onClick={() => void reveal(databasePath)} className={skin.action4}>
                                         <FolderOpen />
                                         打开所在位置
                                       </Button>
@@ -750,13 +751,13 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                                   : null}
                                 {sameDir
                                   ? (
-                                      <span className="self-center text-xs text-muted">此目录就是当前使用的库</span>
+                                      <span className={cn('self-center', skin.secondary5)}>此目录就是当前使用的库</span>
                                     )
                                   : null}
                               </div>
                               {!settings
                                 ? (
-                                    <Button variant="ghost" type="button" size="lg" onClick={() => window.api.winClose()} className="px-3.5 text-sm">
+                                    <Button variant="ghost" type="button" size="lg" onClick={() => window.api.winClose()} className={skin.action5}>
                                       <LogOut />
                                       退出
                                     </Button>
@@ -765,7 +766,7 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
                             </div>
                           )}
                       {busy
-                        ? <div className="mt-3 text-right text-xs text-muted">正在检查…</div>
+                        ? <div className={cn('text-right', skin.secondary6)}>正在检查…</div>
                         : null}
                     </>
                   )}
@@ -782,29 +783,29 @@ export default function Welcome({ entry, onStarted }: WelcomeProps): React.JSX.E
         dismissOnBackdrop={!restarting}
         escClose={!restarting}
       >
-        <div className="p-8">{content}</div>
+        <div className={skin.container12}>{content}</div>
       </ModalShell>
     )
   }
 
   return (
-    <main className="min-h-screen bg-win text-text">
-      <header className="fixed inset-x-0 top-0 z-200 flex h-11 items-center justify-end bg-win px-0 [-webkit-app-region:drag]">
+    <main className={cn('min-h-screen', skin.main)}>
+      <header className={cn('fixed inset-x-0 top-0 z-200 flex h-11 items-center justify-end [-webkit-app-region:drag]', skin.header)}>
         <div className="flex h-full [-webkit-app-region:no-drag]">
-          <Button variant="ghost" type="button" size="icon" aria-label="最小化" onClick={() => window.api.winMinimize()} className="h-auto w-11 rounded-md">
+          <Button variant="ghost" type="button" size="icon" aria-label="最小化" onClick={() => window.api.winMinimize()} className={cn('h-auto w-11', skin.action7)}>
             <Minus />
           </Button>
-          <Button variant="ghost" type="button" size="icon" aria-label="最大化" onClick={() => window.api.winMaximize()} className="h-auto w-11 rounded-md">
+          <Button variant="ghost" type="button" size="icon" aria-label="最大化" onClick={() => window.api.winMaximize()} className={cn('h-auto w-11', skin.action7)}>
             <Square />
           </Button>
-          <Button variant="ghost" type="button" size="icon" aria-label="退出" onClick={() => window.api.winClose()} className="h-auto w-11 rounded-md hover:bg-danger hover:text-white">
+          <Button variant="ghost" type="button" size="icon" aria-label="退出" onClick={() => window.api.winClose()} className={cn('h-auto w-11', skin.action8)}>
             <X />
           </Button>
         </div>
       </header>
 
-      <div className="flex min-h-screen items-center justify-center px-6 py-14">
-        <section className="w-[min(40rem,100%)] rounded-lg border border-chipborder bg-panel p-8 shadow-pb-float">
+      <div className={cn('flex min-h-screen items-center justify-center', skin.container13)}>
+        <section className={cn('w-[min(40rem,100%)]', skin.sectionRoundedLg)}>
           {content}
         </section>
       </div>

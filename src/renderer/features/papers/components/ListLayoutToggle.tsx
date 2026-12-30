@@ -6,7 +6,9 @@ import type React from 'react'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { LIST_LAYOUT_OPTIONS, type ListLayout, listLayoutOf } from '@renderer/features/papers/lib/listLayout'
+import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
+import { ListLayoutToggle as skin } from '@renderer/themes/parts/papers'
 import { GalleryVertical, Grid2X2, List } from 'lucide-react'
 
 const icons = { table: List, card: GalleryVertical, grid: Grid2X2 }
@@ -30,14 +32,14 @@ export default function ListLayoutSwitch() {
       aria-pressed={cur === v}
       onClick={() => pick(v)}
       className={cur === v
-        ? 'bg-hover text-text'
+        ? skin.action
         : undefined}
     >
       <Icon />
     </Button>
   )
   return (
-    <div className="flex flex-none items-center gap-0.5 [-webkit-app-region:no-drag]">
+    <div className={cn('flex flex-none items-center [-webkit-app-region:no-drag]', skin.container)}>
       {LIST_LAYOUT_OPTIONS.map(({ value, label }) => btn(value, icons[value], `${label}布局`))}
     </div>
   )

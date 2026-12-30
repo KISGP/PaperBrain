@@ -1,6 +1,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
+import { NumberInput as skin } from '@renderer/themes/parts/components'
 import { Minus, Plus } from 'lucide-react'
 import * as React from 'react'
 
@@ -118,10 +119,10 @@ export function NumberInput({
         onChange={handleChange}
         className={cn(
           fieldClassName,
-          'appearance-none pr-14 tabular-nums [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:[-webkit-appearance:none] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:[-webkit-appearance:none]',
+          `appearance-none [&::-webkit-inner-spin-button]:[-webkit-appearance:none] [&::-webkit-outer-spin-button]:[-webkit-appearance:none] ${skin.Input}`,
         )}
       />
-      <div className="absolute inset-y-0 right-1 flex items-center gap-0.5">
+      <div className={cn('absolute inset-y-0 right-1 flex items-center', skin.container)}>
         <Button
           type="button"
           variant="ghost"
@@ -129,7 +130,7 @@ export function NumberInput({
           aria-label="减小数值"
           disabled={disabled || atMinimum}
           onClick={() => stepBy(-1)}
-          className="size-5 p-0"
+          className={skin.action}
         >
           <Minus aria-hidden="true" />
         </Button>
@@ -140,7 +141,7 @@ export function NumberInput({
           aria-label="增大数值"
           disabled={disabled || atMaximum}
           onClick={() => stepBy(1)}
-          className="size-5 p-0"
+          className={skin.action}
         >
           <Plus aria-hidden="true" />
         </Button>

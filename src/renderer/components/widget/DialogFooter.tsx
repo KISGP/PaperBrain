@@ -1,5 +1,6 @@
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
+import { DialogFooter as skin } from '@renderer/themes/parts/components'
 import { type ReactNode } from 'react'
 
 interface DialogFooterAction {
@@ -31,7 +32,7 @@ interface DialogFooterProps {
 
 function DialogFooter({ cancel, confirm, children, className }: DialogFooterProps) {
   return (
-    <div className={cn('flex items-center justify-end gap-2', className)}>
+    <div className={cn(`flex items-center justify-end ${skin.container}`, className)}>
       {children}
       {cancel
         ? (

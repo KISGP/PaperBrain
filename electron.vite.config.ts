@@ -10,7 +10,7 @@ const r = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
 // 默认配色方案的静态 CSS 令牌：Tailwind @theme 与首帧兜底共用同一份生成值。
 function themeDefaultPlugin(): Plugin {
-  const outFile = r('./src/renderer/styles/theme-default.generated.css')
+  const outFile = r('./src/renderer/themes/shared/theme-default.generated.css')
   const generate = (): void => {
     const light = schemeCssVars(DEFAULT_THEME_SCHEME, null, 'light')
     const dark = schemeCssVars(DEFAULT_THEME_SCHEME, null, 'dark')

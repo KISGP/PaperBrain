@@ -8,12 +8,12 @@ import { type FileTreeDirectoryNode, type FileTreeNode } from '@renderer/compone
 import { OVERLEAF_ACTION_LABELS } from '@renderer/features/latex/lib/overleafLabels'
 import { cn } from '@renderer/lib/cn'
 import { ensureMonacoConfigured, suppressMonacoFindCloseHover } from '@renderer/lib/monaco'
-import { useResolvedTheme } from '@renderer/lib/theme'
+import { OverleafConflictComparison as skin } from '@renderer/themes/parts/latex'
+import { useResolvedTheme } from '@renderer/themes/runtime'
 import { fmtBytes } from '@shared/lib/fmtBytes'
 import { canBatchResolveOverleaf, OVERLEAF_CONFLICT_PREVIEW_MAX_BYTES, type OverleafConflictVersion, type OverleafPlanFilePreview, type OverleafSyncConflict, type OverleafSyncPlan } from '@shared/overleaf'
 import { Check, ChevronDown, ChevronRight, Folder, FolderOpen, RefreshCw } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
-import '@renderer/features/latex/components/overleafConflictComparison.css'
 
 ensureMonacoConfigured()
 
@@ -36,8 +36,8 @@ type PlanReviewFile
   = { path: string, action: 'conflict', kind: OverleafSyncConflict['kind'] }
     | { path: string, action: 'upload' | 'download' | 'merge' | 'delete_remote' | 'delete_local' }
 
-const TREE_ICON_CLASS = 'size-3.5 flex-none'
-const TREE_ROW_CLASS = 'w-full justify-start gap-1.5 text-left'
+const TREE_ICON_CLASS = `flex-none ${skin.TREEICONCLASS}`
+const TREE_ROW_CLASS = `w-full justify-start text-left ${skin.TREEROWCLASS}`
 const NAME_ORDER = new Intl.Collator(undefined, { numeric: true })
 
 function buildPlanTree(files: PlanReviewFile[]) {
@@ -98,9 +98,9 @@ type PreviewState = { data: OverleafPlanFilePreview } | { error: string } | null
 
 function VersionFallback({ version }: { version: OverleafConflictVersion }) {
   if (version.kind === 'text')
-    return <pre className="h-full overflow-auto p-3 font-mono text-xs wrap-anywhere whitespace-pre-wrap">{version.text}</pre>
+    return <pre className={cn('h-full overflow-auto wrap-anywhere whitespace-pre-wrap', skin.pre)}>{version.text}</pre>
   return (
-    <p className="p-3 text-sm text-muted">
+    <p className={skin.secondary}>
       {version.kind === 'deleted'
         ? '文件已删除'
         : version.kind === 'too_large'
@@ -178,9 +178,9 @@ function PlanFilePreview({ paperId, workspaceRoot, planId, path, item, selected,
       : '远端'}（已删除）`
   }
   return (
-    <div className="overleaf-conflict-preview flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-hairline">
+    <div className={cn('overleaf-conflict-preview flex min-h-0 flex-1 flex-col overflow-hidden', skin.container)}>
       {preview?.proposal && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-hairline p-2">
+        <div className={cn('flex flex-wrap items-center', skin.divBorderB)}>
           <Button type="button" size="sm" variant="ghost" onClick={() => setShowProposal(!showProposal)}>
             {showProposal ? '查看远端原文' : '预览合并结果'}
           </Button>
@@ -191,9 +191,9 @@ function PlanFilePreview({ paperId, workspaceRoot, planId, path, item, selected,
           )}
         </div>
       )}
-      <div className="grid grid-cols-2 divide-x divide-hairline border-b border-hairline bg-panel-soft text-sm text-text">
-        <div className="min-w-0 truncate px-3 py-1.5">{sideLabel('local', preview?.local)}</div>
-        <div className="min-w-0 truncate px-3 py-1.5">
+      <div className={cn('grid grid-cols-2', skin.divBorderB2)}>
+        <div className={cn('min-w-0', skin.container2)}>{sideLabel('local', preview?.local)}</div>
+        <div className={cn('min-w-0', skin.container2)}>
           {showProposal && preview?.proposal
             ? '合并结果'
             : sideLabel('remote', preview?.remote)}
@@ -201,11 +201,11 @@ function PlanFilePreview({ paperId, workspaceRoot, planId, path, item, selected,
       </div>
       <div className="overleaf-conflict-diff min-h-0 flex-1">
         {!state
-          ? <p className="p-3 text-sm text-muted" role="status">正在读取双方版本…</p>
+          ? <p className={skin.secondary} role="status">正在读取双方版本…</p>
           : 'error' in state
             ? (
-                <div className="flex items-start justify-between gap-2 p-3 text-sm">
-                  <p className="text-danger-text" role="alert">{state.error}</p>
+                <div className={cn('flex items-start justify-between', skin.container3)}>
+                  <p className={skin.pTextDangerText} role="alert">{state.error}</p>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -250,7 +250,7 @@ function PlanFilePreview({ paperId, workspaceRoot, planId, path, item, selected,
                   />
                 )
               : (
-                  <div className="grid h-full grid-cols-2 divide-x divide-hairline">
+                  <div className={cn('grid h-full grid-cols-2', skin.container4)}>
                     <div className="min-w-0 overflow-hidden"><VersionFallback version={state.data.local} /></div>
                     <div className="min-w-0 overflow-hidden"><VersionFallback version={state.data.remote} /></div>
                   </div>
@@ -258,7 +258,7 @@ function PlanFilePreview({ paperId, workspaceRoot, planId, path, item, selected,
       </div>
       {preview?.local.kind === 'text' && preview.remote.kind === 'text'
         && left.replace(/\r\n?/g, '\n') === right.replace(/\r\n?/g, '\n')
-        && <p className="border-t border-hairline px-3 py-1 text-xs text-muted">可见内容相同，文件的换行格式或编码标记不同。</p>}
+        && <p className={skin.pBorderT}>可见内容相同，文件的换行格式或编码标记不同。</p>}
     </div>
   )
 }
@@ -318,13 +318,13 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
 
   return (
     <div className="overleaf-sync-review min-h-0 min-w-0">
-      <nav aria-label="同步文件" className="overleaf-sync-review-tree min-h-0 min-w-0 overflow-hidden rounded-md border border-hairline bg-panel-soft">
-        <div className="flex flex-none items-center justify-between gap-2 border-b border-hairline px-2 py-1.5 text-xs">
-          <strong className="font-medium text-text">文件</strong>
-          <span className="text-muted">{visible.length}</span>
+      <nav aria-label="同步文件" className={cn('overleaf-sync-review-tree min-h-0 min-w-0 overflow-hidden', skin.nav)}>
+        <div className={cn('flex flex-none items-center justify-between', skin.divBorderB3)}>
+          <strong className={skin.strong}>文件</strong>
+          <span className={skin.secondary2}>{visible.length}</span>
         </div>
         {plan.conflicts.length > 1 && (
-          <div className="flex flex-wrap gap-1 border-b border-hairline p-2 text-xs">
+          <div className={cn('flex flex-wrap', skin.divBorderB4)}>
             <Button type="button" size="sm" variant="ghost" disabled={!unresolved.length} onClick={() => setOnlyPending(!filtered)}>
               {filtered
                 ? '显示全部'
@@ -333,14 +333,14 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
             <Button type="button" size="sm" variant="ghost" onClick={() => onResolveAll('skip')}>全部跳过冲突</Button>
             {plan.conflicts.some(canBatchResolveOverleaf) && (
               <>
-                <span className="w-full text-muted">仅处理普通修改冲突</span>
+                <span className={cn('w-full', skin.secondary2)}>仅处理普通修改冲突</span>
                 <Button type="button" size="sm" variant="ghost" onClick={() => onResolveAll('local')}>全部保留本地</Button>
                 <Button type="button" size="sm" variant="ghost" onClick={() => onResolveAll('remote')}>全部保留远端</Button>
               </>
             )}
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto p-1">
+        <div className={cn('min-h-0 flex-1 overflow-y-auto', skin.container5)}>
           <FileTree
             nodes={tree.nodes}
             renderDirectory={({ node, depth, collapsed, toggle, children }) => {
@@ -360,7 +360,7 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
                   >
                     <Arrow className={TREE_ICON_CLASS} aria-hidden />
                     <FolderIcon className={TREE_ICON_CLASS} aria-hidden />
-                    <span className="min-w-0 truncate">{node.name}</span>
+                    <span className={cn('min-w-0', skin.label)}>{node.name}</span>
                   </Button>
                   {children}
                 </div>
@@ -393,7 +393,7 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className={cn(TREE_ROW_CLASS, selected && 'bg-selected text-text')}
+                  className={cn(TREE_ROW_CLASS, selected && skin.ButtonBgSelected)}
                   style={{ paddingInlineStart: `${0.5 + (depth + 1) * 0.875}rem` }}
                   aria-pressed={selected}
                   aria-label={label}
@@ -401,21 +401,21 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
                   onClick={() => setActivePath(node.path)}
                 >
                   <FileIcon fileName={node.name} className={TREE_ICON_CLASS} />
-                  <span className="min-w-0 flex-1 truncate">{node.name}</span>
-                  <span className={cn('max-w-20 flex-none truncate text-xs', node.data.action === 'conflict'
-                    ? 'text-want-text'
-                    : 'text-muted')}
+                  <span className={cn('min-w-0 flex-1', skin.label)}>{node.name}</span>
+                  <span className={cn(`max-w-20 flex-none ${skin.label2}`, node.data.action === 'conflict'
+                    ? skin.label3
+                    : skin.secondary2)}
                   >
                     {status}
                   </span>
-                  {resolved && <Check className="size-3 flex-none text-muted" aria-hidden />}
+                  {resolved && <Check className={cn('flex-none', skin.Check)} aria-hidden />}
                 </Button>
               )
             }}
           />
         </div>
         {plan.skipped.length > 0 && (
-          <p className="border-t border-hairline px-2 py-1.5 text-xs text-muted">
+          <p className={skin.pBorderT2}>
             {'跳过 '}
             {plan.skipped.length}
             {' 项未保存文件'}
@@ -423,18 +423,18 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
         )}
       </nav>
       <section className="overleaf-sync-review-content min-h-0 min-w-0">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <h3 className="min-w-0 truncate font-medium text-text" title={active.path}>{active.path}</h3>
-            {contextLabel && <p className="text-xs text-muted">{contextLabel}</p>}
+        <div className={cn('flex min-w-0 flex-wrap items-center justify-between', skin.container6)}>
+          <div className={cn('flex min-w-0 flex-wrap items-baseline', skin.container7)}>
+            <h3 className={cn('min-w-0', skin.h3)} title={active.path}>{active.path}</h3>
+            {contextLabel && <p className={skin.secondary3}>{contextLabel}</p>}
           </div>
-          <div className="flex flex-none flex-wrap justify-end gap-1.5">
+          <div className={cn('flex flex-none flex-wrap justify-end', skin.container8)}>
             {choices.map(({ side, label }) => (
               <label
                 key={label}
-                className={cn('flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm text-text', current === side
-                  ? 'border-hairline bg-selected'
-                  : 'border-hairline hover:bg-hover')}
+                className={cn(`flex min-h-8 cursor-pointer items-center ${skin.label4}`, current === side
+                  ? skin.label5
+                  : skin.label6)}
               >
                 <Radio
                   name={radioId}
@@ -449,7 +449,7 @@ export default function OverleafConflictComparison({ paperId, workspaceRoot, pla
               </label>
             ))}
             {deleteAction && (
-              <label className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border border-hairline px-2.5 py-1 text-sm text-text hover:bg-hover">
+              <label className={cn('flex min-h-8 cursor-pointer items-center', skin.label7)}>
                 <Checkbox
                   checked={approvedDeletes.has(active.path)}
                   onChange={checked => onApproveDelete(active.path, checked)}

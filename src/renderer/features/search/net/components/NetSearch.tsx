@@ -19,6 +19,7 @@ import {
 import { type SearchHistoryEntry, useSearchStore } from '@renderer/features/search/net/store'
 import { cn } from '@renderer/lib/cn'
 import { isUiMotionReduced } from '@renderer/lib/motion'
+import { NetSearch as skin } from '@renderer/themes/parts/search'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { filtersKey, filtersSummary, hasActiveFilters, type SearchFilters } from '@shared/search/filters'
 import { type SearchSourceId } from '@shared/search/net/sources'
@@ -39,7 +40,7 @@ interface SourceOpt {
  */
 const ALL_OPT: SourceOpt = { id: 'all', label: '全部', icon: Layers }
 
-const SRC_IMG = 'block rounded object-contain'
+const SRC_IMG = `block object-contain ${skin.SRCIMG}`
 const SRC_ROW_MARK = 'flex h-4.5 w-[1.125rem] items-center justify-center'
 
 function SourceMark({ opt, size = 18 }: { opt: SourceOpt, size?: number }) {
@@ -222,11 +223,11 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
         : undefined
     return (
       <li
-        className="group relative rounded-md border-t border-hairline first:border-t-0 hover:bg-hover active:bg-active"
+        className={cn('group relative', skin.li)}
         key={it.__key}
       >
         <div
-          className="flex w-full cursor-pointer flex-col gap-1 rounded-md border-0 bg-transparent p-2.5 text-left font-pb hover:bg-transparent active:bg-transparent"
+          className={cn('flex w-full cursor-pointer flex-col text-left', skin.container)}
           role="button"
           tabIndex={0}
           onClick={() => setPreview(it)}
@@ -238,16 +239,16 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
           }}
           title={it.url || it.doi || it.title}
         >
-          <span className="flex items-start gap-2">
-            <span className="min-w-0 flex-1 text-md leading-[1.4] text-text">
+          <span className={cn('flex items-start', skin.label)}>
+            <span className={cn('min-w-0 flex-1', skin.label2)}>
               <MathText text={it.title} />
             </span>
             {showBadge
               ? (
-                  <span className="mt-px flex flex-none items-center gap-1">
+                  <span className={cn('flex flex-none items-center', skin.label3)}>
                     <span
                       className={cn(
-                        'inline-flex h-4.5 items-center rounded px-1.5 text-xs leading-none font-medium ',
+                        `inline-flex h-4.5 items-center ${skin.label4}`,
                         SOURCE_BADGE_CLS[it.__source] || '',
                       )}
                     >
@@ -256,7 +257,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                     {it.__sources.length > 1
                       ? (
                           <span
-                            className="inline-flex h-4.5 items-center rounded bg-[#f0eeea] px-[0.3rem] text-xs leading-none font-medium text-muted"
+                            className={cn('inline-flex h-4.5 items-center', skin.spanBg)}
                             title={it.__sources
                               .map(s => SOURCE_LABEL[s] ?? s)
                               .join('、')}
@@ -271,7 +272,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
               : null}
           </span>
           <span
-            className="text-sm leading-[1.4] text-muted"
+            className={skin.secondary}
             title={citeTitle}
           >
             {[
@@ -323,8 +324,10 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
           type="button"
           size="icon"
           className={cn(
-            'flex-none rounded-full active:bg-active [&_svg]:size-4.5',
-            showLabel ? 'w-auto gap-2 px-2' : 'mr-0.5 w-8.5',
+            `flex-none ${skin.action}`,
+            showLabel
+              ? `w-auto ${skin.action2}`
+              : `w-8.5 ${skin.action3}`,
           )}
           title={effSel === 'all'
             ? '全部来源'
@@ -332,7 +335,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
         >
           <SourceMark opt={curOpt} size={18} />
           {showLabel
-            ? <span className="text-sm text-text">{curOpt.label}</span>
+            ? <span className={skin.label5}>{curOpt.label}</span>
             : null}
           {showLabel
             ? <ChevronDown size={14} />
@@ -356,8 +359,8 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
           type="button"
           size="icon"
           className={cn(
-            'flex-none rounded-full active:bg-active',
-            hasActiveFilters(filters) && 'text-primary',
+            `flex-none ${skin.action4}`,
+            hasActiveFilters(filters) && skin.action5,
           )}
           aria-label="高级搜索"
           aria-expanded={advOpen ? 'true' : 'false'}
@@ -369,7 +372,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
         <Button
           type="submit"
           size="icon"
-          className="size-10 flex-none rounded-full p-0"
+          className={cn('flex-none', skin.action6)}
           aria-label="搜索"
           title="搜索"
         >
@@ -391,22 +394,22 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
     />
   )
   return (
-    <div className="absolute inset-0 flex overflow-hidden bg-panel">
+    <div className={cn('absolute inset-0 flex overflow-hidden', skin.panel)}>
       <div className="relative min-h-0 min-w-0 flex-1 overflow-auto">
-        <div className={cn('relative mx-auto box-border min-h-full max-w-205 px-6', layoutAtTop && 'pt-4 pb-16')}>
+        <div className={cn(`relative box-border min-h-full max-w-205 ${skin.container2}`, layoutAtTop && skin.pb16)}>
           <div
             className={cn(
               'relative',
               layoutAtTop
-                ? 'mb-3'
-                : 'absolute inset-x-6 top-1/2 -translate-y-1/2 max-[700px]:static max-[700px]:mt-[calc(50vh-1.6875rem)] max-[700px]:translate-y-0',
+                ? skin.container3
+                : `absolute inset-x-6 top-1/2 -translate-y-1/2 max-[700px]:static max-[700px]:translate-y-0 ${skin.container4}`,
             )}
             ref={searchLayoutRef}
           >
             {advOpen
               ? (
                   <>
-                    <div className="mb-3">{tabs}</div>
+                    <div className={skin.container3}>{tabs}</div>
                     {advPanel}
                   </>
                 )
@@ -419,7 +422,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                           </div>
                         )
                       : (
-                          <div className="mb-3">{tabs}</div>
+                          <div className={skin.container3}>{tabs}</div>
                         )}
                     {searchForm}
                   </>
@@ -428,21 +431,21 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
           <div className={cn(
             layoutAtTop
               ? 'relative'
-              : 'absolute inset-x-0 top-[calc(50%+3.5rem)] px-6 max-[700px]:static max-[700px]:mt-6',
+              : `absolute inset-x-0 top-[calc(50%+3.5rem)] max-[700px]:static ${skin.container5}`,
           )}
           >
             {/* 最近搜索：条目 = 词 + 筛选快照，点击完整还原筛选重搜（纯筛选无词条目显示筛选摘要） */}
             {history.length > 0
               ? (
-                  <div className="mx-0.5 mt-3 flex flex-wrap items-center gap-1.5">
-                    <span className="text-sm text-faint">最近搜索</span>
+                  <div className={cn('flex flex-wrap items-center', skin.container6)}>
+                    <span className={skin.hint}>最近搜索</span>
                     {history.map((h: SearchHistoryEntry) => (
                       <Button
                         variant="ghost"
                         size="sm"
                         key={`${h.word}\n${filtersKey(h.filters)}`}
                         type="button"
-                        className="rounded-full"
+                        className={skin.action7}
                         onClick={() => restoreHistory(h)}
                       >
                         {h.word || filtersSummary(h.filters)}
@@ -455,7 +458,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
             {started
               ? (
                   <>
-                    <div className="mx-0.5 mt-3 mb-1 text-sm text-faint">
+                    <div className={skin.hint2}>
                       {sourceSkipped
                         ? '本轮检索未包含该来源'
                         : loading
@@ -466,7 +469,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                     </div>
                     {sortNote
                       ? (
-                          <div className="mx-0.5 mb-1 text-sm leading-normal text-faint">
+                          <div className={skin.hint3}>
                             {sortNote}
                           </div>
                         )
@@ -480,12 +483,12 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                           <>
                             {list.length
                               ? (
-                                  <ul className="m-0 list-none p-0">
+                                  <ul className={cn('list-none', skin.ul)}>
                                     {resultRows}
                                   </ul>
                                 )
                               : (
-                                  <div className="mx-0.5 my-1.5 flex items-center gap-2 text-base text-muted">
+                                  <div className={cn('flex items-center', skin.secondary2)}>
                                     <span>
                                       {sourceSkipped
                                         ? '该来源未参与本轮检索，提交搜索后显示其结果。'
@@ -511,7 +514,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
 
                             {anyMore
                               ? (
-                                  <div className="flex justify-center pt-2.5 pb-0.5">
+                                  <div className={cn('flex justify-center', skin.pb05)}>
                                     <Button
                                       variant="ghost"
                                       type="button"
@@ -519,7 +522,7 @@ export default function NetSearch({ tabs }: { tabs: ReactNode }) {
                                       disabled={loading}
                                     >
                                       {loading
-                                        ? <Loader className="animate-spin" />
+                                        ? <Loader className={skin.Loader} />
                                         : <ChevronDown />}
                                       {loading ? '加载中…' : '加载更多'}
                                     </Button>

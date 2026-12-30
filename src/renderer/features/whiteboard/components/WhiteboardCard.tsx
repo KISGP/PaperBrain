@@ -6,6 +6,7 @@ import { getHandlePosition, getNearestCardSide } from '@renderer/features/whiteb
 import { type CanvasSide, type WhiteboardNode } from '@renderer/features/whiteboard/types'
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
+import { WhiteboardCard as skin } from '@renderer/themes/parts/whiteboard'
 import { pastedImageUrl } from '@shared/lib/pbimg'
 import { Handle, type NodeProps, NodeResizer, useViewportStore } from '@xyflow/react'
 import { type CSSProperties, use, useEffect, useRef, useState } from 'react'
@@ -34,7 +35,7 @@ function observeCardVisibility(element: Element, onChange: (visible: boolean) =>
 
 function WhiteboardCardSummary() {
   return (
-    <div className="pointer-events-none flex h-full flex-col justify-center gap-[0.7rem] p-4 [&>span]:h-[0.45rem] [&>span]:rounded-full [&>span]:bg-[color-mix(in_srgb,var(--color-muted)_16%,transparent)]" aria-hidden="true">
+    <div className={cn('pointer-events-none flex h-full flex-col justify-center [&>span]:h-[0.45rem]', skin.container)} aria-hidden="true">
       <span className="w-2/5" />
       <span className="w-3/4" />
       <span className="w-1/2" />
@@ -98,7 +99,7 @@ export function WhiteboardImage({ id, selected, data }: NodeProps<WhiteboardNode
     >
       <CardControls id={id} selected={selected} hoveredSide={hoveredSide} image />
       {failed
-        ? <div className="grid size-full place-items-center overflow-hidden bg-panel text-xs text-muted">图片无法加载</div>
+        ? <div className={cn('grid size-full place-items-center overflow-hidden', skin.panel)}>图片无法加载</div>
         : (
             <img
               src={pastedImageUrl(actions.paperId, data.file!)}
@@ -142,11 +143,11 @@ export function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>
   const borderStyle = data.borderStyle ?? 'solid'
   const cardShadowClass = selected
     ? active
-      ? 'shadow-[0_0_0_2px_var(--pb-whiteboard-card-highlight-color),var(--shadow-pb-float)]'
-      : 'shadow-[0_0_0_1px_var(--pb-whiteboard-card-highlight-color),var(--shadow-pb-float)]'
+      ? skin.cardShadowClass
+      : skin.cardShadowClass2
     : active
-      ? 'shadow-[0_0_0_2px_var(--color-accent),var(--shadow-pb-float)]'
-      : 'shadow-pb-float'
+      ? skin.cardShadowClass3
+      : skin.cardShadowClass4
   const tintStyle = {
     '--pb-whiteboard-card-border-width': '1px',
     '--pb-whiteboard-card-highlight-color': tint ?? 'var(--color-hairline)',
@@ -205,8 +206,8 @@ export function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>
     <div
       ref={cardRef}
       className={cn(
-        'pb-whiteboard-card relative box-border size-full rounded-xl border border-hairline bg-panel text-text',
-        'data-[border-style=dashed]:border-dashed data-[border-style=none]:border-solid data-[border-style=solid]:border-solid',
+        `pb-whiteboard-card relative box-border size-full ${skin.pbWhiteboardCard}`,
+        skin.container2,
         editing ? 'cursor-text' : 'cursor-grab active:cursor-grabbing',
         cardShadowClass,
       )}
@@ -315,8 +316,8 @@ export function WhiteboardCard({ id, data, selected }: NodeProps<WhiteboardNode>
             overlayHost={actions.editorOverlayHost}
             onCollapse={() => actions.collapseCard(id)}
             initialFocus={initialFocusRef.current ?? undefined}
-            className={`pb-whiteboard-card-editor-scroll h-full min-h-0 overflow-y-auto overscroll-contain ${editing ? 'nodrag nopan nowheel' : ''}`}
-            contentClassName={`min-h-full px-4 py-3 text-sm leading-6 ${WHITEBOARD_MARKDOWN_CLASS}`}
+            className={cn('pb-whiteboard-card-editor-scroll h-full min-h-0 overflow-y-auto overscroll-contain', editing && 'nodrag nopan nowheel')}
+            contentClassName={cn('min-h-full', skin.MarkdownCardInput, WHITEBOARD_MARKDOWN_CLASS)}
             onChange={markdown => actions.changeText(id, markdown)}
           />
         </div>

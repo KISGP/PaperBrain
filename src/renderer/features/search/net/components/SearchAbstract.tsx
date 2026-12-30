@@ -6,11 +6,12 @@ import type React from 'react'
 import { Button } from '@renderer/components/ui/Button'
 import MathText from '@renderer/components/ui/MathText'
 import { cn } from '@renderer/lib/cn'
+import { SearchAbstract as skin } from '@renderer/themes/parts/search'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 const ABSTRACT_BASE
-  = 'm-0 block max-h-[3.2em] cursor-auto select-text overflow-hidden p-0 text-base leading-[1.6] text-muted'
+  = `block max-h-[3.2em] cursor-auto select-text overflow-hidden ${skin.ABSTRACTBASE}`
 
 /**
  * @description 结果条目摘要块：默认两行截断，溢出时显示展开/收起钮。
@@ -54,8 +55,8 @@ export default function SearchAbstract({ text }: { text: string }) {
   }
 
   return (
-    <div className="relative px-2.5 pb-1">
-      <p ref={ref} className={cn(ABSTRACT_BASE, !exp && 'line-clamp-2')}>
+    <div className={cn('relative', skin.pb1)}>
+      <p ref={ref} className={cn(ABSTRACT_BASE, !exp && skin.description)}>
         <MathText text={text} />
       </p>
       {overflows
@@ -64,7 +65,7 @@ export default function SearchAbstract({ text }: { text: string }) {
               variant="ghost"
               type="button"
               size="xs"
-              className="absolute right-0 bottom-0 m-0 h-[1.6em] gap-0.5 rounded-none bg-panel pr-0.5 pl-2.5 font-pb text-sm leading-[1.6em] group-hover:bg-hover group-active:bg-active"
+              className={cn('absolute right-0 bottom-0 h-[1.6em]', skin.action)}
               onClick={toggle}
             >
               {exp

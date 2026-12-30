@@ -12,7 +12,8 @@ import Select from '@renderer/components/ui/Select'
 import { SOURCE_LABEL } from '@renderer/features/search/net/lib/sources'
 import { cn } from '@renderer/lib/cn'
 import { useDismiss } from '@renderer/lib/useDismiss'
-import { menuItemCls } from '@renderer/styles/menu'
+import { AdvancedPanel as skin } from '@renderer/themes/parts/search'
+import { menuItemCls } from '@renderer/themes/shared/menu'
 import { ARXIV_CATEGORY_GROUPS } from '@shared/arxiv/taxonomy'
 import { FIELD_OPTIONS, filtersKey, OP_OPTIONS, type SearchCondition, type SearchField, type SearchFilters, type SearchOperator, SORT_OPTIONS } from '@shared/search/filters'
 import { type SearchCapability, type SearchSourceCapabilities, sourceCapabilities } from '@shared/search/net/capabilities'
@@ -20,7 +21,7 @@ import { Check, ChevronDown, FilterX, Plus, Search, X } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 
 const CATEGORY_POPOVER_CLS
-  = 'absolute left-0 top-full z-40 mt-1 rounded-lg border border-panel-border bg-panel p-1 shadow-pb-float'
+  = `absolute left-0 top-full z-40 ${skin.CATEGORYPOPOVERCLS}`
 const CATEGORY_OPTION_CLS = menuItemCls(false)
 const OP_SELECT_OPTIONS = OP_OPTIONS.map(o => ({ value: o.v, label: o.label }))
 const FIELD_SELECT_OPTIONS = FIELD_OPTIONS.map(o => ({ value: o.v, label: o.label }))
@@ -137,26 +138,26 @@ function CategoryPicker({
         {selected.length
           ? ` · ${selected.length}`
           : ''}
-        <ChevronDown className="text-muted" />
+        <ChevronDown className={skin.ChevronDown} />
       </Button>
       {open
         ? (
-            <div className={cn(CATEGORY_POPOVER_CLS, 'w-[20rem] p-2')} role="listbox" aria-label="分类过滤">
+            <div className={cn(CATEGORY_POPOVER_CLS, `w-[20rem] ${skin.container}`)} role="listbox" aria-label="分类过滤">
               <Input
-                className="mb-1.5 h-7 px-2"
+                className={cn('h-7', skin.Input)}
                 value={q}
                 onChange={e => setQ(e.target.value)}
                 placeholder="过滤分类代码或名称…"
                 aria-label="过滤分类"
               />
-              <div className="max-h-75 overflow-auto pr-0.5">
+              <div className={cn('max-h-75 overflow-auto', skin.container2)}>
                 {ARXIV_CATEGORY_GROUPS.map((grp) => {
                   const items = grp.items.filter(c => match(c.code, c.name))
                   if (!items.length)
                     return null
                   return (
                     <div key={grp.arch}>
-                      <div className="sticky top-0 bg-panel p-1 text-xs text-faint">
+                      <div className={cn('sticky top-0', skin.panel)}>
                         {grp.arch}
                         {' '}
                         ·
@@ -171,7 +172,7 @@ function CategoryPicker({
                             type="button"
                             role="option"
                             aria-selected={on}
-                            className={cn(CATEGORY_OPTION_CLS, 'py-1', on && 'text-primary')}
+                            className={cn(CATEGORY_OPTION_CLS, skin.action, on && skin.action2)}
                             onClick={() =>
                               onChange(on
                                 ? selected.filter(s => s !== c.code)
@@ -182,8 +183,8 @@ function CategoryPicker({
                                 ? <Check size={13} />
                                 : null}
                             </span>
-                            <span className="flex-none font-medium">{c.code}</span>
-                            <span className="truncate text-muted">{c.name}</span>
+                            <span className={cn('flex-none', skin.label)}>{c.code}</span>
+                            <span className={skin.secondary}>{c.name}</span>
                           </Button>
                         )
                       })}
@@ -192,7 +193,7 @@ function CategoryPicker({
                 })}
                 {!ARXIV_CATEGORY_GROUPS.some(grp => grp.items.some(c => match(c.code, c.name)))
                   ? (
-                      <p className="px-1 py-2 text-base text-muted">无匹配分类</p>
+                      <p className={skin.secondary2}>无匹配分类</p>
                     )
                   : null}
               </div>
@@ -202,7 +203,7 @@ function CategoryPicker({
                       variant="ghost"
                       size="sm"
                       type="button"
-                      className="mt-1 w-full justify-center"
+                      className={cn('w-full justify-center', skin.action3)}
                       onClick={() => onChange([])}
                     >
                       <X />
@@ -276,7 +277,7 @@ export default function AdvancedPanel({
   const conditionOccurrences = new Map<string, number>()
   return (
     <div
-      className="mx-0.5 flex flex-col gap-2 rounded-xl border border-panel-border bg-panel p-3 shadow-sm"
+      className={cn('flex flex-col', skin.container3)}
       onKeyDown={(event) => {
         if (event.key === 'Enter' && !event.defaultPrevented && event.target instanceof HTMLInputElement) {
           event.preventDefault()
@@ -284,9 +285,9 @@ export default function AdvancedPanel({
         }
       }}
     >
-      <div className="flex min-w-0 items-center justify-between gap-3 border-b border-hairline pb-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 text-sm font-medium text-text">高级检索</span>
+      <div className={cn('flex min-w-0 items-center justify-between', skin.pb2)}>
+        <div className={cn('flex min-w-0 items-center', skin.container4)}>
+          <span className={cn('shrink-0', skin.label2)}>高级检索</span>
           {sourceSelector}
         </div>
         <Button
@@ -309,7 +310,7 @@ export default function AdvancedPanel({
         const occurrence = conditionOccurrences.get(identity) ?? 0
         conditionOccurrences.set(identity, occurrence + 1)
         return (
-          <div key={`${identity}-${occurrence}`} className="flex items-center gap-1.5">
+          <div key={`${identity}-${occurrence}`} className={cn('flex items-center', skin.container5)}>
             {i > 0
               ? (
                   <div className="w-21.5 flex-none">
@@ -351,11 +352,11 @@ export default function AdvancedPanel({
           </div>
         )
       })}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className={cn('flex flex-wrap items-center', skin.container5)}>
         <Button
           variant="ghost"
           type="button"
-          className="gap-1 border border-dashed border-panel-border px-2 hover:border-accent-line"
+          className={skin.ButtonBorderDashed}
           onClick={() => setConds([
             ...conds,
             { field: 'all', text: '', op: 'AND' },
@@ -386,7 +387,7 @@ export default function AdvancedPanel({
               />
             )
           : null}
-        <div className="flex items-center gap-1" role="group" aria-label="提交日期区间">
+        <div className={cn('flex items-center', skin.container6)} role="group" aria-label="提交日期区间">
           <div className="w-29.5">
             <PartialDateInput
               value={from3}
@@ -397,7 +398,7 @@ export default function AdvancedPanel({
               })}
             />
           </div>
-          <span className="text-base text-faint">~</span>
+          <span className={skin.hint}>~</span>
           <div className="w-29.5">
             <PartialDateInput
               value={to3}
@@ -414,7 +415,7 @@ export default function AdvancedPanel({
               <Button
                 variant="ghost"
                 type="button"
-                className="ml-auto px-2"
+                className={skin.action4}
                 onClick={() => onChange({})}
               >
                 <FilterX />
@@ -425,18 +426,18 @@ export default function AdvancedPanel({
       </div>
       {notes.length
         ? (
-            <div className="mt-0.5 flex flex-col gap-0.5 border-t border-hairline pt-1.5 text-sm leading-normal text-faint">
+            <div className={cn('flex flex-col', skin.divBorderT)}>
               {notes.map(n => (
                 <span key={n.key}>{n.text}</span>
               ))}
             </div>
           )
         : null}
-      <div className="flex justify-end border-t border-hairline pt-2">
+      <div className={cn('flex justify-end', skin.divBorderT2)}>
         <Button
           type="button"
           size="lg"
-          className="rounded-full px-4 text-sm font-medium"
+          className={skin.action5}
           onClick={onSubmit}
         >
           <Search />

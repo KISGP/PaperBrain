@@ -1,5 +1,6 @@
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
+import { TagChip as skin } from '@renderer/themes/parts/components'
 import { tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
 import { type Tag } from '@shared/types'
@@ -25,8 +26,8 @@ function TagChip({ tag, tagIndex, removable = false, removeLabel, removeDisabled
   return (
     <span
       className={cn(
-        'inline-flex max-w-full items-center gap-1.25 rounded-full px-2.5 py-1.25 text-xs whitespace-nowrap',
-        removable && 'pr-1.25',
+        `inline-flex max-w-full items-center whitespace-nowrap ${skin.label}`,
+        removable && skin.label2,
         className,
       )}
       style={tagChipFace(effectiveTagColor(tag, tagIndex))}
@@ -35,19 +36,19 @@ function TagChip({ tag, tagIndex, removable = false, removeLabel, removeDisabled
       {cut >= 0
         ? (
             <>
-              <span className="min-w-0 truncate text-muted">{path.slice(0, cut)}</span>
-              <span className="text-faint">/</span>
+              <span className={cn('min-w-0', skin.secondary)}>{path.slice(0, cut)}</span>
+              <span className={skin.hint}>/</span>
             </>
           )
         : null}
-      <span className="min-w-0 truncate">{tag.name}</span>
+      <span className={cn('min-w-0', skin.label3)}>{tag.name}</span>
       {removable
         ? (
             <Button
               variant="ghost"
               size="icon-2xs"
               type="button"
-              className="shrink-0 rounded-full text-faint hover:bg-danger-soft hover:text-danger-text [&_svg]:size-2.5"
+              className={cn('shrink-0', skin.action)}
               aria-label={removeLabel}
               title={removeLabel}
               disabled={removeDisabled}

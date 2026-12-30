@@ -8,6 +8,7 @@ import type React from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { COLUMN_SHIFT_TRANSITION, type ColumnDef, type ColumnDrag, type ColumnId, COLUMNS, columnShift, FALLBACK_MIN_WIDTH, settleOffset, useListColumnsStore, visibleColumns } from '@renderer/features/papers/store/listColumns'
 import { cn } from '@renderer/lib/cn'
+import { ListHeader as skin } from '@renderer/themes/parts/papers'
 import {
   ArrowDown,
   ArrowUp,
@@ -32,9 +33,9 @@ const SETTLE_DELAY = 20
 const SETTLE_MS = 200
 
 const MENU_CLS
-  = 'z-50 min-w-[9.25rem] rounded-md border border-panel-border bg-panel p-1 text-base text-text shadow-pb-float'
+  = `z-50 min-w-[9.25rem] ${skin.MENUCLS}`
 const ITEM_CLS
-  = 'flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 outline-none data-[highlighted]:bg-hover'
+  = `flex cursor-pointer select-none items-center ${skin.ITEMCLS}`
 
 export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElement> }) {
   const order = useListColumnsStore(s => s.order)
@@ -227,7 +228,7 @@ export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElemen
       <ContextMenu.Trigger asChild>
         <div
           ref={gridRef}
-          className="relative grid h-8.5 flex-none items-stretch border-b border-chipborder bg-panel pr-3 pl-pane-label text-xs text-muted"
+          className={cn('relative grid h-8.5 flex-none items-stretch', skin.divBorderB)}
           style={{ gridTemplateColumns: 'var(--paper-columns)' }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -266,8 +267,8 @@ export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElemen
                       ? {
                           position: 'relative',
                           zIndex: 10,
-                          backgroundColor: 'var(--color-panel)',
-                          boxShadow: 'var(--shadow-pb-float)',
+                          backgroundColor: 'var(--column-drag-background)',
+                          boxShadow: 'var(--column-drag-shadow)',
                         }
                       : {}),
                   }
@@ -284,22 +285,22 @@ export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElemen
                   ? '近 30 天每日阅读时长，每篇独立缩放'
                   : `点击按「${col.label}」排序`}
                 className={cn(
-                  'group/cell relative flex min-w-0 items-center gap-1 pr-3 select-none ',
+                  `group/cell relative flex min-w-0 items-center select-none ${skin.container}`,
                   slot > 0
-                    ? 'border-l border-hairline pl-3 '
+                    ? skin.divBorderL
                     : '',
                   dragged ? 'cursor-grabbing' : 'cursor-grab',
                 )}
               >
-                <span className="min-w-0 truncate">{col.label}</span>
+                <span className={cn('min-w-0', skin.label)}>{col.label}</span>
                 {sortKey === col.id
                   ? (
                       sortDir === 'asc'
                         ? (
-                            <ArrowUp size={11} className="flex-none text-accent" />
+                            <ArrowUp size={11} className={cn('flex-none', skin.ArrowUp)} />
                           )
                         : (
-                            <ArrowDown size={11} className="flex-none text-accent" />
+                            <ArrowDown size={11} className={cn('flex-none', skin.ArrowDown)} />
                           )
                     )
                   : null}
@@ -315,11 +316,11 @@ export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElemen
         <ContextMenu.Content className={MENU_CLS}>
           <ContextMenu.Sub>
             <ContextMenu.SubTrigger
-              className={cn(ITEM_CLS, 'data-[state=open]:bg-hover')}
+              className={cn(ITEM_CLS, skin.ContextMenuSubTrigger)}
             >
-              <Columns3 size={13} className="text-muted" />
+              <Columns3 size={13} className={skin.Columns3} />
               列
-              <ChevronRight size={12} className="ml-auto text-faint" />
+              <ChevronRight size={12} className={skin.ChevronRight} />
             </ContextMenu.SubTrigger>
             <ContextMenu.Portal>
               <ContextMenu.SubContent className={MENU_CLS} sideOffset={4}>
@@ -335,10 +336,10 @@ export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElemen
                   >
                     <span className="flex w-3 flex-none items-center justify-center">
                       <ContextMenu.ItemIndicator>
-                        <Check size={12} className="text-accent" />
+                        <Check size={12} className={skin.Check} />
                       </ContextMenu.ItemIndicator>
                     </span>
-                    <span className="min-w-0 truncate">{col.label}</span>
+                    <span className={cn('min-w-0', skin.label)}>{col.label}</span>
                   </ContextMenu.CheckboxItem>
                 ))}
               </ContextMenu.SubContent>
@@ -476,20 +477,20 @@ function WidthResizer({ col }: { col: ColumnDef }) {
     >
       <span
         className={cn(
-          'h-full w-px transition-colors',
+          `h-full w-px ${skin.label2}`,
           resizing
-            ? 'bg-accent'
-            : 'bg-transparent group-hover/resizer:bg-accent',
+            ? skin.spanBgAccent
+            : skin.spanBgTransparent,
         )}
       />
       <GripVertical
         size={10}
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute top-1/2 left-1/2 -translate-1/2 rounded bg-panel text-accent transition-opacity',
+          `pointer-events-none absolute top-1/2 left-1/2 -translate-1/2 ${skin.GripVertical}`,
           resizing
-            ? 'opacity-100'
-            : 'opacity-0 group-hover/resizer:opacity-100',
+            ? skin.GripVertical2
+            : skin.GripVertical3,
         )}
       />
     </span>

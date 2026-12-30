@@ -17,6 +17,7 @@ import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { type PageInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { cn } from '@renderer/lib/cn'
 import { type Rect } from '@renderer/lib/pageGeometry'
+import { PageView as skin } from '@renderer/themes/parts/pdf'
 import { type AnnColor } from '@shared/lib/annColors'
 import { type Annotation, type AnnotationCardOrder, type AnnotationKind, type AnnotationSegment, type AttachRegion, type ChatAttachTarget, type FormulaItem } from '@shared/types'
 import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -510,7 +511,7 @@ function PageView({
           background: pdfSurfaceColor(pdfTheme),
         }}
         className={cn(
-          'relative flex-none shadow-pb contain-layout',
+          `relative flex-none contain-layout ${skin.container}`,
           ov.selBar && 'z-40',
         )}
         onMouseUp={(e) => {
@@ -538,7 +539,7 @@ function PageView({
       >
         <canvas ref={canvasRef} className="block" style={pdfBitmapStyle(pdfTheme)} />
         {failed && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/75 p-4 text-center text-sm text-danger-text">
+          <div className={cn('absolute inset-0 z-10 flex items-center justify-center text-center', skin.divBgWhite)}>
             页面渲染失败：
             {failed}
           </div>
@@ -553,7 +554,7 @@ function PageView({
           ? (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute z-30 border-2 border-primary"
+                className={cn('pointer-events-none absolute z-30', skin.divBorder2)}
                 style={hoverBorderStyle}
               />
             )
@@ -574,7 +575,7 @@ function PageView({
               ref={(el) => {
                 hotspotRefs.current[i] = el
               }}
-              className="pointer-events-none absolute z-2 cursor-pointer rounded-[2px] transition-colors"
+              className={cn('pointer-events-none absolute z-2 cursor-pointer', skin.container2)}
               style={{
                 left: lk.rect.x * sw,
                 top: lk.rect.y * sh,

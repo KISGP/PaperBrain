@@ -1,4 +1,6 @@
+import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
+import { FindPanel as skin } from '@renderer/themes/parts/markdown'
 import { type Editor, useEditorState } from '@tiptap/react'
 import { ChevronDown, ChevronUp, Replace, ReplaceAll, X } from 'lucide-react'
 import { useState } from 'react'
@@ -31,8 +33,8 @@ export function FindPanel({
     editor.commands.focus()
   }
   return (
-    <div className="w-80 rounded-md border border-panel-border bg-panel p-2 shadow-pb-float">
-      <div className="flex items-center gap-1">
+    <div className={cn('w-80', skin.container)}>
+      <div className={cn('flex items-center', skin.container2)}>
         <input
           value={term}
           autoFocus
@@ -41,7 +43,7 @@ export function FindPanel({
             editor.commands.setSearchTerm(e.target.value)
           }}
           placeholder="查找…"
-          className="h-7 min-w-0 flex-1 rounded border border-chipborder bg-panel px-1.5 text-base text-text outline-none focus:border-accent"
+          className={cn('h-7 min-w-0 flex-1', skin.input)}
           onKeyDown={(e) => {
             if (isImeComposing(e))
               return
@@ -55,7 +57,7 @@ export function FindPanel({
             }
           }}
         />
-        <span className="flex-none text-sm text-faint tabular-nums">
+        <span className={cn('flex-none', skin.hint)}>
           {fr.current === null
             ? 0
             : fr.current + 1}
@@ -74,7 +76,7 @@ export function FindPanel({
         />
         <BubbleButton icon={X} title="关闭（Esc）" onRun={closeFind} />
       </div>
-      <div className="mt-1.5 flex items-center gap-1">
+      <div className={cn('flex items-center', skin.container3)}>
         <input
           value={replace}
           onChange={(e) => {
@@ -82,7 +84,7 @@ export function FindPanel({
             editor.commands.setReplaceTerm(e.target.value)
           }}
           placeholder="替换为…"
-          className="h-7 min-w-0 flex-1 rounded border border-chipborder bg-panel px-1.5 text-base text-text outline-none focus:border-accent"
+          className={cn('h-7 min-w-0 flex-1', skin.input)}
         />
         <BubbleButton
           icon={Replace}
@@ -95,7 +97,7 @@ export function FindPanel({
           onRun={() => editor.commands.replaceAll()}
         />
       </div>
-      <div className="mt-1.5 flex items-center gap-1">
+      <div className={cn('flex items-center', skin.container3)}>
         <button
           type="button"
           title="区分大小写"
@@ -107,10 +109,9 @@ export function FindPanel({
             editor.commands.setCaseSensitive(next)
           }}
           className={
-            `h-6 cursor-pointer rounded border-0 bg-transparent px-1.5 text-sm transition-colors ${
-              caseSensitive
-                ? 'bg-hover text-accent'
-                : 'text-muted hover:bg-hover'}`
+            cn('h-6 cursor-pointer', skin.buttonBorder0, caseSensitive
+              ? skin.button
+              : skin.secondary)
           }
         >
           Aa

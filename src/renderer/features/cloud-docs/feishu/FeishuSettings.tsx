@@ -5,6 +5,7 @@ import CloudDocsAccountCard, { type CloudDocsAccountState } from '@renderer/feat
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { cn } from '@renderer/lib/cn'
 import { type SvgIconSource } from '@renderer/lib/svgIcon'
+import { FeishuSettings as skin } from '@renderer/themes/parts/cloudDocs'
 import { isCancelledError, unwrapAuthorization } from '@shared/cancelledError'
 import { FEISHU_REDIRECT_URI } from '@shared/cloudDocs/feishu'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -24,10 +25,10 @@ function AuthorizationProgress({ step }: { step: 1 | 2 }) {
     <ol
       aria-label="连接进度"
       className={cn(
-        'grid min-h-20 w-full max-w-53 flex-1 grid-cols-1 grid-rows-[1fr_auto_1fr_auto_1fr] before:col-start-1 before:row-start-2 before:row-end-5 before:my-3.5 before:ml-2.5 before:w-px before:-translate-x-1/2',
+        `grid min-h-20 w-full max-w-53 flex-1 grid-cols-1 grid-rows-[1fr_auto_1fr_auto_1fr] before:col-start-1 before:row-start-2 before:row-end-5 before:w-px before:-translate-x-1/2 ${skin.ol}`,
         step === 2
-          ? 'before:bg-accent-line'
-          : 'before:bg-chipborder',
+          ? skin.ol2
+          : skin.ol3,
       )}
     >
       {['绑定应用', '授权账号'].map((label, index) => {
@@ -35,15 +36,15 @@ function AuthorizationProgress({ step }: { step: 1 | 2 }) {
         const current = number === step
         const complete = number < step
         return (
-          <li key={label} aria-current={current ? 'step' : undefined} className="relative col-start-1 flex min-h-7 items-center gap-1.75 first:row-start-2 last:row-start-4">
+          <li key={label} aria-current={current ? 'step' : undefined} className={cn('relative col-start-1 flex min-h-7 items-center first:row-start-2 last:row-start-4', skin.li)}>
             <span
               aria-hidden="true"
               className={cn(
-                'grid size-5 shrink-0 place-items-center rounded-full border bg-panel-soft text-2xs',
+                `grid shrink-0 place-items-center ${skin.label}`,
                 current || complete
-                  ? 'border-accent-line text-accent'
-                  : 'border-chipborder text-muted',
-                current && 'bg-blue-soft',
+                  ? skin.spanBorderAccentLine
+                  : skin.spanBorderChipborder,
+                current && skin.spanBgBlueSoft,
               )}
             >
               {complete
@@ -52,10 +53,10 @@ function AuthorizationProgress({ step }: { step: 1 | 2 }) {
             </span>
             <span
               className={cn(
-                'min-w-0 flex-1 rounded-md px-2 py-1.5 text-sm leading-4',
+                `min-w-0 flex-1 ${skin.label2}`,
                 current
-                  ? 'bg-blue-soft font-medium text-accent'
-                  : 'text-muted',
+                  ? skin.spanBgBlueSoft2
+                  : skin.secondary,
               )}
             >
               {complete
@@ -294,15 +295,15 @@ export default function FeishuSettings({ icon }: { icon: SvgIconSource }) {
       >
         {accountState === 'waiting' && registering
           ? (
-              <div className="border-t border-hairline bg-panel-soft px-4">
-                <div className="grid grid-cols-[minmax(0,1fr)_11.875rem] items-start gap-8 py-4.5 @max-[27rem]:grid-cols-1 @max-[27rem]:gap-3.5">
+              <div className={skin.divBorderT}>
+                <div className={cn('grid grid-cols-[minmax(0,1fr)_11.875rem] items-start @max-[27rem]:grid-cols-1', skin.container)}>
                   <div className="flex min-w-0 flex-col self-stretch">
-                    <h2 className="text-xl leading-tight font-semibold text-text">
+                    <h2 className={skin.h2}>
                       {authorizationStep === 2
                         ? '在飞书中确认授权'
                         : '用手机飞书扫码'}
                     </h2>
-                    <p className="mt-1.5 text-base leading-5 text-muted">
+                    <p className={skin.secondary2}>
                       {authorizationStep === 2
                         ? '确认后，PaperBrain 会自动完成飞书账号授权。'
                         : '扫码后，按飞书提示选择或创建应用。'}
@@ -310,10 +311,10 @@ export default function FeishuSettings({ icon }: { icon: SvgIconSource }) {
                     <AuthorizationProgress step={authorizationStep} />
                     {progress?.userCode
                       ? (
-                          <div className="flex items-center gap-1.5 text-xs text-muted">
+                          <div className={cn('flex items-center', skin.secondary3)}>
                             确认码
                             {' '}
-                            <code className="rounded bg-chipbg px-1.5 py-0.5 text-text select-all">{progress.userCode}</code>
+                            <code className={cn('select-all', skin.code)}>{progress.userCode}</code>
                             <Button
                               variant="ghost"
                               size="icon-xs"
@@ -329,32 +330,32 @@ export default function FeishuSettings({ icon }: { icon: SvgIconSource }) {
                   <div className="grid aspect-square w-43.5 max-w-full place-items-center justify-self-center">
                     {qrImage
                       ? (
-                          <div className="size-full rounded-md bg-white p-1.75 shadow-pb">
+                          <div className={cn('size-full', skin.container2)}>
                             <img className="size-full object-contain" src={qrImage} alt="飞书授权二维码" />
                           </div>
                         )
                       : registrationUrl
-                        ? <p className="px-3 text-center text-sm text-muted">请在浏览器中打开授权页。</p>
+                        ? <p className={cn('text-center', skin.secondary4)}>请在浏览器中打开授权页。</p>
                         : (
-                            <div role="status" className="flex flex-col items-center gap-2 text-center text-sm text-muted">
-                              <LoaderCircle aria-hidden="true" className="animate-spin" size={20} />
+                            <div role="status" className={cn('flex flex-col items-center text-center', skin.secondary5)}>
+                              <LoaderCircle aria-hidden="true" className={skin.LoaderCircle} size={20} />
                               正在生成二维码…
                             </div>
                           )}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-hairline py-2.25">
+                <div className={cn('flex flex-wrap items-center justify-between', skin.divBorderT2)}>
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-auto px-0 py-1 text-left whitespace-normal"
+                    className={cn('h-auto text-left whitespace-normal', skin.action)}
                     disabled={!registrationUrl || openRegistration.isPending}
                     onClick={() => openRegistration.mutate()}
                   >
                     在浏览器打开
-                    <ExternalLink aria-hidden="true" className="ml-0.5 size-3.5" />
+                    <ExternalLink aria-hidden="true" className={skin.ExternalLink} />
                   </Button>
-                  <Button variant="ghost" size="sm" className="ml-auto" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+                  <Button variant="ghost" size="sm" className={skin.action2} disabled={cancel.isPending} onClick={() => cancel.mutate()}>
                     <X />
                     {cancel.isPending ? '正在取消…' : '取消连接'}
                   </Button>
@@ -364,11 +365,11 @@ export default function FeishuSettings({ icon }: { icon: SvgIconSource }) {
           : null}
         {showBrowserFallback
           ? (
-              <div className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md bg-panel-soft px-3 py-2.5">
-                <div className="min-w-0 flex-1 text-xs leading-5 text-muted">
+              <div className={cn('flex flex-wrap items-center justify-between', skin.container3)}>
+                <div className={cn('min-w-0 flex-1', skin.secondary6)}>
                   <p>请在飞书开发者后台登记回调地址。</p>
-                  <div className="flex items-center gap-1.5">
-                    <code className="min-w-0 break-all text-text">{FEISHU_REDIRECT_URI}</code>
+                  <div className={cn('flex items-center', skin.container4)}>
+                    <code className={cn('min-w-0 break-all', skin.code2)}>{FEISHU_REDIRECT_URI}</code>
                     <Button variant="ghost" size="icon-xs" aria-label="复制回调地址" onClick={() => copyText(FEISHU_REDIRECT_URI, '已复制回调地址')}>
                       <Copy aria-hidden="true" />
                     </Button>
@@ -413,7 +414,7 @@ export default function FeishuSettings({ icon }: { icon: SvgIconSource }) {
                 }}
                 onConfirm={() => disconnect.mutate(true)}
               >
-                <p className="mt-3 text-sm text-muted">
+                <p className={skin.secondary7}>
                   {resetIntent === 'application'
                     ? '这会清除本机保存的飞书应用绑定。下次连接时需要重新绑定应用。'
                     : '这会清除本机保存的飞书账号授权和应用绑定。下次连接时需要重新绑定应用并重新授权账号。'}

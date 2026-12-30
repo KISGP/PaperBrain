@@ -3,7 +3,9 @@
  */
 
 import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
+import { ErrorBoundary as skin } from '@renderer/themes/parts/components'
 import { RefreshCw } from 'lucide-react'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 
@@ -26,9 +28,9 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
     if (!this.state.error)
       return this.props.children
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-        <p className="text-base text-text">界面加载失败</p>
-        <p className="max-w-md text-sm text-muted">{this.state.error.message}</p>
+      <div className={cn('flex h-full flex-col items-center justify-center text-center', skin.container)}>
+        <p className={skin.description}>界面加载失败</p>
+        <p className={cn('max-w-md', skin.secondary)}>{this.state.error.message}</p>
         <Button
           type="button"
           variant="ghost"

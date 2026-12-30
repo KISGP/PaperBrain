@@ -1,16 +1,17 @@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@radix-ui/react-collapsible'
 import { Button } from '@renderer/components/ui/Button'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
+import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@renderer/features/cloud-docs/components/layout'
 import InfiniteListStates from '@renderer/features/cloud-docs/InfiniteListStates'
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { useQueryErrorToast } from '@renderer/features/cloud-docs/useQueryErrorToast'
 import { cn } from '@renderer/lib/cn'
-import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@renderer/styles/cloudDocs'
+import { FeishuWiki as skin } from '@renderer/themes/parts/cloudDocs'
 import { type FeishuFile, type FeishuWikiNode } from '@shared/cloudDocs/feishu'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { ChevronRight, FileText, Folder, Library } from 'lucide-react'
 
-const ARROW_SLOT_CLASS = '-ml-2.5 grid size-7 shrink-0 place-items-center'
+const ARROW_SLOT_CLASS = `grid shrink-0 place-items-center ${skin.ARROWSLOTCLASS}`
 
 function WikiChildren({ spaceId, parentNodeToken, title, onOpenDocument }: {
   spaceId: string
@@ -29,7 +30,7 @@ function WikiChildren({ spaceId, parentNodeToken, title, onOpenDocument }: {
   useQueryErrorToast(nodes)
 
   return (
-    <ul aria-label={`${title}的子节点`} className="ml-3.5 space-y-0.5 border-l border-hairline pl-2">
+    <ul aria-label={`${title}的子节点`} className={skin.ul}>
       <InfiniteListStates query={nodes} hasItems={items.length > 0} loadingText="正在读取内容…" emptyText="暂无内容" as="li">
         {items.map(node => (
           <WikiNode key={node.nodeToken} node={node} spaceId={spaceId} onOpenDocument={onOpenDocument} />
@@ -47,7 +48,7 @@ function WikiBranch({ spaceId, parentNodeToken, title, onOpen, onOpenDocument }:
   onOpenDocument: (file: FeishuFile) => void
 }) {
   const Icon = parentNodeToken ? Folder : Library
-  const arrow = <ChevronRight className="text-muted group-data-[state=open]/button:rotate-90 motion-safe:transition-transform" />
+  const arrow = <ChevronRight className={skin.ChevronRight} />
 
   return (
     <li>
@@ -57,13 +58,13 @@ function WikiBranch({ spaceId, parentNodeToken, title, onOpen, onOpenDocument }:
             ? (
                 <>
                   <CollapsibleTrigger asChild>
-                    <Button size="icon-sm" variant="ghost" className={cn('hover:bg-transparent', CLOUD_DOCS_FOCUS_CLS)} aria-label={`${title}的子节点`}>
+                    <Button size="icon-sm" variant="ghost" className={cn(skin.action, CLOUD_DOCS_FOCUS_CLS)} aria-label={`${title}的子节点`}>
                       {arrow}
                     </Button>
                   </CollapsibleTrigger>
-                  <Button size="sm" variant="ghost" className={cn(CLOUD_DOCS_ROW_BUTTON_CLS, 'pl-0')} onClick={onOpen}>
-                    <FileText className="text-muted" />
-                    <span className="min-w-0 truncate" title={title}>{title}</span>
+                  <Button size="sm" variant="ghost" className={cn(CLOUD_DOCS_ROW_BUTTON_CLS, skin.action2)} onClick={onOpen}>
+                    <FileText className={skin.FileText} />
+                    <span className={cn('min-w-0', skin.label)} title={title}>{title}</span>
                   </Button>
                 </>
               )
@@ -71,8 +72,8 @@ function WikiBranch({ spaceId, parentNodeToken, title, onOpen, onOpenDocument }:
                 <CollapsibleTrigger asChild>
                   <Button size="sm" variant="ghost" className={CLOUD_DOCS_ROW_BUTTON_CLS}>
                     <span className={ARROW_SLOT_CLASS} aria-hidden="true">{arrow}</span>
-                    <Icon className="text-muted" />
-                    <span className="min-w-0 truncate" title={title}>{title}</span>
+                    <Icon className={skin.Icon} />
+                    <span className={cn('min-w-0', skin.label)} title={title}>{title}</span>
                   </Button>
                 </CollapsibleTrigger>
               )}
@@ -102,10 +103,10 @@ function WikiNode({ node, spaceId, onOpenDocument }: {
     <li className={CLOUD_DOCS_ROW_CLS}>
       <Button size="sm" variant="ghost" className={CLOUD_DOCS_ROW_BUTTON_CLS} disabled={!canOpen} onClick={open}>
         <span className={ARROW_SLOT_CLASS} aria-hidden="true" />
-        <FileText className="text-muted" />
-        <span className="min-w-0 flex-1 truncate text-left" title={node.title}>{node.title}</span>
+        <FileText className={skin.FileText} />
+        <span className={cn('min-w-0 flex-1 text-left', skin.label)} title={node.title}>{node.title}</span>
         {!canOpen
-          ? <span className="shrink-0 text-xs text-muted">暂不支持打开</span>
+          ? <span className={cn('shrink-0', skin.secondary)}>暂不支持打开</span>
           : null}
       </Button>
     </li>
@@ -129,8 +130,8 @@ export default function FeishuWiki({ onOpenDocument }: { onOpenDocument: (file: 
   return (
     <section aria-label="飞书知识库" className={CLOUD_DOCS_BODY_CLS}>
       <ScrollPane className={CLOUD_DOCS_LIST_CLS}>
-        <div className="min-w-0 flex-1 p-2">
-          <ul aria-label="知识空间" className="space-y-0.5">
+        <div className={cn('min-w-0 flex-1', skin.container)}>
+          <ul aria-label="知识空间" className={skin.ul2}>
             <InfiniteListStates query={spaces} hasItems={items.length > 0} loadingText="正在读取知识空间…" emptyText="当前账号没有可浏览的知识空间。" as="li">
               {items.map(space => (
                 <WikiBranch key={space.spaceId} spaceId={space.spaceId} title={space.name} onOpenDocument={onOpenDocument} />

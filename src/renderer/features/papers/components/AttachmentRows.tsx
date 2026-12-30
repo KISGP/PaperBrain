@@ -7,7 +7,8 @@ import { resolveAttachmentDragFromTransfer, setAttachmentDrag } from '@renderer/
 import { cn } from '@renderer/lib/cn'
 import { fmtBytes } from '@renderer/lib/format'
 import { DOWNLOAD_KIND_NOUNS } from '@renderer/store/downloads'
-import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
+import { AttachmentRows as skin } from '@renderer/themes/parts/papers'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { isNoteAttachment } from '@shared/lib/attachmentKinds'
 import Overleaf from '@thesvg/react/overleaf'
 import {
@@ -44,12 +45,12 @@ export function StateRow({ row, style }: {
     <div
       style={style}
       data-paper-id={row.ownerId}
-      className="overflow-hidden border-b border-hairline bg-panel-soft"
+      className={cn('overflow-hidden', skin.divBorderB)}
       title={row.title || ''}
     >
       <div
         style={{ height: ROW_HEIGHT }}
-        className="flex items-center truncate pr-3 pl-pane-attach text-sm text-muted"
+        className={cn('flex items-center', skin.secondary)}
       >
         {row.text}
       </div>
@@ -86,8 +87,8 @@ export function FolderRow({
   const [value, setValue] = useState(row.name)
   const FolderIcon = row.collapsed ? Folder : FolderOpen
   const icon = overleafBound
-    ? <Overleaf aria-hidden="true" className="size-3.5 shrink-0" />
-    : <FolderIcon className="size-3.5 shrink-0" />
+    ? <Overleaf aria-hidden="true" className={cn('shrink-0', skin.Overleaf)} />
+    : <FolderIcon className={cn('shrink-0', skin.FolderIcon)} />
   return (
     <ContextMenu.Root key={exiting ? 'exit' : 'active'}>
       <ContextMenu.Trigger asChild>
@@ -120,14 +121,14 @@ export function FolderRow({
               .catch(error => toast.error(String((error as Error)?.message || error)))
           }}
           className={cn(
-            'overflow-hidden border-b border-hairline',
-            dragOverFolder ? 'bg-accent/8' : 'bg-panel-soft',
+            `overflow-hidden ${skin.divBorderB2}`,
+            dragOverFolder ? skin.divBgAccent : skin.divBgPanelSoft,
           )}
         >
           {renaming
             ? (
                 <div
-                  className="flex items-center gap-2 pr-3"
+                  className={cn('flex items-center', skin.container)}
                   style={{ height: ROW_HEIGHT, paddingLeft: `calc(var(--spacing-pane-attach) + ${row.depth * 16}px)` }}
                 >
                   {row.collapsed
@@ -137,7 +138,7 @@ export function FolderRow({
                   <Input
                     autoFocus
                     size="inline"
-                    className="min-w-0 flex-1 text-sm"
+                    className={cn('min-w-0 flex-1', skin.Input)}
                     value={value}
                     onChange={e => setValue(e.target.value)}
                     onClick={e => e.stopPropagation()}
@@ -172,7 +173,7 @@ export function FolderRow({
                   variant="ghost"
                   size="sm"
                   aria-expanded={!row.collapsed}
-                  className="w-full justify-start gap-2 rounded-none pr-3 pl-0 text-left text-sm"
+                  className={cn('w-full justify-start text-left', skin.action)}
                   style={{ height: ROW_HEIGHT, paddingLeft: `calc(var(--spacing-pane-attach) + ${row.depth * 16}px)` }}
                   onClick={(e) => {
                     e.stopPropagation()
@@ -183,7 +184,7 @@ export function FolderRow({
                     ? <ChevronRight />
                     : <ChevronDown />}
                   {icon}
-                  <span className="min-w-0 truncate">{row.name}</span>
+                  <span className={cn('min-w-0', skin.label)}>{row.name}</span>
                 </Button>
               )}
         </div>
@@ -198,14 +199,14 @@ export function FolderRow({
                 setRenaming(true)
               }}
             >
-              <Pencil size={13} className="text-muted" />
+              <Pencil size={13} className={skin.Pencil} />
               重命名
             </ContextMenu.Item>
             <ContextMenu.Item
               className={MENU_ITEM_CLS}
               onSelect={() => onRevealAttachment(row.ownerId, row.path, 'directory')}
             >
-              <FolderOpen size={13} className="text-muted" />
+              <FolderOpen size={13} className={skin.FolderOpen} />
               资源管理器打开
             </ContextMenu.Item>
             {onDelete
@@ -213,7 +214,7 @@ export function FolderRow({
                   <>
                     <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
                     <ContextMenu.Item
-                      className={cn(MENU_ITEM_CLS, 'text-danger-text data-highlighted:bg-danger-soft')}
+                      className={cn(MENU_ITEM_CLS, skin.ContextMenuItem)}
                       onSelect={() => onDelete(row.ownerId, row.path)}
                     >
                       <Trash2 size={13} />
@@ -256,10 +257,10 @@ export function DownloadRow({
       style={style}
       data-paper-id={row.ownerId}
       className={cn(
-        'relative overflow-hidden border-b border-hairline bg-panel-soft ',
+        `relative overflow-hidden ${skin.divBorderB}`,
         canRetry
-          ? 'cursor-pointer hover:bg-danger-soft'
-          : isErr ? 'bg-danger-soft/30' : 'cursor-default',
+          ? `cursor-pointer ${skin.action2}`
+          : isErr ? skin.divBgDangerSoft : 'cursor-default',
       )}
       role={canRetry ? 'button' : undefined}
       tabIndex={canRetry ? 0 : undefined}
@@ -284,33 +285,33 @@ export function DownloadRow({
       {isErr
         ? (
             <span
-              className="absolute inset-0 bg-[rgba(235,87,87,0.12)]"
+              className={cn('absolute inset-0', skin.spanBg)}
               aria-hidden="true"
             />
           )
         : t.total > 0
           ? (
               <span
-                className="absolute inset-y-0 left-0 bg-accent/15 transition-[width] duration-200 ease-out"
+                className={cn('absolute inset-y-0 left-0', skin.spanBgAccent)}
                 style={{ width: `${pct}%` }}
                 aria-hidden="true"
               />
             )
           : (
               <span
-                className="absolute inset-y-0 left-0 w-full animate-pulse bg-accent/15"
+                className={cn('absolute inset-y-0 left-0 w-full', skin.spanAnimatePulse)}
                 aria-hidden="true"
               />
             )}
       <div
         style={{ height: ROW_HEIGHT }}
-        className="relative flex items-center gap-2.25 pr-3 pl-pane-attach text-base text-text"
+        className={cn('relative flex items-center', skin.container2)}
       >
-        <span className="flex flex-none text-muted">
+        <span className={cn('flex flex-none', skin.secondary2)}>
           {React.createElement(FileText, { size: 14 })}
         </span>
-        <span className="min-w-0 flex-1 truncate">{t.name}</span>
-        <span className="flex-none text-sm text-faint tabular-nums">
+        <span className={cn('min-w-0 flex-1', skin.label)}>{t.name}</span>
+        <span className={cn('flex-none', skin.hint)}>
           {isErr
             ? `${statusName}失败`
             : t.total > 0
@@ -345,7 +346,7 @@ export function DownloadRow({
                 }}
                 variant="ghost"
                 size="icon-xs"
-                className="size-5"
+                className={skin.action3}
               >
                 <X />
               </Button>
@@ -400,8 +401,8 @@ export function FileRow({
           style={style}
           data-paper-id={row.ownerId}
           className={cn(
-            'cursor-pointer overflow-hidden border-b border-hairline hover:bg-hover ',
-            'bg-panel-soft',
+            `cursor-pointer overflow-hidden ${skin.divBorderB3}`,
+            skin.divBgPanelSoft,
           )}
           role="button"
           tabIndex={0}
@@ -423,15 +424,15 @@ export function FileRow({
         >
           <div
             style={{ height: ROW_HEIGHT, paddingLeft: `calc(var(--spacing-pane-attach) + ${row.depth * 16}px)` }}
-            className="flex items-center gap-2.25 pr-3 text-base text-text"
+            className={cn('flex items-center', skin.container3)}
           >
-            <span className="flex flex-none text-muted">
+            <span className={cn('flex flex-none', skin.secondary2)}>
               <FileIcon fileName={f.fileName} size={14} />
             </span>
             {f.isMain
               ? (
-                  <span className="flex flex-none text-accent" title="主文件">
-                    <Star size={12} className="fill-accent" />
+                  <span className={cn('flex flex-none', skin.accent)} title="主文件">
+                    <Star size={12} className={skin.Star} />
                   </span>
                 )
               : null}
@@ -462,9 +463,9 @@ export function FileRow({
                   />
                 )
               : (
-                  <span className="min-w-0 flex-1 truncate">{f.fileName.split(/[\\/]/).pop() ?? f.fileName}</span>
+                  <span className={cn('min-w-0 flex-1', skin.label)}>{f.fileName.split(/[\\/]/).pop() ?? f.fileName}</span>
                 )}
-            <span className="flex-none text-sm text-faint tabular-nums">
+            <span className={cn('flex-none', skin.hint)}>
               {fmtBytes(f.size)}
             </span>
           </div>
@@ -479,7 +480,7 @@ export function FileRow({
                     className={MENU_ITEM_CLS}
                     onSelect={() => onTranslateFile(row.ownerId, f.id, f.fileName)}
                   >
-                    <Languages size={13} className="text-muted" />
+                    <Languages size={13} className={skin.Languages} />
                     翻译为中文
                   </ContextMenu.Item>
                 )
@@ -490,7 +491,7 @@ export function FileRow({
                     className={MENU_ITEM_CLS}
                     onSelect={() => onGenerateLayoutFile(row.ownerId, f.id)}
                   >
-                    <ScanSearch size={13} className="text-muted" />
+                    <ScanSearch size={13} className={skin.ScanSearch} />
                     生成检测标注 PDF
                   </ContextMenu.Item>
                 )
@@ -501,7 +502,7 @@ export function FileRow({
                     className={MENU_ITEM_CLS}
                     onSelect={() => onExportMarkdown(row.ownerId, f.id, f.fileName)}
                   >
-                    <FileText size={13} className="text-muted" />
+                    <FileText size={13} className={skin.FileText} />
                     转成 Markdown
                   </ContextMenu.Item>
                 )
@@ -515,7 +516,7 @@ export function FileRow({
                     className={MENU_ITEM_CLS}
                     onSelect={() => onSetMainFile(row.ownerId, f.id)}
                   >
-                    <Star size={13} className="text-muted" />
+                    <Star size={13} className={skin.Star2} />
                     设为主文件
                   </ContextMenu.Item>
                 )
@@ -524,7 +525,7 @@ export function FileRow({
               className={MENU_ITEM_CLS}
               onSelect={() => onRenameStart(row.ownerId, f.fileName)}
             >
-              <Pencil size={13} className="text-muted" />
+              <Pencil size={13} className={skin.Pencil} />
               重命名
             </ContextMenu.Item>
             <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
@@ -534,7 +535,7 @@ export function FileRow({
                     className={MENU_ITEM_CLS}
                     onSelect={() => onOpenExternal(row.ownerId, f.fileName)}
                   >
-                    <ExternalLink size={13} className="text-muted" />
+                    <ExternalLink size={13} className={skin.ExternalLink} />
                     使用默认应用打开
                   </ContextMenu.Item>
                 )
@@ -543,14 +544,14 @@ export function FileRow({
               className={MENU_ITEM_CLS}
               onSelect={() => onRevealAttachment(row.ownerId, f.fileName)}
             >
-              <FolderOpen size={13} className="text-muted" />
+              <FolderOpen size={13} className={skin.FolderOpen} />
               资源管理器打开
             </ContextMenu.Item>
             <ContextMenu.Item
               className={MENU_ITEM_CLS}
               onSelect={() => onDeleteFile(row.ownerId, f.fileName)}
             >
-              <Trash2 size={13} className="text-danger-text" />
+              <Trash2 size={13} className={skin.Trash2} />
               删除文件
             </ContextMenu.Item>
           </ContextMenu.Content>

@@ -6,17 +6,18 @@
 
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
+import { CodeBlock as skin } from '@renderer/themes/parts/agent'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Check, Copy } from 'lucide-react'
 import * as React from 'react'
 
 const codeBlockVariants = cva(
-  'group/code-block relative flex w-full min-w-0 flex-col overflow-hidden rounded-lg',
+  `group/code-block relative flex w-full min-w-0 flex-col overflow-hidden ${skin.codeBlockVariants}`,
   {
     variants: {
       variant: {
-        default: 'border border-hairline bg-chipbg',
-        destructive: 'border border-danger/40 bg-danger/10',
+        default: skin.default,
+        destructive: skin.destructive,
       },
     },
     defaultVariants: {
@@ -37,7 +38,7 @@ function CodeBlock({
       data-slot="code-block"
       data-variant={variant}
       data-size={size}
-      className={cn(codeBlockVariants({ variant }), size === 'sm' && 'text-xs', className)}
+      className={cn(codeBlockVariants({ variant }), size === 'sm' && skin.container, className)}
       {...props}
     />
   )
@@ -47,7 +48,7 @@ function CodeBlockHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="code-block-header"
-      className={cn('flex min-w-0 shrink-0 items-center border-b border-hairline px-2 py-1 *:has-[>[data-slot=code-block-title]]:min-w-0', className)}
+      className={cn(`flex min-w-0 shrink-0 items-center *:has-[>[data-slot=code-block-title]]:min-w-0 ${skin.divBorderB}`, className)}
       {...props}
     />
   )
@@ -57,7 +58,7 @@ function CodeBlockTitle({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="code-block-title"
-      className={cn('min-w-0 truncate text-xs text-faint [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle', className)}
+      className={cn(`min-w-0 [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle ${skin.hint}`, className)}
       {...props}
     />
   )
@@ -71,7 +72,7 @@ function CodeBlockActions({
     <div
       data-slot="code-block-actions"
       className={cn(
-        'ms-auto flex shrink-0 items-center opacity-0 transition-opacity group-focus-within/code-block:opacity-100 group-hover/code-block:opacity-100',
+        `flex shrink-0 items-center ${skin.container2}`,
         className,
       )}
       {...props}
@@ -106,7 +107,7 @@ function CodeBlockCopyButton({
         variant={variant}
         size={size}
         aria-label={copied ? '已复制' : '复制'}
-        className={cn('text-muted', className)}
+        className={cn(skin.secondary, className)}
         onClick={(event) => {
           onClick?.(event)
           navigator.clipboard
@@ -149,7 +150,7 @@ function CodeBlockContent({
       tabIndex={0}
       style={{ counterReset: `line ${startLine - 1}`, ...style }}
       className={cn(
-        'min-h-0 min-w-0 overflow-auto p-2 text-start font-mono text-xs leading-relaxed text-muted outline-none select-text',
+        `min-h-0 min-w-0 overflow-auto text-start select-text ${skin.pre}`,
         wrap && 'wrap-break-word whitespace-pre-wrap',
         className,
       )}
@@ -208,7 +209,7 @@ function CodeBlockLine({
       {...props}
     >
       {numbered && (
-        <span className="me-3 inline-block w-6 text-end text-faint/70 tabular-nums select-none" aria-hidden>
+        <span className={cn('inline-block w-6 text-end select-none', skin.hint2)} aria-hidden>
           {startLine}
         </span>
       )}

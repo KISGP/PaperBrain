@@ -1,0 +1,80 @@
+/* ===== PDF 文本层（pdf.js TextLayer）===== */
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  user-select: text;
+  -webkit-user-select: text;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 1;
+}
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+  transform-origin: 0% 0%;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+}
+.textLayer span.markedContent {
+  top: 0;
+  height: 0;
+}
+.textLayer span[role="img"] {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  cursor: default;
+}
+[data-formula-hover="true"] .textLayer :is(span, br) {
+  cursor: pointer;
+}
+.textLayer br {
+  /* br 零尺寸盒会被拖选/光标 caret 映射吸附成选区端点（绝对定位 span 的 DOM 序≠视觉序，
+     点落入 span 盒间隙时焦点被吸进 DOM 靠前的区段），整段拖选因此塌缩；
+     文本序列化本就跳过 user-select:none 的 br，去盒无文本语义损失。 */
+  display: none;
+}
+.textLayer br::-moz-selection,
+.textLayer br::selection {
+  background: transparent;
+}
+.textLayer .highlight {
+  background: transparent;
+}
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+}
+.textLayer.selecting .endOfContent {
+  top: 0;
+}
+
+/* 激光笔指读态：页面滚动容器内全部元素强制激光光标（压过链接等元素自带的 pointer 光标），
+   光标图由 LaserPointer 以 CSS 变量 --pb-laser-cursor 注入（明/暗主题两版 data URL）。 */
+.pb-laser-active,
+.pb-laser-active * {
+  cursor: var(--pb-laser-cursor), auto !important;
+}
+
+/* 画笔涂写态：页面滚动容器内全部元素强制十字光标（压过链接等元素自带的 pointer 光标） */
+.pb-pen-active,
+.pb-pen-active * {
+  cursor: crosshair !important;
+}

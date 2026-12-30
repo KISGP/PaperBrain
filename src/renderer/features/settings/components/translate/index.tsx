@@ -18,6 +18,7 @@ import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
 import { type SvgIconSource } from '@renderer/lib/svgIcon'
+import { index as skin } from '@renderer/themes/parts/settings'
 import {
   clampRange,
   TRANSLATE_CACHE_TTL_DEF,
@@ -141,25 +142,25 @@ function CommercialCards() {
           const labelWidth = LABEL_WIDTHS[engine]
           const icon = ENGINE_ICONS[engine]
           return (
-            <div key={engine} className="py-3">
-              <div className="flex items-center gap-2.5">
+            <div key={engine} className={skin.container2}>
+              <div className={cn('flex items-center', skin.container3)}>
                 {icon
-                  ? <BrandIcon source={icon} className="size-5 flex-none object-contain" />
+                  ? <BrandIcon source={icon} className={cn('flex-none object-contain', skin.BrandIcon3)} />
                   : (
                       <span
                         aria-hidden
-                        className="flex size-6 flex-none items-center justify-center rounded-md border border-chipborder bg-chipbg text-xs font-medium text-muted"
+                        className={cn('flex flex-none items-center justify-center', skin.label13)}
                       >
                         {label.charAt(0).toUpperCase()}
                       </span>
                     )}
-                <span className="min-w-0 flex-1 truncate text-md text-text">{label}</span>
-                <div className="ml-auto flex flex-none items-center">
+                <span className={cn('min-w-0 flex-1', skin.label8)}>{label}</span>
+                <div className={cn('flex flex-none items-center', skin.container6)}>
                   <Button
                     variant="ghost"
                     type="button"
                     size="sm"
-                    className="px-1"
+                    className={skin.action3}
                     disabled={testing === engine}
                     onClick={() => void test(engine)}
                   >
@@ -180,7 +181,7 @@ function CommercialCards() {
                       className="flex-none"
                     >
                       <ChevronDown
-                        className={cn('transition-transform duration-150', open && 'rotate-180')}
+                        className={cn(skin.ChevronDown, open && skin.ChevronDown2)}
                       />
                     </Button>
                   </span>
@@ -189,7 +190,7 @@ function CommercialCards() {
 
               {open
                 ? (
-                    <div className="mt-2 rounded-md bg-panel-soft px-3 pt-2 pb-2.5">
+                    <div className={skin.pb25}>
                       {COMMERCIAL_ENGINE_FIELDS[engine].map(f => (
                         <DetailField
                           key={f.key}
@@ -207,7 +208,7 @@ function CommercialCards() {
                           aria-label={`${label} ${f.label}`}
                         />
                       ))}
-                      <p className="mt-1.5 text-sm leading-normal text-faint">{COMMERCIAL_ENGINE_HINTS[engine]}</p>
+                      <p className={skin.hint9}>{COMMERCIAL_ENGINE_HINTS[engine]}</p>
                     </div>
                   )
                 : null}

@@ -1,5 +1,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import { MARKDOWN_ZOOM_MAX, MARKDOWN_ZOOM_MIN } from '@renderer/features/markdown/tiptap/zoom'
+import { cn } from '@renderer/lib/cn'
+import { MarkdownZoomControls as skin } from '@renderer/themes/parts/markdown'
 import { Minus, Plus } from 'lucide-react'
 
 /**
@@ -18,7 +20,7 @@ interface Props {
  */
 export function MarkdownZoomControls({ scale, onStep }: Props) {
   return (
-    <div role="group" aria-label="Markdown 缩放" className="ml-auto flex items-center gap-1 px-2">
+    <div role="group" aria-label="Markdown 缩放" className={cn('flex items-center', skin.container)}>
       <Button
         type="button"
         variant="ghost"
@@ -30,7 +32,7 @@ export function MarkdownZoomControls({ scale, onStep }: Props) {
       >
         <Minus aria-hidden="true" />
       </Button>
-      <output className="min-w-12 text-center text-xs font-medium text-muted tabular-nums" aria-label={`当前缩放 ${Math.round(scale * 100)}%`}>
+      <output className={cn('min-w-12 text-center', skin.output)} aria-label={`当前缩放 ${Math.round(scale * 100)}%`}>
         {`${Math.round(scale * 100)}%`}
       </output>
       <Button

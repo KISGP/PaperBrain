@@ -1,3 +1,5 @@
+import { cn } from '@renderer/lib/cn'
+import { ReasoningEffort as skin } from '@renderer/themes/parts/agent'
 import gsap from 'gsap'
 import { type PointerEvent as ReactPointerEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
@@ -328,7 +330,7 @@ export function ReasoningEffort({ model, levels, value, disabled, onPreview, onC
   return (
     <div
 
-      className="relative mx-auto touch-none select-none"
+      className={cn('relative touch-none select-none', skin.container)}
       style={{ width: TRACK, height: BUMP_H + HEIGHT }}
 
       data-dragging={dragging ? 'true' : 'false'}
@@ -356,7 +358,7 @@ export function ReasoningEffort({ model, levels, value, disabled, onPreview, onC
       <div
         ref={labelRef}
         aria-hidden
-        className="pointer-events-none absolute top-[2.5px] z-2 text-[10.5px] leading-3.5 font-medium tracking-[-0.01em] whitespace-nowrap"
+        className={cn('pointer-events-none absolute top-[2.5px] z-2 whitespace-nowrap', skin.label)}
         style={{
           left: labelX,
           opacity: reveal,
@@ -366,16 +368,16 @@ export function ReasoningEffort({ model, levels, value, disabled, onPreview, onC
           transform: `translate(-50%, ${3 * (1 - open)}px)`,
         }}
       >
-        <span key={level} ref={animateLabel} className="flex gap-0.75">
-          <span className="max-w-20.5 overflow-hidden text-ellipsis text-text">{model}</span>
-          <span className="max-w-20.5 overflow-hidden text-ellipsis text-muted">{level}</span>
+        <span key={level} ref={animateLabel} className={cn('flex', skin.label2)}>
+          <span className={cn('max-w-20.5 overflow-hidden', skin.label3)}>{model}</span>
+          <span className={cn('max-w-20.5 overflow-hidden', skin.secondary)}>{level}</span>
         </span>
       </div>
       <div
         aria-disabled={disabled}
-        className={`absolute inset-x-0 bottom-0 rounded-full outline-accent focus-visible:outline-1 focus-visible:outline-offset-2 ${disabled
+        className={cn('absolute inset-x-0 bottom-0', skin.container2, disabled
           ? 'cursor-default'
-          : dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+          : dragging ? 'cursor-grabbing' : 'cursor-grab')}
         style={{ height: HEIGHT }}
         role="slider"
         tabIndex={0}
@@ -392,15 +394,13 @@ export function ReasoningEffort({ model, levels, value, disabled, onPreview, onC
         onKeyDown={onKeyDown}
       >
         <div
-          className="pointer-events-none absolute inset-y-0 left-0 rounded-full"
+          className={cn('effort-progress pointer-events-none absolute inset-y-0 left-0', skin.container3)}
           style={{
             width: fillW,
-            background: 'linear-gradient(90deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 86%, black))',
-            boxShadow: 'inset 0 1px 1px rgb(255 255 255 / 16%)',
           }}
         />
         <div
-          className="pointer-events-none absolute top-1/2 z-2 rounded-full bg-[linear-gradient(180deg,#fff,#f5f5f5)] shadow-[0_1px_2px_rgb(0_0_0/16%)]"
+          className={cn('pointer-events-none absolute top-1/2 z-2', skin.container4)}
           style={{
             left: thumbLeft,
             width: thumbW,
@@ -414,7 +414,7 @@ export function ReasoningEffort({ model, levels, value, disabled, onPreview, onC
           return (
             <span
               key={item.value}
-              className="pointer-events-none absolute top-1/2 z-3 ml-[-0.75px] w-[1.5px] -translate-y-1/2 rounded-[1px]"
+              className={cn('effort-tick pointer-events-none absolute top-1/2 z-3 w-[1.5px] -translate-y-1/2', skin.label4)}
               data-on-thumb={onThumb ? 'true' : 'false'}
               data-active={index === active && !onThumb
                 ? 'true'
@@ -422,11 +422,6 @@ export function ReasoningEffort({ model, levels, value, disabled, onPreview, onC
               style={{
                 left: x,
                 height: 4.8 + 4.8 * index / max,
-                background: onThumb
-                  ? 'rgb(0 0 0 / 45%)'
-                  : index === active
-                    ? 'var(--color-accent-line)'
-                    : 'color-mix(in srgb, var(--color-text) 25%, transparent)',
               }}
             />
           )

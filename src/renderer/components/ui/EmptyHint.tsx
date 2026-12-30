@@ -4,6 +4,7 @@
  */
 
 import { cn } from '@renderer/lib/cn'
+import { EmptyHint as skin } from '@renderer/themes/parts/components'
 
 /**
  * @description 卡片式空态/提示块。
@@ -20,7 +21,7 @@ export default function EmptyHint({
   return (
     <div
       className={cn(
-        'rounded-md border border-panel-border bg-panel px-3 py-4 text-sm text-faint',
+        skin.container,
         className,
       )}
     >
@@ -29,7 +30,7 @@ export default function EmptyHint({
         ? (
             <button
               type="button"
-              className="ml-2 cursor-pointer rounded border-0 bg-transparent px-1 text-xs text-accent hover:underline"
+              className={cn('cursor-pointer', skin.buttonBorder0)}
               onClick={action.onClick}
             >
               {action.label}

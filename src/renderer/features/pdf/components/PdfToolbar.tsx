@@ -1,9 +1,12 @@
 import { Button } from '@renderer/components/ui/Button'
+import { ToolbarBackdrop } from '@renderer/components/ui/ToolbarGroup'
 import { cn } from '@renderer/lib/cn'
-import { MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
+import { useThemeLayout } from '@renderer/themes/layout'
+import { PdfToolbar as skin } from '@renderer/themes/parts/pdf'
+import { MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { EXTRACT_MODEL_LABELS } from '@shared/extractModels'
 import { BookOpen, Eye, EyeOff, Flashlight, GalleryHorizontal, Lambda, Maximize2, MessagesSquare, MoreHorizontal, PanelLeft, PanelRight } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type PdfToolbarProps, TB } from './toolbar/toolbar'
 import { useAnnotationTools } from './toolbar/useAnnotationTools'
 import { useThemeMenu } from './toolbar/useThemeMenu'
@@ -35,6 +38,7 @@ const TOOL_HIDE_AT = {
 const DIVIDER_BEFORE_KEYS: Array<keyof typeof TOOL_HIDE_AT> = ['annotations', 'horizontal']
 
 export default function PdfToolbar({
+  onInsetChange,
   sidebarOpen,
   onToggleSidebar,
   pageCount,
@@ -72,6 +76,19 @@ export default function PdfToolbar({
 }: PdfToolbarProps) {
   const [moreOpen, setMoreOpen] = useState(false)
   const [hiddenToolCount, setHiddenToolCount] = useState(0)
+  const { toolbar: placement, collapseViewModes } = useThemeLayout().pdf
+  const floating = placement === 'overlay'
+  const rootRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!floating || !root)
+      return
+    const update = () => onInsetChange(root.offsetHeight + 2 * root.offsetTop)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [floating, onInsetChange])
   const toolbarRef = useRef<HTMLDivElement>(null)
 
   const spacerRef = useRef<HTMLDivElement>(null)
@@ -161,7 +178,7 @@ export default function PdfToolbar({
         let remainingOverflow = overflow
         while (
           remainingOverflow > 0
-          && nextHiddenToolCount < TOOL_HIDE_AT.annotations
+          && nextHiddenToolCount < (collapseViewModes ? TOOL_HIDE_AT.dual : TOOL_HIDE_AT.annotations)
         ) {
           const hiddenToolCost = toolbarButtonCost
           if (nextHiddenToolCount === 0) {
@@ -215,17 +232,19 @@ export default function PdfToolbar({
     measureWidth()
     return () => observer.disconnect()
   }, [
+    collapseViewModes,
     hiddenToolCount,
     pageCount,
     setThemeOpen,
     themeButtonRef,
   ])
   const moreMenu = hiddenToolCount > 0 && (
-    <div className="relative flex-none">
+    <div className="pdf-more relative flex-none">
+      <ToolbarBackdrop />
       <Button
         variant="ghost"
         ref={moreButtonRef}
-        className={cn(TB, moreOpen && 'bg-active text-text')}
+        className={cn(TB, moreOpen && skin.activeTool)}
         aria-label="更多阅读工具"
         aria-expanded={moreOpen}
         aria-controls="reader-toolbar-more-menu"
@@ -244,7 +263,7 @@ export default function PdfToolbar({
             id="reader-toolbar-more-menu"
             role="group"
             aria-label="更多阅读工具"
-            className="absolute top-full right-0 z-50 mt-1 max-h-[calc(100vh-3rem)] w-60 overflow-y-auto rounded-md border border-panel-border bg-panel p-1 shadow-pb-float"
+            className={cn('absolute top-full right-0 z-50 max-h-[calc(100vh-3rem)] w-60 overflow-y-auto', skin.moreMenu)}
           >
             {hideDual && (
               <Button
@@ -311,7 +330,7 @@ export default function PdfToolbar({
               <Button
                 variant="ghost"
                 type="button"
-                className={cn(menuItemCls(laserOn), laserOn && 'text-danger-text')}
+                className={cn(menuItemCls(laserOn), laserOn && skin.laser)}
                 aria-pressed={laserOn}
                 disabled={!pageCount}
                 onClick={() => {
@@ -403,50 +422,55 @@ export default function PdfToolbar({
   )
   return (
     <div
+      ref={rootRef}
       role="toolbar"
       aria-label="阅读工具"
-      className="flex h-10 flex-none items-center gap-1 border-b border-hairline bg-panel px-2"
+      className={cn('pdf-toolbar flex h-10 items-center', skin.pdfToolbar)}
     >
-      <div className="flex h-full flex-none items-center gap-1 whitespace-nowrap">
-        {/* 侧边栏开关：位于工具区最左 */}
-        <Button
-          variant="ghost"
-          className={cn(TB, sidebarOpen && 'bg-active text-text')}
-          aria-label={sidebarOpen ? '收起侧边栏' : '展开侧边栏'}
-          aria-pressed={sidebarOpen}
-          title={
-            sidebarOpen
-              ? '侧边栏：显示中（点击收起）'
-              : '侧边栏：已收起（点击展开）'
-          }
-          disabled={!pageCount}
-          onClick={onToggleSidebar}
-        >
-          <PanelLeft />
-        </Button>
-        <div ref={dividerRef} className="mx-2 h-5 w-px bg-hairline" />
-        <ZoomControls
-          pageCount={pageCount}
-          page={page}
-          goPage={goPage}
-          engine={engine}
-          setScale={setScale}
-          onFitWidth={onFitWidth}
-          onFitHeight={onFitHeight}
-          fitDisabled={fitDisabled}
-        />
+      <div className={cn('pdf-primary flex h-full items-center whitespace-nowrap', skin.pdfPrimary)}>
+        <ToolbarBackdrop />
+        <div className="pdf-zoom">
+          {/* 侧边栏开关：位于工具区最左 */}
+          <Button
+            variant="ghost"
+            className={cn(TB, sidebarOpen && skin.activeTool)}
+            aria-label={sidebarOpen ? '收起侧边栏' : '展开侧边栏'}
+            aria-pressed={sidebarOpen}
+            title={
+              sidebarOpen
+                ? '侧边栏：显示中（点击收起）'
+                : '侧边栏：已收起（点击展开）'
+            }
+            disabled={!pageCount}
+            onClick={onToggleSidebar}
+          >
+            <PanelLeft />
+          </Button>
+          <div ref={dividerRef} className={cn('h-5 w-px', skin.divider)} />
+          <ZoomControls
+            pageCount={pageCount}
+            page={page}
+            goPage={goPage}
+            engine={engine}
+            setScale={setScale}
+            onFitWidth={onFitWidth}
+            onFitHeight={onFitHeight}
+            fitDisabled={fitDisabled}
+          />
+        </div>
       </div>
-      {hasVisibleSecondary && <div className="mx-2 h-5 w-px bg-hairline" />}
+      {hasVisibleSecondary && <div className={cn('pdf-divider h-5 w-px', skin.pdfDivider)} />}
       <div
         ref={toolbarRef}
         tabIndex={0}
-        className="flex h-full min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden"
+        className={cn(`flex h-full min-w-0 items-center overflow-x-auto overflow-y-hidden ${skin.secondaryTools}`, hasVisibleSecondary && 'pdf-secondary')}
       >
+        {hasVisibleSecondary && <ToolbarBackdrop />}
         {/* 视图形态：纵向双栏 / 横向滚动（互斥，再点回纵向单栏；偏好不记忆，每次打开默认纵向单栏） */}
         {!hideDual && (
           <Button
             variant="ghost"
-            className={cn(TB, viewMode === 'dual' && 'bg-active text-text')}
+            className={cn(TB, viewMode === 'dual' && skin.activeTool)}
             aria-label="双栏视图"
             aria-pressed={viewMode === 'dual'}
             title="双栏视图（纵向滚动，1-2 / 3-4 配对）"
@@ -461,7 +485,7 @@ export default function PdfToolbar({
             variant="ghost"
             className={cn(
               TB,
-              viewMode === 'horizontal' && 'bg-active text-text',
+              viewMode === 'horizontal' && skin.activeTool,
             )}
             aria-label="横向滚动"
             aria-pressed={viewMode === 'horizontal'}
@@ -473,12 +497,12 @@ export default function PdfToolbar({
           </Button>
         )}
         {hasVisibleViewMode && hasVisibleReadingTool && (
-          <div className="mx-2 h-5 w-px bg-hairline" />
+          <div className={cn('h-5 w-px', skin.divider)} />
         )}
         {!hideAnnotations && (
           <Button
             variant="ghost"
-            className={cn(TB, annotationsVisible && 'bg-active text-text')}
+            className={cn(TB, annotationsVisible && skin.activeTool)}
             aria-label={annotationsVisible ? '隐藏批注' : '显示批注'}
             aria-pressed={annotationsVisible}
             title={
@@ -504,7 +528,7 @@ export default function PdfToolbar({
         {!hideLaser && (
           <Button
             variant="ghost"
-            className={cn(TB, laserOn && 'bg-active text-danger-text')}
+            className={cn(TB, laserOn && skin.activeLaser)}
             aria-label={laserOn ? '关闭激光笔指读' : '激光笔指读'}
             aria-pressed={laserOn}
             title={
@@ -521,7 +545,7 @@ export default function PdfToolbar({
         {!hideImagePreview && (
           <Button
             variant="ghost"
-            className={cn(TB, imagePreviewEnabled && 'bg-active text-text')}
+            className={cn(TB, imagePreviewEnabled && skin.activeTool)}
             aria-label={imagePreviewEnabled ? '关闭图表点击全屏预览' : '开启图表点击全屏预览'}
             aria-pressed={imagePreviewEnabled}
             title={
@@ -540,7 +564,7 @@ export default function PdfToolbar({
         {!hideAttachHit && (
           <Button
             variant="ghost"
-            className={cn(TB, attachHitEnabled && 'bg-active text-text')}
+            className={cn(TB, attachHitEnabled && skin.activeTool)}
             aria-label={attachHitEnabled ? '关闭添加到聊天区域入口' : '开启添加到聊天区域入口'}
             aria-pressed={attachHitEnabled}
             title={
@@ -559,7 +583,7 @@ export default function PdfToolbar({
         {!hideFormula && (
           <Button
             variant="ghost"
-            className={cn(TB, formulaPickEnabled && 'bg-active text-text')}
+            className={cn(TB, formulaPickEnabled && skin.activeTool)}
             aria-label={
               formulaPickEnabled ? '关闭公式点击识别' : '开启公式点击识别'
             }
@@ -580,13 +604,17 @@ export default function PdfToolbar({
         {!hideTheme && themeButton}
       </div>
       {moreMenu}
-      <div ref={spacerRef} className="min-w-0 flex-1" />
+      <div
+        ref={spacerRef}
+        className="pdf-spacer min-w-0 flex-1"
+      />
       {/* 右侧面板开关：聊天弹在独立窗时点击收回停靠 */}
       <Button
         variant="ghost"
         className={cn(
           TB,
-          (rightPanelOpen || agentUndocked) && 'bg-active text-text',
+          'pdf-right-toggle',
+          (rightPanelOpen || agentUndocked) && skin.activeTool,
         )}
         aria-label={
           agentUndocked
@@ -605,6 +633,7 @@ export default function PdfToolbar({
         }
         onClick={onToggleRightPanel}
       >
+        <ToolbarBackdrop />
         <PanelRight />
       </Button>
     </div>

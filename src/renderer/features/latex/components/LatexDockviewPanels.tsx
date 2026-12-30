@@ -11,6 +11,7 @@ import LatexWorkspaceAssetPreview from '@renderer/features/latex/components/Late
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import { type LatexOverleafSyncRunState } from '@renderer/features/latex/lib/overleafSyncRun'
 import { cn } from '@renderer/lib/cn'
+import { LatexDockviewPanels as skin } from '@renderer/themes/parts/latex'
 import { type LatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { type LatexImportEntry, type LatexWorkspaceEntry } from '@shared/types'
 import {
@@ -183,7 +184,7 @@ export function LatexWorkspaceTab({
 
   return (
     <div className={cn('latex-workspace-tab', active && 'is-active')}>
-      <FileIcon fileName={baseName} size={14} className="flex-none text-accent" />
+      <FileIcon fileName={baseName} size={14} className={cn('flex-none', skin.FileIcon)} />
       <button
         type="button"
         aria-current={active ? 'page' : undefined}
@@ -193,7 +194,7 @@ export function LatexWorkspaceTab({
           : `${fileName} · ${count.toLocaleString()} 字符`}
         onClick={onActivate}
       >
-        <span className="truncate">{title}</span>
+        <span className={skin.label}>{title}</span>
       </button>
       <button
         type="button"
@@ -255,7 +256,7 @@ export function LatexSourcePanel({ fileName, focused, folding, lineNumbers, word
   }
   if (document.error) {
     return (
-      <div className="latex-workspace-message text-danger-text">
+      <div className={cn('latex-workspace-message', skin.latexWorkspaceMessage)}>
         <AlertCircle size={16} />
         <span>{document.error}</span>
       </div>
@@ -324,7 +325,7 @@ export function LatexFilesPanel() {
 export function LatexCompilePanel() {
   const needsSetup = useLatexCompileView(state => state.needsSetup)
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-hairline bg-panel">
+    <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', skin.container)}>
       <LatexCompileOutputBody needsSetup={needsSetup} />
     </div>
   )
@@ -356,7 +357,7 @@ function LatexCompileOutputBody({ needsSetup }: { needsSetup: boolean }) {
   return (
     <>
       <ScrollPane className="min-h-0 flex-1" viewportClassName="[&>div]:block!">
-        <pre className="px-3 py-2 font-mono text-[11px] leading-4 wrap-break-word whitespace-pre-wrap text-muted select-text">
+        <pre className={cn('wrap-break-word whitespace-pre-wrap select-text', skin.pre)}>
           {needsSetup
             ? '尚未安装 Tectonic 引擎或尚未配置引擎/宏包目录。请前往 设置 → LaTeX 完成配置后重新编译。'
             : !compileLog
@@ -366,12 +367,7 @@ function LatexCompileOutputBody({ needsSetup }: { needsSetup: boolean }) {
                       <span
                       // eslint-disable-next-line react/no-array-index-key -- Tectonic 日志存在大量空行，纯内容 key 会成批碰撞；纯列表重渲，索引 key 无身份丢失问题。
                         key={`${entryIndex}:${entry.fileName ?? ''}:${entry.lineNumber ?? ''}:${entry.columnNumber ?? ''}:${entry.category}:${entry.text}`}
-                        className={cn('block min-h-4', {
-                          'text-danger-text': entry.category === 'error',
-                          'text-want-text': entry.category === 'warning',
-                          'text-accent': entry.category === 'info',
-                          'text-muted': entry.category === 'other',
-                        })}
+                        className={cn('block min-h-4', skin[entry.category])}
                       >
                         {entry.fileName && entry.lineNumber
                           ? (
@@ -380,7 +376,7 @@ function LatexCompileOutputBody({ needsSetup }: { needsSetup: boolean }) {
                                 variant="ghost"
                                 onClick={() => context.onNavigate(entry)}
                                 title={`跳转到 ${entry.fileName}:${entry.lineNumber}`}
-                                className="block h-auto w-full justify-start gap-0 rounded-none p-0 text-left [font-size:inherit] wrap-break-word whitespace-pre-wrap text-inherit underline decoration-dotted underline-offset-2 hover:bg-transparent hover:text-inherit hover:decoration-solid"
+                                className={cn('block h-auto w-full justify-start text-left [font-size:inherit] wrap-break-word whitespace-pre-wrap', skin.action)}
                               >
                                 {entry.text || '\u00A0'}
                               </Button>
@@ -393,7 +389,7 @@ function LatexCompileOutputBody({ needsSetup }: { needsSetup: boolean }) {
       </ScrollPane>
       {needsSetup
         ? (
-            <div className="flex flex-none items-center gap-2 border-t border-hairline px-3 py-2">
+            <div className={cn('flex flex-none items-center', skin.divBorderT)}>
               <Button type="button" size="sm" onClick={context.onOpenAppSettings}>
                 <ArrowUpRight />
                 前往设置
@@ -417,7 +413,7 @@ export function LatexPreviewPanel({ visible, jumpRef, positionRef, transitionFoc
   const previewVersion = useLatexCompileView(state => state.previewVersion)
   const documentKey = JSON.stringify([context.paperId, context.workspaceRoot, compiledFile])
   return (
-    <div className="h-full min-h-0 overflow-hidden bg-panel">
+    <div className={cn('h-full min-h-0 overflow-hidden', skin.panel)}>
       <LatexPdfPreview
         key={documentKey}
         documentKey={documentKey}

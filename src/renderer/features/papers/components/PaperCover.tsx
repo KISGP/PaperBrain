@@ -1,7 +1,9 @@
 import MathText from '@renderer/components/ui/MathText'
 import { readQueue, renderCover, writeQueue } from '@renderer/features/papers/lib/coverTasks'
 import { useAttachmentsStore } from '@renderer/features/papers/store/attachments'
+import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
+import { PaperCover as skin } from '@renderer/themes/parts/papers'
 import { coverVersion } from '@shared/lib/coverVersion'
 import { type AttachmentFile } from '@shared/types'
 import { FileExclamationPoint } from 'lucide-react'
@@ -216,13 +218,13 @@ export default function PaperCover({ id, title, onReadyChange }: {
   return (
     <>
       <canvas ref={canvasRef} hidden={status !== 'ready'} className="size-full object-contain" aria-hidden />
-      {status === 'loading' && <div className="size-full animate-pulse bg-chipbg" />}
+      {status === 'loading' && <div className={cn('size-full', skin.divAnimatePulse)} />}
       {status === 'empty' && (
-        <div className="mx-4 line-clamp-8 text-center text-sm leading-snug font-semibold text-balance wrap-anywhere text-neutral-800" aria-hidden>
+        <div className={cn('text-center wrap-anywhere', skin.heading)} aria-hidden>
           <MathText text={title} />
         </div>
       )}
-      {status === 'error' && <FileExclamationPoint className="size-10 text-faint" aria-label="预览加载失败" />}
+      {status === 'error' && <FileExclamationPoint className={skin.FileExclamationPoint} aria-label="预览加载失败" />}
     </>
   )
 }

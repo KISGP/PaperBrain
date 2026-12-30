@@ -3,6 +3,7 @@
 import type * as React from 'react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@radix-ui/react-collapsible'
 import { cn } from '@renderer/lib/cn'
+import { trace as skin } from '@renderer/themes/parts/agent'
 import { ChevronRight } from 'lucide-react'
 import { createContext, use, useLayoutEffect, useRef, useState } from 'react'
 
@@ -24,7 +25,8 @@ function TraceLine({
       data-slot="trace-line"
       data-status={status}
       className={cn(
-        'flex w-fit max-w-full min-w-0 items-center gap-1.5 text-muted transition-colors data-[status=error]:text-danger-text data-[status=pending]:opacity-60 data-[status=running]:*:data-[slot=trace-title]:shimmer',
+        'flex w-fit max-w-full min-w-0 items-center',
+        skin.secondary,
         className,
       )}
       {...props}
@@ -47,7 +49,7 @@ function TraceTitle({ className, ...props }: React.ComponentProps<'span'>) {
   return (
     <span
       data-slot="trace-title"
-      className={cn('min-w-0 truncate', className)}
+      className={cn(`min-w-0 ${skin.label}`, className)}
       {...props}
     />
   )
@@ -57,7 +59,7 @@ function TraceDescription({ className, ...props }: React.ComponentProps<'span'>)
   return (
     <span
       data-slot="trace-description"
-      className={cn('shrink-0 text-faint tabular-nums', className)}
+      className={cn(`shrink-0 ${skin.hint}`, className)}
       {...props}
     />
   )
@@ -106,13 +108,13 @@ function TraceCollapsibleTrigger({
     <CollapsibleTrigger
       data-slot="trace-collapsible-trigger"
       className={cn(
-        'group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1.5 text-left text-muted transition-colors outline-none hover:text-text has-data-[status=error]:text-danger-text',
+        `group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center text-left ${skin.CollapsibleTrigger}`,
         className,
       )}
       {...props}
     >
       {children}
-      <TraceIcon className="transition-transform group-aria-expanded/trace-collapsible-trigger:rotate-90">
+      <TraceIcon className={skin.TraceIcon}>
         <ChevronRight size={12} />
       </TraceIcon>
     </CollapsibleTrigger>
@@ -159,7 +161,7 @@ function TraceCollapsibleContent({
         {(open || keepContent || forceMount) && (
           <div
             data-slot="trace-collapsible-content-inner"
-            className={cn('min-w-0 wrap-break-word text-muted', className)}
+            className={cn(`min-w-0 wrap-break-word ${skin.secondary2}`, className)}
           >
             {children}
           </div>

@@ -9,6 +9,7 @@
 import { inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
 import { useDismiss } from '@renderer/lib/useDismiss'
+import { PartialDateInput as skin } from '@renderer/themes/parts/components'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { DayPicker } from 'react-day-picker'
@@ -20,7 +21,7 @@ export interface PartialDateValue {
   day: string
 }
 
-const INPUT_CLS = cn(inputVariants({ size: 'lg' }), 'pr-9 pl-2.5 tabular-nums')
+const INPUT_CLS = cn(inputVariants({ size: 'lg' }), skin.INPUTCLS)
 
 const YEAR_MIN = 1900
 const YEAR_MAX = 2100
@@ -102,32 +103,32 @@ const WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六']
 
 /* 日网格样式：头部/导航由自绘头部替代，库只渲染月表格 */
 const CALENDAR_CLASSES = {
-  root: 'relative select-none text-sm text-text',
+  root: `relative select-none ${skin.root}`,
   months: '',
   month: '',
   month_caption: 'hidden',
-  month_grid: 'w-full border-collapse text-center',
+  month_grid: `w-full text-center ${skin.monthGrid}`,
   weekdays: '',
-  weekday: 'h-6 w-8 text-xs font-normal text-faint',
+  weekday: `h-6 w-8 ${skin.weekday}`,
   week: '',
-  day: 'p-0 text-center align-middle [&>button]:cursor-pointer',
+  day: `text-center align-middle [&>button]:cursor-pointer ${skin.day}`,
   /* 选中/今天样式落在日单元格上，经子选择器压到按钮（日历按钮无自身 class 钩子） */
-  selected: '[&>button]:bg-primary [&>button]:font-medium [&>button]:text-primary-text',
-  today: '[&>button]:ring-1 [&>button]:ring-inset [&>button]:ring-accent/60',
-  outside: 'opacity-40',
-  disabled: 'opacity-35',
-  focused: '[&>button]:outline-none',
+  selected: skin.selected,
+  today: skin.today,
+  outside: skin.outside,
+  disabled: skin.disabled,
+  focused: skin.focused,
   hidden: 'invisible',
   day_button:
-    'h-7 w-7 rounded-md border-0 bg-transparent text-sm text-text hover:bg-hover',
+    `h-7 w-7 ${skin.dayButton}`,
   week_number: 'hidden',
   week_number_header: 'hidden',
 }
 
 const HEADER_BTN
-  = 'flex h-7 cursor-pointer items-center rounded-md border-0 bg-transparent px-1.5 text-sm text-text hover:bg-hover disabled:cursor-default disabled:text-faint disabled:hover:bg-transparent'
+  = `flex h-7 cursor-pointer items-center disabled:cursor-default ${skin.HEADERBTN}`
 const NAV_BTN
-  = 'flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted hover:bg-hover hover:text-text disabled:cursor-default disabled:text-faint/60 disabled:hover:bg-transparent'
+  = `flex h-7 w-7 flex-none cursor-pointer items-center justify-center disabled:cursor-default ${skin.NAVBTN}`
 
 /**
  * @description 隐藏日期面板的月份标题(仅年月选择,标题由输入框承担)。
@@ -245,8 +246,7 @@ export default function PartialDateInput({
       <button
         type="button"
         className={
-          `absolute top-1/2 right-1.5 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent ${
-            open ? 'bg-hover text-text' : 'text-muted hover:bg-hover hover:text-text'}`
+          cn('absolute top-1/2 right-1.5 flex -translate-y-1/2 cursor-pointer items-center justify-center', skin.button, open ? skin.button2 : skin.secondary)
         }
         aria-label={open ? '收起日历' : '选择日期'}
         title={open ? '收起日历' : '选择日期'}
@@ -256,8 +256,8 @@ export default function PartialDateInput({
       </button>
       {open
         ? (
-            <div className="absolute top-full right-0 z-50 mt-1 rounded-lg border border-panel-border bg-panel p-2 shadow-pb-float">
-              <div className="mb-1 flex items-center justify-between">
+            <div className={cn('absolute top-full right-0 z-50', skin.container)}>
+              <div className={cn('flex items-center justify-between', skin.container2)}>
                 <button
                   type="button"
                   className={NAV_BTN}
@@ -271,10 +271,10 @@ export default function PartialDateInput({
                 >
                   <ChevronLeft size={14} />
                 </button>
-                <div className="flex items-center gap-0.5">
+                <div className={cn('flex items-center', skin.container3)}>
                   {view === 'years'
                     ? (
-                        <span className="px-1.5 text-sm text-muted tabular-nums">
+                        <span className={skin.secondary2}>
                           {pageStart}
                           {' '}
                           –
@@ -343,7 +343,7 @@ export default function PartialDateInput({
                   )
                 : view === 'months'
                   ? (
-                      <div className="grid w-[14rem] grid-cols-4 gap-1">
+                      <div className={cn('grid w-[14rem] grid-cols-4', skin.container4)}>
                         {Array.from({ length: 12 }, (_, i) => i).map((i) => {
                           const active = valueYear === y && valueMonth === i + 1
                           return (
@@ -351,10 +351,9 @@ export default function PartialDateInput({
                               key={i}
                               type="button"
                               className={
-                                `h-8 cursor-pointer rounded-md border-0 text-sm ${
-                                  active
-                                    ? 'bg-primary font-medium text-primary-text'
-                                    : 'bg-transparent text-text hover:bg-hover'}`
+                                cn('h-8 cursor-pointer', skin.button3, active
+                                  ? skin.buttonBgPrimary
+                                  : skin.buttonBgTransparent)
                               }
                               onClick={() => {
                                 onChange({
@@ -374,7 +373,7 @@ export default function PartialDateInput({
                       </div>
                     )
                   : (
-                      <div className="grid w-[14rem] grid-cols-4 gap-1">
+                      <div className={cn('grid w-[14rem] grid-cols-4', skin.container4)}>
                         {pageYears.map((yy) => {
                           const active = valueYear === yy
                           return (
@@ -382,10 +381,9 @@ export default function PartialDateInput({
                               key={yy}
                               type="button"
                               className={
-                                `h-8 cursor-pointer rounded-md border-0 text-sm tabular-nums ${
-                                  active
-                                    ? 'bg-primary font-medium text-primary-text'
-                                    : 'bg-transparent text-text hover:bg-hover'}`
+                                cn('h-8 cursor-pointer', skin.button4, active
+                                  ? skin.buttonBgPrimary
+                                  : skin.buttonBgTransparent)
                               }
                               onClick={() => {
                                 onChange({

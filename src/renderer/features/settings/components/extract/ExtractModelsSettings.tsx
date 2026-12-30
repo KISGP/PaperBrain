@@ -2,6 +2,7 @@ import { Button } from '@renderer/components/ui/Button'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import { useModelDownloads } from '@renderer/features/extract/store/modelDownloads'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
+import { ExtractModelsSettings as skin } from '@renderer/themes/parts/settings'
 import { EXTRACT_MODEL_LABELS, type ExtractModelId } from '@shared/extractModels'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, FolderOpen, LoaderCircle } from 'lucide-react'
@@ -99,7 +100,7 @@ export default function ExtractModelsSettings() {
                 ? '正在下载'
                 : error
                   ? (
-                      <span className="text-danger-text">
+                      <span className={skin.spanTextDangerText}>
                         下载失败：
                         {error}
                       </span>
@@ -112,7 +113,7 @@ export default function ExtractModelsSettings() {
               control={progress
                 ? (
                     <Button type="button" variant="ghost" disabled aria-label={`正在下载${EXTRACT_MODEL_LABELS[id]}`}>
-                      <LoaderCircle className="animate-spin" />
+                      <LoaderCircle className={skin.LoaderCircle} />
                       正在下载
                     </Button>
                   )

@@ -12,6 +12,7 @@ import { cn } from '@renderer/lib/cn'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
+import { index as skin } from '@renderer/themes/parts/settings'
 import { type R2ConnectionInput, type S3ConnectionInput, SYNC_INTERVAL_MINUTES, SYNC_MODE_DEFAULT, SYNC_MODE_OPTIONS, SYNC_TARGET_OPTIONS, type SyncConflictResolution, type SyncHistoryEntry, type SyncHistoryItem, type SyncMode, type SyncProgress, type SyncTargetKind, WEBDAV_AUTH_OPTIONS, type WebDavConnectionInput } from '@shared/sync'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import AWS from '@thesvg/react/aws'
@@ -495,7 +496,7 @@ export default function SyncSettings() {
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn('flex flex-col', skin.container)}>
       {configuration.isError
         ? (
             <EmptyHint
@@ -523,20 +524,20 @@ export default function SyncSettings() {
             })
           }
           return (
-            <div key={option.value} className="py-3">
-              <div className="flex items-center gap-2.5">
+            <div key={option.value} className={skin.container2}>
+              <div className={cn('flex items-center', skin.container3)}>
                 <Button
                   variant="ghost"
                   type="button"
                   aria-expanded={isExpanded}
                   onClick={toggleExpanded}
-                  className="min-w-0 flex-1 justify-start gap-2.5 p-0 text-left hover:bg-transparent"
+                  className={cn('min-w-0 flex-1 justify-start text-left', skin.action)}
                 >
                   {option.value === 'webdav'
                     ? (
                         <Cloud
                           aria-hidden="true"
-                          className="flex-none text-muted"
+                          className={cn('flex-none', skin.Cloud)}
                         />
                       )
                     : option.value === 's3'
@@ -546,11 +547,11 @@ export default function SyncSettings() {
                       : (
                           <Cloudflare aria-hidden="true" className="h-4 w-6 flex-none object-contain" />
                         )}
-                  <span className="flex-none text-md text-text">
+                  <span className={cn('flex-none', skin.label12)}>
                     {option.label}
                   </span>
                 </Button>
-                <div className="flex flex-none items-center gap-2">
+                <div className={cn('flex flex-none items-center', skin.container)}>
                   <Switch
                     checked={isEnabled}
                     disabled={
@@ -582,8 +583,8 @@ export default function SyncSettings() {
                   >
                     <ChevronDown
                       className={cn(
-                        'transition-transform duration-150',
-                        isExpanded && 'rotate-180',
+                        skin.ChevronDown,
+                        isExpanded && skin.ChevronDown2,
                       )}
                     />
                   </Button>
@@ -591,11 +592,11 @@ export default function SyncSettings() {
               </div>
               {isExpanded
                 ? (
-                    <div className="mt-2 space-y-4 rounded-md bg-panel-soft px-3 pt-2.5 pb-2 text-sm leading-[1.7] text-muted">
+                    <div className={skin.pb22}>
                       {option.value === 'webdav'
                         ? (
                             <>
-                              <label className="flex flex-col gap-1.5 text-sm text-text">
+                              <label className={cn('flex flex-col', skin.label14)}>
                                 <span>WebDAV 地址</span>
                                 <Input
                                   value={draft.baseUrl}
@@ -605,7 +606,7 @@ export default function SyncSettings() {
                                   autoComplete="url"
                                 />
                               </label>
-                              <label className="flex flex-col gap-1.5 text-sm text-text">
+                              <label className={cn('flex flex-col', skin.label14)}>
                                 <span>远端目录</span>
                                 <Input
                                   value={draft.root}
@@ -615,8 +616,8 @@ export default function SyncSettings() {
                                   autoComplete="off"
                                 />
                               </label>
-                              <div className="grid grid-cols-2 gap-3">
-                                <label className="flex flex-col gap-1.5 text-sm text-text">
+                              <div className={cn('grid grid-cols-2', skin.container17)}>
+                                <label className={cn('flex flex-col', skin.label14)}>
                                   <span>用户名</span>
                                   <Input
                                     value={draft.username}
@@ -625,7 +626,7 @@ export default function SyncSettings() {
                                     autoComplete="username"
                                   />
                                 </label>
-                                <label className="flex flex-col gap-1.5 text-sm text-text">
+                                <label className={cn('flex flex-col', skin.label14)}>
                                   <span>认证方式</span>
                                   <Select
                                     ariaLabel="WebDAV 认证方式"
@@ -656,8 +657,8 @@ export default function SyncSettings() {
                       {option.value === 's3'
                         ? (
                             <>
-                              <div className="grid grid-cols-2 gap-3">
-                                <label className="flex flex-col gap-1.5 text-sm text-text">
+                              <div className={cn('grid grid-cols-2', skin.container17)}>
+                                <label className={cn('flex flex-col', skin.label14)}>
                                   <span>存储桶</span>
                                   <Input
                                     value={s3Draft.bucket}
@@ -666,7 +667,7 @@ export default function SyncSettings() {
                                     autoComplete="off"
                                   />
                                 </label>
-                                <label className="flex flex-col gap-1.5 text-sm text-text">
+                                <label className={cn('flex flex-col', skin.label14)}>
                                   <span>AWS 区域</span>
                                   <Input
                                     value={s3Draft.region}
@@ -677,7 +678,7 @@ export default function SyncSettings() {
                                   />
                                 </label>
                               </div>
-                              <label className="flex flex-col gap-1.5 text-sm text-text">
+                              <label className={cn('flex flex-col', skin.label14)}>
                                 <span>S3 端点（可选）</span>
                                 <Input
                                   value={s3Draft.endpoint}
@@ -687,7 +688,7 @@ export default function SyncSettings() {
                                   autoComplete="url"
                                 />
                               </label>
-                              <label className="flex flex-col gap-1.5 text-sm text-text">
+                              <label className={cn('flex flex-col', skin.label14)}>
                                 <span>桶内前缀（可选）</span>
                                 <Input
                                   value={s3Draft.prefix}
@@ -697,7 +698,7 @@ export default function SyncSettings() {
                                   autoComplete="off"
                                 />
                               </label>
-                              <label className="flex items-center gap-2 text-sm text-text">
+                              <label className={cn('flex items-center', skin.label15)}>
                                 <Checkbox
                                   checked={s3Draft.forcePathStyle}
                                   onChange={checked =>
@@ -705,7 +706,7 @@ export default function SyncSettings() {
                                 />
                                 使用路径风格寻址
                               </label>
-                              <label className="flex flex-col gap-1.5 text-sm text-text">
+                              <label className={cn('flex flex-col', skin.label14)}>
                                 <span>访问密钥 ID</span>
                                 <Input
                                   value={s3Draft.accessKeyId}
@@ -737,8 +738,8 @@ export default function SyncSettings() {
                       {option.value === 'r2'
                         ? (
                             <>
-                              <div className="grid grid-cols-2 gap-3">
-                                <label className="flex flex-col gap-1.5 text-sm text-text">
+                              <div className={cn('grid grid-cols-2', skin.container17)}>
+                                <label className={cn('flex flex-col', skin.label14)}>
                                   <span>存储桶</span>
                                   <Input
                                     value={r2Draft.bucket}
@@ -747,7 +748,7 @@ export default function SyncSettings() {
                                     autoComplete="off"
                                   />
                                 </label>
-                                <label className="flex flex-col gap-1.5 text-sm text-text">
+                                <label className={cn('flex flex-col', skin.label14)}>
                                   <span>Cloudflare 账号 ID（自定义端点时可留空）</span>
                                   <Input
                                     value={r2Draft.accountId}
@@ -757,7 +758,7 @@ export default function SyncSettings() {
                                   />
                                 </label>
                               </div>
-                              <label className="flex flex-col gap-1.5 text-sm text-text">
+                              <label className={cn('flex flex-col', skin.label14)}>
                                 <span>R2 端点覆盖（可选）</span>
                                 <Input
                                   value={r2Draft.endpoint}
@@ -767,7 +768,7 @@ export default function SyncSettings() {
                                   autoComplete="url"
                                 />
                               </label>
-                              <label className="flex flex-col gap-1.5 text-sm text-text">
+                              <label className={cn('flex flex-col', skin.label14)}>
                                 <span>桶内前缀（可选）</span>
                                 <Input
                                   value={r2Draft.prefix}
@@ -777,7 +778,7 @@ export default function SyncSettings() {
                                   autoComplete="off"
                                 />
                               </label>
-                              <label className="flex flex-col gap-1.5 text-sm text-text">
+                              <label className={cn('flex flex-col', skin.label14)}>
                                 <span>访问密钥 ID</span>
                                 <Input
                                   value={r2Draft.accessKeyId}
@@ -847,7 +848,7 @@ export default function SyncSettings() {
           label="自动同步间隔"
           description="到期后比较本机与远端；无变化时不会传输数据。应用关闭期间错过的计划会在下次启动时补跑。"
           control={(
-            <div className="flex w-full items-center justify-end gap-2">
+            <div className={cn('flex w-full items-center justify-end', skin.container)}>
               <NumberInput
                 aria-label="自动同步间隔（分钟）"
                 min={SYNC_INTERVAL_MINUTES.min}
@@ -880,7 +881,7 @@ export default function SyncSettings() {
                     void saveInterval(intervalMinutes)
                 }}
               />
-              <span className="shrink-0 text-sm text-muted">分钟</span>
+              <span className={cn('shrink-0', skin.secondary10)}>分钟</span>
             </div>
           )}
         />
@@ -903,15 +904,15 @@ export default function SyncSettings() {
             <>
               <GroupCaption>远端版本升级</GroupCaption>
               <SectionCard>
-                <div className="space-y-2 py-3 text-sm leading-[1.7]">
-                  <div className="text-md text-text">
+                <div className={skin.container25}>
+                  <div className={skin.container8}>
                     远端文库结构版本（v
                     {configuration.data.schemaGate.remoteSchemaVersion}
                     ）低于本机（v
                     {configuration.data.schemaGate.localSchemaVersion}
                     ），自动与手动同步已暂停。
                   </div>
-                  <p className="text-muted">
+                  <p className={skin.secondary2}>
                     覆盖升级会以本机当前文库重建远端清单，替换远端旧版本记录并清空本机共同基准与待处理冲突；其他设备需升级到相同版本后才能继续同步。建议先在所有旧设备完成同步，再执行覆盖升级。
                   </p>
                   <Button
@@ -934,7 +935,7 @@ export default function SyncSettings() {
             variant="ghost"
             type="button"
             size="sm"
-            className="px-2"
+            className={skin.action2}
             onClick={() => void runSync()}
             disabled={
               !target
@@ -946,7 +947,7 @@ export default function SyncSettings() {
           >
             <RefreshCw
               className={cn(
-                (syncing || Boolean(activeSync)) && 'animate-spin',
+                (syncing || Boolean(activeSync)) && skin.RefreshCw,
               )}
             />
             <span>
@@ -965,11 +966,11 @@ export default function SyncSettings() {
         {activeSync
           ? (
               <div
-                className="my-2 space-y-1 rounded-md bg-panel-soft p-3 text-xs text-muted"
+                className={skin.container26}
                 role="status"
                 aria-live="polite"
               >
-                <div className="flex items-center justify-between gap-3">
+                <div className={cn('flex items-center justify-between', skin.container17)}>
                   <span>
                     {syncPhaseLabel(activeSync.phase)}
                     ：
@@ -998,7 +999,7 @@ export default function SyncSettings() {
                   : null}
                 {activeSync.currentItem
                   ? (
-                      <div className="truncate" title={activeSync.currentItem}>
+                      <div className={skin.container27} title={activeSync.currentItem}>
                         {activeSync.currentItem}
                       </div>
                     )
@@ -1008,7 +1009,7 @@ export default function SyncSettings() {
           : null}
         {history.isLoading
           ? (
-              <div className="py-3 text-sm text-faint">正在读取同步历史…</div>
+              <div className={skin.hint8}>正在读取同步历史…</div>
             )
           : history.isError
             ? (
@@ -1024,13 +1025,13 @@ export default function SyncSettings() {
               ? (
                   <div>
                     {history.data.map(entry => (
-                      <details key={entry.runId} className="group py-3">
-                        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-2">
-                          <span className="min-w-36 text-sm text-text">
+                      <details key={entry.runId} className={cn('group', skin.details)}>
+                        <summary className={cn('flex cursor-pointer list-none flex-wrap items-center', skin.summary)}>
+                          <span className={cn('min-w-36', skin.label16)}>
                             {new Date(entry.completedAt).toLocaleString()}
                           </span>
                           <span
-                            className="min-w-0 flex-1 truncate text-sm text-text"
+                            className={cn('min-w-0 flex-1', skin.label17)}
                             title={entry.targetLabel}
                           >
                             {providerLabel(entry.targetKind)}
@@ -1040,20 +1041,20 @@ export default function SyncSettings() {
                           </span>
                           <span
                             className={cn(
-                              'text-sm',
+                              skin.label18,
                               entry.status === 'failed'
-                                ? 'text-danger-text'
+                                ? skin.spanTextDangerText
                                 : entry.status === 'conflicts'
-                                  ? 'text-want-text'
-                                  : 'text-green',
+                                  ? skin.label19
+                                  : skin.label20,
                             )}
                           >
                             {syncHistoryStatusLabel(entry.status)}
                           </span>
-                          <span className="text-xs text-muted">
+                          <span className={skin.secondary6}>
                             {syncModeLabel(entry.mode)}
                           </span>
-                          <span className="text-xs whitespace-nowrap text-muted">
+                          <span className={cn('whitespace-nowrap', skin.secondary6)}>
                             {entry.uploadedRecords
                               + entry.downloadedRecords
                               + entry.deletedRecords}
@@ -1066,7 +1067,7 @@ export default function SyncSettings() {
                             {' '}
                             个文件
                           </span>
-                          <span className="text-xs whitespace-nowrap text-muted">
+                          <span className={cn('whitespace-nowrap', skin.secondary6)}>
                             ↑
                             {' '}
                             {formatBytes(entry.bytesUp)}
@@ -1077,11 +1078,11 @@ export default function SyncSettings() {
                           </span>
                           <ChevronDown
                             aria-hidden="true"
-                            className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180"
+                            className={cn('shrink-0', skin.ChevronDown3)}
                           />
                         </summary>
-                        <div className="mt-2 space-y-2 rounded-md bg-panel-soft px-3 pt-2.5 pb-2 text-sm leading-[1.7] text-muted">
-                          <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted">
+                        <div className={skin.pb23}>
+                          <div className={cn('flex flex-wrap', skin.secondary12)}>
                             <span>
                               记录：上传
                               {' '}
@@ -1113,7 +1114,7 @@ export default function SyncSettings() {
                           </div>
                           {entry.error
                             ? (
-                                <div className="text-danger-text">{entry.error}</div>
+                                <div className={skin.divTextDangerText4}>{entry.error}</div>
                               )
                             : null}
                           {entry.items.length
@@ -1128,17 +1129,17 @@ export default function SyncSettings() {
                                         item.label,
                                         item.bytes,
                                       ])}
-                                      className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1"
+                                      className={cn('flex flex-wrap items-center', skin.li2)}
                                     >
-                                      <span className="w-24 shrink-0 text-muted">
+                                      <span className={cn('w-24 shrink-0', skin.secondary2)}>
                                         {syncHistoryActionLabel(item)}
                                       </span>
-                                      <span className="min-w-0 flex-1 break-all text-text">
+                                      <span className={cn('min-w-0 flex-1 break-all', skin.label2)}>
                                         {item.label}
                                       </span>
                                       {item.bytes
                                         ? (
-                                            <span className="shrink-0 text-muted">
+                                            <span className={cn('shrink-0', skin.secondary2)}>
                                               {formatBytes(item.bytes)}
                                             </span>
                                           )
@@ -1149,7 +1150,7 @@ export default function SyncSettings() {
                               )
                             : entry.status === 'no-changes'
                               ? (
-                                  <div className="text-muted">
+                                  <div className={skin.secondary2}>
                                     本机与远端没有可同步的变化。
                                   </div>
                                 )
@@ -1160,7 +1161,7 @@ export default function SyncSettings() {
                   </div>
                 )
               : (
-                  <div className="py-3 text-sm text-faint">还没有同步记录。</div>
+                  <div className={skin.hint8}>还没有同步记录。</div>
                 )}
       </SectionCard>
 
@@ -1174,8 +1175,8 @@ export default function SyncSettings() {
               </GroupCaption>
               <SectionCard>
                 {configuration.data.conflicts.map(conflict => (
-                  <article key={conflict.id} className="space-y-2 py-3">
-                    <div className="text-md text-text">
+                  <article key={conflict.id} className={skin.article}>
+                    <div className={skin.container8}>
                       {conflict.table === 'annotation_card_layouts' && conflict.displayName
                         ? conflict.displayName
                         : conflict.field === '$content'
@@ -1186,21 +1187,21 @@ export default function SyncSettings() {
                             ? '整条记录'
                             : conflict.field}`}
                     </div>
-                    <div className="grid grid-cols-2 gap-2 rounded-md bg-panel-soft px-3 pt-2.5 pb-2 text-sm leading-[1.7] text-muted">
-                      <div className="min-w-0 border-r border-hairline pr-3">
-                        <div className="mb-1 text-muted">本机</div>
-                        <pre className="max-h-28 overflow-auto break-all whitespace-pre-wrap text-text select-text">
+                    <div className={cn('grid grid-cols-2', skin.pb24)}>
+                      <div className={cn('min-w-0', skin.divBorderR)}>
+                        <div className={skin.secondary13}>本机</div>
+                        <pre className={cn('max-h-28 overflow-auto break-all whitespace-pre-wrap select-text', skin.pre)}>
                           {formatConflictValue(conflict.local)}
                         </pre>
                       </div>
-                      <div className="min-w-0 pl-1">
-                        <div className="mb-1 text-muted">远端</div>
-                        <pre className="max-h-28 overflow-auto break-all whitespace-pre-wrap text-text select-text">
+                      <div className={cn('min-w-0', skin.container28)}>
+                        <div className={skin.secondary13}>远端</div>
+                        <pre className={cn('max-h-28 overflow-auto break-all whitespace-pre-wrap select-text', skin.pre)}>
                           {formatConflictValue(conflict.remote)}
                         </pre>
                       </div>
                     </div>
-                    <div className="flex gap-2">
+                    <div className={cn('flex', skin.container)}>
                       <Button
                         type="button"
                         size="sm"
@@ -1240,7 +1241,7 @@ export default function SyncSettings() {
               onConfirm={() => void rebuildRemote()}
               onCancel={() => setRebuildConfirmOpen(false)}
             >
-              <div className="mt-2 space-y-2 text-sm leading-[1.7] text-muted">
+              <div className={skin.secondary14}>
                 <p>
                   将以本机当前文库全量重建远端清单（v
                   {configuration.data.schemaGate.localSchemaVersion}
@@ -1274,12 +1275,12 @@ function SecretField({
 }: SecretFieldProps) {
   const inputId = useId()
   return (
-    <div className="flex flex-col gap-1.5 text-sm text-text">
+    <div className={cn('flex flex-col', skin.container29)}>
       <label htmlFor={inputId}>{label}</label>
       <div className="relative">
         <Input
           id={inputId}
-          className="pr-10"
+          className={skin.Input2}
           type={show ? 'text' : 'password'}
           value={value}
           onChange={event => onChange(event.target.value)}

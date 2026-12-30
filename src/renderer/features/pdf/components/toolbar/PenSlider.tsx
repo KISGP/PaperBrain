@@ -1,4 +1,6 @@
 import type React from 'react'
+import { cn } from '@renderer/lib/cn'
+import { PenSlider as skin } from '@renderer/themes/parts/pdf'
 
 /**
  * @description 画笔面板滑条行：0~100 整数拖动，onChange 回传 0~1 小数；
@@ -15,8 +17,8 @@ export function PenSlider({
 }) {
   const pct = Math.round(Math.max(0, Math.min(1, value)) * 100)
   return (
-    <div className="flex items-center gap-2 px-1 py-0.5">
-      <span className="w-9 flex-none text-xs text-muted">{label}</span>
+    <div className={cn('flex items-center', skin.container)}>
+      <span className={cn('w-9 flex-none', skin.secondary)}>{label}</span>
       <input
         type="range"
         min={0}

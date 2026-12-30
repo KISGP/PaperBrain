@@ -7,7 +7,8 @@ import { type PageAnnotationOverlay } from '@renderer/features/annotations/hooks
 import { ANNOTATION_CARD_GAP, type AnnotationCardSide } from '@renderer/features/annotations/lib/annotationLayout'
 import { MarkdownInput } from '@renderer/features/markdown/components/MarkdownInput'
 import { cn } from '@renderer/lib/cn'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { AnnotationGutter as skin } from '@renderer/themes/parts/annotations'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import { type Annotation, type AnnotationCardOrder } from '@shared/types'
 import { type Editor } from '@tiptap/core'
@@ -30,9 +31,9 @@ interface DragSnapshot {
 }
 
 const SIDES = ['left', 'right'] as const
-const CARD_ROW_CLASS = 'flex h-5.5 shrink-0 select-none items-center gap-1 border-b border-panel-border bg-panel-soft px-1.5 text-muted'
+const CARD_ROW_CLASS = `flex h-5.5 shrink-0 select-none items-center ${skin.CARDROWCLASS}`
 /* 头行图标钮的形状覆盖：头行仅 22px 高，取最小档并保留 4px 圆角，焦点环收细到 1px 以贴合行高 */
-const CARD_BTN_CLASS = 'rounded-sm focus-visible:ring-1 focus-visible:ring-accent'
+const CARD_BTN_CLASS = skin.CARDBTNCLASS
 
 const gutterCollision: CollisionDetection = args =>
   pointerWithin(args).map(collision => ({
@@ -116,10 +117,10 @@ function AnnotationCard({
       <div
         ref={setRef}
         className={cn(
-          'absolute z-10 rounded-none border border-panel-border bg-panel text-sm shadow-pb',
+          `absolute z-10 ${skin.container}`,
           suspendHover ? 'pointer-events-none' : 'pointer-events-auto',
-          !suspendHover && activeId === id && 'ring-1 ring-accent',
-          isDragging && 'z-30 opacity-85',
+          !suspendHover && activeId === id && skin.container2,
+          isDragging && `z-30 ${skin.container3}`,
         )}
         style={{
           [position.side]: 0,
@@ -197,7 +198,7 @@ function AnnotationCard({
             aria-label="删除批注"
             className={cn(
               CARD_BTN_CLASS,
-              'text-danger-text hover:bg-danger/15 hover:text-danger [&_svg]:size-2.5',
+              skin.ButtonTextDangerText,
               suspendHover && 'invisible',
             )}
             onClick={() => onDelete(id)}
@@ -219,7 +220,7 @@ function AnnotationCard({
               onDismiss={() => { void commitEditor() }}
               panelClassName="flex h-[85vh] w-[60rem] flex-col overflow-hidden"
             >
-              <div className="flex h-9 shrink-0 items-center justify-between border-b border-panel-border px-3 text-sm text-muted">
+              <div className={cn('flex h-9 shrink-0 items-center justify-between', skin.divBorderB)}>
                 <span>编辑批注</span>
                 <Button
                   type="button"
@@ -242,7 +243,7 @@ function AnnotationCard({
                 escRevert={false}
                 avoidInitialMathSourceEdit
                 className="min-h-0 flex-1 overflow-y-auto"
-                contentClassName="p-4 annotation-comment"
+                contentClassName={`annotation-comment ${skin.MarkdownInput}`}
                 onEditorReady={(editor) => { modalEditorRef.current = editor }}
                 onChange={(md) => {
                   setCommentDraft(id, md)
@@ -426,7 +427,7 @@ export default function AnnotationGutter({
           />
         ))}
         {drop && (
-          <div className="absolute z-25 h-0.5 bg-accent" style={{ [drop.side]: 0, top: drop.lineTop, width: cardW }} />
+          <div className={cn('absolute z-25 h-0.5', skin.divBgAccent)} style={{ [drop.side]: 0, top: drop.lineTop, width: cardW }} />
         )}
       </div>
     </DndContext>

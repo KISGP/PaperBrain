@@ -20,6 +20,7 @@ import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
 import { readHiddenNav, readSidebarNavOrder, SIDEBAR_NAV, type SidebarNavId } from '@renderer/lib/sidebarNav'
 import { readSidebarOrder, SIDEBAR_SECTIONS, type SidebarSectionId } from '@renderer/lib/sidebarSections'
+import { SidebarSection as skin } from '@renderer/themes/parts/settings'
 import { normalizeSidebarRecentLimit, SIDEBAR_RECENT_LIMIT } from '@shared/lib/settingsMeta'
 import { useQueryClient } from '@tanstack/react-query'
 import { GripVertical } from 'lucide-react'
@@ -63,19 +64,19 @@ function SidebarSectionRow({
         transition,
       }}
       className={cn(
-        'flex items-center gap-2 rounded-lg border border-chipborder bg-panel px-3 py-2',
-        isDragging && 'z-10 opacity-70 shadow-sm',
+        `flex items-center ${skin.container}`,
+        isDragging && `z-10 ${skin.container2}`,
       )}
     >
       <span
-        className="flex h-5 w-4 flex-none cursor-grab touch-none items-center justify-center text-faint active:cursor-grabbing"
+        className={cn('flex h-5 w-4 flex-none cursor-grab touch-none items-center justify-center active:cursor-grabbing', skin.hint)}
         aria-label={`拖动排序 ${label}`}
         {...attributes}
         {...listeners}
       >
         <GripVertical size={14} />
       </span>
-      <span className="min-w-0 flex-1 truncate text-base text-text">
+      <span className={cn('min-w-0 flex-1', skin.label)}>
         {label}
       </span>
       <Switch
@@ -215,8 +216,8 @@ export default function SidebarSection() {
     <>
       <GroupCaption>侧边栏</GroupCaption>
       <SectionCard>
-        <div className="py-2">
-          <div className="px-1 pb-1.5 text-sm font-medium text-muted">
+        <div className={skin.container3}>
+          <div className={skin.pb15}>
             导航项
           </div>
           <DndContext
@@ -228,7 +229,7 @@ export default function SidebarSection() {
               items={navOrder}
               strategy={verticalListSortingStrategy}
             >
-              <div className="flex flex-col gap-2">
+              <div className={cn('flex flex-col', skin.container4)}>
                 {navOrder.map((id) => {
                   const show = !hiddenNav.includes(id)
                   return (
@@ -245,7 +246,7 @@ export default function SidebarSection() {
             </SortableContext>
           </DndContext>
 
-          <div className="px-1 pt-4 pb-1.5 text-sm font-medium text-muted">
+          <div className={skin.pb152}>
             内容区块
           </div>
           <DndContext
@@ -257,7 +258,7 @@ export default function SidebarSection() {
               items={sidebarOrder}
               strategy={verticalListSortingStrategy}
             >
-              <div className="flex flex-col gap-2">
+              <div className={cn('flex flex-col', skin.container4)}>
                 {sidebarOrder.map((id) => {
                   const meta = SIDEBAR_SECTIONS.find(s => s.id === id)
                   const show = id === 'groups'
@@ -285,7 +286,7 @@ export default function SidebarSection() {
             </SortableContext>
           </DndContext>
 
-          <div className="mt-4 border-t border-hairline pt-1">
+          <div className={skin.divBorderT}>
             <SettingRow
               label="最近访问条数"
               description={`侧边栏最多显示的最近访问论文数量（${SIDEBAR_RECENT_LIMIT.min}–${SIDEBAR_RECENT_LIMIT.max}）。`}

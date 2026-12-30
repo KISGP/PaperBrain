@@ -3,7 +3,9 @@
  */
 
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { cn } from '@renderer/lib/cn'
+import { DeleteConfirmDialog as skin } from '@renderer/themes/parts/papers'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 
 export interface DeletePrompt {
   id: string
@@ -34,8 +36,8 @@ export default function DeleteConfirmDialog({
       onConfirm={onConfirm}
       onCancel={onCancel}
     >
-      <div className="mt-2 text-base break-all text-text">{prompt.name}</div>
-      <div className="mt-2 text-sm leading-relaxed text-muted">
+      <div className={cn('break-all', skin.container)}>{prompt.name}</div>
+      <div className={skin.secondary}>
         {prompt.annotations == null || prompt.figures == null
           ? '关联标注/图表统计失败，删除附件将一并删除这些数据'
           : `该附件有 ${[

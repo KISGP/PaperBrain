@@ -1,11 +1,12 @@
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import ToolbarGroup from '@renderer/components/ui/ToolbarGroup'
 import { type useLatexTabs } from '@renderer/features/latex/hooks/useLatexTabs'
 import { getTabTitle } from '@renderer/features/latex/lib/latexWorkspacePaths'
 import { cn } from '@renderer/lib/cn'
-import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
+import { LatexTabStrip as skin } from '@renderer/themes/parts/latex'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { LatexWorkspaceTab } from './LatexDockviewPanels'
-import LatexToolbarGlass from './LatexToolbarGlass'
 
 export default function LatexTabStrip({ activeFile, tabs }: { activeFile: string, tabs: ReturnType<typeof useLatexTabs> }) {
   const [dropTargetFile, setDropTargetFile] = useState('')
@@ -34,17 +35,17 @@ export default function LatexTabStrip({ activeFile, tabs }: { activeFile: string
   }, [activeFile, openTabs])
   return (
     <div className="latex-tab-strip pointer-events-auto relative isolate min-w-0" hidden={!openTabs.length}>
-      <LatexToolbarGlass>
+      <ToolbarGroup>
         <div
           ref={tabScrollRef}
-          className="latex-workspace-tabs-scroll overflow-x-auto rounded-full"
+          className="latex-workspace-tabs-scroll overflow-x-auto"
           onWheel={({ currentTarget, deltaY, deltaX, ctrlKey }) => {
             if (!ctrlKey && !deltaX)
               currentTarget.scrollLeft += deltaY
           }}
         >
           <div
-            className="flex w-max items-center gap-1"
+            className={cn('flex w-max items-center', skin.container)}
             role="group"
             aria-label="打开的文件"
           >
@@ -110,7 +111,7 @@ export default function LatexTabStrip({ activeFile, tabs }: { activeFile: string
                   <ContextMenu.Content className={MENU_PANEL_CLS}>
                     <ContextMenu.Item
                       disabled={tabIndex >= openTabs.length - 1}
-                      className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
+                      className={cn(menuItemCls(false), `data-disabled:pointer-events-none ${skin.ContextMenuItem}`)}
                       onSelect={() => {
                         void closeFileTabs(openTabs.slice(tabIndex + 1).map(item => item.fileName))
                       }}
@@ -119,7 +120,7 @@ export default function LatexTabStrip({ activeFile, tabs }: { activeFile: string
                     </ContextMenu.Item>
                     <ContextMenu.Item
                       disabled={openTabs.length <= 1}
-                      className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
+                      className={cn(menuItemCls(false), `data-disabled:pointer-events-none ${skin.ContextMenuItem}`)}
                       onSelect={() => {
                         void closeFileTabs(
                           openTabs.filter(item => item.fileName !== tab.fileName).map(item => item.fileName),
@@ -131,7 +132,7 @@ export default function LatexTabStrip({ activeFile, tabs }: { activeFile: string
                     </ContextMenu.Item>
                     <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
                     <ContextMenu.Item
-                      className={cn(menuItemCls(false), 'data-disabled:pointer-events-none data-disabled:opacity-40')}
+                      className={cn(menuItemCls(false), `data-disabled:pointer-events-none ${skin.ContextMenuItem}`)}
                       onSelect={() => {
                         void closeFileTabs(openTabs.map(item => item.fileName))
                       }}
@@ -144,7 +145,7 @@ export default function LatexTabStrip({ activeFile, tabs }: { activeFile: string
             ))}
           </div>
         </div>
-      </LatexToolbarGlass>
+      </ToolbarGroup>
     </div>
   )
 }

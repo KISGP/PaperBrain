@@ -5,6 +5,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
+import { permissionPrompt as skin } from '@renderer/themes/parts/agent'
 import { type AgentPermissionRequest } from '@shared/types'
 import { ShieldAlert, X } from 'lucide-react'
 import { useCallback, useState } from 'react'
@@ -57,13 +58,13 @@ export function PermissionPrompt({
   const operation = request.toolCall.title || request.toolCall.name || 'Agent 请求执行操作'
 
   return (
-    <div className="shadow-float mb-2 flex items-center gap-2 rounded-xl border border-panel-border bg-panel px-2.5 py-1.5">
-      <span className="flex size-5 flex-none items-center justify-center rounded-md bg-blue-soft text-accent">
+    <div className={cn('flex items-center', skin.container)}>
+      <span className={cn('flex flex-none items-center justify-center', skin.label)}>
         <ShieldAlert size={12} />
       </span>
-      <span className="flex-none text-xs text-muted">请求批准</span>
-      <span className="min-w-0 flex-1 truncate text-xs text-text">{operation}</span>
-      <div className="flex flex-none items-center gap-1">
+      <span className={cn('flex-none', skin.secondary)}>请求批准</span>
+      <span className={cn('min-w-0 flex-1', skin.label2)}>{operation}</span>
+      <div className={cn('flex flex-none items-center', skin.container2)}>
         {request.options.map((option, index) => (
           <Button
             variant={index === 0
@@ -76,10 +77,10 @@ export function PermissionPrompt({
             onClick={() => void choose(option.optionId)}
             title={KIND_LABELS[option.kind]?.label || option.name}
             className={cn(
-              index !== 0 && option.kind.startsWith('reject') && 'hover:bg-danger/15 hover:text-danger',
+              index !== 0 && option.kind.startsWith('reject') && skin.action,
             )}
           >
-            <span className="max-w-20 truncate">{KIND_LABELS[option.kind]?.short ?? option.name}</span>
+            <span className={cn('max-w-20', skin.label3)}>{KIND_LABELS[option.kind]?.short ?? option.name}</span>
           </Button>
         ))}
         <Button
@@ -89,7 +90,7 @@ export function PermissionPrompt({
           disabled={busy}
           onClick={() => void choose(null)}
           title="取消请求"
-          className="flex-none cursor-pointer rounded-md text-faint"
+          className={cn('flex-none cursor-pointer', skin.action2)}
         >
           <X />
         </Button>

@@ -17,7 +17,8 @@ import { useOverleafAutoSyncSetting } from '@renderer/features/latex/store/overl
 import { cn } from '@renderer/lib/cn'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { LatexOverleafSyncPanel as skin } from '@renderer/themes/parts/latex'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { canBatchResolveOverleaf, isOverleafSessionExpiredMessage, type OverleafAccountStatus, type OverleafBindingInfo, type OverleafProjectSummary, type OverleafSyncPlan, type OverleafSyncProgress, type OverleafSyncRunSummary } from '@shared/overleaf'
 import Overleaf from '@thesvg/react/overleaf'
 import {
@@ -86,7 +87,7 @@ function SyncConfirmationSurface({ conflictCount, resolvedConflicts, confirmedAc
   const titleId = useId()
   const footer = (
     <DialogFooter
-      className="flex-none border-t border-hairline px-4 py-3"
+      className={cn('flex-none', skin.DialogFooter)}
       cancel={{ onClick: onCancel }}
       confirm={{ label: `确认同步（${confirmedActions} 项）`, icon: <RefreshCw aria-hidden />, onClick: onConfirm }}
     />
@@ -99,16 +100,16 @@ function SyncConfirmationSurface({ conflictCount, resolvedConflicts, confirmedAc
       ariaLabelledBy={titleId}
       panelClassName="overleaf-sync-dialog-panel flex max-h-[calc(100dvh-3rem)] w-full max-w-6xl flex-col overflow-hidden"
     >
-      <header className="flex-none border-b border-hairline px-4 py-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 id={titleId} className="text-lg font-semibold text-text">
+      <header className={cn('flex-none', skin.header)}>
+        <div className={cn('flex items-center justify-between', skin.container)}>
+          <h2 id={titleId} className={skin.h2}>
             {conflictCount > 0
               ? 'Overleaf 同步冲突'
               : 'Overleaf 同步确认'}
           </h2>
-          <div className="flex flex-none items-center gap-2.5">
+          <div className={cn('flex flex-none items-center', skin.container2)}>
             {conflictCount > 0 && (
-              <span className="text-xs text-muted">
+              <span className={skin.secondary}>
                 {'已处理 '}
                 {resolvedConflicts}
                 {' / '}
@@ -121,7 +122,7 @@ function SyncConfirmationSurface({ conflictCount, resolvedConflicts, confirmedAc
           </div>
         </div>
       </header>
-      <div className="overleaf-sync-dialog-body p-3 text-sm text-muted">{children}</div>
+      <div className={cn('overleaf-sync-dialog-body', skin.secondary2)}>{children}</div>
       {footer}
     </ModalShell>,
     document.body,
@@ -151,16 +152,16 @@ function formatRunTime(timestamp: number): string {
  */
 function FileActionIcon({ action, status }: { action: OverleafSyncRunSummary['files'][number]['action'], status: OverleafSyncRunSummary['files'][number]['status'] }) {
   if (status === 'failed')
-    return <AlertCircle size={12} className="flex-none text-danger-text" />
+    return <AlertCircle size={12} className={cn('flex-none', skin.AlertCircle)} />
   if (action === 'upload')
-    return <ArrowUp size={12} className="flex-none text-primary" />
+    return <ArrowUp size={12} className={cn('flex-none', skin.ArrowUp)} />
   if (action === 'download')
-    return <ArrowDown size={12} className="flex-none text-green" />
+    return <ArrowDown size={12} className={cn('flex-none', skin.ArrowDown)} />
   if (action === 'delete_remote' || action === 'delete_local')
-    return <Trash2 size={12} className="flex-none text-danger-text" />
+    return <Trash2 size={12} className={cn('flex-none', skin.Trash2)} />
   if (status === 'skipped')
-    return <span className="mx-1 size-2 flex-none rounded-full bg-muted/40" />
-  return <Check size={12} className="flex-none text-green" />
+    return <span className={cn('flex-none', skin.label)} />
+  return <Check size={12} className={cn('flex-none', skin.Check)} />
 }
 
 /**
@@ -174,30 +175,30 @@ function RunDirectionCounts({ files }: { files: OverleafSyncRunSummary['files'] 
   const deletes = count(['delete_remote', 'delete_local'])
   const merges = count(['merge'])
   if (uploads + downloads + deletes + merges === 0)
-    return <span className="text-faint">无变更</span>
+    return <span className={skin.hint}>无变更</span>
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-text">
+    <span className={cn('flex flex-wrap items-center', skin.label2)}>
       {merges > 0 && <span>{`合并 ${merges}`}</span>}
       {uploads > 0
         ? (
-            <span className="flex items-center gap-1">
-              <ArrowUp size={12} className="text-primary" />
+            <span className={cn('flex items-center', skin.label3)}>
+              <ArrowUp size={12} className={skin.ArrowUp} />
               {uploads}
             </span>
           )
         : null}
       {downloads > 0
         ? (
-            <span className="flex items-center gap-1">
-              <ArrowDown size={12} className="text-green" />
+            <span className={cn('flex items-center', skin.label3)}>
+              <ArrowDown size={12} className={skin.ArrowDown} />
               {downloads}
             </span>
           )
         : null}
       {deletes > 0
         ? (
-            <span className="flex items-center gap-1">
-              <Trash2 size={12} className="text-danger-text" />
+            <span className={cn('flex items-center', skin.label3)}>
+              <Trash2 size={12} className={skin.Trash2} />
               {deletes}
             </span>
           )
@@ -222,7 +223,7 @@ function RunRow({ run, isFirst, isLast, recover, busy }: {
     <div className="relative">
       <span
         className={cn(
-          'absolute inset-y-0 left-1.5 w-px bg-hairline',
+          `absolute inset-y-0 left-1.5 w-px ${skin.spanBgHairline}`,
           isFirst && 'top-4',
           isLast && 'bottom-auto h-4',
           isFirst && isLast && 'hidden',
@@ -230,32 +231,32 @@ function RunRow({ run, isFirst, isLast, recover, busy }: {
       />
       <span
         className={cn(
-          'absolute top-2.75 left-1.5 size-2.5 -translate-x-1/2 rounded-full',
+          `absolute top-2.75 left-1.5 -translate-x-1/2 ${skin.label4}`,
           run.status === 'success'
-            ? 'bg-green'
-            : 'bg-danger',
+            ? skin.spanBgGreen
+            : skin.spanBgDanger,
         )}
       />
       <button
         type="button"
         aria-expanded={expanded}
-        className="group grid min-h-8 w-full grid-cols-[minmax(0,1fr)_16px] items-start gap-x-1 rounded-md py-2 pl-5 text-left text-xs leading-4 text-muted hover:bg-panel-soft"
+        className={cn('group grid min-h-8 w-full grid-cols-[minmax(0,1fr)_16px] items-start text-left', skin.button)}
         onClick={() => setExpanded(value => !value)}
       >
-        <span className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <span className="tabular-nums" title={new Date(run.startedAt).toLocaleString()}>
+        <span className={cn('flex min-w-0 flex-wrap items-center justify-between', skin.label5)}>
+          <span className={skin.label6} title={new Date(run.startedAt).toLocaleString()}>
             {formatRunTime(run.startedAt)}
           </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className={cn('flex min-w-0 flex-wrap items-center', skin.label7)}>
             <RunDirectionCounts files={run.files} />
             {failedCount > 0
-              ? <span className="flex-none text-danger-text">{`${failedCount} 项失败`}</span>
+              ? <span className={cn('flex-none', skin.spanTextDangerText)}>{`${failedCount} 项失败`}</span>
               : run.error
-                ? <span className="truncate">{run.error}</span>
+                ? <span className={skin.label8}>{run.error}</span>
                 : null}
           </span>
         </span>
-        <span className="flex h-4 items-center justify-center text-faint">
+        <span className={cn('flex h-4 items-center justify-center', skin.hint)}>
           {expanded
             ? <ChevronDown size={13} />
             : <ChevronRight size={13} />}
@@ -263,28 +264,28 @@ function RunRow({ run, isFirst, isLast, recover, busy }: {
       </button>
       {expanded
         ? (
-            <div className="pb-2 pl-5 text-xs">
+            <div className={skin.pb2}>
               {run.hasHistory && (
-                <Button type="button" size="xs" variant="ghost" className="mb-1 h-auto max-w-full px-0 py-1 whitespace-normal text-accent" disabled={busy} onClick={recover}>
+                <Button type="button" size="xs" variant="ghost" className={cn('h-auto max-w-full whitespace-normal', skin.accent)} disabled={busy} onClick={recover}>
                   恢复副本到新目录
                 </Button>
               )}
               {run.files.length === 0
                 ? (
-                    <div className="py-0.5 wrap-anywhere">{run.error ?? '无文件变更。'}</div>
+                    <div className={cn('wrap-anywhere', skin.container3)}>{run.error ?? '无文件变更。'}</div>
                   )
                 : (
-                    <div className="flex flex-col gap-y-0.5">
+                    <div className={cn('flex flex-col', skin.container4)}>
                       {run.files.map(file => (
-                        <div key={`${file.path}:${file.action}`} className="grid grid-cols-[14px_auto_minmax(0,1fr)] items-center gap-x-1.5 py-1">
+                        <div key={`${file.path}:${file.action}`} className={cn('grid grid-cols-[14px_auto_minmax(0,1fr)] items-center', skin.container5)}>
                           <span>
                             <FileActionIcon action={file.action} status={file.status} />
                           </span>
-                          <span className="text-muted">{OVERLEAF_ACTION_LABELS[file.action]}</span>
+                          <span className={skin.secondary3}>{OVERLEAF_ACTION_LABELS[file.action]}</span>
                           <span className="flex min-w-0 flex-col items-start">
-                            <span className="max-w-full truncate text-text" title={file.path}>{file.path}</span>
+                            <span className={cn('max-w-full', skin.label9)} title={file.path}>{file.path}</span>
                             {file.detail
-                              ? <span className="max-w-full truncate text-danger-text" title={file.detail}>{file.detail}</span>
+                              ? <span className={cn('max-w-full', skin.spanTextDangerText2)} title={file.detail}>{file.detail}</span>
                               : null}
                           </span>
                         </div>
@@ -761,17 +762,17 @@ export default function LatexOverleafSyncPanel({
     : 0
 
   return (
-    <ScrollPane className="min-h-0 flex-1 text-xs text-muted" viewportClassName="px-3 py-2 [&>div]:block! [&>div]:@container">
+    <ScrollPane className={cn('min-h-0 flex-1', skin.ScrollPane)} viewportClassName={`[&>div]:block! [&>div]:@container ${skin.ScrollPane2}`}>
       {account === null
         ? (
-            <div className="flex items-center gap-1.5 rounded-md border border-hairline p-2">
-              <LoaderCircle size={13} className="animate-spin" />
+            <div className={cn('flex items-center', skin.container6)}>
+              <LoaderCircle size={13} className={skin.LoaderCircle} />
               正在读取 Overleaf 账号状态…
             </div>
           )
         : !account.connected
             ? (
-                <div className="flex items-center justify-between gap-2 rounded-md border border-accent/40 p-2">
+                <div className={cn('flex items-center justify-between', skin.container7)}>
                   <span>{OVERLEAF_NOT_CONNECTED_HINT}</span>
                   <Button type="button" size="sm" onClick={onOpenSettings}>
                     <Settings2 />
@@ -784,23 +785,23 @@ export default function LatexOverleafSyncPanel({
       {/* 绑定区 */}
       {binding === null
         ? (
-            <div className="mt-2 rounded-md border p-2">
-              <div className="flex items-center gap-1.5">
-                <LoaderCircle size={13} className="animate-spin" />
+            <div className={skin.container8}>
+              <div className={cn('flex items-center', skin.container9)}>
+                <LoaderCircle size={13} className={skin.LoaderCircle} />
                 读取绑定状态…
               </div>
             </div>
           )
         : binding.bound
           ? (
-              <div className="mt-2 grid grid-cols-[16px_minmax(0,1fr)_auto_auto] items-center gap-1 rounded-md bg-panel-soft p-2 @max-[210px]:grid-cols-[16px_minmax(0,1fr)_auto]">
-                <Overleaf aria-hidden="true" className="size-4 flex-none" />
-                <div className="flex min-w-0 flex-col gap-0.5 @max-[210px]:col-span-2">
-                  <span className="truncate text-sm font-semibold text-text" title={binding.projectName}>{binding.projectName}</span>
+              <div className={cn('grid grid-cols-[16px_minmax(0,1fr)_auto_auto] items-center @max-[210px]:grid-cols-[16px_minmax(0,1fr)_auto]', skin.container10)}>
+                <Overleaf aria-hidden="true" className={cn('flex-none', skin.Overleaf)} />
+                <div className={cn('flex min-w-0 flex-col @max-[210px]:col-span-2', skin.container11)}>
+                  <span className={skin.heading} title={binding.projectName}>{binding.projectName}</span>
                   {binding.lastSyncedAt
                     ? (
                         <span
-                          className="truncate text-xs text-faint"
+                          className={skin.hint2}
                           title={`上次同步 ${new Date(binding.lastSyncedAt).toLocaleString()}`}
                         >
                           {`上次同步 ${formatRunTime(binding.lastSyncedAt)}`}
@@ -812,21 +813,21 @@ export default function LatexOverleafSyncPanel({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="ml-auto text-faint @max-[210px]:col-start-2"
+                  className={cn('@max-[210px]:col-start-2', skin.hint3)}
                   aria-label="立即同步"
                   title="立即同步"
                   disabled={busy || !account?.connected}
                   onClick={triggerSync}
                 >
                   {busy
-                    ? <LoaderCircle className="animate-spin" />
+                    ? <LoaderCircle className={skin.LoaderCircle} />
                     : <RefreshCw />}
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="text-faint hover:text-danger-text"
+                  className={skin.hint4}
                   aria-label="解绑"
                   title="解绑"
                   disabled={busy}
@@ -837,31 +838,31 @@ export default function LatexOverleafSyncPanel({
               </div>
             )
           : (
-              <div className={cn('mt-2 rounded-md border p-2', account?.connected && 'border-accent/40')}>
-                <div className="flex flex-col gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
+              <div className={cn(skin.container8, account?.connected && skin.divBorderAccent)}>
+                <div className={cn('flex flex-col', skin.container12)}>
+                  <div className={cn('flex flex-wrap items-center', skin.container12)}>
                     <span className="flex-none">绑定 Overleaf 项目：</span>
                     <Button type="button" variant="ghost" size="sm" disabled={busy || projectsLoading || !account?.connected} onClick={() => void loadProjects()}>
                       {projectsLoading
-                        ? <LoaderCircle className="animate-spin" />
+                        ? <LoaderCircle className={skin.LoaderCircle} />
                         : <RefreshCw />}
                       载入项目列表
                     </Button>
                   </div>
                   {projects !== null
                     ? (
-                        <ScrollPane className="max-h-40 rounded-md border border-hairline" viewportClassName="max-h-40 [&>div]:block!">
+                        <ScrollPane className={cn('max-h-40', skin.ScrollPane3)} viewportClassName="max-h-40 [&>div]:block!">
                           {projects.length === 0
-                            ? <div className="px-2 py-1.5">账号下暂无项目。</div>
+                            ? <div className={skin.container13}>账号下暂无项目。</div>
                             : projects.map(project => (
                                 <button
                                   key={project.id}
                                   type="button"
-                                  className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs text-muted hover:bg-panel-soft"
+                                  className={cn('flex w-full items-center text-left', skin.secondary4)}
                                   onClick={() => void bindProject(project)}
                                 >
-                                  <span className="truncate text-text">{project.name}</span>
-                                  <span className="ml-auto flex-none text-muted/70">
+                                  <span className={skin.label9}>{project.name}</span>
+                                  <span className={cn('flex-none', skin.secondary5)}>
                                     {project.lastUpdated
                                       ? new Date(project.lastUpdated).toLocaleDateString()
                                       : ''}
@@ -871,14 +872,14 @@ export default function LatexOverleafSyncPanel({
                         </ScrollPane>
                       )
                     : null}
-                  <div className="flex items-center gap-2">
+                  <div className={cn('flex items-center', skin.container12)}>
                     <input
                       value={newProjectName}
                       onChange={(e) => {
                         setNewProjectName(e.target.value)
                       }}
                       placeholder="或新建 Overleaf 项目并绑定"
-                      className="h-7 min-w-0 flex-1 rounded-md border border-hairline bg-panel px-2 text-xs text-text outline-none placeholder:text-muted/60 focus:border-accent"
+                      className={cn('h-7 min-w-0 flex-1', skin.input)}
                     />
                     <Button type="button" variant="ghost" size="sm" disabled={busy || !account?.connected} onClick={() => void createAndBind()}>
                       <Plus />
@@ -954,7 +955,7 @@ export default function LatexOverleafSyncPanel({
                     void unbind()
                   }}
                 >
-                  <p className="mt-3 text-sm break-all text-muted">
+                  <p className={cn('break-all', skin.secondary6)}>
                     「
                     {binding.projectName}
                     」
@@ -970,15 +971,15 @@ export default function LatexOverleafSyncPanel({
       {/* 进度区 */}
       {phase === 'checking' || phase === 'executing' || phase === 'planning'
         ? (
-            <div className="mt-2 flex items-center gap-2 rounded-md border border-hairline p-2" role="status">
-              <LoaderCircle size={13} className="animate-spin text-accent" />
+            <div className={cn('flex items-center', skin.container14)} role="status">
+              <LoaderCircle size={13} className={skin.LoaderCircle2} />
               {phase === 'checking'
                 ? '正在检查 Overleaf 账号和绑定…'
                 : phase === 'planning'
                   ? '正在对比两侧差异…'
                   : progress?.total
                     ? (
-                        <span className="truncate">
+                        <span className={skin.label8}>
                           正在同步
                           {' '}
                           {progress.current ?? ''}
@@ -1001,22 +1002,22 @@ export default function LatexOverleafSyncPanel({
           {' 个文件待同步，点击检查'}
         </Button>
       )}
-      <div className="mt-2">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-text">同步日志</span>
+      <div className={skin.container15}>
+        <div className={cn('flex items-center', skin.container12)}>
+          <span className={skin.heading2}>同步日志</span>
           {logs[0]?.status === 'error' && binding?.bound && (
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={triggerSync}>重新检查并同步</Button>
           )}
           {logs.length > 0
-            ? <span className="text-faint">{logs.length}</span>
+            ? <span className={skin.hint}>{logs.length}</span>
             : null}
-          <Button type="button" variant="ghost" size="icon-xs" aria-label="刷新同步日志" title="刷新同步日志" disabled={busy} className="ml-auto" onClick={() => void refreshAll()}>
+          <Button type="button" variant="ghost" size="icon-xs" aria-label="刷新同步日志" title="刷新同步日志" disabled={busy} className={skin.action} onClick={() => void refreshAll()}>
             <RefreshCw />
           </Button>
         </div>
-        <div className="mt-1 flex flex-col">
+        <div className={cn('flex flex-col', skin.container16)}>
           {logs.length === 0
-            ? <div className="px-1 text-xs text-faint">暂无同步记录。</div>
+            ? <div className={skin.hint5}>暂无同步记录。</div>
             : logs.map((run, index) => (
                 <RunRow
                   key={run.id}

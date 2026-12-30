@@ -1,4 +1,4 @@
-import { resolvedTheme } from '@renderer/lib/theme'
+import { resolvedTheme } from '@renderer/themes/runtime'
 import { type DiagramPlugin, type MermaidInstance } from '@streamdown/mermaid'
 import { type MermaidConfig } from 'mermaid'
 

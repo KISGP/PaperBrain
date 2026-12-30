@@ -7,6 +7,7 @@ import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
 import { agentIconOf } from '@renderer/features/agent/lib/agentIcons'
 import { cn } from '@renderer/lib/cn'
+import { agentSelector as skin } from '@renderer/themes/parts/agent'
 import { Bot, Check, ChevronDown } from 'lucide-react'
 import { type ReactNode } from 'react'
 
@@ -18,8 +19,8 @@ interface AgentEntry {
 function AgentMark({ id }: { id: string }) {
   const icon = agentIconOf(id)
   return icon
-    ? <BrandIcon source={icon} className="size-4 flex-none" />
-    : <Bot size={15} className="flex-none text-muted" />
+    ? <BrandIcon source={icon} className={cn('flex-none', skin.BrandIcon)} />
+    : <Bot size={15} className={cn('flex-none', skin.Bot)} />
 }
 
 /**
@@ -59,17 +60,17 @@ export function AgentMenu({
           align="start"
           side={side}
           sideOffset={4}
-          className="z-50 max-h-80 min-w-48 overflow-y-auto rounded-md border border-panel-border bg-panel p-1 text-sm text-text shadow-pb-float"
+          className={cn('z-50 max-h-80 min-w-48 overflow-y-auto', skin.DropdownMenuContent)}
         >
           {agents.map(agent => (
             <DropdownMenu.Item
               key={agent.id}
               onSelect={() => onSelect(agent.id)}
-              className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 outline-none select-none data-highlighted:bg-hover"
+              className={cn('flex cursor-pointer items-center select-none', skin.DropdownMenuItem)}
             >
               <AgentMark id={agent.id} />
-              <span className="min-w-0 flex-1 truncate">{agent.name}</span>
-              {agent.id === selectedId && <Check size={13} className="flex-none text-accent" />}
+              <span className={cn('min-w-0 flex-1', skin.label)}>{agent.name}</span>
+              {agent.id === selectedId && <Check size={13} className={cn('flex-none', skin.Check)} />}
             </DropdownMenu.Item>
           ))}
         </DropdownMenu.Content>
@@ -100,7 +101,7 @@ export function AgentIdentity({
   const identity = (
     <>
       <AgentMark id={id} />
-      <span className="min-w-0 truncate font-semibold">{displayName}</span>
+      <span className={cn('min-w-0', skin.heading)}>{displayName}</span>
     </>
   )
   if (onChange && agents.length > 0) {
@@ -111,18 +112,18 @@ export function AgentIdentity({
         onSelect={next => next !== id && onChange(next)}
         label={`选择 Agent，当前为 ${displayName}`}
         side="top"
-        className={cn('h-7 max-w-48 min-w-0 gap-1.5 rounded-full px-2.5 text-sm text-text', className)}
+        className={cn(`h-7 max-w-48 min-w-0 ${skin.AgentMenu}`, className)}
         trigger={(
           <>
             {identity}
-            <ChevronDown size={12} className="flex-none text-faint" />
+            <ChevronDown size={12} className={cn('flex-none', skin.ChevronDown)} />
           </>
         )}
       />
     )
   }
   return (
-    <span className={cn('flex max-w-48 min-w-0 items-center gap-1.5 px-2.5 text-sm text-muted', className)} title={displayName}>
+    <span className={cn(`flex max-w-48 min-w-0 items-center ${skin.secondary}`, className)} title={displayName}>
       {identity}
     </span>
   )

@@ -84,7 +84,7 @@ export default antfu(
     plugins: { tailwindcss },
     settings: {
       tailwindcss: {
-        cssConfigPath: path.join(import.meta.dirname, 'src/renderer/styles/index.css'),
+        cssConfigPath: path.join(import.meta.dirname, 'src/renderer/themes/index.css'),
       },
     },
     rules: {

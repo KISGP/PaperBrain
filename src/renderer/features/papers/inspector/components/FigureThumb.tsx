@@ -4,6 +4,8 @@
 
 import { Button } from '@renderer/components/ui/Button'
 import { figureCaption } from '@renderer/features/papers/inspector/lib/figureUtils'
+import { cn } from '@renderer/lib/cn'
+import { FigureThumb as skin } from '@renderer/themes/parts/papers'
 import { type FigureItem } from '@shared/types'
 import { useState } from 'react'
 
@@ -23,7 +25,7 @@ export default function FigureThumb({
     <Button
       variant="ghost"
       type="button"
-      className="block h-auto overflow-hidden rounded border border-panel-border bg-panel p-0 text-left hover:border-accent-line"
+      className={cn('block h-auto overflow-hidden text-left', skin.ButtonBorderPanelBorder)}
       onClick={onOpen}
       title={caption}
     >
@@ -41,9 +43,9 @@ export default function FigureThumb({
             />
           )
         : (
-            <div className="h-20 w-full bg-win" />
+            <div className={cn('h-20 w-full', skin.divBgWin)} />
           )}
-      <div className="truncate border-t border-hairline px-1.5 py-1 text-2xs leading-snug text-muted">
+      <div className={skin.divBorderT}>
         {caption}
       </div>
     </Button>

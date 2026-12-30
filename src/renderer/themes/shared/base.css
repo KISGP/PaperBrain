@@ -1,0 +1,55 @@
+@layer components {
+  * {
+    box-sizing: border-box;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  /* 无边框窗口拖拽区：data-drag-region 属性全局转 -webkit-app-region；按钮区已有 no-drag 工具类 */
+  [data-drag-region] {
+    -webkit-app-region: drag;
+  }
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--color-win);
+    font-family: var(--font-pb);
+    color: var(--color-text);
+    overflow: hidden;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  input,
+  textarea,
+  select {
+    user-select: text;
+  }
+  button {
+    font-family: inherit;
+  }
+
+  /* 隐藏滚动条但保留滚轮/触控板滚动（rail 窄栏列表避免滚动条挤占宽度） */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  #root {
+    height: 100vh;
+  }
+
+  /* 减少动效时关闭 CSS 过渡与动画 */
+  html[data-motion="reduce"] *,
+  html[data-motion="reduce"] *::before,
+  html[data-motion="reduce"] *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+}

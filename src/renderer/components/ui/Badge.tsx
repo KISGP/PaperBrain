@@ -1,19 +1,20 @@
 import type * as React from 'react'
 import { cn } from '@renderer/lib/cn'
+import { Badge as skin } from '@renderer/themes/parts/components'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
 
 const badgeVariants = cva(
-  'group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full px-1.5 text-2xs font-medium whitespace-nowrap [&_svg]:size-3 [&>svg]:pointer-events-none',
+  `group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center overflow-hidden whitespace-nowrap [&>svg]:pointer-events-none ${skin.badgeVariants}`,
   {
     variants: {
       variant: {
-        default: 'bg-accent text-white',
-        secondary: 'bg-chipbg text-muted',
-        destructive: 'bg-danger text-white',
-        outline: 'border border-panel-border text-muted',
-        ghost: 'bg-hover text-text',
-        link: 'text-accent underline',
+        default: skin.default,
+        secondary: skin.secondary,
+        destructive: skin.destructive,
+        outline: skin.outline,
+        ghost: skin.ghost,
+        link: skin.link,
       },
     },
     defaultVariants: {

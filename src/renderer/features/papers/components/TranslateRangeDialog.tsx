@@ -1,7 +1,9 @@
 import { Input } from '@renderer/components/ui/Input'
 import ModalShell from '@renderer/components/ui/ModalShell'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { cn } from '@renderer/lib/cn'
+import { TranslateRangeDialog as skin } from '@renderer/themes/parts/papers'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { useId, useState } from 'react'
 
 /**
@@ -26,20 +28,20 @@ export default function TranslateRangeDialog({
       dismissOnBackdrop
       escClose
       ariaLabelledBy={titleId}
-      panelClassName="w-[28rem] p-5"
+      panelClassName={`w-[28rem] ${skin.ModalShell}`}
     >
-      <div id={titleId} className="text-md font-semibold text-text">
+      <div id={titleId} className={skin.heading}>
         翻译 PDF
       </div>
-      <div className="mt-2 text-sm break-all text-muted">{fileName}</div>
+      <div className={cn('break-all', skin.secondary)}>{fileName}</div>
       <form
-        className="mt-4"
+        className={skin.form}
         onSubmit={(event) => {
           event.preventDefault()
           onConfirm(pageRange.trim())
         }}
       >
-        <label htmlFor={`${titleId}-range`} className="mb-1 block text-sm text-text">
+        <label htmlFor={`${titleId}-range`} className={cn('block', skin.label)}>
           页码范围
         </label>
         <Input
@@ -54,7 +56,7 @@ export default function TranslateRangeDialog({
         />
         <ul
           id={`${titleId}-range-help`}
-          className="mt-2 list-disc space-y-0.5 pl-4 text-xs leading-relaxed text-faint"
+          className={cn('list-disc', skin.ul)}
         >
           <li>格式：单页或起止页段，如 1-3,5（英文逗号分隔）。</li>
           <li>页码为正整数，从 1 起；区间含首尾，起始页不大于结束页。</li>
@@ -62,7 +64,7 @@ export default function TranslateRangeDialog({
           <li>留空翻译全部；超出 PDF 页数会报错，未选页保留原样。</li>
         </ul>
         <DialogFooter
-          className="mt-4"
+          className={skin.DialogFooter}
           cancel={{ label: '取消', onClick: onCancel }}
           confirm={{ label: '开始翻译', submit: true }}
         />

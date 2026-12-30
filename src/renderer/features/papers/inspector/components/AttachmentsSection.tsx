@@ -23,7 +23,8 @@ import { moveOrCopyAttachment } from '@renderer/features/papers/lib/attachmentTr
 import { invalidateAttachments, useAttachmentsStore } from '@renderer/features/papers/store/attachments'
 import { cn } from '@renderer/lib/cn'
 import { attachmentSourcesFromDataTransfer } from '@renderer/lib/ipc'
-import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
+import { AttachmentsSection as skin } from '@renderer/themes/parts/papers'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { isNoteAttachment, opensInReader } from '@shared/lib/attachmentKinds'
 import { type AttachmentFile, type AttachmentRevealTarget, type AttachmentSource } from '@shared/types'
 import { useQueryClient } from '@tanstack/react-query'
@@ -369,14 +370,14 @@ export default function AttachmentsSection({
   const addButton = (
     <>
       <input ref={fileInputRef} type="file" multiple className="hidden" onChange={onPickFiles} />
-      <div className="flex items-center gap-1">
+      <div className={cn('flex items-center', skin.container)}>
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
           aria-label="添加附件"
           title="添加附件"
-          className="size-5.25 rounded-md [&_svg]:size-3.5"
+          className={skin.action}
           onClick={() => fileInputRef.current?.click()}
         >
           <Plus />
@@ -387,7 +388,7 @@ export default function AttachmentsSection({
 
   return (
     <div
-      className={dragOverRoot ? 'rounded-md ring-1 ring-accent-line' : ''}
+      className={dragOverRoot ? skin.container2 : ''}
       onDragOver={(e) => {
         if (!Array.from(e.dataTransfer.types).includes('Files'))
           return
@@ -423,8 +424,8 @@ export default function AttachmentsSection({
       <Section label="附件" action={addButton} collapsible collapsed={collapsed} onToggle={onToggle}>
         <div
           className={cn(
-            'flex flex-col gap-0.5 rounded-md',
-            dragOver && 'bg-hover ring-1 ring-accent-line',
+            `flex flex-col ${skin.container3}`,
+            dragOver && skin.container4,
           )}
           onDragOver={(e) => {
             if (!Array.from(e.dataTransfer.types).includes('Files'))
@@ -442,7 +443,7 @@ export default function AttachmentsSection({
         >
           {tree.length === 0
             ? (
-                <div className="px-1.5 py-2 text-sm text-faint">拖入文件到此处，或点右上「添加」。</div>
+                <div className={skin.hint}>拖入文件到此处，或点右上「添加」。</div>
               )
             : (
                 <FileTree
@@ -454,7 +455,7 @@ export default function AttachmentsSection({
                         <div
                           data-attachment-drop-target
                           className={dragOverFolder === node.path
-                            ? 'rounded-md bg-accent/8 ring-1 ring-accent-line'
+                            ? skin.container5
                             : ''}
                           onDragOver={(e) => {
                             if (!Array.from(e.dataTransfer.types).includes('Files'))
@@ -487,7 +488,7 @@ export default function AttachmentsSection({
                           {editingFolder?.path === node.path
                             ? (
                                 <div
-                                  className="flex items-center gap-1.5 rounded-md py-1 pr-1.5"
+                                  className={cn('flex items-center', skin.container6)}
                                   style={{ paddingLeft: 6 + depth * 14 }}
                                 >
                                   {isCollapsed
@@ -522,7 +523,7 @@ export default function AttachmentsSection({
                                   variant="ghost"
                                   size="sm"
                                   aria-expanded={!isCollapsed}
-                                  className="h-auto w-full justify-start gap-1.5 rounded-none py-1 pr-1.5 pl-0 text-left text-sm"
+                                  className={cn('h-auto w-full justify-start text-left', skin.action2)}
                                   style={{ paddingLeft: 6 + depth * 14 }}
                                   onClick={toggle}
                                 >
@@ -532,7 +533,7 @@ export default function AttachmentsSection({
                                   {isCollapsed
                                     ? <Folder />
                                     : <FolderOpen />}
-                                  <span className="min-w-0 flex-1 truncate">{node.name}</span>
+                                  <span className={cn('min-w-0 flex-1', skin.label)}>{node.name}</span>
                                 </Button>
                               )}
                         </div>
@@ -543,14 +544,14 @@ export default function AttachmentsSection({
                             className={menuItemCls(false)}
                             onSelect={() => setEditingFolder({ path: node.path, value: node.name })}
                           >
-                            <Pencil size={13} className="text-muted" />
+                            <Pencil size={13} className={skin.Pencil} />
                             重命名
                           </ContextMenu.Item>
                           <ContextMenu.Item
                             className={menuItemCls(false)}
                             onSelect={() => reveal(node.path, 'directory')}
                           >
-                            <FolderOpen size={13} className="text-muted" />
+                            <FolderOpen size={13} className={skin.FolderOpen} />
                             资源管理器打开
                           </ContextMenu.Item>
                         </ContextMenu.Content>
@@ -566,15 +567,15 @@ export default function AttachmentsSection({
                         data-attachment-drop-target
                         data-attachment-paper-id={paperId}
                         data-attachment-file-name={f.fileName}
-                        className="group flex items-center gap-2 rounded-md py-1 pr-1.5 hover:bg-hover"
+                        className={cn('group flex items-center', skin.container7)}
                         style={{ paddingLeft: 22 + depth * 14 }}
                         draggable={!isEdit}
                         onDragStart={e => setAttachmentDrag(e, paperId, f.fileName)}
                       >
-                        <FileIcon fileName={f.fileName} size={15} className="flex-none text-muted" />
+                        <FileIcon fileName={f.fileName} size={15} className={cn('flex-none', skin.FileIcon)} />
                         {f.isMain
                           ? (
-                              <Star size={13} className="flex-none fill-accent text-accent" aria-label="主文件" />
+                              <Star size={13} className={cn('flex-none', skin.Star)} aria-label="主文件" />
                             )
                           : null}
                         {isEdit
@@ -602,14 +603,14 @@ export default function AttachmentsSection({
                               <Button
                                 variant="ghost"
                                 type="button"
-                                className="h-auto min-w-0 flex-1 justify-start truncate p-0 text-left text-base text-text hover:underline"
+                                className={cn('h-auto min-w-0 flex-1 justify-start text-left', skin.action3)}
                                 title={f.fileName}
                                 onClick={() => open(f.fileName)}
                               >
                                 {node.name}
                               </Button>
                             )}
-                        <div className="flex flex-none items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                        <div className={cn('flex flex-none items-center', skin.container8)}>
                           {!f.isMain
                             ? (
                                 <IconBtn title="设为主文件" onClick={() => void setMain(f.id)}>
@@ -657,8 +658,8 @@ export default function AttachmentsSection({
                   }}
                   onCancel={() => setDelPrompt(null)}
                 >
-                  <div className="mt-2 text-base break-all text-text">{delPrompt.name}</div>
-                  <div className="mt-2 text-sm leading-relaxed text-muted">
+                  <div className={cn('break-all', skin.container9)}>{delPrompt.name}</div>
+                  <div className={skin.secondary}>
                     {delPrompt.annotations == null || delPrompt.figures == null
                       ? '关联标注/图表统计失败，删除将连带删除它们'
                       : [

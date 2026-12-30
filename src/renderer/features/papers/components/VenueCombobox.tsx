@@ -7,6 +7,7 @@
 import type React from 'react'
 import { Input, inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
+import { VenueCombobox as skin } from '@renderer/themes/parts/papers'
 import { type Venue } from '@shared/types'
 import { useMemo, useState } from 'react'
 
@@ -122,7 +123,7 @@ export default function VenueCombobox({
                 ? `${id}-list`
                 : undefined}
               role="listbox"
-              className="absolute inset-x-0 top-full z-50 mt-1 max-h-[14rem] overflow-y-auto rounded-md border border-panel-border bg-panel p-1 text-base shadow-pb-float"
+              className={cn('absolute inset-x-0 top-full z-50 max-h-[14rem] overflow-y-auto', skin.container)}
               onMouseDown={e => e.preventDefault()}
             >
               {filtered.map((v, i) => (
@@ -131,18 +132,18 @@ export default function VenueCombobox({
                   role="option"
                   aria-selected={i === hi}
                   className={cn(
-                    'flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 ',
+                    `flex cursor-pointer items-center justify-between ${skin.container2}`,
                     i === hi
-                      ? 'bg-hover'
-                      : 'hover:bg-hover',
+                      ? skin.container3
+                      : skin.action,
                   )}
                   onMouseEnter={() => setHi(i)}
                   onClick={() => pick(v.name)}
                 >
-                  <span className="min-w-0 truncate">{v.name}</span>
+                  <span className={cn('min-w-0', skin.label)}>{v.name}</span>
                   {v.count
                     ? (
-                        <span className="flex-none text-xs text-faint tabular-nums">
+                        <span className={cn('flex-none', skin.hint)}>
                           {v.count}
                         </span>
                       )
@@ -155,16 +156,16 @@ export default function VenueCombobox({
                       role="option"
                       aria-selected={hi === filtered.length}
                       className={cn(
-                        'flex cursor-pointer items-center gap-1 rounded px-2 py-1.5 text-accent ',
+                        `flex cursor-pointer items-center ${skin.accent}`,
                         hi === filtered.length
-                          ? 'bg-hover'
-                          : 'hover:bg-hover',
+                          ? skin.container3
+                          : skin.action,
                       )}
                       onMouseEnter={() => setHi(filtered.length)}
                       onClick={() => pick(createName)}
                     >
                       <span className="flex-none">＋</span>
-                      <span className="min-w-0 truncate">
+                      <span className={cn('min-w-0', skin.label)}>
                         新建「
                         {createName}
                         」
@@ -174,7 +175,7 @@ export default function VenueCombobox({
                 : null}
               {rows === 0
                 ? (
-                    <div className="px-2 py-1.5 text-sm text-faint">
+                    <div className={skin.hint2}>
                       暂无出处，输入新名字即可新建
                     </div>
                   )

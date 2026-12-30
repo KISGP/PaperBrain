@@ -6,6 +6,7 @@ import { useLatexShortcuts } from '@renderer/features/latex/store/shortcuts'
 import { ensureMonacoConfigured, suppressMonacoFindCloseHover } from '@renderer/lib/monaco'
 import { queryClient } from '@renderer/lib/queryClient'
 import { saveSetting } from '@renderer/lib/settings'
+import { useThemeLayout } from '@renderer/themes/layout'
 import { isLatexSourceFile, LATEX_SOURCE_EXTENSIONS } from '@shared/lib/latexSources'
 import { useQuery } from '@tanstack/react-query'
 import * as monaco from 'monaco-editor'
@@ -89,7 +90,6 @@ const LATEX_EDITOR_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions =
   minimap: { enabled: false },
   scrollBeyondLastLine: false,
   tabSize: 2,
-  padding: { top: 60, bottom: 20 },
   cursorSurroundingLines: 3,
 }
 
@@ -279,8 +279,10 @@ function LatexEditor({
     node.addEventListener('wheel', onWheel, { capture: true, passive: false })
     return () => node.removeEventListener('wheel', onWheel, true)
   }, [editorInstance, isLoading, zoom])
+  const { editorPaddingTop } = useThemeLayout().latex
   const options = useMemo<monaco.editor.IStandaloneEditorConstructionOptions>(() => ({
     ...LATEX_EDITOR_OPTIONS,
+    padding: { top: editorPaddingTop, bottom: 20 },
     fontSize,
     lineHeight,
     folding,
@@ -288,6 +290,7 @@ function LatexEditor({
     wordWrap: wordWrap ? 'on' : 'off',
     cursorSmoothCaretAnimation: cursorAnimation ? 'on' : 'off',
   }), [
+    editorPaddingTop,
     cursorAnimation,
     folding,
     lineNumbers,

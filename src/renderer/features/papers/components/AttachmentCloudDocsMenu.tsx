@@ -1,10 +1,12 @@
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
+import { CLOUD_DOCS_UPLOAD_TOAST_CLS } from '@renderer/features/cloud-docs/components/layout'
 import { uploadedDocumentQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { useCloudDocsConnections } from '@renderer/features/cloud-docs/useCloudDocsConnections'
-import { CLOUD_DOCS_UPLOAD_TOAST_CLS } from '@renderer/styles/cloudDocs'
-import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
+import { cn } from '@renderer/lib/cn'
+import { AttachmentCloudDocsMenu as skin } from '@renderer/themes/parts/papers'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { CLOUD_DOCS_PROVIDER, type CloudDocsProvider, type CloudDocsUploadResult } from '@shared/cloudDocs/provider'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CloudUpload } from 'lucide-react'
@@ -14,10 +16,10 @@ import toast from 'react-hot-toast'
 const activeUploads = new Set<string>()
 function UploadNotice({ title, detail, action }: { title: string, detail: string, action?: ReactNode }) {
   return (
-    <div className="flex w-full min-w-0 items-center gap-3">
+    <div className={cn('flex w-full min-w-0 items-center', skin.container)}>
       <div className="min-w-0 flex-1">
-        <p className="font-medium wrap-break-word">{title}</p>
-        <p className="mt-0.5 text-xs leading-relaxed wrap-break-word whitespace-pre-line text-muted">{detail}</p>
+        <p className={cn('wrap-break-word', skin.label)}>{title}</p>
+        <p className={cn('wrap-break-word whitespace-pre-line', skin.secondary)}>{detail}</p>
       </div>
       {action}
     </div>
@@ -111,15 +113,15 @@ export default function AttachmentCloudDocsMenu({ paperId, fileName }: { paperId
   return (
     <ContextMenu.Sub>
       <ContextMenu.SubTrigger className={menuItemCls(false)}>
-        <CloudUpload aria-hidden="true" className="size-3.5" />
+        <CloudUpload aria-hidden="true" className={skin.CloudUpload} />
         上传到云文档
-        <ChevronRight aria-hidden="true" className="ml-auto size-3.5" />
+        <ChevronRight aria-hidden="true" className={skin.ChevronRight} />
       </ContextMenu.SubTrigger>
       <ContextMenu.Portal>
         <ContextMenu.SubContent className={MENU_PANEL_CLS} sideOffset={4}>
           {connectedProviders.map(({ id, label, icon }) => (
             <ContextMenu.Item key={id} className={menuItemCls(false)} onSelect={() => void upload(id, label)}>
-              <BrandIcon source={icon} className="size-4 shrink-0 object-contain" />
+              <BrandIcon source={icon} className={cn('shrink-0 object-contain', skin.BrandIcon)} />
               {label}
             </ContextMenu.Item>
           ))}

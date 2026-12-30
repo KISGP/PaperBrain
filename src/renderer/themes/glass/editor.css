@@ -1,0 +1,447 @@
+:where([data-ui-style="glass"]) .latex-settings {
+  container-type: inline-size;
+}
+
+:where([data-ui-style="glass"]) .latex-settings-grid {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  height: min(28rem, 100dvh - 3rem);
+}
+
+:where([data-ui-style="glass"]) .latex-settings-grid nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 1.125rem 0.875rem;
+  border-right: 1px solid var(--color-hairline);
+}
+
+:where([data-ui-style="glass"]) .latex-settings-grid h2 {
+  margin-bottom: 1.25rem;
+}
+
+:where([data-ui-style="glass"]) .latex-settings-grid nav button {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 8px;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+:where([data-ui-style="glass"]) .latex-settings-grid nav button:hover {
+  background: var(--color-hover);
+}
+
+:where([data-ui-style="glass"]) .latex-settings-grid nav button[aria-pressed="true"] {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+:where([data-ui-style="glass"]) .latex-setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 1rem;
+  padding-block: 0.875rem;
+}
+
+:where([data-ui-style="glass"]) div + .latex-setting-row {
+  border-top: 1px solid var(--color-hairline);
+}
+
+@container (width < 38rem) {
+  :where([data-ui-style="glass"]) .latex-settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  :where([data-ui-style="glass"]) .latex-settings-grid nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 0.5rem;
+    border-right: none;
+  }
+
+  :where([data-ui-style="glass"]) .latex-settings-grid h2 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  :where([data-ui-style="glass"]) .latex-settings-grid nav button {
+    padding: 0.375rem 0.5rem;
+  }
+}
+
+:where([data-ui-style="glass"]) .latex-pdf-toolbar {
+  z-index: 1;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+:root:where([data-ui-style="glass"])[data-theme="dark"] .latex-workspace-tab.is-active {
+  color: color-mix(in srgb, var(--color-accent) 58%, var(--color-text));
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tabs-scroll {
+  scrollbar-width: none;
+  min-width: 0;
+  overscroll-behavior-inline: contain;
+}
+
+:where([data-ui-style="glass"]) .latex-tab-strip {
+  max-width: 100%;
+}
+
+:where([data-ui-style="glass"]) .latex-writing-space,
+:where([data-ui-style="glass"]) .latex-proof {
+  container-type: inline-size;
+}
+
+@container (width < 360px) {
+  :where([data-ui-style="glass"]) .latex-document-header {
+    gap: 4px;
+  }
+}
+
+:where([data-ui-style="glass"]) .latex-error-count {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  min-width: 15px;
+  height: 15px;
+  padding-inline: 3px;
+  border-radius: 99px;
+  background: var(--color-danger-text);
+  color: var(--color-panel);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+:where([data-ui-style="glass"]) .latex-studio {
+  container-type: inline-size;
+  --latex-rail-width: 2.5rem;
+}
+
+:where([data-ui-style="glass"]) .latex-studio:not([data-mode="focus"]) {
+  padding-inline: calc(var(--latex-rail-width) + 0.25rem);
+}
+
+/* 只扩大预览层，避免两层网格和 Monaco 跟随专注切换重新测量。 */
+:where([data-ui-style="glass"]) .latex-studio[data-mode="compare"]:has([data-preview-focus]) {
+  > .latex-side-tools,
+  .latex-navigation,
+  .latex-writing-space,
+  .latex-layout-grid > [data-separator] {
+    /* 按钮会过渡继承的可见性，容器须在切换当帧隐藏整棵子树。 */
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .latex-proof {
+    position: absolute;
+    inset: 0.25rem;
+    height: auto;
+    z-index: 10;
+  }
+}
+
+:where([data-ui-style="glass"]) .latex-studio .latex-workspace-tab-drag:only-child .latex-workspace-tab {
+  color: var(--color-text);
+  box-shadow: none;
+}
+
+:where([data-ui-style="glass"]) .latex-studio .latex-dim-line {
+  opacity: 0.58;
+}
+
+:where([data-ui-style="glass"]) .latex-studio[data-mode="focus"] .latex-tab-strip {
+  visibility: hidden;
+}
+
+/* 收起时用旧快照覆盖尚未收完的网格，展开时直接显示实时布局。 */
+:where([data-ui-style="glass"]) .latex-studio:is([data-panel-motion="proof"], [data-panel-motion="focus"]):is([data-mode="compare"], [data-mode="output"]) .latex-proof {
+  view-transition-name: latex-proof;
+}
+
+:where([data-ui-style="glass"]) .latex-studio:is([data-panel-motion="focus"], [data-panel-motion="files"]):not([data-mode="focus"]) .latex-navigation[data-collapsed="false"] {
+  view-transition-name: latex-files;
+}
+
+:where([data-ui-style="glass"]) .latex-studio[data-panel-motion="preview-focus"][data-mode="compare"] .latex-proof {
+  view-transition-name: latex-preview-focus;
+}
+
+/* 过渡组插值左右边界，内部保留新视口的实际比例，避免拉伸纸张和工具栏。 */
+:where([data-ui-style="glass"])::view-transition-group(latex-preview-focus) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  overflow: clip;
+  border-radius: 10px;
+  background: var(--color-win);
+}
+
+:where([data-ui-style="glass"])::view-transition-old(latex-preview-focus) {
+  display: none;
+}
+
+:where([data-ui-style="glass"])::view-transition-new(latex-preview-focus) {
+  animation: none;
+  mix-blend-mode: normal;
+  width: auto;
+  height: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+:root:where([data-ui-style="glass"]):active-view-transition-type(latex-panels)::view-transition {
+  pointer-events: none;
+}
+
+:root:where([data-ui-style="glass"]):active-view-transition-type(latex-panels)::view-transition-old(root) {
+  display: none;
+}
+
+:root:where([data-ui-style="glass"]):active-view-transition-type(latex-panels)::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:where([data-ui-style="glass"])::view-transition-group(latex-proof),
+:where([data-ui-style="glass"])::view-transition-group(latex-files) {
+  animation-duration: 150ms;
+  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  --latex-panel-clip: inset(0 0 0 100%);
+}
+
+:where([data-ui-style="glass"])::view-transition-group(latex-files) {
+  --latex-panel-clip: inset(0 100% 0 0);
+}
+
+:where([data-ui-style="glass"])::view-transition-old(latex-proof):only-child,
+:where([data-ui-style="glass"])::view-transition-old(latex-files):only-child {
+  animation: glass-latex-panel-exit 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes glass-latex-panel-exit {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: var(--latex-panel-clip);
+  }
+}
+
+:where([data-ui-style="glass"]) .latex-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--latex-rail-width);
+  gap: 4px;
+  padding-block: 6px;
+}
+
+:where([data-ui-style="glass"]) .latex-tools button {
+  color: var(--color-muted);
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+
+:where([data-ui-style="glass"]) .latex-tools button:enabled:not([aria-disabled="true"]):hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+:where([data-ui-style="glass"]) .latex-tools button[aria-pressed="true"] {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+:where([data-ui-style="glass"]) .latex-tools button[aria-disabled="true"] {
+  cursor: progress;
+  color: var(--color-accent);
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab-drag {
+  flex: none;
+  max-width: clamp(112px, 42cqi, 240px);
+  cursor: grab;
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab-drag:active {
+  cursor: grabbing;
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab-drag.is-drop-target {
+  border-radius: 6px;
+  box-shadow: inset 2px 0 var(--color-accent);
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab {
+  display: flex;
+  min-width: 0;
+  max-width: 320px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab.is-active {
+  color: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where([data-ui-style="glass"]) .latex-studio .latex-workspace-tab,
+  :where([data-ui-style="glass"]) .latex-studio .latex-tools button {
+    transition: none;
+  }
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab-drag:hover .latex-workspace-tab:not(.is-active) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab-title {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab-title:focus-visible,
+:where([data-ui-style="glass"]) .latex-workspace-tab-close:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab-close {
+  display: flex;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab-close.is-dirty {
+  opacity: 1;
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab-drag:hover .latex-workspace-tab-close,
+:where([data-ui-style="glass"]) .latex-workspace-tab:focus-within .latex-workspace-tab-close {
+  opacity: 1;
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab-close:hover {
+  color: var(--color-text);
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab-dirty {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab-close.is-dirty:hover .latex-workspace-tab-dirty,
+:where([data-ui-style="glass"]) .latex-workspace-tab-close.is-dirty:focus-visible .latex-workspace-tab-dirty {
+  display: none;
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-tab-close.is-dirty:hover::after,
+:where([data-ui-style="glass"]) .latex-workspace-tab-close.is-dirty:focus-visible::after {
+  content: "×";
+  font-size: 16px;
+  line-height: 1;
+}
+
+:where([data-ui-style="glass"]) .latex-workspace-message {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--color-muted);
+  font-size: var(--text-base);
+}
+
+:where([data-ui-style="glass"]) .overleaf-sync-dialog-panel {
+  height: min(36rem, calc(100dvh - 3rem));
+}
+
+:where([data-ui-style="glass"]) .overleaf-sync-dialog-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+:where([data-ui-style="glass"]) .overleaf-sync-review {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+:where([data-ui-style="glass"]) .overleaf-sync-review-tree {
+  display: flex;
+  flex-direction: column;
+}
+
+:where([data-ui-style="glass"]) .overleaf-sync-review-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+:where([data-ui-style="glass"]) .overleaf-conflict-preview {
+  min-height: 0;
+}
+
+:where([data-ui-style="glass"]) .overleaf-conflict-diff {
+  min-height: 0;
+  width: 100%;
+}
+
+:where([data-ui-style="glass"]) .overleaf-conflict-diff :is(.monaco-editor, .monaco-diff-editor) {
+  --vscode-diffEditor-insertedLineBackground: color-mix(in srgb, var(--color-green) 16%, transparent);
+  --vscode-diffEditor-removedLineBackground: color-mix(in srgb, var(--color-danger) 16%, transparent);
+  --vscode-diffEditor-insertedTextBackground: color-mix(in srgb, var(--color-green) 32%, transparent);
+  --vscode-diffEditor-removedTextBackground: color-mix(in srgb, var(--color-danger) 32%, transparent);
+  --vscode-diffEditorGutter-insertedLineBackground: var(--vscode-diffEditor-insertedLineBackground);
+  --vscode-diffEditorGutter-removedLineBackground: var(--vscode-diffEditor-removedLineBackground);
+}
+
+@media (max-width: 48rem) {
+  :where([data-ui-style="glass"]) .overleaf-sync-review {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(7rem, 0.32fr) minmax(0, 1fr);
+  }
+}

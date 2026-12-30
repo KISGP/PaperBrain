@@ -7,6 +7,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import { type OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
 import { cn } from '@renderer/lib/cn'
+import { Outline as skin } from '@renderer/themes/parts/pdf'
 import { ChevronRight, ListTree } from 'lucide-react'
 import React, { useState } from 'react'
 
@@ -41,7 +42,7 @@ function OutlineTree({
             <div
               className={
                 cn(
-                  'group flex items-center gap-1 rounded py-1 pr-1 hover:bg-hover ',
+                  `group flex items-center ${skin.action}`,
                   (jumpable ? 'cursor-pointer' : 'cursor-default'),
                 )
 
@@ -64,18 +65,18 @@ function OutlineTree({
                       }}
                     >
                       <ChevronRight
-                        className={cn('transition-transform', !collapsed && 'rotate-90')}
+                        className={cn(skin.ChevronRight, !collapsed && skin.ChevronRight2)}
                       />
                     </Button>
                   )
                 : (
-                    <span className="size-4 flex-none" aria-hidden />
+                    <span className={cn('flex-none', skin.label)} aria-hidden />
                   )}
-              <span className="min-w-0 flex-1 truncate text-sm leading-snug text-text">
+              <span className={cn('min-w-0 flex-1', skin.label2)}>
                 {n.title}
               </span>
               {jumpable && (
-                <span className="flex-none text-2xs text-faint tabular-nums">{n.page}</span>
+                <span className={cn('flex-none', skin.hint)}>{n.page}</span>
               )}
             </div>
             {hasChildren && !collapsed && (
@@ -125,13 +126,13 @@ export default function Outline({
 
   return (
     <div
-      className="flex size-full flex-none flex-col overflow-y-auto bg-panel py-2"
+      className={cn('flex size-full flex-none flex-col overflow-y-auto', skin.panel)}
       aria-label="PDF 大纲"
     >
       {!outline || outline.length === 0
         ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-4 text-center">
-              <div className="text-sm text-faint" aria-live="polite">
+            <div className={cn('flex flex-1 flex-col items-center justify-center text-center', skin.container)}>
+              <div className={skin.hint2} aria-live="polite">
                 {loading
                   ? '正在读取大纲…'
                   : extracting
@@ -147,7 +148,7 @@ export default function Outline({
                 </Button>
               )}
               {error && !extracting && (
-                <div className="max-w-full text-xs wrap-break-word text-danger-text" role="alert">
+                <div className={cn('max-w-full wrap-break-word', skin.divTextDangerText)} role="alert">
                   {error}
                 </div>
               )}

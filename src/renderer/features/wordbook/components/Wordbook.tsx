@@ -17,7 +17,8 @@ import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
 import { useDismiss } from '@renderer/lib/useDismiss'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { Wordbook as skin } from '@renderer/themes/parts/wordbook'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { normalizeWordbookLayout, WORDBOOK_LAYOUT, type WordbookLayout } from '@shared/lib/settingsMeta'
 import { type WordbookEntry } from '@shared/types'
 import { Grid2X2, List, Plus, Trash2, X } from 'lucide-react'
@@ -163,8 +164,8 @@ export default function Wordbook() {
       rows={1}
       placeholder="（无释义，点击添加）"
       className={cn(
-        'field-sizing-content min-h-0 rounded-none p-0 leading-[1.55] wrap-anywhere text-muted select-text',
-        inPreview ? 'text-base' : 'mt-0.5 text-sm',
+        `field-sizing-content min-h-0 wrap-anywhere select-text ${skin.Textarea}`,
+        inPreview ? skin.Textarea2 : skin.Textarea3,
       )}
       value={editId === entry.id
         ? meaningDraft
@@ -225,10 +226,10 @@ export default function Wordbook() {
   const content = (
     <div className="flex h-full flex-col overflow-hidden" inert={!!preview}>
       <div
-        className="relative z-40 flex min-h-11 flex-none items-center gap-2 border-b border-hairline py-2 pr-titlebar-reserve pl-3.5"
+        className={cn('workspace-bar relative z-40 flex min-h-11 flex-none items-center', skin.workspaceBar)}
         data-drag-region
       >
-        <div className="flex flex-none items-center gap-0.5 [-webkit-app-region:no-drag]">
+        <div className={cn('flex flex-none items-center [-webkit-app-region:no-drag]', skin.container)}>
           {WORDBOOK_LAYOUT.options.map(({ value, label }) => {
             const Icon = layoutIcons[value]
             return (
@@ -240,7 +241,7 @@ export default function Wordbook() {
                 title={`${label}布局`}
                 aria-label={`${label}布局`}
                 aria-pressed={layout === value}
-                className={cn(layout === value && 'bg-hover text-text')}
+                className={cn(layout === value && skin.action)}
                 onClick={() => switchLayout(value)}
               >
                 <Icon />
@@ -268,14 +269,14 @@ export default function Wordbook() {
             aria-label="新建"
             aria-expanded={creating}
             title="新建"
-            className={cn(creating && 'text-accent hover:text-accent')}
+            className={cn(creating && skin.accent)}
           >
             <Plus />
           </Button>
           {creating && (
-            <div className="absolute top-8.5 left-0 z-30 flex w-74 flex-col gap-2 rounded-lg border border-chipborder bg-panel p-3 shadow-pb-float">
-              <label className="flex flex-col gap-1">
-                <span className="text-xs text-faint">单词或短语</span>
+            <div className={cn('absolute top-8.5 left-0 z-30 flex w-74 flex-col', skin.container2)}>
+              <label className={cn('flex flex-col', skin.label)}>
+                <span className={skin.hint}>单词或短语</span>
                 <Input
                   autoFocus
                   value={newText}
@@ -289,8 +290,8 @@ export default function Wordbook() {
                   }}
                 />
               </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-xs text-faint">释义</span>
+              <label className={cn('flex flex-col', skin.label)}>
+                <span className={skin.hint}>释义</span>
                 <Input
                   value={newMeaning}
                   onChange={e => setNewMeaning(e.target.value)}
@@ -303,7 +304,7 @@ export default function Wordbook() {
                   }}
                 />
               </label>
-              <div className="flex justify-end gap-2 pt-0.5">
+              <div className={cn('flex justify-end', skin.container3)}>
                 <Button
                   variant="ghost"
                   type="button"
@@ -331,11 +332,11 @@ export default function Wordbook() {
       <ScrollPane key={layout} className="min-h-0 flex-1" viewportRef={setViewport}>
         <div className={layout === 'grid'
           ? undefined
-          : 'px-2.5 py-1.5'}
+          : skin.container4}
         >
           {filtered.length === 0
             ? (
-                <div className="py-16 text-center text-base text-faint">
+                <div className={cn('text-center', skin.hint2)}>
                   {entries.length === 0
                     ? '还没有收藏。'
                     : '没有匹配的条目。'}
@@ -349,10 +350,10 @@ export default function Wordbook() {
                       {it => (
                         <li
                           key={it.id}
-                          className="group my-0.75 grid grid-cols-[minmax(0,1fr)_1.5rem] items-start gap-2 rounded-md border border-hairline bg-panel-soft px-2.5 py-1.75 transition-colors hover:border-chipborder hover:bg-hover"
+                          className={cn('group grid grid-cols-[minmax(0,1fr)_1.5rem] items-start', skin.li)}
                         >
                           <div className="min-w-0">
-                            <div className="text-base font-semibold wrap-break-word text-text select-text">
+                            <div className={cn('wrap-break-word select-text', skin.heading)}>
                               {it.text}
                             </div>
                             {renderMeaning(it)}
@@ -361,7 +362,7 @@ export default function Wordbook() {
                             variant="ghost"
                             type="button"
                             size="icon-xs"
-                            className="mt-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                            className={skin.action2}
                             onClick={() => void del(it.id)}
                             aria-label="删除"
                             title="删除"
@@ -391,8 +392,8 @@ export default function Wordbook() {
             escClose
             panelClassName="flex max-h-[85vh] w-[32rem] flex-col"
           >
-            <div className="flex flex-none items-center justify-between pt-3 pr-3 pl-5">
-              <span className="text-sm text-muted">词句详情</span>
+            <div className={cn('flex flex-none items-center justify-between', skin.container5)}>
+              <span className={skin.secondary}>词句详情</span>
               <Button
                 autoFocus
                 type="button"
@@ -405,11 +406,11 @@ export default function Wordbook() {
                 <X />
               </Button>
             </div>
-            <div className="min-h-0 overflow-y-auto px-5 pt-2 pb-5">
-              <div className="text-lg leading-relaxed font-semibold wrap-anywhere whitespace-pre-wrap text-text select-text">
+            <div className={cn('min-h-0 overflow-y-auto', skin.pb5)}>
+              <div className={cn('wrap-anywhere whitespace-pre-wrap select-text', skin.heading2)}>
                 {preview.text}
               </div>
-              <div className="mt-4 border-t border-hairline pt-4">
+              <div className={skin.divBorderT}>
                 {renderMeaning(preview, true)}
               </div>
             </div>

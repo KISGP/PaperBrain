@@ -3,6 +3,7 @@ import { useRailProgress } from '@renderer/app/hooks/useRailProgress'
 import { Button } from '@renderer/components/ui/Button'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { cn } from '@renderer/lib/cn'
+import { RailProgress as skin } from '@renderer/themes/parts/app'
 import { Check, ChevronRight, CircleAlert } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useCallback, useState } from 'react'
@@ -27,16 +28,16 @@ function Heading({ progress }: { progress: Progress }) {
   const { running, failed, partial } = progress
   return (
     <>
-      <span className="truncate font-medium">后台任务</span>
-      {running > 0 && <span className="tabular-nums">{running}</span>}
+      <span className={skin.label}>后台任务</span>
+      {running > 0 && <span className={skin.label2}>{running}</span>}
       {failed + partial > 0 && (
-        <span className={cn('ml-auto flex items-center gap-1 tabular-nums', failed ? 'text-danger-text' : 'text-want-text')}>
-          <CircleAlert className="size-3" />
+        <span className={cn(`flex items-center ${skin.label3}`, failed ? skin.spanTextDangerText : skin.label4)}>
+          <CircleAlert className={skin.CircleAlert} />
           {failed + partial}
           {' 项需处理'}
         </span>
       )}
-      {!running && !failed && !partial && <Check className="ml-auto size-3.5 text-green" />}
+      {!running && !failed && !partial && <Check className={skin.Check} />}
     </>
   )
 }
@@ -70,23 +71,23 @@ export function RailProgressSection({ collapsed, onToggleCollapsed, allowMultipl
     return null
   const label = `${collapsed ? '展开' : '收起'}${describe(progress)}`
   return (
-    <div className="flex-none px-2 pb-1">
+    <div className={cn('flex-none', skin.pb1)}>
       <Button
         type="button"
         variant="ghost"
         size="xs"
-        className="h-6.5 w-full gap-1.5 px-1.5 text-muted transition-colors"
+        className={cn('h-6.5 w-full', skin.secondary)}
         aria-label={label}
         aria-expanded={!collapsed}
         title={label}
         onClick={onToggleCollapsed}
       >
-        <ChevronRight className={cn('transition-transform duration-150 ease-out', !collapsed && 'rotate-90')} />
+        <ChevronRight className={cn(skin.ChevronRight, !collapsed && skin.ChevronRight2)} />
         <Heading progress={progress} />
       </Button>
       {collapsed
         ? progress.running > 0 && (
-          <div className="mx-1.5 mt-0.5 mb-1">
+          <div className={skin.container}>
             <RailProgressBar ratio={progress.ratio} label="后台任务进度" />
           </div>
         )
@@ -98,18 +99,18 @@ export function RailProgressSection({ collapsed, onToggleCollapsed, allowMultipl
 function ProgressRing({ progress: { running, failed, partial, ratio } }: { progress: Progress }) {
   if (!running) {
     return failed || partial
-      ? <CircleAlert className={failed ? 'text-danger-text' : 'text-want-text'} />
-      : <Check className="size-5 text-green" />
+      ? <CircleAlert className={failed ? skin.CircleAlert2 : skin.CircleAlert3} />
+      : <Check className={skin.Check2} />
   }
   return (
-    <span className="relative grid size-6.5 place-items-center" aria-hidden="true">
+    <span className={cn('relative grid place-items-center', skin.label5)} aria-hidden="true">
       <svg
-        className={cn('absolute inset-0 size-full -rotate-90', ratio === null && 'animate-spin')}
+        className={cn(`absolute inset-0 size-full ${skin.svg}`, ratio === null && skin.svg2)}
         viewBox="0 0 26 26"
         fill="none"
         strokeWidth="2.5"
       >
-        <circle cx="13" cy="13" r="11.5" className="stroke-hairline" />
+        <circle cx="13" cy="13" r="11.5" className={skin.circle} />
         <circle
           cx="13"
           cy="13"
@@ -120,15 +121,15 @@ function ProgressRing({ progress: { running, failed, partial, ratio } }: { progr
           strokeDashoffset={ratio === null
             ? 75
             : (1 - ratio) * 100}
-          className="stroke-accent transition-[stroke-dashoffset] duration-200 ease-linear"
+          className={skin.circle2}
         />
       </svg>
-      <span className="text-2xs font-medium text-text tabular-nums">
+      <span className={skin.label6}>
         {running > 99
           ? '99+'
           : running}
       </span>
-      {failed + partial > 0 && <span className={cn('absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-win', failed ? 'bg-danger' : 'bg-want')} />}
+      {failed + partial > 0 && <span className={cn(`absolute -top-0.5 -right-0.5 ${skin.label7}`, failed ? skin.spanBgDanger : skin.spanBgWant)} />}
     </span>
   )
 }
@@ -143,7 +144,7 @@ function ProgressPopover({ progress, multiple }: { progress: Progress, multiple:
         <Button
           variant="ghost"
           type="button"
-          className="h-8 w-full justify-center px-0 transition-colors hover:bg-active data-[state=open]:bg-active [&_svg]:size-6.5"
+          className={cn('h-8 w-full justify-center', skin.action)}
           aria-label={label}
           title={label}
         >
@@ -157,7 +158,7 @@ function ProgressPopover({ progress, multiple }: { progress: Progress, multiple:
           sideOffset={8}
           collisionPadding={8}
           aria-label="后台任务"
-          className="z-50 w-64 max-w-(--radix-popover-content-available-width) rounded-lg border border-panel-border bg-panel p-1 shadow-pb-float transition-[opacity,translate] duration-150 ease-out outline-none starting:-translate-x-1 starting:opacity-0"
+          className={cn('z-50 w-64 max-w-(--radix-popover-content-available-width) starting:-translate-x-1', skin.PopoverContent)}
           tabIndex={-1}
           onOpenAutoFocus={(event) => {
             // 首个可操作元素可能是取消按钮，打开浮层时先聚焦容器。
@@ -168,7 +169,7 @@ function ProgressPopover({ progress, multiple }: { progress: Progress, multiple:
           }}
         >
           {progress.rows.length > 1 && (
-            <div className="mx-2 flex h-7 items-center gap-1.5 border-b border-hairline text-xs text-muted">
+            <div className={cn('flex h-7 items-center', skin.divBorderB)}>
               <Heading progress={progress} />
             </div>
           )}

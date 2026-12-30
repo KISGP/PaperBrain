@@ -3,7 +3,7 @@
  * 仅 set_tag_color 写入）> 最近祖先显式色（单父树向下继承）> 按 id 派生色（cyrb53 哈希映射
  * 色相 0–360°、固定饱和度/明度；不落库纯现算，改名/移动不变色）。派生与继承计算全仓只此一处，
  * 禁在消费方面再散抄。胶囊淡彩底的混色比例与文字基色是主题相关 CSS 变量（--tag-tint /
- * --tag-fg-base / --tag-fg-self，styles/index.css 深浅两套定义），本模块只产出 color-mix 模板。
+ * --tag-fg-base / --tag-fg-self，themes/shared/tokens.css 深浅两套定义），本模块只产出 color-mix 模板。
  */
 
 import { type Tag } from '@shared/types'

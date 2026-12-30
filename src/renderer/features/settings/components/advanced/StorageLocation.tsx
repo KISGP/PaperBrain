@@ -11,8 +11,10 @@ import SectionCard from '@renderer/components/ui/SectionCard'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { SettingRow } from '@renderer/features/settings/ui'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
+import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { StorageLocation as skin } from '@renderer/themes/parts/settings'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { type StorageMigrationProgress } from '@shared/events'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, FolderOpen, RotateCcw } from 'lucide-react'
@@ -75,8 +77,8 @@ function CoverCacheRow() {
     <SettingRow
       label="论文封面缓存"
       control={(
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-muted">
+        <div className={cn('flex items-center', skin.container)}>
+          <span className={skin.secondary}>
             {size.isError
               ? '读取失败'
               : size.data === undefined
@@ -262,10 +264,10 @@ export default function StorageLocationCard() {
   return (
     <>
       <SectionCard>
-        <div className="flex items-start gap-6 py-3">
+        <div className={cn('flex items-start', skin.container2)}>
           <div className="min-w-0 flex-1">
-            <div className="text-md text-text">存储位置</div>
-            <div className="mt-1 text-sm leading-normal break-all text-muted">
+            <div className={skin.container3}>存储位置</div>
+            <div className={cn('break-all', skin.secondary2)}>
               {data?.dataDir ?? '读取中…'}
             </div>
             {data && !data.isDefault
@@ -274,7 +276,7 @@ export default function StorageLocationCard() {
                     variant="ghost"
                     type="button"
                     size="sm"
-                    className="mt-1 p-0"
+                    className={skin.action}
                     onClick={openRestore}
                   >
                     <RotateCcw />
@@ -284,13 +286,13 @@ export default function StorageLocationCard() {
               : null}
             {error
               ? (
-                  <div className="mt-1 text-sm leading-normal break-all text-danger-text">
+                  <div className={cn('break-all', skin.divTextDangerText)}>
                     {error}
                   </div>
                 )
               : null}
           </div>
-          <div className="flex flex-none items-center gap-2">
+          <div className={cn('flex flex-none items-center', skin.container4)}>
             <Button
               variant="ghost"
               type="button"
@@ -329,42 +331,44 @@ export default function StorageLocationCard() {
               <ModalShell
                 z={confirming ? OVERLAY_Z.flow : OVERLAY_Z.flowStacked}
                 ariaLabelledBy="storage-migrate-title"
-                backdropClassName={confirming ? undefined : 'bg-black/40'}
-                panelClassName={confirming ? 'w-[32rem] p-5' : 'w-[26.25rem] p-5'}
+                backdropClassName={confirming ? undefined : skin.ModalShell}
+                panelClassName={confirming
+                  ? `w-[32rem] ${skin.ModalShell2}`
+                  : `w-[26.25rem] ${skin.ModalShell2}`}
               >
                 {confirming
                   ? (
                       <>
                         <div
                           id="storage-migrate-title"
-                          className="text-lg font-semibold text-text"
+                          className={skin.heading}
                         >
                           {restoring ? '恢复默认存储位置' : '更改存储位置'}
                         </div>
-                        <p className="mt-1.5 text-sm leading-[1.6] text-muted">
+                        <p className={skin.secondary3}>
                           {restoring
                             ? '将数据迁移回默认存储位置，路径可修改。'
                             : '选择存放文件夹后会在其下自动创建 PaperBrain 文件夹，最终路径可修改。'}
                         </p>
                         {parent
                           ? (
-                              <div className="mt-2 flex items-start gap-1.5 text-sm text-faint">
+                              <div className={cn('flex items-start', skin.hint)}>
                                 <FolderOpen
                                   size={13}
                                   strokeWidth={2}
-                                  className="mt-0.5 flex-none"
+                                  className={cn('flex-none', skin.FolderOpen)}
                                 />
-                                <span className="min-w-0 break-all text-muted">{parent}</span>
+                                <span className={cn('min-w-0 break-all', skin.secondary4)}>{parent}</span>
                               </div>
                             )
                           : null}
                         <label
                           htmlFor="storage-target-path"
-                          className="mt-4 block text-sm font-semibold text-muted"
+                          className={cn('block', skin.label)}
                         >
                           数据文件夹
                         </label>
-                        <div className="mt-1.5 flex items-center gap-2">
+                        <div className={cn('flex items-center', skin.container5)}>
                           <Input
                             id="storage-target-path"
                             value={pathInput}
@@ -385,21 +389,21 @@ export default function StorageLocationCard() {
                               : '选择文件夹'}
                           </Button>
                         </div>
-                        <div className="mt-2 min-h-4.5 text-sm leading-normal">
+                        <div className={cn('min-h-4.5', skin.container6)}>
                           {probing
                             ? (
-                                <span className="text-faint">正在校验目标位置…</span>
+                                <span className={skin.hint2}>正在校验目标位置…</span>
                               )
                             : probeError
                               ? (
-                                  <span className="flex items-start gap-1 text-danger-text">
-                                    <CircleAlert size={12} className="mt-0.5 flex-none" />
+                                  <span className={cn('flex items-start', skin.spanTextDangerText)}>
+                                    <CircleAlert size={12} className={cn('flex-none', skin.CircleAlert)} />
                                     <span className="min-w-0 break-all">{probeError}</span>
                                   </span>
                                 )
                               : probe
                                 ? (
-                                    <span className="break-all text-muted">
+                                    <span className={cn('break-all', skin.secondary4)}>
                                       待复制
                                       {' '}
                                       {probe.files}
@@ -416,14 +420,14 @@ export default function StorageLocationCard() {
                                   )
                                 : !pathInput.trim()
                                     ? (
-                                        <span className="text-faint">
+                                        <span className={skin.hint2}>
                                           请选择存放文件夹，或直接输入完整路径。
                                         </span>
                                       )
                                     : null}
                         </div>
                         <DialogFooter
-                          className="mt-5"
+                          className={skin.DialogFooter}
                           cancel={{ onClick: closeConfirm }}
                           confirm={{
                             label: starting ? '正在校验…' : '开始迁移',
@@ -435,23 +439,23 @@ export default function StorageLocationCard() {
                     )
                   : (
                       <>
-                        <div id="storage-migrate-title" className="text-md font-semibold text-text">
+                        <div id="storage-migrate-title" className={skin.heading2}>
                           {phase === 'done'
                             ? '迁移完成'
                             : '正在迁移存储'}
                         </div>
-                        <div className="mt-1 text-sm break-all text-muted">
+                        <div className={cn('break-all', skin.secondary5)}>
                           {probe?.target}
                         </div>
-                        <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-chipbg">
+                        <div className={cn('h-1.5 w-full overflow-hidden', skin.container7)}>
                           <div
-                            className="h-full rounded-full bg-primary transition-[width] duration-150"
+                            className={cn('h-full', skin.container8)}
                             style={{ width: `${phase === 'done'
                               ? 100
                               : percent}%` }}
                           />
                         </div>
-                        <div className="mt-2 text-sm text-muted">
+                        <div className={skin.secondary6}>
                           {phase === 'done'
                             ? '正在重启应用…'
                             : progress?.phase === 'verify'
@@ -460,14 +464,14 @@ export default function StorageLocationCard() {
                                 ? `${Math.floor((progress.bytes / Math.max(1, progress.totalBytes)) * 100)}% · ${progress.files} / ${progress.totalFiles} 文件 · ${formatBytes(progress.bytes)} / ${formatBytes(progress.totalBytes)}`
                                 : '正在准备…'}
                         </div>
-                        <div className="mt-5 flex items-center justify-end gap-3">
+                        <div className={cn('flex items-center justify-end', skin.container9)}>
                           {phase === 'migrating'
                             ? (
                                 <Button
                                   variant="ghost"
                                   type="button"
                                   size="sm"
-                                  className="px-3"
+                                  className={skin.action2}
                                   disabled={canceling}
                                   onClick={cancelMigrate}
                                 >

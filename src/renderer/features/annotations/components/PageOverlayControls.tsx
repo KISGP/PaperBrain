@@ -8,6 +8,7 @@ import { addWordbookEntry } from '@renderer/features/wordbook/lib/addEntry'
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { DEFAULT_PEN_WIDTH } from '@renderer/lib/penStroke'
+import { PageOverlayControls as skin } from '@renderer/themes/parts/annotations'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import { type AnnotationSegment } from '@shared/types'
 import {
@@ -284,7 +285,7 @@ export default function PageOverlayControls({
         return (
           <div
             data-pen-ignore="true"
-            className="absolute z-30 flex h-7 items-center gap-1 rounded-md border border-panel-border bg-panel px-1 shadow-pb-float"
+            className={cn('absolute z-30 flex h-7 items-center', skin.container)}
             style={{ left, top, maxWidth: sw }}
             onMouseDown={event => event.stopPropagation()}
             onMouseUp={event => event.stopPropagation()}
@@ -294,7 +295,7 @@ export default function PageOverlayControls({
               type="button"
               variant="ghost"
               size="icon-xs"
-              className="cursor-grab rounded-full text-faint active:cursor-grabbing"
+              className={cn('cursor-grab active:cursor-grabbing', skin.action)}
               aria-label="拖动移动笔迹"
               title="拖动移动"
               onPointerDown={beginInkMove}
@@ -308,23 +309,23 @@ export default function PageOverlayControls({
               type="button"
               variant="ghost"
               size="icon-xs"
-              className="rounded-full"
+              className={skin.action2}
               aria-label="选择笔迹颜色"
               aria-expanded={inkColorsOpen}
               title="选择笔迹颜色"
               onClick={() => setInkPaletteState({ id: selectedInk.id, open: !inkColorsOpen })}
             >
-              <span className="size-3.5 rounded-full ring-1 ring-black/10" style={{ backgroundColor: inkColor }} />
+              <span className={skin.label} style={{ backgroundColor: inkColor }} />
             </Button>
             {inkColorsOpen && (
-              <div className="flex items-center gap-0.5 border-l border-panel-border pl-1">
+              <div className={cn('flex items-center', skin.divBorderL)}>
                 {inkPalette.map(option => (
                   <Button
                     key={option.c}
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    className={cn('rounded-full', option.c.toLowerCase() === inkColor.toLowerCase() && 'bg-selected')}
+                    className={cn(skin.action2, option.c.toLowerCase() === inkColor.toLowerCase() && skin.ButtonBgSelected)}
                     aria-label={option.desc || option.c}
                     aria-pressed={option.c.toLowerCase() === inkColor.toLowerCase()}
                     title={option.desc || option.c}
@@ -335,8 +336,8 @@ export default function PageOverlayControls({
                   >
                     <span
                       className={cn(
-                        'size-3.5 rounded-full ring-1 ring-black/10',
-                        option.c.toLowerCase() === inkColor.toLowerCase() && 'ring-2 ring-accent-line ring-offset-1 ring-offset-panel',
+                        skin.label,
+                        option.c.toLowerCase() === inkColor.toLowerCase() && skin.label2,
                       )}
                       style={{ backgroundColor: option.c }}
                     />
@@ -348,7 +349,7 @@ export default function PageOverlayControls({
               type="button"
               variant="ghost"
               size="icon-xs"
-              className="rounded-full text-danger-text hover:bg-danger/15 hover:text-danger"
+              className={skin.action3}
               aria-label="删除笔迹"
               title="删除笔迹"
               onClick={() => {
@@ -363,7 +364,7 @@ export default function PageOverlayControls({
               type="button"
               variant="ghost"
               size="icon-xs"
-              className="rounded-full"
+              className={skin.action2}
               aria-label="关闭工具栏"
               title="关闭工具栏"
               onClick={() => {
@@ -381,7 +382,7 @@ export default function PageOverlayControls({
     ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute z-20 border border-dashed border-accent-line"
+          className={cn('pointer-events-none absolute z-20', skin.divBorderDashed)}
           style={{
             left: selectedInkFrame.left,
             top: selectedInkFrame.top,
@@ -457,7 +458,7 @@ export default function PageOverlayControls({
                 onPointerDown={startHandleDrag(a, 'front')}
                 onClick={e => e.stopPropagation()}
               >
-                <div className="ml-[6.5px] h-full w-0.75 rounded bg-accent opacity-50" />
+                <div className={cn('h-full w-0.75', skin.divBgAccent)} />
               </div>
               {/* 后把手 */}
               <div
@@ -465,7 +466,7 @@ export default function PageOverlayControls({
                 onPointerDown={startHandleDrag(a, 'back')}
                 onClick={e => e.stopPropagation()}
               >
-                <div className="ml-[6.5px] h-full w-0.75 rounded bg-accent opacity-50" />
+                <div className={cn('h-full w-0.75', skin.divBgAccent)} />
               </div>
             </>
           )
@@ -473,7 +474,7 @@ export default function PageOverlayControls({
 
       {selBar && (
         <div
-          className="absolute z-30 w-max rounded-full border border-panel-border bg-panel p-1 shadow-pb-float"
+          className={cn('absolute z-30 w-max', skin.container2)}
           style={{
             left: Math.max(0, Math.min(selBar.px - 107, (size.w || 600) - 215)),
             top: selBar.py >= 44
@@ -484,14 +485,14 @@ export default function PageOverlayControls({
           onMouseUp={e => e.stopPropagation()}
           onClick={e => e.stopPropagation()}
         >
-          <div className="flex items-center gap-1">
+          <div className={cn('flex items-center', skin.container3)}>
             <Button
               variant="ghost"
               type="button"
               size="icon"
               className={cn(
-                'rounded-full',
-                barKind === 'highlight' && 'bg-blue-soft font-medium text-accent',
+                skin.action2,
+                barKind === 'highlight' && skin.ButtonBgBlueSoft,
               )}
               title="高亮"
               aria-label="高亮"
@@ -505,8 +506,8 @@ export default function PageOverlayControls({
               type="button"
               size="icon"
               className={cn(
-                'rounded-full',
-                barKind === 'underline' && 'bg-blue-soft font-medium text-accent',
+                skin.action2,
+                barKind === 'underline' && skin.ButtonBgBlueSoft,
               )}
               title="下划线"
               aria-label="下划线"
@@ -515,7 +516,7 @@ export default function PageOverlayControls({
             >
               <Underline />
             </Button>
-            <div className="mx-1 h-4 w-px flex-none bg-hairline" />
+            <div className={cn('h-4 w-px flex-none', skin.divBgHairline)} />
             {PALETTE.map(c => (
               <Button
                 key={c.c}
@@ -523,10 +524,10 @@ export default function PageOverlayControls({
                 variant="ghost"
                 size="icon"
                 className={cn(
-                  'size-5 rounded-full transition-transform duration-100 hover:scale-110 active:scale-95',
+                  skin.action4,
                   lastColor.toLowerCase() === c.c.toLowerCase()
-                    ? 'ring-[1.5px] ring-text'
-                    : 'ring-1 ring-black/10',
+                    ? skin.action5
+                    : skin.action6,
                 )}
                 style={{ background: c.c }}
                 title={c.desc
@@ -539,13 +540,13 @@ export default function PageOverlayControls({
                   void createAt(selBar.quads, selBar.text, c.c, barKind)}
               />
             ))}
-            <div className="mx-1 h-4 w-px flex-none bg-hairline" />
+            <div className={cn('h-4 w-px flex-none', skin.divBgHairline)} />
             {onAddSelectionToChat && (
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="rounded-full"
+                className={skin.action2}
                 title="添加到聊天"
                 aria-label="添加到聊天"
                 onClick={() => onAddSelectionToChat(selBar.text, pageNumber)}
@@ -553,36 +554,36 @@ export default function PageOverlayControls({
                 <MessagesSquare />
               </Button>
             )}
-            <div className="mx-1 h-4 w-px flex-none bg-hairline" />
+            <div className={cn('h-4 w-px flex-none', skin.divBgHairline)} />
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="rounded-full"
+              className={skin.action2}
               title="复制选中文本"
               aria-label="复制选中文本"
               onClick={copySelection}
             >
               <Copy />
             </Button>
-            <div className="mx-1 h-4 w-px flex-none bg-hairline" />
+            <div className={cn('h-4 w-px flex-none', skin.divBgHairline)} />
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="rounded-full"
+              className={skin.action2}
               title="翻译选中文本"
               aria-label="翻译选中文本"
               onClick={() => void runTranslate()}
             >
               <Languages />
             </Button>
-            <div className="mx-1 h-4 w-px flex-none bg-hairline" />
+            <div className={cn('h-4 w-px flex-none', skin.divBgHairline)} />
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="rounded-full"
+              className={skin.action2}
               title="收藏到词句收藏"
               aria-label="收藏到词句收藏"
               onClick={() => void addWordbookEntry(selBar.text, '')}

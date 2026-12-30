@@ -1,0 +1,36 @@
+:root[data-ui-style="classic"] {
+  --control-height-2xs: 1rem;
+  --control-height-xs: 1.5rem;
+  --control-height-sm: 1.75rem;
+  --control-height: 2rem;
+  --control-height-lg: 2.25rem;
+  --preview-overlay: rgb(0 0 0 / 85%);
+  --preview-controls: #f1f0ee;
+  --toast-success: #2f9e63;
+  --toast-error: #eb5757;
+  --toast-icon: #faf9f7;
+  --picker-background: transparent;
+  --picker-shadow: none;
+  --column-drag-background: var(--color-panel);
+  --column-drag-shadow: var(--shadow-pb-float);
+  --tag-popover-shadow: var(--shadow-pb-float), 0 10px 24px rgb(15 15 15 / 16%);
+  --tag-reorder: top 120ms ease-out;
+  --control-radius: 0.375rem;
+  --small-control-radius: 0.25rem;
+  --field-radius: 0.375rem;
+  --segment-radius: 0.25rem;
+  --menu-radius: 0.375rem;
+  --surface-radius: 0.5rem;
+  --panel-motion: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  --shell-content-inset-y: 0px;
+  --shell-content-inset-x: 0px;
+  --surface-shadow: 0 1px 2px rgb(15 15 15 / 6%);
+  --raised-shadow: 0 3px 10px rgb(15 15 15 / 10%);
+  --popup-shadow: 0 4px 14px rgb(15 15 15 / 12%);
+}
+
+:root[data-ui-style="classic"][data-theme="dark"] {
+  --surface-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+  --raised-shadow: 0 3px 10px rgb(0 0 0 / 45%);
+  --popup-shadow: 0 4px 14px rgb(0 0 0 / 50%);
+}

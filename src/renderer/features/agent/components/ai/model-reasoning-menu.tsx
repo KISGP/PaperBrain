@@ -5,6 +5,7 @@ import { flattenModelOptions, type ModelChoice } from '@renderer/features/agent/
 import { type AgentConfigOption } from '@renderer/features/agent/store'
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
+import { modelReasoningMenu as skin } from '@renderer/themes/parts/agent'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -87,13 +88,13 @@ export function ModelReasoningMenu({ id, modelOption, modelLabel, reasoningOptio
       role="dialog"
       aria-label="模型与推理等级"
       aria-busy={pending}
-      className="absolute right-0 bottom-full z-30 mb-2 w-63 rounded-2xl border border-panel-border bg-panel p-3 text-text shadow-pb-float"
+      className={cn('absolute right-0 bottom-full z-30 w-63', skin.divRounded2xl)}
     >
       {showEffort
         ? (
             <>
-              <div className="flex flex-col items-center gap-0.5">
-                <span className="text-lg font-semibold text-accent" aria-live="polite">{agentReasoningLabel(levelLabel)}</span>
+              <div className={cn('flex flex-col items-center', skin.container)}>
+                <span className={skin.heading} aria-live="polite">{agentReasoningLabel(levelLabel)}</span>
                 {canChooseModel
                   ? (
                       <Button
@@ -103,14 +104,14 @@ export function ModelReasoningMenu({ id, modelOption, modelLabel, reasoningOptio
                         type="button"
                         disabled={pending}
                         onClick={() => setView('models')}
-                        className="h-6 max-w-full rounded-full px-2 text-sm"
+                        className={cn('h-6 max-w-full', skin.action)}
                         title={modelLabel}
                       >
-                        <span className="truncate">{modelLabel}</span>
-                        <ChevronRight size={13} className="flex-none text-faint" />
+                        <span className={skin.label}>{modelLabel}</span>
+                        <ChevronRight size={13} className={cn('flex-none', skin.ChevronRight)} />
                       </Button>
                     )
-                  : <span className="max-w-full truncate text-sm text-muted" title={modelLabel}>{modelLabel}</span>}
+                  : <span className={cn('max-w-full', skin.secondary)} title={modelLabel}>{modelLabel}</span>}
               </div>
               {levels.length > 1 && currentLevel >= 0
                 ? (
@@ -138,7 +139,7 @@ export function ModelReasoningMenu({ id, modelOption, modelLabel, reasoningOptio
                     />
                   )
                 : currentLevel < 0 && (
-                  <div className="flex flex-wrap justify-center gap-1">
+                  <div className={cn('flex flex-wrap justify-center', skin.container2)}>
                     {levels.map(level => (
                       <Button
                         key={level.value}
@@ -157,7 +158,7 @@ export function ModelReasoningMenu({ id, modelOption, modelLabel, reasoningOptio
           )
         : (
             <>
-              <div className="mb-1 flex items-center gap-1">
+              <div className={cn('flex items-center', skin.container3)}>
                 {hasLevels && (
                   <Button
                     ref={focusRef}
@@ -171,13 +172,13 @@ export function ModelReasoningMenu({ id, modelOption, modelLabel, reasoningOptio
                     <ChevronLeft />
                   </Button>
                 )}
-                <span className="text-sm font-medium">选择模型</span>
+                <span className={skin.label2}>选择模型</span>
               </div>
               <ScrollPane className="max-h-64 **:data-radix-scroll-area-viewport:max-h-64">
-                <div className="pr-2.5">
+                <div className={skin.container4}>
                   {Array.from(groups.entries()).map(([group, items]) => (
                     <div key={group ?? '_'}>
-                      {group && <div className="px-2 py-1 text-xs text-faint">{group}</div>}
+                      {group && <div className={skin.hint}>{group}</div>}
                       {items.map(model => (
                         <Button
                           key={model.value}
@@ -195,9 +196,9 @@ export function ModelReasoningMenu({ id, modelOption, modelLabel, reasoningOptio
                             }
                             void change('model', model.value)
                           }}
-                          className={cn('flex h-8 w-full items-center justify-between gap-2 px-2 text-left text-sm', model.value === modelOption.currentValue && 'text-accent')}
+                          className={cn(`flex h-8 w-full items-center justify-between text-left ${skin.action2}`, model.value === modelOption.currentValue && skin.accent)}
                         >
-                          <span className="truncate">{model.name}</span>
+                          <span className={skin.label}>{model.name}</span>
                           {model.value === modelOption.currentValue && <Check size={13} className="flex-none" />}
                         </Button>
                       ))}

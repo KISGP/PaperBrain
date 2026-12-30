@@ -6,7 +6,9 @@
  */
 
 import { emit, listen } from '@renderer/lib/ipc'
+import { logger } from '@renderer/lib/logger'
 import { isUiMotionReduced } from '@renderer/lib/motion'
+import { isUiStyle, UI_STYLE, type UiStyle } from '@shared/lib/settingsMeta'
 import { DEFAULT_THEME_SCHEME, isCustomSchemeRef, normalizeCustomSchemes, normalizeSchemePair, normalizeThemeSchemeRef, type RadixSchemePair, schemeCssVars, schemePairOf, THEME_SCHEME_CSS_VARS, type ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import { type ThemeSetting } from '@shared/types'
 import { useEffect, useState, useSyncExternalStore } from 'react'
@@ -24,6 +26,44 @@ export const THEME_OPTIONS = [
   { label: '深色', value: 'dark' },
   { label: '跟随系统', value: 'system' },
 ] as const satisfies ReadonlyArray<{ label: string, value: ThemeSetting }>
+
+const bootStyle = document.documentElement.dataset.uiStyle
+let currentStyle: UiStyle = isUiStyle(bootStyle)
+  ? bootStyle
+  : UI_STYLE.def
+// 预加载无法取得配置时，也必须在挂载前选中明确的主题作用域。
+document.documentElement.dataset.uiStyle = currentStyle
+let styleRevision = 0
+const styleListeners = new Set<() => void>()
+
+function applyUiStyle(style: UiStyle) {
+  document.documentElement.dataset.uiStyle = style
+  if (style === currentStyle)
+    return
+  currentStyle = style
+  styleListeners.forEach(notify => notify())
+}
+
+function subscribeStyle(notify: () => void) {
+  styleListeners.add(notify)
+  return () => styleListeners.delete(notify)
+}
+
+/**
+ * @description 订阅本机应用主题，布局和首帧样式使用相同的值。
+ */
+export function useUiStyle(): UiStyle {
+  return useSyncExternalStore(subscribeStyle, () => currentStyle)
+}
+
+/**
+ * @description 保存成功后更新当前窗口并通知同设备的其他窗口。
+ */
+export function broadcastUiStyle(style: UiStyle): void {
+  styleRevision += 1
+  applyUiStyle(style)
+  emit('ui-style-changed', { style })
+}
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
@@ -123,7 +163,13 @@ function applyThemeSetting(setting: ThemeSetting, animated = false): void {
  * @remarks 引导期（后端未装配）调用会失败，由调用方决定回落行为。
  */
 async function applyThemeFromSettings(): Promise<void> {
+  const revision = styleRevision
   const settings = (await window.api.getConfig()) as Record<string, unknown>
+  if (revision === styleRevision) {
+    applyUiStyle(isUiStyle(settings.uiStyle)
+      ? settings.uiStyle
+      : UI_STYLE.def)
+  }
   const ref = normalizeThemeSchemeRef(settings.themeScheme)
   const customs = normalizeCustomSchemes(settings.themeSchemeCustom)
   const pair = isCustomSchemeRef(ref)
@@ -142,6 +188,20 @@ async function applyThemeFromSettings(): Promise<void> {
  * @description 各窗启动初始化：读设置应用主题与配色方案 + 监听跨窗同步事件与系统深浅切换（各入口各调一次）。
  */
 export async function initUiTheme(): Promise<void> {
+  // 先订阅再读取，防止刚打开的标签用过期配置覆盖切换事件。
+  try {
+    listen('ui-style-changed', ({ payload }) => {
+      if (!isUiStyle(payload?.style)) {
+        logger().error('[ui-style-changed] 应用主题无效。')
+        return
+      }
+      styleRevision += 1
+      applyUiStyle(payload.style)
+    })
+  }
+  catch (error) {
+    logger().error('[ui-style-changed] 监听失败', String(error))
+  }
   try {
     await applyThemeFromSettings()
   }

@@ -1,5 +1,6 @@
 import { cn } from '@renderer/lib/cn'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { Drawer as skin } from '@renderer/themes/parts/components'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { Dialog } from 'radix-ui'
 import { type ComponentProps, type ComponentPropsWithRef } from 'react'
 
@@ -38,7 +39,7 @@ export function DrawerOverlay({ className, style, ref, ...props }: DrawerOverlay
     <Dialog.Overlay
       ref={ref}
       data-slot="drawer-overlay"
-      className={cn('fixed inset-0 bg-black/30 data-[state=closed]:animate-pb-drawer-overlay-exit data-[state=open]:animate-pb-drawer-overlay-enter app-motion-reduce:[animation-duration:1ms]', className)}
+      className={cn(`fixed inset-0 app-motion-reduce:[animation-duration:1ms] ${skin.DialogOverlay}`, className)}
       style={{ zIndex: OVERLAY_Z.modal, ...style }}
       {...props}
     />
@@ -58,10 +59,10 @@ interface DrawerContentProps extends ComponentPropsWithRef<typeof Dialog.Content
  */
 export function DrawerContent({ className, side = 'right', overlay = true, style, children, ref, ...props }: DrawerContentProps) {
   const sideClassName = {
-    bottom: 'inset-x-3 bottom-3 max-h-[90vh] w-auto rounded-lg border [--pb-drawer-offset-x:0] [--pb-drawer-offset-y:100%]',
-    left: 'inset-y-3 left-3 w-[min(24rem,90vw)] rounded-lg border [--pb-drawer-offset-x:-100%] [--pb-drawer-offset-y:0]',
-    right: 'inset-y-3 right-3 w-[min(24rem,90vw)] rounded-lg border [--pb-drawer-offset-x:100%] [--pb-drawer-offset-y:0]',
-    top: 'inset-x-3 top-3 max-h-[90vh] w-auto rounded-lg border [--pb-drawer-offset-x:0] [--pb-drawer-offset-y:-100%]',
+    bottom: `inset-x-3 bottom-3 max-h-[90vh] w-auto [--pb-drawer-offset-x:0] [--pb-drawer-offset-y:100%] ${skin.bottom}`,
+    left: `inset-y-3 left-3 w-[min(24rem,90vw)] [--pb-drawer-offset-x:-100%] [--pb-drawer-offset-y:0] ${skin.left}`,
+    right: `inset-y-3 right-3 w-[min(24rem,90vw)] [--pb-drawer-offset-x:100%] [--pb-drawer-offset-y:0] ${skin.right}`,
+    top: `inset-x-3 top-3 max-h-[90vh] w-auto [--pb-drawer-offset-x:0] [--pb-drawer-offset-y:-100%] ${skin.top}`,
   }[side]
 
   return (
@@ -72,7 +73,7 @@ export function DrawerContent({ className, side = 'right', overlay = true, style
         data-slot="drawer-content"
         data-side={side}
         className={cn(
-          'fixed z-50 flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto border-hairline bg-panel text-text shadow-pb-float outline-none data-[state=closed]:animate-pb-drawer-content-exit data-[state=open]:animate-pb-drawer-content-enter app-motion-reduce:[animation-duration:1ms]',
+          `pb-drawer fixed z-50 flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto app-motion-reduce:[animation-duration:1ms] ${skin.DialogContent}`,
           sideClassName,
           className,
         )}
@@ -92,7 +93,7 @@ export function DrawerHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="drawer-header"
-      className={cn('flex flex-col gap-1.5 border-b border-hairline px-4 py-3', className)}
+      className={cn(`flex flex-col ${skin.divBorderB}`, className)}
       {...props}
     />
   )
@@ -105,7 +106,7 @@ export function DrawerFooter({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="drawer-footer"
-      className={cn('mt-auto flex flex-col gap-2 border-t border-hairline px-4 py-3', className)}
+      className={cn(`flex flex-col ${skin.divBorderT}`, className)}
       {...props}
     />
   )
@@ -118,7 +119,7 @@ export function DrawerTitle({ className, ...props }: ComponentPropsWithRef<typeo
   return (
     <Dialog.Title
       data-slot="drawer-title"
-      className={cn('text-lg leading-none font-semibold tracking-tight', className)}
+      className={cn(skin.DialogTitle, className)}
       {...props}
     />
   )
@@ -131,7 +132,7 @@ export function DrawerDescription({ className, ...props }: ComponentPropsWithRef
   return (
     <Dialog.Description
       data-slot="drawer-description"
-      className={cn('text-sm text-muted', className)}
+      className={cn(skin.DialogDescription, className)}
       {...props}
     />
   )

@@ -1,6 +1,7 @@
 import { DiffEditor } from '@monaco-editor/react'
 import { Button } from '@renderer/components/ui/Button'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
+import ToolbarGroup from '@renderer/components/ui/ToolbarGroup'
 import { TooltipProvider } from '@renderer/components/ui/Tooltip'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
@@ -10,7 +11,6 @@ import LatexOutline from '@renderer/features/latex/components/LatexOutline'
 import { type LatexPreviewPosition } from '@renderer/features/latex/components/LatexPdfViewport'
 import { LatexPreviewToolbar, LatexToolButton } from '@renderer/features/latex/components/LatexPreviewToolbar'
 import LatexTabStrip from '@renderer/features/latex/components/LatexTabStrip'
-import LatexToolbarGlass from '@renderer/features/latex/components/LatexToolbarGlass'
 import LatexWorkspaceSearch from '@renderer/features/latex/components/LatexWorkspaceSearch'
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import { useLatexAnalysis } from '@renderer/features/latex/hooks/useLatexAnalysis'
@@ -28,7 +28,9 @@ import { normalizeBatchPaths } from '@renderer/features/latex/lib/latexWorkspace
 import { createOverleafSyncRunStore } from '@renderer/features/latex/lib/overleafSyncRun'
 import { cn } from '@renderer/lib/cn'
 import { emit } from '@renderer/lib/ipc'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { useThemeLayout } from '@renderer/themes/layout'
+import { LatexWorkspace as skin } from '@renderer/themes/parts/latex'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import {
   type LatexImportEntry,
@@ -48,7 +50,6 @@ import toast from 'react-hot-toast'
 import { Cell, Grid, Gridline } from 'react-resizable-panels'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
-import './LatexWorkspace.css'
 
 const SIDEBAR_VIEWS = [
   { mode: 'files', label: '文件', icon: Files },
@@ -87,6 +88,7 @@ export default function LatexWorkspace({
     && workspaceLoad.initialFile === initialFile
   const filesLoaded = workspaceLoadMatches && workspaceLoad.filesLoaded
   const [activeFile, setActiveFile] = useState('')
+  const { latex } = useThemeLayout()
   const [tabsHidden, setTabsHidden] = useState(false)
   const selectActiveFile = useCallback((fileName: string) => {
     setTabsHidden(false)
@@ -688,7 +690,7 @@ export default function LatexWorkspace({
   return (
     <LatexCompileViewContext value={compileViewStore}>
       <LatexWorkspaceContext value={panelContext}>
-        <div ref={workspaceElementRef} data-mode={mode} className="latex-studio relative h-full min-h-0 min-w-0 bg-win p-1 text-text">
+        <div ref={workspaceElementRef} data-mode={mode} className={cn('latex-studio relative h-full min-h-0 min-w-0', skin.latexStudio)}>
           {missing && (
             <DocumentRecovery
               key={missing}
@@ -733,7 +735,7 @@ export default function LatexWorkspace({
             </DocumentNotice>
           )}
           {!focused && (
-            <div className="latex-side-tools absolute top-1 left-1 z-20">
+            <div className="latex-side-tools absolute left-1 z-20">
               <TooltipProvider>
                 <nav
                   aria-label="LaTeX 侧栏"
@@ -758,7 +760,7 @@ export default function LatexWorkspace({
             </div>
           )}
           {!focused && (
-            <div className="latex-side-tools absolute top-1 right-1 z-20">
+            <div className="latex-side-tools absolute right-1 z-20">
               <LatexPreviewToolbar
                 store={compileViewStore}
                 manualEntry={manualEntry}
@@ -850,7 +852,7 @@ export default function LatexWorkspace({
               column={1}
               disabled={focused}
               row={0}
-              className="z-10 w-1 justify-self-center bg-transparent transition-colors data-[separator=active]:bg-accent data-[separator=hover]:bg-accent"
+              className={cn('z-10 w-1 justify-self-center', skin.Gridline)}
             />
             <Cell row={0} column={1} className="min-h-0 min-w-0 overflow-hidden">
               <div className="h-full">
@@ -884,29 +886,29 @@ export default function LatexWorkspace({
                   {/* Monaco 的浮动菜单挂在编辑器内，跨栏时需要高于预览，低于分隔线。 */}
                   <Cell row={0} column={0} className="z-1 min-h-0 min-w-0 overflow-hidden">
                     <div className="latex-writing-space h-full">
-                      <div className="latex-manuscript relative isolate mx-auto flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
-                        <div className="latex-document-header pointer-events-none absolute inset-x-5 top-3 z-10 flex items-center gap-2">
+                      <div className={cn('latex-manuscript relative isolate flex h-full min-h-0 min-w-0 flex-col overflow-hidden', skin.latexManuscript)}>
+                        <div className={cn('latex-document-header z-10 flex items-center', skin.latexDocumentHeader)}>
                           <div
                             className={cn(
-                              'flex min-w-0 flex-1 justify-center transition-opacity motion-reduce:transition-none',
-                              editorSettings.latexHideTabsOnScroll && tabsHidden && 'pointer-events-none opacity-0',
+                              `flex min-w-0 flex-1 ${skin.container}`,
+                              latex.allowTabAutoHide && editorSettings.latexHideTabsOnScroll && tabsHidden && `pointer-events-none ${skin.container2}`,
                             )}
-                            inert={editorSettings.latexHideTabsOnScroll && tabsHidden}
+                            inert={latex.allowTabAutoHide && editorSettings.latexHideTabsOnScroll && tabsHidden}
                           >
                             <LatexTabStrip activeFile={activeFile} tabs={tabs} />
                           </div>
                           <div className="latex-editor-actions pointer-events-auto relative isolate shrink-0">
-                            <LatexToolbarGlass>
+                            <ToolbarGroup>
                               {!focused && <LatexWorkspaceHeaderActions />}
                               <Button variant="ghost" size="icon-sm" onClick={toggleFocus} title={focused ? '退出专注写作' : '专注写作'} aria-label={focused ? '退出专注写作' : '专注写作'}>
                                 {focused
                                   ? <Minimize2 />
                                   : <Maximize2 />}
                               </Button>
-                            </LatexToolbarGlass>
+                            </ToolbarGroup>
                           </div>
                         </div>
-                        <div className="isolate min-h-0 flex-1 overflow-hidden rounded-lg bg-panel">
+                        <div className={cn('latex-editor-body isolate min-h-0 flex-1 overflow-hidden', skin.latexEditorBody)}>
                           {activeTab?.previewKind
                             ? (
                                 <LatexAssetPreviewPanel key={activeTab.fileName} fileName={activeTab.fileName} />
@@ -935,7 +937,7 @@ export default function LatexWorkspace({
                     column={1}
                     disabled={!expanded}
                     row={0}
-                    className="z-10 w-1 justify-self-center bg-transparent transition-colors data-[separator=active]:bg-accent data-[separator=hover]:bg-accent"
+                    className={cn('z-10 w-1 justify-self-center', skin.Gridline)}
                   />
                   <Cell row={0} column={1} className="min-h-0 min-w-0 overflow-hidden">
                     <div className="latex-proof relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
@@ -964,7 +966,7 @@ export default function LatexWorkspace({
           </Grid>
           {loadError && !activeFile
             ? (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted">
+                <div className={cn('pointer-events-none absolute inset-0 flex items-center justify-center', skin.secondary)}>
                   {loadError}
                 </div>
               )
@@ -975,18 +977,18 @@ export default function LatexWorkspace({
                   <ModalShell
                     z={OVERLAY_Z.flow}
                     ariaLabelledBy={dirtyPromptTitleId}
-                    panelClassName="w-[min(28rem,calc(100vw-3rem))] p-5"
+                    panelClassName={`w-[min(28rem,calc(100vw-3rem))] ${skin.ModalShell}`}
                   >
-                    <h2 id={dirtyPromptTitleId} className="text-md font-semibold text-text">
+                    <h2 id={dirtyPromptTitleId} className={skin.h2}>
                       保存更改？
                     </h2>
-                    <p className="mt-3 text-sm leading-6 break-all text-muted">
+                    <p className={cn('break-all', skin.secondary2)}>
                       「
                       {dirtyPromptFile}
                       」有尚未保存的更改。保存后继续、丢弃更改，或取消当前操作。
                     </p>
                     <DialogFooter
-                      className="mt-5"
+                      className={skin.DialogFooter}
                       cancel={{
                         label: '取消',
                         onClick: () => void answerDirtyDecision('cancel'),
@@ -1001,7 +1003,7 @@ export default function LatexWorkspace({
                       <Button
                         type="button"
                         variant="ghost"
-                        className="mr-auto"
+                        className={skin.action}
                         disabled={dirtyPromptBusy}
                         onClick={() => void answerDirtyDecision('discard')}
                       >
@@ -1021,29 +1023,29 @@ export default function LatexWorkspace({
                     dismissOnBackdrop
                     escClose
                     ariaLabelledBy={importPromptTitleId}
-                    panelClassName="flex max-h-[min(42rem,calc(100vh-3rem))] w-[min(36rem,calc(100vw-3rem))] flex-col p-5"
+                    panelClassName={`flex max-h-[min(42rem,calc(100vh-3rem))] w-[min(36rem,calc(100vw-3rem))] flex-col ${skin.ModalShell}`}
                   >
-                    <h2 id={importPromptTitleId} className="text-md font-semibold text-text">
+                    <h2 id={importPromptTitleId} className={skin.h2}>
                       拖入内容存在同名文件
                     </h2>
-                    <p className="mt-2 text-sm leading-6 text-muted">
+                    <p className={skin.secondary3}>
                       检测到
                       {' '}
                       {pendingImport.conflicts.length}
                       {' '}
                       个同名文件。选择覆盖这些文件，或跳过它们并继续导入其他内容。相同名称的文件夹会合并。
                     </p>
-                    <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-md border border-hairline bg-panel-soft px-3 py-2">
-                      <ul className="space-y-1 text-sm text-text">
+                    <div className={cn('min-h-0 flex-1 overflow-y-auto', skin.container3)}>
+                      <ul className={skin.ul}>
                         {pendingImport.conflicts.map(path => (
-                          <li key={path} className="py-1 font-mono text-xs break-all">
+                          <li key={path} className={cn('break-all', skin.li)}>
                             {path}
                           </li>
                         ))}
                       </ul>
                     </div>
                     <DialogFooter
-                      className="mt-5 flex-wrap"
+                      className={cn('flex-wrap', skin.DialogFooter)}
                       cancel={{
                         label: '取消导入',
                         onClick: cancelPendingImport,
@@ -1054,14 +1056,14 @@ export default function LatexWorkspace({
                         onClick: () => void resolvePendingImport('overwrite'),
                         disabled: fileOperationBusy,
                         icon: fileOperationBusy
-                          ? <LoaderCircle className="animate-spin" />
+                          ? <LoaderCircle className={skin.LoaderCircle} />
                           : undefined,
                       }}
                     >
                       <Button
                         type="button"
                         variant="ghost"
-                        className="mr-auto"
+                        className={skin.action}
                         disabled={fileOperationBusy}
                         onClick={() => void resolvePendingImport('skip')}
                       >
@@ -1082,11 +1084,11 @@ export default function LatexWorkspace({
                     onCancel={() => setDeleteTarget(null)}
                     onConfirm={() => void confirmDeleteEntries()}
                   >
-                    <div className="mt-3 text-sm text-muted">
+                    <div className={skin.secondary4}>
                       <p>
                         将永久删除所选文件和文件夹。所选文件夹会连同全部内容一起删除，此操作无法撤销。
                       </p>
-                      <ul className="mt-2 max-h-32 space-y-1 overflow-auto break-all">
+                      <ul className={cn('max-h-32 overflow-auto break-all', skin.ul2)}>
                         {deleteTarget.slice(0, 6).map(entry => (
                           <li key={entry.path}>
                             {entry.directory ? '文件夹：' : '文件：'}
@@ -1096,7 +1098,7 @@ export default function LatexWorkspace({
                       </ul>
                       {deleteTarget.length > 6
                         ? (
-                            <p className="mt-1">
+                            <p className={skin.description}>
                               以及其他
                               {' '}
                               {deleteTarget.length - 6}

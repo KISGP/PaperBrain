@@ -14,6 +14,7 @@ import { SettingRow } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
 import { emit } from '@renderer/lib/ipc'
 import { saveSetting } from '@renderer/lib/settings'
+import { AnnColors as skin } from '@renderer/themes/parts/settings'
 import { type AnnColor, annColorsOf } from '@shared/lib/annColors'
 import Sketch from '@uiw/react-color-sketch'
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react'
@@ -28,7 +29,7 @@ type Editing
     | { index: 'new', color: string, desc: string }
 
 const SWATCH
-  = 'flex h-6 w-6 flex-none items-center justify-center rounded-full ring-1 ring-black/10'
+  = `flex h-6 w-6 flex-none items-center justify-center ${skin.SWATCH}`
 
 /**
  * @description 完整 6 位 HEX（小写 #rrggbb）；不完整输入在提交侧被拦下。
@@ -158,7 +159,7 @@ export default function AnnColors() {
       <SettingRow
         label="标注颜色"
         control={(
-          <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <div className={cn('flex flex-wrap items-center justify-end', skin.container)}>
             {colors.map((c, i) => (
               <Button
                 key={c.c}
@@ -194,7 +195,7 @@ export default function AnnColors() {
 
       {/* 编辑卡 */}
       {editing && (
-        <div className="ann-picker mt-0.5 mb-3 ml-auto flex w-130 gap-4.5 rounded-[14px] border border-white/6 bg-panel p-4 shadow-[0_8px_28px_rgba(0,0,0,0.35)]">
+        <div className={cn('ann-picker flex w-130', skin.container2)}>
           <div className="flex-none">
             <Sketch
               color={editing.color}
@@ -202,15 +203,15 @@ export default function AnnColors() {
               width={170}
               presetColors={false}
               editableDisable={false}
-              style={{ background: 'transparent', boxShadow: 'none' }}
+              style={{ background: 'var(--picker-background)', boxShadow: 'var(--picker-shadow)' }}
               onChange={c =>
                 setEditing(cur => (cur
                   ? { ...cur, color: c.hex }
                   : cur))}
             />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col justify-between space-y-1.5 pt-3">
-            <div className="mb-1 text-xs tracking-wider text-faint">
+          <div className={cn('flex min-w-0 flex-1 flex-col justify-between', skin.container3)}>
+            <div className={skin.hint}>
               语义描述
             </div>
             <Input
@@ -218,10 +219,10 @@ export default function AnnColors() {
               spellCheck={false}
               aria-label="颜色 HEX 值"
               onChange={e => setHex(e.target.value)}
-              className="h-8.5 w-35 rounded-lg border-transparent bg-chipbg focus:border-accent"
+              className={cn('h-8.5 w-35', skin.Input)}
             />
             <div>
-              <div className="mb-1 text-xs tracking-wider text-faint">
+              <div className={skin.hint}>
                 语义描述
               </div>
               <Input
@@ -234,7 +235,7 @@ export default function AnnColors() {
                       ? { ...cur, desc: e.target.value }
                       : cur,
                   )}
-                className="h-8.5 rounded-lg border-transparent bg-chipbg focus:border-accent"
+                className={cn('h-8.5', skin.Input)}
               />
             </div>
             <div className="flex items-center">
@@ -256,7 +257,7 @@ export default function AnnColors() {
                         variant="ghost"
                         type="button"
                         size="icon-xs"
-                        className="mr-1"
+                        className={skin.action}
                         title="右移"
                         aria-label="右移"
                         disabled={editing.index >= colors.length - 1}
@@ -268,7 +269,7 @@ export default function AnnColors() {
                         variant="destructive"
                         type="button"
                         size="xs"
-                        className="rounded-full"
+                        className={skin.action2}
                         title={
                           colors.length <= 1
                             ? '至少保留一个颜色'
@@ -288,7 +289,7 @@ export default function AnnColors() {
                 variant="ghost"
                 type="button"
                 size="xs"
-                className="rounded-full"
+                className={skin.action2}
                 onClick={() => setEditing(null)}
               >
                 取消
@@ -300,7 +301,7 @@ export default function AnnColors() {
                 variant={editing.index === 'new' || dirty
                   ? 'default'
                   : 'ghost'}
-                className="ml-1.5 rounded-full"
+                className={skin.action3}
                 onClick={() => void commit()}
               >
                 {editing.index === 'new'

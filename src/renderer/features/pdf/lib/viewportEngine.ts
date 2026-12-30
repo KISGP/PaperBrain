@@ -108,6 +108,8 @@ export interface ViewportInputs {
   wheelScale?: { min: number, max: number }
   /** 纵向单栏的页间距和上下留白。 */
   spacing?: { gap: number, padding: number }
+  /** 悬浮工具栏下方的首个可读位置。 */
+  toolbarInset?: number
 }
 
 /**
@@ -130,7 +132,7 @@ export interface PageSurfaceEls {
 /**
  * @description 原始尺寸只在换文档、补测或切换模式时累加。页间距和边距始终以 CSS 像素计。
  */
-function buildLayout(mode: ViewMode, sizes: ViewportInputs['pageSizes'], initialScale: number, gutterPages?: ReadonlySet<number>, spacing?: ViewportInputs['spacing']) {
+function buildLayout(mode: ViewMode, sizes: ViewportInputs['pageSizes'], initialScale: number, gutterPages?: ReadonlySet<number>, spacing?: ViewportInputs['spacing'], toolbarInset = 0) {
   const horizontal = mode === 'horizontal'
   const gap = mode === 'vertical'
     ? spacing?.gap ?? PDF_PAGE_GAP
@@ -138,6 +140,7 @@ function buildLayout(mode: ViewMode, sizes: ViewportInputs['pageSizes'], initial
   const padding = mode === 'vertical'
     ? spacing?.padding ?? PADY
     : PADY
+  const topPadding = Math.max(padding, toolbarInset)
   const step = mode === 'dual'
     ? 2
     : 1
@@ -174,7 +177,7 @@ function buildLayout(mode: ViewMode, sizes: ViewportInputs['pageSizes'], initial
   }
 
   const atScale = (scale: number) => {
-    const offset = (i: number) => (horizontal ? PADX : padding) + groups[i].fixed + groups[i].start * scale + i * gap
+    const offset = (i: number) => (horizontal ? PADX : topPadding) + groups[i].fixed + groups[i].start * scale + i * gap
     const index = (page: number) => Math.floor((page - 1) / step)
     const row = (page: number) => {
       const i = index(page)
@@ -216,13 +219,13 @@ function buildLayout(mode: ViewMode, sizes: ViewportInputs['pageSizes'], initial
         : Math.max(w, widest) + 2 * inset
       const contentH = (horizontal
         ? maxHeight * scale
-        : extent) + 2 * padding
+        : extent) + topPadding + padding
       const position = (page: number) => {
         const i = index(page)
         if (horizontal) {
           return {
             left: offset(i),
-            top: Math.max(PADY, (h - sizes[page - 1].h * scale) / 2),
+            top: Math.max(topPadding, (h - sizes[page - 1].h * scale + topPadding - padding) / 2),
           }
         }
         const group = groups[i]
@@ -325,7 +328,7 @@ export class PdfViewportEngine {
   /** 页面表面注册表：transform 与位图上屏的唯一写手 */
   private surfaces = new Map<number, PageSurfaceEls>()
   private openingPages: number[] = []
-  private pendingMeasuredScroll: { layout: PageLayout, page: number, ratio: number, mode: ViewMode } | null = null
+  private pendingMeasuredScroll: { layout: PageLayout, insetDelta: number, page: number, ratio: number, mode: ViewMode } | null = null
   private scrollRaf = 0
 
   /**
@@ -360,10 +363,13 @@ export class PdfViewportEngine {
    * @remarks StrictMode 重跑 effect 时允许同一实例重新接收文档输入。
    */
   setInputs(inputs: ViewportInputs, initialView?: InitialView): void {
+    // 工具栏与搜索框改变首行上边距时，抵消锚点恢复带来的二次偏移。
+    const insetDelta = Math.max(PADY, inputs.toolbarInset ?? 0) - Math.max(PADY, this.inputs.toolbarInset ?? 0)
     const prev = this.inputs.gutterPages
     const guttersChanged = this.store.getState().layout.horizontal && prev !== inputs.gutterPages
       && (prev?.size !== inputs.gutterPages?.size || Array.from(prev ?? []).some(page => !inputs.gutterPages?.has(page)))
     const sizesChanged = inputs.pageSizes !== this.inputs.pageSizes || guttersChanged
+      || inputs.toolbarInset !== this.inputs.toolbarInset
       || inputs.spacing?.gap !== this.inputs.spacing?.gap || inputs.spacing?.padding !== this.inputs.spacing?.padding
     const documentChanged = inputs.client !== this.inputs.client
     if (documentChanged || initialView)
@@ -405,7 +411,7 @@ export class PdfViewportEngine {
       ? this.captureMeasuredScroll()
       : null
     this.relayout(!retained)
-    this.pendingMeasuredScroll = retained && { ...retained, layout: this.store.getState().layout }
+    this.pendingMeasuredScroll = retained && { ...retained, insetDelta, layout: this.store.getState().layout }
   }
 
   /**
@@ -440,7 +446,7 @@ export class PdfViewportEngine {
     else {
       const row = layout.row(retained.page)
       if (row)
-        el.scrollTop = row.offset + retained.ratio * row.height
+        el.scrollTop = row.offset + retained.ratio * row.height - retained.insetDelta
     }
   }
 
@@ -527,7 +533,7 @@ export class PdfViewportEngine {
    * @param behavior 首次定位使用 instant，手动跳页默认平滑滚动。
    */
   goPage(n: number, behavior: ScrollBehavior = 'smooth'): void {
-    this.goToPos(n, 0, PADY, behavior)
+    this.goToPos(n, 0, this.inputs.toolbarInset || PADY, behavior)
   }
 
   /**
@@ -676,7 +682,7 @@ export class PdfViewportEngine {
     if (axis === 'height') {
       // 使用不受水平滚动条显隐影响的高度。
       const ch = el.getBoundingClientRect().height
-      return clampS((ch - 56) / base.h)
+      return clampS((ch - 56 - Math.max(0, (this.inputs.toolbarInset ?? 0) - PADY)) / base.h)
     }
     const containerW = el.clientWidth
     // 批注 gutter 预留：批注可见即按固定宽预留，单栏每页左右各一条（2g）；双栏两页各左右两条（4g）——
@@ -707,7 +713,7 @@ export class PdfViewportEngine {
    */
   private relayout(restoreScroll = true): void {
     const s = this.store.getState()
-    const layout = buildLayout(s.viewMode, this.inputs.pageSizes, s.scale, this.inputs.gutterPages, this.inputs.spacing)
+    const layout = buildLayout(s.viewMode, this.inputs.pageSizes, s.scale, this.inputs.gutterPages, this.inputs.spacing, this.inputs.toolbarInset)
     this.restoreLayout = restoreScroll && s.layout.count
       ? layout
       : null
@@ -727,7 +733,7 @@ export class PdfViewportEngine {
           ...s.layout.atScale(next),
           atScale: s.layout.atScale,
         }
-      : buildLayout(s.viewMode, this.inputs.pageSizes, next, this.inputs.gutterPages, this.inputs.spacing)
+      : buildLayout(s.viewMode, this.inputs.pageSizes, next, this.inputs.gutterPages, this.inputs.spacing, this.inputs.toolbarInset)
     this.restoreLayout = this.pendingZoom ? null : layout
     this.store.setState({ scale: next, layout })
     this.recomputeVirtualization()
@@ -755,7 +761,9 @@ export class PdfViewportEngine {
     else {
       const row = layout.row(page)
       const target = row.offset + this.anchor.ratio * row.height
-      el.scrollTop = Math.max(0, target)
+      el.scrollTop = Math.max(0, target - (this.anchor.ratio === 0
+        ? this.inputs.toolbarInset ?? 0
+        : 0))
     }
   }
 

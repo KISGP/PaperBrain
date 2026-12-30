@@ -9,7 +9,9 @@ import { TitleTranslationMenu } from '@renderer/features/papers/components/Title
 import { usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import { useListColumnsStore } from '@renderer/features/papers/store/listColumns'
 import { useGroupToggle } from '@renderer/hooks/useGroupToggle'
+import { cn } from '@renderer/lib/cn'
 import { useUiStore } from '@renderer/store/store'
+import { TagView as skin } from '@renderer/themes/parts/tags'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor } from '@shared/lib/tagColor'
 import { useCallback, useMemo } from 'react'
@@ -49,32 +51,32 @@ export default function TagView() {
 
   if (!tag) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-panel">
-        <span className="text-sm text-faint">标签不存在或已被删除</span>
+      <div className={cn('absolute inset-0 flex items-center justify-center', skin.panel)}>
+        <span className={skin.hint}>标签不存在或已被删除</span>
       </div>
     )
   }
 
   return (
-    <div className="absolute inset-0 flex flex-col overflow-hidden bg-panel">
+    <div className={cn('absolute inset-0 flex flex-col overflow-hidden', skin.panel)}>
       {/* 顶栏：完整路径 + 聚合篇数（只读，无管理动作）。不带拖拽区：app-region 按树序并集结算，工具行的 drag 会盖回浮动窗控的 no-drag；条带拖拽由顶栏行兜底 */}
       <div
-        className="relative z-40 flex h-11 flex-none items-center gap-2 border-b border-chipborder bg-panel pr-titlebar-reserve pl-pane-label"
+        className={cn('workspace-bar relative z-40 flex h-11 flex-none items-center', skin.workspaceBar)}
       >
         <span
-          className="size-2 flex-none rounded-full"
+          className={cn('flex-none', skin.label)}
           style={{
             background: effectiveTagColor(tag, tagIndex),
           }}
           aria-hidden="true"
         />
         <span
-          className="min-w-0 truncate text-md font-semibold text-text"
+          className={cn('min-w-0', skin.heading)}
           title={tagPathIn(tagIndex, tag.id)}
         >
           {tagPathIn(tagIndex, tag.id)}
         </span>
-        <span className="flex-none text-sm text-faint tabular-nums">
+        <span className={cn('flex-none', skin.hint2)}>
           {win.total}
         </span>
         <TitleTranslationMenu key={tag.id} filter={{ tagId: tag.id }} />

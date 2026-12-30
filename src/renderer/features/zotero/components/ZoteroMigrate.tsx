@@ -11,6 +11,7 @@ import Segmented from '@renderer/components/ui/Segmented'
 import Select from '@renderer/components/ui/Select'
 import { cn } from '@renderer/lib/cn'
 import { useProjectProgress } from '@renderer/store/projectProgress'
+import { ZoteroMigrate as skin } from '@renderer/themes/parts/zotero'
 import { fmtBytes } from '@shared/lib/fmtBytes'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { ZOTERO_MERGE_FIELDS } from '@shared/zotero'
@@ -412,7 +413,7 @@ export default function ZoteroMigrate() {
         return (
           <div
             key={node.path}
-            className="flex h-9 items-center gap-2 border-t border-hairline px-3 first:border-t-0"
+            className={cn('flex h-9 items-center', skin.divBorderT)}
             style={{ paddingLeft: `${12 + depth * 16}px` }}
           >
             <Checkbox
@@ -420,14 +421,14 @@ export default function ZoteroMigrate() {
               onChange={value => toggleFile(paper.id, node.path, value)}
               aria-label={`选择附件 ${node.path}`}
             />
-            <FileIcon fileName={node.file.path} className="size-4 flex-none" />
+            <FileIcon fileName={node.file.path} className={cn('flex-none', skin.FileIcon)} />
             <span
-              className="min-w-0 flex-1 truncate text-sm text-text"
+              className={cn('min-w-0 flex-1', skin.label)}
               title={node.path}
             >
               {node.name}
             </span>
-            <span className="flex-none text-xs text-faint tabular-nums">
+            <span className={cn('flex-none', skin.hint)}>
               {fmtBytes(node.file.size)}
             </span>
           </div>
@@ -443,7 +444,7 @@ export default function ZoteroMigrate() {
       return (
         <div key={node.path}>
           <div
-            className="flex h-9 items-center gap-2 border-t border-hairline px-3 first:border-t-0"
+            className={cn('flex h-9 items-center', skin.divBorderT)}
             style={{ paddingLeft: `${12 + depth * 16}px` }}
           >
             <Button
@@ -478,15 +479,15 @@ export default function ZoteroMigrate() {
             />
             {expanded
               ? (
-                  <FolderOpen size={15} className="flex-none text-muted" />
+                  <FolderOpen size={15} className={cn('flex-none', skin.FolderOpen)} />
                 )
               : (
-                  <Folder size={15} className="flex-none text-muted" />
+                  <Folder size={15} className={cn('flex-none', skin.Folder)} />
                 )}
-            <span className="min-w-0 flex-1 truncate text-sm text-text">
+            <span className={cn('min-w-0 flex-1', skin.label)}>
               {node.name}
             </span>
-            <span className="flex-none text-xs text-faint">
+            <span className={cn('flex-none', skin.hint2)}>
               {checkedCount}
               /
               {descendants.length}
@@ -502,11 +503,11 @@ export default function ZoteroMigrate() {
     })
 
   return (
-    <div className="flex items-start gap-6 @max-[45rem]:flex-col @max-[45rem]:items-stretch">
-      <section className="flex min-h-128 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-panel-border bg-panel">
-        <div className="flex items-center gap-3 border-b border-hairline px-3.5 py-2.5">
+    <div className={cn('flex items-start @max-[45rem]:flex-col @max-[45rem]:items-stretch', skin.container)}>
+      <section className={cn('flex min-h-128 min-w-0 flex-1 flex-col overflow-hidden', skin.sectionRoundedLg)}>
+        <div className={cn('flex items-center', skin.divBorderB)}>
           <div
-            className="min-w-0 flex-1 truncate text-sm text-text"
+            className={cn('min-w-0 flex-1', skin.container2)}
             title={directory || '选择 Zotero 数据目录'}
           >
             {directory || '选择 Zotero 数据目录'}
@@ -526,7 +527,7 @@ export default function ZoteroMigrate() {
             disabled={!directory || busy}
             onClick={() => void runScan()}
           >
-            <RefreshCw className={cn(busy && 'animate-spin')} />
+            <RefreshCw className={cn(busy && skin.RefreshCw)} />
             {busy && !scan
               ? '扫描中'
               : '扫描'}
@@ -536,7 +537,7 @@ export default function ZoteroMigrate() {
         {scan
           ? (
               <>
-                <div className="flex items-center gap-3 border-b border-hairline px-3.5 py-2 text-sm text-muted">
+                <div className={cn('flex items-center', skin.divBorderB2)}>
                   <span>
                     扫描到
                     {' '}
@@ -552,7 +553,7 @@ export default function ZoteroMigrate() {
                     type="button"
                     variant="ghost"
                     size="xs"
-                    className="ml-auto"
+                    className={skin.action}
                     onClick={() => {
                       const clear = selectedPapers.size === scan.papers.length
                       setSelectedPapers(
@@ -592,8 +593,8 @@ export default function ZoteroMigrate() {
                           key={paper.id}
                           style={{ height: 64 }}
                           className={cn(
-                            'flex cursor-pointer items-center gap-2.5 border-b border-hairline px-3.5 py-2 transition-colors last:border-b-0',
-                            isFocused ? 'bg-blue-soft' : 'hover:bg-hover',
+                            `flex cursor-pointer items-center ${skin.divBorderB3}`,
+                            isFocused ? skin.divBgBlueSoft : skin.action2,
                           )}
                           onClick={() => setFocusedId(paper.id)}
                         >
@@ -606,16 +607,16 @@ export default function ZoteroMigrate() {
                             type="button"
                             variant="ghost"
                             size="sm"
-                            className="h-auto min-w-0 flex-1 flex-col items-stretch justify-start gap-0 rounded-none px-0 text-left hover:bg-transparent"
+                            className={cn('h-auto min-w-0 flex-1 flex-col items-stretch justify-start text-left', skin.action3)}
                             onClick={() => setFocusedId(paper.id)}
                           >
                             <span
-                              className="block truncate text-sm font-medium text-text"
+                              className={cn('block', skin.label2)}
                               title={paper.metadata.title}
                             >
                               {paper.metadata.title}
                             </span>
-                            <span className="mt-0.5 block truncate text-xs text-faint">
+                            <span className={cn('block', skin.hint3)}>
                               {[
                                 authorsSummary(paper.metadata.authors),
                                 paper.metadata.year,
@@ -627,12 +628,12 @@ export default function ZoteroMigrate() {
                           </Button>
                           {paper.duplicate
                             ? (
-                                <span className="flex-none rounded-full border border-want/30 px-2 py-0.5 text-xs text-want-text">
+                                <span className={cn('flex-none', skin.label3)}>
                                   已在库
                                 </span>
                               )
                             : null}
-                          <span className="flex-none text-xs text-muted">
+                          <span className={cn('flex-none', skin.secondary)}>
                             {fileCount}
                             /
                             {paper.attachments.length}
@@ -647,26 +648,26 @@ export default function ZoteroMigrate() {
               </>
             )
           : (
-              <div className="flex flex-1 items-center justify-center px-6 py-12 text-sm text-muted">
+              <div className={cn('flex flex-1 items-center justify-center', skin.secondary2)}>
                 选择 Zotero 数据目录后扫描文献与附件。
               </div>
             )}
       </section>
 
-      <aside className="sticky top-12 flex w-78 flex-none flex-col gap-3 rounded-lg border border-panel-border bg-panel-soft p-3.5 @max-[45rem]:static @max-[45rem]:w-full">
-        <span className="text-sm font-semibold text-muted">选中文献</span>
+      <aside className={cn('sticky top-12 flex w-78 flex-none flex-col @max-[45rem]:static @max-[45rem]:w-full', skin.aside)}>
+        <span className={skin.heading}>选中文献</span>
         {focused
           ? (
               <>
-                <div className="flex flex-col gap-1">
-                  <div className="text-base leading-snug font-semibold text-text">
+                <div className={cn('flex flex-col', skin.container3)}>
+                  <div className={skin.heading2}>
                     {focused.metadata.title}
                   </div>
-                  <div className="flex flex-col gap-0.5 text-sm leading-6 text-muted">
-                    <span className="truncate">
+                  <div className={cn('flex flex-col', skin.secondary3)}>
+                    <span className={skin.label4}>
                       {authorsSummary(focused.metadata.authors) || '作者未提供'}
                     </span>
-                    <span className="truncate">
+                    <span className={skin.label4}>
                       {[focused.metadata.year, focused.metadata.venue].filter(Boolean).join(' · ')
                         || '出处未提供'}
                     </span>
@@ -674,16 +675,16 @@ export default function ZoteroMigrate() {
                 </div>
                 {focusedDuplicate
                   ? (
-                      <div className="flex items-center gap-1.5">
+                      <div className={cn('flex items-center', skin.container4)}>
                         <span
-                          className="min-w-0 flex-1 truncate text-xs text-muted"
+                          className={cn('min-w-0 flex-1', skin.secondary4)}
                           title={focusedDuplicate.title ?? ''}
                         >
                           {focusedDuplicate.title
                             ? `已在库中：《${focusedDuplicate.title}》`
                             : '已在库中：条目无标题'}
                         </span>
-                        <span className="flex-none rounded-full border border-want/30 px-2 py-0.5 text-xs text-want-text">
+                        <span className={cn('flex-none', skin.label3)}>
                           {focusedDuplicate.match === 'title'
                             ? '标题相同'
                             : 'DOI 相同'}
@@ -693,13 +694,13 @@ export default function ZoteroMigrate() {
                   : null}
                 {focusedDuplicate
                   ? (
-                      <div className="flex flex-col gap-1.5">
-                        <span className="text-xs text-muted">重复处理</span>
+                      <div className={cn('flex flex-col', skin.container4)}>
+                        <span className={skin.secondary}>重复处理</span>
                         {focusedDuplicate.match === 'doi'
                           ? (
-                              <div className="flex flex-col gap-0.5">
-                                <span className="text-sm text-text">合并到库内这篇</span>
-                                <span className="text-xs text-muted">
+                              <div className={cn('flex flex-col', skin.container5)}>
+                                <span className={skin.label5}>合并到库内这篇</span>
+                                <span className={skin.secondary}>
                                   DOI 相同，只能合并到已有条目
                                 </span>
                               </div>
@@ -708,36 +709,36 @@ export default function ZoteroMigrate() {
                               <div
                                 role="radiogroup"
                                 aria-label="重复项处理方式"
-                                className="flex flex-col gap-2"
+                                className={cn('flex flex-col', skin.container6)}
                               >
-                                <label className="flex cursor-pointer items-start gap-2">
+                                <label className={cn('flex cursor-pointer items-start', skin.label6)}>
                                   <Radio
-                                    className="mt-0.5"
+                                    className={skin.Radio}
                                     name={`duplicate-choice-${focused.id}`}
                                     checked={!choiceOf(focused)}
                                     onChange={() => chooseDuplicate(focused, false)}
                                   />
                                   <span className="min-w-0">
-                                    <span className="block text-sm text-text">
+                                    <span className={cn('block', skin.label5)}>
                                       合并到库内这篇
                                     </span>
-                                    <span className="block text-xs text-muted">
+                                    <span className={cn('block', skin.secondary)}>
                                       附件与标签并入已有论文
                                     </span>
                                   </span>
                                 </label>
-                                <label className="flex cursor-pointer items-start gap-2">
+                                <label className={cn('flex cursor-pointer items-start', skin.label6)}>
                                   <Radio
-                                    className="mt-0.5"
+                                    className={skin.Radio}
                                     name={`duplicate-choice-${focused.id}`}
                                     checked={choiceOf(focused)}
                                     onChange={() => chooseDuplicate(focused, true)}
                                   />
                                   <span className="min-w-0">
-                                    <span className="block text-sm text-text">
+                                    <span className={cn('block', skin.label5)}>
                                       新建一条独立记录
                                     </span>
-                                    <span className="block text-xs text-muted">
+                                    <span className={cn('block', skin.secondary)}>
                                       库里会多出一篇同标题论文
                                     </span>
                                   </span>
@@ -750,7 +751,7 @@ export default function ZoteroMigrate() {
                                 variant="ghost"
                                 size="xs"
                                 type="button"
-                                className="h-auto w-fit justify-start p-0"
+                                className={cn('h-auto w-fit justify-start', skin.action4)}
                                 aria-expanded={expandedDuplicates.has(focused.id)}
                                 onClick={() => toggleFieldPanel(focused.id)}
                               >
@@ -775,7 +776,7 @@ export default function ZoteroMigrate() {
                                 variant="ghost"
                                 size="xs"
                                 type="button"
-                                className="h-auto w-fit justify-start p-0"
+                                className={cn('h-auto w-fit justify-start', skin.action4)}
                                 onClick={() => followDuplicateDefault(focused.id)}
                               >
                                 <RotateCcw />
@@ -787,22 +788,22 @@ export default function ZoteroMigrate() {
                           && expandedDuplicates.has(focused.id)
                           && mergeDiffFields.length
                           ? (
-                              <div className="rounded-md border border-panel-border bg-panel px-2.5">
+                              <div className={skin.container7}>
                                 {mergeDiffFields.map((field) => {
                                   // Zotero 侧为空的字段不提供「采用」项：空值方向会被导入端忽略，列为可选会误导
                                   const canTakeZotero = !isEmptyValue(focused.metadata[field])
                                   return (
                                     <div
                                       key={field}
-                                      className="border-b border-hairline py-2 last:border-b-0"
+                                      className={skin.divBorderB4}
                                     >
-                                      <div className="flex items-center justify-between gap-2">
-                                        <span className="text-xs text-muted">
+                                      <div className={cn('flex items-center justify-between', skin.container6)}>
+                                        <span className={skin.secondary}>
                                           {FIELD_LABELS[field]}
                                         </span>
                                         <Select
                                           ariaLabel={`${FIELD_LABELS[field]}合并来源`}
-                                          triggerClassName="h-6 w-auto px-1.5 py-0 text-xs"
+                                          triggerClassName={`h-6 w-auto ${skin.Select}`}
                                           contentClassName="w-auto"
                                           value={fieldChoiceOf(focused, field)}
                                           options={[
@@ -825,9 +826,9 @@ export default function ZoteroMigrate() {
                                             }))}
                                         />
                                       </div>
-                                      <div className="mt-1 flex flex-col gap-0.5 text-xs">
+                                      <div className={cn('flex flex-col', skin.container8)}>
                                         <span
-                                          className="truncate text-faint"
+                                          className={skin.hint4}
                                           title={displayValue(
                                             focusedDuplicate.fields[field],
                                           )}
@@ -837,7 +838,7 @@ export default function ZoteroMigrate() {
                                             || '（空）'}
                                         </span>
                                         <span
-                                          className="truncate text-text"
+                                          className={skin.label7}
                                           title={displayValue(focused.metadata[field])}
                                         >
                                           Zotero：
@@ -853,27 +854,27 @@ export default function ZoteroMigrate() {
                       </div>
                     )
                   : null}
-                <div className="h-px bg-hairline" />
+                <div className={cn('h-px', skin.divBgHairline)} />
                 {focused.attachments.length
                   ? (
-                      <div className="overflow-hidden rounded-md border border-panel-border bg-panel">
+                      <div className={cn('overflow-hidden', skin.container9)}>
                         {renderTree(focused, buildTree(focused))}
                       </div>
                     )
                   : (
-                      <p className="m-0 text-sm text-faint">没有可读取的附件</p>
+                      <p className={skin.hint5}>没有可读取的附件</p>
                     )}
               </>
             )
           : (
-              <p className="m-0 text-sm leading-6 text-faint">
+              <p className={skin.hint6}>
                 {scan
                   ? '选择左侧文献后，可在这里处理重复记录、选择字段和附件。'
                   : '扫描完成后，可在这里处理重复记录、选择字段和附件，再执行导入。'}
               </p>
             )}
-        <div className="h-px bg-hairline" />
-        <div className="text-sm leading-6 text-muted">
+        <div className={cn('h-px', skin.divBgHairline)} />
+        <div className={skin.secondary5}>
           已选
           {' '}
           {selectedPapers.size}
@@ -886,8 +887,8 @@ export default function ZoteroMigrate() {
         </div>
         {duplicateCount
           ? (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-sm leading-6 text-muted">
+              <div className={cn('flex flex-col', skin.container4)}>
+                <span className={skin.secondary5}>
                   重复项（
                   {duplicateCount}
                   {' '}
@@ -905,7 +906,7 @@ export default function ZoteroMigrate() {
               </div>
             )
           : null}
-        <div className="text-sm leading-6 text-muted">
+        <div className={skin.secondary5}>
           预计新建
           {' '}
           {plannedNew}
@@ -918,7 +919,7 @@ export default function ZoteroMigrate() {
         </div>
         {summary
           ? (
-              <div className="text-sm leading-6 text-muted">
+              <div className={skin.secondary5}>
                 完成：新建
                 {' '}
                 {summary.imported}
@@ -937,7 +938,7 @@ export default function ZoteroMigrate() {
                 项
                 {summary.errors.length
                   ? (
-                      <div className="mt-1 max-h-16 overflow-auto text-xs text-danger-text">
+                      <div className={cn('max-h-16 overflow-auto', skin.divTextDangerText)}>
                         {summary.errors.slice(0, 3).join('；')}
                       </div>
                     )
@@ -947,7 +948,7 @@ export default function ZoteroMigrate() {
           : null}
         {busy && scan
           ? (
-              <div className="text-xs text-muted">
+              <div className={skin.secondary}>
                 导入中
                 {' '}
                 {progress.completed}

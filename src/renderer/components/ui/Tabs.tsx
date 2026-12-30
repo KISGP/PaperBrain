@@ -4,6 +4,7 @@
 
 import { cn } from '@renderer/lib/cn'
 import { useTabIndicator } from '@renderer/lib/useTabIndicator'
+import { Tabs as skin } from '@renderer/themes/parts/components'
 import { type KeyboardEvent, type ReactNode, useRef } from 'react'
 
 interface TabsItem<T extends string> {
@@ -33,7 +34,7 @@ interface TabsProps<T extends string> {
 // 指示条基类：胶囊色块（浅色胶囊压在灰轨道上）；过渡三属性全部以 data-initialized 门控，
 // 首挂/重挂定位不播动画（重挂续接由 useTabIndicator 按 cacheKey 处理）
 const CURSOR_BASE
-  = 'pointer-events-none absolute left-0 top-0 rounded bg-panel shadow-pb data-[initialized=true]:transition-[transform,width,height] data-[initialized=true]:duration-200 data-[initialized=true]:ease-out'
+  = `pointer-events-none absolute left-0 top-0 ${skin.CURSORBASE}`
 
 /**
  * @description 受控页签头：胶囊轨道 + 滑动指示条，含方向键/Home/End 键位导航与 tablist/tab 语义；不渲染面板，面板显隐与 aria-controls 由消费方自理。
@@ -86,7 +87,7 @@ export default function Tabs<T extends string>({
       role="tablist"
       aria-label={label}
       className={cn(
-        'relative inline-flex flex-none items-stretch gap-0.5 rounded-md border border-chipborder bg-chipbg p-0.5',
+        `pb-segments relative inline-flex flex-none items-stretch ${skin.pbSegments}`,
         className,
       )}
     >
@@ -110,8 +111,8 @@ export default function Tabs<T extends string>({
             onKeyDown={event => onKeyDown(event, index)}
             onClick={() => onChange(id)}
             className={cn(
-              'relative cursor-pointer rounded border-0 bg-transparent px-3.5 py-1.25 text-base font-medium transition-colors',
-              active ? 'text-text' : 'text-muted hover:text-text',
+              `relative cursor-pointer ${skin.button}`,
+              active ? skin.button2 : skin.secondary,
               itemClassName,
             )}
           >

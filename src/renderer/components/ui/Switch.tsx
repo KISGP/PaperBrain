@@ -3,6 +3,7 @@
  */
 
 import { cn } from '@renderer/lib/cn'
+import { Switch as skin } from '@renderer/themes/parts/components'
 
 interface SwitchProps {
   /** 开关状态 */
@@ -29,14 +30,16 @@ export default function Switch({ checked, onChange, label, disabled }: SwitchPro
       disabled={disabled}
       onClick={onChange}
       className={cn(
-        'relative h-5.5 w-9.5 flex-none rounded-full border-0 p-0 transition-colors',
-        disabled ? 'cursor-default opacity-60' : 'cursor-pointer',
-        checked ? 'bg-primary' : 'bg-chipbg',
+        `relative h-5.5 w-9.5 flex-none ${skin.button}`,
+        disabled
+          ? `cursor-default ${skin.button2}`
+          : 'cursor-pointer',
+        checked ? skin.buttonBgPrimary : skin.chip,
       )}
     >
       <span
         className={cn(
-          'absolute top-0.5 left-0.5 size-4.5 rounded-full bg-white shadow transition-[transform] duration-200 ease-out',
+          `absolute top-0.5 left-0.5 ${skin.label}`,
           checked ? 'translate-x-4' : 'translate-x-0',
         )}
       />

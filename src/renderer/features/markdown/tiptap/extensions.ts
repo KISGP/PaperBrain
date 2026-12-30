@@ -2,6 +2,7 @@ import { Indent } from '@docs.plus/extension-indent'
 import { Mermaid } from '@docs.plus/extension-mermaid'
 import { readMdIndentWidth } from '@renderer/features/markdown/lib/mdIndentPref'
 import { countMarkdownWords } from '@renderer/features/markdown/lib/wordCount'
+import { extensions as skin } from '@renderer/themes/parts/markdown'
 import { sanitizeFootnoteLabel } from '@shared/lib/markdownFootnotes'
 import { type AnyExtension, type Editor, type MarkdownToken, mergeAttributes, Node } from '@tiptap/core'
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details'
@@ -247,7 +248,7 @@ function createFootnoteExtensions(): AnyExtension[] {
           {
             href: `#fn-${label}`,
             class:
-              'md-footnote-reference text-accent underline decoration-dotted underline-offset-2',
+              `md-footnote-reference ${skin.class}`,
           },
           `[${label}]`,
         ]
@@ -298,11 +299,11 @@ function createFootnoteExtensions(): AnyExtension[] {
           mergeAttributes(HTMLAttributes, {
             id: `fn-${label}`,
             class:
-              'md-footnote-definition my-3 border-t border-hairline pt-2 text-md',
+              `md-footnote-definition ${skin.class2}`,
           }),
           [
             'sup',
-            { class: 'mr-2 text-faint' },
+            { class: skin.class3 },
             `[${label}]`,
           ],
           ['span', {}, 0],

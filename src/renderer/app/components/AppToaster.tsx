@@ -1,4 +1,6 @@
 import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
+import { AppToaster as skin } from '@renderer/themes/parts/app'
 import { X } from 'lucide-react'
 import toast, { ToastBar, Toaster, type ToasterProps } from 'react-hot-toast'
 
@@ -17,7 +19,7 @@ export default function AppToaster(props: Omit<ToasterProps, 'children'>) {
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                className="ml-1 text-muted [-webkit-app-region:no-drag]"
+                className={cn('[-webkit-app-region:no-drag]', skin.secondary)}
                 aria-label="关闭通知"
                 onClick={() => toast.dismiss(item.id)}
               >

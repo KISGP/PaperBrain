@@ -1,7 +1,8 @@
 import { Button } from '@renderer/components/ui/Button'
 import { PDF_THEMES, setPdfTheme, usePdfTheme } from '@renderer/features/pdf/lib/pdfTheme'
 import { cn } from '@renderer/lib/cn'
-import { menuItemCls } from '@renderer/styles/menu'
+import { useThemeMenu as skin } from '@renderer/themes/parts/pdf'
+import { menuItemCls } from '@renderer/themes/shared/menu'
 import { Palette } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -39,8 +40,8 @@ export function useThemeMenu(setMoreOpen: (open: boolean) => void) {
     >
       <span
         className={cn(
-          'size-3.5 flex-none rounded-full border border-panel-border',
-          !theme.color && 'bg-white',
+          `flex-none ${skin.swatch}`,
+          !theme.color && skin.paper,
         )}
         style={theme.color
           ? { background: theme.color }
@@ -118,7 +119,7 @@ export function useThemeMenu(setMoreOpen: (open: boolean) => void) {
             <div
               ref={themeMenuRef}
               role="menu"
-              className="fixed z-50 w-34 rounded-md border border-panel-border bg-panel p-1 shadow-pb-float"
+              className={cn('fixed z-50 w-34', skin.menu)}
               style={{
                 left: themeMenuPosition?.left ?? 0,
                 top: themeMenuPosition?.top ?? 0,
@@ -129,8 +130,8 @@ export function useThemeMenu(setMoreOpen: (open: boolean) => void) {
                 themeOption(
                   theme,
                   cn(
-                    'h-auto w-full justify-start gap-1.5 px-1.5 py-1 text-left text-sm',
-                    theme.value === pdfTheme && 'bg-active text-text',
+                    `h-auto w-full justify-start text-left ${skin.option}`,
+                    theme.value === pdfTheme && skin.selected,
                   ),
                   () => {
                     void setPdfTheme(theme.value)
@@ -146,7 +147,7 @@ export function useThemeMenu(setMoreOpen: (open: boolean) => void) {
   )
   const themeMenu = (
     <div role="group" aria-label="PDF 页面主题">
-      <div className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted">
+      <div className={cn('flex items-center', skin.label)}>
         <Palette size={15} />
         {' '}
         PDF 页面主题

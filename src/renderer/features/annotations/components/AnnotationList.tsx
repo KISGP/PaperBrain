@@ -8,6 +8,7 @@ import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { Textarea } from '@renderer/components/ui/Textarea'
 import { cn } from '@renderer/lib/cn'
+import { AnnotationList as skin } from '@renderer/themes/parts/annotations'
 import { type AnnColor, DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import { type Annotation, type AnnotationKind } from '@shared/types'
 import { CheckSquare, Merge, Pencil, Square, Trash2 } from 'lucide-react'
@@ -28,7 +29,7 @@ function excerptOf(a: Annotation): string {
 }
 
 // 操作条钮只覆盖内边距：防 CJK 文本被 flex 压成逐字竖排所需的 nowrap 与不收缩由 Button 基类提供
-const ACT_BTN = 'px-1.5'
+const ACT_BTN = skin.ACTBTN
 
 function AnnotationList({
   annotations,
@@ -90,9 +91,9 @@ function AnnotationList({
   }
 
   return (
-    <div className="flex size-full flex-none flex-col bg-panel">
+    <div className={cn('flex size-full flex-none flex-col', skin.panel)}>
       {/* 实体按钮操作条：全选 / 清除 / 合并所选 / 删除所选（两步确认） */}
-      <div className="flex flex-none items-center gap-1 border-b border-hairline px-2 py-1.5">
+      <div className={cn('flex flex-none items-center', skin.divBorderB)}>
         <Button
           variant="ghost"
           type="button"
@@ -169,7 +170,7 @@ function AnnotationList({
                 variant="ghost"
                 type="button"
                 size="xs"
-                className={cn(ACT_BTN, 'text-danger-text hover:bg-danger/15 hover:text-danger')}
+                className={cn(ACT_BTN, skin.ButtonTextDangerText)}
                 disabled={selected.size === 0}
                 title="删除所选批注"
                 onClick={() => setConfirmDel(true)}
@@ -183,10 +184,10 @@ function AnnotationList({
             )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
+      <div className={cn('min-h-0 flex-1 overflow-y-auto', skin.container)}>
         {annotations.length === 0
           ? (
-              <div className="p-4 text-center text-sm text-faint">
+              <div className={cn('text-center', skin.hint)}>
                 本文档暂无标注
               </div>
             )
@@ -202,8 +203,8 @@ function AnnotationList({
                     <ContextMenu.Trigger asChild>
                       <div
                         className={cn(
-                          'group relative mb-0.5 flex items-start gap-1.5 rounded p-1',
-                          checked ? 'bg-active' : 'hover:bg-hover',
+                          `group relative flex items-start ${skin.container2}`,
+                          checked ? skin.divBgActive : skin.action,
                         )}
                       >
                         {/* 复选框 = 唯一的选择入口（实体按钮） */}
@@ -214,17 +215,17 @@ function AnnotationList({
                           aria-checked={checked}
                           aria-label={`选中第 ${firstPageOf(a)} 页的批注`}
                           className={cn(
-                            'mt-0.5 size-3.5 flex-none rounded border p-0 transition-colors',
+                            `flex-none ${skin.action2}`,
                             checked
-                              ? 'border-accent bg-accent text-white'
-                              : 'border-panel-border bg-panel hover:border-accent',
+                              ? skin.ButtonBorderAccent
+                              : skin.ButtonBorderPanelBorder,
                           )}
                           onClick={() => toggle(a.id)}
                         >
                           {checked && (
                             <svg
                               viewBox="0 0 10 10"
-                              className="size-2.5"
+                              className={skin.svg}
                               fill="none"
                               stroke="currentColor"
                               strokeWidth={1.8}
@@ -240,11 +241,11 @@ function AnnotationList({
 
                         {/* 条目本体：摘录行点击 = 跳页定位；笔记完整显示、点击行内纯文本编辑 */}
                         <div
-                          className="flex min-w-0 flex-1 items-start gap-1.5"
+                          className={cn('flex min-w-0 flex-1 items-start', skin.container3)}
                           onClick={() => onJump(a)}
                         >
                           <span
-                            className="mt-0.5 h-pane-label w-0.75 flex-none rounded-full"
+                            className={cn('h-pane-label w-0.75 flex-none', skin.label)}
                             style={{ background: color }}
                             aria-hidden
                           />
@@ -256,7 +257,7 @@ function AnnotationList({
                               {excerpt
                                 ? (
                                     <div
-                                      className="line-clamp-2 text-sm leading-snug text-text"
+                                      className={skin.container4}
                                       style={
                                         underline
                                           ? {
@@ -275,7 +276,7 @@ function AnnotationList({
                                     </div>
                                   )
                                 : (
-                                    <div className="text-sm leading-snug text-muted">
+                                    <div className={skin.secondary}>
                                       第
                                       {' '}
                                       {firstPageOf(a)}
@@ -289,7 +290,7 @@ function AnnotationList({
                                   <Textarea
                                     autoFocus
                                     size="inline"
-                                    className="min-h-0 py-0.5"
+                                    className={cn('min-h-0', skin.Textarea)}
                                     defaultValue={a.comment || ''}
                                     placeholder="添加笔记…"
                                     rows={1}
@@ -323,9 +324,9 @@ function AnnotationList({
                                   <div
                                     className={cn(
                                       a.comment
-                                        ? 'wrap-break-word whitespace-pre-wrap text-text'
-                                        : 'text-faint',
-                                      'mt-0.5 cursor-text text-xs leading-snug',
+                                        ? `wrap-break-word whitespace-pre-wrap ${skin.container5}`
+                                        : skin.hint2,
+                                      `cursor-text ${skin.container6}`,
                                     )}
                                     onClick={(ev) => {
                                       ev.stopPropagation()
@@ -336,26 +337,26 @@ function AnnotationList({
                                   </div>
                                 )}
                           </div>
-                          <span className="flex-none pt-0.5 text-2xs text-faint tabular-nums">
+                          <span className={cn('flex-none', skin.hint3)}>
                             {firstPageOf(a)}
                           </span>
                         </div>
                       </div>
                     </ContextMenu.Trigger>
                     <ContextMenu.Portal>
-                      <ContextMenu.Content className="z-50 min-w-30 rounded-md border border-panel-border bg-panel p-1 text-sm text-text shadow-pb-float">
+                      <ContextMenu.Content className={cn('z-50 min-w-30', skin.ContextMenuContent)}>
                         <ContextMenu.Sub>
-                          <ContextMenu.SubTrigger className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 outline-none select-none data-highlighted:bg-hover data-[state=open]:bg-hover">
-                            <Pencil size={12} className="text-muted" />
+                          <ContextMenu.SubTrigger className={cn('flex cursor-pointer items-center select-none', skin.ContextMenuSubTrigger)}>
+                            <Pencil size={12} className={skin.Pencil} />
                             修改批注颜色
                           </ContextMenu.SubTrigger>
                           <ContextMenu.Portal>
-                            <ContextMenu.SubContent className="z-50 min-w-9 rounded-md border border-panel-border bg-panel p-1.5 shadow-pb-float">
-                              <div className="grid grid-cols-2 gap-1.5">
+                            <ContextMenu.SubContent className={cn('z-50 min-w-9', skin.ContextMenuSubContent)}>
+                              <div className={cn('grid grid-cols-2', skin.container3)}>
                                 {PALETTE.map(c => (
                                   <ContextMenu.Item
                                     key={c.c}
-                                    className="flex size-7 cursor-pointer items-center justify-center rounded outline-none select-none data-highlighted:bg-hover"
+                                    className={cn('flex cursor-pointer items-center justify-center select-none', skin.ContextMenuItem)}
                                     onSelect={() => {
                                       if (a.color !== c.c)
                                         onUpdateColor(a.id, c.c)
@@ -363,10 +364,10 @@ function AnnotationList({
                                   >
                                     <span
                                       className={cn(
-                                        'size-4 rounded-full',
+                                        skin.label2,
                                         a.color === c.c
-                                          ? 'ring-[1.5px] ring-text'
-                                          : 'ring-1 ring-black/10',
+                                          ? skin.label3
+                                          : skin.label4,
                                       )}
                                       style={{ background: c.c }}
                                     />
@@ -378,7 +379,7 @@ function AnnotationList({
                         </ContextMenu.Sub>
                         {a.kind !== 'text' && (
                           <ContextMenu.Item
-                            className="flex cursor-pointer items-center rounded px-2 py-1.5 outline-none select-none data-highlighted:bg-hover"
+                            className={cn('flex cursor-pointer items-center select-none', skin.ContextMenuItem2)}
                             onSelect={() => {
                               const next: AnnotationKind
                                 = a.kind === 'underline'
@@ -395,11 +396,11 @@ function AnnotationList({
                         )}
                         {underline && (
                           <ContextMenu.Sub>
-                            <ContextMenu.SubTrigger className="flex cursor-pointer items-center rounded px-2 py-1.5 outline-none select-none data-highlighted:bg-hover data-[state=open]:bg-hover">
+                            <ContextMenu.SubTrigger className={cn('flex cursor-pointer items-center select-none', skin.ContextMenuSubTrigger2)}>
                               下划线样式
                             </ContextMenu.SubTrigger>
                             <ContextMenu.Portal>
-                              <ContextMenu.SubContent className="z-50 min-w-20 rounded-md border border-panel-border bg-panel p-1 shadow-pb-float">
+                              <ContextMenu.SubContent className={cn('z-50 min-w-20', skin.ContextMenuSubContent2)}>
                                 {(
                                   [
                                     { key: 'straight', label: '直线' },
@@ -409,9 +410,9 @@ function AnnotationList({
                                   <ContextMenu.Item
                                     key={s.key}
                                     className={cn(
-                                      'flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 outline-none select-none data-highlighted:bg-hover ',
+                                      `flex cursor-pointer items-center select-none ${skin.ContextMenuItem3}`,
                                       (a.style || 'straight') === s.key
-                                        ? 'text-accent'
+                                        ? skin.ContextMenuItem4
                                         : '',
                                     )}
                                     onSelect={() => {

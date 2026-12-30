@@ -5,7 +5,8 @@
 
 import { normalizeMathDelimiters, streamdownLayoutClassName, streamdownPlugins } from '@renderer/features/agent/components/ai/streamdownShared'
 import { cn } from '@renderer/lib/cn'
-import { useResolvedTheme } from '@renderer/lib/theme'
+import { response as skin } from '@renderer/themes/parts/agent'
+import { useResolvedTheme } from '@renderer/themes/runtime'
 import { type ComponentProps, memo } from 'react'
 import { Streamdown } from 'streamdown'
 
@@ -18,7 +19,7 @@ export const Response = memo(
     return (
       <Streamdown
         key={dark ? 'dark' : 'light'}
-        className={cn('[&>*:first-child]:mt-0 [&>*:last-child]:mb-0', className, streamdownLayoutClassName)}
+        className={cn(skin.Streamdown, className, streamdownLayoutClassName)}
         plugins={streamdownPlugins}
         {...props}
       >

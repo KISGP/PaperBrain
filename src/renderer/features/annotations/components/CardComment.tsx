@@ -1,4 +1,5 @@
 import { MarkdownInput } from '@renderer/features/markdown/components/MarkdownInput'
+import { CardComment as skin } from '@renderer/themes/parts/annotations'
 import { type Annotation } from '@shared/types'
 import { type Editor } from '@tiptap/core'
 import { useEffect, useRef, useState } from 'react'
@@ -57,7 +58,7 @@ export default function CardComment({
             imageEditing={false}
             placeholder="添加评论…"
             autoFocus={!a.comment?.trim() && a.id === focusAnnId}
-            contentClassName="p-2 annotation-comment"
+            contentClassName={`annotation-comment ${skin.MarkdownInput}`}
             avoidInitialMathSourceEdit
             onEditorReady={(editor) => { editorRef.current = editor }}
             onBlur={md => onSave(a.id, md)}

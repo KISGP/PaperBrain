@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import { inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
+import { Textarea as skin } from '@renderer/themes/parts/components'
 import { type VariantProps } from 'class-variance-authority'
 
 function Textarea({
@@ -14,7 +15,7 @@ function Textarea({
       data-size={size}
       className={cn(
         inputVariants({ size }),
-        'block h-auto min-h-18 resize-none py-2',
+        `block h-auto min-h-18 resize-none ${skin.textarea}`,
         className,
       )}
       {...props}

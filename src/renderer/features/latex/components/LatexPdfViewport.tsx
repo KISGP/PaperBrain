@@ -1,11 +1,13 @@
 import { Button } from '@renderer/components/ui/Button'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
-import LatexToolbarGlass from '@renderer/features/latex/components/LatexToolbarGlass'
+import ToolbarGroup from '@renderer/components/ui/ToolbarGroup'
 import PdfPreviewPage, { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import { type LatexPdfDocument } from '@renderer/features/latex/hooks/useLatexPdfDocument'
 import { useViewport } from '@renderer/features/pdf/hooks/useViewport'
 import { PdfViewportEngine, type ViewportInputs } from '@renderer/features/pdf/lib/viewportEngine'
 import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
+import { cn } from '@renderer/lib/cn'
+import { LatexPdfViewport as skin } from '@renderer/themes/parts/latex'
 import { Check, CircleAlert, LoaderCircle, Maximize2, Minimize2, Minus, MoveHorizontal, Plus } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
@@ -53,7 +55,7 @@ function fitScale(width: number, pageWidth: number) {
 function ZoomLabel({ engine, scale }: { engine: PdfViewportEngine, scale: number }) {
   const preview = useStore(engine.previewScale)
   return (
-    <output className="min-w-12 text-center tabular-nums" aria-label="当前缩放比例">
+    <output className={cn('min-w-12 text-center', skin.output)} aria-label="当前缩放比例">
       {scale
         ? `${Math.round((preview ?? scale) * 100)}%`
         : '—'}
@@ -304,28 +306,28 @@ export default function LatexPdfViewport({
 
   const showSkeleton = !!initialPlaceholder && !painted && !warning
   return (
-    <div data-preview-focus={focused || undefined} className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-panel-soft">
+    <div data-preview-focus={focused || undefined} className={cn('relative isolate flex h-full min-h-0 flex-col overflow-hidden', skin.divBgPanelSoft)}>
       {initialPlaceholder && (
         <div
           aria-hidden={!showSkeleton}
-          className="pointer-events-none absolute inset-0 z-10 overflow-hidden bg-panel-soft p-4 aria-hidden:opacity-0 motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out"
+          className={cn('pointer-events-none absolute inset-0 z-10 overflow-hidden', skin.divBgPanelSoft2)}
         >
           {initialPlaceholder}
         </div>
       )}
       {(focused || (display && (!initialPlaceholder || painted || warning))) && (
         <div className="latex-pdf-toolbar" role="group" aria-label="PDF 预览工具">
-          <LatexToolbarGlass>
+          <ToolbarGroup>
             {showSuccess !== undefined && (warning || updating || confirmed) && (
-              <span role="status" className="grid size-4 place-items-center" title={warning || undefined}>
+              <span role="status" className={cn('grid place-items-center', skin.label)} title={warning || undefined}>
                 {warning
-                  ? <CircleAlert size={14} className="text-danger-text" aria-label={warning} />
+                  ? <CircleAlert size={14} className={skin.CircleAlert} aria-label={warning} />
                   : updating
-                    ? <LoaderCircle size={14} className="text-accent motion-safe:animate-spin" aria-label="正在更新 PDF" />
-                    : confirmed && <Check size={14} className="text-green" aria-label="编译完成" />}
+                    ? <LoaderCircle size={14} className={skin.LoaderCircle} aria-label="正在更新 PDF" />
+                    : confirmed && <Check size={14} className={skin.Check} aria-label="编译完成" />}
               </span>
             )}
-            <span className="mr-1 shrink-0 border-r border-hairline pr-2">
+            <span className={cn('shrink-0', skin.spanBorderR)}>
               {display
                 ? `${Math.min(currentPage, display.pages.length)} / ${display.pages.length}`
                 : '—'}
@@ -347,7 +349,7 @@ export default function LatexPdfViewport({
                   : <Maximize2 />}
               </Button>
             )}
-          </LatexToolbarGlass>
+          </ToolbarGroup>
         </div>
       )}
       <ScrollPane viewportRef={viewportRef} horizontal className="isolate min-h-0 min-w-0 flex-1">

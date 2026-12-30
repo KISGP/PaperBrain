@@ -14,6 +14,7 @@ import { GroupCaption } from '@renderer/features/settings/ui'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
+import { index as skin } from '@renderer/themes/parts/settings'
 import { type Feed } from '@shared/types'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -257,7 +258,7 @@ export default function RssSources() {
       <GroupCaption>订阅源</GroupCaption>
       <SectionCard>
         {/* 自定义 feed 添加 */}
-        <div className="flex flex-wrap items-center gap-2 py-3">
+        <div className={cn('flex flex-wrap items-center', skin.container21)}>
           <Input
             className="min-w-[16rem] flex-1"
             placeholder="RSS/Atom feed 地址（https://…）"
@@ -287,7 +288,7 @@ export default function RssSources() {
           >
             {adding
               ? (
-                  <Loader className="animate-spin" />
+                  <Loader className={skin.Loader} />
                 )
               : (
                   <Plus />
@@ -296,10 +297,10 @@ export default function RssSources() {
         </div>
 
         {/* 源清单 */}
-        <div className="border-t border-hairline">
+        <div className={skin.divBorderT2}>
           {feeds.length === 0
             ? (
-                <div className="py-6 text-center text-sm text-faint">
+                <div className={cn('text-center', skin.hint5)}>
                   暂无订阅源
                 </div>
               )
@@ -313,11 +314,11 @@ export default function RssSources() {
                   return (
                     <div
                       key={f.id}
-                      className="border-b border-hairline py-3 last:border-b-0"
+                      className={skin.divBorderB}
                     >
-                      <div className="flex items-center gap-2.5">
-                        <RssIcon size={16} className="flex-none text-faint" />
-                        <span className="min-w-0 flex-1 truncate text-md text-text">
+                      <div className={cn('flex items-center', skin.container3)}>
+                        <RssIcon size={16} className={cn('flex-none', skin.RssIcon)} />
+                        <span className={cn('min-w-0 flex-1', skin.label8)}>
                           {f.title}
                         </span>
                         {(() => {
@@ -329,14 +330,14 @@ export default function RssSources() {
                               ? `${Math.min(100, Math.round((pg.loaded / pg.total) * 100))}%`
                               : `${Math.round(pg.loaded / 1024)}KB`
                           return (
-                            <span className="flex-none text-xs text-faint tabular-nums">
+                            <span className={cn('flex-none', skin.hint6)}>
                               导入中
                               {' '}
                               {pct}
                             </span>
                           )
                         })()}
-                        <div className="ml-auto flex flex-none items-center">
+                        <div className={cn('flex flex-none items-center', skin.container6)}>
                           <span className="flex w-11 items-center justify-center">
                             <Switch
                               checked={f.enabled}
@@ -360,8 +361,8 @@ export default function RssSources() {
                             >
                               <ChevronDown
                                 className={cn(
-                                  'transition-transform duration-150',
-                                  open && 'rotate-180',
+                                  skin.ChevronDown,
+                                  open && skin.ChevronDown2,
                                 )}
                               />
                             </Button>
@@ -371,7 +372,7 @@ export default function RssSources() {
 
                       {f.lastError
                         ? (
-                            <div className="mt-1 truncate text-xs text-danger-text">
+                            <div className={skin.divTextDangerText3}>
                               上次刷新失败：
                               {f.lastError}
                             </div>
@@ -380,7 +381,7 @@ export default function RssSources() {
 
                       {open
                         ? (
-                            <div className="mt-2 rounded-md bg-panel-soft px-3 py-2.5">
+                            <div className={skin.container22}>
                               <Input
                                 placeholder="名称"
                                 value={d.title}
@@ -392,7 +393,7 @@ export default function RssSources() {
                                 aria-label="订阅源名称"
                               />
                               <Input
-                                className="mt-2"
+                                className={skin.Input3}
                                 placeholder="RSS/Atom feed 地址（https://…）"
                                 value={d.url}
                                 onChange={e => setDraft(f, { url: e.target.value })}
@@ -402,7 +403,7 @@ export default function RssSources() {
                                 }}
                                 aria-label="feed 地址"
                               />
-                              <div className="mt-2.5 flex items-center gap-2">
+                              <div className={cn('flex items-center', skin.container23)}>
                                 {confirmId === f.id
                                   ? (
                                       <>
@@ -430,15 +431,15 @@ export default function RssSources() {
                                         variant="destructive"
                                         type="button"
                                         size="sm"
-                                        className="px-1.5"
+                                        className={skin.action4}
                                         onClick={() => setConfirmId(f.id)}
                                       >
                                         <Trash2 />
                                         删除
                                       </Button>
                                     )}
-                                <div className="ml-auto flex items-center gap-2">
-                                  <span className="flex-none text-sm text-muted">
+                                <div className={cn('flex items-center', skin.container24)}>
+                                  <span className={cn('flex-none', skin.secondary10)}>
                                     自动刷新
                                   </span>
                                   <div className="w-28">
@@ -460,7 +461,7 @@ export default function RssSources() {
                                   >
                                     {saving
                                       ? (
-                                          <Loader className="animate-spin" />
+                                          <Loader className={skin.Loader} />
                                         )
                                       : (
                                           <Save />
@@ -481,12 +482,12 @@ export default function RssSources() {
 
       <GroupCaption>内容过滤</GroupCaption>
       <SectionCard>
-        <div className="py-3">
-          <p className="text-sm leading-[1.6] text-muted">
+        <div className={skin.container2}>
+          <p className={skin.secondary11}>
             填写有效正则后自动生效，命中标题或摘要的条目会从列表中隐藏。
           </p>
           <Textarea
-            className="mt-2 min-h-22 resize-y font-mono text-sm leading-[1.6]"
+            className={cn('min-h-22 resize-y', skin.Textarea3)}
             placeholder={'每行一条正则，例如：\\bsponsored\\b'}
             value={regexText ?? filterRegexes.join('\n')}
             onChange={e => setRegexText(e.target.value)}
@@ -494,7 +495,7 @@ export default function RssSources() {
             aria-label="内容过滤正则"
             spellCheck={false}
           />
-          <p className="mt-1.5 text-xs text-faint">
+          <p className={skin.hint7}>
             每行一条 · 不区分大小写 · 无效行会被忽略
           </p>
         </div>

@@ -16,7 +16,8 @@ import {
 } from '@renderer/features/papers/store/listColumns'
 import { cn } from '@renderer/lib/cn'
 import { usedRootFontSize } from '@renderer/lib/rootFontSize'
-import { MENU_PANEL_CLS } from '@renderer/styles/menu'
+import { PaperListRow as skin } from '@renderer/themes/parts/papers'
+import { MENU_PANEL_CLS } from '@renderer/themes/shared/menu'
 import { type TextAttachmentKind } from '@shared/lib/attachmentKinds'
 import { tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
@@ -31,7 +32,7 @@ import { TitleTranslationCell } from './TitleTranslationCell'
 
 /* grid 列模板由列配置 store 派生（style 注入），类名只保留列无关部分 */
 const ROW_BASE
-  = 'group/row relative grid items-stretch pl-pane-label pr-3 border-b border-hairline cursor-pointer text-sm text-text'
+  = `group/row relative grid items-stretch cursor-pointer ${skin.ROWBASE}`
 
 function progressColor(pr?: number | null): string {
   const t = Math.min(1, Math.max(0, pr ?? 0))
@@ -130,16 +131,16 @@ function Cell({
   onRemoveFromGroup?: (p: Paper) => void
   onTogglePin?: (p: Paper) => void
 }) {
-  const sepCls = sep ? ' border-l border-hairline pl-3' : ''
+  const sepCls = sep ? skin.sepCls : ''
   switch (col.id) {
     case 'title':
       return (
         <div
-          className={cn('flex min-w-0 items-center pr-3', sepCls)}
+          className={cn(`flex min-w-0 items-center ${skin.container}`, sepCls)}
           style={cellStyle}
         >
           <span
-            className="block min-w-0 flex-1 truncate font-medium"
+            className={cn('block min-w-0 flex-1', skin.label)}
             title={p.title}
           >
             <MathText text={p.title} />
@@ -152,7 +153,7 @@ function Cell({
                   size="icon-xs"
                   aria-label="取消置顶"
                   title="取消置顶"
-                  className="text-accent"
+                  className={skin.accent}
                   onClick={(e) => {
                     e.stopPropagation()
                     onTogglePin?.(p)
@@ -170,7 +171,7 @@ function Cell({
       )
     case 'titleTranslation':
       return (
-        <div className={cn('flex min-w-0 items-center pr-3', sepCls)} style={cellStyle}>
+        <div className={cn(`flex min-w-0 items-center ${skin.container}`, sepCls)} style={cellStyle}>
           <TitleTranslationCell key={p.id} paper={p} />
         </div>
       )
@@ -178,37 +179,37 @@ function Cell({
       return (
         <div
           className={cn(
-            'flex min-w-0 items-center pr-3 text-sm text-muted',
+            `flex min-w-0 items-center ${skin.secondary}`,
             sepCls,
           )}
           style={cellStyle}
           title={shortAuthors(p)}
         >
-          <span className="min-w-0 truncate">{shortAuthors(p)}</span>
+          <span className={cn('min-w-0', skin.label2)}>{shortAuthors(p)}</span>
         </div>
       )
     case 'year':
       return (
         <div
           className={cn(
-            'flex items-center gap-1 pr-3 text-faint tabular-nums',
+            `flex items-center ${skin.hint}`,
             sepCls,
           )}
           style={cellStyle}
         >
-          <span className="min-w-0 truncate">{dateTextOf(p)}</span>
+          <span className={cn('min-w-0', skin.label2)}>{dateTextOf(p)}</span>
         </div>
       )
     case 'addedAt':
       return (
         <div
           className={cn(
-            'flex min-w-0 items-center pr-3 text-faint tabular-nums',
+            `flex min-w-0 items-center ${skin.hint2}`,
             sepCls,
           )}
           style={cellStyle}
         >
-          <span className="min-w-0 truncate">{addedDateTextOf(p)}</span>
+          <span className={cn('min-w-0', skin.label2)}>{addedDateTextOf(p)}</span>
         </div>
       )
     case 'lastReadAt': {
@@ -216,26 +217,26 @@ function Cell({
       return (
         <div
           className={cn(
-            'flex min-w-0 items-center pr-3 text-faint tabular-nums',
+            `flex min-w-0 items-center ${skin.hint2}`,
             sepCls,
           )}
           style={cellStyle}
           title={text || undefined}
         >
-          <span className="min-w-0 truncate">{text}</span>
+          <span className={cn('min-w-0', skin.label2)}>{text}</span>
         </div>
       )
     }
     case 'readingSeconds':
       return (
         <div
-          className={cn('flex min-w-0 items-center pr-3 text-muted tabular-nums', sepCls)}
+          className={cn(`flex min-w-0 items-center ${skin.secondary2}`, sepCls)}
           style={cellStyle}
           title={p.readingSeconds
             ? readingDuration(p.readingSeconds, true)
             : undefined}
         >
-          <span className="truncate">
+          <span className={skin.label2}>
             {p.readingSeconds
               ? readingDuration(p.readingSeconds)
               : ''}
@@ -244,7 +245,7 @@ function Cell({
       )
     case 'readingDays':
       return (
-        <div className={cn('flex min-w-0 items-center pr-3', sepCls)} style={cellStyle}>
+        <div className={cn(`flex min-w-0 items-center ${skin.container}`, sepCls)} style={cellStyle}>
           {p.readingDays && <ReadingCurve key={p.id} days={p.readingDays} />}
         </div>
       )
@@ -252,13 +253,13 @@ function Cell({
       return (
         <div
           className={cn(
-            'flex min-w-0 items-center pr-3 text-sm text-muted',
+            `flex min-w-0 items-center ${skin.secondary}`,
             sepCls,
           )}
           style={cellStyle}
           title={p.venue || undefined}
         >
-          <span className="min-w-0 truncate">{p.venue}</span>
+          <span className={cn('min-w-0', skin.label2)}>{p.venue}</span>
         </div>
       )
     case 'tags':
@@ -301,7 +302,7 @@ function TagCell({ p, tagIndex, sepCls, cellStyle }: {
   return (
     <div
       className={cn(
-        'flex min-w-0 items-center gap-1 overflow-hidden pr-3',
+        `flex min-w-0 items-center overflow-hidden ${skin.container2}`,
         sepCls,
       )}
       style={cellStyle}
@@ -309,7 +310,7 @@ function TagCell({ p, tagIndex, sepCls, cellStyle }: {
       {faceChips.map(c => (
         <span
           key={c.id}
-          className="max-w-full truncate rounded-full px-1.5 py-px text-xs leading-[1.6]"
+          className={cn('max-w-full', skin.label3)}
           style={tagChipFace(c.color)}
         >
           {c.path}
@@ -324,7 +325,7 @@ function TagCell({ p, tagIndex, sepCls, cellStyle }: {
                     type="button"
                     variant="ghost"
                     size="xs"
-                    className="h-auto min-h-0 p-0 text-xs leading-[1.6] text-faint hover:bg-transparent hover:text-text"
+                    className={cn('h-auto min-h-0', skin.hint3)}
                     aria-label={`查看全部 ${chips.length} 个标签`}
                     onClick={e => e.stopPropagation()}
                     onKeyDown={(e) => {
@@ -340,14 +341,14 @@ function TagCell({ p, tagIndex, sepCls, cellStyle }: {
                   side="bottom"
                   align="end"
                   sideOffset={6}
-                  className="w-[min(32rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] rounded-lg p-3 text-text"
-                  style={{ boxShadow: 'var(--shadow-pb-float), 0 10px 24px rgba(15, 15, 15, 0.16)' }}
+                  className={cn('w-[min(32rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]', skin.TooltipContent)}
+                  style={{ boxShadow: 'var(--tag-popover-shadow)' }}
                 >
-                  <div className="flex max-h-[min(60vh,28rem)] flex-wrap gap-1.5 overflow-y-auto overscroll-contain">
+                  <div className={cn('flex max-h-[min(60vh,28rem)] flex-wrap overflow-y-auto overscroll-contain', skin.container3)}>
                     {chips.map(c => (
                       <span
                         key={c.id}
-                        className="max-w-full rounded-full px-2 py-1 text-xs leading-snug wrap-break-word whitespace-normal"
+                        className={cn('max-w-full wrap-break-word whitespace-normal', skin.label4)}
                         style={tagChipFace(c.color)}
                       >
                         {c.path}
@@ -499,8 +500,8 @@ export const PaperRowContent = React.memo((props: RowProps) => {
   // 未加载区段：等高空骨架（行高与论文行一致，滚动条位置稳定）
   if (row.type === 'skeleton') {
     return (
-      <div style={style} aria-hidden className="px-2 py-1.5">
-        <div className="h-7 animate-pulse rounded bg-chipbg/60" />
+      <div style={style} aria-hidden className={skin.container4}>
+        <div className={cn('h-7', skin.divAnimatePulse)} />
       </div>
     )
   }
@@ -528,10 +529,10 @@ export const PaperRowContent = React.memo((props: RowProps) => {
         className={cn(
           ROW_BASE,
           p.id === selId
-            ? 'bg-accent/10 hover:bg-accent/10'
-            : 'hover:bg-hover',
+            ? skin.divBgAccent
+            : skin.action,
           p.id === dropTargetId || dragOverRoot
-            ? ' ring-1 ring-accent ring-inset'
+            ? skin.container5
             : '',
         )}
         data-paper-id={p.id}
@@ -619,7 +620,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
                     ? {
                         position: 'relative',
                         zIndex: 10,
-                        backgroundColor: 'var(--color-panel)',
+                        backgroundColor: 'var(--column-drag-background)',
                       }
                     : {}),
                 }

@@ -16,6 +16,7 @@ import { type AgentPreset, presetsOf } from '@renderer/features/agent/lib/preset
 import { GroupCaption } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
+import { index as skin } from '@renderer/themes/parts/settings'
 import { agentSystemPromptOf, DEFAULT_AGENT_SYSTEM_PROMPT, isAgentSystemPrompt } from '@shared/agent/systemPrompt'
 import { AGENT_TOOL_GROUPS, toolGroupEnabledOf } from '@shared/agent/toolGroups'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -322,7 +323,7 @@ export default function AgentSettingsPanel() {
   const rows = agents.data ?? []
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn('flex flex-col', skin.container)}>
       <GroupCaption
         action={(
           <Button
@@ -333,7 +334,7 @@ export default function AgentSettingsPanel() {
             title="重新探测引擎"
             onClick={() => void recheck()}
           >
-            <RefreshCw className={cn(rechecking && 'animate-spin')} />
+            <RefreshCw className={cn(rechecking && skin.RefreshCw)} />
           </Button>
         )}
       >
@@ -350,29 +351,29 @@ export default function AgentSettingsPanel() {
 
           // 行内只报开关表达不了的异常态：启停由开关本身呈现，可用/未检测到不在名字后重复
           const status = a.broken
-            ? { text: '已安装但无法运行', cls: 'text-danger-text' }
+            ? { text: '已安装但无法运行', cls: skin.cls }
             : null
 
           return (
-            <div key={a.id} className="py-3">
-              <div className="flex items-center gap-2.5">
+            <div key={a.id} className={skin.container2}>
+              <div className={cn('flex items-center', skin.container3)}>
                 <Button
                   variant="ghost"
                   type="button"
                   aria-expanded={open}
                   onClick={() => toggleOpen(a.id)}
-                  className="min-w-0 flex-1 justify-start gap-2.5 p-0 text-left hover:bg-transparent"
+                  className={cn('min-w-0 flex-1 justify-start text-left', skin.action)}
                 >
                   {(() => {
                     const icon = agentIconOf(a.id)
                     return icon
-                      ? <BrandIcon source={icon} className={cn('size-4 flex-none', !a.available && 'opacity-50')} />
+                      ? <BrandIcon source={icon} className={cn(`flex-none ${skin.BrandIcon}`, !a.available && skin.BrandIcon2)} />
                       : null
                   })()}
                   <span
                     className={cn(
-                      'flex-none text-md',
-                      a.available ? 'text-text' : 'text-faint',
+                      `flex-none ${skin.label}`,
+                      a.available ? skin.label2 : skin.hint,
                     )}
                   >
                     {a.name}
@@ -380,14 +381,14 @@ export default function AgentSettingsPanel() {
                   {status
                     ? (
                         <span
-                          className={cn('min-w-0 truncate text-sm', status.cls)}
+                          className={cn(`min-w-0 ${skin.label3}`, status.cls)}
                         >
                           {status.text}
                         </span>
                       )
                     : null}
                 </Button>
-                <div className="flex flex-none items-center gap-2">
+                <div className={cn('flex flex-none items-center', skin.container)}>
                   {a.available && (
                     <Switch
                       checked={enabled}
@@ -406,8 +407,8 @@ export default function AgentSettingsPanel() {
                   >
                     <ChevronDown
                       className={cn(
-                        'transition-transform duration-150',
-                        open && 'rotate-180',
+                        skin.ChevronDown,
+                        open && skin.ChevronDown2,
                       )}
                     />
                   </Button>
@@ -415,13 +416,13 @@ export default function AgentSettingsPanel() {
               </div>
 
               {open && (
-                <div className="mt-2 rounded-md bg-panel-soft px-3 pt-2.5 pb-2 text-sm leading-[1.7] text-muted select-text">
-                  <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
+                <div className={cn('select-text', skin.pb2)}>
+                  <div className={cn('grid grid-cols-[4.5rem_minmax(0,1fr)] items-center', skin.container4)}>
                     {a.engineVersion
                       ? (
                           <>
-                            <span className="text-faint">引擎版本</span>
-                            <span className="min-w-0 text-text">
+                            <span className={skin.hint}>引擎版本</span>
+                            <span className={cn('min-w-0', skin.label2)}>
                               {a.engineVersion}
                             </span>
                           </>
@@ -430,12 +431,12 @@ export default function AgentSettingsPanel() {
                     {supportsManualEngineDir || a.enginePath
                       ? (
                           <>
-                            <span className="text-faint">引擎路径</span>
-                            <div className="flex min-w-0 items-center gap-1">
+                            <span className={skin.hint}>引擎路径</span>
+                            <div className={cn('flex min-w-0 items-center', skin.container5)}>
                               <span
                                 className={cn(
-                                  'min-w-0 truncate',
-                                  a.enginePath ? 'text-text' : 'text-danger-text',
+                                  `min-w-0 ${skin.label4}`,
+                                  a.enginePath ? skin.label2 : skin.spanTextDangerText,
                                 )}
                                 title={engineDir ?? a.enginePath ?? undefined}
                               >
@@ -444,7 +445,7 @@ export default function AgentSettingsPanel() {
                               </span>
                               {supportsManualEngineDir
                                 ? (
-                                    <div className="ml-auto flex flex-none items-center">
+                                    <div className={cn('flex flex-none items-center', skin.container6)}>
                                       {engineDir
                                         ? (
                                             <IconBtn
@@ -471,8 +472,8 @@ export default function AgentSettingsPanel() {
                     {a.engineDirHint
                       ? (
                           <>
-                            <span className="text-faint">目录提示</span>
-                            <span className="min-w-0 wrap-break-word text-muted">
+                            <span className={skin.hint}>目录提示</span>
+                            <span className={cn('min-w-0 wrap-break-word', skin.secondary2)}>
                               {a.engineDirHint}
                             </span>
                           </>
@@ -481,8 +482,8 @@ export default function AgentSettingsPanel() {
                     {!a.available
                       ? (
                           <>
-                            <span className="text-faint">原因</span>
-                            <span className="min-w-0 wrap-break-word text-danger-text">
+                            <span className={skin.hint}>原因</span>
+                            <span className={cn('min-w-0 wrap-break-word', skin.spanTextDangerText)}>
                               {a.reason ?? '未检测到'}
                             </span>
                           </>
@@ -490,11 +491,11 @@ export default function AgentSettingsPanel() {
                       : a.broken
                         ? (
                             <>
-                              <span className="text-faint">问题</span>
-                              <span className="flex items-start gap-1 text-danger-text">
+                              <span className={skin.hint}>问题</span>
+                              <span className={cn('flex items-start', skin.spanTextDangerText2)}>
                                 <CircleAlert
                                   size={12}
-                                  className="mt-0.75 flex-none"
+                                  className={cn('flex-none', skin.CircleAlert)}
                                 />
                                 引擎文件存在，但 --version 无输出
                               </span>
@@ -505,14 +506,14 @@ export default function AgentSettingsPanel() {
 
                   {a.available || testResult
                     ? (
-                        <div className="mt-2 border-t border-hairline pt-2">
-                          <div className="flex items-center gap-2">
+                        <div className={skin.divBorderT}>
+                          <div className={cn('flex items-center', skin.container)}>
                             {a.available && (
                               <Button
                                 variant="ghost"
                                 type="button"
                                 size="sm"
-                                className="h-6 px-2"
+                                className={cn('h-6', skin.action2)}
                                 disabled={!!testing[a.id]}
                                 onClick={() => void runTest(a.id)}
                               >
@@ -522,7 +523,7 @@ export default function AgentSettingsPanel() {
                             )}
                             {testResult?.ok
                               ? (
-                                  <span className="flex items-center gap-1 text-muted">
+                                  <span className={cn('flex items-center', skin.secondary3)}>
                                     <CircleCheck size={12} className="flex-none" />
                                     连接成功 ·
                                     {' '}
@@ -534,10 +535,10 @@ export default function AgentSettingsPanel() {
                           </div>
                           {testResult && !testResult.ok
                             ? (
-                                <div className="mt-1.5 flex items-start gap-1 text-danger-text">
+                                <div className={cn('flex items-start', skin.divTextDangerText)}>
                                   <CircleAlert
                                     size={12}
-                                    className="mt-0.75 flex-none"
+                                    className={cn('flex-none', skin.CircleAlert)}
                                   />
                                   连接失败：
                                   {testResult.error ?? '未知原因'}
@@ -553,21 +554,21 @@ export default function AgentSettingsPanel() {
           )
         })}
         {agents.isLoading && (
-          <div className="py-4 text-base text-faint">检测中…</div>
+          <div className={skin.hint2}>检测中…</div>
         )}
         {agents.isError && (
-          <div className="py-4 text-base text-danger-text">
+          <div className={skin.divTextDangerText2}>
             检测失败，可点「重新检测」重试。
           </div>
         )}
         {!agents.isLoading && !agents.isError && rows.length === 0 && (
-          <div className="py-4 text-base text-faint">未检测到任何 Agent。</div>
+          <div className={skin.hint2}>未检测到任何 Agent。</div>
         )}
       </SectionCard>
 
       <GroupCaption
         action={(
-          <span className="flex items-center gap-1.5">
+          <span className={cn('flex items-center', skin.label5)}>
             <Button
               type="button"
               variant="ghost"
@@ -603,7 +604,7 @@ export default function AgentSettingsPanel() {
           spellCheck={false}
           disabled={savingSystemPrompt}
           onChange={e => setSystemPromptDraft(e.target.value)}
-          className="field-sizing-content max-h-96 min-h-36 resize-none rounded-xl border border-panel-border bg-panel px-4 py-3.5 text-base leading-[1.7] focus:border-accent-line focus:ring-2 focus:ring-accent-line"
+          className={cn('field-sizing-content max-h-96 min-h-36 resize-none', skin.Textarea)}
         />
       </SectionCard>
 
@@ -613,10 +614,10 @@ export default function AgentSettingsPanel() {
         {AGENT_TOOL_GROUPS.map((g) => {
           const enabled = toolGroupEnabledOf(toolGroupsConf, g.id)
           return (
-            <div key={g.id} className="flex items-center gap-2.5 py-3">
+            <div key={g.id} className={cn('flex items-center', skin.container7)}>
               <div className="min-w-0 flex-1">
-                <div className="text-md text-text">{g.label}</div>
-                <div className="mt-0.5 text-sm leading-snug text-muted">
+                <div className={skin.container8}>{g.label}</div>
+                <div className={skin.secondary4}>
                   {g.description}
                 </div>
               </div>
@@ -637,7 +638,7 @@ export default function AgentSettingsPanel() {
             variant="ghost"
             type="button"
             size="sm"
-            className="px-1"
+            className={skin.action3}
             onClick={() => savePresets([
               ...presetEntries,
               {
@@ -655,7 +656,7 @@ export default function AgentSettingsPanel() {
       <SectionCard>
         {presetEntries.length === 0
           ? (
-              <div className="py-4 text-base text-faint">
+              <div className={skin.hint2}>
                 暂无预置消息，聊天面板空会话时不再显示快捷指令。
               </div>
             )
@@ -663,11 +664,11 @@ export default function AgentSettingsPanel() {
               presetEntries.map(({ key, preset: p }, i) => (
                 <div
                   key={key}
-                  className="mb-2 rounded-lg bg-panel-soft px-3 py-2 last:mb-0"
+                  className={skin.container9}
                 >
-                  <div className="flex items-center gap-2">
+                  <div className={cn('flex items-center', skin.container)}>
                     <span
-                      className="w-4 flex-none text-right text-sm text-faint"
+                      className={cn('w-4 flex-none text-right', skin.hint3)}
                       aria-hidden
                     >
                       {i + 1}
@@ -678,7 +679,7 @@ export default function AgentSettingsPanel() {
                       placeholder="标题（聊天面板按钮上显示）"
                       onChange={e => editPreset(i, { title: e.target.value })}
                       onBlur={() => savePresets(presetEntries)}
-                      className="min-w-0 flex-1 text-md font-semibold"
+                      className={cn('min-w-0 flex-1', skin.Input)}
                     />
                     <IconBtn
                       title="删除这条预置消息"
@@ -694,7 +695,7 @@ export default function AgentSettingsPanel() {
                     rows={3}
                     onChange={e => editPreset(i, { text: e.target.value })}
                     onBlur={() => savePresets(presetEntries)}
-                    className="mt-1.5 resize-y text-base leading-[1.65]"
+                    className={cn('resize-y', skin.Textarea2)}
                   />
                 </div>
               ))

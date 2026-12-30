@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@import "react-zmage/style.css";
+@import "./shared/theme-default.generated.css";
+@import "./shared/tokens.css";
+@import "./shared/base.css";
+@import "./shared/pdf.css";
+@import "./classic/index.css";
+@import "./glass/index.css";
+
+@plugin "@tailwindcss/typography";
+
+/* Streamdown 在运行时拼接类名，需要显式扫描。 */
+@source "../../../node_modules/streamdown/dist/*.js";
+
+@custom-variant classic (&:where([data-ui-style="classic"] *));
+@custom-variant glass (&:where([data-ui-style="glass"] *));
+@custom-variant app-motion-reduce (&:where(:root[data-motion="reduce"] *));

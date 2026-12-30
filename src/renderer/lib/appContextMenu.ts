@@ -5,7 +5,8 @@
  * 默认无菜单，即无反应）。外部网页（预览子视图无 preload，加载任意 http）不经此模块。
  */
 
-import { MENU_SEPARATOR_CLS } from '@renderer/styles/menu'
+import { appContextMenu as skin } from '@renderer/themes/parts/lib'
+import { MENU_SEPARATOR_CLS } from '@renderer/themes/shared/menu'
 
 /**
  * @description 菜单项：可点项或分隔线。
@@ -75,7 +76,7 @@ function openMenu(x: number, y: number, items: ContextMenuItem[]): void {
     closeMenu()
   }
   const panel = document.createElement('div')
-  panel.className = 'absolute min-w-[8.5rem] rounded-md border border-panel-border bg-chipbg p-1 text-sm shadow-pb-float'
+  panel.className = `absolute min-w-[8.5rem] ${skin.openMenu}`
   for (const item of items) {
     if (item === 'separator') {
       const sep = document.createElement('div')
@@ -87,10 +88,10 @@ function openMenu(x: number, y: number, items: ContextMenuItem[]): void {
     btn.type = 'button'
     const enabled = item.enabled !== false
     btn.className
-      = `flex w-full items-center rounded px-2.5 py-1.5 text-left text-sm ${
+      = `flex w-full items-center text-left ${skin.openMenu2} ${
         enabled
-          ? 'cursor-pointer text-muted hover:bg-hover hover:text-text'
-          : 'cursor-default text-faint opacity-50'}`
+          ? `cursor-pointer ${skin.openMenu3}`
+          : `cursor-default ${skin.openMenu4}`}`
     btn.textContent = item.label
     btn.onmousedown = e => e.stopPropagation()
     btn.onclick = () => {

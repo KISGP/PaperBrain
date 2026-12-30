@@ -30,7 +30,8 @@ import { logger } from '@renderer/lib/logger'
 import { isUiMotionReduced } from '@renderer/lib/motion'
 import { onPanelSettled } from '@renderer/lib/panelTransition'
 import { isPaperView, useUiStore } from '@renderer/store/store'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { InspectorDrawer as skin } from '@renderer/themes/parts/papers'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { authorsText } from '@shared/lib/paperOrder'
 import { type PaperDetail, type PaperPage } from '@shared/types'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -325,34 +326,34 @@ export default function InspectorDrawer() {
     ? (
         <div
           className={cn(
-            'size-full min-w-0 overflow-y-auto bg-panel',
-            !floating && 'border-l border-panel-border',
+            `size-full min-w-0 overflow-y-auto ${skin.panel}`,
+            !floating && skin.divBorderL,
           )}
         >
           {/* 身份区：标题/作者/venue·年 + 阅读进度环 + 顶部图标操作行（随内容滚动） */}
-          <div className="relative z-40 px-4 pt-11 pb-3 [-webkit-app-region:no-drag]">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs text-faint">论文详情</span>
+          <div className={cn('relative z-40 [-webkit-app-region:no-drag]', skin.pb3)}>
+            <div className={cn('flex items-center justify-between', skin.container)}>
+              <span className={skin.hint}>论文详情</span>
             </div>
 
-            <div className="text-lg leading-[1.4] font-semibold text-text">
+            <div className={skin.heading}>
               <MathText text={p.title} />
             </div>
             {/* 进度环钉在作者首行右端：作者换行只向下延展，不推移环 */}
-            <div className="mt-1 flex items-start justify-between gap-2">
-              <div className="min-w-0 text-sm leading-snug text-muted select-text">
+            <div className={cn('flex items-start justify-between', skin.container2)}>
+              <div className={cn('min-w-0 select-text', skin.secondary)}>
                 {authorsText(p)}
               </div>
               <ProgressRing paper={p} onPatch={(id, patch) => void patchPaper(id, patch)} />
             </div>
-            <div className="mt-1 truncate text-sm text-muted">
+            <div className={skin.secondary2}>
               {[
                 p.venue,
                 dateTextOf(p),
               ].filter(Boolean).join(' · ')}
             </div>
 
-            <div className="relative mt-2.5 flex items-center gap-0.5">
+            <div className={cn('relative flex items-center', skin.container3)}>
               {paperUrl(p)
                 ? (
                     <IconBtn
@@ -402,7 +403,7 @@ export default function InspectorDrawer() {
                 title="删除论文"
                 aria-label="删除论文"
                 onClick={() => setConfirmDel(true)}
-                className="ml-auto text-muted hover:bg-danger-soft hover:text-danger-text"
+                className={skin.secondary3}
               >
                 <Trash2 />
               </Button>
@@ -441,7 +442,7 @@ export default function InspectorDrawer() {
             onToggle={() => setCommentsCollapsed(v => !v)}
           >
             <ErrorBoundary>
-              <Suspense fallback={<Spinner className="m-2" />}>
+              <Suspense fallback={<Spinner className={skin.Spinner} />}>
                 <CommentBox paper={p} onPatch={(id, patch) => void patchPaper(id, patch)} />
               </Suspense>
             </ErrorBoundary>
@@ -479,7 +480,7 @@ export default function InspectorDrawer() {
       onPointerCancel={e => finishResize(e, false)}
       onLostPointerCapture={e => finishResize(e, false)}
       onDoubleClick={() => commitWidth(INSPECTOR_DEFAULT)}
-      className="absolute inset-y-0 left-0 z-40 w-1 cursor-col-resize touch-none bg-transparent transition-colors [-webkit-app-region:no-drag] hover:bg-accent-line/70 active:bg-accent/50"
+      className={cn('absolute inset-y-0 left-0 z-40 w-1 cursor-col-resize touch-none [-webkit-app-region:no-drag]', skin.divBgTransparent)}
     />
   )
 
@@ -512,8 +513,8 @@ export default function InspectorDrawer() {
                 }}
                 onCancel={() => setConfirmDel(false)}
               >
-                <div className="mt-2 text-base break-all text-text">{p.title}</div>
-                <div className="mt-2 text-sm leading-relaxed text-muted">
+                <div className={cn('break-all', skin.container4)}>{p.title}</div>
+                <div className={skin.secondary4}>
                   将删除该论文及其附件、标注与图表，且不可恢复。
                 </div>
               </ConfirmDialog>
@@ -528,7 +529,7 @@ export default function InspectorDrawer() {
       <>
         <aside
           ref={elRef}
-          className="workspace-inspector relative flex-none overflow-hidden border-0 bg-panel p-0"
+          className={cn('workspace-inspector relative flex-none overflow-hidden', skin.aside)}
           style={{ '--inspector-width': `${panelWidth}px` } as React.CSSProperties}
           inert={!open}
           aria-live="polite"
@@ -539,9 +540,9 @@ export default function InspectorDrawer() {
           /* 未选中占位态：开关开着但没有选中论文时给出指引 */
                 open
                   ? (
-                      <div className="flex size-full flex-col items-center justify-center gap-2 border-l border-panel-border bg-panel px-6 text-center">
-                        <PanelRight size={20} className="text-faint" />
-                        <span className="text-sm leading-relaxed text-faint">
+                      <div className={cn('flex size-full flex-col items-center justify-center text-center', skin.divBorderL2)}>
+                        <PanelRight size={20} className={skin.PanelRight} />
+                        <span className={skin.hint2}>
                           在列表中选择一篇论文查看详情
                         </span>
                       </div>
@@ -565,14 +566,14 @@ export default function InspectorDrawer() {
             <>
               <div
                 ref={floatBackdropRef}
-                className="fixed inset-0 bg-black/20"
+                className={cn('fixed inset-0', skin.divBgBlack)}
                 style={{ zIndex: OVERLAY_Z.modal }}
                 onClick={() => setInspectorOpen(false)}
                 aria-hidden="true"
               />
               <aside
                 ref={elRef}
-                className="fixed inset-y-3 right-3 flex min-h-0 flex-col overflow-hidden rounded-xl border border-panel-border bg-panel shadow-pb-float"
+                className={cn('fixed inset-y-3 right-3 flex min-h-0 flex-col overflow-hidden', skin.aside2)}
                 style={{
                   'zIndex': OVERLAY_Z.modal,
                   '--inspector-width': `${panelWidth}px`,
@@ -586,7 +587,7 @@ export default function InspectorDrawer() {
                     )
                   : (
                       <div className="flex size-full items-center justify-center">
-                        <Spinner className="size-5 text-faint" />
+                        <Spinner className={skin.Spinner2} />
                       </div>
                     )}
                 {resizeHandle}

@@ -6,8 +6,10 @@ import Segmented from '@renderer/components/ui/Segmented'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { OVERLEAF_NOT_CONNECTED_HINT } from '@renderer/features/latex/lib/overleafLabels'
 import { overleafProjectsQueryOptions, overleafStatusQueryOptions } from '@renderer/features/latex/lib/overleafQueries'
+import { cn } from '@renderer/lib/cn'
 import { emit } from '@renderer/lib/ipc'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { OverleafProjectDialog as skin } from '@renderer/themes/parts/latex'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { type OverleafProjectImportResult, type OverleafProjectSummary } from '@shared/overleaf'
 import { useQuery } from '@tanstack/react-query'
 import { LoaderCircle } from 'lucide-react'
@@ -99,27 +101,27 @@ export default function OverleafProjectDialog({
       dismissOnBackdrop
       escClose
       ariaLabelledBy={titleId}
-      panelClassName="w-[28rem] p-5"
+      panelClassName={`w-[28rem] ${skin.ModalShell}`}
     >
-      <h2 id={titleId} className="text-md font-semibold text-text">新建 Overleaf 项目</h2>
+      <h2 id={titleId} className={skin.h2}>新建 Overleaf 项目</h2>
       <form
-        className="mt-4 space-y-3"
+        className={skin.form}
         onSubmit={(event) => {
           event.preventDefault()
           void submit()
         }}
       >
         {account.isPending
-          ? <p className="text-sm text-muted" role="status">正在读取 Overleaf 账号状态…</p>
+          ? <p className={skin.secondary} role="status">正在读取 Overleaf 账号状态…</p>
           : account.isError
             ? (
-                <div className="flex items-center justify-between gap-3 text-sm text-muted">
+                <div className={cn('flex items-center justify-between', skin.secondary2)}>
                   <span role="alert">读取 Overleaf 账号状态失败。</span>
                   <Button variant="ghost" size="sm" disabled={account.isFetching} onClick={() => void account.refetch()}>重试</Button>
                 </div>
               )
             : !connected
-                ? <p className="text-sm text-muted">{OVERLEAF_NOT_CONNECTED_HINT}</p>
+                ? <p className={skin.secondary}>{OVERLEAF_NOT_CONNECTED_HINT}</p>
                 : (
                     <>
                       <fieldset disabled={busy || Boolean(created)}>
@@ -135,7 +137,7 @@ export default function OverleafProjectDialog({
                       </fieldset>
                       {mode === 'create'
                         ? (
-                            <label className="block space-y-1 text-sm text-text">
+                            <label className={cn('block', skin.label)}>
                               <span>项目名称</span>
                               <Input
                                 autoFocus
@@ -147,22 +149,22 @@ export default function OverleafProjectDialog({
                             </label>
                           )
                         : projects.isPending
-                          ? <p className="text-sm text-muted" role="status">正在读取 Overleaf 项目…</p>
+                          ? <p className={skin.secondary} role="status">正在读取 Overleaf 项目…</p>
                           : projects.isError
                             ? (
-                                <div className="flex items-center justify-between gap-3 text-sm text-muted">
+                                <div className={cn('flex items-center justify-between', skin.secondary2)}>
                                   <span role="alert">读取 Overleaf 项目失败。</span>
                                   <Button variant="ghost" size="sm" disabled={projects.isFetching} onClick={() => void projects.refetch()}>重试</Button>
                                 </div>
                               )
                             : projects.data.length === 0
-                              ? <p className="text-sm text-muted">当前账号没有可绑定的项目。</p>
+                              ? <p className={skin.secondary}>当前账号没有可绑定的项目。</p>
                               : (
                                   <fieldset className="min-w-0" disabled={busy}>
-                                    <legend className="mb-1 text-sm text-text">选择 Overleaf 项目</legend>
-                                    <div className="max-h-48 overflow-y-auto rounded-md border border-hairline p-1">
+                                    <legend className={skin.legend}>选择 Overleaf 项目</legend>
+                                    <div className={cn('max-h-48 overflow-y-auto', skin.container)}>
                                       {projects.data.map(project => (
-                                        <label key={project.id} className="flex min-w-0 cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-text hover:bg-hover">
+                                        <label key={project.id} className={cn('flex min-w-0 cursor-pointer items-center', skin.label2)}>
                                           <Radio
                                             name={`${titleId}-project`}
                                             checked={selectedId === project.id}
@@ -174,7 +176,7 @@ export default function OverleafProjectDialog({
                                             }}
                                             className="shrink-0"
                                           />
-                                          <span className="truncate" title={project.name}>{project.name}</span>
+                                          <span className={skin.label3} title={project.name}>{project.name}</span>
                                         </label>
                                       ))}
                                     </div>
@@ -182,7 +184,7 @@ export default function OverleafProjectDialog({
                                 )}
                     </>
                   )}
-        {error && <p className="text-sm wrap-break-word text-danger-text" role="alert">{error}</p>}
+        {error && <p className={cn('wrap-break-word', skin.pTextDangerText)} role="alert">{error}</p>}
         <DialogFooter
           cancel={{ onClick: onClose, disabled: busy }}
           confirm={account.isSuccess && !connected
@@ -202,7 +204,7 @@ export default function OverleafProjectDialog({
                       ? '创建并绑定'
                       : '下载并绑定',
                 icon: busy
-                  ? <LoaderCircle className="animate-spin" />
+                  ? <LoaderCircle className={skin.LoaderCircle} />
                   : undefined,
                 submit: true,
                 disabled: busy || !canSubmit,

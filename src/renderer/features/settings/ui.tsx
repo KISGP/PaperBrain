@@ -5,6 +5,7 @@
 import InfoTip from '@renderer/components/ui/InfoTip'
 import { Input } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
+import { ui as skin } from '@renderer/themes/parts/settings'
 import { type ReactNode } from 'react'
 
 /**
@@ -22,8 +23,8 @@ export function DetailField({
   className?: string
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'>) {
   return (
-    <div className={cn('flex items-center gap-3 py-1.5', className)}>
-      <span className={cn(labelWidth, 'flex-none text-sm text-muted')}>{label}</span>
+    <div className={cn(`flex items-center ${skin.container}`, className)}>
+      <span className={cn(labelWidth, `flex-none ${skin.secondary}`)}>{label}</span>
       <Input {...input} className="min-w-0 flex-1" />
     </div>
   )
@@ -45,21 +46,21 @@ export function SettingRow({
   control?: ReactNode
 }) {
   return (
-    <div className="flex items-center gap-6 py-3.5">
+    <div className={cn('flex items-center', skin.container2)}>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-md text-text">
-          <span className="truncate">{label}</span>
+        <div className={cn('flex items-center', skin.container3)}>
+          <span className={skin.label}>{label}</span>
           {description
             ? <InfoTip content={description} />
             : null}
         </div>
         {note
-          ? <div className="mt-1 text-sm leading-normal text-muted">{note}</div>
+          ? <div className={skin.secondary2}>{note}</div>
           : null}
       </div>
       {control
         ? (
-            <div className="flex w-55 flex-none items-center justify-end gap-2">{control}</div>
+            <div className={cn('flex w-55 flex-none items-center justify-end', skin.container4)}>{control}</div>
           )
         : null}
     </div>
@@ -77,9 +78,9 @@ export function GroupCaption({
   action?: ReactNode
 }) {
   return (
-    <div className="mt-10 mb-1 flex items-center gap-3 first:mt-0">
-      <span className="flex-none text-lg font-semibold text-text">{children}</span>
-      <span className="h-px flex-1 bg-hairline" aria-hidden />
+    <div className={cn('flex items-center', skin.container5)}>
+      <span className={cn('flex-none', skin.heading)}>{children}</span>
+      <span className={cn('h-px flex-1', skin.spanBgHairline)} aria-hidden />
       {action
         ? <span className="flex-none">{action}</span>
         : null}

@@ -1,0 +1,31 @@
+export const Wordbook = {
+  Textarea: 'classic:rounded-none classic:p-0 classic:leading-[1.55] classic:text-muted',
+  Textarea2: 'classic:text-base',
+  Textarea3: 'classic:mt-0.5 classic:text-sm',
+  workspaceBar: 'classic:gap-2 classic:py-2 classic:pr-titlebar-reserve classic:pl-3.5',
+  container: 'classic:gap-0.5',
+  action: 'classic:bg-hover classic:text-text',
+  accent: 'classic:text-accent classic:hover:text-accent',
+  container2: 'classic:gap-2 classic:rounded-lg classic:border classic:border-chipborder classic:bg-panel classic:p-3 classic:shadow-pb-float',
+  label: 'classic:gap-1',
+  hint: 'classic:text-xs classic:text-faint',
+  container3: 'classic:gap-2 classic:pt-0.5',
+  container4: 'classic:px-2.5 classic:py-1.5',
+  hint2: 'classic:py-16 classic:text-base classic:text-faint',
+  li: 'classic:my-0.75 classic:gap-2 classic:rounded-md classic:border classic:border-hairline classic:bg-panel-soft classic:px-2.5 classic:py-1.75 classic:transition-colors classic:hover:border-chipborder classic:hover:bg-hover',
+  heading: 'classic:text-base classic:font-semibold classic:text-text',
+  action2: 'classic:mt-0.5 classic:opacity-0 classic:group-hover:opacity-100 classic:focus-visible:opacity-100',
+  container5: 'classic:pt-3 classic:pr-3 classic:pl-5',
+  secondary: 'classic:text-sm classic:text-muted',
+  pb5: 'classic:px-5 classic:pt-2 classic:pb-5',
+  heading2: 'classic:text-lg classic:leading-relaxed classic:font-semibold classic:text-text',
+  divBorderT: 'classic:mt-4 classic:border-t classic:border-hairline classic:pt-4',
+}
+
+export const WordbookGrid = {
+  action: 'classic:gap-1.5 classic:rounded-md classic:border classic:border-hairline classic:bg-panel-soft classic:px-3 classic:py-2.5 classic:hover:border-chipborder',
+  heading: 'classic:line-clamp-2 classic:pr-5 classic:text-md classic:leading-5 classic:font-semibold classic:text-text',
+  secondary: 'classic:line-clamp-3 classic:text-sm classic:leading-4.5 classic:text-muted',
+  hint: 'classic:text-faint',
+  action2: 'classic:opacity-0 classic:group-focus-within:opacity-100 classic:group-hover:opacity-100',
+}

@@ -2,6 +2,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@renderer/features/pdf/lib/pdfTheme'
 import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { cn } from '@renderer/lib/cn'
+import { Thumbnails as skin } from '@renderer/themes/parts/pdf'
 import { type KeyboardEvent, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from 'react-window'
 
@@ -152,16 +153,16 @@ const Thumb = memo(({
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className={cn('size-full border border-panel-border', status !== 'ready' && 'invisible')}
+        className={cn(`size-full ${skin.canvas}`, status !== 'ready' && 'invisible')}
         style={pdfBitmapStyle(pdfTheme)}
       />
       {status === 'failed' && (
-        <div className="absolute inset-0 flex items-center justify-center border border-panel-border bg-chipbg text-2xs text-faint">
+        <div className={cn('absolute inset-0 flex items-center justify-center', skin.placeholder)}>
           无法预览
         </div>
       )}
       {status === 'loading' && (
-        <div className={cn('absolute inset-0 border border-panel-border bg-chipbg', canRender && 'animate-[skel-pulse_1.6s_ease-in-out_infinite]')} />
+        <div className={cn(`absolute inset-0 ${skin.loading}`, canRender && skin.skeleton)} />
       )}
     </div>
   )
@@ -318,7 +319,7 @@ function Thumbnails({
     <div
       ref={setElement}
       data-thumbs-root
-      className="size-full overflow-x-hidden overflow-y-auto bg-panel [overflow-anchor:none] focus-visible:inset-ring-1 focus-visible:inset-ring-accent"
+      className={cn('size-full overflow-x-hidden overflow-y-auto [overflow-anchor:none] focus-visible:inset-ring-1 focus-visible:inset-ring-accent', skin.list)}
       role="region"
       aria-label="页面缩略图"
       aria-keyshortcuts="ArrowUp ArrowDown Home End"
@@ -334,7 +335,7 @@ function Thumbnails({
         }
       }}
     >
-      <div role="list" className="relative mx-auto w-35 max-w-full" style={{ height: offsets[heights.length] }}>
+      <div role="list" className={cn('relative w-35 max-w-full', skin.item)} style={{ height: offsets[heights.length] }}>
         {items.map(({ index, size, offset }) => {
           const n = index + 1
           const current = n === page
@@ -363,8 +364,8 @@ function Thumbnails({
                 type="button"
                 tabIndex={-1}
                 className={cn(
-                  'flex size-full flex-col items-center rounded border-0 bg-transparent focus-visible:ring-2 focus-visible:ring-accent',
-                  current ? 'ring-1 ring-accent' : 'hover:bg-hover',
+                  `flex size-full flex-col items-center ${skin.thumbnail}`,
+                  current ? skin.selected : skin.idle,
                 )}
                 style={{ gap: BUTTON_GAP, padding: BUTTON_PADDING }}
                 aria-current={current ? 'true' : undefined}
@@ -384,7 +385,7 @@ function Thumbnails({
                   end={offset + size}
                 />
                 <span
-                  className={cn('text-xs select-none', current ? 'text-accent' : 'text-faint')}
+                  className={cn(`select-none ${skin.label}`, current ? skin.accent : skin.hint)}
                   style={{ lineHeight: `${LABEL_HEIGHT}px` }}
                 >
                   {n}

@@ -1,5 +1,7 @@
+import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { isUiMotionReduced } from '@renderer/lib/motion'
+import { chatInputLight as skin } from '@renderer/themes/parts/agent'
 import gsap from 'gsap'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 
@@ -215,8 +217,7 @@ export function ChatInputLight({ active, charge }: LightProps) {
           aria-hidden="true"
           width={896}
           height={200}
-          className="pointer-events-none absolute bottom-0 left-0 -z-1 h-25 max-h-full w-full rounded-[inherit] opacity-0"
-          style={{ background: 'linear-gradient(transparent 60%, color-mix(in srgb, var(--color-accent) 18%, transparent))' }}
+          className={cn('chat-input-light pointer-events-none absolute bottom-0 left-0 -z-1 h-25 max-h-full w-full', skin.canvas)}
         />
       )
     : null

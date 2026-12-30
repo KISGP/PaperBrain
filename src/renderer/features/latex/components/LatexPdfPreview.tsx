@@ -1,27 +1,29 @@
 import LatexPdfViewport, { type LatexPreviewPosition } from '@renderer/features/latex/components/LatexPdfViewport'
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import { useLatexPdfDocument } from '@renderer/features/latex/hooks/useLatexPdfDocument'
+import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
+import { LatexPdfPreview as skin } from '@renderer/themes/parts/latex'
 import { FileWarning } from 'lucide-react'
 import { type ReactNode, type Ref, type RefObject, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { type LatexCompileViewState } from './LatexDockviewPanels'
 
 function PaperSkeleton({ compiling }: { compiling: boolean }) {
   return (
-    <div role="status" className="aspect-210/297 w-full overflow-hidden bg-panel px-[8%] pt-[11%] shadow-md ring-1 ring-hairline">
+    <div role="status" className={cn('aspect-210/297 w-full overflow-hidden', skin.panel)}>
       <span className="sr-only">{compiling ? '正在编译 PDF' : '正在加载 PDF'}</span>
-      <div aria-hidden="true" className="text-muted">
-        <div className="mx-auto aspect-26/1 w-4/5 rounded bg-current opacity-25" />
-        <div className="mx-auto mt-[3%] aspect-18/1 w-1/3 rounded bg-current opacity-15" />
-        <div className="mt-[10%] grid grid-cols-2 gap-[5%]">
+      <div aria-hidden="true" className={skin.secondary}>
+        <div className={cn('aspect-26/1 w-4/5', skin.divBgCurrent)} />
+        <div className={cn('aspect-18/1 w-1/3', skin.divBgCurrent2)} />
+        <div className={cn('grid grid-cols-2', skin.container)}>
           {['left', 'right'].map(column => (
             <div key={column}>
-              {column === 'right' && <div className="mb-[6%] aspect-5/3 rounded bg-current opacity-10" />}
+              {column === 'right' && <div className={cn('aspect-5/3', skin.divBgCurrent3)} />}
               {[1, 2, 3, 4].map(section => (
-                <div key={section} className="mb-[9%]">
-                  {section === 1 && <div className="mb-[6%] aspect-10/1 w-2/5 rounded bg-current opacity-20" />}
+                <div key={section} className={skin.container2}>
+                  {section === 1 && <div className={cn('aspect-10/1 w-2/5', skin.divBgCurrent4)} />}
                   {[96, 100, 93, 99, 95, 98, 92, 97, 58].map(width => (
-                    <div key={width} className="mb-[3%] rounded-sm bg-current pt-[2.6%] opacity-15" style={{ width: `${width}%` }} />
+                    <div key={width} className={skin.container3} style={{ width: `${width}%` }} />
                   ))}
                 </div>
               ))}
@@ -101,7 +103,7 @@ export default function LatexPdfPreview({
   }
   if (error) {
     message = (
-      <span className="flex max-w-md items-center gap-2 text-danger-text">
+      <span className={cn('flex max-w-md items-center', skin.spanTextDangerText)}>
         <FileWarning size={16} className="flex-none" />
         <span>{error}</span>
       </span>
@@ -127,7 +129,7 @@ export default function LatexPdfPreview({
         ? <PaperSkeleton compiling={compiling} />
         : null}
       empty={message && (
-        <div className="flex h-full min-h-48 items-center justify-center text-center text-sm text-muted">
+        <div className={cn('flex h-full min-h-48 items-center justify-center text-center', skin.secondary2)}>
           {message}
         </div>
       )}

@@ -1,5 +1,7 @@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@renderer/components/ui/Tooltip'
 import { usePaperWindowRev } from '@renderer/features/papers/store/windowRev'
+import { cn } from '@renderer/lib/cn'
+import { ReadingCurve as skin } from '@renderer/themes/parts/papers'
 import { memo, useId, useMemo, useState } from 'react'
 
 /**
@@ -48,7 +50,7 @@ export const ReadingCurve = memo(({ days }: { days: Record<string, number> }) =>
           <div
             role="img"
             aria-label={`近 30 天阅读记录，累计${readingDuration(curve.values.reduce((sum, n) => sum + n, 0))}`}
-            className="relative h-6.5 w-full text-accent"
+            className={cn('relative h-6.5 w-full', skin.accent)}
             onPointerMove={(event) => {
               const rect = event.currentTarget.getBoundingClientRect()
               if (rect.width)
@@ -69,14 +71,14 @@ export const ReadingCurve = memo(({ days }: { days: Record<string, number> }) =>
             {hover !== null && (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute size-1.5 -translate-1/2 rounded-full bg-accent ring-1 ring-panel"
+                className={cn('pointer-events-none absolute -translate-1/2', skin.label)}
                 style={{ left: `${hover / last * 100}%`, top: `${curve.heights[hover] / 26 * 100}%` }}
               />
             )}
           </div>
         </TooltipTrigger>
         {hover !== null && (
-          <TooltipContent className="tabular-nums">
+          <TooltipContent className={skin.TooltipContent}>
             {`${dates[hover]} · ${readingDuration(curve.values[hover], true)}`}
           </TooltipContent>
         )}

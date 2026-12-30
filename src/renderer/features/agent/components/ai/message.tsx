@@ -5,6 +5,7 @@
 
 import type * as React from 'react'
 import { cn } from '@renderer/lib/cn'
+import { message as skin } from '@renderer/themes/parts/agent'
 
 function MessageGroup({ className, ...props }: React.ComponentProps<'div'>) {
   return <div data-slot="message-group" className={cn('flex min-w-0 flex-col', className)} {...props} />
@@ -29,7 +30,7 @@ function MessageAvatar({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="message-avatar"
-      className={cn('flex w-fit shrink-0 items-center justify-center self-end overflow-hidden rounded-full bg-chipbg', className)}
+      className={cn(`flex w-fit shrink-0 items-center justify-center self-end overflow-hidden ${skin.container}`, className)}
       {...props}
     />
   )

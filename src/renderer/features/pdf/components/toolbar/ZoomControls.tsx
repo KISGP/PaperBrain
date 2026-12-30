@@ -1,6 +1,8 @@
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import { type PdfViewportEngine } from '@renderer/features/pdf/lib/viewportEngine'
+import { cn } from '@renderer/lib/cn'
+import { ZoomControls as skin } from '@renderer/themes/parts/pdf'
 import { ChevronLeft, ChevronRight, Minus, MoveHorizontal, MoveVertical, Plus } from 'lucide-react'
 import { useStore } from 'zustand'
 import { type PdfToolbarProps, TB } from './toolbar'
@@ -9,7 +11,7 @@ export function ZoomControls({ pageCount, page, goPage, engine, setScale, onFitW
   return (
     <>
       <div
-        className="flex flex-none items-center gap-1 whitespace-nowrap"
+        className={cn('flex flex-none items-center whitespace-nowrap', skin.container)}
         role="group"
         aria-label="分页"
       >
@@ -23,12 +25,12 @@ export function ZoomControls({ pageCount, page, goPage, engine, setScale, onFitW
           <ChevronLeft />
         </Button>
         <Input
-          className="h-7 w-10 flex-none px-0 text-center text-sm"
+          className={cn('h-7 w-10 flex-none text-center', skin.Input)}
           aria-label="当前页码"
           value={page}
           onChange={e => goPage(parseInt(e.target.value || '1', 10))}
         />
-        <span className="flex-none text-sm whitespace-nowrap text-faint">
+        <span className={cn('flex-none whitespace-nowrap', skin.hint)}>
           /
           {' '}
           {pageCount || 0}
@@ -43,8 +45,8 @@ export function ZoomControls({ pageCount, page, goPage, engine, setScale, onFitW
           <ChevronRight />
         </Button>
       </div>
-      <div className="mx-2 h-5 w-px bg-hairline" />
-      <div className="flex flex-none items-center gap-1">
+      <div className={cn('h-5 w-px', skin.divBgHairline)} />
+      <div className={cn('flex flex-none items-center', skin.container)}>
         <Button
           variant="ghost"
           className={TB}
@@ -53,7 +55,7 @@ export function ZoomControls({ pageCount, page, goPage, engine, setScale, onFitW
         >
           <Minus />
         </Button>
-        <span className="w-10 flex-none text-center text-sm text-muted tabular-nums">
+        <span className={cn('w-10 flex-none text-center', skin.secondary)}>
           <ScalePercent engine={engine} />
           %
         </span>

@@ -1,0 +1,66 @@
+:root[data-ui-style="glass"] {
+  & :is(.workspace-shell, .latex-studio) {
+    background-image: var(--surface-wash);
+  }
+
+  /* 左栏保持原网格轨道和拖动范围，收起后仍有足够宽度容纳图标。 */
+  & .workspace-rail {
+    margin-block: var(--surface-gap);
+    height: calc(100% - 2 * var(--surface-gap));
+    border-radius: var(--surface-radius);
+  }
+
+  & .workspace-body {
+    border: 1px solid var(--color-chipborder);
+    border-radius: var(--surface-radius);
+    box-shadow: var(--shadow-pb-md);
+  }
+
+  & .workspace-nav {
+    margin: var(--surface-gap);
+    border: 0;
+    border-radius: var(--surface-radius);
+    background-image: var(--surface-wash);
+  }
+
+  & .workspace-inspector {
+    border-radius: var(--surface-radius) 0 0 var(--surface-radius);
+    box-shadow: var(--shadow-pb-float);
+  }
+
+  & .workspace-bar, & .paper-toolbar {
+    border-bottom: 1px solid transparent;
+    background: linear-gradient(to bottom, var(--color-win), transparent);
+  }
+
+  & .library-actions {
+    border-radius: 2rem;
+    padding: 0.2rem 0.35rem;
+  }
+
+  & .window-actions button, & .reader-tab, & .library-actions button,
+  & .workspace-rail nav button, & .workspace-nav button {
+    border-radius: 2rem;
+  }
+
+  & .reader-tabs {
+    background: var(--surface-wash);
+  }
+
+  & .document-nav {
+    border-radius: var(--surface-radius);
+    border-right: 0;
+    background-image: var(--surface-wash);
+  }
+
+  & .markdown-dock {
+    background: transparent;
+    border-bottom-color: transparent;
+    pointer-events: none;
+  }
+
+  & .markdown-tools {
+    pointer-events: auto;
+    border-radius: 2rem;
+  }
+}

@@ -1,5 +1,6 @@
 import { cn } from '@renderer/lib/cn'
 import { useTabIndicator } from '@renderer/lib/useTabIndicator'
+import { Segmented as skin } from '@renderer/themes/parts/components'
 import { useRef } from 'react'
 
 interface SegmentedProps<T extends string | number> {
@@ -33,8 +34,8 @@ export default function Segmented<T extends string | number>({
     <div
       ref={listRef}
       className={cn(
-        'relative flex h-8 w-full gap-0.5 rounded-md border border-chipborder bg-panel p-0.5',
-        disabled && 'pointer-events-none opacity-50',
+        `pb-segments relative flex h-(--control-height) w-full ${skin.pbSegments}`,
+        disabled && `pointer-events-none ${skin.container}`,
       )}
       role="group"
       aria-label={label}
@@ -43,7 +44,7 @@ export default function Segmented<T extends string | number>({
       <div
         ref={cursorRef}
         data-initialized={false}
-        className="pointer-events-none absolute top-0 left-0 rounded bg-primary data-[initialized=true]:transition-[transform,width,height] data-[initialized=true]:duration-200 data-[initialized=true]:ease-out"
+        className={cn('pointer-events-none absolute top-0 left-0', skin.container2)}
       />
       {options.map((opt) => {
         const active = value === opt.value
@@ -55,10 +56,10 @@ export default function Segmented<T extends string | number>({
             aria-pressed={active}
             disabled={disabled}
             className={cn(
-              'relative h-full flex-1 cursor-pointer rounded border-0 text-base transition-colors',
+              `relative h-full flex-1 cursor-pointer ${skin.button}`,
               active
-                ? 'font-medium text-primary-text'
-                : 'bg-transparent text-muted hover:bg-hover hover:text-text',
+                ? skin.label
+                : skin.buttonBgTransparent,
             )}
             onClick={() => onChange(opt.value)}
           >

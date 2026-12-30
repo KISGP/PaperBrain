@@ -1,6 +1,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
 import { PEN_REF_PAGE_WIDTH, penOptionsOf, penWidthFromSlider, penWidthToSlider, strokeD } from '@renderer/lib/penStroke'
+import { PenMenu as skin } from '@renderer/themes/parts/pdf'
 import { X } from 'lucide-react'
 import { useMemo } from 'react'
 import { PenSlider } from './PenSlider'
@@ -32,7 +33,7 @@ export function PenMenu({ penSettings, onPenSettingsChange, userColors, close }:
   )
   return (
     <>
-      <div className="flex flex-wrap items-center gap-1 px-1 pb-1.5">
+      <div className={cn('flex flex-wrap items-center', skin.pb15)}>
         {userColors.map(c => (
           <Button
             key={c.c}
@@ -43,15 +44,15 @@ export function PenMenu({ penSettings, onPenSettingsChange, userColors, close }:
             title={c.desc
               ? `${c.c} · ${c.desc}`
               : c.c}
-            className="size-5 rounded-full transition-transform duration-100 hover:scale-110 active:scale-95"
+            className={skin.action}
             onClick={() => onPenSettingsChange({ color: c.c })}
           >
             <span
               className={cn(
-                'size-5 rounded-full',
+                skin.label,
                 penSettings.color.toLowerCase() === c.c.toLowerCase()
-                  ? 'ring-[1.5px] ring-text'
-                  : 'ring-1 ring-black/10',
+                  ? skin.label2
+                  : skin.label3,
               )}
               style={{ background: c.c }}
             />
@@ -61,7 +62,7 @@ export function PenMenu({ penSettings, onPenSettingsChange, userColors, close }:
           type="button"
           variant="ghost"
           size="icon"
-          className="ml-auto size-5"
+          className={skin.action2}
           aria-label="关闭画笔设置"
           title="关闭画笔设置"
           onClick={close}
@@ -70,7 +71,7 @@ export function PenMenu({ penSettings, onPenSettingsChange, userColors, close }:
         </Button>
       </div>
       {/* 实时样笔预览：色/宽/笔型参数任何改动立即按真实参数重画（笔宽按 800px 基准页宽 1:1 展示） */}
-      <div aria-hidden="true" className="mb-1.5 overflow-hidden rounded-md border border-hairline bg-panel-soft">
+      <div aria-hidden="true" className={cn('overflow-hidden', skin.container)}>
         <svg width="100%" height="48" viewBox="0 0 224 48" preserveAspectRatio="none">
           <path d={penPreviewD} fill={penSettings.color} />
         </svg>

@@ -21,6 +21,7 @@ import {
 import {
   DETECT_CONCURRENCY,
   EXTRACT_CONCURRENCY,
+  isUiStyle,
   LATEX_OVERLEAF_AUTO_SYNC_MINUTES_DEFAULT,
   LATEX_PREVIEW_RETENTION_DEFAULT,
   normalizeRailWidth,
@@ -32,6 +33,7 @@ import {
   SIDEBAR_RECENT_LIMIT,
   TRANSLATE_CACHE_TTL_DEF,
   TRANSLATE_CONCURRENCY,
+  UI_STYLE,
   WORDBOOK_LAYOUT,
 } from '@shared/lib/settingsMeta'
 import { SEARCH_API_KEY_SETTINGS } from '@shared/search/net/keys'
@@ -91,6 +93,7 @@ export function getSettings(core: Core): Json {
     attachmentDeleteWarn: true,
     // 论文列表布局：表格、卡片、网格。
     listLayout: 'table',
+    uiStyle: UI_STYLE.def,
     gridCover3d: false,
     wordbookLayout: WORDBOOK_LAYOUT.def,
     // 论文列表允许同时展开多篇附件。
@@ -159,6 +162,10 @@ export function getSettings(core: Core): Json {
   merged.sidebarRecentLimit = sidebarRecentLimit
   merged.uiFontSize = normalizeUiFontSize(merged.uiFontSize)
   merged.uiMotion = normalizeUiMotion(merged.uiMotion)
+  if (!isUiStyle(merged.uiStyle)) {
+    settingsLog.warn('应用主题无效，已回退到经典风格。')
+    merged.uiStyle = UI_STYLE.def
+  }
   if (typeof merged.gridCover3d !== 'boolean') {
     settingsLog.warn('论文网格 3D 效果设置无效，已回退为关闭。')
     merged.gridCover3d = false
@@ -215,6 +222,8 @@ export function saveSettings(core: Core, patch: Json): Json {
     devicePatch.uiFontSize = normalizeUiFontSize(devicePatch.uiFontSize)
   if (Object.hasOwn(devicePatch, 'uiMotion'))
     devicePatch.uiMotion = normalizeUiMotion(devicePatch.uiMotion)
+  if (Object.hasOwn(devicePatch, 'uiStyle') && !isUiStyle(devicePatch.uiStyle))
+    throw new TypeError('应用主题无效。')
   if (Object.hasOwn(devicePatch, 'gridCover3d') && typeof devicePatch.gridCover3d !== 'boolean')
     throw new TypeError('论文网格 3D 效果设置无效。')
   if (Object.hasOwn(devicePatch, 'wordbookLayout'))

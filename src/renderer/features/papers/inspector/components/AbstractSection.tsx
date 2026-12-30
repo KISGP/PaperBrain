@@ -6,6 +6,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import { Section } from '@renderer/features/papers/inspector/components/primitives'
 import { cn } from '@renderer/lib/cn'
+import { AbstractSection as skin } from '@renderer/themes/parts/papers'
 import { Languages, RefreshCw } from 'lucide-react'
 import { useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -69,10 +70,10 @@ export default function AbstractSection({
       disabled={translating}
       onClick={onTranslate}
       size="icon-sm"
-      className={cn('absolute top-2 right-2', showTranslated && 'text-accent')}
+      className={cn('absolute top-2 right-2', showTranslated && skin.accent)}
     >
       {translating
-        ? <RefreshCw className="animate-spin" />
+        ? <RefreshCw className={skin.RefreshCw} />
         : <Languages />}
     </Button>
   )
@@ -85,7 +86,7 @@ export default function AbstractSection({
       collapsed={collapsed}
       onToggle={onToggle}
     >
-      <div className="text-sm leading-[1.6] whitespace-pre-wrap text-text opacity-90 select-text">
+      <div className={cn('whitespace-pre-wrap select-text', skin.container)}>
         {showTranslated && translated
           ? translated
           : t}

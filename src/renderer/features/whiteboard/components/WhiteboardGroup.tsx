@@ -2,6 +2,8 @@ import { WhiteboardActionsContext } from '@renderer/features/whiteboard/context'
 import { colorValue } from '@renderer/features/whiteboard/lib/colors'
 import { CARD_SUMMARY_MAX_ZOOM } from '@renderer/features/whiteboard/lib/constants'
 import { type WhiteboardNode } from '@renderer/features/whiteboard/types'
+import { cn } from '@renderer/lib/cn'
+import { WhiteboardGroup as skin } from '@renderer/themes/parts/whiteboard'
 import { type NodeProps, NodeResizer, useViewportStore } from '@xyflow/react'
 import { X } from 'lucide-react'
 import { type CSSProperties, use } from 'react'
@@ -28,7 +30,7 @@ export function WhiteboardGroup({ id, data, selected }: NodeProps<WhiteboardNode
       } as CSSProperties}
     >
       <div
-        className="pb-whiteboard-group relative box-border size-full rounded-2xl border border-[color-mix(in_srgb,var(--color-accent)_60%,var(--color-hairline))] bg-[color-mix(in_srgb,var(--color-accent)_4%,transparent)] transition-[border-shape] duration-220 ease-in-out data-[border-style=dashed]:border-dashed data-[border-style=none]:border-solid data-[border-style=solid]:border-solid app-motion-reduce:transition-none"
+        className={cn('pb-whiteboard-group relative box-border size-full', skin.pbWhiteboardGroup)}
         data-selected={selected}
         data-border-style={borderStyle}
         data-summary={summary && actions.editingId !== id}
@@ -45,13 +47,13 @@ export function WhiteboardGroup({ id, data, selected }: NodeProps<WhiteboardNode
             : undefined,
         }}
       >
-        <div className={`absolute top-[0.7rem] left-[0.85rem] max-w-[calc(100%-1.7rem)] truncate text-xs font-semibold text-muted ${showSummaryLabel ? 'text-2xl' : ''}`} title="拖动分组以移动其中的卡片">
+        <div className={cn('absolute top-[0.7rem] left-[0.85rem] max-w-[calc(100%-1.7rem)]', skin.heading, showSummaryLabel ? skin.container : '')} title="拖动分组以移动其中的卡片">
           {actions.editingId === id
             ? (
                 <input
                   autoFocus
                   aria-label="分组名称"
-                  className="nodrag nopan w-48 max-w-full bg-transparent text-xs font-semibold text-muted outline-none"
+                  className={cn('nodrag nopan w-48 max-w-full', skin.input)}
                   value={data.label}
                   onChange={event => actions.changeLabel(id, event.currentTarget.value)}
                   onBlur={() => actions.endEdit(id)}
@@ -87,7 +89,7 @@ export function WhiteboardGroup({ id, data, selected }: NodeProps<WhiteboardNode
       />
       <button
         type="button"
-        className="nodrag nopan pointer-events-none invisible absolute top-0 right-0 z-8 grid size-(--pb-whiteboard-group-delete-size) translate-x-1/2 -translate-y-1/2 scale-[0.86] cursor-pointer place-items-center rounded-full border-2 border-panel bg-[color-mix(in_srgb,var(--color-danger-text)_12%,var(--color-panel))] p-0 text-danger-text opacity-0 shadow-pb-float transition-[opacity,scale,visibility] delay-220 duration-220 ease-in-out hover:bg-danger-text hover:text-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line data-[visible=true]:pointer-events-auto data-[visible=true]:visible data-[visible=true]:scale-100 data-[visible=true]:opacity-100 data-[visible=true]:delay-0 app-motion-reduce:transition-none"
+        className={cn('nodrag nopan pointer-events-none invisible absolute top-0 right-0 z-8 grid translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center data-[visible=true]:pointer-events-auto data-[visible=true]:visible', skin.button)}
         data-visible={selected}
         aria-label="删除分组"
         aria-hidden={!selected}

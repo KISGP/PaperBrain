@@ -5,6 +5,7 @@ import { useLocalSearchLibraryEvents } from '@renderer/features/search/local/hoo
 import { openMatch, openPaper } from '@renderer/features/search/local/lib/openTarget'
 import { useLocalSearchStore } from '@renderer/features/search/local/store'
 import { cn } from '@renderer/lib/cn'
+import { LocalSearch as skin } from '@renderer/themes/parts/search'
 import { Search as SearchIcon } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect } from 'react'
 
@@ -38,7 +39,7 @@ export default function LocalSearch({ tabs }: { tabs: ReactNode }) {
         <Button
           type="submit"
           size="icon"
-          className="size-10 flex-none rounded-full p-0"
+          className={cn('flex-none', skin.action)}
           aria-label="搜索"
           title="搜索"
         >
@@ -49,12 +50,12 @@ export default function LocalSearch({ tabs }: { tabs: ReactNode }) {
   )
 
   return (
-    <div className="absolute inset-0 overflow-auto bg-panel">
-      <div className={cn('relative mx-auto box-border min-h-full max-w-205 px-6', started && 'pt-14 pb-16')}>
+    <div className={cn('absolute inset-0 overflow-auto', skin.panel)}>
+      <div className={cn(`relative box-border min-h-full max-w-205 ${skin.container}`, started && skin.pb16)}>
         {started
           ? (
               <>
-                <div className="mb-3">{tabs}</div>
+                <div className={skin.container2}>{tabs}</div>
                 {searchForm}
                 <LocalSearchResults
                   query={query}
@@ -76,7 +77,7 @@ export default function LocalSearch({ tabs }: { tabs: ReactNode }) {
               </>
             )
           : (
-              <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 max-[700px]:static max-[700px]:mt-[calc(50vh-1.6875rem)] max-[700px]:translate-y-0">
+              <div className={cn('absolute inset-x-6 top-1/2 -translate-y-1/2 max-[700px]:static max-[700px]:translate-y-0', skin.container3)}>
                 <div className="relative">
                   <div className="absolute inset-x-0 bottom-[calc(100%+0.75rem)] max-[700px]:bottom-[calc(100%+0.5rem)]">
                     {tabs}

@@ -1,0 +1,534 @@
+:where([data-ui-style="glass"]) .workspace-shell[data-rail-transition] {
+  transition: grid-template-columns var(--panel-motion);
+}
+
+:where([data-ui-style="glass"]) .workspace-inspector {
+  /* 尽量为列表保留 24rem。两栏放不下时，详情最多占一半。 */
+  width: min(var(--inspector-width), max(min(50%, 280px), 100% - 24rem));
+  transition: width var(--panel-motion), opacity var(--panel-motion);
+}
+
+:where([data-ui-style="glass"]) .workspace-inspector[aria-hidden="true"] {
+  width: 0;
+  opacity: 0;
+}
+
+:where([data-ui-style="glass"]) .workspace-inspector[data-resizing] {
+  transition: none;
+}
+
+:where([data-ui-style="glass"]) .paper-toolbar {
+  transition: padding-right var(--panel-motion);
+}
+
+:where([data-ui-style="glass"]) .trace-collapsible-viewport {
+  height: 0;
+  overflow: hidden;
+  interpolate-size: allow-keywords;
+}
+html:where([data-ui-style="glass"]):not([data-motion="reduce"]) .trace-collapsible-viewport {
+  transition: height 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+:where([data-ui-style="glass"]) [data-slot="trace-collapsible-content"][data-state="open"] > .trace-collapsible-viewport {
+  height: auto;
+}
+
+:where([data-ui-style="glass"]) .modal-shell[data-state="closed"] {
+  opacity: 0;
+}
+:where([data-ui-style="glass"]) .modal-shell[data-state="closed"] > .modal-shell-panel {
+  scale: 0.97;
+}
+html:where([data-ui-style="glass"]):not([data-motion="reduce"]) .modal-shell[data-state] {
+  --modal-shell-duration: 200ms;
+  --modal-shell-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  transition: opacity var(--modal-shell-duration) var(--modal-shell-ease);
+
+  &[data-state="open"] {
+    --modal-shell-duration: 240ms;
+  }
+  & > .modal-shell-panel {
+    transition: scale var(--modal-shell-duration) var(--modal-shell-ease);
+  }
+}
+@starting-style {
+  :where([data-ui-style="glass"]) .modal-shell[data-state="open"] {
+    opacity: 0;
+  }
+  :where([data-ui-style="glass"]) .modal-shell[data-state="open"] > .modal-shell-panel {
+    scale: 0.97;
+  }
+}
+@layer components {
+
+  :where([data-ui-style="glass"]) :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+    outline-offset: 1px;
+  }
+
+  :where([data-ui-style="glass"]) kbd {
+    font-family: inherit;
+    font-size: 0.625rem;
+    border: 1px solid var(--color-chipborder);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--color-faint);
+    background: var(--color-chipbg);
+  }
+
+  :where([data-ui-style="glass"]) ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  :where([data-ui-style="glass"]) ::-webkit-scrollbar-thumb {
+    background: var(--color-scrollbar);
+    border-radius: 6px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  :where([data-ui-style="glass"]) ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-scrollbar-hover);
+  }
+  :where([data-ui-style="glass"]) ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* ===== Markdown 预览（批注卡 / 详情备注共用，基础语法排版） ===== */
+  :where([data-ui-style="glass"]) .md-preview {
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+  :where([data-ui-style="glass"]) .md-preview > :first-child {
+    margin-top: 0;
+  }
+  :where([data-ui-style="glass"]) .md-preview > :last-child {
+    margin-bottom: 0;
+  }
+  :where([data-ui-style="glass"]) .md-preview p {
+    margin: 2px 0;
+  }
+  :where([data-ui-style="glass"]) .md-preview h1,
+  :where([data-ui-style="glass"]) .md-preview h2,
+  :where([data-ui-style="glass"]) .md-preview h3,
+  :where([data-ui-style="glass"]) .md-preview h4 {
+    font-weight: 600;
+    margin: 4px 0 2px;
+  }
+  :where([data-ui-style="glass"]) .md-preview h1 {
+    font-size: 0.8125rem;
+  }
+  :where([data-ui-style="glass"]) .md-preview h2 {
+    font-size: 0.78125rem;
+  }
+  :where([data-ui-style="glass"]) .md-preview h3,
+  :where([data-ui-style="glass"]) .md-preview h4 {
+    font-size: 0.75rem;
+  }
+  :where([data-ui-style="glass"]) .md-preview ul,
+  :where([data-ui-style="glass"]) .md-preview ol {
+    margin: 2px 0;
+    padding-left: 18px;
+  }
+  /* Tailwind Preflight 会重置 list-style，这里按嵌套层级恢复标记 */
+  :where([data-ui-style="glass"]) .md-preview ul {
+    list-style: disc;
+  }
+  :where([data-ui-style="glass"]) .md-preview ol {
+    list-style: decimal;
+  }
+  :where([data-ui-style="glass"]) .md-preview ul ul {
+    list-style: circle;
+  }
+  :where([data-ui-style="glass"]) .md-preview ol ol {
+    list-style: lower-alpha;
+  }
+  :where([data-ui-style="glass"]) .md-preview li {
+    margin: 1px 0;
+  }
+  :where([data-ui-style="glass"]) .md-preview code {
+    border-radius: 3px;
+    background: var(--color-chipbg);
+    padding: 0 3px;
+    font-family: var(--font-pb-mono);
+    font-size: 0.6875rem;
+  }
+  :where([data-ui-style="glass"]) .md-preview pre {
+    margin: 3px 0;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: var(--color-chipbg);
+    overflow-x: auto;
+  }
+  :where([data-ui-style="glass"]) .md-preview pre code {
+    background: transparent;
+    padding: 0;
+  }
+  :where([data-ui-style="glass"]) .md-preview blockquote {
+    margin: 3px 0;
+    padding-left: 8px;
+    border-left: 3px solid var(--color-chipborder);
+    color: var(--color-muted);
+  }
+  :where([data-ui-style="glass"]) .md-preview a {
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+  :where([data-ui-style="glass"]) .md-preview img {
+    max-width: 100%;
+  }
+  :where([data-ui-style="glass"]) .md-preview hr {
+    border: 0;
+    border-top: 1px solid var(--color-hairline);
+  }
+
+  /* ===== md 扩展元素：表格 / 折叠块 / 公式 ===== */
+  :where([data-ui-style="glass"]) .md-preview table {
+    border-collapse: collapse;
+    margin: 3px 0;
+    width: 100%;
+  }
+  :where([data-ui-style="glass"]) .md-preview th,
+  :where([data-ui-style="glass"]) .md-preview td {
+    border: 1px solid var(--color-hairline);
+    padding: 2px 6px;
+    text-align: left;
+    vertical-align: top;
+    position: relative;
+  }
+  :where([data-ui-style="glass"]) .md-preview th {
+    background: var(--color-chipbg);
+    font-weight: 600;
+  }
+  :where([data-ui-style="glass"]) .md-preview .selectedCell {
+    background: var(--color-hover);
+  }
+  :where([data-ui-style="glass"]) .md-preview .column-resize-handle {
+    position: absolute;
+    right: -2px;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--color-accent);
+  }
+  :where([data-ui-style="glass"]) .md-preview .resize-cursor {
+    cursor: col-resize;
+  }
+  :where([data-ui-style="glass"]) .md-preview [data-type="details"] {
+    margin: 3px 0;
+  }
+  :where([data-ui-style="glass"]) .md-preview [data-type="details"] > button {
+    cursor: pointer;
+    border: 0;
+    background: transparent;
+    padding: 0 3px;
+    margin-right: 4px;
+    color: var(--color-muted);
+    font-size: 0.625rem;
+  }
+  :where([data-ui-style="glass"]) .md-preview [data-type="details"] > button:hover {
+    color: var(--color-text);
+  }
+  :where([data-ui-style="glass"]) .md-preview [data-type="details"] > div > [data-type="detailsSummary"] {
+    font-weight: 600;
+  }
+  :where([data-ui-style="glass"]) .md-preview.annotation-comment .math-node.math-select .math-render {
+    background-color: transparent;
+  }
+
+  /* Typora 式编辑器（MarkdownInput）空内容占位 */
+  :where([data-ui-style="glass"]) .md-preview p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    color: var(--color-faint);
+    float: left;
+    height: 0;
+    pointer-events: none;
+  }
+
+  /* ===== 笔记整页编辑（阅读窗 md 标签）：在 md-preview 排版上放大到文档尺度 ===== */
+  :where([data-ui-style="glass"]) .md-note-page {
+    zoom: var(--md-note-zoom, 1);
+    font-size: 0.9375rem;
+    line-height: 1.75;
+    /* 视口高减上下内边距：内容不足一屏时点击空白处光标也能就近落点 */
+    min-height: calc(100vh - 80px);
+  }
+  :where([data-ui-style="glass"]) .md-note-page p {
+    margin: 0.45em 0;
+  }
+  :where([data-ui-style="glass"]) .md-note-page h1,
+  :where([data-ui-style="glass"]) .md-note-page h2,
+  :where([data-ui-style="glass"]) .md-note-page h3 {
+    font-weight: 600;
+  }
+  :where([data-ui-style="glass"]) .md-note-page h1 {
+    font-size: 1.5rem;
+    margin: 1em 0 0.4em;
+  }
+  :where([data-ui-style="glass"]) .md-note-page h2 {
+    font-size: 1.25rem;
+    margin: 0.9em 0 0.35em;
+  }
+  :where([data-ui-style="glass"]) .md-note-page h3 {
+    font-size: 1.0625rem;
+    margin: 0.8em 0 0.3em;
+  }
+  :where([data-ui-style="glass"]) .md-note-page ul,
+  :where([data-ui-style="glass"]) .md-note-page ol {
+    margin: 0.45em 0;
+    padding-left: 24px;
+  }
+  :where([data-ui-style="glass"]) .md-note-page blockquote {
+    margin: 0.7em 0;
+    padding-left: 14px;
+  }
+  :where([data-ui-style="glass"]) .md-note-page pre {
+    margin: 0.7em 0;
+    padding: 10px 12px;
+  }
+  :where([data-ui-style="glass"]) .md-note-page code {
+    font-size: 0.875rem;
+  }
+  :where([data-ui-style="glass"]) .md-note-page hr {
+    margin: 1.2em 0;
+  }
+
+  /* ===== 链接 hover 气泡淡入（LinkPreview 使用） ===== */
+  @keyframes glass-bubble-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  :where([data-ui-style="glass"]) .bubble-in {
+    animation: glass-bubble-in 0.15s ease-out both;
+  }
+  html:where([data-ui-style="glass"])[data-motion="reduce"] .bubble-in {
+    animation: none;
+  }
+
+}
+
+/* 画笔面板滑条：细轨 + 填充渐变 + 圆点拇指（覆盖原生 range 的粗轨默认外观）；
+   填充比例由 PenSlider 以 --pb-fill 内联注入 */
+:where([data-ui-style="glass"]) .pen-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  background: transparent;
+}
+:where([data-ui-style="glass"]) .pen-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--color-accent) var(--pb-fill, 50%),
+    var(--color-hairline) var(--pb-fill, 50%)
+  );
+}
+:where([data-ui-style="glass"]) .pen-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 1.5px solid var(--color-accent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+}
+
+@layer utilities {
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__pane {
+    cursor: grab;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__pane:active {
+    cursor: grabbing;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__edge:not(.inactive) .react-flow__edge-interaction {
+    pointer-events: stroke;
+    stroke: transparent;
+    vector-effect: non-scaling-stroke;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__selection {
+    border: 1px solid var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 13%, transparent);
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__node-group {
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-resize-line {
+    z-index: 4;
+    border: 0;
+    background: transparent;
+    opacity: 0;
+    pointer-events: all;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-resize-line.top,
+  :where([data-ui-style="glass"]) .pb-whiteboard-resize-line.bottom {
+    width: calc(100% - 1.25rem);
+    height: 0.75rem;
+    transform: none;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-resize-line.left,
+  :where([data-ui-style="glass"]) .pb-whiteboard-resize-line.right {
+    width: 0.75rem;
+    height: calc(100% - 1.25rem);
+    transform: none;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-resize-line.top {
+    top: 0;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-resize-line.bottom {
+    top: auto;
+    bottom: 0;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-resize-line.left {
+    left: 0;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-resize-line.right {
+    left: auto;
+    right: 0;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle {
+    z-index: 5;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    opacity: 0;
+    pointer-events: all;
+    transition: none;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.top,
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.bottom {
+    width: calc(100% - 1.25rem);
+    height: 0.75rem;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.left,
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.right {
+    width: 0.75rem;
+    height: calc(100% - 1.25rem);
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.top.left,
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.top.right,
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.bottom.left,
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__resize-control.pb-whiteboard-resize-handle.bottom.right {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard .react-flow__node-group .react-flow__resize-control.pb-whiteboard-resize-handle.top.right {
+    transform: translate(-1rem, 1rem);
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-card .react-flow__handle {
+    width: 0;
+    height: 0;
+    min-width: 0;
+    min-height: 0;
+    border: 0;
+    opacity: 0;
+    transform: none;
+    transition: none;
+    z-index: 6;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-card .react-flow__handle::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0.65rem;
+    height: 0.65rem;
+    border: 1px solid var(--color-accent);
+    border-radius: 9999px;
+    background: var(--color-panel);
+    content: '';
+    transform: translate(-50%, -50%);
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-card .react-flow__handle-top {
+    top: calc(-1 * var(--pb-whiteboard-card-border-width));
+    left: 50%;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-card .react-flow__handle-right {
+    top: 50%;
+    right: calc(-1 * var(--pb-whiteboard-card-border-width));
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-card .react-flow__handle-bottom {
+    bottom: calc(-1 * var(--pb-whiteboard-card-border-width));
+    left: 50%;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-card .react-flow__handle-left {
+    top: 50%;
+    left: calc(-1 * var(--pb-whiteboard-card-border-width));
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-card .react-flow__handle[data-visible='true'],
+  :where([data-ui-style="glass"]) .pb-whiteboard-card .react-flow__handle[data-edge-target='true'],
+  :where([data-ui-style="glass"]) .pb-whiteboard-card .react-flow__handle.connectingfrom,
+  :where([data-ui-style="glass"]) .pb-whiteboard-card .react-flow__handle.connectingto {
+    opacity: 1;
+  }
+
+  :where([data-ui-style="glass"]) .pb-whiteboard-card .react-flow__handle:hover::before {
+    background: var(--color-accent);
+  }
+
+  @supports (border-shape: shape(from 0px 1px, curve to 1px 0px with 0px 0px / 0px 0px, close) border-box) {
+    :where([data-ui-style="glass"]) .pb-whiteboard-group {
+      border-shape: shape(
+        from 0% var(--pb-whiteboard-group-corner-radius),
+        curve to var(--pb-whiteboard-group-corner-radius) 0% with 0% var(--pb-whiteboard-group-corner-control-inset) / var(--pb-whiteboard-group-corner-control-inset) 0%,
+        hline to calc(100% - var(--pb-whiteboard-group-corner-radius)),
+        curve to calc(100% - var(--pb-whiteboard-group-corner-radius)) 0% with calc(100% - var(--pb-whiteboard-group-corner-radius)) 0% / calc(100% - var(--pb-whiteboard-group-corner-radius)) 0%,
+        curve to 100% var(--pb-whiteboard-group-corner-radius) with calc(100% - var(--pb-whiteboard-group-corner-control-inset)) 0% / 100% var(--pb-whiteboard-group-corner-control-inset),
+        curve to 100% var(--pb-whiteboard-group-corner-radius) with 100% var(--pb-whiteboard-group-corner-radius) / 100% var(--pb-whiteboard-group-corner-radius),
+        vline to calc(100% - var(--pb-whiteboard-group-corner-radius)),
+        curve to calc(100% - var(--pb-whiteboard-group-corner-radius)) 100% with 100% calc(100% - var(--pb-whiteboard-group-corner-control-inset)) / calc(100% - var(--pb-whiteboard-group-corner-control-inset)) 100%,
+        hline to var(--pb-whiteboard-group-corner-radius),
+        curve to 0% calc(100% - var(--pb-whiteboard-group-corner-radius)) with var(--pb-whiteboard-group-corner-control-inset) 100% / 0% calc(100% - var(--pb-whiteboard-group-corner-control-inset)),
+        close
+      ) border-box;
+    }
+
+    :where([data-ui-style="glass"]) .pb-whiteboard-group[data-selected='true'] {
+      border-shape: shape(
+        from 0% var(--pb-whiteboard-group-corner-radius),
+        curve to var(--pb-whiteboard-group-corner-radius) 0% with 0% var(--pb-whiteboard-group-corner-control-inset) / var(--pb-whiteboard-group-corner-control-inset) 0%,
+        hline to calc(100% - var(--pb-whiteboard-group-notch-extent)),
+        curve to calc(100% - var(--pb-whiteboard-group-notch-radius) * cos(15deg)) calc(var(--pb-whiteboard-group-notch-radius) * sin(15deg)) with calc(100% - var(--pb-whiteboard-group-notch-radius)) 0% / calc(100% - var(--pb-whiteboard-group-notch-radius) * cos(15deg) - var(--pb-whiteboard-group-notch-transition-handle) * sin(15deg)) calc(var(--pb-whiteboard-group-notch-radius) * sin(15deg) - var(--pb-whiteboard-group-notch-transition-handle) * cos(15deg)),
+        curve to calc(100% - var(--pb-whiteboard-group-notch-radius) * cos(75deg)) calc(var(--pb-whiteboard-group-notch-radius) * sin(75deg)) with calc(100% - var(--pb-whiteboard-group-notch-radius) * cos(15deg) + var(--pb-whiteboard-group-notch-arc-handle) * sin(15deg)) calc(var(--pb-whiteboard-group-notch-radius) * sin(15deg) + var(--pb-whiteboard-group-notch-arc-handle) * cos(15deg)) / calc(100% - var(--pb-whiteboard-group-notch-radius) * cos(75deg) - var(--pb-whiteboard-group-notch-arc-handle) * sin(75deg)) calc(var(--pb-whiteboard-group-notch-radius) * sin(75deg) - var(--pb-whiteboard-group-notch-arc-handle) * cos(75deg)),
+        curve to 100% var(--pb-whiteboard-group-notch-extent) with calc(100% - var(--pb-whiteboard-group-notch-radius) * cos(75deg) + var(--pb-whiteboard-group-notch-transition-handle) * sin(75deg)) calc(var(--pb-whiteboard-group-notch-radius) * sin(75deg) + var(--pb-whiteboard-group-notch-transition-handle) * cos(75deg)) / 100% calc(var(--pb-whiteboard-group-notch-extent) - var(--pb-whiteboard-group-notch-tangent)),
+        vline to calc(100% - var(--pb-whiteboard-group-corner-radius)),
+        curve to calc(100% - var(--pb-whiteboard-group-corner-radius)) 100% with 100% calc(100% - var(--pb-whiteboard-group-corner-control-inset)) / calc(100% - var(--pb-whiteboard-group-corner-control-inset)) 100%,
+        hline to var(--pb-whiteboard-group-corner-radius),
+        curve to 0% calc(100% - var(--pb-whiteboard-group-corner-radius)) with var(--pb-whiteboard-group-corner-control-inset) 100% / 0% calc(100% - var(--pb-whiteboard-group-corner-control-inset)),
+        close
+      ) border-box;
+    }
+  }
+}

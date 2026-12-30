@@ -1,8 +1,10 @@
 import { Button } from '@renderer/components/ui/Button'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { type PaperReferenceSuggestion, paperReferenceSuggestion } from '@renderer/features/markdown/tiptap/paperReferenceSuggestion'
+import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { PaperReferenceEditor as skin } from '@renderer/themes/parts/markdown'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { isPaperReferenceId, paperIdFromReference, paperReferenceHref, type PaperReferenceInfo } from '@shared/lib/paperReference'
 import { type Paper } from '@shared/types'
@@ -60,7 +62,7 @@ interface SuggestionRowProps {
 function SuggestionRow({ index, style, rows, activeIndex, select, insert }: SuggestionRowProps & { index: number, style: CSSProperties }) {
   const paper = rows[index]
   return (
-    <div style={style} className="px-1 py-0.5">
+    <div style={style} className={skin.container}>
       <Button
         id={`${LISTBOX_ID}-${index}`}
         type="button"
@@ -69,14 +71,14 @@ function SuggestionRow({ index, style, rows, activeIndex, select, insert }: Sugg
         aria-selected={index === activeIndex}
         disabled={!isPaperReferenceId(paper.id)}
         variant="ghost"
-        className={`h-auto w-full flex-col items-start gap-0.5 px-2 py-1.5 text-left whitespace-normal ${index === activeIndex
-          ? 'bg-active text-text'
-          : ''}`}
+        className={cn('h-auto w-full flex-col items-start text-left whitespace-normal', skin.action, index === activeIndex
+          ? skin.ButtonBgActive
+          : '')}
         onMouseEnter={() => select(index)}
         onClick={() => insert(paper)}
       >
-        <span className="line-clamp-2 text-sm text-text">{paper.title || '未命名论文'}</span>
-        <span className="max-w-full truncate text-xs text-faint">
+        <span className={skin.label}>{paper.title || '未命名论文'}</span>
+        <span className={cn('max-w-full', skin.hint)}>
           {[
             authorsSummary(paper.authors),
             paper.year,
@@ -607,7 +609,7 @@ export function PaperReferenceEditor({ editor, children }: { editor: Editor | nu
         ? createPortal(
             <div
               style={suggestionPosition}
-              className="flex flex-col overflow-hidden rounded-lg border border-panel-border bg-panel text-text shadow-pb-float"
+              className={cn('flex flex-col overflow-hidden', skin.container2)}
               onMouseDown={event => event.preventDefault()}
             >
               {rows.length > 0
@@ -629,16 +631,16 @@ export function PaperReferenceEditor({ editor, children }: { editor: Editor | nu
                     />
                   )
                 : (
-                    <div id={LISTBOX_ID} role="listbox" aria-label="本地论文" className="p-1">
+                    <div id={LISTBOX_ID} role="listbox" aria-label="本地论文" className={skin.container3}>
                       {currentResult?.status === 'error'
                         ? (
-                            <div className="flex items-center gap-2 px-2 py-3 text-sm text-muted">
+                            <div className={cn('flex items-center', skin.secondary)}>
                               搜索失败
                               <Button variant="ghost" size="xs" onClick={() => setRetry(value => value + 1)}>重试</Button>
                             </div>
                           )
                         : (
-                            <div className="px-2 py-3 text-sm text-faint">
+                            <div className={skin.hint2}>
                               {currentResult?.status === 'ready'
                                 ? '没有匹配的论文'
                                 : '正在搜索…'}
@@ -647,7 +649,7 @@ export function PaperReferenceEditor({ editor, children }: { editor: Editor | nu
                     </div>
                   )}
               {currentResult?.moreError && (
-                <Button variant="ghost" size="xs" className="m-1" onClick={() => loadMore()}>加载失败，重试</Button>
+                <Button variant="ghost" size="xs" className={skin.action2} onClick={() => loadMore()}>加载失败，重试</Button>
               )}
             </div>,
             document.body,
@@ -659,7 +661,7 @@ export function PaperReferenceEditor({ editor, children }: { editor: Editor | nu
               style={cardPosition}
               role="dialog"
               aria-label="论文引用"
-              className="overflow-y-auto rounded-lg border border-panel-border bg-panel p-3 text-text shadow-pb-float"
+              className={cn('overflow-y-auto', skin.container4)}
               onPointerEnter={cancelClose}
               onPointerLeave={scheduleClose}
               onFocus={cancelClose}
@@ -674,17 +676,17 @@ export function PaperReferenceEditor({ editor, children }: { editor: Editor | nu
                 }
               }}
             >
-              <div className="text-base font-medium wrap-break-word">{data?.paper?.title || card.label}</div>
+              <div className={cn('wrap-break-word', skin.label2)}>{data?.paper?.title || card.label}</div>
               {data?.paper && authorsSummary(data.paper.authors)
-                ? <div className="mt-1 text-sm wrap-break-word text-muted">{authorsSummary(data.paper.authors)}</div>
+                ? <div className={cn('wrap-break-word', skin.secondary2)}>{authorsSummary(data.paper.authors)}</div>
                 : null}
               {data?.paper && (data.paper.year !== null || data.paper.venue)
-                ? <div className="mt-0.5 text-sm wrap-break-word text-faint">{[data.paper.year, data.paper.venue].filter(value => value !== null && value !== '').join(' · ')}</div>
+                ? <div className={cn('wrap-break-word', skin.hint3)}>{[data.paper.year, data.paper.venue].filter(value => value !== null && value !== '').join(' · ')}</div>
                 : null}
               {data?.status === 'error'
-                ? <div className="mt-1 text-sm text-faint">无法读取论文信息</div>
+                ? <div className={skin.hint4}>无法读取论文信息</div>
                 : null}
-              <div className="mt-2 flex flex-wrap gap-1">
+              <div className={cn('flex flex-wrap', skin.container5)}>
                 <span className="inline-flex" title="打开论文">
                   <Button variant="ghost" size="icon-sm" aria-label="打开论文" disabled={!file || actionPending} onClick={() => runAction('open', card.id)}>
                     <BookOpen />

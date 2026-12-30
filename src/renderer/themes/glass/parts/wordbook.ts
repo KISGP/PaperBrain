@@ -1,0 +1,31 @@
+export const Wordbook = {
+  Textarea: 'glass:rounded-none glass:p-0 glass:leading-[1.55] glass:text-muted',
+  Textarea2: 'glass:text-base',
+  Textarea3: 'glass:mt-0.5 glass:text-sm',
+  workspaceBar: 'glass:gap-2 glass:py-2 glass:pr-titlebar-reserve glass:pl-3.5',
+  container: 'glass:gap-0.5',
+  action: 'glass:bg-hover glass:text-text',
+  accent: 'glass:text-accent glass:hover:text-accent',
+  container2: 'glass:gap-2 glass:rounded-lg glass:border glass:border-chipborder glass:bg-panel glass:p-3 glass:shadow-pb-float',
+  label: 'glass:gap-1',
+  hint: 'glass:text-xs glass:text-faint',
+  container3: 'glass:gap-2 glass:pt-0.5',
+  container4: 'glass:px-2.5 glass:py-1.5',
+  hint2: 'glass:py-16 glass:text-base glass:text-faint',
+  li: 'glass:my-0.75 glass:gap-2 glass:rounded-md glass:border glass:border-hairline glass:bg-panel-soft glass:px-2.5 glass:py-1.75 glass:transition-colors glass:hover:border-chipborder glass:hover:bg-hover',
+  heading: 'glass:text-base glass:font-semibold glass:text-text',
+  action2: 'glass:mt-0.5 glass:opacity-0 glass:group-hover:opacity-100 glass:focus-visible:opacity-100',
+  container5: 'glass:pt-3 glass:pr-3 glass:pl-5',
+  secondary: 'glass:text-sm glass:text-muted',
+  pb5: 'glass:px-5 glass:pt-2 glass:pb-5',
+  heading2: 'glass:text-lg glass:leading-relaxed glass:font-semibold glass:text-text',
+  divBorderT: 'glass:mt-4 glass:border-t glass:border-hairline glass:pt-4',
+}
+
+export const WordbookGrid = {
+  action: 'glass:gap-1.5 glass:rounded-md glass:border glass:border-hairline glass:bg-panel-soft glass:px-3 glass:py-2.5 glass:hover:border-chipborder',
+  heading: 'glass:line-clamp-2 glass:pr-5 glass:text-md glass:leading-5 glass:font-semibold glass:text-text',
+  secondary: 'glass:line-clamp-3 glass:text-sm glass:leading-4.5 glass:text-muted',
+  hint: 'glass:text-faint',
+  action2: 'glass:opacity-0 glass:group-focus-within:opacity-100 glass:group-hover:opacity-100',
+}

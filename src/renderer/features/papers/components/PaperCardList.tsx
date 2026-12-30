@@ -23,7 +23,8 @@ import { gridLayout } from '@renderer/lib/gridLayout'
 import { usedRootFontSize } from '@renderer/lib/rootFontSize'
 import { DOWNLOAD_KIND_NOUNS, type DownloadTask, tasksByPaper, useDownloads } from '@renderer/store/downloads'
 import { useUiStore } from '@renderer/store/store'
-import { MENU_PANEL_CLS } from '@renderer/styles/menu'
+import { PaperCardList as skin } from '@renderer/themes/parts/papers'
+import { MENU_PANEL_CLS } from '@renderer/themes/shared/menu'
 import { authorsSummary, authorsText } from '@shared/lib/paperOrder'
 import { type Paper } from '@shared/types'
 import { Pin, X } from 'lucide-react'
@@ -111,12 +112,12 @@ function DownloadStatus({
   onCancelAttachmentCopy: (batchId: string) => void
 }): React.JSX.Element {
   return (
-    <div className="flex flex-none flex-col items-end gap-1 pr-1">
+    <div className={cn('flex flex-none flex-col items-end', skin.container)}>
       {tasks.map((task) => {
         const noun = DOWNLOAD_KIND_NOUNS[task.kind]
         if (task.status === 'error') {
           return (
-            <span key={task.id} className="max-w-28 truncate text-xs text-danger-text" title={task.error}>
+            <span key={task.id} className={cn('max-w-28', skin.spanTextDangerText)} title={task.error}>
               {noun}
               失败
             </span>
@@ -129,9 +130,9 @@ function DownloadStatus({
           ? task.batchId
           : undefined
         return (
-          <div key={task.id} className="flex items-center gap-1">
-            <div className="flex w-20 flex-col items-end gap-1">
-              <span className="text-xs text-accent tabular-nums">
+          <div key={task.id} className={cn('flex items-center', skin.container2)}>
+            <div className={cn('flex w-20 flex-col items-end', skin.container2)}>
+              <span className={skin.accent}>
                 {task.status === 'queued'
                   ? '等待复制'
                   : task.status === 'cancelling'
@@ -141,9 +142,9 @@ function DownloadStatus({
               {task.status === 'queued'
                 ? null
                 : (
-                    <span className="h-0.75 w-full overflow-hidden rounded-full bg-chipbg">
+                    <span className={cn('h-0.75 w-full overflow-hidden', skin.label)}>
                       <span
-                        className="block h-full bg-accent/70"
+                        className={cn('block h-full', skin.spanBgAccent)}
                         style={{ width: `${pct}%` }}
                       />
                     </span>
@@ -162,7 +163,7 @@ function DownloadStatus({
                     disabled={task.status === 'cancelling'}
                     variant="ghost"
                     size="icon-xs"
-                    className="size-5"
+                    className={skin.action}
                     onClick={(event) => {
                       event.stopPropagation()
                       onCancelAttachmentCopy(batchId)
@@ -252,16 +253,16 @@ const PaperCard = memo(({
   // 未加载区段：渲染等高空骨架，保证滚动条与行位置稳定
   if (!p) {
     return (
-      <div style={style} aria-hidden className="px-2.5 py-2">
-        <div className={cn('animate-pulse rounded-lg bg-chipbg/60', isGrid ? 'aspect-[1/1.414]' : 'h-18')} />
+      <div style={style} aria-hidden className={skin.container3}>
+        <div className={cn(skin.divAnimatePulse, isGrid ? 'aspect-[1/1.414]' : 'h-18')} />
       </div>
     )
   }
   const openOnDoubleClick = isGrid && !selectMode && !flipEnabled
   const Title = flipEnabled ? 'button' : 'div'
   const coverClass = cn(
-    'flex items-center justify-center overflow-hidden rounded-sm border border-chipborder bg-white shadow-sm group-hover:border-accent/60',
-    (active || checked) && 'ring-2 ring-accent',
+    `flex items-center justify-center overflow-hidden ${skin.coverClass}`,
+    (active || checked) && skin.coverClass2,
   )
   const body = (
     <div
@@ -289,8 +290,10 @@ const PaperCard = memo(({
       }}
       className={cn(
         'group relative cursor-pointer',
-        isGrid ? 'min-w-0 select-none' : 'flex items-center gap-2.5 rounded-lg px-2.5 py-2',
-        !isGrid && (active ? 'bg-accent/10' : 'hover:bg-hover'),
+        isGrid
+          ? 'min-w-0 select-none'
+          : `flex items-center ${skin.container4}`,
+        !isGrid && (active ? skin.divBgAccent : skin.action2),
       )}
     >
       {isGrid && (flipEnabled
@@ -309,7 +312,10 @@ const PaperCard = memo(({
           ))}
       {selectMode && onToggleSelect
         ? (
-            <div className={isGrid ? 'absolute top-2 left-2 flex rounded bg-panel p-1' : 'contents'}>
+            <div className={isGrid
+              ? `absolute top-2 left-2 flex ${skin.panel}`
+              : 'contents'}
+            >
               <Checkbox
                 checked={checked}
                 onChange={() => onToggleSelect(p.id)}
@@ -319,16 +325,19 @@ const PaperCard = memo(({
             </div>
           )
         : null}
-      <div className={isGrid ? 'mt-2 min-w-0' : 'min-w-0 flex-1'}>
+      <div className={isGrid
+        ? `min-w-0 ${skin.container5}`
+        : 'min-w-0 flex-1'}
+      >
         <Title
           type={flipEnabled ? 'button' : undefined}
           className={cn(
-            'flex min-h-4.5 min-w-0 items-center gap-1.5 font-medium text-text',
-            isGrid ? 'text-md leading-5' : 'text-lg leading-snug',
+            `flex min-h-4.5 min-w-0 items-center ${skin.Title}`,
+            isGrid ? skin.Title2 : skin.Title3,
             flipEnabled && 'w-full cursor-pointer text-left',
           )}
         >
-          <span className="min-w-0 flex-1 truncate" title={isGrid ? p.title : undefined}>
+          <span className={cn('min-w-0 flex-1', skin.label2)} title={isGrid ? p.title : undefined}>
             <MathText text={p.title || (isGrid ? '无标题' : '')} />
           </span>
           {p.pinned
@@ -337,7 +346,7 @@ const PaperCard = memo(({
                   role="img"
                   aria-label="已置顶"
                   title="已置顶"
-                  className="flex flex-none items-center text-accent"
+                  className={cn('flex flex-none items-center', skin.accent2)}
                 >
                   <Pin size={14} aria-hidden="true" />
                 </span>
@@ -347,18 +356,18 @@ const PaperCard = memo(({
         {!isGrid && (
           <>
             <div
-              className="mt-0.5 min-h-4.5 truncate text-sm text-muted"
+              className={cn('min-h-4.5', skin.secondary)}
               title={authorsText(p)}
             >
               {authorsSummary(p.authors)}
             </div>
-            <div className="mt-0.5 flex min-h-4.5 items-center gap-1.5 text-sm text-faint">
-              <span className="tabular-nums">{dateTextOf(p)}</span>
+            <div className={cn('flex min-h-4.5 items-center', skin.hint)}>
+              <span className={skin.label3}>{dateTextOf(p)}</span>
               {p.venue
                 ? (
                     <>
-                      <span className="text-[#cdd2d8]">·</span>
-                      <span className="truncate text-muted">{p.venue}</span>
+                      <span className={skin.label4}>·</span>
+                      <span className={skin.secondary2}>{p.venue}</span>
                     </>
                   )
                 : null}
@@ -367,7 +376,14 @@ const PaperCard = memo(({
         )}
       </div>
       {paperTasks?.length
-        ? <div className={isGrid ? 'absolute top-2 right-2 rounded bg-panel p-1' : 'contents'}><DownloadStatus tasks={paperTasks} onCancelAttachmentCopy={onCancelAttachmentCopy} /></div>
+        ? (
+            <div className={isGrid
+              ? `absolute top-2 right-2 ${skin.panel}`
+              : 'contents'}
+            >
+              <DownloadStatus tasks={paperTasks} onCancelAttachmentCopy={onCancelAttachmentCopy} />
+            </div>
+          )
         : null}
     </div>
   )
@@ -663,7 +679,7 @@ export default function PaperCardList({
               </VirtualGrid>
             )
           : (
-              <div className="p-2">
+              <div className={skin.container6}>
                 <ListAny
                   listRef={virtualListRef}
                   scrollElement={viewport}

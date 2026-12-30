@@ -5,6 +5,7 @@
 import type React from 'react'
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
+import { primitives as skin } from '@renderer/themes/parts/papers'
 import { ChevronRight } from 'lucide-react'
 
 /* 分区骨架：微标签 + 细分隔线（Notion 式极简，块间靠 border-t 与留白分隔） */
@@ -24,9 +25,9 @@ export function Section({
   onToggle?: () => void
 }) {
   return (
-    <section className="relative border-t border-hairline px-4 py-3">
-      <div className={cn('flex items-center justify-between gap-2', !collapsed && 'mb-2')}>
-        <div className="flex items-start gap-1">
+    <section className={cn('relative', skin.sectionBorderT)}>
+      <div className={cn(`flex items-center justify-between ${skin.container}`, !collapsed && skin.container2)}>
+        <div className={cn('flex items-start', skin.container3)}>
           {collapsible
             ? (
                 <Button
@@ -36,15 +37,15 @@ export function Section({
                   onClick={onToggle}
                   variant="ghost"
                   size="icon-2xs"
-                  className="[&_svg]:size-2.5"
+                  className={skin.action}
                 >
                   <ChevronRight
-                    className={cn('transition-transform duration-150', !collapsed && 'rotate-90')}
+                    className={cn(skin.ChevronRight, !collapsed && skin.ChevronRight2)}
                   />
                 </Button>
               )
             : null}
-          <span className="text-xs font-medium text-faint">{label}</span>
+          <span className={skin.label}>{label}</span>
         </div>
         {action ?? null}
       </div>

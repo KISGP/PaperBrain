@@ -10,6 +10,7 @@ import { type MarkdownZoomOptions } from '@renderer/features/markdown/tiptap/zoo
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { queryClient } from '@renderer/lib/queryClient'
+import { MarkdownInput as skin } from '@renderer/themes/parts/markdown'
 import { type MdImagePasteMode, type Settings } from '@shared/types'
 import { type TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
 import { Slice } from '@tiptap/pm/model'
@@ -193,7 +194,7 @@ function MarkdownInputCore({
     },
     editorProps: {
       attributes: {
-        class: `md-preview outline-none ${contentClassName ?? ''}`,
+        class: `md-preview ${skin.class} ${contentClassName ?? ''}`,
         spellcheck: 'false',
       },
       handlePaste: (view, event) => {
@@ -394,8 +395,8 @@ function MarkdownInputCore({
       {/* 常驻工具栏：吸顶随滚动，h-10 与目录头部同高保持横线对齐（选字浮条在常驻态停用） */}
       {doc && showDocumentTools && editor && pinned
         ? (
-            <div className="sticky top-0 z-20 h-10 border-b border-hairline bg-panel">
-              <div className="mx-auto flex size-full max-w-215 items-center justify-center px-14">
+            <div className="markdown-dock sticky top-0 z-20 h-10">
+              <div className={cn('flex size-full max-w-215 items-center justify-center', skin.container)}>
                 <ToolbarRow
                   editor={editor}
                   variant="dock"
@@ -414,7 +415,7 @@ function MarkdownInputCore({
       {doc && showDocumentTools && editor && findOpen
         ? (
             <div className={cn('sticky z-30 h-0', pinned ? 'top-10' : 'top-0')}>
-              <div className="mx-auto flex w-full max-w-215 justify-end px-14 pt-2">
+              <div className={cn('flex w-full max-w-215 justify-end', skin.container2)}>
                 <FindPanel editor={editor} onClose={() => setFindOpen(false)} />
               </div>
             </div>

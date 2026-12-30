@@ -5,23 +5,24 @@
 
 import type * as React from 'react'
 import { cn } from '@renderer/lib/cn'
+import { bubble as skin } from '@renderer/themes/parts/agent'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
 
 const bubbleVariants = cva(
-  'group/bubble relative flex w-fit max-w-full min-w-0 flex-col rounded-xl px-3.5 py-2 text-base leading-relaxed',
+  `group/bubble relative flex w-fit max-w-full min-w-0 flex-col ${skin.bubbleVariants}`,
   {
     variants: {
       variant: {
         // 助手侧默认：面板底色卡
-        default: 'bg-panel-soft text-text',
-        secondary: 'bg-hover text-text',
+        default: skin.default,
+        secondary: skin.secondary,
         // 用户侧：蓝色软底
-        muted: 'bg-blue-soft text-text',
-        tinted: 'bg-accent/10 text-text',
-        outline: 'border border-panel-border text-text',
-        ghost: 'text-text',
-        destructive: 'bg-danger text-white',
+        muted: skin.muted,
+        tinted: skin.tinted,
+        outline: skin.outline,
+        ghost: skin.ghost,
+        destructive: skin.destructive,
       },
     },
     defaultVariants: {
@@ -41,7 +42,7 @@ function Bubble({
       data-slot="bubble"
       data-variant={variant}
       data-align={align}
-      className={cn(bubbleVariants({ variant }), align === 'end' && 'ml-auto', className)}
+      className={cn(bubbleVariants({ variant }), align === 'end' && skin.container, className)}
       {...props}
     />
   )
@@ -59,7 +60,7 @@ function BubbleContent({
   return (
     <Comp
       data-slot="bubble-content"
-      className={cn('w-fit max-w-full min-w-0 overflow-hidden wrap-break-word [button]:text-left [button,a]:transition-colors', className)}
+      className={cn(`w-fit max-w-full min-w-0 overflow-hidden wrap-break-word ${skin.Comp}`, className)}
       {...props}
     />
   )
@@ -68,8 +69,8 @@ function BubbleContent({
 const bubbleReactionsVariants = cva('absolute z-10 flex w-fit items-center justify-center', {
   variants: {
     side: {
-      top: 'bottom-full mb-1',
-      bottom: 'top-full mt-1',
+      top: `bottom-full ${skin.top}`,
+      bottom: `top-full ${skin.bottom}`,
     },
     align: {
       start: 'left-0',

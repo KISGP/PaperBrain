@@ -2,6 +2,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@renderer/components/ui/Tooltip'
 import { type LatexCompileViewStore } from '@renderer/features/latex/components/LatexDockviewPanels'
 import { cn } from '@renderer/lib/cn'
+import { LatexPreviewToolbar as skin } from '@renderer/themes/parts/latex'
 import {
   Download,
   LoaderCircle,
@@ -88,7 +89,7 @@ export function LatexPreviewToolbar({
       <div role="group" aria-label="论文操作" className="latex-tools">
         {compileState === 'compiling'
           ? (
-              <LatexToolButton label="取消编译" onClick={onCancel} className="text-danger-text">
+              <LatexToolButton label="取消编译" onClick={onCancel} className={skin.LatexToolButton}>
                 <Square />
               </LatexToolButton>
             )
@@ -112,7 +113,7 @@ export function LatexPreviewToolbar({
           aria-pressed={outputOpen}
           onClick={onToggleOutput}
         >
-          <SquareTerminal className={cn(compileState === 'success' && 'text-accent', (compileState === 'error' || compileState === 'partial') && 'text-danger-text')} />
+          <SquareTerminal className={cn(compileState === 'success' && skin.SquareTerminal, (compileState === 'error' || compileState === 'partial') && skin.SquareTerminal2)} />
           {(needsSetup || compileState === 'error' || compileState === 'partial') && (
             <span className="latex-error-count" aria-hidden="true">
               {errorCount > 99
@@ -122,7 +123,7 @@ export function LatexPreviewToolbar({
           )}
         </LatexToolButton>
         <LatexToolButton label="PDF 预览" onClick={onCompare} aria-pressed={expanded}>
-          <img src="./assets/pdf.svg" alt="" className="size-4" draggable={false} />
+          <img src="./assets/pdf.svg" alt="" className={skin.img} draggable={false} />
         </LatexToolButton>
         <LatexToolButton label="保存 PDF 到附件" disabled={!compiledFile || previewVersion < 1} onClick={onSave}>
           <Save />
@@ -139,7 +140,7 @@ export function LatexPreviewToolbar({
         </LatexToolButton>
         <LatexToolButton label={`Overleaf 同步 · ${syncLabel}`} aria-disabled={syncBusy} onClick={syncBusy ? undefined : onSync}>
           {syncBusy
-            ? <LoaderCircle className="animate-spin" />
+            ? <LoaderCircle className={skin.LoaderCircle} />
             : <RefreshCw />}
         </LatexToolButton>
 

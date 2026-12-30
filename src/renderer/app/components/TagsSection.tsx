@@ -11,7 +11,8 @@ import { useRailRowHeight } from '@renderer/app/hooks/useRailRowHeight'
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
 import { useUiStore } from '@renderer/store/store'
-import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
+import { TagsSection as skin } from '@renderer/themes/parts/app'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { derivedTagColor, effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
 import { tagChildrenIndex } from '@shared/lib/tagTree'
@@ -142,15 +143,15 @@ function TagTreeRow({
       title={row.tag.name}
       onClick={onOpen}
       className={cn(
-        'group relative flex h-8.5 w-full cursor-pointer items-center overflow-hidden rounded-md border-0 bg-transparent p-0 text-base whitespace-nowrap text-muted transition-colors hover:bg-hover hover:text-text',
-        active && 'bg-selected text-text',
-        isOver && 'bg-hover',
-        isDragging && 'opacity-30',
+        `group relative flex h-8.5 w-full cursor-pointer items-center overflow-hidden whitespace-nowrap ${skin.container}`,
+        active && skin.divBgSelected,
+        isOver && skin.container2,
+        isDragging && skin.container3,
       )}
     >
       {active
         ? (
-            <span className="pointer-events-none absolute top-1/2 left-0 h-4 w-0.5 -translate-y-1/2 rounded-full bg-accent" />
+            <span className={cn('pointer-events-none absolute top-1/2 left-0 h-4 w-0.5 -translate-y-1/2', skin.label)} />
           )
         : null}
       <span className="flex h-full w-5 flex-none items-center justify-center">
@@ -159,7 +160,7 @@ function TagTreeRow({
               <Button
                 variant="ghost"
                 type="button"
-                className="flex size-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 text-faint hover:bg-hover hover:text-text"
+                className={cn('flex cursor-pointer items-center justify-center', skin.ButtonBorder0)}
                 aria-label={row.expanded
                   ? `收起 ${row.tag.name}`
                   : `展开 ${row.tag.name}`}
@@ -188,16 +189,16 @@ function TagTreeRow({
       >
         <TagIcon
           size={14}
-          className="shrink-0 transition-opacity group-hover:opacity-0"
+          className={cn('shrink-0', skin.TagIcon)}
           style={{ color: row.color }}
         />
         <GripVertical
           size={13}
-          className="absolute cursor-grab text-faint opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
+          className={cn('absolute cursor-grab active:cursor-grabbing', skin.GripVertical)}
         />
       </span>
-      <span className="min-w-0 flex-1 truncate pr-2 pl-1 text-left">{row.tag.name}</span>
-      <span className="mx-1 flex-none text-2xs leading-[1.4] text-faint tabular-nums">
+      <span className={cn('min-w-0 flex-1 text-left', skin.label2)}>{row.tag.name}</span>
+      <span className={cn('flex-none', skin.hint)}>
         {row.count}
       </span>
     </div>
@@ -247,7 +248,7 @@ function TagTreeListRow({
   return (
     <div
       {...ariaAttributes}
-      style={{ ...style, transition: 'top 120ms ease-out' }}
+      style={{ ...style, transition: 'var(--tag-reorder)' }}
       className="absolute overflow-hidden"
     >
       <TagTreeRow
@@ -649,14 +650,14 @@ function VirtualTagTree({
       <DragOverlay dropAnimation={null}>
         {pointerTag
           ? (
-              <div className="flex h-8.5 items-center gap-2 rounded-md bg-panel px-2 text-sm text-text shadow-pb">
+              <div className={cn('flex h-8.5 items-center', skin.container4)}>
                 <TagIcon
                   size={14}
                   style={{
                     color: effectiveTagColor(pointerTag, tagById),
                   }}
                 />
-                <span className="max-w-56 truncate">{pointerTag.name}</span>
+                <span className={cn('max-w-56', skin.label3)}>{pointerTag.name}</span>
               </div>
             )
           : null}
@@ -704,12 +705,12 @@ function CompactRootRow({
   const active = view === 'tag' && activeTagId === tag.id
 
   return (
-    <div {...ariaAttributes} style={style} className="absolute flex justify-center px-2">
+    <div {...ariaAttributes} style={style} className={cn('absolute flex justify-center', skin.container5)}>
       <Button
         variant="ghost"
         type="button"
         id={`compact-tag-root-${tag.id}`}
-        className="flex h-8.5 w-8 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 transition-colors hover:bg-hover"
+        className={cn('flex h-8.5 w-8 flex-none cursor-pointer items-center justify-center', skin.action)}
         aria-label={`标签 ${tag.name}`}
         aria-pressed={active}
         title={tag.name}
@@ -722,10 +723,10 @@ function CompactRootRow({
       >
         <span
           className={cn(
-            'flex size-6 flex-none items-center justify-center rounded-full border text-xs leading-none',
+            `flex flex-none items-center justify-center ${skin.label4}`,
             active
-              ? 'border-transparent bg-selected text-text'
-              : 'border-transparent',
+              ? skin.spanBorderTransparent
+              : skin.spanBorderTransparent2,
           )}
           style={active
             ? undefined
@@ -925,7 +926,7 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
   return (
     <div
       className={cn(
-        'relative flex flex-col gap-0.5 px-2',
+        `relative flex flex-col ${skin.container6}`,
         tagsCollapsed ? 'flex-none' : 'max-h-max min-h-0 flex-1',
       )}
       aria-label="标签"
@@ -937,7 +938,7 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
                 <Button
                   variant="ghost"
                   type="button"
-                  className="mx-auto flex h-8.5 w-8 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted transition-colors hover:bg-hover hover:text-text"
+                  className={cn('flex h-8.5 w-8 flex-none cursor-pointer items-center justify-center', skin.action2)}
                   aria-label="标签"
                   title="标签"
                   onClick={() => {
@@ -955,7 +956,7 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    className="size-5 flex-none [&_svg]:size-3"
+                    className={cn('flex-none', skin.action3)}
                     aria-label={tagsCollapsed ? '展开标签' : '收起标签'}
                     aria-expanded={!tagsCollapsed}
                     title={tagsCollapsed ? '展开标签' : '收起标签'}
@@ -965,7 +966,7 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
                       ? <ChevronRight size={13} />
                       : <ChevronDown size={13} />}
                   </Button>
-                  <span className="truncate pl-0.5 text-xs font-medium tracking-wide text-faint uppercase">
+                  <span className={skin.label5}>
                     标签
                   </span>
                 </div>

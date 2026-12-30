@@ -4,6 +4,8 @@
 
 import { Button } from '@renderer/components/ui/Button'
 import { IconBtn } from '@renderer/features/papers/inspector/components/primitives'
+import { cn } from '@renderer/lib/cn'
+import { BibtexButton as skin } from '@renderer/themes/parts/papers'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
 import { type Paper } from '@shared/types'
 import { Copy, Quote, RefreshCw } from 'lucide-react'
@@ -159,19 +161,19 @@ export default function BibtexButton({ paper }: { paper: Paper }) {
         ? (
             <div
               ref={popRef}
-              className="absolute inset-x-0 top-full z-10 mt-1 rounded-md border border-panel-border bg-panel p-2 shadow-pb-float"
+              className={cn('absolute inset-x-0 top-full z-10', skin.container)}
             >
               {state.kind === 'loading'
                 ? (
-                    <div className="flex items-center gap-1.5 px-1 py-2 text-sm text-faint">
-                      <RefreshCw size={13} className="animate-spin" />
+                    <div className={cn('flex items-center', skin.hint)}>
+                      <RefreshCw size={13} className={skin.RefreshCw} />
                       获取中…
                     </div>
                   )
                 : state.kind === 'error'
                   ? (
-                      <div className="flex items-start justify-between gap-2 p-1">
-                        <span className="min-w-0 py-0.5 text-sm break-all text-danger-text">
+                      <div className={cn('flex items-start justify-between', skin.container2)}>
+                        <span className={cn('min-w-0 break-all', skin.spanTextDangerText)}>
                           获取失败
                           {state.error
                             ? `：${state.error}`
@@ -182,7 +184,7 @@ export default function BibtexButton({ paper }: { paper: Paper }) {
                           type="button"
                           size="xs"
                           title="重新获取"
-                          className="shrink-0 px-1"
+                          className={cn('shrink-0', skin.action)}
                           onClick={() => setNonce(n => n + 1)}
                         >
                           <RefreshCw />
@@ -192,15 +194,15 @@ export default function BibtexButton({ paper }: { paper: Paper }) {
                     )
                   : (
                       <>
-                        <pre className="max-h-64 overflow-auto rounded-md bg-win px-2 py-1.5 font-mono text-xs leading-relaxed wrap-break-word whitespace-pre-wrap text-text select-text">
+                        <pre className={cn('max-h-64 overflow-auto wrap-break-word whitespace-pre-wrap select-text', skin.pre)}>
                           {state.bibtex}
                         </pre>
-                        <div className="mt-1 flex justify-end">
+                        <div className={cn('flex justify-end', skin.container3)}>
                           <Button
                             variant="ghost"
                             type="button"
                             size="xs"
-                            className="px-1"
+                            className={skin.action}
                             onClick={() => void copy()}
                           >
                             <Copy />

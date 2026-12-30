@@ -3,7 +3,9 @@ import MathText from '@renderer/components/ui/MathText'
 import ModalShell from '@renderer/components/ui/ModalShell'
 import { Textarea } from '@renderer/components/ui/Textarea'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { cn } from '@renderer/lib/cn'
+import { TitleTranslationCell as skin } from '@renderer/themes/parts/papers'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { type Paper } from '@shared/types'
 import { LoaderCircle, Pencil, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
@@ -38,7 +40,7 @@ export function TitleTranslationCell({ paper }: { paper: Paper }) {
 
   return (
     <div
-      className="group/translation flex min-w-0 flex-1 items-center text-sm"
+      className={cn('group/translation flex min-w-0 flex-1 items-center', skin.container)}
       onClick={(e) => {
         if (edit || (e.target instanceof Element && e.target.closest('button')))
           e.stopPropagation()
@@ -46,7 +48,7 @@ export function TitleTranslationCell({ paper }: { paper: Paper }) {
       onKeyDown={e => e.stopPropagation()}
     >
       {previous && (
-        <span className="min-w-0 flex-1 truncate" title={previous}>
+        <span className={cn('min-w-0 flex-1', skin.label)} title={previous}>
           <MathText text={previous} />
         </span>
       )}
@@ -68,7 +70,7 @@ export function TitleTranslationCell({ paper }: { paper: Paper }) {
             onClick={() => void run()}
           >
             {busy
-              ? <LoaderCircle className="animate-spin" />
+              ? <LoaderCircle className={skin.LoaderCircle} />
               : previous
                 ? <RefreshCw />
                 : failed ? '重试' : '翻译'}
@@ -88,9 +90,9 @@ export function TitleTranslationCell({ paper }: { paper: Paper }) {
         </div>
       )}
       {edit && (
-        <ModalShell z={OVERLAY_Z.modal} ariaLabel="编辑标题译文" panelClassName="w-[32rem] p-5" onDismiss={() => setEdit(undefined)} escClose>
-          <h2 className="font-semibold">编辑标题译文</h2>
-          <p className="my-3 text-sm wrap-break-word text-muted">{edit.title}</p>
+        <ModalShell z={OVERLAY_Z.modal} ariaLabel="编辑标题译文" panelClassName={`w-[32rem] ${skin.ModalShell}`} onDismiss={() => setEdit(undefined)} escClose>
+          <h2 className={skin.h2}>编辑标题译文</h2>
+          <p className={cn('wrap-break-word', skin.secondary)}>{edit.title}</p>
           <Textarea
             aria-label="标题译文"
             rows={4}
@@ -98,7 +100,7 @@ export function TitleTranslationCell({ paper }: { paper: Paper }) {
             onChange={e => setEdit({ ...edit, value: e.target.value })}
           />
           <DialogFooter
-            className="mt-4"
+            className={skin.DialogFooter}
             cancel={{
               onClick: () => setEdit(undefined),
             }}

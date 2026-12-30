@@ -32,6 +32,7 @@ import {
   resolvedSchemePair,
   resolvedTheme,
   resolvedThemeScheme,
+  resolvedUiStyle,
   syncWindowBackgrounds,
 } from '@main/windows/theme'
 import { setMaximizedBroadcast } from '@main/windows/windowState'
@@ -312,6 +313,7 @@ app.whenReady().then(async () => {
   ipcMain.on('theme_boot', (event) => {
     event.returnValue = {
       theme: resolvedTheme(),
+      uiStyle: resolvedUiStyle(),
       scheme: resolvedThemeScheme(),
       pair: resolvedSchemePair(),
     }

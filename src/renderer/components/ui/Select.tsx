@@ -8,14 +8,15 @@ import type * as React from 'react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
+import { Select as skin } from '@renderer/themes/parts/components'
 import { Check, ChevronDown } from 'lucide-react'
 
 const ITEM
-  = 'relative flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-sm text-text outline-none data-[highlighted]:bg-hover'
+  = `relative flex cursor-pointer select-none items-center ${skin.ITEM}`
 const TRIGGER
   = cn(
     inputVariants({ size: 'field' }),
-    'flex cursor-pointer items-center justify-between gap-2',
+    `flex cursor-pointer items-center justify-between ${skin.TRIGGER}`,
   )
 
 export interface SelectOption {
@@ -65,8 +66,8 @@ export default function Select({
         : (
             <DropdownMenu.Trigger asChild disabled={disabled}>
               <button type="button" className={cn(TRIGGER, triggerClassName)} aria-label={ariaLabel}>
-                <span className="min-w-0 flex-1 truncate text-left">{current}</span>
-                <ChevronDown size={13} className="flex-none text-muted" />
+                <span className={cn('min-w-0 flex-1 text-left', skin.label)}>{current}</span>
+                <ChevronDown size={13} className={cn('flex-none', skin.ChevronDown)} />
               </button>
             </DropdownMenu.Trigger>
           )}
@@ -74,7 +75,7 @@ export default function Select({
         <DropdownMenu.Content
           align="start"
           sideOffset={4}
-          className={cn('z-50 max-h-80 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto rounded-md border border-panel-border bg-panel p-1 text-sm text-text shadow-pb-float', contentClassName)}
+          className={cn(`pb-menu z-50 max-h-80 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto ${skin.DropdownMenuContent}`, contentClassName)}
         >
           {options.map(o => (
             <DropdownMenu.Item
@@ -85,8 +86,8 @@ export default function Select({
               {o.mark
                 ? <span className="flex-none">{o.mark}</span>
                 : null}
-              <span className="min-w-0 flex-1 truncate">{o.label}</span>
-              {value === o.value && <Check size={13} className="flex-none text-accent" />}
+              <span className={cn('min-w-0 flex-1', skin.label)}>{o.label}</span>
+              {value === o.value && <Check size={13} className={cn('flex-none', skin.Check)} />}
             </DropdownMenu.Item>
           ))}
         </DropdownMenu.Content>

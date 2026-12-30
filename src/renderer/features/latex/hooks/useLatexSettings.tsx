@@ -9,7 +9,8 @@ import { saveOverleafAutoSyncSetting, useOverleafAutoSyncSetting } from '@render
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { useLatexSettings as skin } from '@renderer/themes/parts/latex'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { LATEX_OVERLEAF_AUTO_SYNC_MINUTES } from '@shared/lib/settingsMeta'
 import { type LatexWorkspaceEntry } from '@shared/types'
 import {
@@ -79,12 +80,12 @@ function LatexMainEntryRow({
   return (
     <div className="latex-setting-row">
       <div className="min-w-0">
-        <div className="text-sm font-medium text-text">主编译文件</div>
-        <p className="mt-1 text-xs leading-5 text-muted">
+        <div className={skin.label}>主编译文件</div>
+        <p className={skin.secondary}>
           {enabled ? '填写相对工作区根目录的路径。' : '当前编译正在编辑的 .tex 文件。'}
         </p>
         <Input
-          className="mt-2 w-full font-mono text-sm"
+          className={cn('w-full', skin.Input)}
           aria-label="主编译文件路径"
           value={value}
           placeholder="main.tex"
@@ -402,11 +403,11 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
               dismissOnBackdrop
               escClose
               ariaLabelledBy={settingsTitleId}
-              panelClassName="latex-settings w-[46rem] overflow-hidden rounded-2xl"
+              panelClassName={`latex-settings w-[46rem] overflow-hidden ${skin.ModalShell}`}
             >
               <div className="latex-settings-grid">
-                <nav aria-label="设置分类" className="bg-panel-soft">
-                  <h2 id={settingsTitleId} className="px-3 text-base font-semibold text-text">LaTeX 设置</h2>
+                <nav aria-label="设置分类" className={skin.nav}>
+                  <h2 id={settingsTitleId} className={skin.h2}>LaTeX 设置</h2>
                   {SETTINGS_SECTIONS.map(({ label, icon: Icon }) => (
                     <button
                       key={label}
@@ -414,14 +415,14 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                       aria-pressed={settingsSection === label}
                       onClick={() => setSettingsSection(label)}
                     >
-                      <Icon className="size-4" />
+                      <Icon className={skin.Icon} />
                       {label}
                     </button>
                   ))}
                 </nav>
                 <div className="flex min-h-0 min-w-0 flex-col">
-                  <div className="flex shrink-0 items-center justify-between gap-3 px-6 py-4">
-                    <h3 className="flex-1 text-base font-semibold text-text">{settingsSection}</h3>
+                  <div className={cn('flex shrink-0 items-center justify-between', skin.container)}>
+                    <h3 className={cn('flex-1', skin.h3)}>{settingsSection}</h3>
                     <Button
                       type="button"
                       variant="ghost"
@@ -433,7 +434,7 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                       <X />
                     </Button>
                   </div>
-                  <ScrollPane key={settingsSection} className="min-h-0 flex-1" viewportClassName="px-6 pb-5">
+                  <ScrollPane key={settingsSection} className="min-h-0 flex-1" viewportClassName={skin.ScrollPane}>
                     {settingsSection === '编辑器' && (
                       <section>
                         {/* 隔离预览内容的固有尺寸，避免长行撑宽滚动容器。 */}
@@ -441,42 +442,42 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                           aria-label="代码预览"
                           role="img"
                           style={{ fontSize, lineHeight: `${lineHeight}px`, contain: 'size' }}
-                          className="mb-2 h-28 overflow-x-hidden overflow-y-auto rounded-lg border border-hairline bg-panel-soft px-4 py-3 font-mono"
+                          className={cn('h-28 overflow-x-hidden overflow-y-auto', skin.container2)}
                         >
                           {[
-                            { text: '\\section{Experiments}', color: 'text-accent' },
-                            { text: 'We evaluate the model on four domains.', color: 'text-text' },
-                            { text: '% Results and analysis', color: 'text-muted' },
+                            { text: '\\section{Experiments}', color: skin.color },
+                            { text: 'We evaluate the model on four domains.', color: skin.color2 },
+                            { text: '% Results and analysis', color: skin.color3 },
                           ].map(({ text, color }, index) => (
-                            <div key={text} className="flex items-start gap-3">
-                              {editorSettings.latexLineNumbers && <span className="text-muted">{index + 1}</span>}
-                              {editorSettings.latexFolding && <span className="w-4 shrink-0">{index === 0 && <ChevronDown className="size-4 text-muted" />}</span>}
-                              <span className={cn(editorSettings.latexWordWrap ? 'min-w-0 wrap-anywhere' : 'truncate', color)}>{text}</span>
+                            <div key={text} className={cn('flex items-start', skin.container3)}>
+                              {editorSettings.latexLineNumbers && <span className={skin.secondary2}>{index + 1}</span>}
+                              {editorSettings.latexFolding && <span className="w-4 shrink-0">{index === 0 && <ChevronDown className={skin.ChevronDown} />}</span>}
+                              <span className={cn(editorSettings.latexWordWrap ? 'min-w-0 wrap-anywhere' : skin.label2, color)}>{text}</span>
                             </div>
                           ))}
                         </div>
-                        <div className="divide-y divide-hairline">
-                          <div className="flex items-center justify-between py-3">
-                            <span className="text-sm font-medium text-text">编辑器缩放</span>
-                            <div role="group" aria-label="编辑器缩放" className="flex items-center gap-1">
+                        <div className={skin.container4}>
+                          <div className={cn('flex items-center justify-between', skin.container5)}>
+                            <span className={skin.label}>编辑器缩放</span>
+                            <div role="group" aria-label="编辑器缩放" className={cn('flex items-center', skin.container6)}>
                               <Button variant="ghost" size="icon-sm" aria-label="缩小" disabled={zoomLoading || zoom <= EDITOR_ZOOM.min} onClick={() => changeEditorZoom(zoom - EDITOR_ZOOM.step)}>
-                                <Minus className="size-4" />
+                                <Minus className={skin.Minus} />
                               </Button>
-                              <output className="w-14 text-center text-sm tabular-nums">
+                              <output className={cn('w-14 text-center', skin.output)}>
                                 {zoom}
                                 %
                               </output>
                               <Button variant="ghost" size="icon-sm" aria-label="放大" disabled={zoomLoading || zoom >= EDITOR_ZOOM.max} onClick={() => changeEditorZoom(zoom + EDITOR_ZOOM.step)}>
-                                <Plus className="size-4" />
+                                <Plus className={skin.Plus} />
                               </Button>
                               <Button variant="ghost" size="icon-sm" aria-label="重置缩放" title="重置缩放" disabled={zoomLoading || zoom === EDITOR_ZOOM.default} onClick={() => changeEditorZoom(EDITOR_ZOOM.default)}>
-                                <RotateCcw className="size-4" />
+                                <RotateCcw className={skin.RotateCcw} />
                               </Button>
                             </div>
                           </div>
                           {EDITOR_SWITCHES.map(({ key, label }) => (
-                            <div key={key} className="flex items-center justify-between py-3">
-                              <span className="text-sm font-medium text-text">{label}</span>
+                            <div key={key} className={cn('flex items-center justify-between', skin.container5)}>
+                              <span className={skin.label}>{label}</span>
                               <Switch
                                 checked={editorSettings[key]}
                                 label={label}
@@ -488,8 +489,8 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                         </div>
                         <div className="latex-setting-row">
                           <div className="min-w-0">
-                            <div className="text-sm font-medium text-text">自动保存</div>
-                            <p className="mt-1 text-xs leading-5 text-muted">
+                            <div className={skin.label}>自动保存</div>
+                            <p className={skin.secondary}>
                               关闭后，按 Ctrl+S 保存修改。
                             </p>
                           </div>
@@ -506,11 +507,11 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                       <section>
                         <div className="latex-setting-row">
                           <div className="min-w-0">
-                            <div className="text-sm font-medium text-text">自动双向同步</div>
-                            <p className="mt-1 text-xs leading-5 text-muted">
+                            <div className={skin.label}>自动双向同步</div>
+                            <p className={skin.secondary}>
                               仅同步打开的工作区。删除文件或发生冲突时仍需确认。
                             </p>
-                            <div className="mt-4 mb-2 text-xs text-muted">同步间隔（分钟）</div>
+                            <div className={skin.secondary3}>同步间隔（分钟）</div>
                             <div>
                               <Segmented
                                 label="Overleaf 自动同步间隔（分钟）"
@@ -534,8 +535,8 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                       <section className="min-w-0">
                         <div className="latex-setting-row">
                           <div className="min-w-0">
-                            <div className="text-sm font-medium text-text">自动编译</div>
-                            <p className="mt-1 text-xs leading-5 text-muted">
+                            <div className={skin.label}>自动编译</div>
+                            <p className={skin.secondary}>
                               打开新文件或保存 .tex 文件时编译。
                             </p>
                           </div>
@@ -548,8 +549,8 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                         </div>
                         <div className="latex-setting-row">
                           <div className="min-w-0">
-                            <div className="text-sm font-medium text-text">编译后自动打开 PDF 预览</div>
-                            <p className="mt-1 text-xs leading-5 text-muted">
+                            <div className={skin.label}>编译后自动打开 PDF 预览</div>
+                            <p className={skin.secondary}>
                               仅在手动编译成功后打开。
                             </p>
                           </div>
@@ -569,8 +570,8 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                         />
                         <div className="latex-setting-row">
                           <div className="min-w-0">
-                            <div className="text-sm font-medium text-text">跳过图片编译</div>
-                            <p className="mt-1 text-xs leading-5 text-muted">
+                            <div className={skin.label}>跳过图片编译</div>
+                            <p className={skin.secondary}>
                               用占位框替代图片，保留整页 PDF 和绘图。
                             </p>
                           </div>
@@ -583,8 +584,8 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                         </div>
                         <div className="latex-setting-row">
                           <div className="min-w-0">
-                            <div className="text-sm font-medium text-text">遇到可恢复错误时继续</div>
-                            <p className="mt-1 text-xs leading-5 text-muted">
+                            <div className={skin.label}>遇到可恢复错误时继续</div>
+                            <p className={skin.secondary}>
                               关闭后，遇到首个 TeX 错误即停止编译。
                             </p>
                           </div>

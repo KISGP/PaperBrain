@@ -16,6 +16,7 @@ import { useAddStore } from '@renderer/features/add/store'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { startPdfDownload } from '@renderer/store/pdfDownload'
+import { WebPanel as skin } from '@renderer/themes/parts/add'
 import { paperPatchOf } from '@shared/lib/paperForm'
 import { useQueryClient } from '@tanstack/react-query'
 import { Globe, Paperclip, Plus } from 'lucide-react'
@@ -105,12 +106,12 @@ export default function WebPanel() {
           : '入库'
 
   return (
-    <div className="flex items-start gap-6 @max-[45rem]:flex-col @max-[45rem]:items-stretch">
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
+    <div className={cn('flex items-start @max-[45rem]:flex-col @max-[45rem]:items-stretch', skin.container)}>
+      <div className={cn('flex min-w-0 flex-1 flex-col', skin.container2)}>
         <SearchField
           size="lg"
-          icon={<Globe size={15} aria-hidden="true" className="flex-none text-faint" />}
-          className={cn(error && 'border-danger focus-within:border-danger hover:border-danger')}
+          icon={<Globe size={15} aria-hidden="true" className={cn('flex-none', skin.Globe)} />}
+          className={cn(error && skin.SearchField)}
           value={input}
           placeholder="粘贴文章页链接或 DOI，如 https://…"
           onChange={e => useAddStore.getState().setWebInput(e.target.value)}
@@ -135,14 +136,14 @@ export default function WebPanel() {
         />
         {phase === 'fetching'
           ? (
-              <div className="text-sm text-muted">正在抓取网页元数据…</div>
+              <div className={skin.secondary}>正在抓取网页元数据…</div>
             )
           : error
             ? (
-                <div className="text-sm text-danger-text">{error}</div>
+                <div className={skin.divTextDangerText}>{error}</div>
               )
             : (
-                <div className="text-sm text-faint">
+                <div className={skin.hint}>
                   粘贴链接后自动抓取
                 </div>
               )}
@@ -150,7 +151,7 @@ export default function WebPanel() {
         {phase === 'ready'
           ? (
               <form
-                className="mt-1"
+                className={skin.form}
                 noValidate
                 onSubmit={(e) => {
                   e.preventDefault()
@@ -169,16 +170,16 @@ export default function WebPanel() {
           : null}
       </div>
 
-      <aside className="sticky top-12 flex w-78 flex-none flex-col gap-3 rounded-lg border border-panel-border bg-panel-soft p-3.5 @max-[45rem]:static @max-[45rem]:w-full">
-        <span className="text-sm font-semibold text-muted">入库预览</span>
+      <aside className={cn('sticky top-12 flex w-78 flex-none flex-col @max-[45rem]:static @max-[45rem]:w-full', skin.aside)}>
+        <span className={skin.heading}>入库预览</span>
         {phase === 'ready'
           ? (
               <>
-                <div className="flex flex-col gap-1">
-                  <div className="text-base leading-snug font-semibold text-text">
+                <div className={cn('flex flex-col', skin.container3)}>
+                  <div className={skin.heading2}>
                     {titleReady ? form.title : '（标题为空）'}
                   </div>
-                  <div className="text-sm leading-6 text-muted">
+                  <div className={skin.secondary2}>
                     {form.authors || '作者未填写'}
                     <br />
                     {[
@@ -190,39 +191,39 @@ export default function WebPanel() {
                   </div>
                   {form.doi
                     ? (
-                        <div className="truncate text-xs text-faint" title={form.doi}>
+                        <div className={skin.hint2} title={form.doi}>
                           DOI：
                           {form.doi}
                         </div>
                       )
                     : null}
                 </div>
-                <div className="h-px bg-hairline" />
-                <div className="flex flex-col gap-1.5">
+                <div className={cn('h-px', skin.divBgHairline)} />
+                <div className={cn('flex flex-col', skin.container4)}>
                   {attachments.length
                     ? (
                         attachments.map(attachment => (
                           <div
                             key={JSON.stringify([attachment.title, attachment.mimeType])}
-                            className="flex items-center gap-2 text-sm text-text"
+                            className={cn('flex items-center', skin.container5)}
                           >
-                            <Paperclip size={12} className="flex-none text-faint" />
-                            <span className="min-w-0 flex-1 truncate">
+                            <Paperclip size={12} className={cn('flex-none', skin.Paperclip)} />
+                            <span className={cn('min-w-0 flex-1', skin.label)}>
                               {attachment.title || '附件'}
                             </span>
-                            <span className="flex-none text-xs text-faint">
+                            <span className={cn('flex-none', skin.hint3)}>
                               {attachment.mimeType || '未知类型'}
                             </span>
                           </div>
                         ))
                       )
                     : (
-                        <div className="text-sm text-faint">未找到附件</div>
+                        <div className={skin.hint}>未找到附件</div>
                       )}
                   {pdfUrl
                     ? (
-                        <div className="mt-1 flex items-center gap-2.5">
-                          <span className="text-sm text-muted">入库后下载 PDF</span>
+                        <div className={cn('flex items-center', skin.container6)}>
+                          <span className={skin.secondary}>入库后下载 PDF</span>
                           <Switch
                             checked={wantDownload}
                             onChange={() => useAddStore.getState().setWebDownloadPdf(!wantDownload)}
@@ -235,7 +236,7 @@ export default function WebPanel() {
               </>
             )
           : (
-              <p className="m-0 text-sm leading-6 text-faint">
+              <p className={skin.hint4}>
                 {phase === 'fetching'
                   ? '正在抓取网页元数据，完成后在这里显示论文信息与附件。'
                   : error
@@ -245,7 +246,7 @@ export default function WebPanel() {
             )}
         {phase === 'ready' && !titleReady
           ? (
-              <p className="m-0 text-xs leading-5 text-faint">填写标题后可入库</p>
+              <p className={skin.hint5}>填写标题后可入库</p>
             )
           : null}
         <Button

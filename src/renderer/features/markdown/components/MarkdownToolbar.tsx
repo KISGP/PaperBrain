@@ -1,5 +1,6 @@
 import { insertEmptyMath } from '@renderer/features/markdown/tiptap/math'
 import { cn } from '@renderer/lib/cn'
+import { MarkdownToolbar as skin } from '@renderer/themes/parts/markdown'
 import { type Editor, useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { Baseline, Bold, Code, FoldVertical, Heading2, Heading3, Highlighter, Italic, Link2, List, ListOrdered, ListTree, PaintBucket, Pin, PinOff, Plus, Search, Sigma, SquareSigma, Strikethrough, Subscript as SubscriptIcon, Superscript as SuperscriptIcon, Table as TableIcon, TextQuote, Workflow, X } from 'lucide-react'
@@ -56,8 +57,7 @@ export function BubbleButton({
         onRun()
       }}
       className={
-        `flex size-6 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 transition-colors ${
-          active ? 'bg-hover text-accent' : 'text-muted hover:bg-hover'}`
+        cn('flex cursor-pointer items-center justify-center', skin.buttonBorder0, active ? skin.button : skin.secondary)
       }
     >
       <Icon size={14} />
@@ -89,8 +89,7 @@ function ColorSwatch({
         onPick()
       }}
       className={
-        `size-5 cursor-pointer rounded-full border border-hairline p-0 transition-shadow ${
-          active ? 'ring-1 ring-accent ring-offset-1' : ''}`
+        cn('cursor-pointer', skin.button2, active ? skin.button3 : '')
       }
       style={{ backgroundColor: color }}
     />
@@ -143,7 +142,7 @@ function ColorPanel({
     ? TEXT_COLORS
     : BG_COLORS
   return (
-    <div className="flex items-center gap-1.5 px-1 py-0.5">
+    <div className={cn('flex items-center', skin.container)}>
       {colors.map(c => (
         <ColorSwatch
           key={c}
@@ -160,7 +159,7 @@ function ColorPanel({
           }}
         />
       ))}
-      <span className="mx-0.5 h-4 w-px flex-none bg-hairline" />
+      <span className={cn('h-4 w-px flex-none', skin.spanBgHairline)} />
       <BubbleButton
         icon={X}
         title="清除颜色"
@@ -192,7 +191,7 @@ function InsertPanel({ editor, close }: { editor: Editor, close: () => void }) {
     close()
   }
   return (
-    <div className="flex items-center gap-0.5 px-1 py-0.5">
+    <div className={cn('flex items-center', skin.container2)}>
       <BubbleButton
         icon={TableIcon}
         title="插入表格（3×3 含表头行）"
@@ -279,16 +278,16 @@ export function ToolbarRow({
   // dock 形态高度由宿主锁定（h-10，与目录头部对齐）；子面板绝对定位下拉，不撑高横条
   const boxCls
     = variant === 'dock'
-      ? 'relative h-full'
-      : 'rounded-md border border-panel-border bg-panel shadow-pb-float'
+      ? 'markdown-tools relative h-full'
+      : 'canvas-tools'
   const mainRowCls
     = variant === 'dock'
-      ? 'flex h-full items-center gap-0.5 px-1'
-      : 'flex items-center gap-0.5 p-1'
+      ? `flex h-full items-center ${skin.mainRowCls}`
+      : `flex items-center ${skin.mainRowCls2}`
   const panelRowCls
     = variant === 'dock'
-      ? 'absolute left-0 right-0 top-full z-10 flex items-center justify-center gap-0.5 rounded-b-md border border-t-0 border-hairline bg-panel p-1 shadow-pb-float'
-      : 'flex items-center gap-0.5 border-t border-hairline p-1'
+      ? `absolute left-0 right-0 top-full z-10 flex items-center justify-center ${skin.panelRowCls}`
+      : `flex items-center ${skin.panelRowCls2}`
   return (
     <div className={cn('flex flex-col', boxCls)}>
       {/* 主行：始终可见；子面板钮再点收起 */}
@@ -341,7 +340,7 @@ export function ToolbarRow({
           active={s.hyperlink}
           onRun={() => editor.chain().focus().openCreateHyperlinkPopover().run()}
         />
-        <span className="mx-0.5 h-4 w-px flex-none bg-hairline" />
+        <span className={cn('h-4 w-px flex-none', skin.spanBgHairline)} />
         <BubbleButton
           icon={Baseline}
           title="文字颜色"
@@ -358,7 +357,7 @@ export function ToolbarRow({
             ? null
             : 'bg'))}
         />
-        <span className="mx-0.5 h-4 w-px flex-none bg-hairline" />
+        <span className={cn('h-4 w-px flex-none', skin.spanBgHairline)} />
         <BubbleButton
           icon={Heading2}
           title="二级标题"
@@ -389,7 +388,7 @@ export function ToolbarRow({
           active={s.ol}
           onRun={() => editor.chain().focus().toggleOrderedList().run()}
         />
-        <span className="mx-0.5 h-4 w-px flex-none bg-hairline" />
+        <span className={cn('h-4 w-px flex-none', skin.spanBgHairline)} />
         <BubbleButton
           icon={Plus}
           title="插入"
@@ -398,7 +397,7 @@ export function ToolbarRow({
             ? null
             : 'insert'))}
         />
-        <span className="mx-0.5 h-4 w-px flex-none bg-hairline" />
+        <span className={cn('h-4 w-px flex-none', skin.spanBgHairline)} />
         <BubbleButton
           icon={pinned ? PinOff : Pin}
           title={

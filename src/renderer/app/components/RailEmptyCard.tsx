@@ -2,6 +2,8 @@
  * @description rail 区块空态：虚线描边占位卡，居中弱化图标，纵向撑满所在区块。
  */
 
+import { cn } from '@renderer/lib/cn'
+import { RailEmptyCard as skin } from '@renderer/themes/parts/app'
 import { type LucideIcon } from 'lucide-react'
 
 interface RailEmptyCardProps {
@@ -19,9 +21,9 @@ export default function RailEmptyCard({ icon: Icon, label }: RailEmptyCardProps)
     <div
       role="img"
       aria-label={label}
-      className="mt-0.5 flex min-h-0 flex-1 items-center justify-center rounded-md border border-dashed border-chipborder/10 bg-panel-soft/10 p-2.5 text-faint"
+      className={cn('flex min-h-0 flex-1 items-center justify-center', skin.container)}
     >
-      <Icon size={18} strokeWidth={1.6} className="opacity-100" />
+      <Icon size={18} strokeWidth={1.6} className={skin.Icon} />
     </div>
   )
 }

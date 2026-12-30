@@ -1,0 +1,84 @@
+/* 共用配色和排版，阴影及动画从当前主题取值。 */
+@theme {
+  --animate-rail-transfer: var(--motion-rail-transfer);
+  --animate-rail-complete: var(--motion-rail-complete);
+
+  --animate-pb-tree-draw: var(--motion-pb-tree-draw);
+  --animate-pb-tree-open: var(--motion-pb-tree-open);
+  --animate-pb-tree-close: var(--motion-pb-tree-close);
+
+  --animate-pb-drawer-overlay-enter: var(--motion-pb-drawer-overlay-enter);
+  --animate-pb-drawer-overlay-exit: var(--motion-pb-drawer-overlay-exit);
+  --animate-pb-drawer-content-enter: var(--motion-pb-drawer-content-enter);
+  --animate-pb-drawer-content-exit: var(--motion-pb-drawer-content-exit);
+
+  /* 方案令牌（中性/强调/图谱）由 theme-default.generated.css 提供 */
+  /* 语义色：Radix amber/green 固定阶，跨方案不变 */
+  --color-want: #ffc53d;
+  --color-want-text: #ab6400;
+  --color-green: #218358;
+  /* 语义色：Radix red 固定阶；9 填充、10 悬停、11 文字、3 软底 */
+  --color-danger: #e5484d;
+  --color-danger-hover: #dc3e42;
+  --color-danger-active: #dc3e42;
+  --color-danger-soft: #feebec;
+  --color-danger-text: #ce2c31;
+
+  /* 组件沿用相同的工具类，各主题独立提供阴影值。 */
+  --shadow-pb: var(--surface-shadow);
+  --shadow-pb-md: var(--raised-shadow);
+  --shadow-pb-float: var(--popup-shadow);
+
+  /* 字号 scale（rem 随根字号被 uiFontSize 缩放；7 档为全库 15 个任意值的最近值收敛，
+     每档偏差 ≤0.5px。utility：text-2xs/xs/sm/base/md/lg/xl） */
+  --text-2xs: 0.625rem;
+  --text-xs: 0.6875rem;
+  --text-sm: 0.75rem;
+  --text-base: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 0.9375rem;
+  --text-xl: 1.0625rem;
+
+  /* 间距具名契约（跨文件数值契约的单一事实源；其余小间距用 v4 动态分数倍 utility，
+     如 py-1.25 = 0.3125rem） */
+  --spacing-pane-label: 1.875rem;
+  --spacing-pane-attach: 2.75rem;
+  --spacing-titlebar-reserve: 14rem;
+
+  /* 字体：系统字体栈（--font-pb 可被 lib/fonts.ts 的 applyUiFont 运行时覆盖） */
+  --font-pb:
+    "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  --font-pb-mono:
+    ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, "Courier New",
+    monospace;
+}
+
+/* ===== 主题切换：html[data-theme] 驱动，深色仅覆盖变量值，utility 与组件层零改动 =====
+   解析链路单一：设置三态值由 runtime.ts 解析出 light/dark 写属性，
+   prefers-color-scheme 只作 system 档的监听源，不直接驱动样式。 */
+:root {
+  color-scheme: light;
+  /* 标签淡彩底参数（shared/lib/tagColor 的 color-mix 模板消费）：底色混面板比例 / 文字混合基色 / 文字保留标签色比例 */
+  --tag-tint: 12%;
+  --tag-fg-base: #161616;
+  --tag-fg-self: 58%;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  /* 方案令牌由 theme-default.generated.css 的深色块提供 */
+  /* 语义色：Radix amber/green 深色固定阶 */
+  --color-want: #ffc53d;
+  --color-want-text: #ffca16;
+  --color-green: #3dd68c;
+  /* 语义色：Radix red 深色固定阶 */
+  --color-danger: #e5484d;
+  --color-danger-hover: #ec5d5e;
+  --color-danger-active: #ec5d5e;
+  --color-danger-soft: #3b1219;
+  --color-danger-text: #ff9592;
+
+  /* 标签淡彩底参数：深色底加浓、文字翻转向白混 */
+  --tag-tint: 24%;
+  --tag-fg-base: #ffffff;
+  --tag-fg-self: 42%;
+}

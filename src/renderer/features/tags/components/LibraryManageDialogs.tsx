@@ -8,7 +8,8 @@ import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import VenueTags from '@renderer/features/tags/components/VenueTags'
 import { branchContains, errMsg, resolveRenameTarget, subtreeSize } from '@renderer/features/tags/lib/libraryManagement'
 import { cn } from '@renderer/lib/cn'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { LibraryManageDialogs as skin } from '@renderer/themes/parts/tags'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { effectiveTagColor, isHexColor, TAG_COLOR_SWATCHES, tagChipFace } from '@shared/lib/tagColor'
 import { type Tag, type Venue } from '@shared/types'
@@ -91,12 +92,12 @@ export function BatchInputDialog({ kind, count, busy, progressText, suggestions,
       escClose
       dismissOnBackdrop
       onDismiss={onClose}
-      panelClassName="w-[30rem] rounded-[0.875rem] p-5 pb-4 shadow-[0_2px_6px_rgba(15,23,42,0.08),0_16px_44px_rgba(15,23,42,0.18)]"
+      panelClassName={`w-[30rem] ${skin.ModalShell}`}
     >
-      <div className="flex items-center gap-2.5">
-        <span className="flex min-w-0 items-center gap-2 rounded-full bg-blue-soft px-3.5 py-1.5">
-          <span id="batch-input-title" className="truncate text-sm font-semibold text-accent">{meta.title}</span>
-          <span className="flex-none rounded-full bg-panel px-2 py-px text-xs text-accent">
+      <div className={cn('flex items-center', skin.container)}>
+        <span className={cn('flex min-w-0 items-center', skin.label)}>
+          <span id="batch-input-title" className={skin.heading}>{meta.title}</span>
+          <span className={cn('flex-none', skin.label2)}>
             {count}
             {' '}
             项
@@ -113,7 +114,7 @@ export function BatchInputDialog({ kind, count, busy, progressText, suggestions,
           <X />
         </Button>
       </div>
-      <label htmlFor="batch-input-value" className="mt-5 block text-sm font-semibold text-muted">
+      <label htmlFor="batch-input-value" className={cn('block', skin.label3)}>
         {meta.label}
       </label>
       <Input
@@ -128,22 +129,22 @@ export function BatchInputDialog({ kind, count, busy, progressText, suggestions,
         autoFocus
         spellCheck={false}
         placeholder={meta.placeholder}
-        className="mt-2 py-1.5 text-base"
+        className={skin.Input}
       />
       <SuggestRow matches={matches} onPick={setValue} />
-      <div className="mt-2 min-h-5 text-sm leading-normal">
+      <div className={cn('min-h-5', skin.container2)}>
         {busy && progressText
           ? (
-              <span className="text-faint">{progressText}</span>
+              <span className={skin.hint}>{progressText}</span>
             )
           : live
             ? (
-                <span className={live.danger ? 'text-danger-text' : 'text-muted'}>{live.text}</span>
+                <span className={live.danger ? skin.spanTextDangerText : skin.secondary}>{live.text}</span>
               )
             : null}
       </div>
       <DialogFooter
-        className="mt-4"
+        className={skin.DialogFooter}
         confirm={{
           label: meta.confirm,
           icon: <Check />,
@@ -162,7 +163,7 @@ function SuggestRow({ matches, onPick }: { matches: string[], onPick: (value: st
   if (matches.length === 0)
     return null
   return (
-    <div className="mt-1.5 flex flex-wrap gap-1.5">
+    <div className={cn('flex flex-wrap', skin.container3)}>
       {matches.map(s => (
         <Chip key={s} size="xs" onClick={() => onPick(s)}>
           {s}
@@ -256,12 +257,12 @@ export function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
         escClose
         dismissOnBackdrop={!tagInputOpen}
         onDismiss={handleDismiss}
-        panelClassName="w-[30rem] rounded-[0.875rem] p-5 pb-4 shadow-[0_2px_6px_rgba(15,23,42,0.08),0_16px_44px_rgba(15,23,42,0.18)]"
+        panelClassName={`w-[30rem] ${skin.ModalShell}`}
       >
-        <div className="flex items-center gap-2.5">
-          <span className="flex min-w-0 items-center gap-2 rounded-full bg-blue-soft px-3.5 py-1.5">
-            <span id="venue-manage-title" className="truncate text-sm font-semibold text-accent">{venue.name}</span>
-            <span className="flex-none rounded-full bg-panel px-2 py-px text-xs text-accent">
+        <div className={cn('flex items-center', skin.container)}>
+          <span className={cn('flex min-w-0 items-center', skin.label)}>
+            <span id="venue-manage-title" className={skin.heading}>{venue.name}</span>
+            <span className={cn('flex-none', skin.label2)}>
               {refCount}
               {' '}
               篇
@@ -278,7 +279,7 @@ export function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
             <X />
           </Button>
         </div>
-        <label htmlFor="venue-manage-name" className="mt-5 block text-sm font-semibold text-muted">
+        <label htmlFor="venue-manage-name" className={cn('block', skin.label3)}>
           名称
         </label>
         <Input
@@ -293,12 +294,12 @@ export function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
           autoFocus
           spellCheck={false}
           placeholder="输入名称…"
-          className="mt-2 py-1.5 text-base"
+          className={skin.Input}
         />
         <SuggestRow matches={venueNameMatches} onPick={setName} />
         {matched
           ? (
-              <div className="mt-2 min-h-5 text-sm leading-normal text-muted">
+              <div className={cn('min-h-5', skin.secondary2)}>
                 「
                 {matched.name}
                 」已存在（
@@ -314,7 +315,7 @@ export function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
           : null}
         <VenueTags venue={venue} tags={tags} onEditingChange={setTagInputOpen} />
         <DialogFooter
-          className="mt-7"
+          className={skin.DialogFooter2}
           confirm={{
             label: '保存',
             icon: <Check />,
@@ -325,7 +326,7 @@ export function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
           <Button
             type="button"
             variant="ghost"
-            className="mr-auto px-2.5 text-sm text-danger-text hover:bg-danger-soft"
+            className={skin.ButtonTextDangerText}
             disabled={refCount > 0}
             title={refCount > 0
               ? '仅 0 篇引用的出处可删除'
@@ -346,7 +347,7 @@ export function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
                 onConfirm={() => void doDelete()}
                 onCancel={() => setConfirmingDelete(false)}
               >
-                <div className="mt-2 text-sm leading-relaxed text-muted">
+                <div className={skin.secondary3}>
                   该出处没有被任何论文引用，删除后不可恢复。
                 </div>
               </ConfirmDialog>
@@ -365,7 +366,7 @@ export function VenueManageDialog({ venue, onClose }: VenueManageDialogProps) {
                 }}
                 onCancel={() => setConfirmDiscard(false)}
               >
-                <div className="mt-2 text-sm leading-relaxed text-muted">
+                <div className={skin.secondary3}>
                   关闭将丢失尚未保存的改名内容。
                 </div>
               </ConfirmDialog>
@@ -503,17 +504,17 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
         escClose
         dismissOnBackdrop
         onDismiss={handleDismiss}
-        panelClassName="w-[32rem] p-5"
+        panelClassName={`w-[32rem] ${skin.ModalShell2}`}
       >
-        <div className="flex items-center gap-2.5">
+        <div className={cn('flex items-center', skin.container)}>
           <span
-            className="flex min-w-0 items-center gap-2 rounded-full px-3.5 py-1.5"
+            className={cn('flex min-w-0 items-center', skin.label4)}
             style={previewFace}
           >
-            <span id="tag-manage-title" className="truncate text-sm font-semibold">
+            <span id="tag-manage-title" className={skin.heading2}>
               {pathById.get(tag.id) ?? tag.name}
             </span>
-            <span className="flex-none rounded-full bg-panel px-2 py-px text-xs" style={{ color: previewFace.color }}>
+            <span className={cn('flex-none', skin.label5)} style={{ color: previewFace.color }}>
               {tagCounts[tag.id] ?? 0}
               {' '}
               篇
@@ -530,7 +531,7 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
             <X />
           </Button>
         </div>
-        <label htmlFor="tag-manage-name" className="mt-5 block text-sm font-semibold text-muted">
+        <label htmlFor="tag-manage-name" className={cn('block', skin.label3)}>
           新名称
         </label>
         <Input
@@ -545,17 +546,17 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
           autoFocus
           spellCheck={false}
           placeholder="输入新名称…"
-          className="mt-2 py-1.5 text-base"
+          className={skin.Input}
         />
         <SuggestRow matches={tagMatches} onPick={setName} />
         {res.kind === 'invalid'
           ? (
-              <div className="mt-2 min-h-5 text-sm leading-normal text-danger-text">{res.msg}</div>
+              <div className={cn('min-h-5', skin.divTextDangerText)}>{res.msg}</div>
             )
           : null}
         {res.kind === 'merge'
           ? (
-              <div className="mt-2 min-h-5 text-sm leading-normal text-muted">
+              <div className={cn('min-h-5', skin.secondary2)}>
                 「
                 {pathById.get(res.twin.id) ?? res.twin.name}
                 」已存在（
@@ -571,7 +572,7 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
           : null}
         {res.kind === 'move-rename'
           ? (
-              <div className="mt-2 min-h-5 text-sm leading-normal text-muted">
+              <div className={cn('min-h-5', skin.secondary2)}>
                 将归类到「
                 {res.parentPath}
                 」下并改名为「
@@ -582,14 +583,14 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
           : null}
         {stopsInheritance && res.kind !== 'same' && res.kind !== 'invalid'
           ? (
-              <div className="mt-2 min-h-5 text-sm leading-normal text-muted">
+              <div className={cn('min-h-5', skin.secondary2)}>
                 该标签或其子级正由期刊等级自动关联：保存后相关论文改为手动挂载，并停止自动更新。
               </div>
             )
           : null}
-        <div className="mt-5">
-          <div className="text-sm font-semibold text-muted">颜色</div>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+        <div className={skin.container4}>
+          <div className={skin.heading3}>颜色</div>
+          <div className={cn('flex flex-wrap items-center', skin.container5)}>
             {TAG_COLOR_SWATCHES.map(c => (
               <Button
                 key={c}
@@ -602,8 +603,8 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
                   ? '当前颜色'
                   : undefined}
                 className={cn(
-                  'rounded-full p-0',
-                  color === c && 'ring-2 ring-accent-line ring-offset-2 ring-offset-panel',
+                  skin.action,
+                  color === c && skin.action2,
                 )}
                 style={{ background: c }}
                 onClick={() => setColor(c)}
@@ -621,8 +622,8 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
                   aria-pressed={picker != null || custom}
                   title="自定义颜色"
                   className={cn(
-                    'rounded-full p-0',
-                    (picker != null || custom) && 'ring-2 ring-accent-line ring-offset-2 ring-offset-panel',
+                    skin.action,
+                    (picker != null || custom) && skin.action2,
                   )}
                   style={custom
                     ? { background: color }
@@ -643,7 +644,7 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
           </div>
           {picker
             ? (
-                <div className="ann-picker mt-2 flex gap-3.5 rounded-lg border border-panel-border bg-panel-soft p-3.5 shadow-pb-md">
+                <div className={cn('ann-picker flex', skin.container6)}>
                   <Sketch
                     color={isHexColor(picker.hex.trim().toLowerCase())
                       ? picker.hex.trim().toLowerCase()
@@ -652,14 +653,14 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
                     width={170}
                     presetColors={false}
                     editableDisable={false}
-                    style={{ background: 'transparent', boxShadow: 'none' }}
+                    style={{ background: 'var(--picker-background)', boxShadow: 'var(--picker-shadow)' }}
                     onChange={(c) => {
                       setPicker(p => (p
                         ? { ...p, color: c.hex, hex: c.hex }
                         : p))
                     }}
                   />
-                  <div className="flex min-w-0 flex-1 flex-col justify-between pt-1 pb-0.5">
+                  <div className={cn('flex min-w-0 flex-1 flex-col justify-between', skin.pb05)}>
                     <Input
                       value={picker.hex}
                       spellCheck={false}
@@ -672,9 +673,9 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
                         if (e.key === 'Enter')
                           commitPicker()
                       }}
-                      className="h-pane-label text-sm"
+                      className={cn('h-pane-label', skin.Input2)}
                     />
-                    <div className="flex justify-end gap-1.5">
+                    <div className={cn('flex justify-end', skin.container7)}>
                       <Button
                         type="button"
                         variant="ghost"
@@ -699,7 +700,7 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
             : null}
         </div>
         <DialogFooter
-          className="mt-4 gap-1.5"
+          className={skin.DialogFooter3}
           confirm={{
             label: res.kind === 'merge'
               ? '并入'
@@ -712,7 +713,7 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
           <Button
             type="button"
             variant="ghost"
-            className="px-2.5 text-sm text-danger-text hover:bg-danger-soft"
+            className={skin.ButtonTextDangerText2}
             onClick={() => setConfirmingDelete(true)}
           >
             <Trash2 />
@@ -721,7 +722,7 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
           <Button
             type="button"
             variant="ghost"
-            className="mr-auto px-2.5 text-sm"
+            className={skin.action3}
             onClick={() => openTag(tag.id)}
           >
             <ExternalLink />
@@ -740,7 +741,7 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
                 onConfirm={() => void doDelete()}
                 onCancel={() => setConfirmingDelete(false)}
               >
-                <div className="mt-2 text-sm leading-relaxed text-muted">
+                <div className={skin.secondary3}>
                   引用这些标签的论文将移除它们，论文本身不受影响；操作不可恢复。
                 </div>
               </ConfirmDialog>
@@ -759,7 +760,7 @@ export function TagManageDialog({ tag, pathById, onClose, onSaved }: TagManageDi
                 }}
                 onCancel={() => setConfirmDiscard(false)}
               >
-                <div className="mt-2 text-sm leading-relaxed text-muted">
+                <div className={skin.secondary3}>
                   关闭将丢失尚未保存的改名内容。
                 </div>
               </ConfirmDialog>

@@ -4,6 +4,7 @@
  */
 
 import { type Json } from '@main/infra/db/client'
+import { isUiStyle, UI_STYLE, type UiStyle } from '@shared/lib/settingsMeta'
 import { type CustomThemeScheme, DEFAULT_THEME_SCHEME, isCustomSchemeRef, normalizeCustomSchemes, normalizeSchemePair, normalizeThemeSchemeRef, pairWindowColor, type RadixSchemePair, schemePairOf, type ThemeSchemeRef, themeSchemeWindowColor } from '@shared/lib/themeSchemes'
 import { BrowserWindow, nativeTheme } from 'electron'
 
@@ -19,6 +20,16 @@ let readSettings: ReadSettings | null = null
  */
 export function initThemeProvider(reader: ReadSettings): void {
   readSettings = reader
+}
+
+/**
+ * @description 读取窗口首帧使用的设备主题，引导阶段使用经典布局。
+ */
+export function resolvedUiStyle(): UiStyle {
+  const style = readSettings?.()?.uiStyle
+  return isUiStyle(style)
+    ? style
+    : UI_STYLE.def
 }
 
 /**

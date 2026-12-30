@@ -1,0 +1,123 @@
+:root[data-ui-style="glass"] {
+  --motion-rail-transfer: glass-rail-transfer 1.35s linear infinite;
+  --motion-rail-complete: glass-rail-complete 1.4s ease-out forwards;
+  --motion-pb-tree-draw: glass-pb-tree-draw 240ms ease-out;
+  --motion-pb-tree-open: glass-pb-tree-open 190ms ease-out;
+  --motion-pb-tree-close: glass-pb-tree-close 150ms ease-in;
+  --motion-pb-drawer-overlay-enter: glass-pb-drawer-overlay-enter 180ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  --motion-pb-drawer-overlay-exit: glass-pb-drawer-overlay-exit 150ms cubic-bezier(0.4, 0, 1, 1) both;
+  --motion-pb-drawer-content-enter: glass-pb-drawer-content-enter 180ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  --motion-pb-drawer-content-exit: glass-pb-drawer-content-exit 150ms cubic-bezier(0.4, 0, 1, 1) both;
+  --motion-shimmer: glass-pb-shimmer 2.5s linear infinite;
+}
+
+@keyframes glass-rail-transfer {
+  from { transform: translateX(-100%) }
+  to { transform: translateX(300%) }
+}
+
+@keyframes glass-rail-complete {
+  0%, 85% { opacity: 1 }
+  100% { opacity: 0 }
+}
+
+@keyframes glass-pb-tree-draw {
+  from { stroke-dashoffset: 1 }
+  to { stroke-dashoffset: 0 }
+}
+
+@keyframes glass-pb-tree-open {
+  from { height: 0; opacity: 0 }
+  to { height: var(--radix-collapsible-content-height); opacity: 1 }
+}
+
+@keyframes glass-pb-tree-close {
+  from { height: var(--radix-collapsible-content-height); opacity: 1 }
+  to { height: 0; opacity: 0 }
+}
+
+@keyframes glass-pb-drawer-overlay-enter {
+  from { opacity: 0 }
+  to { opacity: 1 }
+}
+
+@keyframes glass-pb-drawer-overlay-exit {
+  from { opacity: 1 }
+  to { opacity: 0 }
+}
+
+@keyframes glass-pb-drawer-content-enter {
+  from { transform: translate(var(--pb-drawer-offset-x), var(--pb-drawer-offset-y)) }
+  to { transform: translate(0, 0) }
+}
+
+@keyframes glass-pb-drawer-content-exit {
+  from { transform: translate(0, 0) }
+  to { transform: translate(var(--pb-drawer-offset-x), var(--pb-drawer-offset-y)) }
+}
+
+@keyframes glass-pb-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes glass-skel-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes glass-ann-flash {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  25%,
+  75% {
+    opacity: 0.12;
+  }
+}
+
+@keyframes glass-attach-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 12%, transparent);
+  }
+}
+
+:root[data-ui-style="glass"] .ann-flash {
+  animation: glass-ann-flash 1s ease-in-out 1;
+}
+
+html[data-ui-style="glass"][data-motion="reduce"] .ann-flash {
+  animation: none;
+}
+
+:root[data-ui-style="glass"] .attach-pulse {
+  animation: glass-attach-pulse 1.5s ease-in-out infinite;
+}
+
+:root[data-ui-style="glass"]:not([data-motion="reduce"]) [data-slot="trace-line"][data-status="running"] > [data-slot="trace-title"] {
+  background: linear-gradient(
+    110deg,
+    var(--color-muted) 40%,
+    var(--color-text) 50%,
+    var(--color-muted) 60%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: var(--motion-shimmer);
+}

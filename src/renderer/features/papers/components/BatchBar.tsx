@@ -7,6 +7,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import { buildTagRows, ensureTagChain } from '@renderer/features/papers/lib/tagPicker'
 import { cn } from '@renderer/lib/cn'
+import { BatchBar as skin } from '@renderer/themes/parts/papers'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { effectiveTagColor } from '@shared/lib/tagColor'
 import { type BulkPaperSpec } from '@shared/types'
@@ -92,22 +93,22 @@ export default function BatchBar({
     }
   }
 
-  const btn = 'gap-1 px-2'
+  const btn = skin.btn
   const panel
-    = 'absolute bottom-[calc(100%+0.25rem)] right-0 z-50 min-w-[11rem] rounded-md border border-panel-border bg-panel p-1 text-base text-text shadow-pb-float'
+    = `absolute bottom-[calc(100%+0.25rem)] right-0 z-50 min-w-[11rem] ${skin.panel}`
 
   return (
     <>
       {createPortal(
         <div
           style={{ transform: `translate(calc(-50% + ${offset.x}px), ${offset.y}px)` }}
-          className="fixed bottom-6 left-1/2 z-100 flex items-center gap-1 rounded-full border border-panel-border bg-panel px-2 py-1 shadow-pb-float"
+          className={cn('fixed bottom-6 left-1/2 z-100 flex items-center', skin.container)}
         >
           <span
             role="button"
             aria-label="拖动"
             title="拖动"
-            className="mr-0.5 flex h-5 w-6 cursor-grab touch-none items-center justify-center text-faint select-none hover:text-muted active:cursor-grabbing"
+            className={cn('flex h-5 w-6 cursor-grab touch-none items-center justify-center select-none active:cursor-grabbing', skin.hint)}
             onPointerDown={(e) => {
               e.preventDefault()
               e.currentTarget.setPointerCapture(e.pointerId)
@@ -131,10 +132,10 @@ export default function BatchBar({
           >
             <GripVertical size={13} />
           </span>
-          <span className="px-1 text-sm text-muted">
+          <span className={skin.secondary}>
             已选
             {' '}
-            <span className="text-text tabular-nums">{count}</span>
+            <span className={skin.label}>{count}</span>
             {' '}
             篇
           </span>
@@ -157,7 +158,7 @@ export default function BatchBar({
                   <div className={panel}>
                     {tags.length > 0
                       ? (
-                          <div className="mb-1 max-h-[14rem] overflow-y-auto">
+                          <div className={cn('max-h-[14rem] overflow-y-auto', skin.container2)}>
                             {tagRows.map(row => (
                               <Button
                                 variant="ghost"
@@ -165,30 +166,30 @@ export default function BatchBar({
                                 key={row.tag.id}
                                 type="button"
                                 disabled={busy}
-                                className="w-full justify-start gap-2 px-2 text-left"
+                                className={cn('w-full justify-start text-left', skin.action)}
                                 style={row.depth > 0
                                   ? { paddingLeft: `${0.5 + row.depth * 0.875}rem` }
                                   : undefined}
                                 onClick={() => void applyTag(row.tag.id)}
                               >
                                 <span
-                                  className="size-2 flex-none rounded-full"
+                                  className={cn('flex-none', skin.label2)}
                                   style={{
                                     background: effectiveTagColor(row.tag, tagIndex),
                                   }}
                                   aria-hidden="true"
                                 />
-                                <span className="min-w-0 truncate">{row.tag.name}</span>
+                                <span className={cn('min-w-0', skin.label3)}>{row.tag.name}</span>
                               </Button>
                             ))}
                           </div>
                         )
                       : (
-                          <div className="p-1 text-sm text-faint">暂无标签，可在下方新建。</div>
+                          <div className={skin.hint2}>暂无标签，可在下方新建。</div>
                         )}
-                    <div className="flex items-center gap-1 border-t border-hairline pt-1">
+                    <div className={cn('flex items-center', skin.divBorderT)}>
                       <Input
-                        className="h-7 min-w-0 flex-1 px-2 text-sm"
+                        className={cn('h-7 min-w-0 flex-1', skin.Input)}
                         placeholder="新标签名或 A/B 路径…"
                         value={newTag}
                         onChange={e => setNewTag(e.target.value)}
@@ -233,7 +234,7 @@ export default function BatchBar({
                   <div className={panel}>
                     {groups.length === 0
                       ? (
-                          <div className="p-1 text-sm text-faint">还没有分组。</div>
+                          <div className={skin.hint2}>还没有分组。</div>
                         )
                       : (
                           groups.map(g => (
@@ -243,10 +244,10 @@ export default function BatchBar({
                               key={g.id}
                               type="button"
                               disabled={busy}
-                              className="w-full justify-start gap-2 px-2 text-left"
+                              className={cn('w-full justify-start text-left', skin.action)}
                               onClick={() => void applyGroup(g.id)}
                             >
-                              <span className="min-w-0 truncate">{g.name}</span>
+                              <span className={cn('min-w-0', skin.label3)}>{g.name}</span>
                             </Button>
                           ))
                         )}
@@ -258,7 +259,7 @@ export default function BatchBar({
             variant="ghost"
             size="sm"
             type="button"
-            className={cn(btn, 'text-danger-text')}
+            className={cn(btn, skin.ButtonTextDangerText)}
             disabled={busy}
             onClick={onDelete}
           >
@@ -271,7 +272,7 @@ export default function BatchBar({
             size="icon-xs"
             aria-label="清除选择"
             title="清除选择"
-            className="ml-1 rounded-full"
+            className={skin.action2}
             onClick={onClear}
           >
             <X />

@@ -1,3 +1,5 @@
+import { cn } from '@renderer/lib/cn'
+import { BoardConflict as skin } from '@renderer/themes/parts/components'
 import { type ReactNode, useState } from 'react'
 import toast from 'react-hot-toast'
 
@@ -12,9 +14,9 @@ export default function BoardConflict({ paperId, fileName, disk, local, children
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   return (
-    <div className="fixed inset-x-3 top-3 z-50 rounded border bg-panel p-3 shadow-lg">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="mr-auto">画布已在外部修改，自动保存已暂停</span>
+    <div className={cn('fixed inset-x-3 top-3 z-50', skin.panel)}>
+      <div className={cn('flex flex-wrap items-center', skin.container)}>
+        <span className={skin.label}>画布已在外部修改，自动保存已暂停</span>
         <button onClick={() => setPreview(!preview)}>{preview ? '查看本地草稿' : '预览磁盘版本'}</button>
         <button
           disabled={busy}

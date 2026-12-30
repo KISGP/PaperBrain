@@ -10,7 +10,9 @@ import Outline from '@renderer/features/pdf/components/Outline'
 import Thumbnails from '@renderer/features/pdf/components/Thumbnails'
 import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { type OutlineNode } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import { cn } from '@renderer/lib/cn'
 import { isUiMotionReduced } from '@renderer/lib/motion'
+import { PdfSidebar as skin } from '@renderer/themes/parts/pdf'
 import { type AnnColor } from '@shared/lib/annColors'
 import { type Annotation } from '@shared/types'
 import gsap from 'gsap'
@@ -175,9 +177,9 @@ function PdfSidebar({
           )
 
   return (
-    <div className="flex size-full flex-none flex-col border-r border-hairline bg-panel">
+    <div className="pdf-sidebar-body flex size-full flex-none flex-col">
       {/* tab 头 */}
-      <div className="flex flex-none border-b border-hairline p-2">
+      <div className={cn('flex flex-none', skin.divBorderB)}>
         <Tabs
           items={[
             { id: 'outline', label: '大纲' },
@@ -188,7 +190,7 @@ function PdfSidebar({
                 <>
                   标注
                   {annotations.length > 0 && (
-                    <span className="ml-1 text-faint">{annotations.length}</span>
+                    <span className={skin.hint}>{annotations.length}</span>
                   )}
                 </>
               ),
@@ -197,14 +199,14 @@ function PdfSidebar({
           value={tab}
           onChange={onTab}
           label="侧栏视图"
-          className="border-0 bg-transparent p-0"
-          cursorClassName="rounded-none bg-transparent shadow-none border-b-2 border-accent"
-          itemClassName="px-2 py-1 text-sm leading-none"
+          className={skin.Tabs}
+          cursorClassName={skin.Tabs2}
+          itemClassName={skin.Tabs3}
         />
       </div>
 
       {/* tab 内容：横向滑动过渡（方向感知：切到右侧 tab 整体左移，切回左侧整体右移） */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      <div className="pdf-sidebar-content relative min-h-0 flex-1 overflow-hidden">
         {anim.leaving !== null && (
           <div key={anim.leaving} ref={leaveRef} className="absolute inset-0" inert>
             {panel(anim.leaving)}

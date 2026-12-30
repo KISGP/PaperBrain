@@ -26,6 +26,7 @@ import { type ChatCardItem, useChatStore } from '@renderer/features/agent/store/
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { onPanelSettled } from '@renderer/lib/panelTransition'
+import { ChatPage as skin } from '@renderer/themes/parts/agent'
 import {
   Bot,
   Eye,
@@ -43,7 +44,7 @@ import toast from 'react-hot-toast'
 import { useShallow } from 'zustand/react/shallow'
 
 const ICON_BTN
-  = 'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-text disabled:cursor-default disabled:opacity-40 [-webkit-app-region:no-drag]'
+  = `flex h-7 w-7 cursor-pointer items-center justify-center disabled:cursor-default [-webkit-app-region:no-drag] ${skin.ICONBTN}`
 
 /**
  * @description 会话列表可用条目（available 且未被设置停用）。
@@ -82,8 +83,7 @@ function SessionRow({
   return (
     <div
       className={
-        `group flex h-8 w-full cursor-pointer items-center rounded-md px-2 text-base transition-colors ${
-          active ? 'bg-selected text-text' : 'text-muted hover:bg-hover hover:text-text'}`
+        cn('group flex h-8 w-full cursor-pointer items-center', skin.container, active ? skin.divBgSelected : skin.secondary)
       }
       onClick={editing ? undefined : onSelect}
       title={title}
@@ -105,13 +105,13 @@ function SessionRow({
                 if (e.key === 'Escape')
                   onCancelRename()
               }}
-              className="min-w-0 flex-1 px-0"
+              className={cn('min-w-0 flex-1', skin.Input)}
             />
           )
         : (
             <>
-              <span className="min-w-0 flex-1 truncate">{title}</span>
-              <span className="ml-1 hidden flex-none items-center gap-0.5 group-hover:flex">
+              <span className={cn('min-w-0 flex-1', skin.label)}>{title}</span>
+              <span className={cn('hidden flex-none items-center group-hover:flex', skin.label2)}>
                 <Button
                   variant="ghost"
                   type="button"
@@ -119,7 +119,7 @@ function SessionRow({
                     e.stopPropagation()
                     onStartRename()
                   }}
-                  className={cn(ICON_BTN, ' size-6')}
+                  className={cn(ICON_BTN, skin.action)}
                   title="重命名"
                 >
                   <Pencil size={12} />
@@ -131,14 +131,14 @@ function SessionRow({
                     e.stopPropagation()
                     onRequestDelete()
                   }}
-                  className={cn(ICON_BTN, 'size-6', confirming ? 'text-danger-text' : 'hover:text-danger-text')}
+                  className={cn(ICON_BTN, skin.action, confirming ? skin.ButtonTextDangerText : skin.action2)}
                   title={confirming ? '确认删除' : '删除会话'}
                 >
                   <Trash2 size={12} />
                 </Button>
               </span>
               {confirming && (
-                <span className="ml-1 flex-none rounded bg-danger/10 px-1 py-0.5 text-2xs text-danger-text">确认</span>
+                <span className={cn('flex-none', skin.spanBgDanger)}>确认</span>
               )}
             </>
           )}
@@ -180,7 +180,7 @@ function NewSessionMenu({
         disabled={usable.length === 0}
         className={iconOnly
           ? ICON_BTN
-          : 'flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-sm text-muted transition-colors hover:bg-hover hover:text-text disabled:cursor-default disabled:opacity-40'}
+          : `flex cursor-pointer items-center disabled:cursor-default ${skin.action3}`}
         title="新建会话"
       >
         <Plus size={iconOnly ? 15 : 14} />
@@ -188,7 +188,7 @@ function NewSessionMenu({
       {open && (
         <div
           className={cn(
-            'absolute top-full z-30 mt-1 w-52 rounded-lg border border-panel-border bg-panel py-1 shadow-lg',
+            `absolute top-full z-30 w-52 ${skin.container2}`,
             // 收起态窄条内左锚右弹（菜单完全落在页面内）；展开态右锚左弹进侧栏自身宽度
             iconOnly ? 'left-0' : 'right-0',
           )}
@@ -204,13 +204,13 @@ function NewSessionMenu({
                   setOpen(false)
                   onCreate(a.id)
                 }}
-                className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left text-sm text-muted transition-colors hover:bg-hover hover:text-text"
+                className={cn('flex w-full cursor-pointer items-center text-left', skin.secondary2)}
               >
                 {ic
-                  ? <BrandIcon source={ic} className="size-4 flex-none" />
-                  : <Bot size={14} className="flex-none text-muted" />}
-                <span className="min-w-0 flex-1 truncate">{a.name}</span>
-                {i === 0 && <span className="flex-none text-2xs text-faint">默认</span>}
+                  ? <BrandIcon source={ic} className={cn('flex-none', skin.BrandIcon)} />
+                  : <Bot size={14} className={cn('flex-none', skin.Bot)} />}
+                <span className={cn('min-w-0 flex-1', skin.label)}>{a.name}</span>
+                {i === 0 && <span className={cn('flex-none', skin.hint)}>默认</span>}
               </Button>
             )
           })}
@@ -227,8 +227,8 @@ function ConversationHost({ children }: { children: React.ReactNode }) {
   return (
     <MessageScrollerProvider>
       <MessageScroller className="min-h-0 flex-1">
-        <MessageScrollerViewport className="px-4">
-          <MessageScrollerContent className="py-3">
+        <MessageScrollerViewport className={skin.MessageScrollerViewport}>
+          <MessageScrollerContent className={skin.MessageScrollerContent}>
             {children}
           </MessageScrollerContent>
         </MessageScrollerViewport>
@@ -584,9 +584,9 @@ export default function ChatPage() {
   // 单飞提示条（其他会话生成中）
   const generatingBanner = generatingElsewhere && generatingSession
     ? (
-        <div className="mx-auto mb-1 flex w-full max-w-180 flex-none items-center gap-2 rounded-lg border border-panel-border bg-chipbg px-3 py-1.5 text-xs text-muted">
-          <Loader size={12} className="flex-none animate-spin" />
-          <span className="min-w-0 truncate">
+        <div className={cn('flex w-full max-w-180 flex-none items-center', skin.container3)}>
+          <Loader size={12} className={cn('flex-none', skin.Loader)} />
+          <span className={cn('min-w-0', skin.label)}>
             「
             {generatingSession.title}
             」正在生成，当前会话暂停输入
@@ -596,7 +596,7 @@ export default function ChatPage() {
             type="button"
             size="xs"
             onClick={() => void useChatStore.getState().selectSession(generatingId)}
-            className="px-1.5"
+            className={skin.action4}
           >
             <Eye />
             查看
@@ -606,7 +606,7 @@ export default function ChatPage() {
             type="button"
             size="xs"
             onClick={() => void useChatStore.getState().cancel(generatingId)}
-            className="px-1.5 text-danger-text hover:bg-danger/15 hover:text-danger"
+            className={skin.ButtonTextDangerText2}
           >
             <Square />
             停止
@@ -616,12 +616,12 @@ export default function ChatPage() {
     : null
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 bg-panel">
+    <div className={cn('flex h-full min-h-0 min-w-0', skin.panel)}>
       {/* 会话栏：展开态列表 / 收起态窄条 */}
       <aside
         ref={sidebarRef}
         className={cn(
-          'flex min-h-0 flex-none flex-col border-r border-hairline transition-[width] duration-150',
+          `workspace-nav flex min-h-0 flex-none flex-col ${skin.aside}`,
           sidebarOpen ? 'w-56' : 'w-11',
         )}
       >
@@ -633,8 +633,10 @@ export default function ChatPage() {
           {/* 展开层：带标签新建钮，固定宽 224px 左锚 */}
           <div
             className={cn(
-              'absolute top-0 left-0 flex h-11 w-56 items-center justify-end px-2 transition-opacity duration-150',
-              sidebarOpen ? 'opacity-100' : 'pointer-events-none opacity-0',
+              `absolute top-0 left-0 flex h-11 w-56 items-center justify-end ${skin.container4}`,
+              sidebarOpen
+                ? skin.container5
+                : `pointer-events-none ${skin.container6}`,
             )}
           >
             <NewSessionMenu
@@ -646,8 +648,10 @@ export default function ChatPage() {
           {/* 收起层：纯图标新建钮，固定宽 44px 左锚（避开展开层折叠钮槽位） */}
           <div
             className={cn(
-              'absolute top-0 left-0 flex w-11 flex-col items-start px-1.5 pt-10 transition-opacity duration-150',
-              sidebarOpen ? 'pointer-events-none opacity-0' : 'opacity-100',
+              `absolute top-0 left-0 flex w-11 flex-col items-start ${skin.container7}`,
+              sidebarOpen
+                ? `pointer-events-none ${skin.container6}`
+                : skin.container5,
             )}
           >
             <NewSessionMenu
@@ -670,14 +674,14 @@ export default function ChatPage() {
           </Button>
         </div>
         {sidebarOpen && (
-          <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2">
+          <div className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto', skin.pb2)}>
             {!sessionsLoaded
               ? (
-                  <div className="px-2 py-1.5 text-sm text-faint">加载中…</div>
+                  <div className={skin.hint2}>加载中…</div>
                 )
               : sessions.length === 0
                 ? (
-                    <div className="px-2 py-1.5 text-sm leading-relaxed text-faint"></div>
+                    <div className={skin.hint3}></div>
                   )
                 : (
                     sessions.map(s => (
@@ -710,16 +714,13 @@ export default function ChatPage() {
       {/* 右侧聊天列 */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
-          className={cn(
-            'relative z-40 flex min-h-11 flex-none items-center gap-1.5 px-3 py-2 pr-titlebar-reserve',
-            activeId && conv && session && 'border-b border-hairline',
-          )}
+          className={cn('workspace-bar relative z-40 flex min-h-11 flex-none items-center', skin.workspaceBar)}
           data-drag-region
         >
           {activeId && session
             ? (
                 <>
-                  <span className="min-w-0 truncate text-sm text-muted" title={session.title}>
+                  <span className={cn('min-w-0', skin.secondary3)} title={session.title}>
                     {session.title}
                   </span>
                   {conv && !conv.empty && (
@@ -736,10 +737,10 @@ export default function ChatPage() {
         </div>
         {!activeId || !conv || !session
           ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
-                <MessagesSquare size={28} className="text-faint" />
-                <div className="text-base text-muted">选择或新建一个会话，开始与 Agent 对话</div>
-                <div className="text-xs leading-relaxed text-faint">
+              <div className={cn('flex flex-1 flex-col items-center justify-center text-center', skin.container8)}>
+                <MessagesSquare size={28} className={skin.MessagesSquare} />
+                <div className={skin.secondary4}>选择或新建一个会话，开始与 Agent 对话</div>
+                <div className={skin.hint4}>
                   Agent 可检索论文、读取库内论文全文与批注、浏览 RSS 与词句收藏。
                 </div>
               </div>
@@ -750,7 +751,7 @@ export default function ChatPage() {
                 {conv.empty
                   ? (
                 /* 空态：选择器+输入框组合居中，无问候语 */
-                      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-6">
+                      <div className={cn('flex flex-1 flex-col items-center justify-center', skin.pb6)}>
                         {generatingBanner}
                         <div className="w-full max-w-180">{inputEl}</div>
                       </div>
@@ -766,8 +767,8 @@ export default function ChatPage() {
                         {generatingBanner}
 
                         {/* 输入区贴底 */}
-                        <div className="flex-none px-4 pt-1 pb-4">
-                          <div className="mx-auto w-full max-w-180">{inputEl}</div>
+                        <div className={cn('flex-none', skin.pb4)}>
+                          <div className={cn('w-full max-w-180', skin.container9)}>{inputEl}</div>
                         </div>
                       </>
                     )}

@@ -6,6 +6,7 @@ import { Button } from '@renderer/components/ui/Button'
 import Select, { type SelectOption } from '@renderer/components/ui/Select'
 import { Textarea } from '@renderer/components/ui/Textarea'
 import { cn } from '@renderer/lib/cn'
+import { TextAnnotationLayer as skin } from '@renderer/themes/parts/annotations'
 import { type AnnColor, DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import { type Annotation, type AnnotationSegment } from '@shared/types'
 import { Grip, MoveDiagonal2, X } from 'lucide-react'
@@ -307,10 +308,10 @@ function TextAnnotationBox({
     <div
       ref={boxRef}
       className={cn(
-        'absolute z-1 rounded border bg-transparent',
+        `absolute z-1 ${skin.divBgTransparent}`,
         editing
-          ? 'shadow-sm'
-          : 'shadow-none',
+          ? skin.container
+          : skin.container2,
       )}
       role={editing ? undefined : 'button'}
       tabIndex={editing ? undefined : 0}
@@ -366,7 +367,7 @@ function TextAnnotationBox({
     >
       {editing && (
         <div
-          className="absolute z-2 flex h-7 items-center gap-1 rounded-md border border-panel-border bg-panel px-1 shadow-pb-float"
+          className={cn('absolute z-2 flex h-7 items-center', skin.container3)}
           style={{
             left: toolbarLeft,
             top: toolbarBelow
@@ -379,7 +380,7 @@ function TextAnnotationBox({
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="cursor-grab rounded-full text-faint active:cursor-grabbing"
+            className={cn('cursor-grab active:cursor-grabbing', skin.action)}
             aria-label="拖动移动文字框"
             title="拖动移动"
             onPointerDown={event => beginGesture('move', event)}
@@ -391,15 +392,15 @@ function TextAnnotationBox({
             options={fontOptions}
             onChange={changeFontSize}
             ariaLabel="文字字号"
-            triggerClassName="h-6 w-18 border-0 bg-transparent px-1 py-0 text-xs shadow-none hover:bg-hover"
+            triggerClassName={`h-6 w-18 ${skin.Select}`}
             contentClassName="annotation-font-menu min-w-20"
           />
-          <div className="flex items-center gap-0.5">
+          <div className={cn('flex items-center', skin.container4)}>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              className="rounded-full"
+              className={skin.action2}
               aria-label="选择文字颜色"
               aria-expanded={colorOptionsOpen}
               title="选择文字颜色"
@@ -409,17 +410,17 @@ function TextAnnotationBox({
                 setColorOptionsOpen(open => !open)
               }}
             >
-              <span className="size-3.5 rounded-full ring-1 ring-black/10" style={{ backgroundColor: color }} />
+              <span className={skin.label} style={{ backgroundColor: color }} />
             </Button>
             {colorOptionsOpen && (
-              <div className="flex items-center gap-0.5 border-l border-panel-border pl-1">
+              <div className={cn('flex items-center', skin.divBorderL)}>
                 {palette.map(option => (
                   <Button
                     key={option.c}
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    className={cn('rounded-full', option.c === color && 'bg-selected')}
+                    className={cn(skin.action2, option.c === color && skin.ButtonBgSelected)}
                     aria-label={option.desc || option.c}
                     aria-pressed={option.c === color}
                     title={option.desc || option.c}
@@ -432,8 +433,8 @@ function TextAnnotationBox({
                   >
                     <span
                       className={cn(
-                        'size-3.5 rounded-full ring-1 ring-black/10',
-                        option.c === color && 'ring-2 ring-accent-line ring-offset-1 ring-offset-panel',
+                        skin.label,
+                        option.c === color && skin.label2,
                       )}
                       style={{ backgroundColor: option.c }}
                     />
@@ -446,7 +447,7 @@ function TextAnnotationBox({
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="rounded-full text-faint"
+            className={skin.action}
             aria-label="删除文字标注"
             title="删除文字标注"
             onPointerDown={(event) => {
@@ -473,7 +474,7 @@ function TextAnnotationBox({
               ref={inputRef}
               key={`${annotation.id}-editing`}
               size="bare"
-              className="block min-h-0 w-full resize-none border-0 bg-transparent px-2 py-1.5 leading-snug wrap-break-word text-inherit outline-none focus-visible:ring-0"
+              className={cn('block min-h-0 w-full resize-none wrap-break-word', skin.Textarea)}
               style={{
                 height: 'auto',
                 maxHeight: Math.max(1, (1 - rect.y) * pageSize.h),
@@ -506,7 +507,7 @@ function TextAnnotationBox({
           )
         : (
             <div
-              className="w-full px-2 py-1.5 leading-snug wrap-break-word whitespace-pre-wrap"
+              className={cn('w-full wrap-break-word whitespace-pre-wrap', skin.container5)}
               style={{
                 color: textColor,
                 fontSize: `${fontSize * PT_TO_CSS_PX * scale}px`,
@@ -522,7 +523,7 @@ function TextAnnotationBox({
           type="button"
           variant="ghost"
           size="icon-2xs"
-          className="absolute right-0 bottom-0 z-3 cursor-nwse-resize rounded text-faint opacity-45 shadow-none transition-opacity hover:opacity-100"
+          className={cn('absolute right-0 bottom-0 z-3 cursor-nwse-resize', skin.hint)}
           aria-label="左右调整文字框宽度，上下缩放字号"
           title="左右拖动调宽 · 上下拖动缩放字号"
           onPointerDown={event => beginGesture('resize', event)}

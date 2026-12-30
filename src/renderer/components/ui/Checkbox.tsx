@@ -1,5 +1,6 @@
 import type React from 'react'
 import { cn } from '@renderer/lib/cn'
+import { Checkbox as skin } from '@renderer/themes/parts/components'
 import { Check } from 'lucide-react'
 
 export interface CheckboxProps
@@ -22,20 +23,20 @@ export default function Checkbox({
   ...rest
 }: CheckboxProps): React.JSX.Element {
   return (
-    <span className={cn('inline-grid size-3.5 place-items-center', className)}>
+    <span className={cn(`inline-grid place-items-center ${skin.label}`, className)}>
       <input
         {...rest}
         type="checkbox"
         checked={checked}
         disabled={disabled}
         onChange={e => onChange(e.target.checked)}
-        className="peer col-start-1 row-start-1 size-full cursor-pointer appearance-none rounded border border-panel-border bg-panel transition-colors checked:border-accent checked:bg-accent focus-visible:ring-2 focus-visible:ring-accent-line disabled:cursor-default disabled:opacity-50"
+        className={cn('peer col-start-1 row-start-1 size-full cursor-pointer appearance-none disabled:cursor-default', skin.input)}
       />
       <Check
         size={10}
         strokeWidth={3}
         aria-hidden="true"
-        className="pointer-events-none col-start-1 row-start-1 text-white opacity-0 peer-checked:opacity-100"
+        className={cn('pointer-events-none col-start-1 row-start-1', skin.Check)}
       />
     </span>
   )

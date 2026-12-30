@@ -8,6 +8,8 @@ import { type AnnotationKind } from '@shared/types'
 export const TB = buttonVariants({ variant: 'ghost', size: 'icon-sm' })
 
 export interface PdfToolbarProps {
+  /** 按当前界面字号上报悬浮工具栏及上下留白高度。 */
+  onInsetChange: (height: number) => void
   sidebarOpen: boolean
   onToggleSidebar: () => void
   pageCount: number

@@ -3,6 +3,7 @@
  */
 
 import { cn } from '@renderer/lib/cn'
+import { Divider as skin } from '@renderer/themes/parts/components'
 
 /**
  * @description hairline 分隔线。
@@ -18,7 +19,7 @@ export default function Divider({
     <div
       aria-hidden="true"
       className={cn(
-        'flex-none bg-hairline',
+        `flex-none ${skin.divBgHairline}`,
         orientation === 'horizontal'
           ? 'h-px w-full'
           : 'w-px self-stretch',

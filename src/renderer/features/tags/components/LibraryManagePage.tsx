@@ -8,6 +8,7 @@ import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { buildTagRows, ensureTagChain, resolveTagPath } from '@renderer/features/papers/lib/tagPicker'
 import { errMsg, subtreeTotal } from '@renderer/features/tags/lib/libraryManagement'
 import { cn } from '@renderer/lib/cn'
+import { LibraryManagePage as skin } from '@renderer/themes/parts/tags'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
 import { type Tag, type Venue } from '@shared/types'
@@ -37,7 +38,7 @@ function ChipBatch({ active, children }: { active: boolean, children: () => Reac
   return (
     <div
       ref={hostRef}
-      className="flex w-full flex-wrap items-center gap-2"
+      className={cn('flex w-full flex-wrap items-center', skin.container)}
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={() => setFocused(false)}
       style={mount
@@ -505,23 +506,23 @@ export default function LibraryManagePage() {
   }
 
   return (
-    <div className="absolute inset-0 flex flex-col overflow-hidden bg-panel">
+    <div className={cn('absolute inset-0 flex flex-col overflow-hidden', skin.panel)}>
       {/* 顶栏：标题条带（视图切换全走 rail）；与 TagView 同款 */}
       <div
-        className="relative z-40 flex h-11 flex-none items-center gap-3 border-b border-chipborder bg-panel pr-titlebar-reserve pl-pane-label"
+        className={cn('workspace-bar relative z-40 flex h-11 flex-none items-center', skin.workspaceBar)}
       >
-        <span className="text-md font-semibold text-text">库管理</span>
+        <span className={skin.heading}>库管理</span>
       </div>
 
       <ScrollPane className="min-h-0 flex-1">
-        <div className="px-5 pb-4">
+        <div className={skin.pb4}>
           {/* 出处区块 */}
           <section>
-            <div className="sticky top-0 z-10 -mx-5 flex items-center gap-2 bg-panel px-5 py-2">
-              <h2 className="text-md font-semibold text-text">出处（期刊/会议）</h2>
+            <div className={cn('sticky top-0 z-10 flex items-center', skin.panel2)}>
+              <h2 className={skin.h2}>出处（期刊/会议）</h2>
               {venueFilter.trim()
                 ? (
-                    <span className="flex-none text-sm text-faint">
+                    <span className={cn('flex-none', skin.hint)}>
                       {venueRows.length}
                       {' '}
                       /
@@ -545,7 +546,7 @@ export default function LibraryManagePage() {
                       <Button
                         variant="ghost"
                         type="button"
-                        className="text-danger-text hover:text-danger-text"
+                        className={skin.ButtonTextDangerText}
                         onClick={() => setVenueDelConfirm(true)}
                       >
                         <Trash2 strokeWidth={1.75} />
@@ -557,7 +558,7 @@ export default function LibraryManagePage() {
               <Button
                 variant="ghost"
                 type="button"
-                className={cn(venueBatch && 'border border-accent-line bg-selected')}
+                className={cn(venueBatch && skin.ButtonBorderAccentLine)}
                 onClick={switchVenueBatch}
               >
                 <MousePointerClick strokeWidth={1.75} />
@@ -569,13 +570,13 @@ export default function LibraryManagePage() {
                 aria-label="筛选出处"
                 spellCheck={false}
                 placeholder="筛选出处…"
-                className="w-56 text-sm"
+                className={cn('w-56', skin.Input)}
               />
             </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <div className={cn('flex flex-wrap items-center', skin.container2)}>
               {venueRows.length === 0
                 ? (
-                    <div className="py-4 text-sm text-faint">
+                    <div className={skin.hint2}>
                       {venues.length === 0
                         ? '库内还没有出处'
                         : '无匹配出处'}
@@ -593,14 +594,14 @@ export default function LibraryManagePage() {
                         aria-pressed={venueBatch
                           ? picked
                           : undefined}
-                        className={cn('max-w-88', flashId === v.id && 'ring-2 ring-accent-line')}
+                        className={cn('max-w-88', flashId === v.id && skin.Chip)}
                         onClick={() => (venueBatch
                           ? toggleVenueChip(v.id)
                           : setEditingVenue(v))}
                       >
-                        <span className="min-w-0 truncate">
+                        <span className={cn('min-w-0', skin.label)}>
                           {v.name}
-                          <span className="ml-1.5 text-xs text-faint">
+                          <span className={skin.hint3}>
                             {(v.count ?? 0).toString()}
                           </span>
                         </span>
@@ -633,11 +634,11 @@ export default function LibraryManagePage() {
                       aria-label="新建出处"
                       spellCheck={false}
                       placeholder="新出处名"
-                      className="h-pane-label w-44 rounded-full border-accent-line px-3 py-0 text-sm"
+                      className={cn('h-pane-label w-44', skin.Input2)}
                     />
                   )
                 : (
-                    <Chip className="gap-1" onClick={() => setVenueAdding(true)}>
+                    <Chip className={skin.Chip2} onClick={() => setVenueAdding(true)}>
                       <Plus />
                       新建出处
                     </Chip>
@@ -646,12 +647,12 @@ export default function LibraryManagePage() {
           </section>
 
           {/* 标签区块 */}
-          <section className="mt-8">
-            <div className="sticky top-0 z-10 -mx-5 flex items-center gap-2 bg-panel px-5 py-2">
-              <h2 className="text-md font-semibold text-text">标签</h2>
+          <section className={skin.section}>
+            <div className={cn('sticky top-0 z-10 flex items-center', skin.panel2)}>
+              <h2 className={skin.h2}>标签</h2>
               {tagFilter.trim()
                 ? (
-                    <span className="flex-none text-sm text-faint">
+                    <span className={cn('flex-none', skin.hint)}>
                       {tagRows.length}
                       {' '}
                       /
@@ -689,7 +690,7 @@ export default function LibraryManagePage() {
                       <Button
                         variant="ghost"
                         type="button"
-                        className="text-danger-text hover:text-danger-text"
+                        className={skin.ButtonTextDangerText}
                         onClick={requestDeleteSelected}
                       >
                         <Trash2 strokeWidth={1.75} />
@@ -701,7 +702,7 @@ export default function LibraryManagePage() {
               <Button
                 variant="ghost"
                 type="button"
-                className={cn(batch && 'border border-accent-line bg-selected')}
+                className={cn(batch && skin.ButtonBorderAccentLine)}
                 onClick={switchBatch}
               >
                 <MousePointerClick strokeWidth={1.75} />
@@ -713,13 +714,13 @@ export default function LibraryManagePage() {
                 aria-label="筛选标签"
                 spellCheck={false}
                 placeholder="筛选标签…"
-                className="w-56 text-sm"
+                className={cn('w-56', skin.Input)}
               />
             </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <div className={cn('flex flex-wrap items-center', skin.container2)}>
               {tagRows.length === 0
                 ? (
-                    <div className="py-4 text-sm text-faint">
+                    <div className={skin.hint2}>
                       {tags.length === 0
                         ? '库内还没有标签'
                         : '无匹配标签'}
@@ -745,16 +746,16 @@ export default function LibraryManagePage() {
                         style={face}
                         className={cn(
                           'max-w-88',
-                          !picked && 'border-transparent',
-                          flashId === r.tag.id && 'ring-2 ring-accent-line',
+                          !picked && skin.Chip3,
+                          flashId === r.tag.id && skin.Chip,
                         )}
                         onClick={e => (batch
                           ? toggleTagChip(r.tag.id, index, e.shiftKey)
                           : setEditingTag(r.tag))}
                       >
-                        <span className="min-w-0 truncate">
+                        <span className={cn('min-w-0', skin.label)}>
                           {r.path}
-                          <span className="ml-1.5 text-xs text-faint">
+                          <span className={skin.hint3}>
                             {count}
                           </span>
                         </span>
@@ -787,11 +788,11 @@ export default function LibraryManagePage() {
                       aria-label="新建标签"
                       spellCheck={false}
                       placeholder="新标签名，支持 a/b"
-                      className="h-pane-label w-44 rounded-full border-accent-line px-3 py-0 text-sm"
+                      className={cn('h-pane-label w-44', skin.Input2)}
                     />
                   )
                 : (
-                    <Chip className="gap-1" onClick={() => setAdding(true)}>
+                    <Chip className={skin.Chip2} onClick={() => setAdding(true)}>
                       <Plus />
                       新建标签
                     </Chip>
@@ -835,7 +836,7 @@ export default function LibraryManagePage() {
                 onConfirm={() => void confirmDeleteSelected()}
                 onCancel={() => setDeleting(null)}
               >
-                <div className="mt-2 text-sm leading-relaxed text-muted">
+                <div className={skin.secondary}>
                   引用这些标签的论文将移除它们，论文本身不受影响；操作不可恢复。
                 </div>
               </ConfirmDialog>
@@ -867,7 +868,7 @@ export default function LibraryManagePage() {
                 onConfirm={() => void venueBatchDelete()}
                 onCancel={() => setVenueDelConfirm(false)}
               >
-                <div className="mt-2 text-sm leading-relaxed text-muted">
+                <div className={skin.secondary}>
                   只删除没有被论文引用的出处，仍被引用的将跳过；删除后不可恢复。
                 </div>
               </ConfirmDialog>
@@ -912,7 +913,7 @@ export default function LibraryManagePage() {
                 }}
                 onCancel={() => setBatchExitAsk(null)}
               >
-                <div className="mt-2 text-sm leading-relaxed text-muted">
+                <div className={skin.secondary}>
                   退出批量选择会清空当前勾选。
                 </div>
               </ConfirmDialog>

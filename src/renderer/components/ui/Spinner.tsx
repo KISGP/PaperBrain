@@ -1,4 +1,5 @@
 import { cn } from '@renderer/lib/cn'
+import { Spinner as skin } from '@renderer/themes/parts/components'
 import { Loader } from 'lucide-react'
 
 function Spinner({ className, ...props }: React.ComponentProps<'svg'>) {
@@ -7,7 +8,7 @@ function Spinner({ className, ...props }: React.ComponentProps<'svg'>) {
       data-slot="spinner"
       role="status"
       aria-label="Loading"
-      className={cn('size-4 animate-spin', className)}
+      className={cn(skin.Loader, className)}
       {...props}
     />
   )

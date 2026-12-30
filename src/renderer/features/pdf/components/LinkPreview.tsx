@@ -6,6 +6,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@renderer/features/pdf/lib/pdfTheme'
 import { cn } from '@renderer/lib/cn'
+import { LinkPreview as skin } from '@renderer/themes/parts/pdf'
 import { ArrowUpRight } from 'lucide-react'
 
 export default function LinkPreview({
@@ -44,12 +45,12 @@ export default function LinkPreview({
   const lineOccurrences = new Map<string, number>()
   return (
     <div
-      className="bubble-in overflow-hidden rounded-md border border-panel-border bg-panel shadow-pb-float"
+      className={cn('bubble-in overflow-hidden', skin.container)}
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-hairline py-1 pr-1 pl-2.5">
-        <span className="min-w-0 flex-1 truncate text-xs text-faint">
+      <div className={cn('flex items-center justify-between', skin.divBorderB)}>
+        <span className={cn('min-w-0 flex-1', skin.hint)}>
           {kind === 'dest'
             ? page != null
               ? `第 ${page} 页 · 引用目标`
@@ -67,7 +68,7 @@ export default function LinkPreview({
               <Button
                 variant="ghost"
                 type="button"
-                className="flex flex-none cursor-pointer items-center gap-0.5 rounded border-0 bg-transparent px-1.5 py-0.5 text-xs text-accent hover:bg-blue-soft"
+                className={cn('flex flex-none cursor-pointer items-center', skin.ButtonBorder0)}
                 onMouseDown={e => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation()
@@ -83,7 +84,7 @@ export default function LinkPreview({
                 <Button
                   variant="ghost"
                   type="button"
-                  className="flex flex-none cursor-pointer items-center gap-0.5 rounded border-0 bg-transparent px-1.5 py-0.5 text-xs text-accent hover:bg-blue-soft"
+                  className={cn('flex flex-none cursor-pointer items-center', skin.ButtonBorder0)}
                   onMouseDown={e => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation()
@@ -99,7 +100,7 @@ export default function LinkPreview({
       {imgUrl
         ? (
             <>
-              {status && <div className="border-b border-hairline px-2.5 py-1 text-xs text-muted">{status}</div>}
+              {status && <div className={skin.divBorderB2}>{status}</div>}
               <div
                 className="relative"
                 style={{
@@ -115,7 +116,7 @@ export default function LinkPreview({
                 />
                 {markerRatio != null && (
                   <div
-                    className="pointer-events-none absolute inset-x-0 h-0.5 bg-[#eb5757]"
+                    className={cn('pointer-events-none absolute inset-x-0 h-0.5', skin.divBg)}
                     style={{ top: `${(markerRatio * 100).toFixed(2)}%` }}
                   />
                 )}
@@ -123,21 +124,21 @@ export default function LinkPreview({
             </>
           )
         : (
-            <div className="max-h-31 overflow-y-auto px-2.5 py-1.5 text-sm leading-relaxed select-text">
+            <div className={cn('max-h-31 overflow-y-auto select-text', skin.container2)}>
               {lines.length
                 ? (
                     lines.map((line) => {
                       const occurrence = lineOccurrences.get(line) ?? 0
                       lineOccurrences.set(line, occurrence + 1)
                       return (
-                        <div key={JSON.stringify([line, occurrence])} className={cn(kind === 'url' && 'break-all text-accent')}>
+                        <div key={JSON.stringify([line, occurrence])} className={cn(kind === 'url' && `break-all ${skin.accent}`)}>
                           {line || '\u00A0'}
                         </div>
                       )
                     })
                   )
                 : (
-                    <span className="text-faint">…</span>
+                    <span className={skin.hint2}>…</span>
                   )}
             </div>
           )}

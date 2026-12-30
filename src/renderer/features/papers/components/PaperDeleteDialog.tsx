@@ -3,6 +3,7 @@
  */
 
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
+import { PaperDeleteDialog as skin } from '@renderer/themes/parts/papers'
 
 interface PaperDeleteDialogProps {
   /** 待删论文篇数（决定标题与正文的单复数文案） */
@@ -29,7 +30,7 @@ export function PaperDeleteDialog({ count, busy, onConfirm, onCancel }: PaperDel
       onConfirm={onConfirm}
       onCancel={onCancel}
     >
-      <div className="mt-2 text-sm leading-relaxed text-muted">
+      <div className={skin.secondary}>
         {count === 1
           ? '将一并删除其附件与标注，操作不可撤销。'
           : '将一并删除这些论文的附件与标注，操作不可撤销。'}

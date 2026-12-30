@@ -3,6 +3,8 @@
  */
 
 import { type AgentMsg } from '@renderer/features/agent/store'
+import { cn } from '@renderer/lib/cn'
+import { chatInputImages as skin } from '@renderer/themes/parts/agent'
 
 /**
  * @description 在用户气泡下显示已保存的图片输入块。
@@ -14,7 +16,7 @@ export function ChatInputImages({ message }: { message: AgentMsg }) {
     return null
   const keyCounts = new Map<string, number>()
   return (
-    <div className="mt-2 flex max-w-full flex-wrap justify-end gap-2">
+    <div className={cn('flex max-w-full flex-wrap justify-end', skin.container)}>
       {images.map((image, index) => {
         const fingerprint = `${image.mimeType}:${image.data.length}:${image.data.slice(0, 32)}:${image.data.slice(-32)}`
         const occurrence = keyCounts.get(fingerprint) ?? 0
@@ -25,7 +27,7 @@ export function ChatInputImages({ message }: { message: AgentMsg }) {
             src={`data:${image.mimeType};base64,${image.data}`}
             alt={`用户发送的图片 ${index + 1}`}
             loading="lazy"
-            className="max-h-48 max-w-56 rounded-md border border-hairline object-contain"
+            className={cn('max-h-48 max-w-56 object-contain', skin.img)}
           />
         )
       })}

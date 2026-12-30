@@ -37,6 +37,8 @@ import { pushEscHandler } from '@renderer/lib/escStack'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { loadPenSettings, type PenSettings, savePenSettings } from '@renderer/lib/penStroke'
+import { useThemeLayout } from '@renderer/themes/layout'
+import { PdfReader as skin } from '@renderer/themes/parts/pdf'
 import { paperDocKey } from '@shared/docKey'
 import { type AnnColor, annColorsOf } from '@shared/lib/annColors'
 import { sortAnnotationsByReadingOrder } from '@shared/lib/readingOrder'
@@ -137,6 +139,16 @@ export default function PdfReader() {
   const [barKind, setBarKind] = useState<AnnotationKind>('highlight')
   // 会话内记忆色（高亮/下划线共用一份）：激活态直建取色与浮条选中环、工具栏激活钮着色共用
 
+  const { pdf } = useThemeLayout()
+  const floating = pdf.toolbar === 'overlay'
+  const sidebarMargin = pdf.sidebarMargin
+  const [findHeight, setFindHeight] = useState(0)
+  // 工具栏上下各留 12px，搜索框贴在工具栏下方。
+  const [toolbarHeight, setToolbarHeight] = useState(64)
+  const toolbarInset = floating ? toolbarHeight : 0
+  const readableTop = floating
+    ? toolbarInset + findHeight
+    : 0
   // 标注色板的用户色（settings.annotationColors）：启动拉取 + 主窗改色广播同步
   const [userColors, setUserColors] = useState<AnnColor[]>([])
   // 新建高亮或下划线时是否自动打开批注卡。
@@ -189,9 +201,7 @@ export default function PdfReader() {
             : true)
         }
       })
-      .catch(() => {
-        /* ignore */
-      })
+      .catch(error => logger().error('[pdf-settings]', String(error)))
     let un: (() => void) | undefined
     let unCardDefault: (() => void) | undefined
     void (() => {
@@ -213,8 +223,8 @@ export default function PdfReader() {
           setCreateAnnotationCardByDefault(payload.enabled)
         })
       }
-      catch {
-        /* ignore */
+      catch (error) {
+        logger().error('[pdf-settings] 监听失败', String(error))
       }
     })()
     return () => {
@@ -413,6 +423,7 @@ export default function PdfReader() {
       client,
       annotationsVisible,
       gutterPages,
+      toolbarInset: readableTop,
     }
     if (initialPositionRef.current) {
       engine.setInputs(inputs)
@@ -444,6 +455,7 @@ export default function PdfReader() {
     client,
     annotationsVisible,
     gutterPages,
+    readableTop,
     docInfo.fileName,
     docInfo.paperId,
   ])
@@ -503,11 +515,17 @@ export default function PdfReader() {
   )
   const goToPos = useCallback(
     (p: number, r: number) => {
+      const verticalOffset = Math.max(80, readableTop)
       if (!opened && positionReady)
-        initialPositionRef.current = { page: p, ratioY: r, verticalOffset: 80 }
-      engine.goToPos(p, r, undefined, opened ? 'smooth' : 'instant')
+        initialPositionRef.current = { page: p, ratioY: r, verticalOffset }
+      engine.goToPos(p, r, verticalOffset, opened ? 'smooth' : 'instant')
     },
-    [engine, opened, positionReady],
+    [
+      engine,
+      opened,
+      positionReady,
+      readableTop,
+    ],
   )
 
   useEffect(() => {
@@ -609,6 +627,10 @@ export default function PdfReader() {
     sidebarPhase,
     startSidebarResize,
   } = usePdfSidebar(!!active?.paperId && pageCount > 0 && pageSizes.length > 0)
+  const sidebarLimit = sidebarMargin !== null
+    ? Math.max(0, containerW - 2 * sidebarMargin)
+    : undefined
+  const sidebarWidth = Math.min(sidebarW, sidebarLimit ?? sidebarW)
 
   // 批注 gutter 宽度：显隐只跟随批注开关，宽度恒定；侧边空间不足时页面与卡列溢出，由横向滚动消化
   const gutterWidth = annotationsVisible ? ANN_GUTTER_WIDTH : 0
@@ -681,10 +703,10 @@ export default function PdfReader() {
         Zmage.browsing({
           src: `data:${img.mimeType};base64,${img.data}`,
           alt: t.label,
-          backdrop: 'rgba(0, 0, 0, 0.85)',
+          backdrop: 'var(--preview-overlay)',
           zIndex: 200,
           controller: {
-            color: '#f1f0ee',
+            color: 'var(--preview-controls)',
             rotate: true,
             zoom: true,
             close: true,
@@ -1020,17 +1042,17 @@ export default function PdfReader() {
   const renderPagesArea = () => {
     if (!active) {
       return (
-        <div className="p-10 text-center text-base text-faint">
+        <div className={cn('text-center', skin.hint)}>
           从主窗口的附件列表点击 PDF 打开
         </div>
       )
     }
     if (active.error) {
       return (
-        <div className="flex h-full flex-col items-center justify-center gap-2 px-10 text-center">
-          <FileWarning size={24} className="text-danger-text" />
-          <div className="text-base text-text">无法打开此 PDF</div>
-          <div className="max-w-xl text-sm wrap-break-word text-faint">
+        <div className={cn('flex h-full flex-col items-center justify-center text-center', skin.container)}>
+          <FileWarning size={24} className={skin.FileWarning} />
+          <div className={skin.container2}>无法打开此 PDF</div>
+          <div className={cn('max-w-xl wrap-break-word', skin.hint2)}>
             {active.error}
           </div>
         </div>
@@ -1051,102 +1073,115 @@ export default function PdfReader() {
     )
   }
 
+  const toolbar = (
+    <PdfToolbar
+      onInsetChange={setToolbarHeight}
+      sidebarOpen={sidebarOpen}
+      onToggleSidebar={toggleSidebar}
+      pageCount={pageCount}
+      page={page}
+      goPage={goPage}
+      engine={engine}
+      setScale={setScale}
+      onFitWidth={() => engine.fitWidth()}
+      onFitHeight={() => engine.fitHeight()}
+      fitDisabled={!base}
+      annotationsVisible={annotationsVisible}
+      onToggleAnnotations={() => setAnnotationsVisible(v => !v)}
+      viewMode={viewMode}
+      onToggleDual={() =>
+        switchMode(viewMode === 'dual'
+          ? 'vertical'
+          : 'dual')}
+      onToggleHorizontal={() =>
+        switchMode(viewMode === 'horizontal'
+          ? 'vertical'
+          : 'horizontal')}
+      annMode={annMode}
+      setAnnMode={setAnnMode}
+      lastColor={lastColor}
+      laserOn={laserOn}
+      onToggleLaser={toggleLaser}
+      penSettings={penSettings}
+      onPenSettingsChange={patchPenSettings}
+      userColors={userColors}
+      formulaPickEnabled={formulaPickActive}
+      onToggleFormulaPick={() =>
+        setFormulaPickEnabled((v) => {
+          writeFormulaPickPref(!v)
+          return !v
+        })}
+      attachHitEnabled={attachHitActive}
+      onToggleAttachHit={() =>
+        setAttachHitEnabled((v) => {
+          writeChatAttachPref(!v)
+          return !v
+        })}
+      imagePreviewEnabled={imagePreviewActive}
+      onToggleImagePreview={() =>
+        setImagePreviewEnabled((v) => {
+          writeImagePreviewPref(!v)
+          return !v
+        })}
+      layoutModelReady={layoutModelReady}
+      formulaModelReady={formulaModelReady}
+      rightPanelOpen={agentPanelOpen}
+      agentUndocked={agentUndocked}
+      onToggleRightPanel={() => {
+        // 聊天弹在独立窗时开关即收回（快照由独立窗按收回请求链回传）
+        if (agentUndocked) {
+          setRightPanelTab('agent')
+          window.api
+            .agentChatDock(docKey)
+            .then((requested) => {
+              if (!requested) {
+                const st = useAgentStore.getState()
+                st.setUndocked(docKey, false)
+                st.setPanelOpen(true)
+                setRightPanelTab('agent')
+              }
+            })
+            .catch(e =>
+              logger().warn(
+                '[agent-chat] 收回请求失败:',
+                e instanceof Error
+                  ? e.message
+                  : String(e),
+              ),
+            )
+        }
+        else {
+          setAgentPanelOpen(!agentPanelOpen)
+        }
+      }}
+    />
+  )
+
   return (
     <div
-      className="flex h-screen flex-col overflow-hidden bg-win text-text"
+      className={cn('flex h-screen flex-col overflow-hidden', skin.divBgWin)}
       onPointerDownCapture={() => {
         // 拖动结束事件可能先于 mouseup，按 Esc 取消时也可能尚未松手。
         if (cardDragPage === null)
           cardDragOwnsPointerRef.current = false
       }}
     >
-      <PdfToolbar
-        sidebarOpen={sidebarOpen}
-        onToggleSidebar={toggleSidebar}
-        pageCount={pageCount}
-        page={page}
-        goPage={goPage}
-        engine={engine}
-        setScale={setScale}
-        onFitWidth={() => engine.fitWidth()}
-        onFitHeight={() => engine.fitHeight()}
-        fitDisabled={!base}
-        annotationsVisible={annotationsVisible}
-        onToggleAnnotations={() => setAnnotationsVisible(v => !v)}
-        viewMode={viewMode}
-        onToggleDual={() =>
-          switchMode(viewMode === 'dual'
-            ? 'vertical'
-            : 'dual')}
-        onToggleHorizontal={() =>
-          switchMode(viewMode === 'horizontal'
-            ? 'vertical'
-            : 'horizontal')}
-        annMode={annMode}
-        setAnnMode={setAnnMode}
-        lastColor={lastColor}
-        laserOn={laserOn}
-        onToggleLaser={toggleLaser}
-        penSettings={penSettings}
-        onPenSettingsChange={patchPenSettings}
-        userColors={userColors}
-        formulaPickEnabled={formulaPickActive}
-        onToggleFormulaPick={() =>
-          setFormulaPickEnabled((v) => {
-            writeFormulaPickPref(!v)
-            return !v
-          })}
-        attachHitEnabled={attachHitActive}
-        onToggleAttachHit={() =>
-          setAttachHitEnabled((v) => {
-            writeChatAttachPref(!v)
-            return !v
-          })}
-        imagePreviewEnabled={imagePreviewActive}
-        onToggleImagePreview={() =>
-          setImagePreviewEnabled((v) => {
-            writeImagePreviewPref(!v)
-            return !v
-          })}
-        layoutModelReady={layoutModelReady}
-        formulaModelReady={formulaModelReady}
-        rightPanelOpen={agentPanelOpen}
-        agentUndocked={agentUndocked}
-        onToggleRightPanel={() => {
-          // 聊天弹在独立窗时开关即收回（快照由独立窗按收回请求链回传）
-          if (agentUndocked) {
-            setRightPanelTab('agent')
-            window.api
-              .agentChatDock(docKey)
-              .then((requested) => {
-                if (!requested) {
-                  const st = useAgentStore.getState()
-                  st.setUndocked(docKey, false)
-                  st.setPanelOpen(true)
-                  setRightPanelTab('agent')
-                }
-              })
-              .catch(e =>
-                logger().warn(
-                  '[agent-chat] 收回请求失败:',
-                  e instanceof Error
-                    ? e.message
-                    : String(e),
-                ),
-              )
-          }
-          else {
-            setAgentPanelOpen(!agentPanelOpen)
-          }
-        }}
-      />
+      {!floating && toolbar}
 
-      {/* 页面区（可带左侧统一侧边栏：挤压式动效，同主界面检查器；右缘可拖拽调宽，调宽不改 PDF 大小） */}
-      <div className="flex min-h-0 flex-1">
+      {/* 悬浮侧栏脱离文档布局，展开和调宽都不改变工具栏的可用宽度。 */}
+      <div className="relative flex min-h-0 flex-1">
         <div
           ref={sidebarRef}
-          className="relative h-full flex-none overflow-hidden"
-          style={{ width: 0, opacity: 0 }}
+          className="pdf-sidebar overflow-hidden"
+          style={{
+            width: 0,
+            opacity: 0,
+            top: sidebarMargin !== null
+              ? readableTop
+              : undefined,
+            left: sidebarMargin ?? undefined,
+            maxWidth: sidebarLimit,
+          }}
           aria-hidden={!sidebarShown}
           inert={!sidebarShown}
         >
@@ -1160,7 +1195,7 @@ export default function PdfReader() {
             && pageCount > 0
             && pageSizes.length > 0
             ? (
-                <div className="h-full" style={{ width: sidebarW }}>
+                <div className="h-full" style={{ width: sidebarWidth }}>
                   <PdfSidebar
                     tab={sidebarTab}
                     onTab={setSidebarTab}
@@ -1196,7 +1231,7 @@ export default function PdfReader() {
           <div
             ref={attachPages}
             aria-busy={!opened && !active.error}
-            className={cn('relative size-full overflow-auto', !opened && !active.error && 'invisible')}
+            className={cn('pdf-scroll relative size-full overflow-auto', !opened && !active.error && 'invisible')}
             style={{
               overflowAnchor: 'none',
               background: pdfGapColor(pdfTheme),
@@ -1226,8 +1261,11 @@ export default function PdfReader() {
               <ReaderLoading label="正在加载 PDF…" />
             </div>
           )}
+          {floating && toolbar}
           {find.open && (
             <FindBar
+              top={toolbarInset}
+              onHeight={setFindHeight}
               query={find.query}
               onQueryChange={find.setQuery}
               caseSensitive={find.caseSensitive}
@@ -1245,7 +1283,7 @@ export default function PdfReader() {
         {/* 右侧 Agent/公式面板；左缘可拖拽调宽 */}
         <div
           ref={agentPanelRef}
-          className="relative h-full flex-none overflow-hidden border-l border-hairline"
+          className={cn('relative h-full flex-none overflow-hidden', skin.divBorderL)}
           style={{ width: 0, opacity: 0 }}
           aria-hidden={!agentPanelOpen}
         >
@@ -1255,7 +1293,7 @@ export default function PdfReader() {
             onPointerDown={startAgentResize}
           />
           <div className="flex h-full flex-col" style={{ width: agentW }}>
-            <div className="flex flex-none items-end gap-1 border-b border-hairline bg-panel p-2">
+            <div className={cn('workspace-bar flex flex-none items-end', skin.workspaceBar)}>
               <Tabs
                 items={[
                   { id: 'agent', label: 'Agent' },
@@ -1267,9 +1305,9 @@ export default function PdfReader() {
                 value={rightPanelTab}
                 onChange={setRightPanelTab}
                 label="右侧面板"
-                className="border-0 bg-transparent p-0"
-                cursorClassName="rounded-none bg-transparent shadow-none border-b-2 border-accent"
-                itemClassName="px-2 pb-1.5 pt-1 text-sm leading-none"
+                className={skin.Tabs}
+                cursorClassName={skin.Tabs2}
+                itemClassName={skin.Tabs3}
               />
             </div>
             <div className="min-h-0 flex-1">

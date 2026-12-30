@@ -13,6 +13,7 @@ import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { cn } from '@renderer/lib/cn'
 import { isUiMotionReduced } from '@renderer/lib/motion'
 import { tabIconSrc } from '@renderer/lib/tabIcon'
+import { TabsApp as skin } from '@renderer/themes/parts/app'
 import { opensInReader } from '@shared/lib/attachmentKinds'
 import { type ReaderTabIcon, type ReaderTabItem, type ShellSplit, type SplitSlot, TABS_CHANGED_EVENT } from '@shared/readerTabs'
 import { type AttachmentRevealTarget } from '@shared/types'
@@ -697,13 +698,13 @@ export default function TabsApp() {
   return (
     <div
       ref={barRef}
-      className="flex size-full items-stretch bg-win select-none"
+      className={cn('flex size-full items-stretch select-none', skin.divBgWin)}
       style={{ height: TABBAR_H }}
     >
       {/* 拖拽区 + 页签 */}
       <div
         data-drag-region
-        className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-2"
+        className={cn('reader-tabs flex min-w-0 flex-1 items-center overflow-hidden', skin.container)}
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
       >
         {displayEntries.map((entry) => {
@@ -711,13 +712,13 @@ export default function TabsApp() {
           const dragged = localDrag?.id === key
           if (dragged) {
             // 占位：保持布局空间（跟手 ghost 浮层另渲染）
-            return <div key={key} className={cn('h-8 rounded-md border border-dashed border-chipborder', ENTRY_W)} />
+            return <div key={key} className={cn(`h-8 ${skin.container2}`, ENTRY_W)} />
           }
           if (entry.kind === 'split') {
             // 分屏组条目：左右两槽合并渲染，双标题并排（羽化溢出），点标题半=切焦点槽；
             // 整体可拖拽换位（重排提交展开为相邻两 id），但永不拖出
             const halfCls = (focused: boolean) =>
-              `${TITLE_FADE} cursor-pointer ${focused ? 'text-text' : 'text-faint hover:text-muted'}`
+              `${TITLE_FADE} cursor-pointer ${focused ? skin.halfCls : skin.halfCls2}`
             return (
               <div
                 key={key}
@@ -740,12 +741,11 @@ export default function TabsApp() {
                   startTabDrag(entry.leftId, true, e)
                 }}
                 className={
-                  `flex h-8 items-center gap-1.5 overflow-hidden rounded-md border-0 bg-panel px-2.5 text-sm text-text shadow-pb ${
-                    ENTRY_W}`
+                  cn('reader-tab is-selected flex h-8 items-center overflow-hidden', skin.divBorder0, ENTRY_W)
                 }
                 style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
               >
-                <Columns2 size={11} className="flex-none text-accent" />
+                <Columns2 size={11} className={cn('flex-none', skin.Columns2)} />
                 {/* 槽位切换走 data-slot + 按下记录（pointerup 派发）：capture 会把 click 重定向到
                     标签条容器，span 的 onClick 在手势按下后不再触发 */}
                 <TabIcon icon={entry.leftIcon} />
@@ -756,7 +756,7 @@ export default function TabsApp() {
                 >
                   {entry.leftTitle}
                 </span>
-                <span className="h-4 w-px flex-none bg-hairline" aria-hidden />
+                <span className={cn('h-4 w-px flex-none', skin.spanBgHairline)} aria-hidden />
                 <TabIcon icon={entry.rightIcon} />
                 <span
                   className={halfCls(entry.focusedSlot === 'right')}
@@ -770,7 +770,7 @@ export default function TabsApp() {
                   aria-label="关闭分屏"
                   variant="ghost"
                   size="icon-xs"
-                  className="size-4 flex-none p-0 [&_svg]:size-3"
+                  className={cn('flex-none', skin.action)}
                   onClick={(e) => {
                     e.stopPropagation()
                     closeEntryAnimated(entry)
@@ -804,13 +804,9 @@ export default function TabsApp() {
                 startTabDrag(entry.id, false, e)
               }}
               className={
-                `group flex h-8 items-center gap-1 overflow-hidden rounded-md border-0 px-2.5 text-sm transition-colors duration-150 ${
-                  solo ? '' : 'cursor-pointer '
-                }${ENTRY_W
-                } ${
-                  entry.active
-                    ? 'bg-panel text-text shadow-pb'
-                    : 'bg-transparent text-muted hover:bg-hover hover:text-text'}`
+                cn('reader-tab group flex h-8 items-center overflow-hidden', skin.divBorder02, solo ? '' : 'cursor-pointer ', ENTRY_W, entry.active
+                  ? `is-selected ${skin.container3}`
+                  : skin.divBgTransparent)
               }
               style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
               title={entry.title}
@@ -822,7 +818,7 @@ export default function TabsApp() {
                 aria-label={`关闭 ${entry.title}`}
                 variant="ghost"
                 size="icon-xs"
-                className="size-4 flex-none p-0 [&_svg]:size-3"
+                className={cn('flex-none', skin.action)}
                 onClick={(e) => {
                   e.stopPropagation()
                   closeEntryAnimated(entry)
@@ -839,7 +835,7 @@ export default function TabsApp() {
           ? (
               <div
                 ref={previewRef}
-                className="attach-pulse flex h-8 max-w-45 flex-none items-center gap-1 rounded-md border border-dashed border-accent bg-panel/60 px-2.5 text-sm text-muted opacity-60"
+                className={cn('attach-pulse flex h-8 max-w-45 flex-none items-center', skin.container4)}
                 style={{ width: TAB_MAX_W }}
               >
                 <TabIcon icon={attachPreview.icon} />
@@ -859,7 +855,7 @@ export default function TabsApp() {
               type="button"
               aria-label="交换左右视图"
               title="交换左右视图"
-              className="flex h-full w-10.5 flex-none cursor-pointer items-center justify-center rounded-none border-0 bg-transparent p-0 text-muted transition-colors hover:bg-hover hover:text-text"
+              className={cn('flex h-full w-10.5 flex-none cursor-pointer items-center justify-center', skin.action2)}
               onClick={() => window.api.emit('tab-split-swap')}
             >
               <ArrowLeftRight size={15} />
@@ -877,10 +873,9 @@ export default function TabsApp() {
         title={attachDisabled ? '当前标签无所属论文附件' : '附件'}
         disabled={attachDisabled}
         className={
-          `flex h-full w-10.5 flex-none cursor-pointer items-center justify-center rounded-none border-0 bg-transparent p-0 transition-colors ${
-            attachDisabled
-              ? 'text-faint disabled:pointer-events-auto disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-faint'
-              : 'text-muted hover:bg-hover hover:text-text'}`
+          cn('flex h-full w-10.5 flex-none cursor-pointer items-center justify-center', skin.action3, attachDisabled
+            ? `disabled:pointer-events-auto disabled:cursor-default ${skin.hint}`
+            : skin.secondary)
         }
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
         onClick={() => {
@@ -903,10 +898,9 @@ export default function TabsApp() {
           ? '分屏选项'
           : '分屏'}
         className={
-          `flex h-full w-10.5 flex-none cursor-pointer items-center justify-center rounded-none border-0 bg-transparent p-0 transition-colors ${
-            splitInfo != null
-              ? 'text-accent hover:bg-active'
-              : 'text-muted hover:bg-hover hover:text-text'}`
+          cn('flex h-full w-10.5 flex-none cursor-pointer items-center justify-center', skin.action3, splitInfo != null
+            ? skin.accent
+            : skin.secondary)
         }
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
         onClick={() => window.api.emit('tab-split-picker')}
@@ -956,7 +950,7 @@ export default function TabsApp() {
               onDoubleClick={() => window.api.emit('tab-split-swap')}
               title="拖拽调整比例 · 双击交换左右"
             >
-              <div className="h-full w-px bg-hairline transition-colors group-hover:bg-accent" />
+              <div className={cn('h-full w-px', skin.divBgHairline)} />
               {/* 双击分隔条 = 交换左右（交换按钮在标签栏右上，壳层 UI 伸进内容区必被 view 遮挡） */}
             </div>
           )

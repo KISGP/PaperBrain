@@ -1,0 +1,79 @@
+:root[data-ui-style="glass"] {
+  & .latex-studio {
+    background-color: var(--color-win);
+    padding-block: 0.25rem;
+  }
+
+  & .latex-side-tools { top: 0.25rem }
+  & .latex-tools { border-radius: 2rem }
+  & .latex-tools button { border-radius: 9px }
+  & .latex-navigation { border-radius: var(--surface-radius) }
+
+  & .latex-proof {
+    border-radius: var(--surface-radius);
+    box-shadow: var(--shadow-pb-md);
+  }
+
+  & .latex-studio .latex-proof :is([class~="glass:bg-panel"], [class~="glass:bg-panel-soft"]),
+  & .latex-studio .latex-navigation [class~="glass:bg-panel"] {
+    background: transparent;
+  }
+
+  & .latex-manuscript { padding-inline: 6px }
+  & .latex-editor-body { border-radius: 0.5rem }
+  & .latex-document-header {
+    position: absolute;
+    inset: 0.75rem 1.25rem auto;
+    pointer-events: none;
+  }
+
+  & .latex-document-header > :first-child { justify-content: center }
+  & .latex-manuscript:has(.find-widget.visible) .latex-document-header { visibility: hidden }
+
+  & .latex-pdf-toolbar {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 16px);
+  }
+
+  & .latex-manuscript .latex-pdf-toolbar {
+    top: auto;
+    bottom: 12px;
+  }
+
+  & .latex-proof .latex-pdf-toolbar .toolbar-group {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  & :is(.latex-pdf-toolbar, .latex-editor-actions) button { border-radius: 50% }
+  & .latex-editor-actions .toolbar-group:has(> button:only-of-type) { min-height: 0 }
+  & .latex-workspace-tabs-scroll { border-radius: 999px }
+  & .latex-workspace-tab {
+    height: 24px;
+    border-radius: 999px;
+  }
+
+  & .latex-workspace-tab.is-active {
+    background: color-mix(in srgb, var(--color-accent) 11%, transparent);
+  }
+
+  /* 专注预览时避免逐帧采样滚动的纸张。 */
+  & .latex-studio[data-mode="compare"]:has([data-preview-focus]) .latex-pdf-toolbar .glass-backdrop {
+    backdrop-filter: none !important;
+    --glass-tint: 96%;
+  }
+
+  &[data-theme="dark"] .latex-pdf-toolbar {
+    --glass-tint: 78%;
+    --color-muted: var(--color-text);
+    --color-hairline: color-mix(in srgb, var(--color-text) 24%, transparent);
+  }
+
+  @container (width < 360px) {
+    & .latex-document-header { inset-inline: 10px }
+  }
+}

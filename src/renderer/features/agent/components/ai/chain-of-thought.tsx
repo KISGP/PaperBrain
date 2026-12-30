@@ -17,6 +17,7 @@ import {
 } from '@renderer/features/agent/components/ai/trace'
 import { type AgentMsg } from '@renderer/features/agent/store'
 import { cn } from '@renderer/lib/cn'
+import { chainOfThought as skin } from '@renderer/themes/parts/agent'
 import { Brain, CheckCircle2, Loader, Wrench, XCircle } from 'lucide-react'
 import { memo, useState } from 'react'
 import { Streamdown } from 'streamdown'
@@ -54,10 +55,10 @@ export function toolInfo(text: string): { title: string, status: ToolStatus } {
 
 function StatusIcon({ status }: { status?: 'running' | 'error' }) {
   if (status === 'running')
-    return <Loader size={13} className="animate-spin" />
+    return <Loader size={13} className={skin.Loader} />
   return status === 'error'
-    ? <XCircle size={13} className="text-danger-text" />
-    : <CheckCircle2 size={13} className="text-green" />
+    ? <XCircle size={13} className={skin.XCircle} />
+    : <CheckCircle2 size={13} className={skin.CheckCircle2} />
 }
 
 /** 思考步骤：标题行 + 折叠体（Streamdown 渲染思考流），结束显示耗时。 */
@@ -66,7 +67,7 @@ const ThoughtStep = memo(({ msg, running }: { msg: AgentMsg, running: boolean })
   const line = (
     <TraceLine status={running ? 'running' : undefined}>
       <TraceIcon>
-        <Brain size={12} className={cn(running && 'animate-pulse')} />
+        <Brain size={12} className={cn(running && skin.Brain)} />
       </TraceIcon>
       <TraceTitle>
         {running
@@ -82,8 +83,8 @@ const ThoughtStep = memo(({ msg, running }: { msg: AgentMsg, running: boolean })
   return (
     <TraceCollapsible open={open ?? running} onOpenChange={setOpen}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-      <TraceCollapsibleContent className="ml-1.5 border-l border-chipborder py-1 pl-3">
-        <div className="max-h-72 overflow-y-auto text-sm leading-relaxed">
+      <TraceCollapsibleContent className={skin.TraceCollapsibleContent}>
+        <div className={cn('max-h-72 overflow-y-auto', skin.container)}>
           <Streamdown className={streamdownLayoutClassName} plugins={streamdownPlugins}>
             {normalizeMathDelimiters(msg.text)}
           </Streamdown>
@@ -120,7 +121,7 @@ const ToolStep = memo(({
   const body = renderToolBody?.(msg)
   const output = msg.output?.length
     ? (
-        <div className="flex flex-col gap-1.5 py-1">
+        <div className={cn('flex flex-col', skin.container2)}>
           {msg.output.map((b) => {
             const key = b.type === 'image'
               ? `${b.mimeType}:${b.data.length}:${b.data.slice(0, 32)}`
@@ -131,7 +132,7 @@ const ToolStep = memo(({
                     key={key}
                     src={`data:${b.mimeType};base64,${b.data}`}
                     alt=""
-                    className="max-h-96 w-auto max-w-full rounded-md border border-hairline"
+                    className={cn('max-h-96 w-auto max-w-full', skin.img)}
                   />
                 )
               : (
@@ -153,7 +154,7 @@ const ToolStep = memo(({
         <StatusIcon status={status} />
       </TraceIcon>
       <TraceIcon>
-        <Wrench size={12} className="text-faint" />
+        <Wrench size={12} className={skin.Wrench} />
       </TraceIcon>
       <TraceTitle>{info.title}</TraceTitle>
     </TraceLine>
@@ -163,7 +164,7 @@ const ToolStep = memo(({
   return (
     <TraceCollapsible open={open ?? status === 'running'} onOpenChange={setOpen}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-      <TraceCollapsibleContent className="ml-1.5 border-l border-chipborder py-1 pl-3">
+      <TraceCollapsibleContent className={skin.TraceCollapsibleContent}>
         {body}
         {output}
       </TraceCollapsibleContent>
@@ -176,12 +177,12 @@ const ToolStep = memo(({
  */
 export function GeneratingLine({ text = '正在生成…' }: { text?: string }) {
   return (
-    <Trace className="self-stretch py-0.5">
+    <Trace className={cn('self-stretch', skin.Trace)}>
       <TraceLine status="running">
         <TraceIcon>
-          <Loader size={13} className="animate-spin" />
+          <Loader size={13} className={skin.Loader} />
         </TraceIcon>
-        <TraceTitle className="text-[12px]">{text}</TraceTitle>
+        <TraceTitle className={skin.TraceTitle}>{text}</TraceTitle>
       </TraceLine>
     </Trace>
   )
@@ -222,7 +223,7 @@ export function ChainOfThought({ items, active, renderToolBody, keepOpen = false
     : failed ? 'error' : undefined
 
   return (
-    <Trace className="self-stretch text-[12px] leading-relaxed">
+    <Trace className={cn('self-stretch', skin.Trace2)}>
       <TraceCollapsible open={open ?? active} onOpenChange={setOpen}>
         <TraceCollapsibleTrigger>
           <TraceLine status={status}>
@@ -237,7 +238,7 @@ export function ChainOfThought({ items, active, renderToolBody, keepOpen = false
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent>
-          <Trace className="ml-1.5 flex flex-col gap-1 border-l border-chipborder pt-1.5 pb-1 pl-3.5">
+          <Trace className={cn('flex flex-col', skin.Trace3)}>
             {items.map((m, i) =>
               m.role === 'thought'
                 ? (

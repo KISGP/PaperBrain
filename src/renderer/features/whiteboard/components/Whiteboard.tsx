@@ -3,6 +3,8 @@ import DocumentRecovery from '@renderer/components/widget/DocumentRecovery'
 import ReaderLoading from '@renderer/components/widget/ReaderLoading'
 import { useWhiteboardPersistence } from '@renderer/features/whiteboard/hooks/useWhiteboardPersistence'
 import { type CanvasSnapshot, type WhiteboardProps } from '@renderer/features/whiteboard/types'
+import { cn } from '@renderer/lib/cn'
+import { Whiteboard as skin } from '@renderer/themes/parts/whiteboard'
 import { ReactFlowProvider } from '@xyflow/react'
 import { WhiteboardCanvas } from './WhiteboardCanvas'
 import '@xyflow/react/style.css'
@@ -32,9 +34,9 @@ export default function Whiteboard({ paperId, fileName }: WhiteboardProps) {
     return <ReaderLoading label="正在加载白板…" />
   if (loadError) {
     return (
-      <div role="alert" className="flex h-full flex-col items-center justify-center gap-2 px-10 text-center">
-        <div className="text-base text-text">无法读取白板</div>
-        <div className="max-w-xl text-sm wrap-break-word whitespace-pre-wrap text-faint">{loadError}</div>
+      <div role="alert" className={cn('flex h-full flex-col items-center justify-center text-center', skin.container)}>
+        <div className={skin.container2}>无法读取白板</div>
+        <div className={cn('max-w-xl wrap-break-word whitespace-pre-wrap', skin.hint)}>{loadError}</div>
       </div>
     )
   }

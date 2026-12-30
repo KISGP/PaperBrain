@@ -1,5 +1,6 @@
 import { Input, inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
+import { SearchField as skin } from '@renderer/themes/parts/components'
 import { Search } from 'lucide-react'
 import { type ComponentProps, type ReactNode } from 'react'
 
@@ -33,8 +34,8 @@ function SearchField({
         }),
         'flex items-center',
         hero
-          ? 'h-13.5 gap-2 rounded-full pr-2 pl-3 shadow-sm transition focus-within:border-accent-line hover:border-panel-border'
-          : 'gap-2 focus-within:border-accent',
+          ? `search-hero h-13.5 ${skin.action}`
+          : skin.container,
         className,
       )}
     >
@@ -42,15 +43,15 @@ function SearchField({
         <Search
           aria-hidden="true"
           size={hero ? 19 : 16}
-          className={cn('flex-none', hero ? 'text-muted' : 'text-faint')}
+          className={cn('flex-none', hero ? skin.Search : skin.Search2)}
         />
       )}
       <Input
         {...props}
         size="bare"
         className={cn(
-          'h-full min-w-0 flex-1 p-0',
-          hero && 'font-pb text-lg',
+          `h-full min-w-0 flex-1 ${skin.Input}`,
+          hero && skin.Input2,
         )}
       />
       {children}

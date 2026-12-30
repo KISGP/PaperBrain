@@ -12,6 +12,7 @@ import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import GeneralPanel from '@renderer/features/settings/components/general'
 import { cn } from '@renderer/lib/cn'
 import { CLOUD_DOCS_LABEL, CLOUD_DOCS_NAV } from '@renderer/lib/sidebarNav'
+import { Settings as skin } from '@renderer/themes/parts/settings'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   BookOpen,
@@ -127,7 +128,10 @@ const SECTION_KEYWORDS: Record<SectionId, string[]> = {
     '表格',
     '卡片',
     '圆角面板',
-    '主题',
+    '应用主题',
+    '经典',
+    '玻璃',
+    '明暗模式',
     '配色',
     '配色方案',
     '自定义',
@@ -280,20 +284,20 @@ function SectionButton({
       aria-pressed={active}
       onClick={() => onSelect(id)}
       className={cn(
-        'relative h-8 w-full justify-start px-3 text-left text-text',
-        active && 'bg-selected font-medium text-text',
+        `relative h-8 w-full justify-start text-left ${skin.action}`,
+        active && skin.ButtonBgSelected,
       )}
     >
       {active
         ? (
-            <span className="absolute top-1/2 left-0 h-4.5 w-0.75 -translate-y-1/2 rounded-full bg-accent" />
+            <span className={cn('absolute top-1/2 left-0 h-4.5 w-0.75 -translate-y-1/2', skin.label)} />
           )
         : null}
       <Icon
         aria-hidden="true"
         className={cn(
-          'size-4 shrink-0 text-muted',
-          active && 'text-text',
+          `shrink-0 ${skin.Icon}`,
+          active && skin.Icon2,
         )}
       />
       {SECTION_MAP[id].label}
@@ -450,13 +454,13 @@ export default function Settings({
   })).filter(group => group.items.length > 0)
 
   return (
-    <div className="absolute inset-0 bg-panel">
+    <div className={cn('absolute inset-0', skin.panel)}>
       <div className="flex size-full">
         <nav
-          className="flex w-59 flex-none flex-col border-r border-hairline pt-3"
+          className={cn('workspace-nav flex w-59 flex-none flex-col', skin.nav)}
           aria-label="设置分类"
         >
-          <div className="relative z-40 px-3 pb-2 [-webkit-app-region:no-drag]">
+          <div className={cn('relative z-40 [-webkit-app-region:no-drag]', skin.pb2)}>
             <SearchField
               value={query}
               onChange={event => setQuery(event.target.value)}
@@ -465,17 +469,17 @@ export default function Settings({
             />
           </div>
           <ScrollPane className="min-h-0 flex-1">
-            <div className="px-2 pb-3">
+            <div className={skin.pb3}>
               {visibleGroups.length === 0
                 ? (
-                    <div className="px-3 py-6 text-center text-sm text-faint">
+                    <div className={cn('text-center', skin.hint)}>
                       无匹配设置
                     </div>
                   )
                 : (
                     visibleGroups.map(group => (
-                      <div key={group.title} className="flex flex-col space-y-0.5">
-                        <div className="px-3 pt-4 pb-2 text-sm font-semibold tracking-wide text-muted">
+                      <div key={group.title} className={cn('flex flex-col', skin.container)}>
+                        <div className={skin.pb22}>
                           {group.title}
                         </div>
                         {group.items.map(id => (
@@ -493,10 +497,10 @@ export default function Settings({
           </ScrollPane>
         </nav>
         <ScrollPane viewportRef={scrollRef} className="min-w-0 flex-1">
-          <div className="px-8 py-16">
-            <div className="mx-auto w-full max-w-150">
+          <div className={skin.container2}>
+            <div className={cn('w-full max-w-150', skin.container3)}>
               <ErrorBoundary key={section}>
-                <Suspense fallback={<Spinner className="mx-auto" />}>
+                <Suspense fallback={<Spinner className={skin.Spinner} />}>
                   <SectionPanel />
                   <PanelReady destination={destination} onReady={setPanelReady} />
                 </Suspense>

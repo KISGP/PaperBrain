@@ -1,6 +1,8 @@
 import { Button } from '@renderer/components/ui/Button'
 import { Textarea } from '@renderer/components/ui/Textarea'
+import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
+import { FormulaPanel as skin } from '@renderer/themes/parts/pdf'
 import katex from 'katex'
 import { Copy } from 'lucide-react'
 import { useMemo } from 'react'
@@ -67,10 +69,10 @@ export default function FormulaPanel({
         : '点击 PDF 中的展示公式自动填入，也可在此编辑。'
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 p-3">
-      <section className="flex min-h-0 flex-1 flex-col gap-1.5">
+    <div className={cn('flex h-full min-h-0 flex-col', skin.container)}>
+      <section className={cn('flex min-h-0 flex-1 flex-col', skin.section)}>
         <div className="flex flex-none items-center justify-between">
-          <span className="text-xs font-medium text-muted">LaTeX</span>
+          <span className={skin.label}>LaTeX</span>
           <Button
             variant="ghost"
             type="button"
@@ -89,15 +91,15 @@ export default function FormulaPanel({
           onChange={event => onLatexChange(event.currentTarget.value)}
           placeholder={placeholder}
           spellCheck={false}
-          className="min-h-0 flex-1 p-3 font-mono text-sm leading-5"
+          className={cn('min-h-0 flex-1', skin.Textarea)}
         />
       </section>
-      <section className="flex min-h-0 flex-1 flex-col gap-1.5">
-        <span className="flex-none text-xs font-medium text-muted">预览</span>
-        <div className="min-h-0 flex-1 overflow-auto rounded border border-hairline bg-chipbg p-3 text-text">
+      <section className={cn('flex min-h-0 flex-1 flex-col', skin.section)}>
+        <span className={cn('flex-none', skin.label)}>预览</span>
+        <div className={cn('min-h-0 flex-1 overflow-auto', skin.divider)}>
           {preview.error
             ? (
-                <div className="text-xs wrap-break-word whitespace-pre-wrap text-danger-text">{preview.error}</div>
+                <div className={cn('wrap-break-word whitespace-pre-wrap', skin.divTextDangerText)}>{preview.error}</div>
               )
             : preview.html
               ? (
@@ -105,7 +107,7 @@ export default function FormulaPanel({
                   <div className="min-w-max" dangerouslySetInnerHTML={{ __html: preview.html }} />
                 )
               : (
-                  <div className="flex h-full items-center justify-center text-center text-sm text-faint">
+                  <div className={cn('flex h-full items-center justify-center text-center', skin.hint)}>
                     公式预览会显示在这里
                   </div>
                 )}

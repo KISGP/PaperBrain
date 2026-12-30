@@ -2,7 +2,9 @@
  * @description 说明气泡：触发点旁的定位浮层；悬停或键盘聚焦显示，视口翻转 + 滚动跟随，portal 到 body。
  */
 
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { cn } from '@renderer/lib/cn'
+import { InfoTip as skin } from '@renderer/themes/parts/components'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { Info } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -74,7 +76,7 @@ export default function InfoTip({ content }: { content: ReactNode }) {
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className="inline-flex flex-none cursor-help items-center text-faint transition-colors outline-none hover:text-muted focus-visible:text-accent"
+        className={cn('inline-flex flex-none cursor-help items-center', skin.hint)}
       >
         <Info size={14} strokeWidth={2} aria-hidden />
       </span>
@@ -89,7 +91,7 @@ export default function InfoTip({ content }: { content: ReactNode }) {
                 top: pos?.top ?? 0,
                 visibility: pos ? 'visible' : 'hidden',
               }}
-              className="pointer-events-none fixed w-max max-w-70 rounded-md bg-text px-2.5 py-2 text-sm leading-[1.55] font-normal text-panel shadow-lg"
+              className={cn('pointer-events-none fixed w-max max-w-70', skin.container)}
             >
               {content}
             </div>,

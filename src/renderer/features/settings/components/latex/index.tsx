@@ -14,6 +14,7 @@ import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
+import { index as skin } from '@renderer/themes/parts/settings'
 import {
   LATEX_OVERLEAF_AUTO_SYNC_MINUTES,
   LATEX_PREVIEW_RETENTION_DAYS,
@@ -177,8 +178,8 @@ export default function LatexSettings() {
   const overleafBusy = connectOverleaf.isPending || disconnectOverleaf.isPending
   const overleafNote = overleafStatusQuery.isPending
     ? (
-        <span className="inline-flex items-center gap-2">
-          <LoaderCircle className="size-4 animate-spin" />
+        <span className={cn('inline-flex items-center', skin.label7)}>
+          <LoaderCircle className={skin.LoaderCircle} />
           正在读取账号状态
         </span>
       )
@@ -205,7 +206,7 @@ export default function LatexSettings() {
             onClick={() => void overleafStatusQuery.refetch()}
           >
             {overleafStatusQuery.isFetching
-              ? <LoaderCircle className="animate-spin" />
+              ? <LoaderCircle className={skin.LoaderCircle2} />
               : <RefreshCw />}
             重试
           </Button>
@@ -219,7 +220,7 @@ export default function LatexSettings() {
               onClick={() => disconnectOverleaf.mutate()}
             >
               {disconnectOverleaf.isPending
-                ? <LoaderCircle className="animate-spin" />
+                ? <LoaderCircle className={skin.LoaderCircle2} />
                 : <LogOut />}
               {disconnectOverleaf.isPending ? '正在断开' : '断开连接'}
             </Button>
@@ -231,7 +232,7 @@ export default function LatexSettings() {
               onClick={() => connectOverleaf.mutate()}
             >
               {connectOverleaf.isPending
-                ? <LoaderCircle className="animate-spin" />
+                ? <LoaderCircle className={skin.LoaderCircle2} />
                 : <Link2 />}
               {connectOverleaf.isPending ? '验证 Cookie' : '连接 Overleaf'}
             </Button>
@@ -240,15 +241,15 @@ export default function LatexSettings() {
   const renderBinding = (binding: NonNullable<typeof overleafBindingsQuery.data>[number]) => (
     <div
       key={`${binding.paperId}:${binding.workspaceRoot}`}
-      className="flex items-center justify-between gap-3 rounded-md border border-hairline px-2.5 py-2"
+      className={cn('flex items-center justify-between', skin.container12)}
     >
-      <div className="min-w-0 text-xs text-muted">
-        <div className="truncate text-text" title={binding.paperTitle || binding.paperId}>
+      <div className={cn('min-w-0', skin.secondary6)}>
+        <div className={skin.container13} title={binding.paperTitle || binding.paperId}>
           {binding.paperTitle || binding.paperId}
           {' · '}
           {binding.workspaceRoot || '主工作区'}
         </div>
-        <div className="mt-0.5">
+        <div className={skin.container14}>
           {binding.projectName}
           {binding.lastSyncedAt
             ? ` · 上次同步 ${new Date(binding.lastSyncedAt).toLocaleString()}`
@@ -267,7 +268,7 @@ export default function LatexSettings() {
         })}
       >
         {unbindOverleaf.isPending
-          ? <LoaderCircle className="animate-spin" />
+          ? <LoaderCircle className={skin.LoaderCircle2} />
           : <Unlink />}
         {unbindOverleaf.isPending ? '正在解绑' : '解绑'}
       </Button>
@@ -291,7 +292,7 @@ export default function LatexSettings() {
             >
               {busy || downloading
                 ? (
-                    <LoaderCircle className="animate-spin" />
+                    <LoaderCircle className={skin.LoaderCircle2} />
                   )
                 : status?.installed
                   ? (
@@ -339,10 +340,10 @@ export default function LatexSettings() {
       </SectionCard>
       <GroupCaption>Overleaf</GroupCaption>
       <SectionCard>
-        <div className="py-3">
-          <div className="flex items-center gap-2.5">
-            <Overleaf aria-hidden="true" className="size-5 flex-none object-contain" />
-            <span className="min-w-0 flex-1 truncate text-md text-text">账号</span>
+        <div className={skin.container2}>
+          <div className={cn('flex items-center', skin.container3)}>
+            <Overleaf aria-hidden="true" className={cn('flex-none object-contain', skin.Overleaf)} />
+            <span className={cn('min-w-0 flex-1', skin.label8)}>账号</span>
             <span className="flex w-7 items-center justify-center">
               <Button
                 type="button"
@@ -355,24 +356,24 @@ export default function LatexSettings() {
                 className="flex-none"
               >
                 <ChevronDown
-                  className={cn('transition-transform duration-150', overleafDetailsOpen && 'rotate-180')}
+                  className={cn(skin.ChevronDown, overleafDetailsOpen && skin.ChevronDown2)}
                 />
               </Button>
             </span>
           </div>
           {overleafDetailsOpen
             ? (
-                <div id="overleaf-settings-details" className="mt-2 rounded-md bg-panel-soft p-3">
+                <div id="overleaf-settings-details" className={skin.container15}>
                   {overleafStatusQuery.isSuccess && !overleafStatus?.connected
                     ? (
                         <>
-                          <label htmlFor="overleaf-session-cookie" className="mb-2 block text-sm font-medium text-text">
+                          <label htmlFor="overleaf-session-cookie" className={cn('block', skin.label9)}>
                             会话 Cookie
                           </label>
                           <div className="relative">
                             <Input
                               id="overleaf-session-cookie"
-                              className="pr-10"
+                              className={skin.Input2}
                               type={overleafCookieVisible ? 'text' : 'password'}
                               value={overleafCookieDraft}
                               onChange={event => setOverleafCookieDraft(event.target.value)}
@@ -397,7 +398,7 @@ export default function LatexSettings() {
                                 : <Eye aria-hidden="true" />}
                             </Button>
                           </div>
-                          <div className="mt-3 flex items-center justify-between gap-3">
+                          <div className={cn('flex items-center justify-between', skin.container16)}>
                             <Button
                               type="button"
                               variant="ghost"
@@ -407,15 +408,15 @@ export default function LatexSettings() {
                               onClick={() => setOverleafCookieHelpOpen(open => !open)}
                             >
                               如何获取 Cookie
-                              <ChevronDown className={cn('transition-transform duration-150', overleafCookieHelpOpen && 'rotate-180')} />
+                              <ChevronDown className={cn(skin.ChevronDown, overleafCookieHelpOpen && skin.ChevronDown2)} />
                             </Button>
                             {overleafControl}
                           </div>
                         </>
                       )
                     : (
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0 flex-1 text-sm leading-normal text-muted">{overleafNote}</div>
+                        <div className={cn('flex items-center justify-between', skin.container17)}>
+                          <div className={cn('min-w-0 flex-1', skin.secondary7)}>{overleafNote}</div>
                           {overleafControl}
                         </div>
                       )}
@@ -424,10 +425,10 @@ export default function LatexSettings() {
                     hidden={!overleafCookieHelpOpen || !overleafStatusQuery.isSuccess || Boolean(overleafStatus?.connected)}
                     role="region"
                     aria-label="Cookie 获取步骤"
-                    className="mt-3 rounded-md border border-hairline bg-panel p-3 text-sm leading-normal text-muted"
+                    className={skin.container18}
                   >
-                    <div className="mb-2 flex items-center justify-between gap-3">
-                      <span className="font-medium text-text">Cookie 获取步骤</span>
+                    <div className={cn('flex items-center justify-between', skin.container19)}>
+                      <span className={skin.label10}>Cookie 获取步骤</span>
                       <Button
                         type="button"
                         variant="ghost"
@@ -438,31 +439,31 @@ export default function LatexSettings() {
                         <ExternalLink />
                       </Button>
                     </div>
-                    <ul className="space-y-2.5">
-                      <li className="flex items-start gap-2">
-                        <span className="mt-2 size-1.5 flex-none rounded-full bg-faint" aria-hidden />
+                    <ul className={skin.ul}>
+                      <li className={cn('flex items-start', skin.li)}>
+                        <span className={cn('flex-none', skin.label11)} aria-hidden />
                         <span>
-                          <span className="font-medium text-text">登录 Overleaf</span>
+                          <span className={skin.label10}>登录 Overleaf</span>
                           ，在浏览器打开 Overleaf 并完成登录。
                         </span>
                       </li>
-                      <li className="flex items-start gap-2">
-                        <span className="mt-2 size-1.5 flex-none rounded-full bg-faint" aria-hidden />
+                      <li className={cn('flex items-start', skin.li)}>
+                        <span className={cn('flex-none', skin.label11)} aria-hidden />
                         <span>
-                          <span className="font-medium text-text">打开 Cookie 列表</span>
+                          <span className={skin.label10}>打开 Cookie 列表</span>
                           ，按 F12，在 Application → Storage → Cookies 中选择
                           {' '}
-                          <code className="text-text">www.overleaf.com</code>
+                          <code className={skin.code}>www.overleaf.com</code>
                           。
                         </span>
                       </li>
-                      <li className="flex items-start gap-2">
-                        <span className="mt-2 size-1.5 flex-none rounded-full bg-faint" aria-hidden />
+                      <li className={cn('flex items-start', skin.li)}>
+                        <span className={cn('flex-none', skin.label11)} aria-hidden />
                         <span>
-                          <span className="font-medium text-text">复制会话值</span>
+                          <span className={skin.label10}>复制会话值</span>
                           ，找到
                           {' '}
-                          <code className="text-text">overleaf_session2</code>
+                          <code className={skin.code}>overleaf_session2</code>
                           ，复制 Value 列并粘贴到输入框。
                         </span>
                       </li>
@@ -496,9 +497,9 @@ export default function LatexSettings() {
             />
           )}
         />
-        <div className="py-3">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <span className="text-md text-text">本机绑定</span>
+        <div className={skin.container2}>
+          <div className={cn('flex items-center justify-between', skin.container19)}>
+            <span className={skin.label12}>本机绑定</span>
             <Button
               type="button"
               variant="ghost"
@@ -506,16 +507,16 @@ export default function LatexSettings() {
               disabled={overleafBindingsQuery.isFetching}
               onClick={() => void overleafBindingsQuery.refetch()}
             >
-              <RefreshCw className={cn(overleafBindingsQuery.isFetching && 'animate-spin')} />
+              <RefreshCw className={cn(overleafBindingsQuery.isFetching && skin.RefreshCw)} />
             </Button>
           </div>
           {overleafBindingsQuery.isPending
-            ? <div className="py-2 text-sm text-muted">正在读取本机绑定…</div>
+            ? <div className={skin.secondary8}>正在读取本机绑定…</div>
             : overleafBindingsQuery.isError
-              ? <div className="py-2 text-sm text-muted" role="alert">本机绑定读取失败，请刷新列表重试。</div>
+              ? <div className={skin.secondary8} role="alert">本机绑定读取失败，请刷新列表重试。</div>
               : overleafBindingsQuery.data.length
-                ? <div className="space-y-2">{overleafBindingsQuery.data.map(renderBinding)}</div>
-                : <div className="py-2 text-sm text-muted">暂无本机工作区绑定。</div>}
+                ? <div className={skin.container20}>{overleafBindingsQuery.data.map(renderBinding)}</div>
+                : <div className={skin.secondary8}>暂无本机工作区绑定。</div>}
         </div>
       </SectionCard>
       <ModalPresence>
@@ -528,7 +529,7 @@ export default function LatexSettings() {
                 onCancel={() => setUnbindTarget(null)}
                 onConfirm={() => unbindOverleaf.mutate(unbindTarget)}
               >
-                <p className="mt-3 text-sm break-all text-muted">
+                <p className={cn('break-all', skin.secondary9)}>
                   「
                   {unbindTarget.projectName}
                   」

@@ -3,6 +3,8 @@ import { useViewport } from '@renderer/features/pdf/hooks/useViewport'
 import { type PdfViewportEngine } from '@renderer/features/pdf/lib/viewportEngine'
 import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { type PageInfo } from '@renderer/features/pdf/pdfWorker/pdfDocTypes'
+import { cn } from '@renderer/lib/cn'
+import { PdfPreviewPage as skin } from '@renderer/themes/parts/latex'
 import { type LatexSynctexPoint } from '@shared/types'
 import { memo, useLayoutEffect, useRef } from 'react'
 
@@ -48,7 +50,7 @@ function PdfPreviewPage({
 
   return (
     <div
-      className="relative overflow-hidden bg-white shadow-md"
+      className={cn('relative overflow-hidden', skin.divBgWhite)}
       style={{ width: pageInfo.width * scale, height: pageInfo.height * scale }}
       onMouseDown={(event) => {
         if (event.detail >= 2)
@@ -71,7 +73,7 @@ function PdfPreviewPage({
       <canvas ref={canvasRef} className="block" aria-label={`PDF 第 ${pageNumber} 页`} />
       <div ref={textLayerRef} className="textLayer" />
       {error && (
-        <div className="absolute inset-0 z-10 bg-panel p-4 text-xs text-danger-text">
+        <div className={cn('absolute inset-0 z-10', skin.panel)}>
           {`第 ${pageNumber} 页：${error}`}
         </div>
       )}

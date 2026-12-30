@@ -5,6 +5,7 @@
 
 import type * as React from 'react'
 import { cn } from '@renderer/lib/cn'
+import { Tooltip as skin } from '@renderer/themes/parts/components'
 import { Tooltip as TooltipPrimitive } from 'radix-ui'
 
 function TooltipProvider({
@@ -37,13 +38,13 @@ function TooltipContent({
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          'shadow-float z-50 w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) rounded-md border border-panel-border bg-panel px-2 py-1 text-xs leading-snug text-muted',
+          `z-50 w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) ${skin.TooltipPrimitiveContent}`,
           className,
         )}
         {...props}
       >
         {children}
-        <TooltipPrimitive.Arrow className="z-50 translate-y-[calc(-50%-2px)] fill-panel" />
+        <TooltipPrimitive.Arrow className={cn('z-50 translate-y-[calc(-50%-2px)]', skin.TooltipPrimitiveArrow)} />
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   )

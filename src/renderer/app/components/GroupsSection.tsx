@@ -14,7 +14,8 @@ import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
-import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
+import { GroupsSection as skin } from '@renderer/themes/parts/app'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { type Group } from '@shared/types'
 import {
   ChevronDown,
@@ -94,8 +95,8 @@ function groupInitial(name: string): string {
 
 function labelCls(open: boolean) {
   return cn(
-    'min-w-0 flex-1 truncate text-left transition-opacity duration-150',
-    open ? 'pr-2 pl-1 opacity-100' : 'px-0 opacity-0',
+    `min-w-0 flex-1 text-left ${skin.labelCls}`,
+    open ? skin.labelCls2 : skin.labelCls3,
   )
 }
 
@@ -164,15 +165,15 @@ function GroupRow({
       onClick={onOpen}
       onKeyDown={onRowKeyDown}
       className={cn(
-        'group relative flex h-8.5 w-full items-center overflow-hidden rounded-md border-0 bg-transparent p-0 text-base whitespace-nowrap text-muted transition-colors hover:bg-hover hover:text-text',
-        active && 'bg-selected text-text',
+        `group relative flex h-8.5 w-full items-center overflow-hidden whitespace-nowrap ${skin.container}`,
+        active && skin.divBgSelected,
         sideOpen && !editing && 'cursor-pointer',
-        isDragging && 'z-10 opacity-70 shadow-sm',
+        isDragging && `z-10 ${skin.container2}`,
       )}
     >
       {active
         ? (
-            <span className="pointer-events-none absolute top-1/2 left-0 h-4 w-0.5 -translate-y-1/2 rounded-full bg-accent" />
+            <span className={cn('pointer-events-none absolute top-1/2 left-0 h-4 w-0.5 -translate-y-1/2', skin.label)} />
           )
         : null}
 
@@ -197,20 +198,20 @@ function GroupRow({
         {sideOpen
           ? (
               <>
-                <Folder size={15} className="shrink-0 transition-opacity group-hover:opacity-0" />
+                <Folder size={15} className={cn('shrink-0', skin.Folder)} />
                 <GripVertical
                   size={14}
-                  className="absolute cursor-grab text-faint opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
+                  className={cn('absolute cursor-grab active:cursor-grabbing', skin.GripVertical)}
                 />
               </>
             )
           : (
               <span
                 className={cn(
-                  'flex size-6 flex-none items-center justify-center rounded-full border text-xs leading-none',
+                  `flex flex-none items-center justify-center ${skin.label2}`,
                   active
-                    ? 'border-transparent bg-selected text-text'
-                    : 'border-chipborder bg-chipbg text-muted',
+                    ? skin.spanBorderTransparent
+                    : skin.spanBorderChipborder,
                 )}
                 aria-hidden="true"
               >
@@ -250,7 +251,7 @@ function GroupRow({
         ? (
             confirming
               ? (
-                  <span className="flex flex-none items-center gap-0.5 pr-1">
+                  <span className={cn('flex flex-none items-center', skin.label3)}>
                     <Button
                       variant="destructive"
                       type="button"
@@ -280,20 +281,20 @@ function GroupRow({
                   <>
                     <span
                       className={cn(
-                        'flex-none text-2xs leading-[1.4] text-faint tabular-nums transition-opacity duration-150 group-hover:hidden',
-                        sideOpen ? 'opacity-100' : 'opacity-0',
+                        `flex-none group-hover:hidden ${skin.hint}`,
+                        sideOpen ? skin.label4 : skin.label5,
                       )}
                     >
                       {memberCount}
                     </span>
                     {sideOpen
                       ? (
-                          <span className="hidden flex-none items-center gap-0.5 pr-1 group-hover:flex">
+                          <span className={cn('hidden flex-none items-center group-hover:flex', skin.label3)}>
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon-xs"
-                              className="size-5"
+                              className={skin.action}
                               aria-label={`重命名分组 ${group.name}`}
                               title="重命名"
                               onClick={(event) => {
@@ -307,7 +308,7 @@ function GroupRow({
                               type="button"
                               variant="ghost"
                               size="icon-xs"
-                              className="size-5 text-faint hover:bg-danger-soft hover:text-danger-text"
+                              className={skin.hint2}
                               aria-label={`删除分组 ${group.name}`}
                               title="删除"
                               onClick={(event) => {
@@ -858,7 +859,7 @@ export default function GroupsSection({
   return (
     <section
       className={cn(
-        'relative flex flex-col gap-0.5 px-2',
+        `relative flex flex-col ${skin.section}`,
         groupsCollapsed ? 'flex-none' : 'max-h-max min-h-0 flex-1',
       )}
       aria-label="分组"
@@ -866,12 +867,12 @@ export default function GroupsSection({
       <ContextMenu.Root>
         <ContextMenu.Trigger asChild>
           <div className={cn('flex flex-none items-center justify-between', sideOpen ? 'h-6.5' : 'h-8.5')}>
-            <div className={cn('flex min-w-0 items-center gap-0.5', !sideOpen && 'hidden')}>
+            <div className={cn(`flex min-w-0 items-center ${skin.container3}`, !sideOpen && 'hidden')}>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                className="size-5 flex-none [&_svg]:size-3"
+                className={cn('flex-none', skin.action2)}
                 aria-label={groupsCollapsed ? '展开分组' : '收起分组'}
                 aria-expanded={!groupsCollapsed}
                 title={groupsCollapsed ? '展开分组' : '收起分组'}
@@ -881,7 +882,7 @@ export default function GroupsSection({
                   ? <ChevronRight size={13} />
                   : <ChevronDown size={13} />}
               </Button>
-              <span className="truncate pl-0.5 text-xs font-medium tracking-wide text-faint uppercase">
+              <span className={skin.label6}>
                 分组
               </span>
             </div>
@@ -889,7 +890,7 @@ export default function GroupsSection({
               variant="ghost"
               type="button"
               size="icon-xs"
-              className={cn('flex-none [&_svg]:size-4', !sideOpen && 'mx-auto h-8.5 w-8')}
+              className={cn(`flex-none ${skin.action3}`, !sideOpen && `h-8.5 w-8 ${skin.action4}`)}
               aria-label={!sideOpen
                 ? '分组'
                 : '新建分组'}
@@ -922,7 +923,7 @@ export default function GroupsSection({
 
       {!groupsCollapsed && creating
         ? (
-            <div className="flex h-pane-label items-center px-1">
+            <div className={cn('flex h-pane-label items-center', skin.container4)}>
               <Input
                 size="inline"
                 placeholder="分组名…"
@@ -996,12 +997,12 @@ export default function GroupsSection({
               <DragOverlay dropAnimation={null}>
                 {activePointerGroup
                   ? (
-                      <div className="flex h-8.5 items-center gap-2 rounded-md bg-panel px-2 text-sm text-text shadow-pb">
+                      <div className={cn('flex h-8.5 items-center', skin.container5)}>
                         {sideOpen
                           ? <Folder size={15} />
                           : <span>{groupInitial(activePointerGroup.name)}</span>}
                         {sideOpen
-                          ? <span className="max-w-56 truncate">{activePointerGroup.name}</span>
+                          ? <span className={cn('max-w-56', skin.label7)}>{activePointerGroup.name}</span>
                           : null}
                       </div>
                     )

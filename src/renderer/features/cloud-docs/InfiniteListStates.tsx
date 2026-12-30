@@ -1,4 +1,6 @@
 import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
+import { InfiniteListStates as skin } from '@renderer/themes/parts/cloudDocs'
 import { type UseInfiniteQueryResult } from '@tanstack/react-query'
 import { ChevronDown, Loader, RefreshCw } from 'lucide-react'
 import { type ReactNode } from 'react'
@@ -33,13 +35,13 @@ export default function InfiniteListStates({
   return (
     <>
       {isPending
-        ? <Row className="p-2 text-sm text-muted"><span role="status">{loadingText}</span></Row>
+        ? <Row className={skin.Row}><span role="status">{loadingText}</span></Row>
         : null}
       {isError && !isFetchNextPageError
         ? (
-            <Row className="flex flex-wrap items-center gap-2 p-1 text-sm">
+            <Row className={cn('flex flex-wrap items-center', skin.Row2)}>
               {message
-                ? <span role="alert" className="text-danger-text">{message}</span>
+                ? <span role="alert" className={skin.spanTextDangerText}>{message}</span>
                 : null}
               <Button size="sm" variant="ghost" disabled={isFetching} onClick={() => void query.refetch()}>
                 <RefreshCw />
@@ -50,17 +52,17 @@ export default function InfiniteListStates({
         : null}
       {children}
       {!isPending && !isError && !hasItems && !hasNextPage
-        ? <Row className="p-2 text-sm text-muted">{emptyText}</Row>
+        ? <Row className={skin.Row}>{emptyText}</Row>
         : null}
       {hasNextPage || isFetchNextPageError
         ? (
-            <Row className="flex flex-wrap items-center gap-2 p-1 text-sm">
+            <Row className={cn('flex flex-wrap items-center', skin.Row2)}>
               {isFetchNextPageError && message
-                ? <span role="alert" className="text-danger-text">{message}</span>
+                ? <span role="alert" className={skin.spanTextDangerText}>{message}</span>
                 : null}
               <Button size="sm" variant="ghost" disabled={isFetching} onClick={() => void query.fetchNextPage()}>
                 {isFetchingNextPage
-                  ? <Loader className="animate-spin" />
+                  ? <Loader className={skin.Loader} />
                   : <ChevronDown />}
                 {isFetchingNextPage
                   ? '正在加载…'

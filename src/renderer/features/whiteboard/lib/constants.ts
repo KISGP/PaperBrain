@@ -1,4 +1,5 @@
 import { type BorderStyle, type WhiteboardNode } from '@renderer/features/whiteboard/types'
+import { constants as skin } from '@renderer/themes/parts/whiteboard'
 import { type DefaultEdgeOptions, MarkerType } from '@xyflow/react'
 
 export const AUTOSAVE_MS = 800
@@ -40,25 +41,25 @@ export const DEFAULT_EDGE_OPTIONS: DefaultEdgeOptions = {
   markerEnd: { type: MarkerType.ArrowClosed },
 }
 export const FLOW_PRO_OPTIONS = { hideAttribution: true }
-export const WHITEBOARD_TOOL_CLASS = 'inline-flex size-8 items-center justify-center rounded-[0.45rem] border-0 bg-transparent text-muted cursor-pointer hover:bg-hover hover:text-text aria-pressed:bg-[color-mix(in_srgb,var(--color-accent)_14%,var(--color-panel))] aria-pressed:text-accent focus-visible:outline-2 focus-visible:outline-accent-line focus-visible:outline-offset-1 disabled:cursor-default disabled:opacity-40'
-export const WHITEBOARD_MENU_ITEM_CLASS = 'flex h-8 w-full items-center gap-[0.55rem] rounded-[0.4rem] border-0 bg-transparent px-[0.55rem] text-left text-[0.8rem] text-text cursor-pointer hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent-line focus-visible:outline-offset-1'
-export const WHITEBOARD_COLOR_CLASS = 'size-[1.05rem] rounded-full border border-[color-mix(in_srgb,var(--color-text)_18%,transparent)] cursor-pointer hover:outline-2 hover:outline-accent-line hover:outline-offset-2'
-export const WHITEBOARD_COLOR_CLEAR_CLASS = 'size-[0.85rem] rounded-full border border-muted bg-[linear-gradient(135deg,transparent_45%,var(--color-danger-text)_46%,var(--color-danger-text)_54%,transparent_55%)]'
+export const WHITEBOARD_TOOL_CLASS = `inline-flex items-center justify-center cursor-pointer disabled:cursor-default ${skin.WHITEBOARDTOOLCLASS}`
+export const WHITEBOARD_MENU_ITEM_CLASS = `flex h-8 w-full items-center text-left cursor-pointer ${skin.WHITEBOARDMENUITEMCLASS}`
+export const WHITEBOARD_COLOR_CLASS = `cursor-pointer ${skin.WHITEBOARDCOLORCLASS}`
+export const WHITEBOARD_COLOR_CLEAR_CLASS = skin.WHITEBOARDCOLORCLEARCLASS
 export const WHITEBOARD_MARKDOWN_CLASS = [
-  '[&>:first-child]:mt-0 [&>:last-child]:mb-0 [&_p]:my-[0.45rem]',
-  '[&_h1]:my-[0.7rem] [&_h1]:mb-[0.4rem] [&_h1]:text-[1.25rem] [&_h1]:font-[650] [&_h1]:leading-[1.3]',
-  '[&_h2]:my-[0.7rem] [&_h2]:mb-[0.4rem] [&_h2]:text-[1.1rem] [&_h2]:font-[650] [&_h2]:leading-[1.3]',
-  '[&_h3]:my-[0.7rem] [&_h3]:mb-[0.4rem] [&_h3]:text-[0.95rem] [&_h3]:font-[650] [&_h3]:leading-[1.3]',
-  '[&_h4]:my-[0.7rem] [&_h4]:mb-[0.4rem] [&_h4]:text-[0.95rem] [&_h4]:font-[650] [&_h4]:leading-[1.3]',
-  '[&_h5]:my-[0.7rem] [&_h5]:mb-[0.4rem] [&_h5]:text-[0.95rem] [&_h5]:font-[650] [&_h5]:leading-[1.3]',
-  '[&_h6]:my-[0.7rem] [&_h6]:mb-[0.4rem] [&_h6]:text-[0.95rem] [&_h6]:font-[650] [&_h6]:leading-[1.3]',
-  '[&_ul]:my-[0.45rem] [&_ul]:pl-[1.3rem] [&_ul]:list-disc [&_ol]:my-[0.45rem] [&_ol]:pl-[1.3rem] [&_ol]:list-decimal',
-  '[&_blockquote]:my-[0.6rem] [&_blockquote]:border-l-2 [&_blockquote]:border-accent-line [&_blockquote]:pl-3 [&_blockquote]:text-muted',
-  '[&_pre]:my-2 [&_pre]:overflow-auto [&_pre]:rounded [&_pre]:bg-hover [&_pre]:p-[0.6rem] [&_pre]:font-pb-mono',
-  '[&_code]:rounded [&_code]:bg-hover [&_code]:px-[0.22rem] [&_code]:py-[0.08rem] [&_code]:font-pb-mono [&_pre_code]:bg-transparent [&_pre_code]:p-0',
-  '[&_hr]:my-[0.7rem] [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-hairline [&_table]:border-collapse',
-  '[&_th]:border [&_th]:border-hairline [&_th]:px-2 [&_th]:py-1 [&_td]:border [&_td]:border-hairline [&_td]:px-2 [&_td]:py-1',
-  '[&_th]:bg-hover [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2',
+  skin.WHITEBOARDMARKDOWNCLASS,
+  skin.WHITEBOARDMARKDOWNCLASS2,
+  skin.WHITEBOARDMARKDOWNCLASS3,
+  skin.WHITEBOARDMARKDOWNCLASS4,
+  skin.WHITEBOARDMARKDOWNCLASS5,
+  skin.WHITEBOARDMARKDOWNCLASS6,
+  skin.WHITEBOARDMARKDOWNCLASS7,
+  `[&_ul]:list-disc [&_ol]:list-decimal ${skin.WHITEBOARDMARKDOWNCLASS8}`,
+  skin.WHITEBOARDMARKDOWNCLASS9,
+  `[&_pre]:overflow-auto ${skin.WHITEBOARDMARKDOWNCLASS10}`,
+  skin.WHITEBOARDMARKDOWNCLASS11,
+  skin.WHITEBOARDMARKDOWNCLASS12,
+  skin.WHITEBOARDMARKDOWNCLASS13,
+  skin.WHITEBOARDMARKDOWNCLASS14,
 ].join(' ')
 export const WHITEBOARD_COLORS = [
   { id: '1', name: '红色', value: '#f28b82' },

@@ -10,6 +10,7 @@ import { Input } from '@renderer/components/ui/Input'
 import { TagChip } from '@renderer/components/ui/TagChip'
 import { buildTagRows, ensureTagChain, resolveTagPath, type TagRow } from '@renderer/features/papers/lib/tagPicker'
 import { cn } from '@renderer/lib/cn'
+import { TagEditor as skin } from '@renderer/themes/parts/papers'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor } from '@shared/lib/tagColor'
 import { type PaperDetail, type PaperPatch, type Tag } from '@shared/types'
@@ -94,9 +95,11 @@ export default function TagEditor({
   }
   const rowCls = (active: boolean, muted?: boolean): string =>
     cn(
-      'h-auto w-full justify-start gap-1.5 px-2 py-1.25 text-left text-sm',
-      muted ? 'cursor-default text-faint' : 'text-text',
-      active && 'bg-hover',
+      `h-auto w-full justify-start text-left ${skin.rowCls}`,
+      muted
+        ? `cursor-default ${skin.rowCls2}`
+        : skin.rowCls3,
+      active && skin.rowCls4,
     )
   /** 收起胶囊输入回 chip：清过滤词与高亮（挂签成功后不收，支持连续挂） */
   const collapse = (): void => {
@@ -108,7 +111,7 @@ export default function TagEditor({
 
   return (
     <div className="relative">
-      <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+      <div className={cn('flex flex-wrap items-center', skin.container)}>
         {tags
           .filter(t => attachedSet.has(t.id))
           .map(t => (
@@ -127,7 +130,7 @@ export default function TagEditor({
                 ref={inputRef}
                 size="inline"
                 autoFocus
-                className="h-pane-label w-40 rounded-full border-accent-line px-3 py-0 text-sm"
+                className={cn('h-pane-label w-40', skin.Input)}
                 placeholder="搜索或新建标签…"
                 value={query}
                 onChange={(e) => {
@@ -158,7 +161,7 @@ export default function TagEditor({
               />
             )
           : (
-              <Chip className="gap-1 text-muted" onClick={() => setCreating(true)}>
+              <Chip className={skin.Chip} onClick={() => setCreating(true)}>
                 <Plus />
                 新建标签
               </Chip>
@@ -168,7 +171,7 @@ export default function TagEditor({
         ? (
       // mousedown 阻止默认以保住输入框焦点，点击行不闪关浮层
             <div
-              className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-md border border-panel-border bg-panel p-1 shadow-pb-float"
+              className={cn('absolute inset-x-0 top-full z-10 max-h-64 overflow-y-auto', skin.container2)}
               onMouseDown={e => e.preventDefault()}
             >
               {showNew
@@ -178,13 +181,13 @@ export default function TagEditor({
                       size="sm"
                       type="button"
                       className={cn(
-                        'h-auto w-full justify-start gap-1.5 px-2 py-1.25 text-left text-sm',
-                        highlightIndex === 0 && 'bg-hover',
+                        `h-auto w-full justify-start text-left ${skin.action}`,
+                        highlightIndex === 0 && skin.action2,
                       )}
                       onClick={() => activateRow(0)}
                     >
                       <Plus />
-                      <span className="truncate">
+                      <span className={skin.label}>
                         新建“
                         {trimmed}
                         ”
@@ -217,7 +220,7 @@ export default function TagEditor({
                     {!row.structural
                       ? (
                           <span
-                            className="size-2 flex-none rounded-full"
+                            className={cn('flex-none', skin.label2)}
                             style={{
                               background: effectiveTagColor(row.tag, tagIndex),
                             }}
@@ -227,12 +230,12 @@ export default function TagEditor({
                       : null}
                     {flat && row.path !== row.tag.name
                       ? (
-                          <span className="min-w-0 truncate text-faint">
+                          <span className={cn('min-w-0', skin.hint)}>
                             {row.path.slice(0, row.path.length - row.tag.name.length)}
                           </span>
                         )
                       : null}
-                    <span className="min-w-0 truncate">{row.tag.name}</span>
+                    <span className={cn('min-w-0', skin.label)}>{row.tag.name}</span>
                   </Button>
                 )
               })}

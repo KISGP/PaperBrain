@@ -9,6 +9,7 @@ import { Input } from '@renderer/components/ui/Input'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { saveSetting } from '@renderer/lib/settings'
+import { index as skin } from '@renderer/themes/parts/settings'
 import { Loader, PlugZap } from 'lucide-react'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
@@ -82,7 +83,7 @@ export default function ProxySettings() {
                 disabled={!proxy.trim() || testing}
               >
                 {testing
-                  ? <Loader className="animate-spin" />
+                  ? <Loader className={skin.Loader} />
                   : <PlugZap />}
               </Button>
             </>

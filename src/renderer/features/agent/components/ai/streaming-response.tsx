@@ -1,4 +1,6 @@
 import { Response } from '@renderer/features/agent/components/ai/response'
+import { cn } from '@renderer/lib/cn'
+import { streamingResponse as skin } from '@renderer/themes/parts/agent'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 const CHARACTER_MS = 14
@@ -214,7 +216,7 @@ export function StreamingResponse({
         <span
           ref={caretRef}
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 h-3.5 w-0.5 animate-pulse bg-accent motion-reduce:animate-none"
+          className={cn('pointer-events-none absolute top-0 left-0 h-3.5 w-0.5', skin.spanAnimatePulse)}
           style={{ visibility: 'hidden' }}
         />
       )}

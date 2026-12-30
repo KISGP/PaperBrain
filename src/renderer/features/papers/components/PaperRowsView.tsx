@@ -12,6 +12,8 @@ import { Row } from '@renderer/features/papers/components/PaperListRow'
 import { ROW_HEIGHT, type RowItem } from '@renderer/features/papers/components/PaperTableModel'
 import { type PaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import { listLayoutOf } from '@renderer/features/papers/lib/listLayout'
+import { cn } from '@renderer/lib/cn'
+import { PaperRowsView as skin } from '@renderer/themes/parts/papers'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { type Paper } from '@shared/types'
 import { useMemo } from 'react'
@@ -60,8 +62,8 @@ export default function PaperRowsView({
 
   if (win.total === 0) {
     return (
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
-        <span className="text-sm text-faint">
+      <div className={cn('absolute inset-0 flex flex-col items-center justify-center', skin.container)}>
+        <span className={skin.hint}>
           {win.error
             ? `加载失败：${win.error}`
             : win.loading ? '正在加载…' : emptyText}

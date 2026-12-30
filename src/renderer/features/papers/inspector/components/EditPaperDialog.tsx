@@ -10,13 +10,15 @@ import PartialDateInput from '@renderer/components/ui/PartialDateInput'
 import { Textarea } from '@renderer/components/ui/Textarea'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import VenueCombobox from '@renderer/features/papers/components/VenueCombobox'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { cn } from '@renderer/lib/cn'
+import { EditPaperDialog as skin } from '@renderer/themes/parts/papers'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { type PaperFormState, paperPatchOf } from '@shared/lib/paperForm'
 import { authorsText } from '@shared/lib/paperOrder'
 import { type Paper, type PaperPatch, type Venue } from '@shared/types'
 import { useState } from 'react'
 
-const LABEL_CLS = 'mb-1 block text-sm font-medium text-muted'
+const LABEL_CLS = `block ${skin.LABELCLS}`
 
 /**
  * @description 编辑表单字段集：shared PaperFormState 中表单实际渲染的 9 个字段（卷期页与注释不在此弹窗）。
@@ -109,11 +111,11 @@ export default function EditPaperDialog({
       ariaLabelledBy="edit-paper-title"
       panelClassName="flex max-h-[85vh] w-[32.5rem] flex-col"
     >
-      <div className="flex-none px-5 pt-4 pb-1 text-md font-semibold text-text" id="edit-paper-title">
+      <div className={cn('flex-none', skin.pb1)} id="edit-paper-title">
         编辑信息
       </div>
       <form
-        className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 py-3"
+        className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto', skin.form)}
         noValidate
         onSubmit={(e) => {
           e.preventDefault()
@@ -123,7 +125,7 @@ export default function EditPaperDialog({
         <div>
           <label className={LABEL_CLS} htmlFor="edit-title">
             标题
-            <span className="text-accent"> *</span>
+            <span className={skin.accent}> *</span>
           </label>
           <Input
             id="edit-title"
@@ -197,14 +199,14 @@ export default function EditPaperDialog({
           <Textarea
             id="edit-abstract"
             size="lg"
-            className="resize-y leading-relaxed"
+            className={cn('resize-y', skin.Textarea)}
             value={form.abstract}
             onChange={set('abstract')}
             rows={5}
           />
         </div>
         <DialogFooter
-          className="flex-none pt-1"
+          className={cn('flex-none', skin.DialogFooter)}
           cancel={{ label: '取消', onClick: onClose }}
           confirm={{ label: '保存', submit: true, disabled: !form.title.trim() }}
         />

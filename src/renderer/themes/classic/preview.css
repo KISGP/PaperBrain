@@ -1,0 +1,10 @@
+.style-preview[data-preview="classic"] {
+  background: var(--color-panel);
+
+  & .style-preview-rail {
+    background: var(--color-win);
+    border-right: 1px solid var(--color-hairline);
+  }
+
+  & .style-preview-tools { border-bottom: 1px solid var(--color-hairline) }
+}

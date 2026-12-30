@@ -5,12 +5,13 @@ import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { isUiMotionReduced } from '@renderer/lib/motion'
 import { saveSetting } from '@renderer/lib/settings'
+import { isPaperView, useUiStore } from '@renderer/store/store'
+import { TopBar as skin } from '@renderer/themes/parts/app'
 import {
   broadcastUiTheme,
   normalizeTheme,
   useEffectiveTheme,
-} from '@renderer/lib/theme'
-import { isPaperView, useUiStore } from '@renderer/store/store'
+} from '@renderer/themes/runtime'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
 import { Copy, Minus, PanelRight, RefreshCw, Settings, Square, X } from 'lucide-react'
@@ -211,11 +212,11 @@ export default function TopBar() {
   }
 
   const iconBtn
-    = 'inline-flex h-[1.875rem] w-[1.875rem] flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted transition-colors hover:bg-hover hover:text-text active:bg-active [-webkit-app-region:no-drag]'
+    = `inline-flex h-[1.875rem] w-[1.875rem] flex-none cursor-pointer items-center justify-center [-webkit-app-region:no-drag] ${skin.iconBtn}`
 
   const controls = (
     <div
-      className="relative z-50 flex h-11 flex-none items-center gap-2 pr-1.5 [-webkit-app-region:no-drag]"
+      className={cn('window-actions relative z-50 flex h-11 flex-none items-center [-webkit-app-region:no-drag]', skin.container)}
       style={{
         transform: !shareHeader
           ? 'translateY(var(--shell-content-inset-y)) translateX(calc(var(--shell-content-inset-x) * -1))'
@@ -253,7 +254,7 @@ export default function TopBar() {
               }
               onClick={() => void runSync()}
             >
-              <RefreshCw size={15} className={syncing ? 'animate-spin' : ''} />
+              <RefreshCw size={15} className={syncing ? skin.RefreshCw : ''} />
             </Button>
           )
         : null}
@@ -278,7 +279,7 @@ export default function TopBar() {
               type="button"
               className={cn(
                 iconBtn,
-                inspectorOpen ? 'bg-accent/10 text-accent' : '',
+                inspectorOpen ? skin.ButtonBgAccent : '',
               )}
               aria-label={inspectorOpen ? '收起详情栏' : '展开详情栏'}
               aria-pressed={inspectorOpen}
@@ -303,9 +304,9 @@ export default function TopBar() {
             </Button>
           )
         : null}
-      <div className="mx-1 h-5 w-px flex-none bg-hairline" aria-hidden="true" />
+      <div className={cn('h-5 w-px flex-none', skin.divBgHairline)} aria-hidden="true" />
       <div
-        className="flex h-11 flex-none items-center gap-1"
+        className={cn('flex h-11 flex-none items-center', skin.container2)}
         role="group"
         aria-label="窗口控制"
       >
@@ -332,7 +333,7 @@ export default function TopBar() {
         <Button
           variant="destructive"
           type="button"
-          className={cn(iconBtn, 'hover:bg-danger hover:text-white')}
+          className={cn(iconBtn, skin.action)}
           aria-label="关闭"
           onClick={() => window.api.winClose()}
         >
@@ -345,7 +346,7 @@ export default function TopBar() {
   return (
     <div
       className={cn(
-        'relative flex h-11 w-full flex-none items-center gap-2 bg-transparent',
+        `relative flex h-11 w-full flex-none items-center ${skin.divBgTransparent}`,
         shareHeader && 'pointer-events-none',
       )}
       data-drag-region={shareHeader ? undefined : ''}

@@ -1,11 +1,13 @@
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { Spinner } from '@renderer/components/ui/Spinner'
+import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { isUiMotionReduced } from '@renderer/lib/motion'
 import { paperPayloadFromItem } from '@renderer/lib/paperPayload'
 import { startPdfDownload } from '@renderer/store/pdfDownload'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { PreviewDrawer as skin } from '@renderer/themes/parts/search'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { absUrl } from '@shared/arxiv/domain'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { type SearchItem } from '@shared/search/net/types'
@@ -362,26 +364,26 @@ export default function PreviewDrawer({ item, onClosed }: { item: Item, onClosed
       <Dialog.Portal container={document.body}>
         <Dialog.Overlay
           ref={overlayRef}
-          className="fixed inset-0 bg-black/20"
+          className={cn('fixed inset-0', skin.DialogOverlay)}
           style={{ zIndex: OVERLAY_Z.modal }}
         />
         <Dialog.Content
           ref={panelRef}
-          className="fixed inset-y-3 right-3 flex min-h-0 flex-col overflow-hidden rounded-xl border border-panel-border bg-panel shadow-pb-float"
+          className={cn('fixed inset-y-3 right-3 flex min-h-0 flex-col overflow-hidden', skin.DialogContent)}
           style={{ width: widthRef.current, zIndex: OVERLAY_Z.modal }}
         >
-          <header className="flex h-12 flex-none items-center gap-2 border-b border-panel-border px-3">
+          <header className={cn('flex h-12 flex-none items-center', skin.header)}>
             <div className="min-w-0 flex-1">
-              <Dialog.Title className="truncate text-base font-semibold text-text">
+              <Dialog.Title className={skin.DialogTitle}>
                 {item?.title || '（无标题）'}
               </Dialog.Title>
-              <Dialog.Description className="truncate text-sm text-muted">
+              <Dialog.Description className={skin.DialogDescription}>
                 {meta || '论文网页预览'}
               </Dialog.Description>
             </div>
             <Button
               type="button"
-              className="flex-none font-medium"
+              className={cn('flex-none', skin.label)}
               onClick={() => void onAdd()}
               disabled={busy}
             >
@@ -402,22 +404,22 @@ export default function PreviewDrawer({ item, onClosed }: { item: Item, onClosed
           </header>
           <div className="relative flex min-h-0 flex-1">
             <div
-              className="w-1.5 flex-none cursor-col-resize hover:bg-hover"
+              className={cn('w-1.5 flex-none cursor-col-resize', skin.action)}
               onPointerDown={onDragStart}
               aria-hidden="true"
             />
-            <div ref={bodyRef} className="relative min-h-0 flex-1 overflow-hidden bg-panel">
+            <div ref={bodyRef} className={cn('relative min-h-0 flex-1 overflow-hidden', skin.panel)}>
               {!url
                 ? (
-                    <div className="flex h-full flex-col items-center justify-center p-6 text-center text-base text-muted">
+                    <div className={cn('flex h-full flex-col items-center justify-center text-center', skin.secondary)}>
                       <p>该结果没有可预览的网页链接。</p>
                     </div>
                   )
                 : loadError
                   ? (
-                      <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-base text-danger-text">
+                      <div className={cn('flex h-full flex-col items-center justify-center text-center', skin.divTextDangerText)}>
                         <p>网页加载失败</p>
-                        <p className="max-w-full break-all text-muted">{loadError}</p>
+                        <p className={cn('max-w-full break-all', skin.secondary2)}>{loadError}</p>
                         <Button variant="ghost" type="button" onClick={() => openAtCurrentBounds(url)}>
                           <RefreshCw />
                           重试
@@ -426,8 +428,8 @@ export default function PreviewDrawer({ item, onClosed }: { item: Item, onClosed
                     )
                   : loading
                     ? (
-                        <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-base text-muted">
-                          <Spinner className="size-5" aria-label="正在加载网页" />
+                        <div className={cn('flex h-full flex-col items-center justify-center text-center', skin.secondary3)}>
+                          <Spinner className={skin.Spinner} aria-label="正在加载网页" />
                           <p>正在加载网页…</p>
                         </div>
                       )

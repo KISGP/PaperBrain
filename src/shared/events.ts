@@ -2,6 +2,7 @@ import { type ExtractModelDownloadEvent } from '@shared/extractModels'
 import { type AnnColor } from '@shared/lib/annColors'
 import { type LatexShortcutDiff } from '@shared/lib/latexShortcuts'
 import { type ReadingStats } from '@shared/lib/reading'
+import { type UiStyle } from '@shared/lib/settingsMeta'
 import { type ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import { type OverleafSyncProgress } from '@shared/overleaf'
 import { type ReaderTabIcon } from '@shared/readerTabs'
@@ -45,6 +46,8 @@ export interface BackendEventPayload {
   'ui-font-size-changed': { value: number | null }
   'pdf-theme-changed': { value: string }
   'ann-colors-changed': { colors: AnnColor[] }
+  /** 当前设备的全部窗口同步应用主题。 */
+  'ui-style-changed': { style: UiStyle }
   'annotation-card-default-changed': { enabled: boolean }
   'md-image-paste-mode-changed': { mode: MdImagePasteMode }
   'latex-overleaf-autosync-changed': { enabled: boolean, minutes: number }

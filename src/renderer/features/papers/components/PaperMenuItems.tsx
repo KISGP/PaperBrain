@@ -1,6 +1,7 @@
 import type * as ContextMenu from '@radix-ui/react-context-menu'
 import { cn } from '@renderer/lib/cn'
-import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
+import { PaperMenuItems as skin } from '@renderer/themes/parts/papers'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { TEXT_ATTACHMENT_KINDS, type TextAttachmentKind } from '@shared/lib/attachmentKinds'
 import { type Paper } from '@shared/types'
 import Overleaf from '@thesvg/react/overleaf'
@@ -88,7 +89,7 @@ export function PaperMenuItems({
       {onRefreshAttachments
         ? (
             <Item className={MENU_ITEM_CLS} onSelect={() => void onRefreshAttachments(p.id)}>
-              <RefreshCw size={13} className="text-muted" />
+              <RefreshCw size={13} className={skin.RefreshCw} />
               刷新附件
             </Item>
           )
@@ -96,7 +97,7 @@ export function PaperMenuItems({
       {onRevealPaperFolder
         ? (
             <Item className={MENU_ITEM_CLS} onSelect={() => onRevealPaperFolder(p.id)}>
-              <FolderOpen size={13} className="text-muted" />
+              <FolderOpen size={13} className={skin.FolderOpen} />
               资源管理器打开
             </Item>
           )
@@ -104,7 +105,7 @@ export function PaperMenuItems({
       {onTogglePin
         ? (
             <Item className={MENU_ITEM_CLS} onSelect={() => onTogglePin(p)}>
-              <Pin size={13} className={p.pinned ? 'text-accent' : 'text-muted'} />
+              <Pin size={13} className={p.pinned ? skin.Pin : skin.Pin2} />
               {p.pinned ? '取消置顶' : '置顶'}
             </Item>
           )
@@ -113,7 +114,7 @@ export function PaperMenuItems({
         const { Icon, label } = TEXT_ATTACHMENT_MENU[kind]
         return (
           <Item key={kind} className={MENU_ITEM_CLS} onSelect={() => onCreateTextAttachment(p.id, kind)}>
-            <Icon size={13} className="text-muted" />
+            <Icon size={13} className={skin.Icon} />
             {label}
           </Item>
         )
@@ -121,7 +122,7 @@ export function PaperMenuItems({
       {onCreateLatex
         ? (
             <Item className={MENU_ITEM_CLS} onSelect={() => onCreateLatex(p.id)}>
-              <FilePlus2 size={13} className="text-muted" />
+              <FilePlus2 size={13} className={skin.FilePlus2} />
               新建 LaTeX 项目
             </Item>
           )
@@ -129,7 +130,7 @@ export function PaperMenuItems({
       {onCreateOverleaf
         ? (
             <Item className={MENU_ITEM_CLS} onSelect={() => onCreateOverleaf(p.id)}>
-              <Overleaf aria-hidden="true" className="size-3.5 shrink-0" />
+              <Overleaf aria-hidden="true" className={cn('shrink-0', skin.Overleaf)} />
               新建 Overleaf 项目
             </Item>
           )
@@ -138,11 +139,11 @@ export function PaperMenuItems({
         ? (
             <Sub>
               <SubTrigger
-                className={cn(MENU_ITEM_CLS, 'data-[state=open]:bg-hover')}
+                className={cn(MENU_ITEM_CLS, skin.SubTrigger)}
               >
-                <FolderPlus size={13} className="text-muted" />
+                <FolderPlus size={13} className={skin.FolderPlus} />
                 加入分组…
-                <ChevronRight size={12} className="ml-auto text-faint" />
+                <ChevronRight size={12} className={skin.ChevronRight} />
               </SubTrigger>
               <Portal>
                 <SubContent className={MENU_PANEL_CLS} sideOffset={4}>
@@ -150,7 +151,7 @@ export function PaperMenuItems({
                     ? (
                         <Item
                           disabled
-                          className="flex items-center gap-2 rounded px-2 py-1.5 outline-none select-none"
+                          className={cn('flex items-center select-none', skin.Item)}
                         >
                           暂无分组
                         </Item>
@@ -167,10 +168,10 @@ export function PaperMenuItems({
                             >
                               <span className="flex w-3 flex-none items-center justify-center">
                                 <ItemIndicator>
-                                  <Check size={12} className="text-accent" />
+                                  <Check size={12} className={skin.Check} />
                                 </ItemIndicator>
                               </span>
-                              <span className="min-w-0 truncate">{g.name}</span>
+                              <span className={cn('min-w-0', skin.label)}>{g.name}</span>
                             </CheckboxItem>
                           )
                         })
@@ -183,7 +184,7 @@ export function PaperMenuItems({
       {onRemoveFromGroup
         ? (
             <Item className={MENU_ITEM_CLS} onSelect={() => onRemoveFromGroup(p)}>
-              <FolderMinus size={13} className="text-muted" />
+              <FolderMinus size={13} className={skin.FolderMinus} />
               移出分组
             </Item>
           )
@@ -195,7 +196,7 @@ export function PaperMenuItems({
               <Item
                 className={cn(
                   MENU_ITEM_CLS,
-                  ' text-danger-text data-highlighted:bg-danger-soft',
+                  skin.Item2,
                 )}
                 onSelect={() => onDeletePaper(p)}
               >

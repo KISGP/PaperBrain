@@ -5,6 +5,7 @@
  * 详情字段编辑为本地草稿，失焦整表落库（Enter 同效）。测试连接传该档案当前编辑值。含 Key 明文存设备本地行。
  */
 
+import { index as skin } from '@renderer/themes/parts/settings'
 import type { TranslateProfile } from '@shared/lib/translateEngines'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
@@ -95,7 +96,7 @@ export default function ModelSettings() {
       <SectionCard>
         {profiles.length === 0
           ? (
-              <div className="py-4 text-base text-faint">
+              <div className={skin.hint2}>
                 暂无模型档案。点右上角「添加模型」接入 OpenAI 兼容端点，再在「翻译」页按场景选用。
               </div>
             )
@@ -103,24 +104,24 @@ export default function ModelSettings() {
               profiles.map((p) => {
                 const open = !!openIds[p.id]
                 return (
-                  <div key={p.id} className="py-3">
-                    <div className="flex items-center gap-2.5">
+                  <div key={p.id} className={skin.container2}>
+                    <div className={cn('flex items-center', skin.container3)}>
                       <span
                         aria-hidden
-                        className="flex size-6 flex-none items-center justify-center rounded-md border border-chipborder bg-chipbg text-xs font-medium text-muted"
+                        className={cn('flex flex-none items-center justify-center', skin.label13)}
                       >
                         {(p.name || p.model || '?').trim().charAt(0).toUpperCase()}
                       </span>
-                      <span className="min-w-0 truncate text-md text-text">
+                      <span className={cn('min-w-0', skin.label8)}>
                         {p.name.trim() || p.model.trim() || '未命名模型'}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-sm text-faint">{p.model.trim() || '未配置'}</span>
-                      <div className="ml-auto flex flex-none items-center">
+                      <span className={cn('min-w-0 flex-1', skin.hint4)}>{p.model.trim() || '未配置'}</span>
+                      <div className={cn('flex flex-none items-center', skin.container6)}>
                         <Button
                           variant="ghost"
                           type="button"
                           size="sm"
-                          className="px-1"
+                          className={skin.action3}
                           disabled={testingId === p.id}
                           onClick={() => void test(p)}
                         >
@@ -151,7 +152,7 @@ export default function ModelSettings() {
                             className="flex-none"
                           >
                             <ChevronDown
-                              className={cn('transition-transform duration-150', open && 'rotate-180')}
+                              className={cn(skin.ChevronDown, open && skin.ChevronDown2)}
                             />
                           </Button>
                         </span>
@@ -160,7 +161,7 @@ export default function ModelSettings() {
 
                     {open
                       ? (
-                          <div className="mt-2 rounded-md bg-panel-soft px-3 pt-2 pb-2.5">
+                          <div className={skin.pb25}>
                             <DetailField
                               label="名称"
                               placeholder="下拉显示名（留空用模型名）"

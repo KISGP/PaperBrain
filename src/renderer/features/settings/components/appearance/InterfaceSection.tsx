@@ -10,6 +10,7 @@ import { LIST_LAYOUT_OPTIONS, type ListLayout, listLayoutOf } from '@renderer/fe
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { saveSetting } from '@renderer/lib/settings'
 import { useUiStore } from '@renderer/store/store'
+import { useThemeLayout } from '@renderer/themes/layout'
 
 /**
  * @description 外观界面块：圆角面板、同时展开附件列表与列表布局。
@@ -19,6 +20,7 @@ export default function InterfaceSection() {
   const listLayout = listLayoutOf(settings.listLayout)
   const gridCover3d = settings.gridCover3d === true
   const listMultiExpand = settings.listMultiExpand !== false
+  const { configurablePanels } = useThemeLayout()
   const roundedPanels = settings.roundedPanels === true
 
   // 列表布局：即时落库并刷新配置
@@ -50,16 +52,18 @@ export default function InterfaceSection() {
     <>
       <GroupCaption>界面</GroupCaption>
       <SectionCard>
-        <SettingRow
-          label="圆角面板"
-          control={(
-            <Switch
-              checked={roundedPanels}
-              label="圆角面板"
-              onChange={() => saveRoundedPanels(!roundedPanels)}
-            />
-          )}
-        />
+        {configurablePanels && (
+          <SettingRow
+            label="圆角面板"
+            control={(
+              <Switch
+                checked={roundedPanels}
+                label="圆角面板"
+                onChange={() => saveRoundedPanels(!roundedPanels)}
+              />
+            )}
+          />
+        )}
         <SettingRow
           label="允许同时展开多篇附件列表"
           control={(

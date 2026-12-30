@@ -1,4 +1,3 @@
-import type React from 'react'
 import Rail from '@renderer/app/components/Rail'
 import { TitlebarControlsProvider } from '@renderer/app/components/TitlebarControls'
 import TopBar from '@renderer/app/components/TopBar'
@@ -28,8 +27,9 @@ import { onPanelSettled } from '@renderer/lib/panelTransition'
 import { pxToRailWidth, RAIL_WIDTH_COLLAPSED, remToPx } from '@renderer/lib/railWidth'
 import { onUsedRootFontSizeChange } from '@renderer/lib/rootFontSize'
 import { saveSetting } from '@renderer/lib/settings'
-import { refreshUiThemeFromSettings } from '@renderer/lib/theme'
 import { useUiStore } from '@renderer/store/store'
+import { App as skin } from '@renderer/themes/parts/app'
+import { refreshUiThemeFromSettings } from '@renderer/themes/runtime'
 import { normalizeRailWidth, RAIL_WIDTH } from '@shared/lib/settingsMeta'
 import gsap from 'gsap'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -209,9 +209,6 @@ function AppShell() {
     }
   }, [view])
 
-  const rounded = settings.roundedPanels === true
-  const contentInset = rounded ? '0.375rem' : '0px'
-
   const renderView = () => {
     switch (view) {
       case 'graph':
@@ -246,8 +243,8 @@ function AppShell() {
   }
 
   const stage = (
-    <main className="relative flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden bg-panel">
-      <div className="relative min-h-0 min-w-0 flex-1 bg-panel" ref={stageRef}>
+    <main className={cn('relative flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden', skin.main)}>
+      <div className={cn('relative min-h-0 min-w-0 flex-1', skin.panel)} ref={stageRef}>
         <ErrorBoundary key={view}>
           <Suspense fallback={<div className="grid h-full place-items-center"><Spinner /></div>}>
             {renderView()}
@@ -263,11 +260,6 @@ function AppShell() {
 
   /* 内容单元格：圆角时右侧与上下内缩（量统一走 --shell-content-inset-*）、左侧贴边 */
   const contentCellCls = 'min-w-0 min-h-0'
-  /* 圆角面板阴影沿用主题 token（--shadow-pb，浅/深主题自动切换） */
-  const contentInnerCls = cn(
-    'flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-panel',
-    rounded && 'rounded-lg border border-chipborder shadow-pb',
-  )
 
   return (
     <TitlebarControlsProvider>
@@ -316,11 +308,10 @@ function AppShell() {
           }
           saveRailWidth(pxToRailWidth(px))
         }}
-        className="workspace-shell relative h-screen w-screen overflow-hidden bg-win text-text"
-        style={{
-          '--shell-content-inset-y': contentInset,
-          '--shell-content-inset-x': contentInset,
-        } as React.CSSProperties}
+        className={cn(
+          `workspace-shell relative h-screen w-screen overflow-hidden ${skin.Grid}`,
+          settings.roundedPanels === true && 'has-rounded-panels',
+        )}
       >
         {/* 顶栏控件可越过固定行高，单元格保持可见溢出。 */}
         <Cell
@@ -350,7 +341,7 @@ function AppShell() {
             paddingRight: 'var(--shell-content-inset-x)',
           }}
         >
-          <div className={contentInnerCls}>{stage}</div>
+          <div className={cn('workspace-body flex h-full min-h-0 min-w-0 flex-col overflow-hidden', skin.workspaceBody)}>{stage}</div>
         </Cell>
         <Gridline
           type="column"
@@ -358,7 +349,7 @@ function AppShell() {
           row={0}
           rowSpan={2}
           disabled={!sideOpen || railAnimating}
-          className="h-full w-0.5 justify-self-start bg-transparent transition-colors data-[separator=active]:bg-accent data-[separator=hover]:bg-accent"
+          className={cn('h-full w-0.5 justify-self-start', skin.Gridline)}
         />
       </Grid>
     </TitlebarControlsProvider>

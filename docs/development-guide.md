@@ -99,7 +99,7 @@ src/
 │   ├── arxiv/                   # arXiv 域知识（domain.ts 契约 + taxonomy.ts 分类）
 │   ├── lib/                     # 跨进程纯逻辑（annColors 色板 / layoutModel 版面契约 / latexWorkspacePreview / pdfiumChars / sanitize / fmtBytes / userAgent / settingsMeta / themeSchemes）
 │   └── search/                  # 检索契约（filters.ts 筛选契约单点；net/ 网络检索结果、来源能力、API Key 键名和来源 id；local/ 本地检索结果与索引进度）
-└── renderer/                    # 渲染层（完整 Vite 项目，代码直接在 renderer/ 下；根级 lib/store/styles/hooks 默认跨域共享）
+└── renderer/                    # 渲染层（完整 Vite 项目，代码直接在 renderer/ 下；根级 lib/store/themes/hooks 默认跨域共享）
     ├── index.html / tabs.html / reader.html / agent.html # 主窗 / 阅读窗壳 / 文档视图 / 聊天窗
     ├── feishu-editor.html / ghost.html # 飞书编辑器 / 标签拖拽预览
     ├── shims.d.ts               # 环境类型声明（?url / ?worker）
@@ -114,9 +114,13 @@ src/
     │   │                        #   papers/store/{listColumns,figureJobs,attachments,windowRev}；settings/ui.tsx=设置域专属原语（SettingRow/GroupCaption）
     │   │                        #   app/components/ReaderApp 按附件类型懒加载 pdf、markdown、excalidraw、whiteboard 和 latex 的入口。
     ├── hooks/                   # 跨 feature 共享 hook（useGroupToggle）
-    ├── lib/                     # 跨域共享逻辑与工具（ipc / logger / theme / toast / paperPayload / fonts / settings / cn / useSettledWidth / pageGeometry / penStroke / useDismiss / monaco）
+    ├── lib/                     # 跨域共享逻辑与工具（ipc / logger / toast / paperPayload / fonts / settings / cn / useSettledWidth / pageGeometry / penStroke / useDismiss / monaco）
     ├── store/                   # 跨域共享状态（store / downloads / pdfDownload / projectProgress）
-    └── styles/                  # 样式单一事实源：index.css（@theme 令牌）+ menu.ts（MENU_PANEL_CLS / menuItemCls / MENU_SEPARATOR_CLS）+ overlayZ.ts（浮层 z 阶梯）+ cloudDocs.ts（云文档焦点环）
+    └── themes/                  # index.css 组装样式，runtime.ts 管理主题状态，layout.ts 提供布局策略
+        ├── shared/              # 共享令牌、窗口与内容渲染约束、菜单结构与浮层层级
+        ├── parts/               # 配对两套主题的同名部件
+        ├── classic/             # 经典主题
+        └── glass/               # 玻璃主题
 resources/                       # 应用资源
 ├── icons/                       # 应用图标（asar 外随包分发）
 └── translator-server/           # Zotero 题录转换服务（asar 外随包分发）
@@ -150,14 +154,16 @@ out/                             # electron-vite 产物（可随时删）
 
 ## 渲染层约定
 
-- 单向依赖：`features/ → components/ + lib/store/styles/hooks`；`app/` 挂载 features 并提供组合上下文（hooks/useApp）；`@renderer/` = `src/renderer/`，`@shared/` = `src/shared/`
-- 目录形态：代码直接在 `src/renderer/` 下（无嵌套 src），html 入口与 `public/` 留 renderer 根；根级 `lib/ store/ styles/ hooks/` 默认跨域共享
+- 单向依赖：`features/ → components/ + lib/store/themes/hooks`；`app/` 挂载 features 并提供组合上下文（hooks/useApp）；`@renderer/` = `src/renderer/`，`@shared/` = `src/shared/`
+- 应用主题由 `themes/runtime.ts` 将设备上的选择写入根节点 `data-ui-style`。`themes/index.css` 负责组装共享样式并并列引入 `themes/classic/index.css` 与 `themes/glass/index.css`。两套主题只在自己的作用域内生效，互不引用。设置页预览按卡片的 `data-preview` 独立展示两种风格。
+- 视觉样式归属和新增控件流程见[双主题开发与审计](./style-guide.md#双主题开发与审计)。单独调整玻璃阅读器控件时先查 `themes/glass/parts/pdf.ts`，容器布局见 `themes/glass/pdf.css`。涉及组件挂载或尺寸计算时，通过 `themes/layout.ts` 的 `ThemeLayout` 契约和各自的 `layout.ts` 提供策略。工作区通过 `useThemeLayout()` 读取策略，共用业务状态和操作逻辑。
+- 目录形态：代码直接在 `src/renderer/` 下（无嵌套 src），html 入口与 `public/` 留 renderer 根；根级 `lib/ store/ themes/ hooks/` 默认跨域共享
 - feature 四层：域内一律 `components/ hooks/ store/ lib/`（状态一律叫 store；lib=纯逻辑非 React 模块），没有的层不建空目录；单文件 store 以 `store/index.ts` 为模块本体留域内
 - 域内不嵌域：子目录不构成子域（特例明示：papers/inspector、pdf/pdfWorker 专有目录）
-- 公共层双域上收：`components/` 只放被两个及以上域使用的组件，单域专用留域内 `components/`；`components/ui/` 放单控件（对外是一个输入/选择/开关/容器件），`components/widget/` 放多组件组合件（对话框等界面区块）；非组件 ts 常量归 `styles/`（menu.ts / overlayZ.ts / cloudDocs.ts）
+- 公共层双域上收：`components/` 只放被两个及以上域使用的组件，单域专用留域内 `components/`；`components/ui/` 放单控件（对外是一个输入/选择/开关/容器件），`components/widget/` 放多组件组合件（对话框等界面区块）。跨域菜单结构和浮层层级归 `themes/shared/menu.ts` 与 `themes/shared/overlayZ.ts`。云文档布局归 `features/cloud-docs/components/layout.ts`。
 - 组件优先与按钮/图标/条件类名/菜单/输入/模态/z 层级的具体硬约定见 [style-guide.md](./style-guide.md)「组件优先」（Button 三档变体、操作钮带图标、禁裸 `<button>` 与裸输入、条件类名一律 cn()、菜单三件套、ui/Input 五档、Chip/SearchField/DialogFooter、ModalShell/ConfirmDialog、OVERLAY_Z 阶梯）
 - AI 对话类 UI 优先取用 [shadcn AI Elements](https://ui.shadcn.com/docs/ai-elements) 组件：手动复制源码改造（radix 变体，不 npx），shadcn 令牌类改写为项目令牌；原子件入 `components/ui/`、组合件入 `components/widget/`（多域共用时），AI 消息域专用件留 `features/agent/components/ai/`；组件源码在 GitHub 仓库 `apps/v4/registry/bases/radix/ui`（文档页不含源码）
 - 域间引用：渲染层不设域门面，跨 feature 直连具体文件（`@renderer/features/<域>/<文件>`），feature 内同层用 `./`
-- 数据统一 `useApp()`；组件样式一律 Tailwind 工具类
+- 数据统一使用 `useApp()`。业务组件只保留结构、功能约束和状态选择。视觉类从 `themes/parts/<域>` 具名导入，使用 `cn()` 合并。提交涉及界面的变更前运行 `npm run themes:check`，并按审查清单复核动态样式。
 - 无边框拖拽区：`data-drag-region` 属性（样式表全局规则转 `-webkit-app-region`），按钮区 `no-drag` 工具类
 - 原生文件拖入：`@/lib/ipc` 的 `onDragDropEvent`（HTML5 合成 + `window.api.pathForFile`）

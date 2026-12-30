@@ -1,5 +1,6 @@
 import { cn } from '@renderer/lib/cn'
 import { pushEscHandler } from '@renderer/lib/escStack'
+import { ModalShell as skin } from '@renderer/themes/parts/components'
 import { createContext, type ReactElement, type ReactNode, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 /**
@@ -73,7 +74,7 @@ export default function ModalShell({
   dismissOnBackdrop,
   escClose,
   panelClassName,
-  backdropClassName = 'bg-black/30',
+  backdropClassName = skin.ModalShell,
   ariaLabel,
   ariaLabelledBy,
   children,
@@ -125,7 +126,7 @@ export default function ModalShell({
   return (
     <div
       ref={shellRef}
-      className={cn('modal-shell fixed inset-0 flex items-center justify-center p-6', backdropClassName)}
+      className={cn(`modal-shell fixed inset-0 flex items-center justify-center ${skin.container}`, backdropClassName)}
       style={{
         zIndex: z,
         visibility: keepMounted && !visible
@@ -149,7 +150,7 @@ export default function ModalShell({
     >
       <div
         className={cn(
-          'modal-shell-panel max-w-full rounded-lg border border-panel-border bg-panel shadow-pb-float',
+          `modal-shell-panel max-w-full ${skin.container2}`,
           panelClassName,
         )}
       >

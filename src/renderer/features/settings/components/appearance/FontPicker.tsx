@@ -10,7 +10,8 @@ import { Button } from '@renderer/components/ui/Button'
 import { inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
 import { ensureOnlineFontCss, registerCustomFont } from '@renderer/lib/fonts'
-import { MENU_SEPARATOR_CLS } from '@renderer/styles/menu'
+import { FontPicker as skin } from '@renderer/themes/parts/settings'
+import { MENU_SEPARATOR_CLS } from '@renderer/themes/shared/menu'
 import { Check, ChevronDown, Plus, Trash2 } from 'lucide-react'
 
 export interface FontOption {
@@ -24,7 +25,7 @@ export interface FontOption {
 }
 
 const ITEM
-  = 'relative flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-sm text-text outline-none data-[highlighted]:bg-hover'
+  = `relative flex cursor-pointer select-none items-center ${skin.ITEM}`
 
 function FontPicker({
   value,
@@ -55,11 +56,11 @@ function FontPicker({
           type="button"
           className={cn(
             inputVariants({ size: 'field' }),
-            'flex cursor-pointer items-center justify-between gap-2 font-normal hover:bg-panel',
+            `flex cursor-pointer items-center justify-between ${skin.ButtonFontNormal}`,
           )}
         >
           <span
-            className="min-w-0 flex-1 truncate text-left"
+            className={cn('min-w-0 flex-1 text-left', skin.label)}
             style={
               value.startsWith('preset:')
                 ? { fontFamily: options.find(o => o.id === value)?.previewFamily }
@@ -68,19 +69,19 @@ function FontPicker({
           >
             {current}
           </span>
-          <ChevronDown className="flex-none text-muted" />
+          <ChevronDown className={cn('flex-none', skin.ChevronDown)} />
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           align="start"
           sideOffset={4}
-          className="z-50 max-h-80 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto rounded-md border border-panel-border bg-panel p-1 text-sm text-text shadow-pb-float"
+          className={cn('z-50 max-h-80 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto', skin.DropdownMenuContent)}
         >
           {/* 跟随系统 */}
           <DropdownMenu.Item className={ITEM} onSelect={() => onPick('')}>
             <span className="min-w-0 flex-1">跟随系统</span>
-            {value === '' && <Check size={13} className="flex-none text-accent" />}
+            {value === '' && <Check size={13} className={cn('flex-none', skin.Check)} />}
           </DropdownMenu.Item>
 
           {/* 预置：常量清单派生（以自身字体渲染，分片 CSS 已启动注入） */}
@@ -93,12 +94,12 @@ function FontPicker({
                 onSelect={() => onPick(o.id)}
               >
                 <span
-                  className="min-w-0 flex-1 truncate"
+                  className={cn('min-w-0 flex-1', skin.label)}
                   style={{ fontFamily: o.previewFamily }}
                 >
                   {o.family}
                 </span>
-                {value === o.id && <Check size={13} className="flex-none text-accent" />}
+                {value === o.id && <Check size={13} className={cn('flex-none', skin.Check)} />}
               </DropdownMenu.Item>
             ))}
 
@@ -118,19 +119,19 @@ function FontPicker({
                   onMouseEnter={() => void registerCustomFont(o.id)}
                 >
                   <span
-                    className="min-w-0 flex-1 truncate"
+                    className={cn('min-w-0 flex-1', skin.label)}
                     style={{ fontFamily: `pb-custom-${o.id}` }}
                   >
                     {o.family}
                   </span>
-                  {value === o.id && <Check size={13} className="flex-none text-accent" />}
+                  {value === o.id && <Check size={13} className={cn('flex-none', skin.Check)} />}
                   {o.deletable && (
                     <Button
                       type="button"
                       aria-label={`删除字体 ${o.family}`}
                       variant="ghost"
                       size="icon-xs"
-                      className="size-5 flex-none text-faint hover:bg-danger-soft hover:text-danger-text"
+                      className={cn('flex-none', skin.hint)}
                       onClick={(e) => {
                         e.stopPropagation()
                         onDelete(o.id)
@@ -158,19 +159,19 @@ function FontPicker({
                   onMouseEnter={() => void ensureOnlineFontCss(o.family)}
                 >
                   <span
-                    className="min-w-0 flex-1 truncate"
+                    className={cn('min-w-0 flex-1', skin.label)}
                     style={{ fontFamily: o.previewFamily }}
                   >
                     {o.family}
                   </span>
-                  {value === o.id && <Check size={13} className="flex-none text-accent" />}
+                  {value === o.id && <Check size={13} className={cn('flex-none', skin.Check)} />}
                   {o.deletable && (
                     <Button
                       type="button"
                       aria-label={`删除字体 ${o.family}`}
                       variant="ghost"
                       size="icon-xs"
-                      className="size-5 flex-none text-faint hover:bg-danger-soft hover:text-danger-text"
+                      className={cn('flex-none', skin.hint)}
                       onClick={(e) => {
                         e.stopPropagation()
                         onDelete(o.id)
@@ -186,11 +187,11 @@ function FontPicker({
           {/* 底部添加入口：本地走系统文件对话框（导入后自动应用最后导入项）；在线走家族名对话框 */}
           <DropdownMenu.Separator className={MENU_SEPARATOR_CLS} />
           <DropdownMenu.Item className={ITEM} onSelect={onAddLocal}>
-            <Plus size={13} className="flex-none text-muted" />
+            <Plus size={13} className={cn('flex-none', skin.Plus)} />
             <span className="min-w-0 flex-1">添加本地字体</span>
           </DropdownMenu.Item>
           <DropdownMenu.Item className={ITEM} onSelect={onAddOnline}>
-            <Plus size={13} className="flex-none text-muted" />
+            <Plus size={13} className={cn('flex-none', skin.Plus)} />
             <span className="min-w-0 flex-1">从 Google Fonts 添加</span>
           </DropdownMenu.Item>
         </DropdownMenu.Content>

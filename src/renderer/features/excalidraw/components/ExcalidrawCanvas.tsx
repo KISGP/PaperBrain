@@ -7,10 +7,12 @@
 import BoardConflict from '@renderer/components/widget/BoardConflict'
 import DocumentRecovery from '@renderer/components/widget/DocumentRecovery'
 import ReaderLoading from '@renderer/components/widget/ReaderLoading'
+import { cn } from '@renderer/lib/cn'
 import { reportDocumentState, watchDocument } from '@renderer/lib/documentService'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
-import { useResolvedTheme } from '@renderer/lib/theme'
+import { ExcalidrawCanvas as skin } from '@renderer/themes/parts/excalidraw'
+import { useResolvedTheme } from '@renderer/themes/runtime'
 import { FileWarning } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -344,10 +346,10 @@ export default function ExcalidrawCanvas({ paperId, fileName }: Props) {
 
   if (status === 'error') {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 bg-win">
-        <FileWarning size={24} className="text-danger-text" />
-        <div className="text-base text-text">无法打开此画布</div>
-        <div className="max-w-xl px-10 text-center text-sm wrap-break-word text-faint">{error}</div>
+      <div className={cn('flex h-full flex-col items-center justify-center', skin.divBgWin)}>
+        <FileWarning size={24} className={skin.FileWarning} />
+        <div className={skin.container}>无法打开此画布</div>
+        <div className={cn('max-w-xl text-center wrap-break-word', skin.hint)}>{error}</div>
       </div>
     )
   }
@@ -355,7 +357,7 @@ export default function ExcalidrawCanvas({ paperId, fileName }: Props) {
     return <ReaderLoading label="正在加载画布…" />
   }
   return (
-    <div className="h-full bg-win">
+    <div className={cn('h-full', skin.divBgWin2)}>
       <Suspense fallback={<ReaderLoading label="正在加载画布…" />}>
         {missing && <DocumentRecovery paperId={paperId} fileName={fileName} content={() => sceneRef.current} restored={reloadFromDisk} />}
         {!missing && disk !== null && (

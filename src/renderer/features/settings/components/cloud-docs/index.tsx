@@ -6,6 +6,7 @@ import FeishuSettings from '@renderer/features/cloud-docs/feishu/FeishuSettings'
 import GoogleDocsSettings from '@renderer/features/cloud-docs/google-docs/GoogleDocsSettings'
 import TencentDocsSettings from '@renderer/features/cloud-docs/tencent-docs/TencentDocsSettings'
 import { CLOUD_DOCS_NAV } from '@renderer/lib/sidebarNav'
+import { index as skin } from '@renderer/themes/parts/settings'
 
 /**
  * @description 云文档 provider 面板表：id 与面板组件对应，顺序跟随 CLOUD_DOCS_NAV。
@@ -21,7 +22,7 @@ const CLOUD_DOCS_PANELS = {
  */
 export default function CloudDocsSettings() {
   return (
-    <div className="space-y-8">
+    <div className={skin.container10}>
       {CLOUD_DOCS_NAV.map(({ id, icon }) => {
         const ProviderPanel = CLOUD_DOCS_PANELS[id]
         return (

@@ -10,8 +10,10 @@ import AgentPanel from '@renderer/features/agent/components/AgentPanel'
 import { useAgentUpdates } from '@renderer/features/agent/hooks/useAgentBridge'
 import { applyChatAttachOp, waitForChatAttachments } from '@renderer/features/agent/lib/attachOps'
 import { type ChatSnapshot, useAgentStore } from '@renderer/features/agent/store'
+import { cn } from '@renderer/lib/cn'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
+import { ChatApp as skin } from '@renderer/themes/parts/app'
 import { docInfoOf, paperDocKey } from '@shared/docKey'
 import { PanelRightClose } from 'lucide-react'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
@@ -141,26 +143,26 @@ export default function ChatApp() {
   }, [docKey, loaded])
 
   if (!docKey) {
-    return <div className="flex h-screen items-center justify-center bg-win text-base text-faint">缺少文档参数</div>
+    return <div className={cn('flex h-screen items-center justify-center', skin.divBgWin)}>缺少文档参数</div>
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-win text-text">
+    <div className={cn('flex h-screen flex-col overflow-hidden', skin.divBgWin2)}>
       {/* 标题栏：可拖拽移动（自绘窗控区禁拖） */}
       <div
-        className="flex h-10 flex-none items-center gap-1 border-b border-hairline bg-panel pl-3"
+        className={cn('workspace-bar flex h-10 flex-none items-center', skin.workspaceBar)}
         style={{ WebkitAppRegion: 'drag' } as CSSProperties}
       >
-        <span className="truncate text-sm text-muted" title={docInfo.fileName}>
+        <span className={skin.secondary} title={docInfo.fileName}>
           {docInfo.fileName.replace(/\.[^.]+$/, '')}
         </span>
-        <div className="ml-auto flex flex-none items-center" style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
+        <div className={cn('flex flex-none items-center', skin.container)} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
           <Button
             variant="ghost"
             type="button"
             title="收回停靠面板"
             aria-label="收回停靠面板"
-            className="flex h-10 w-9 cursor-pointer items-center justify-center text-muted transition-colors hover:bg-hover hover:text-text"
+            className={cn('flex h-10 w-9 cursor-pointer items-center justify-center', skin.secondary2)}
             onClick={() => {
               void window.api.agentChatDock(docKey).catch((error) => {
                 logger().error('请求收回聊天窗失败', error)
@@ -174,10 +176,10 @@ export default function ChatApp() {
         </div>
       </div>
       {returnError && (
-        <div role="alert" className="bg-panel px-3 py-2 text-sm text-muted">聊天回传失败，请重试收回。</div>
+        <div role="alert" className={skin.panel}>聊天回传失败，请重试收回。</div>
       )}
       {loadError && (
-        <div role="alert" className="flex items-center gap-2 bg-panel px-3 py-2 text-sm text-muted">
+        <div role="alert" className={cn('flex items-center', skin.panel2)}>
           聊天快照加载失败。
           <Button variant="ghost" type="button" onClick={() => setLoadAttempt(n => n + 1)}>重试</Button>
         </div>
@@ -193,7 +195,7 @@ export default function ChatApp() {
               />
             )
           : (
-              <div className="flex h-full items-center justify-center text-base text-faint">正在接管会话…</div>
+              <div className={cn('flex h-full items-center justify-center', skin.hint)}>正在接管会话…</div>
             )}
       </div>
     </div>

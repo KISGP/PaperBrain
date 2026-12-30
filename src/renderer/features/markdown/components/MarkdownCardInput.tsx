@@ -5,6 +5,8 @@ import { handleFootnoteClick } from '@renderer/features/markdown/tiptap/hyperlin
 import { installBrokenImagePlaceholders, type MarkdownImageContext } from '@renderer/features/markdown/tiptap/images'
 import { installCardImageControls } from '@renderer/features/markdown/tiptap/markdownImageControls'
 import { clampMarkdownZoom, markdownWheelZoomFactor, type MarkdownZoomOptions, stepMarkdownZoom } from '@renderer/features/markdown/tiptap/zoom'
+import { cn } from '@renderer/lib/cn'
+import { MarkdownCardInput as skin } from '@renderer/themes/parts/markdown'
 import { type TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
 import { type Editor, EditorContent, useEditor } from '@tiptap/react'
 import { Minimize2 } from 'lucide-react'
@@ -62,7 +64,7 @@ function MarkdownCardPreview({ value, paperId, documentName, className, contentC
     onCreate: ({ editor }) => setMarkdownContent(editor, value || '', paperId, documentName),
     editorProps: {
       attributes: {
-        class: `md-preview outline-none ${contentClassName ?? ''}`,
+        class: `md-preview ${skin.class} ${contentClassName ?? ''}`,
         spellcheck: 'false',
       },
     },
@@ -239,9 +241,9 @@ function EditableMarkdownCard({
   return (
     <>
       <div className={expanded ? 'hidden' : 'flex h-full min-h-0 flex-col'}>
-        <div ref={inlineRef} className={`${className ?? ''} min-h-0 flex-1`} />
+        <div ref={inlineRef} className={cn(className, 'min-h-0 flex-1')} />
         {editable && !expanded && countEditor && !countEditor.isDestroyed && (
-          <div className="flex flex-none justify-end border-t border-hairline px-2 py-1">
+          <div className={cn('flex flex-none justify-end', skin.divBorderT)}>
             <MarkdownWordCount editor={countEditor} />
           </div>
         )}
@@ -250,18 +252,18 @@ function EditableMarkdownCard({
         <div
           role="region"
           aria-label="放大卡片编辑区"
-          className="absolute inset-0 z-30 flex min-h-0 flex-col bg-panel text-text"
+          className={cn('absolute inset-0 z-30 flex min-h-0 flex-col', skin.panel)}
           onKeyDown={handleExpandedKeyDown}
           onPointerDown={event => event.stopPropagation()}
           onClick={event => event.stopPropagation()}
         >
-          <div className="flex h-10 flex-none items-center justify-between border-b border-hairline px-3">
-            <span className="text-sm text-muted">卡片编辑</span>
+          <div className={cn('flex h-10 flex-none items-center justify-between', skin.divBorderB)}>
+            <span className={skin.secondary}>卡片编辑</span>
             <button
               type="button"
               title="收起编辑区（Esc）"
               aria-label="收起编辑区"
-              className="grid size-8 cursor-pointer place-items-center rounded-md text-muted hover:bg-hover hover:text-text"
+              className={cn('grid cursor-pointer place-items-center', skin.button)}
               onMouseDown={event => event.preventDefault()}
               onClick={onCollapse}
             >
@@ -270,22 +272,22 @@ function EditableMarkdownCard({
           </div>
           <div className="flex min-h-0 flex-1">
             {tocOpen && (
-              <aside className="flex w-60 flex-none flex-col border-r border-hairline">
-                <div className="flex h-10 flex-none items-center border-b border-hairline px-3 text-sm text-faint">目录</div>
-                <div className="min-h-0 flex-1 overflow-y-auto py-1">
+              <aside className={cn('flex w-60 flex-none flex-col', skin.aside)}>
+                <div className={cn('flex h-10 flex-none items-center', skin.divBorderB2)}>目录</div>
+                <div className={cn('min-h-0 flex-1 overflow-y-auto', skin.container)}>
                   {toc.length
                     ? toc.map((item, index) => (
                         <button
                           key={item.id}
                           type="button"
-                          className="block w-full cursor-pointer truncate py-1 pr-3 text-left text-sm text-text hover:bg-hover"
+                          className={cn('block w-full cursor-pointer text-left', skin.action)}
                           style={{ paddingLeft: 12 + (Math.min(item.originalLevel, 3) - 1) * 14 }}
                           onClick={() => jumpToHeading(index)}
                         >
                           {item.textContent || '（无题）'}
                         </button>
                       ))
-                    : <div className="px-3 py-2 text-sm text-faint">暂无标题</div>}
+                    : <div className={skin.hint}>暂无标题</div>}
                 </div>
               </aside>
             )}
@@ -295,8 +297,8 @@ function EditableMarkdownCard({
               style={{ '--md-note-zoom': zoomScale } as CSSProperties}
             />
           </div>
-          <div className="flex flex-none items-center border-t border-hairline">
-            <div className="ml-auto flex items-center">
+          <div className={cn('flex flex-none items-center', skin.divBorderT2)}>
+            <div className={cn('flex items-center', skin.container2)}>
               {countEditor && !countEditor.isDestroyed && <MarkdownWordCount editor={countEditor} />}
               <MarkdownZoomControls scale={zoomScale} onStep={stepZoom} />
             </div>
@@ -325,7 +327,9 @@ function EditableMarkdownCard({
             showDocumentTools={expanded}
             zoom={zoomOptions}
             className="min-h-full"
-            contentClassName={expanded ? 'md-note-page mx-auto max-w-[53.75rem] px-14 py-10' : contentClassName}
+            contentClassName={expanded
+              ? `md-note-page max-w-[53.75rem] ${skin.MarkdownInput}`
+              : contentClassName}
             tocOpen={tocOpen}
             onToggleToc={() => setTocOpen(open => !open)}
             onTocChange={setToc}

@@ -6,15 +6,15 @@ import { emit, listen } from '@renderer/lib/ipc'
 import { initLogger } from '@renderer/lib/logger'
 import { initUiMotion } from '@renderer/lib/motion'
 import { queryClient } from '@renderer/lib/queryClient'
-import { initUiTheme } from '@renderer/lib/theme'
 import { themedToastOptions } from '@renderer/lib/toast'
 import { useUiStore } from '@renderer/store/store'
+import { initUiTheme } from '@renderer/themes/runtime'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, ZOTERO_CONNECTOR_READY_EVENT, type ZoteroConnectorBindFailure } from '@shared/zotero'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import toast from 'react-hot-toast'
-import '@renderer/styles/index.css'
-import '@renderer/styles/katex.css'
+import '@renderer/themes/index.css'
+import '@renderer/themes/shared/katex.css'
 
 void initUiTypography()
 void initUiTheme()

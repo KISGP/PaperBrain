@@ -2,6 +2,7 @@ import { Button } from '@renderer/components/ui/Button'
 import CloudDocsAccountCard, { type CloudDocsAccountState } from '@renderer/features/cloud-docs/CloudDocsAccountCard'
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { type SvgIconSource } from '@renderer/lib/svgIcon'
+import { TencentDocsSettings as skin } from '@renderer/themes/parts/cloudDocs'
 import { isCancelledError, unwrapAuthorization } from '@shared/cancelledError'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ExternalLink, LogOut, RefreshCw, X } from 'lucide-react'
@@ -95,9 +96,9 @@ export default function TencentDocsSettings({ icon }: { icon: SvgIconSource }) {
   return (
     <CloudDocsAccountCard provider="腾讯文档" icon={icon} title="腾讯文档账号" state={accountState} description={description} actions={actions}>
       {mcpAction.isPending
-        ? <p role="status" className="border-t border-hairline bg-panel-soft px-4 py-2.5 text-sm text-muted">正在处理腾讯文档连接…</p>
+        ? <p role="status" className={skin.pBorderT}>正在处理腾讯文档连接…</p>
         : mcpAction.isError && !isCancelledError(mcpAction.error)
-          ? <p role="alert" className="border-t border-hairline bg-panel-soft px-4 py-2.5 text-sm text-danger-text">{mcpAction.error.message}</p>
+          ? <p role="alert" className={skin.pBorderT2}>{mcpAction.error.message}</p>
           : null}
     </CloudDocsAccountCard>
   )

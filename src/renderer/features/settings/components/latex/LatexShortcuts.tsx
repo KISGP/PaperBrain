@@ -8,6 +8,7 @@ import { displayLatexKey, findLatexKeyConflicts, latexShortcutPlatform, latexStr
 import { GroupCaption } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
+import { LatexShortcuts as skin } from '@renderer/themes/parts/settings'
 import { defaultLatexShortcut, effectiveLatexShortcut, isLatexShortcutKey, LATEX_SHORTCUT_ACTIONS, type LatexShortcutDiff, type LatexShortcutId, normalizeLatexShortcutDiff } from '@shared/lib/latexShortcuts'
 import { MoreHorizontal, RotateCcw, X } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
@@ -25,17 +26,17 @@ function ShortcutKeys({ value, platform }: {
   platform: ReturnType<typeof latexShortcutPlatform>
 }) {
   if (!value)
-    return <span className="text-xs text-faint">未绑定</span>
+    return <span className={skin.hint}>未绑定</span>
   const strokes = displayLatexKey(value, platform).split(' 然后 ')
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
+    <span className={cn('inline-flex flex-wrap items-center', skin.label)}>
       {strokes.map((stroke, index) => (
         <Fragment key={strokes.slice(0, index + 1).join(' ')}>
-          {index > 0 && <span className="text-xs text-faint" aria-hidden>→</span>}
+          {index > 0 && <span className={skin.hint} aria-hidden>→</span>}
           <KbdGroup>
             {stroke.split('+').map((key, keyIndex) => (
               <Fragment key={key}>
-                {keyIndex > 0 && <span className="text-xs text-faint" aria-hidden>+</span>}
+                {keyIndex > 0 && <span className={skin.hint} aria-hidden>+</span>}
                 <Kbd>{key}</Kbd>
               </Fragment>
             ))}
@@ -159,7 +160,7 @@ export default function LatexShortcutsCard() {
   ])
 
   const renderGroup = (group: 'edit' | 'insert') => (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15.5rem),1fr))] gap-x-6">
+    <div className={cn('grid grid-cols-[repeat(auto-fit,minmax(min(100%,15.5rem),1fr))]', skin.container)}>
       {LATEX_SHORTCUT_ACTIONS.filter(action => action.group === group).map((action) => {
         const value = effectiveLatexShortcut(diff, action.id, platform)
         const active = recording === action.id
@@ -171,15 +172,15 @@ export default function LatexShortcutsCard() {
               ? -1
               : undefined}
             className={cn(
-              'group flex min-h-11 min-w-0 items-center py-1.5',
-              active && 'rounded-md bg-hover px-2 ring-1 ring-accent-line outline-none ring-inset',
+              `group flex min-h-11 min-w-0 items-center ${skin.container2}`,
+              active && skin.container3,
             )}
           >
             {active
               ? (
-                  <div className="flex w-full min-w-0 items-center gap-1.5">
+                  <div className={cn('flex w-full min-w-0 items-center', skin.container4)}>
                     <span
-                      className="flex min-w-0 flex-1 items-center gap-2 text-xs text-accent"
+                      className={cn('flex min-w-0 flex-1 items-center', skin.accent)}
                       role="status"
                       aria-live="polite"
                       title={hint ?? (first ? '继续输入第二步，或完成单次组合' : '按下快捷键，Esc 取消')}
@@ -189,12 +190,12 @@ export default function LatexShortcutsCard() {
                         ，正在录制
                       </span>
                       {hint
-                        ? <span className="truncate">{hint}</span>
+                        ? <span className={skin.label2}>{hint}</span>
                         : first
                           ? (
                               <>
                                 <ShortcutKeys value={first} platform={platform} />
-                                <span className="shrink-0 text-muted">等待第二步</span>
+                                <span className={cn('shrink-0', skin.secondary)}>等待第二步</span>
                               </>
                             )
                           : <span>按下快捷键…</span>}
@@ -226,16 +227,16 @@ export default function LatexShortcutsCard() {
                   </div>
                 )
               : (
-                  <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                    <span className="text-base text-text">{action.label}</span>
-                    <div className="flex min-w-0 items-center gap-1">
+                  <div className={cn('flex w-full min-w-0 flex-wrap items-center justify-between', skin.container5)}>
+                    <span className={skin.label3}>{action.label}</span>
+                    <div className={cn('flex min-w-0 items-center', skin.container6)}>
                       <Button
                         type="button"
                         variant="ghost"
                         disabled={saving}
                         title={displayLatexKey(value, platform)}
                         aria-label={`录制「${action.label}」快捷键，当前 ${displayLatexKey(value, platform)}`}
-                        className="h-auto min-h-6 min-w-0 p-0 whitespace-normal hover:bg-transparent"
+                        className={cn('h-auto min-h-6 min-w-0 whitespace-normal', skin.action)}
                         onClick={() => {
                           stopRecording()
                           setRecording(action.id)
@@ -255,7 +256,7 @@ export default function LatexShortcutsCard() {
                             size="icon-xs"
                             disabled={saving}
                             aria-label={`「${action.label}」快捷键操作`}
-                            className="text-faint opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+                            className={skin.hint2}
                           >
                             <MoreHorizontal />
                           </Button>
@@ -264,11 +265,11 @@ export default function LatexShortcutsCard() {
                           <DropdownMenu.Content
                             align="end"
                             sideOffset={4}
-                            className="z-50 min-w-28 rounded-md border border-panel-border bg-panel p-1 text-sm text-text shadow-pb-float"
+                            className={cn('z-50 min-w-28', skin.DropdownMenuContent)}
                           >
                             <DropdownMenu.Item
                               disabled={value === null}
-                              className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 outline-none data-disabled:pointer-events-none data-disabled:opacity-40 data-highlighted:bg-hover"
+                              className={cn('flex cursor-pointer items-center data-disabled:pointer-events-none', skin.DropdownMenuItem)}
                               onSelect={() => void save({ ...diff, [action.id]: null })}
                             >
                               <X size={14} />
@@ -276,7 +277,7 @@ export default function LatexShortcutsCard() {
                             </DropdownMenu.Item>
                             <DropdownMenu.Item
                               disabled={!Object.hasOwn(diff, action.id)}
-                              className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 outline-none data-disabled:pointer-events-none data-disabled:opacity-40 data-highlighted:bg-hover"
+                              className={cn('flex cursor-pointer items-center data-disabled:pointer-events-none', skin.DropdownMenuItem)}
                               onSelect={() => propose(action.id, defaultLatexShortcut(action.id, platform), true)}
                             >
                               <RotateCcw size={14} />
@@ -297,9 +298,9 @@ export default function LatexShortcutsCard() {
   return (
     <>
       <GroupCaption>LaTeX 快捷键</GroupCaption>
-      <div className="mt-3 mb-1 text-sm font-medium text-muted">编辑操作</div>
+      <div className={skin.label4}>编辑操作</div>
       {renderGroup('edit')}
-      <div className="mt-5 mb-1 text-sm font-medium text-muted">插入操作</div>
+      <div className={skin.label5}>插入操作</div>
       {renderGroup('insert')}
       <ModalPresence>
         {pending
@@ -311,7 +312,7 @@ export default function LatexShortcutsCard() {
                 onCancel={() => setPending(null)}
                 onConfirm={() => apply(pending)}
               >
-                <p className="mt-3 text-sm text-muted">
+                <p className={skin.secondary2}>
                   {displayLatexKey(pending.key, platform)}
                   {' 已用于 '}
                   {[

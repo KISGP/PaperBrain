@@ -1,6 +1,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import { addWordbookEntry } from '@renderer/features/wordbook/lib/addEntry'
 import { cn } from '@renderer/lib/cn'
+import { SelectionTranslationPanel as skin } from '@renderer/themes/parts/annotations'
 import { BookmarkPlus, Languages, Pin, RotateCw, X } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -229,7 +230,7 @@ export default function SelectionTranslationPanel({
       ref={panelRef}
       role="dialog"
       aria-label="划词翻译"
-      className="fixed z-100 flex flex-col rounded-lg border border-panel-border bg-panel text-text shadow-pb-float"
+      className={cn('fixed z-100 flex flex-col', skin.container)}
       style={{
         left: position?.left ?? 8,
         top: position?.top ?? 8,
@@ -247,9 +248,9 @@ export default function SelectionTranslationPanel({
       onMouseUp={event => event.stopPropagation()}
       onClick={event => event.stopPropagation()}
     >
-      <div className="flex h-9 flex-none items-center gap-1 border-b border-hairline px-2">
+      <div className={cn('flex h-9 flex-none items-center', skin.divBorderB)}>
         <span
-          className="flex min-w-0 flex-1 cursor-grab touch-none items-center gap-1.5 text-sm text-muted select-none active:cursor-grabbing"
+          className={cn('flex min-w-0 flex-1 cursor-grab touch-none items-center select-none active:cursor-grabbing', skin.secondary)}
           onPointerDown={startDrag}
           onPointerMove={moveDrag}
           onPointerUp={endDrag}
@@ -262,7 +263,7 @@ export default function SelectionTranslationPanel({
           variant="ghost"
           type="button"
           size="icon-sm"
-          className={cn('rounded-md', pinned && 'text-accent')}
+          className={cn(skin.action, pinned && skin.accent)}
           title={pinned ? '取消固定' : '固定面板'}
           aria-label={pinned ? '取消固定面板' : '固定面板'}
           aria-pressed={pinned}
@@ -274,7 +275,7 @@ export default function SelectionTranslationPanel({
           variant="ghost"
           type="button"
           size="icon-sm"
-          className="rounded-md"
+          className={skin.action}
           title="关闭"
           aria-label="关闭翻译面板"
           onClick={onClose}
@@ -282,18 +283,18 @@ export default function SelectionTranslationPanel({
           <X />
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto px-3 py-2 text-base leading-relaxed whitespace-pre-wrap select-text">
+      <div className={cn('min-h-0 flex-1 overflow-auto whitespace-pre-wrap select-text', skin.container2)}>
         {translation.status === 'loading'
           ? '翻译中…'
           : translation.result}
       </div>
       {translation.status === 'ok' && (
-        <div className="flex flex-none justify-end border-t border-hairline px-2 py-1">
+        <div className={cn('flex flex-none justify-end', skin.divBorderT)}>
           <Button
             variant="ghost"
             type="button"
             size="icon-sm"
-            className="rounded-md"
+            className={skin.action}
             title="收藏到词句收藏"
             aria-label="收藏到词句收藏"
             onClick={() => void addToWordbook()}
@@ -303,7 +304,7 @@ export default function SelectionTranslationPanel({
         </div>
       )}
       {translation.status === 'error' && (
-        <div className="flex flex-none justify-end border-t border-hairline px-2 py-1">
+        <div className={cn('flex flex-none justify-end', skin.divBorderT)}>
           <Button
             variant="ghost"
             type="button"

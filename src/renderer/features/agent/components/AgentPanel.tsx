@@ -30,6 +30,7 @@ import { type AgentMsg, defaultAgentIdOf, useAgentStore } from '@renderer/featur
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { logger } from '@renderer/lib/logger'
+import { AgentPanel as skin } from '@renderer/themes/parts/agent'
 import { paperDocKey } from '@shared/docKey'
 import { type ChatSession } from '@shared/types'
 import { Check, ChevronDown, Copy, History, Pencil, PictureInPicture2, Plus, Sparkles, Trash2 } from 'lucide-react'
@@ -37,14 +38,9 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } fro
 import toast from 'react-hot-toast'
 
 const ICON_BTN
-  = 'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-text disabled:cursor-default disabled:opacity-40'
+  = `flex h-7 w-7 cursor-pointer items-center justify-center disabled:cursor-default ${skin.ICONBTN}`
 
-const PROSE_CLS
-  = 'select-text text-base leading-relaxed text-text '
-    + 'prose prose-sm max-w-none prose-p:my-1.5 prose-headings:mt-3 prose-headings:mb-1.5 prose-headings:text-text '
-    + 'prose-strong:text-text prose-code:rounded prose-code:bg-chipbg prose-code:px-1 prose-code:py-0.5 prose-code:text-sm '
-    + 'prose-pre:bg-chipbg prose-pre:text-sm prose-li:my-0.5 prose-a:text-accent prose-blockquote:border-l-hairline '
-    + 'prose-hr:border-hairline'
+const PROSE_CLS = `select-text max-w-none ${skin.PROSECLS} ${skin.PROSECLS2} ${skin.PROSECLS3} ${skin.PROSECLS4} ${skin.PROSECLS5}`
 
 export interface AgentPanelProps {
   /** 当前激活会话 id（chats.sqlite 行；null/无效时面板显示占位） */
@@ -324,15 +320,15 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
   )
 
   return (
-    <div className="@container flex h-full min-h-0 flex-col bg-panel">
+    <div className={cn('@container flex h-full min-h-0 flex-col', skin.panel)}>
       {/* 工具栏：会话管理、弹出和复制调试 */}
-      <div className="flex flex-none items-center gap-1 border-b border-hairline px-2 py-1">
+      <div className={cn('flex flex-none items-center', skin.divBorderB)}>
         <div data-session-menu className="relative">
           <Button
             variant="ghost"
             type="button"
             onClick={() => setSessionMenu(v => !v)}
-            className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-sm text-muted transition-colors hover:bg-hover hover:text-text"
+            className={cn('flex cursor-pointer items-center', skin.action)}
             title="切换会话"
           >
             <History size={13} />
@@ -340,10 +336,10 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
             <ChevronDown size={11} />
           </Button>
           {sessionMenu && (
-            <div className="absolute top-full left-0 z-30 mt-1 max-h-64 w-60 overflow-y-auto rounded-lg border border-panel-border bg-panel py-1 shadow-lg">
+            <div className={cn('absolute top-full left-0 z-30 max-h-64 w-60 overflow-y-auto', skin.container)}>
               {sessions.length === 0
                 ? (
-                    <div className="px-2.5 py-1.5 text-sm text-faint">本论文还没有会话</div>
+                    <div className={skin.hint}>本论文还没有会话</div>
                   )
                 : (
                     sessions.map(s => (
@@ -364,7 +360,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                   if (e.key === 'Escape')
                                     setEditingId(null)
                                 }}
-                                className="min-w-0 flex-1 text-sm"
+                                className={cn('min-w-0 flex-1', skin.Input)}
                               />
                             )
                           : (
@@ -376,13 +372,13 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                     setSessionMenu(false)
                                     void useAgentStore.getState().selectSession(docKey, s.id, { pagesProvider })
                                   }}
-                                  className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-sm text-muted transition-colors hover:bg-hover hover:text-text"
+                                  className={cn('flex min-w-0 flex-1 cursor-pointer items-center justify-between text-left', skin.secondary)}
                                   title={s.title}
                                 >
-                                  <span className="min-w-0 truncate">{s.title}</span>
-                                  {chatId === s.id && <Check size={12} className="flex-none text-accent" />}
+                                  <span className={cn('min-w-0', skin.label)}>{s.title}</span>
+                                  {chatId === s.id && <Check size={12} className={cn('flex-none', skin.Check)} />}
                                 </Button>
-                                <span className="absolute right-1 hidden items-center gap-0.5 group-hover:flex">
+                                <span className={cn('absolute right-1 hidden items-center group-hover:flex', skin.label2)}>
                                   <Button
                                     variant="ghost"
                                     type="button"
@@ -390,7 +386,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                       setEditingId(s.id)
                                       setEditName(s.title)
                                     }}
-                                    className="flex size-5 cursor-pointer items-center justify-center rounded text-faint hover:bg-hover hover:text-text"
+                                    className={cn('flex cursor-pointer items-center justify-center', skin.hint2)}
                                     title="重命名"
                                   >
                                     <Pencil size={11} />
@@ -400,10 +396,10 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                                     type="button"
                                     onClick={() => void deleteSession(s.id)}
                                     className={cn(
-                                      'flex size-5 cursor-pointer items-center justify-center rounded hover:bg-hover',
+                                      `flex cursor-pointer items-center justify-center ${skin.action2}`,
                                       pendingDelete === s.id
-                                        ? 'text-danger-text'
-                                        : 'text-faint hover:text-danger-text',
+                                        ? skin.ButtonTextDangerText
+                                        : skin.hint3,
                                     )}
                                     title={pendingDelete === s.id
                                       ? '再次点击确认删除'
@@ -428,7 +424,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
             className="max-w-20 shrink @min-[21rem]:max-w-24 @sm:max-w-32 @md:max-w-40"
           />
         )}
-        <div className="ml-auto flex items-center gap-1">
+        <div className={cn('flex items-center', skin.container2)}>
           {onUndock && (
             <Button
               variant="ghost"
@@ -457,7 +453,7 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
             selectedId={current}
             onSelect={id => void createSession(id)}
             label="新建会话，选择 Agent"
-            className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-sm text-muted transition-colors hover:bg-hover hover:text-text disabled:cursor-default disabled:opacity-40"
+            className={cn('flex cursor-pointer items-center disabled:cursor-default', skin.AgentMenu)}
             trigger={(
               <>
                 <Plus size={13} />
@@ -472,15 +468,15 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
       {/* 消息流：Message Scroller（自动贴底 + 回底钮） */}
       <MessageScrollerProvider>
         <MessageScroller className="min-h-0 flex-1">
-          <MessageScrollerViewport className="px-3">
-            <MessageScrollerContent className="py-3">
+          <MessageScrollerViewport className={skin.MessageScrollerViewport}>
+            <MessageScrollerContent className={skin.MessageScrollerContent}>
               {msgs.length === 0
                 ? (
                     !conv?.connecting && (
-                      <div className="mt-8 flex flex-col items-center gap-2 px-2 text-center">
-                        <div className="text-base text-muted">{busy ? '正在生成…' : '有什么可以帮你的吗？'}</div>
+                      <div className={cn('flex flex-col items-center text-center', skin.container3)}>
+                        <div className={skin.secondary2}>{busy ? '正在生成…' : '有什么可以帮你的吗？'}</div>
                         {!busy && (
-                          <div className="text-xs leading-relaxed text-faint">就论文提问，或点下方预置指令开始。</div>
+                          <div className={skin.hint4}>就论文提问，或点下方预置指令开始。</div>
                         )}
                       </div>
                     )
@@ -543,9 +539,9 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
       </MessageScrollerProvider>
 
       {/* 输入区（聊天输入卡）；空会话时上方纵向列出预置消息，点击整条发送 */}
-      <div className="flex-none p-2">
+      <div className={cn('flex-none', skin.container4)}>
         {msgs.length === 0 && presets.length > 0 && (
-          <div className="mb-1.5 flex flex-col gap-1.5">
+          <div className={cn('flex flex-col', skin.container5)}>
             {presets.map(p => (
               <Button
                 variant="ghost"
@@ -557,10 +553,10 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
                 }}
                 disabled={busy || !chatId}
                 title={p.text}
-                className="flex w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-panel-border bg-panel px-3 py-2 text-left text-sm text-text transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-40"
+                className={cn('flex w-fit cursor-pointer items-center text-left disabled:cursor-default', skin.action3)}
               >
-                <Sparkles size={13} className="flex-none text-accent" />
-                <span className="min-w-0 truncate">{p.title}</span>
+                <Sparkles size={13} className={cn('flex-none', skin.Sparkles)} />
+                <span className={cn('min-w-0', skin.label)}>{p.title}</span>
               </Button>
             ))}
           </div>

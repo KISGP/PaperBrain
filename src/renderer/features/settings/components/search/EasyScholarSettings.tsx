@@ -5,6 +5,7 @@ import SectionCard from '@renderer/components/ui/SectionCard'
 import { SettingRow } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
+import { EasyScholarSettings as skin } from '@renderer/themes/parts/settings'
 import { EASY_SCHOLAR_METRICS, type EasyScholarMetric, normalizeEasyScholarMetrics } from '@shared/easyScholar'
 import { type Settings } from '@shared/types'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -119,7 +120,7 @@ export default function EasyScholarSettings({ settings }: { settings: Settings }
             }}
           >
             <Input
-              className="pr-10"
+              className={skin.Input}
               type={showKey ? 'text' : 'password'}
               aria-label="EasyScholar SecretKey"
               placeholder="输入密钥"
@@ -164,15 +165,15 @@ export default function EasyScholarSettings({ settings }: { settings: Settings }
               disabled={!data?.configured || !!data.pending || saving || refresh.isPending}
               onClick={() => refresh.mutate()}
             >
-              <RefreshCw aria-hidden="true" className={refreshing ? 'animate-spin' : undefined} />
+              <RefreshCw aria-hidden="true" className={refreshing ? skin.RefreshCw : undefined} />
             </Button>
           </>
         )}
       />
-      <div className="mt-2">
-        <div className="flex items-center gap-1.5 py-1.5">
-          <span className="min-w-0 flex-1 text-md text-text">期刊标签</span>
-          <span className="text-sm text-muted">
+      <div className={skin.container}>
+        <div className={cn('flex items-center', skin.container2)}>
+          <span className={cn('min-w-0 flex-1', skin.label)}>期刊标签</span>
+          <span className={skin.secondary}>
             {selectedMetrics.length}
             /
             {Object.keys(EASY_SCHOLAR_METRICS).length}
@@ -190,14 +191,14 @@ export default function EasyScholarSettings({ settings }: { settings: Settings }
               size="icon-sm"
               className="flex-none"
             >
-              <ChevronDown className={cn('transition-transform duration-150', metricsOpen && 'rotate-180')} />
+              <ChevronDown className={cn(skin.ChevronDown, metricsOpen && skin.ChevronDown2)} />
             </Button>
           </span>
         </div>
         {metricsOpen
           ? (
-              <div id="easy-scholar-metric-options" className="mt-2 rounded-md bg-panel-soft px-3 pt-2 pb-2.5 text-sm leading-[1.7] text-muted">
-                <div className="mb-2 flex items-center justify-end gap-1">
+              <div id="easy-scholar-metric-options" className={skin.pb25}>
+                <div className={cn('flex items-center justify-end', skin.container3)}>
                   <Button
                     type="button"
                     variant="ghost"
@@ -217,14 +218,14 @@ export default function EasyScholarSettings({ settings }: { settings: Settings }
                     清空
                   </Button>
                 </div>
-                <div className="grid grid-cols-1 gap-x-5 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
+                <div className={cn('grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3', skin.container4)}>
                   {(Object.keys(EASY_SCHOLAR_METRICS) as EasyScholarMetric[]).map((metric) => {
                     const metadata = EASY_SCHOLAR_METRICS[metric]
                     const label = ('description' in metadata
                       ? metadata.description
                       : undefined) ?? metadata.label
                     return (
-                      <label key={metric} className="flex min-w-0 cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm text-muted hover:bg-hover hover:text-text">
+                      <label key={metric} className={cn('flex min-w-0 cursor-pointer items-center', skin.label2)}>
                         <Checkbox
                           checked={selectedMetrics.includes(metric)}
                           disabled={!metricsReady || metricsSaving}
@@ -236,7 +237,7 @@ export default function EasyScholarSettings({ settings }: { settings: Settings }
                             void saveMetrics(next)
                           }}
                         />
-                        <span className="min-w-0 truncate" title={label}>{label}</span>
+                        <span className={cn('min-w-0', skin.label3)} title={label}>{label}</span>
                       </label>
                     )
                   })}

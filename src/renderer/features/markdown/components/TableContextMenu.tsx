@@ -1,4 +1,6 @@
-import { MENU_SEPARATOR_CLS } from '@renderer/styles/menu'
+import { cn } from '@renderer/lib/cn'
+import { TableContextMenu as skin } from '@renderer/themes/parts/markdown'
+import { MENU_SEPARATOR_CLS } from '@renderer/themes/shared/menu'
 import { type Editor } from '@tiptap/react'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
@@ -22,7 +24,7 @@ function TableMenuItem({ label, onRun }: { label: string, onRun: () => void }) {
         e.preventDefault()
         onRun()
       }}
-      className="flex h-7 w-full cursor-pointer items-center rounded border-0 bg-transparent px-2 text-left text-base text-text transition-colors hover:bg-hover"
+      className={cn('flex h-7 w-full cursor-pointer items-center text-left', skin.buttonBorder0)}
     >
       {label}
     </button>
@@ -72,7 +74,7 @@ export function TableContextMenu({
   return createPortal(
     <div
       ref={ref}
-      className="fixed z-40 w-40 rounded-md border border-panel-border bg-panel p-1 shadow-pb-float"
+      className={cn('fixed z-40 w-40', skin.container)}
       style={{ left, top }}
     >
       <TableMenuItem

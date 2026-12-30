@@ -1,7 +1,8 @@
 import type React from 'react'
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
-import { menuItemCls } from '@renderer/styles/menu'
+import { useAnnotationTools as skin } from '@renderer/themes/parts/pdf'
+import { menuItemCls } from '@renderer/themes/shared/menu'
 import { type AnnotationKind } from '@shared/types'
 import { Highlighter, Pen, Type, Underline } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -65,7 +66,7 @@ export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, 
         variant="ghost"
         size="icon-sm"
         key={`tb-${mode}`}
-        className={cn('flex-none', active && 'bg-active')}
+        className={cn('flex-none', active && skin.activeTool)}
         style={active
           ? { color: lastColor }
           : undefined}
@@ -114,7 +115,7 @@ export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, 
     toolbar: (
       <Button
         variant="ghost"
-        className={cn(TB, textActive && 'bg-active')}
+        className={cn(TB, textActive && skin.activeTool)}
         style={textActive
           ? { color: lastColor }
           : undefined}
@@ -157,7 +158,7 @@ export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, 
         <Button
           variant="ghost"
           ref={penButtonRef}
-          className={cn(TB, penActive && 'bg-active')}
+          className={cn(TB, penActive && skin.activeTool)}
           style={penActive
             ? { color: penSettings.color }
             : undefined}
@@ -185,7 +186,7 @@ export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, 
               <div
                 role="group"
                 aria-label="画笔设置"
-                className="fixed z-50 w-60 rounded-md border border-panel-border bg-panel p-2 shadow-pb-float"
+                className={cn('fixed z-50 w-60', skin.palette)}
                 style={{ left: penMenuPosition?.left ?? 0, top: penMenuPosition?.top ?? 0 }}
               >
                 <PenMenu penSettings={penSettings} onPenSettingsChange={onPenSettingsChange} userColors={userColors} close={() => setPenPanelOpen(false)} />

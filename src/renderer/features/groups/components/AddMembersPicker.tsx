@@ -9,7 +9,9 @@ import ModalShell from '@renderer/components/ui/ModalShell'
 import { SearchField } from '@renderer/components/ui/SearchField'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { cn } from '@renderer/lib/cn'
+import { AddMembersPicker as skin } from '@renderer/themes/parts/groups'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -95,10 +97,10 @@ export default function AddMembersPicker({
       onDismiss={onClose}
       dismissOnBackdrop
       ariaLabel="添加到此分组"
-      panelClassName="flex w-[26.25rem] flex-col p-4"
+      panelClassName={`flex w-[26.25rem] flex-col ${skin.ModalShell}`}
     >
       <div className="flex items-center justify-between">
-        <div className="text-md font-semibold text-text">添加到此分组</div>
+        <div className={skin.heading}>添加到此分组</div>
         <Button
           type="button"
           variant="ghost"
@@ -111,7 +113,7 @@ export default function AddMembersPicker({
       </div>
 
       <SearchField
-        className="mt-3"
+        className={skin.SearchField}
         placeholder="搜索题名 / 作者…"
         value={q}
         autoFocus
@@ -120,7 +122,7 @@ export default function AddMembersPicker({
 
       <div
         ref={scrollRef}
-        className="mt-2 max-h-75 min-h-15 overflow-y-auto"
+        className={cn('max-h-75 min-h-15 overflow-y-auto', skin.container)}
         onScroll={(e) => {
           const el = e.currentTarget
           const first = Math.floor(el.scrollTop / CANDIDATE_ROW_PX)
@@ -131,7 +133,7 @@ export default function AddMembersPicker({
       >
         {win.total === 0
           ? (
-              <div className="px-1 py-3 text-sm text-faint">
+              <div className={skin.hint}>
                 {win.loading
                   ? '正在加载…'
                   : text ? '没有匹配的论文' : '没有可添加的论文'}
@@ -147,21 +149,21 @@ export default function AddMembersPicker({
                         <label
                           key={key}
                           style={{ height: CANDIDATE_ROW_PX }}
-                          className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 text-base text-text select-none hover:bg-hover"
+                          className={cn('flex cursor-pointer items-center select-none', skin.label)}
                         >
                           <Checkbox checked={picked.has(paper.id)} onChange={() => togglePick(paper.id)} />
-                          <span className="min-w-0 flex-1 truncate" title={paper.title}>
+                          <span className={cn('min-w-0 flex-1', skin.label2)} title={paper.title}>
                             {paper.title}
                           </span>
-                          <span className="flex-none text-xs text-faint tabular-nums">
+                          <span className={cn('flex-none', skin.hint2)}>
                             {paper.year || ''}
                           </span>
                         </label>
                       )
                     : (
-                        <div key={key} aria-hidden className="px-1 py-1.5">
+                        <div key={key} aria-hidden className={skin.container2}>
                           <div
-                            className="animate-pulse rounded bg-chipbg/60"
+                            className={skin.divAnimatePulse}
                             style={{ height: CANDIDATE_ROW_PX - 12 }}
                           />
                         </div>
@@ -172,7 +174,7 @@ export default function AddMembersPicker({
       </div>
 
       <DialogFooter
-        className="mt-3"
+        className={skin.DialogFooter}
         cancel={{ label: '取消', onClick: onClose }}
         confirm={{
           label: picked.size > 0
@@ -182,7 +184,7 @@ export default function AddMembersPicker({
           onClick: () => void confirm(),
         }}
       >
-        <span className="mr-auto text-sm text-faint">
+        <span className={skin.hint3}>
           已选
           {picked.size}
           {' '}

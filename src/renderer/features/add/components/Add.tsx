@@ -9,6 +9,8 @@ import PdfPanel from '@renderer/features/add/components/PdfPanel'
 import WebPanel from '@renderer/features/add/components/WebPanel'
 import { useAddStore } from '@renderer/features/add/store'
 import ZoteroMigrate from '@renderer/features/zotero/components/ZoteroMigrate'
+import { cn } from '@renderer/lib/cn'
+import { Add as skin } from '@renderer/themes/parts/add'
 import { useState } from 'react'
 
 const MODE_TABS: ReadonlyArray<{ id: 'pdf' | 'web' | 'migration', label: string }> = [
@@ -38,14 +40,14 @@ export default function Add() {
     />
   )
   return (
-    <div className="absolute inset-0 overflow-auto bg-panel">
+    <div className={cn('absolute inset-0 overflow-auto', skin.panel)}>
       {/* 标题栏高度遮罩带：页面内容滚上来被它盖住，不进入浮动窗控区域（与列表等页的 h-11 顶条同高） */}
-      <div aria-hidden className="sticky top-0 z-20 h-11 flex-none bg-panel" />
-      <div className="@container mx-auto flex w-full max-w-280 flex-col gap-5 px-7 pt-3 pb-6">
-        <header className="flex items-start justify-between gap-4 [-webkit-app-region:no-drag]">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="m-0 text-xl font-semibold text-text">添加论文</h1>
-            <p className="m-0 text-base text-muted">抓取元数据或本地提取，确认后入库</p>
+      <div aria-hidden className={cn('sticky top-0 z-20 h-11 flex-none', skin.panel)} />
+      <div className={cn('@container flex w-full max-w-280 flex-col', skin.pb6)}>
+        <header className={cn('flex items-start justify-between [-webkit-app-region:no-drag]', skin.header)}>
+          <div className={cn('flex min-w-0 flex-col', skin.container)}>
+            <h1 className={skin.h1}>添加论文</h1>
+            <p className={skin.secondary}>抓取元数据或本地提取，确认后入库</p>
           </div>
           {modeTabs}
         </header>

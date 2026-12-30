@@ -1,5 +1,7 @@
 import LatexPdfViewport from '@renderer/features/latex/components/LatexPdfViewport'
 import { useLatexPdfDocument } from '@renderer/features/latex/hooks/useLatexPdfDocument'
+import { cn } from '@renderer/lib/cn'
+import { LatexWorkspaceAssetPreview as skin } from '@renderer/themes/parts/latex'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { FileWarning } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
@@ -73,14 +75,14 @@ export default function LatexWorkspaceAssetPreview({
   }
   else if (error) {
     message = (
-      <span className="flex max-w-md items-center gap-2 text-danger-text">
+      <span className={cn('flex max-w-md items-center', skin.spanTextDangerText)}>
         <FileWarning size={16} className="flex-none" />
         <span>{error}</span>
       </span>
     )
   }
   const empty = (
-    <div className="flex h-full min-h-48 items-center justify-center text-center text-sm text-muted">
+    <div className={cn('flex h-full min-h-48 items-center justify-center text-center', skin.secondary)}>
       {message}
     </div>
   )
@@ -98,8 +100,8 @@ export default function LatexWorkspaceAssetPreview({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-panel-soft">
-      <div className="min-h-0 flex-1 overflow-auto p-4">
+    <div className={cn('flex h-full min-h-0 flex-col overflow-hidden', skin.divBgPanelSoft)}>
+      <div className={cn('min-h-0 flex-1 overflow-auto', skin.container)}>
         {imageUrl
           ? (
               <div className="flex h-full min-h-0 items-center justify-center">

@@ -18,11 +18,13 @@ import { Spinner } from '@renderer/components/ui/Spinner'
 import Switch from '@renderer/components/ui/Switch'
 import { computeDesiredGraph, computeRingLayout, type GraphColors, nodeAdjacency, readGraphColors, ringInnerRadius, ringRadius, syncGraph } from '@renderer/features/graph/lib/buildGraph'
 import { type GraphLayout, useGraphPrefsStore } from '@renderer/features/graph/store/graphPrefs'
+import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { isUiMotionReduced } from '@renderer/lib/motion'
-import { useResolvedTheme } from '@renderer/lib/theme'
 import { useUiStore } from '@renderer/store/store'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { GraphView as skin } from '@renderer/themes/parts/graph'
+import { useResolvedTheme } from '@renderer/themes/runtime'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { useQuery } from '@tanstack/react-query'
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type Simulation, type SimulationLinkDatum } from 'd3-force'
 import GraphConstructor from 'graphology'
@@ -90,8 +92,8 @@ interface SimLink extends SimulationLinkDatum<SimNode> {
 /** 设置弹窗分组区块：组名 + 内容行，组间分割线。 */
 function SettingsSection({ title, children }: { title: string, children: ReactNode }) {
   return (
-    <div className="border-t border-chipborder/40 px-5 pt-1.5 pb-2.5 first:border-t-0">
-      <div className="py-1.5 text-[11px] tracking-[0.12em] text-faint">{title}</div>
+    <div className={skin.pb25}>
+      <div className={skin.hint}>{title}</div>
       {children}
     </div>
   )
@@ -107,12 +109,12 @@ function SettingsSliderRow({ label, value, min, max, step, onChange }: {
   onChange: (v: number) => void
 }) {
   return (
-    <div className="flex min-h-9 items-center gap-3 py-0.5">
-      <span className="w-22 flex-none text-[13px]">{label}</span>
+    <div className={cn('flex min-h-9 items-center', skin.container)}>
+      <span className={cn('w-22 flex-none', skin.label)}>{label}</span>
       <div className="min-w-0 flex-1">
         <Slider label={label} min={min} max={max} step={step} value={value} onChange={onChange} />
       </div>
-      <span className="w-8.5 flex-none text-right text-xs text-muted tabular-nums">{value}</span>
+      <span className={cn('w-8.5 flex-none text-right', skin.secondary)}>{value}</span>
     </div>
   )
 }
@@ -120,8 +122,8 @@ function SettingsSliderRow({ label, value, min, max, step, onChange }: {
 /** 设置行：标签 + 右对齐开关，悬停整行反馈。 */
 function SettingsSwitchRow({ label, checked, onToggle }: { label: string, checked: boolean, onToggle: () => void }) {
   return (
-    <div className="flex min-h-9 items-center justify-between rounded-md px-2 hover:bg-hover">
-      <span className="text-[13px]">{label}</span>
+    <div className={cn('flex min-h-9 items-center justify-between', skin.container2)}>
+      <span className={skin.label}>{label}</span>
       <Switch checked={checked} onChange={onToggle} label={label} />
     </div>
   )
@@ -1129,14 +1131,14 @@ export default function GraphView() {
           : null
 
   return (
-    <div className="absolute inset-0 bg-panel">
+    <div className={cn('absolute inset-0', skin.panel)}>
       <div ref={containerRef} className="absolute inset-0" />
       {overlay
         ? (
             <div className="absolute inset-0 flex items-center justify-center">
               {overlay === 'loading'
                 ? (
-                    <Spinner className="size-5 text-faint" />
+                    <Spinner className={skin.Spinner} />
                   )
                 : overlay === 'error'
                   ? (
@@ -1170,7 +1172,7 @@ export default function GraphView() {
           ariaLabelledBy="graph-settings-title"
           panelClassName="flex max-h-[80vh] w-[30rem] flex-col"
         >
-          <div className="flex-none border-b border-chipborder/40 px-5 py-3 text-[15px] font-semibold text-text" id="graph-settings-title">
+          <div className={cn('flex-none', skin.divBorderB)} id="graph-settings-title">
             图谱设置
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -1181,8 +1183,8 @@ export default function GraphView() {
                     <SettingsSliderRow label="环形间距" min={32} max={128} step={8} value={ringSpacing} onChange={setRingSpacing} />
                   )
                 : null}
-              <div className="flex min-h-9 items-center justify-between py-0.5">
-                <span className="w-22 flex-none text-[13px]">物理松紧</span>
+              <div className={cn('flex min-h-9 items-center justify-between', skin.container3)}>
+                <span className={cn('w-22 flex-none', skin.label)}>物理松紧</span>
                 <div className="w-37.5">
                   <Segmented
                     label="物理松紧"
@@ -1202,8 +1204,8 @@ export default function GraphView() {
               <SettingsSwitchRow label="隐藏无标签论文" checked={hideOrphans} onToggle={toggleHideOrphans} />
               <SettingsSliderRow label="节点大小" min={2} max={10} step={0.5} value={nodeSize} onChange={setNodeSize} />
               <SettingsSliderRow label="标签文字大小" min={8} max={20} step={1} value={labelSize} onChange={setLabelSize} />
-              <div className="flex min-h-9 items-center justify-between py-0.5">
-                <span className="w-22 flex-none text-[13px]">标签显示密度</span>
+              <div className={cn('flex min-h-9 items-center justify-between', skin.container3)}>
+                <span className={cn('w-22 flex-none', skin.label)}>标签显示密度</span>
                 <div className="w-37.5">
                   <Segmented
                     label="标签显示密度"
@@ -1220,8 +1222,8 @@ export default function GraphView() {
               <SettingsSwitchRow label="仅悬停显示标签" checked={hoverOnlyLabels} onToggle={() => setHoverOnlyLabels(!hoverOnlyLabels)} />
             </SettingsSection>
             <SettingsSection title="连线">
-              <div className="flex min-h-9 items-center gap-3 py-0.5">
-                <span className="w-22 flex-none text-[13px]">连线样式</span>
+              <div className={cn('flex min-h-9 items-center', skin.container)}>
+                <span className={cn('w-22 flex-none', skin.label)}>连线样式</span>
                 <div className="min-w-0 flex-1">
                   <Segmented
                     label="连线样式"
@@ -1239,15 +1241,15 @@ export default function GraphView() {
                     <>
                       <SettingsSliderRow label="弯度" min={-1} max={1} step={0.05} value={edgeCurvature} onChange={setEdgeCurvature} />
                       {/* 弯度效果示意：两点连线按当前弯度画二次贝塞尔（控制点在中垂线上偏移 curvature×边长） */}
-                      <div className="mt-1 ml-25 h-8 w-37.5">
+                      <div className={cn('h-8 w-37.5', skin.container4)}>
                         <svg viewBox="0 0 150 30" className="size-full">
                           <path
                             d={`M 6 15 Q 75 ${15 + edgeCurvature * 56} 144 15`}
-                            className="fill-none stroke-chipborder"
+                            className={skin.path}
                             strokeWidth={1.5}
                           />
-                          <circle cx={6} cy={15} r={3.5} className="fill-muted" />
-                          <circle cx={144} cy={15} r={3.5} className="fill-muted" />
+                          <circle cx={6} cy={15} r={3.5} className={skin.circle} />
+                          <circle cx={144} cy={15} r={3.5} className={skin.circle} />
                         </svg>
                       </div>
                     </>
@@ -1257,8 +1259,8 @@ export default function GraphView() {
               <SettingsSliderRow label="连线透明度" min={0.2} max={1} step={0.05} value={edgeDim} onChange={setEdgeDim} />
             </SettingsSection>
           </div>
-          <div className="flex flex-none justify-end border-t border-chipborder/40 px-5 py-2.5">
-            <Button variant="ghost" className="gap-2 px-3 py-1.5 text-xs" onClick={resetLayout}>
+          <div className={cn('flex flex-none justify-end', skin.divBorderT)}>
+            <Button variant="ghost" className={skin.action} onClick={resetLayout}>
               <RotateCcw size={12} />
               重置布局
             </Button>
@@ -1268,7 +1270,7 @@ export default function GraphView() {
       )}
       {overlay === null
         ? (
-            <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-md border border-chipborder bg-panel px-2 py-1 text-2xs text-faint">
+            <div className={cn('canvas-tools pointer-events-none absolute bottom-3 left-3 z-10', skin.hint2)}>
               {display.papers}
               {' '}
               论文 ·

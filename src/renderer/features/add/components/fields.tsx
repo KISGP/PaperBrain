@@ -13,9 +13,10 @@ import { Textarea } from '@renderer/components/ui/Textarea'
 import { type FormState } from '@renderer/features/add/lib/form'
 import VenueCombobox from '@renderer/features/papers/components/VenueCombobox'
 import { cn } from '@renderer/lib/cn'
+import { fields as skin } from '@renderer/themes/parts/add'
 
 // row 布局值列的紧凑附加类：属性卡形态上收小上下内边距与字号
-const PROP_COMPACT = 'py-1 text-sm'
+const PROP_COMPACT = skin.PROPCOMPACT
 
 /**
  * @description 论文表单字段组属性布局：grid = 标签在上的两列栅格，row = 队列展开行（不含标题）。
@@ -41,15 +42,15 @@ function GridField({
   children: React.ReactNode
 }) {
   return (
-    <div className={cn('flex min-w-0 flex-col gap-1.25', full && 'col-span-2')}>
-      <label htmlFor={htmlFor} className="text-sm text-muted">
+    <div className={cn(`flex min-w-0 flex-col ${skin.container}`, full && 'col-span-2')}>
+      <label htmlFor={htmlFor} className={skin.label}>
         {label}
         {required
-          ? <span className="text-accent"> *</span>
+          ? <span className={skin.accent}> *</span>
           : null}
         {auto
           ? (
-              <span className="ml-1.5 text-2xs text-faint">已自动提取，请核对</span>
+              <span className={skin.hint}>已自动提取，请核对</span>
             )
           : null}
       </label>
@@ -80,18 +81,18 @@ function PropRow({
   return (
     <div
       className={cn(
-        'grid grid-cols-[6rem_minmax(0,1fr)] gap-x-2 pl-3.5',
+        `grid grid-cols-[6rem_minmax(0,1fr)] ${skin.container2}`,
         start ? 'items-start' : 'items-center',
       )}
     >
-      <label htmlFor={htmlFor} className={cn('text-sm text-muted', start ? 'py-2' : 'py-1.5')}>
+      <label htmlFor={htmlFor} className={cn(skin.label, start ? skin.label2 : skin.label3)}>
         {label}
         {required
-          ? <span className="text-accent"> *</span>
+          ? <span className={skin.accent}> *</span>
           : null}
         {auto
           ? (
-              <span className="ml-1.5 text-2xs font-normal text-faint">已提取，请核对</span>
+              <span className={skin.spanFontNormal}>已提取，请核对</span>
             )
           : null}
       </label>
@@ -127,7 +128,7 @@ export function PaperFields({
 
   if (layout === 'grid') {
     return (
-      <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+      <div className={cn('grid grid-cols-2', skin.container3)}>
         <GridField
           htmlFor={`${idPrefix}-title`}
           label="标题"
@@ -200,7 +201,7 @@ export function PaperFields({
           <Textarea
             id={`${idPrefix}-abstract`}
             size="lg"
-            className="min-h-0 resize-y leading-relaxed"
+            className={cn('min-h-0 resize-y', skin.Textarea)}
             value={form.abstract}
             onChange={set('abstract')}
             placeholder="论文摘要"
@@ -211,7 +212,7 @@ export function PaperFields({
           <Textarea
             id={`${idPrefix}-comment`}
             size="lg"
-            className="min-h-0 resize-y leading-relaxed"
+            className={cn('min-h-0 resize-y', skin.Textarea)}
             value={form.comment}
             onChange={set('comment')}
             placeholder="arXiv 注释（页数、录用信息等）或随手记"
@@ -249,7 +250,7 @@ export function PaperFields({
           idPrefix={idPrefix}
           value={{ year: form.year, month: form.month, day: form.day }}
           onChange={d => onEdit({ year: d.year, month: d.month, day: d.day })}
-          className={cn(inputVariants({ size: 'prop' }), PROP_COMPACT, 'pr-9 tabular-nums')}
+          className={cn(inputVariants({ size: 'prop' }), PROP_COMPACT, skin.PartialDateInput)}
         />,
       )}
       {row(
@@ -299,7 +300,7 @@ export function PaperFields({
         <Textarea
           id={`${idPrefix}-abstract`}
           size="prop"
-          className={cn(PROP_COMPACT, 'min-h-0 resize-y leading-relaxed')}
+          className={cn(PROP_COMPACT, `min-h-0 resize-y ${skin.Textarea}`)}
           value={form.abstract}
           onChange={set('abstract')}
           placeholder="论文摘要"
@@ -311,7 +312,7 @@ export function PaperFields({
         <Textarea
           id={`${idPrefix}-comment`}
           size="prop"
-          className={cn(PROP_COMPACT, 'min-h-0 resize-y leading-relaxed')}
+          className={cn(PROP_COMPACT, `min-h-0 resize-y ${skin.Textarea}`)}
           value={form.comment}
           onChange={set('comment')}
           placeholder="arXiv 注释（页数、录用信息等）或随手记"

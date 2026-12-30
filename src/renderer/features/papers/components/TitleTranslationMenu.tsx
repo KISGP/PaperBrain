@@ -3,8 +3,10 @@ import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { useListColumnsStore } from '@renderer/features/papers/store/listColumns'
+import { cn } from '@renderer/lib/cn'
 import { useProjectProgress } from '@renderer/store/projectProgress'
-import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
+import { TitleTranslationMenu as skin } from '@renderer/themes/parts/papers'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { type PaperFilter, type TitleBatchAction } from '@shared/types'
 import { Eye, EyeOff, Languages, RefreshCw, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
@@ -47,15 +49,15 @@ export function TitleTranslationMenu({ filter }: { filter: PaperFilter | null })
     <>
       <Menu.Root>
         <Menu.Trigger asChild>
-          <Button variant="ghost" size="icon-sm" title="标题翻译" aria-label="标题翻译" className="[-webkit-app-region:no-drag] data-[state=open]:bg-hover">
+          <Button variant="ghost" size="icon-sm" title="标题翻译" aria-label="标题翻译" className={cn('[-webkit-app-region:no-drag]', skin.action)}>
             <Languages />
           </Button>
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content align="start" sideOffset={6} className={MENU_PANEL_CLS}>
-            <Menu.Label className="flex items-center justify-between gap-8 px-2 py-1.5 text-xs font-medium">
+            <Menu.Label className={cn('flex items-center justify-between', skin.MenuLabel)}>
               标题翻译
-              <span className="max-w-56 truncate font-normal text-faint" title={scope}>{scope}</span>
+              <span className={cn('max-w-56', skin.spanFontNormal)} title={scope}>{scope}</span>
             </Menu.Label>
             <Menu.Item className={menuItemCls(false)} disabled={disabled} onSelect={() => void run('missing')}>
               <Languages size={14} />
@@ -83,7 +85,7 @@ export function TitleTranslationMenu({ filter }: { filter: PaperFilter | null })
       </Menu.Root>
       {confirm && (
         <ConfirmDialog title="重新翻译全部标题？" confirmText="重新翻译" busy={disabled} onConfirm={() => void run('all')} onCancel={() => setConfirm(false)}>
-          <p className="mt-3 text-sm text-muted">
+          <p className={skin.secondary}>
             将使用当前句子翻译引擎处理
             {scopeName(filter)}
             中的全部论文。翻译成功后，手动编辑的译文也会被覆盖。取消任务不会撤销已完成的翻译。

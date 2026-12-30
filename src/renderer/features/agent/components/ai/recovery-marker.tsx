@@ -3,7 +3,9 @@
  */
 
 import { Marker, MarkerContent } from '@renderer/components/ui/marker'
+import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
+import { recoveryMarker as skin } from '@renderer/themes/parts/agent'
 import { type ChatRecoveryMarker } from '@shared/types'
 import { Info, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -101,13 +103,13 @@ export function RecoveryMarker({
   const [expanded, setExpanded] = useState(false)
   const [closing, setClosing] = useState(false)
   return (
-    <div className="my-1 text-xs text-faint">
+    <div className={skin.hint}>
       <Marker variant="separator">
-        <MarkerContent className="flex items-center gap-1.5">
+        <MarkerContent className={cn('flex items-center', skin.MarkerContent)}>
           <span>{marker.pending ? '历史上下文待恢复' : '已恢复历史上下文'}</span>
           <button
             type="button"
-            className="cursor-pointer rounded text-faint hover:text-text"
+            className={cn('cursor-pointer', skin.hint2)}
             aria-label="查看历史恢复说明"
             aria-expanded={expanded}
             onClick={() => setExpanded(value => !value)}
@@ -116,7 +118,7 @@ export function RecoveryMarker({
           </button>
           <button
             type="button"
-            className="cursor-pointer rounded text-faint hover:text-text disabled:cursor-default"
+            className={cn('cursor-pointer disabled:cursor-default', skin.hint2)}
             aria-label="关闭历史恢复提示"
             disabled={closing}
             onClick={() => {
@@ -129,7 +131,7 @@ export function RecoveryMarker({
         </MarkerContent>
       </Marker>
       {expanded && (
-        <div className="mt-1 text-center leading-relaxed">
+        <div className={cn('text-center', skin.container)}>
           <div>{marker.pending ? '下一条消息将带入已保存的聊天历史。' : '已将本地聊天历史带入新上下文。'}</div>
           <div>历史工具结果作为文字记录，不会自动重放工具调用。</div>
         </div>

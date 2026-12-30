@@ -8,7 +8,8 @@ import FileTree from '@renderer/components/widget/file-tree/FileTree'
 import { type FileTreeDirectoryNode, type FileTreeNode } from '@renderer/components/widget/file-tree/types'
 import { INTERNAL_DND_TYPE } from '@renderer/features/latex/lib/latexImageDrop'
 import { cn } from '@renderer/lib/cn'
-import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
+import { LatexFileTree as skin } from '@renderer/themes/parts/latex'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { type LatexImportEntry, type LatexWorkspaceEntry } from '@shared/types'
 import {
@@ -30,7 +31,7 @@ import { type KeyboardEvent, type MouseEvent, type DragEvent as ReactDragEvent, 
 import toast from 'react-hot-toast'
 
 type MenuTarget = { path: string, directory: boolean } | null
-const TREE_ICON_CLASS = 'size-3.5 flex-none'
+const TREE_ICON_CLASS = `flex-none ${skin.TREEICONCLASS}`
 
 function Branch({ depth, active, file = false }: { depth: number, active: boolean, file?: boolean }) {
   if (!depth)
@@ -38,25 +39,27 @@ function Branch({ depth, active, file = false }: { depth: number, active: boolea
   return (
     <svg
       aria-hidden
-      className="pointer-events-none absolute top-0 z-1 h-full fill-none stroke-faint/48 stroke-1"
+      className={cn('pointer-events-none absolute top-0 z-1 h-full', skin.svg)}
       style={{ left: depth * 14 }}
       width={file ? 23 : 10}
     >
       <path
-        className={active ? 'stroke-accent stroke-[1.5] motion-safe:animate-pb-tree-draw motion-safe:[stroke-dasharray:1]' : undefined}
+        className={active
+          ? `motion-safe:[stroke-dasharray:1] ${skin.path}`
+          : undefined}
         d={`M1 7 Q1 14 8 14 H${file ? 23 : 10}`}
         pathLength="1"
       />
       {/* 只匹配直属行，避免外层目录的末项和高亮状态影响嵌套分支。 */}
       {!active && (
         <line
-          className="[:has(~[data-route])>svg>&]:stroke-accent [:has(~[data-route])>svg>&]:stroke-[1.5] [:last-child>svg>&]:hidden"
+          className={cn('[:last-child>svg>&]:hidden', skin.line)}
           x1="1"
           x2="1"
           y2="100%"
         />
       )}
-      <line className={active ? 'stroke-accent stroke-[1.5]' : '[:not(:last-child)>svg>&]:hidden'} x1="1" x2="1" y2="7" />
+      <line className={active ? skin.line2 : '[:not(:last-child)>svg>&]:hidden'} x1="1" x2="1" y2="7" />
       {active && <line className="[:last-child>svg>&]:hidden" x1="1" x2="1" y1="7" y2="100%" />}
     </svg>
   )
@@ -115,7 +118,7 @@ function InlineEditInput({
     <Input
       ref={inputRef}
       size="inline"
-      className="min-w-0 flex-1 text-sm"
+      className={cn('min-w-0 flex-1', skin.Input)}
       value={value}
       disabled={disabled}
       aria-label={ariaLabel}
@@ -485,7 +488,7 @@ export default function LatexFileTree({
       return null
     return (
       <div
-        className="flex h-7 w-full items-center gap-1.5 truncate pr-2 text-sm"
+        className={cn('flex h-7 w-full items-center', skin.container)}
         style={{ paddingLeft: 8 + depth * 14 }}
       >
         <span className={TREE_ICON_CLASS} />
@@ -707,8 +710,8 @@ export default function LatexFileTree({
             tabIndex={0}
             aria-label="LaTeX 工作区文件树"
             className={cn(
-              'min-w-0 py-2 outline-none focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-accent',
-              dropTarget === '' && 'outline-1 -outline-offset-1 outline-accent',
+              `min-w-0 ${skin.container2}`,
+              dropTarget === '' && skin.container3,
             )}
             onContextMenuCapture={onContextMenuCapture}
             onKeyDown={onTreeKeyDown}
@@ -722,7 +725,7 @@ export default function LatexFileTree({
                   editing?.kind === 'create' && editing.targetDirectory === ''
                     ? null
                     : (
-                        <div className="px-3 py-4 text-sm text-faint">文件夹为空</div>
+                        <div className={skin.hint}>文件夹为空</div>
                       )
                 )
               : (
@@ -748,7 +751,7 @@ export default function LatexFileTree({
                           {editing?.kind === 'rename' && editing.path === node.path
                             ? (
                                 <div
-                                  className="flex h-7 w-full items-center gap-1.5 truncate pr-2 text-sm"
+                                  className={cn('flex h-7 w-full items-center', skin.container)}
                                   style={{ paddingLeft: 8 + depth * 14 }}
                                 >
                                   {collapsed
@@ -788,11 +791,11 @@ export default function LatexFileTree({
                                   }}
                                   onDragStart={event => onDragStart(event, node.path)}
                                   className={cn(
-                                    'flex w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
-                                    selectedPaths.includes(node.path) && 'bg-selected text-text',
-                                    collapsed && onRoute && 'font-medium text-accent',
-                                    clipboardMode === 'cut' && clipboardPaths.includes(node.path) && 'opacity-50',
-                                    dropTarget === node.path && 'bg-accent/15 outline-1 -outline-offset-1 outline-accent',
+                                    `flex w-full justify-start text-left ${skin.action}`,
+                                    selectedPaths.includes(node.path) && skin.ButtonBgSelected,
+                                    collapsed && onRoute && skin.label,
+                                    clipboardMode === 'cut' && clipboardPaths.includes(node.path) && skin.action2,
+                                    dropTarget === node.path && skin.ButtonBgAccent,
                                   )}
                                   style={{ paddingLeft: 8 + depth * 14 }}
                                 >
@@ -808,14 +811,14 @@ export default function LatexFileTree({
                                         toggle()
                                     }}
                                   >
-                                    <ChevronRight className={cn(TREE_ICON_CLASS, 'motion-safe:transition-transform', !collapsed && 'rotate-90')} />
+                                    <ChevronRight className={cn(TREE_ICON_CLASS, skin.ChevronRight, !collapsed && skin.ChevronRight2)} />
                                   </span>
                                   <FolderIcon className={TREE_ICON_CLASS} />
-                                  <span className="truncate">{node.name}</span>
+                                  <span className={skin.label2}>{node.name}</span>
                                 </Button>
                               )}
                           <Collapsible.Content
-                            className="overflow-hidden motion-safe:data-[state=closed]:animate-pb-tree-close motion-safe:data-[state=open]:animate-pb-tree-open"
+                            className={cn('overflow-hidden', skin.CollapsibleContent)}
                             inert={collapsed}
                           >
                             {children}
@@ -845,10 +848,10 @@ export default function LatexFileTree({
                             ? (
                                 <div
                                   className={cn(
-                                    'flex h-7 w-full items-center gap-1.5 truncate pr-2 text-sm',
+                                    `flex h-7 w-full items-center ${skin.container}`,
                                     activeFile === entry.path
-                                      ? 'bg-selected text-text'
-                                      : 'text-muted',
+                                      ? skin.divBgSelected
+                                      : skin.secondary,
                                   )}
                                   style={{ paddingLeft: 8 + depth * 14 }}
                                 >
@@ -895,18 +898,18 @@ export default function LatexFileTree({
                                     }
                                   }}
                                   className={cn(
-                                    'flex w-full justify-start gap-1.5 truncate rounded-none px-0 pr-2 text-left',
-                                    !openable && 'cursor-default opacity-55',
-                                    selectedPaths.includes(entry.path) && 'bg-selected text-text',
-                                    !selectedPaths.includes(entry.path) && activeFile === entry.path && 'bg-selected/50',
-                                    activeFile === entry.path && 'font-medium text-accent',
-                                    clipboardMode === 'cut' && clipboardPaths.includes(entry.path) && 'opacity-50',
+                                    `flex w-full justify-start text-left ${skin.action}`,
+                                    !openable && `cursor-default ${skin.action3}`,
+                                    selectedPaths.includes(entry.path) && skin.ButtonBgSelected,
+                                    !selectedPaths.includes(entry.path) && activeFile === entry.path && skin.ButtonBgSelected2,
+                                    activeFile === entry.path && skin.label,
+                                    clipboardMode === 'cut' && clipboardPaths.includes(entry.path) && skin.action2,
                                   )}
                                   style={{ paddingLeft: 8 + depth * 14 }}
                                 >
                                   <span className={TREE_ICON_CLASS} />
                                   <FileIcon fileName={entry.name} className={TREE_ICON_CLASS} />
-                                  <span className="truncate">{entry.name}</span>
+                                  <span className={skin.label2}>{entry.name}</span>
                                 </Button>
                               )}
                         </div>
@@ -997,7 +1000,7 @@ export default function LatexFileTree({
                 <>
                   <ContextMenu.Separator className={MENU_SEPARATOR_CLS} />
                   <ContextMenu.Item
-                    className={cn(menuItemCls(false), 'text-danger-text data-highlighted:text-danger-text')}
+                    className={cn(menuItemCls(false), skin.ContextMenuItem)}
                     onSelect={() => onDelete(menuPathsRef.current)}
                   >
                     <Trash2 size={14} />

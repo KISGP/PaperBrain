@@ -5,6 +5,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import { type ChatCardItem, type ChatCardState } from '@renderer/features/agent/store/chat'
 import { cn } from '@renderer/lib/cn'
+import { SearchCards as skin } from '@renderer/themes/parts/agent'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { BookPlus, Check, Loader, LocateFixed } from 'lucide-react'
 
@@ -58,11 +59,11 @@ function SearchCard({
     .filter(Boolean)
     .join(' · ')
   return (
-    <div className="rounded-xl border border-panel-border bg-panel-soft p-3">
-      <div className="flex items-start justify-between gap-2">
+    <div className={skin.container}>
+      <div className={cn('flex items-start justify-between', skin.container2)}>
         <div className="min-w-0">
-          <div className="text-base leading-snug font-medium text-text">{card.title}</div>
-          <div className="mt-0.5 truncate text-xs text-faint">
+          <div className={skin.label}>{card.title}</div>
+          <div className={skin.hint}>
             {[
               authorsSummary(card.authors),
               card.year ?? '',
@@ -71,9 +72,9 @@ function SearchCard({
               .filter(Boolean)
               .join(' · ')}
           </div>
-          {ids && <div className="mt-0.5 truncate text-xs text-faint">{ids}</div>}
+          {ids && <div className={skin.hint}>{ids}</div>}
         </div>
-        <div className="flex flex-none items-center gap-1">
+        <div className={cn('flex flex-none items-center', skin.container3)}>
           {st === 'exists' && state?.paperId
             ? (
                 <Button
@@ -93,14 +94,14 @@ function SearchCard({
                   onClick={onAdd}
                   disabled={st === 'adding' || st === 'added'}
                   className={cn(
-                    'flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors disabled:cursor-default',
+                    `flex cursor-pointer items-center disabled:cursor-default ${skin.action}`,
                     st === 'added'
-                      ? 'border-hairline text-green'
-                      : 'border-accent/50 text-accent hover:bg-accent/10 disabled:opacity-60',
+                      ? skin.divider
+                      : skin.ButtonBorderAccent,
                   )}
                 >
                   {st === 'adding'
-                    ? <Loader size={12} className="animate-spin" />
+                    ? <Loader size={12} className={skin.Loader} />
                     : st === 'added'
                       ? <Check size={12} />
                       : <BookPlus size={12} />}
@@ -114,7 +115,7 @@ function SearchCard({
         </div>
       </div>
       {card.abstract && (
-        <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-muted" title={card.abstract}>
+        <p className={skin.secondary} title={card.abstract}>
           {card.abstract}
         </p>
       )}
@@ -139,7 +140,7 @@ export function SearchCards({
   onLocate: (paperId: string) => void
 }) {
   return (
-    <div className="flex flex-col gap-1.5 self-stretch">
+    <div className={cn('flex flex-col self-stretch', skin.container4)}>
       {cards.map((card, i) => {
         const key = `${msgId}:${i}`
         return <SearchCard key={key} card={card} state={cardStates[key]} onAdd={() => onAdd(card, key)} onLocate={onLocate} />

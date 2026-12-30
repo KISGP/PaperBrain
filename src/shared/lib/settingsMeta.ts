@@ -14,6 +14,24 @@ export const RAIL_WIDTH = { def: 12.5, min: 12.5, max: 36 } as const
 /** 侧边栏最近访问条数上限。 */
 export const SIDEBAR_RECENT_LIMIT = { def: 5, min: 1, max: 50 } as const
 
+/** 应用外观风格，与明暗和配色分开存储。 */
+export const UI_STYLE = {
+  def: 'classic',
+  options: [
+    { value: 'classic', label: '经典' },
+    { value: 'glass', label: '玻璃' },
+  ],
+} as const
+
+export type UiStyle = typeof UI_STYLE.options[number]['value']
+
+/**
+ * @description 判断应用主题是否为受支持的风格。
+ */
+export function isUiStyle(value: unknown): value is UiStyle {
+  return UI_STYLE.options.some(option => option.value === value)
+}
+
 /** 界面动效模式。 */
 export const UI_MOTION = {
   def: 'system',

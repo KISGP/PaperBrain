@@ -3,6 +3,7 @@
  */
 
 import { MarkdownInput } from '@renderer/features/markdown/components/MarkdownInput'
+import { CommentBox as skin } from '@renderer/themes/parts/papers'
 import { type Paper, type PaperPatch } from '@shared/types'
 import { useRef, useState } from 'react'
 
@@ -32,8 +33,8 @@ export default function CommentBox({
       paperId={paper.id}
       imageEditing={false}
       placeholder="添加注释…（支持 Markdown）"
-      className="rounded-md border border-chipborder bg-panel"
-      contentClassName="p-2"
+      className={skin.MarkdownInput}
+      contentClassName={skin.MarkdownInput2}
       onChange={onChange}
     />
   )

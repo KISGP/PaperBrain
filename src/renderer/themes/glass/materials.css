@@ -1,0 +1,46 @@
+:root[data-ui-style="glass"] {
+  --glass-base: var(--color-panel);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 65%), inset 0 0 0 1px var(--color-hairline),
+    0 2px 4px rgb(0 0 0 / 5%), 0 6px 18px rgb(0 0 0 / 8%);
+}
+
+:root[data-ui-style="glass"][data-theme="dark"] {
+  --glass-base: var(--color-panel-soft);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 19%), inset 0 0 0 1px rgb(255 255 255 / 9%),
+    0 4px 14px rgb(0 0 0 / 22%);
+}
+
+/* 只在导航和操作组的实际轮廓内采样。 */
+:root[data-ui-style="glass"] :where(
+  .glass-backdrop, .pdf-sidebar, .workspace-rail, .workspace-nav, .document-nav,
+  .library-actions, .canvas-tools, .search-hero, .latex-tools,
+  .latex-navigation[data-collapsed="false"], .markdown-tools,
+  .reader-tab.is-selected, [data-chat-input], .pb-menu
+) {
+  background: color-mix(in srgb, var(--glass-base) var(--glass-opacity, var(--glass-tint, 80%)), transparent);
+  backdrop-filter: var(--glass-filter, blur(12px) saturate(125%));
+  box-shadow: var(--glass-shadow);
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :root[data-ui-style="glass"] {
+    --glass-opacity: 100%;
+    --glass-filter: none;
+    --glass-shadow: inset 0 0 0 1px var(--color-panel-border);
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  :root[data-ui-style="glass"] {
+    --glass-opacity: 100%;
+  }
+}
+
+/* 独立的材质层避免滤镜成为弹出菜单的定位容器。 */
+:root[data-ui-style="glass"] .glass-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 999px;
+  pointer-events: none;
+}

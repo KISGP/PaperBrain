@@ -5,6 +5,7 @@
  */
 
 import { cn } from '@renderer/lib/cn'
+import { ScrollPane as skin } from '@renderer/themes/parts/components'
 import { ScrollArea } from 'radix-ui'
 import { type ReactNode, type Ref, type UIEventHandler } from 'react'
 
@@ -44,11 +45,11 @@ export default function ScrollPane({
         orientation="vertical"
         className="z-30 flex w-2.5 touch-none select-none"
       >
-        <ScrollArea.Thumb className="relative flex-1 rounded-full border-2 border-transparent bg-scrollbar bg-clip-content hover:bg-scrollbar-hover" />
+        <ScrollArea.Thumb className={cn('relative flex-1', skin.ScrollAreaThumb)} />
       </ScrollArea.Scrollbar>
       {horizontal && (
         <ScrollArea.Scrollbar orientation="horizontal" className="z-30 flex h-2.5 touch-none flex-col select-none">
-          <ScrollArea.Thumb className="relative flex-1 rounded-full border-2 border-transparent bg-scrollbar bg-clip-content hover:bg-scrollbar-hover" />
+          <ScrollArea.Thumb className={cn('relative flex-1', skin.ScrollAreaThumb)} />
         </ScrollArea.Scrollbar>
       )}
     </ScrollArea.Root>

@@ -1,0 +1,16 @@
+.style-preview[data-preview="glass"] {
+  padding: 0.45rem;
+  background: radial-gradient(ellipse at 18% 6%, color-mix(in srgb, var(--color-accent) 30%, transparent), transparent 75%), var(--color-win);
+}
+
+.style-preview[data-preview="glass"] :is(.style-preview-rail, .style-preview-tools) {
+  background: color-mix(in srgb, var(--color-panel) 58%, transparent);
+  box-shadow: inset 0 1px rgb(255 255 255 / 45%), 0 2px 8px rgb(0 0 0 / 14%);
+  border-radius: 0.65rem;
+}
+
+.style-preview[data-preview="glass"] .style-preview-tools {
+  justify-self: center;
+  padding-inline: 0.75rem;
+  border-radius: 2rem;
+}

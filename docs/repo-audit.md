@@ -62,6 +62,9 @@
 
 ## 三、规范与门禁
 
+- 依据[双主题开发与审计](./style-guide.md#双主题开发与审计)运行 `npm run themes:check`。复核业务组件、公共原语、菜单和第三方内联样式。检查主题目录相互引用、无作用域的视觉规则、缺失部件和动态拼接的工具类。内容颜色和功能测量按实际用途判断。
+- **Must** 包括主题切换破坏编辑状态、遮挡操作、跨主题规则泄漏或部件缺失。**Should** 包括业务层写死装饰属性、同一主题的材质在多处重复实现，以及按外观命名导致的部件误用。单纯审美差异不报。
+
 - `npm run typecheck` / `npm run lint` 全绿（0 error）；改动面自查调试残留（调试用 `console.*`、预览 HTML、临时开关）。
 - UI 采用纪律：不留裸 `<button>` 与手拼 className 的「特例」残留。
 - 文档同步：新表/新事件/新命令进 `docs/schema.md` / `docs/ipc-contract.md` / `docs/development-guide.md`；声明成文规则的文件的域内自查（如 `settingsMeta` 头注释的禁令在其消费域是否被遵守）。

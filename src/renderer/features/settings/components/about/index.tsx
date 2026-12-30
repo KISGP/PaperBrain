@@ -8,6 +8,7 @@ import SectionCard from '@renderer/components/ui/SectionCard'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { fmtBytes } from '@renderer/lib/format'
 import { listen } from '@renderer/lib/ipc'
+import { index as skin } from '@renderer/themes/parts/settings'
 import { type UpdaterSnapshot } from '@shared/updater'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Power, RefreshCw } from 'lucide-react'
@@ -90,7 +91,7 @@ export default function AboutCard() {
         <SettingRow
           label="当前版本"
           control={(
-            <span className="text-md text-muted">
+            <span className={skin.secondary}>
               {snapshot
                 ? `v${snapshot.appVersion}`
                 : '…'}

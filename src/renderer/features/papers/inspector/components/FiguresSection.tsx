@@ -7,6 +7,8 @@ import FigureThumb from '@renderer/features/papers/inspector/components/FigureTh
 import { Section } from '@renderer/features/papers/inspector/components/primitives'
 import { figureCaption, figureImageUrl } from '@renderer/features/papers/inspector/lib/figureUtils'
 import { useFigureJobs } from '@renderer/features/papers/store/figureJobs'
+import { cn } from '@renderer/lib/cn'
+import { FiguresSection as skin } from '@renderer/themes/parts/papers'
 import { type FigureItem } from '@shared/types'
 import { useQuery } from '@tanstack/react-query'
 import { ImageDown } from 'lucide-react'
@@ -100,7 +102,7 @@ export default function FiguresSection({
           caption: figureCaption(it.figure),
         })),
         defaultPage: index,
-        backdrop: 'rgba(0, 0, 0, 0.85)',
+        backdrop: 'var(--preview-overlay)',
         zIndex: 200,
         controller: {
           color:
@@ -137,7 +139,7 @@ export default function FiguresSection({
           type="button"
           size="xs"
           disabled={extracting || !mainIsPdf}
-          className="h-5 px-1"
+          className={cn('h-5', skin.action)}
           onClick={() => {
             if (!paperId || !mainIsPdf)
               return
@@ -160,22 +162,22 @@ export default function FiguresSection({
     >
       {extracting && figureJob
         ? (
-            <div className="mb-2">
-              <div className="mb-1 flex items-center justify-between gap-2 text-2xs text-muted">
-                <span className="min-w-0 truncate">
+            <div className={skin.container}>
+              <div className={cn('flex items-center justify-between', skin.secondary)}>
+                <span className={cn('min-w-0', skin.label)}>
                   {figureJob.totalPages > 0
                     ? `提取中：${figureJob.pdfName}`
                     : '已入队，等待提取…'}
                 </span>
-                <span className="flex-none tabular-nums">
+                <span className={cn('flex-none', skin.label2)}>
                   {figureJob.totalPages > 0
                     ? `${figureJob.page}/${figureJob.totalPages} 页 · ${figureJob.figures} 张`
                     : ''}
                 </span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded bg-hairline">
+              <div className={cn('h-1.5 w-full overflow-hidden', skin.divBgHairline)}>
                 <div
-                  className="h-full bg-accent transition-[width] duration-200"
+                  className={cn('h-full', skin.divBgAccent)}
                   style={{
                     width:
                   `${Math.round((figureJob.page / Math.max(1, figureJob.totalPages)) * 100)}%`,
@@ -184,7 +186,7 @@ export default function FiguresSection({
               </div>
               {figureJob.failed
                 ? (
-                    <div className="mt-1 text-2xs text-danger-text">上一来源提取失败，已跳过</div>
+                    <div className={skin.divTextDangerText}>上一来源提取失败，已跳过</div>
                   )
                 : null}
             </div>
@@ -193,14 +195,14 @@ export default function FiguresSection({
       {figureGroups.length > 0
         ? (
             figureGroups.map(({ kind, label, byPdf }) => (
-              <div key={kind} className="mb-3 last:mb-0">
-                <div className="text-xs font-medium text-accent">{label}</div>
+              <div key={kind} className={skin.container2}>
+                <div className={skin.label3}>{label}</div>
                 {byPdf.map(({ pdfName, items: fs }) => (
-                  <div key={pdfName} className="mt-2">
-                    <div className="mb-1 truncate text-2xs text-faint" title={pdfName}>
+                  <div key={pdfName} className={skin.container3}>
+                    <div className={skin.hint} title={pdfName}>
                       {pdfName}
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className={cn('grid grid-cols-3', skin.container4)}>
                       {fs.map(f => (
                         <FigureThumb
                           key={f.id}
@@ -218,7 +220,7 @@ export default function FiguresSection({
             ))
           )
         : (
-            <div className="text-xs leading-snug text-faint">
+            <div className={skin.hint2}>
               {mainIsPdf
                 ? '尚无提取的图表。'
                 : '主文件不是 PDF，无法提取图表。'}

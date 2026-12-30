@@ -1,5 +1,7 @@
 import MathSegments from '@renderer/components/ui/MathSegments'
 import { latexPreviewAt } from '@renderer/features/latex/lib/latexCursorPreview'
+import { cn } from '@renderer/lib/cn'
+import { LatexCursorPreview as skin } from '@renderer/themes/parts/latex'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { type LatexWorkspaceEntry } from '@shared/types'
 import katex from 'katex'
@@ -34,15 +36,15 @@ function TablePreview({ body }: { body: string }) {
     .map(row => row.trim())
     .filter(Boolean)
   return (
-    <table className="border-collapse border-y border-current text-sm whitespace-nowrap">
+    <table className={cn('whitespace-nowrap', skin.table)}>
       <tbody>
         {rows.map(row => (
-          <tr key={keyFor(row)} className="border-b border-hairline first:font-semibold last:border-none">
+          <tr key={keyFor(row)} className={skin.tr}>
             {row.split(/(?<!\\)&/).map((cell) => {
               const span = /^\\multicolumn\{(\d+)\}\{[^}]*\}\{(.*)\}$/s.exec(cell.trim())
               const value = (span?.[2] ?? cell).trim().replace(/\\([%&_#])/g, '$1').replace(/\\(?:textbf|textit|emph|underline|bestscore)\{([^{}]*)\}/g, '$1')
               return (
-                <td key={keyFor(cell)} colSpan={Number(span?.[1] ?? 1)} className="px-2 py-1 text-center first:text-left">
+                <td key={keyFor(cell)} colSpan={Number(span?.[1] ?? 1)} className={cn('text-center', skin.td)}>
                   <MathSegments parts={value.split(/(\$[^$]+\$)/)} />
                 </td>
               )
@@ -187,10 +189,10 @@ export default function LatexCursorPreview({ previewSettings, editor, fileName, 
   return createPortal(
     <div
       role="tooltip"
-      className="my-1 max-h-[40vh] max-w-[min(720px,100%)] overflow-auto rounded-xl border border-hairline bg-panel p-3 font-sans text-text shadow-lg"
+      className={cn('max-h-[40vh] max-w-[min(720px,100%)] overflow-auto', skin.container)}
     >
       {mathError && (
-        <div className="line-clamp-3 w-[min(520px,65vw)] text-sm leading-5 wrap-anywhere whitespace-normal text-danger-text">
+        <div className={cn('w-[min(520px,65vw)] wrap-anywhere whitespace-normal', skin.divTextDangerText)}>
           {mathError}
         </div>
       )}
@@ -210,7 +212,7 @@ export default function LatexCursorPreview({ previewSettings, editor, fileName, 
             </div>
           )
         : (
-            <span className="text-sm text-muted">
+            <span className={skin.secondary}>
               无法预览图片 ·
               {item.body}
             </span>

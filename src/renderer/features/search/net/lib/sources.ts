@@ -4,6 +4,7 @@
  * main 域 findSource 以 shared 源 id 契约为键的 Record 注册表，id 契约编译期对齐。
  */
 
+import { sources as skin } from '@renderer/themes/parts/search'
 import { SEARCH_API_KEY_SETTINGS } from '@shared/search/net/keys'
 import { type SearchSourceId } from '@shared/search/net/sources'
 import { type Settings } from '@shared/types'
@@ -48,13 +49,13 @@ const SOURCE_DEFS: { [K in SearchSourceId]: SearchSourceDef & { id: K } } = {
     id: 'arxiv',
     label: 'arXiv',
     icon: 'assets/arxiv.png',
-    badgeCls: 'text-[#b3261e] bg-[#fbe9e7]',
+    badgeCls: skin.badgeCls,
   },
   openalex: {
     id: 'openalex',
     label: 'OpenAlex',
     icon: 'assets/openalex.png',
-    badgeCls: 'text-[#1f6fb2] bg-[#e7f1fb]',
+    badgeCls: skin.badgeCls2,
     credential: {
       key: SEARCH_API_KEY_SETTINGS.openalex,
       required: false,
@@ -67,7 +68,7 @@ const SOURCE_DEFS: { [K in SearchSourceId]: SearchSourceDef & { id: K } } = {
     id: 'pubmed',
     label: 'PubMed',
     icon: 'assets/pubmed.png',
-    badgeCls: 'text-[#20558a] bg-[#e7f0f8]',
+    badgeCls: skin.badgeCls3,
     credential: {
       key: SEARCH_API_KEY_SETTINGS.pubmed,
       required: false,
@@ -79,7 +80,7 @@ const SOURCE_DEFS: { [K in SearchSourceId]: SearchSourceDef & { id: K } } = {
     id: 'scopus',
     label: 'Elsevier',
     icon: 'assets/elsevier.png',
-    badgeCls: 'text-[#9a5b00] bg-[#fbf0dd]',
+    badgeCls: skin.badgeCls4,
     credential: {
       key: SEARCH_API_KEY_SETTINGS.elsevier,
       required: true,
@@ -91,7 +92,7 @@ const SOURCE_DEFS: { [K in SearchSourceId]: SearchSourceDef & { id: K } } = {
     id: 'crossref',
     label: 'Crossref',
     icon: 'assets/Crossref.png',
-    badgeCls: 'text-[#3a6a3a] bg-[#e9f3e9]',
+    badgeCls: skin.badgeCls5,
   },
   google_scholar: {
     id: 'google_scholar',

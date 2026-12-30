@@ -11,6 +11,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { useRssImportStore } from '@renderer/features/rss/store'
 import { cn } from '@renderer/lib/cn'
 import { startPdfDownload } from '@renderer/store/pdfDownload'
+import { RssView as skin } from '@renderer/themes/parts/rss'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { type FeedItem } from '@shared/types'
@@ -100,7 +101,7 @@ interface RssRowProps {
  * @description 操作图标按钮基线样式。
  */
 const OP_CLS
-  = 'flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-muted transition-colors hover:border-panel-border hover:bg-panel hover:text-text'
+  = `flex h-7 w-7 items-center justify-center ${skin.OPCLS}`
 
 /**
  * 单条订阅条目行（虚拟列表行组件）。
@@ -130,37 +131,37 @@ function RssRow({
   const translating = translatingIds.has(it.id)
   const importing = importingIds.has(it.id)
   return (
-    <div style={style} className="group border-b border-hairline ">
-      <div className="flex items-start gap-2.5 px-10 py-3">
+    <div style={style} className={cn('group', skin.divBorderB)}>
+      <div className={cn('flex items-start', skin.container)}>
         <span
           className={cn(
-            'mt-1.75 size-1.5 flex-none rounded-full',
-            it.unread ? 'bg-accent' : 'bg-transparent',
+            `flex-none ${skin.label}`,
+            it.unread ? skin.spanBgAccent : skin.spanBgTransparent,
           )}
         />
         <div className="group/entry min-w-0 flex-1 select-text">
           {/* 标题 + 已入库徽标 */}
-          <div className="flex items-start gap-2">
-            <span className="min-w-0 flex-1 text-lg leading-[1.45] font-semibold text-text">
+          <div className={cn('flex items-start', skin.container2)}>
+            <span className={cn('min-w-0 flex-1', skin.heading)}>
               {it.title}
             </span>
             {it.status === 'imported'
               ? (
-                  <span className="mt-px inline-flex h-4.5 flex-none items-center rounded bg-blue-soft px-1.5 text-xs leading-none font-medium text-accent">
+                  <span className={cn('inline-flex h-4.5 flex-none items-center', skin.spanBgBlueSoft)}>
                     已入库
                   </span>
                 )
               : null}
           </div>
           {/* 作者（单行羽化）+ 日期（右侧固定） */}
-          <div className="mt-1.5 flex items-center gap-3">
+          <div className={cn('flex items-center', skin.container3)}>
             <span
-              className="min-w-0 flex-1 overflow-hidden text-sm leading-[1.4] text-muted"
+              className={cn('min-w-0 flex-1 overflow-hidden', skin.secondary)}
               style={FADE_MASK}
             >
               {authorsSummary(it.authors)}
             </span>
-            <span className="flex-none text-sm leading-[1.4] text-faint tabular-nums">
+            <span className={cn('flex-none', skin.hint)}>
               {fmtDate(it.publishedAt)}
             </span>
           </div>
@@ -169,7 +170,7 @@ function RssRow({
             ? (
                 <div
                   className={cn(
-                    'mt-1.5 max-h-max overflow-hidden text-base leading-[1.6] whitespace-pre-wrap text-muted transition-[height] duration-300 ease-out [interpolate-size:allow-keywords]',
+                    `max-h-max overflow-hidden whitespace-pre-wrap [interpolate-size:allow-keywords] ${skin.secondary2}`,
                     open ? 'h-auto' : 'h-[2lh]',
                   )}
                 >
@@ -178,7 +179,7 @@ function RssRow({
               )
             : null}
           {/* 操作行：纯图标常显（展开/收起 在最左，紧跟入库、查看原文、翻译） */}
-          <div className="mt-2 flex items-center gap-1.5">
+          <div className={cn('flex items-center', skin.container4)}>
             {it.summary
               ? (
                   <Button
@@ -202,7 +203,7 @@ function RssRow({
                     type="button"
                     disabled
                     title="已在库"
-                    className={cn(OP_CLS, 'cursor-default text-accent opacity-60')}
+                    className={cn(OP_CLS, `cursor-default ${skin.accent}`)}
                   >
                     <Check size={15} />
                   </Button>
@@ -216,12 +217,12 @@ function RssRow({
                     title="入库"
                     className={cn(
                       OP_CLS,
-                      'text-accent hover:border-accent-line hover:bg-blue-soft disabled:opacity-60',
+                      skin.accent2,
                     )}
                   >
                     {importing
                       ? (
-                          <RefreshCw size={15} className="animate-spin" />
+                          <RefreshCw size={15} className={skin.RefreshCw} />
                         )
                       : (
                           <Plus size={15} />
@@ -239,13 +240,13 @@ function RssRow({
                     title={showTranslated ? '显示原文' : '翻译摘要'}
                     className={cn(
                       OP_CLS,
-                      showTranslated && 'text-accent',
-                      'disabled:opacity-60',
+                      showTranslated && skin.accent3,
+                      skin.action,
                     )}
                   >
                     {translating
                       ? (
-                          <RefreshCw size={15} className="animate-spin" />
+                          <RefreshCw size={15} className={skin.RefreshCw} />
                         )
                       : (
                           <Languages size={15} />
@@ -560,14 +561,14 @@ export default function RssView() {
   }
 
   return (
-    <div className="absolute inset-0 flex flex-col overflow-hidden bg-panel">
+    <div className={cn('absolute inset-0 flex flex-col overflow-hidden', skin.panel)}>
       <div
         className={cn(
-          'relative z-40 flex flex-none items-center gap-2 border-b border-hairline py-2 pr-titlebar-reserve pl-10',
+          `workspace-bar relative z-40 flex flex-none items-center ${skin.workspaceBar}`,
         )}
         data-drag-region
       >
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [-webkit-app-region:drag]">
+        <div className={cn('flex min-w-0 flex-1 items-center overflow-x-auto [-webkit-app-region:drag]', skin.container5)}>
           {tabs.map((t) => {
             const on = selectedFeed === t.id
             return (
@@ -583,22 +584,22 @@ export default function RssView() {
                   ? `上次刷新失败：${t.error}`
                   : undefined}
                 className={cn(
-                  'flex h-7 flex-none items-center gap-1.5 rounded-md px-2.5 text-base transition-colors [-webkit-app-region:no-drag]',
+                  `flex h-7 flex-none items-center [-webkit-app-region:no-drag] ${skin.action2}`,
                   on
-                    ? 'bg-selected text-text'
-                    : 'text-muted hover:bg-hover hover:text-text',
+                    ? skin.ButtonBgSelected
+                    : skin.secondary3,
                 )}
               >
-                <span className="max-w-48 truncate">{t.title}</span>
+                <span className={cn('max-w-48', skin.label2)}>{t.title}</span>
                 {t.error
-                  ? <span className="size-1.5 flex-none rounded-full bg-danger" />
+                  ? <span className={cn('flex-none', skin.label3)} />
                   : null}
                 {t.unread > 0
                   ? (
                       <span
                         className={cn(
-                          'rounded-full px-1.5 text-xs leading-[1.1rem]',
-                          on ? 'bg-accent text-white' : 'bg-chipbg text-muted',
+                          skin.label4,
+                          on ? skin.spanBgAccent2 : skin.chip,
                         )}
                       >
                         {t.unread > 99
@@ -619,7 +620,7 @@ export default function RssView() {
           aria-pressed={unreadOnly}
           className={cn(
             'flex-none',
-            unreadOnly && 'bg-selected text-text',
+            unreadOnly && skin.ButtonBgSelected,
             '[-webkit-app-region:no-drag]',
           )}
           title="仅看未读"
@@ -649,7 +650,7 @@ export default function RssView() {
             ? '刷新全部源'
             : '刷新当前源'}
         >
-          <RefreshCw size={14} className={cn(refreshing && 'animate-spin')} />
+          <RefreshCw size={14} className={cn(refreshing && skin.RefreshCw)} />
           {refreshing ? '刷新中' : '刷新'}
         </Button>
         <TitlebarControlsSlot />
@@ -659,15 +660,15 @@ export default function RssView() {
       <div className="min-h-0 flex-1">
         {itemsQuery.isLoading
           ? (
-              <div className="py-10 text-center text-base text-faint">
+              <div className={cn('text-center', skin.hint2)}>
                 加载中…
               </div>
             )
           : items.length === 0
             ? (
-                <div className="flex flex-col items-center gap-2 py-16 text-faint">
+                <div className={cn('flex flex-col items-center', skin.hint3)}>
                   <Inbox size={28} />
-                  <span className="text-base">
+                  <span className={skin.label5}>
                     {unreadOnly ? '没有未读条目' : '暂无订阅内容'}
                   </span>
                 </div>

@@ -16,6 +16,7 @@ import { reportDocumentState, watchDocument } from '@renderer/lib/documentServic
 import { logger } from '@renderer/lib/logger'
 import { ensureMonacoConfigured } from '@renderer/lib/monaco'
 import { isUiMotionReduced } from '@renderer/lib/motion'
+import { MarkdownEditor as skin } from '@renderer/themes/parts/markdown'
 import { type Editor } from '@tiptap/core'
 import { type TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
 import gsap from 'gsap'
@@ -458,14 +459,14 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
   if (status === 'loading') {
     return loadingVisibleFor === loadingKey
       ? <ReaderLoading label="正在加载笔记…" />
-      : <div className="h-full bg-panel" aria-busy="true" />
+      : <div className={cn('h-full', skin.panel)} aria-busy="true" />
   }
   if (status === 'error') {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 px-10 text-center">
-        <FileWarning size={24} className="text-danger-text" />
-        <div className="text-base text-text">无法打开此笔记</div>
-        <div className="max-w-xl text-sm wrap-break-word text-faint">{error}</div>
+      <div className={cn('flex h-full flex-col items-center justify-center text-center', skin.container)}>
+        <FileWarning size={24} className={skin.FileWarning} />
+        <div className={skin.container2}>无法打开此笔记</div>
+        <div className={cn('max-w-xl wrap-break-word', skin.hint)}>{error}</div>
       </div>
     )
   }
@@ -479,16 +480,16 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
         aria-hidden={!tocOpen}
       >
         <div
-          className="flex h-full flex-col border-r border-hairline bg-panel"
+          className="document-nav flex h-full flex-col"
           style={{ width: TOC_W }}
         >
-          <div className="flex h-10 flex-none items-center border-b border-hairline px-3 text-sm text-faint">
+          <div className={cn('flex h-10 flex-none items-center', skin.divBorderB)}>
             目录
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto py-1">
+          <div className={cn('min-h-0 flex-1 overflow-y-auto', skin.container3)}>
             {toc.length === 0
               ? (
-                  <div className="px-3 py-2 text-sm text-faint">暂无标题</div>
+                  <div className={skin.hint2}>暂无标题</div>
                 )
               : (
                   toc.map((a, i) => (
@@ -498,9 +499,9 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
                       type="button"
                       onClick={() => jumpToc(i)}
                       className={cn(
-                        'block w-full cursor-pointer truncate border-0 bg-transparent py-1 pr-2 text-left text-base text-text transition-colors outline-none hover:bg-hover ',
+                        `block w-full cursor-pointer text-left ${skin.ButtonBorder0}`,
                         a.originalLevel === 1
-                          ? 'font-medium'
+                          ? skin.label
                           : '',
                       )}
                       style={{
@@ -515,7 +516,7 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
           </div>
         </div>
       </div>
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-panel">
+      <div className={cn('relative flex min-h-0 min-w-0 flex-1 flex-col', skin.panel)}>
         {missing && <DocumentRecovery paperId={paperId} fileName={fileName} content={() => contentRef.current} restored={reloadFromDisk} />}
         {undoMerge && value === undoMerge.after && (
           <Button onClick={() => {
@@ -529,7 +530,7 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
         )}
         {compare && externalConflict !== null && <DiffEditor height="40vh" original={externalConflict} modified={value} options={{ readOnly: true }} />}
         {externalConflict !== null && (
-          <div role="alert" className="border-warning/30 bg-warning/10 flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm text-text">
+          <div role="alert" className={cn('flex flex-wrap items-center', skin.divBorderWarning)}>
             <Button onClick={() => {
               ensureMonacoConfigured()
               setCompare(v => !v)
@@ -537,7 +538,7 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
             >
               比较修改
             </Button>
-            <span className="mr-auto">笔记在其他位置已更新，你的未保存修改仍保留。</span>
+            <span className={skin.label2}>笔记在其他位置已更新，你的未保存修改仍保留。</span>
             <Button type="button" variant="ghost" size="sm" onClick={useDiskVersion}>使用磁盘版本</Button>
             <Button type="button" size="sm" onClick={keepLocalVersion}>保留我的修改</Button>
           </div>
@@ -546,7 +547,7 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
           ref={scrollRef}
           style={{ '--md-note-zoom': zoomScale } as CSSProperties}
           className={cn(
-            'relative min-h-0 flex-1 bg-panel',
+            `relative min-h-0 flex-1 ${skin.panel}`,
             sourceMode ? 'overflow-hidden' : 'overflow-y-auto',
           )}
         >
@@ -558,7 +559,7 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
               documentName={fileName}
               placeholder="开始编写笔记…"
               className="min-h-full"
-              contentClassName="md-note-page mx-auto max-w-[53.75rem] px-14 py-10"
+              contentClassName={`md-note-page max-w-[53.75rem] ${skin.MarkdownInput}`}
               doc
               paperReferences
               autoFocus
@@ -584,12 +585,12 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
             </ErrorBoundary>
           )}
         </div>
-        <div className="flex flex-none items-center border-t border-hairline">
+        <div className={cn('flex flex-none items-center', skin.divBorderT)}>
           <Button
             variant="ghost"
             size="icon-sm"
             type="button"
-            className="rounded-none"
+            className={skin.action}
             aria-label={sourceMode ? '切换到排版编辑' : '编辑 Markdown 源码'}
             aria-pressed={sourceMode}
             title={sourceMode ? '切换到排版编辑' : '编辑 Markdown 源码'}
@@ -608,7 +609,7 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
                   <Code size={15} aria-hidden="true" />
                 )}
           </Button>
-          <div className="ml-auto flex items-center">
+          <div className={cn('flex items-center', skin.container4)}>
             {!sourceMode && countEditor && !countEditor.isDestroyed && <MarkdownWordCount editor={countEditor} />}
             <MarkdownZoomControls scale={zoomScale} onStep={stepZoom} />
           </div>

@@ -3,6 +3,8 @@
  */
 
 import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
+import { ContextUsageMeter as skin } from '@renderer/themes/parts/agent'
 import { type AgentContextUsage } from '@shared/types'
 import { useEffect, useId, useRef, useState } from 'react'
 
@@ -50,11 +52,11 @@ export function ContextUsageMeter({ usage }: { usage: AgentContextUsage }) {
         aria-expanded={open}
         aria-controls={detailsId}
         onClick={() => setOpen(value => !value)}
-        className="flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2 text-[12px] text-muted transition-colors hover:bg-text/8 hover:text-text aria-expanded:bg-text/8 aria-expanded:text-text"
+        className={cn('flex h-6.5 cursor-pointer items-center', skin.action)}
         title="查看上下文用量"
       >
-        <svg viewBox="0 0 24 24" className="size-4 flex-none -rotate-90" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-faint/40" />
+        <svg viewBox="0 0 24 24" className={cn('flex-none', skin.svg)} aria-hidden="true">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2.5" className={skin.circle} />
           <circle
             cx="12"
             cy="12"
@@ -65,7 +67,7 @@ export function ContextUsageMeter({ usage }: { usage: AgentContextUsage }) {
             strokeDasharray={circumference}
             strokeDashoffset={circumference * (1 - ringPercent / 100)}
             strokeLinecap="round"
-            className="text-accent"
+            className={skin.circle2}
           />
         </svg>
         <span>
@@ -78,34 +80,34 @@ export function ContextUsageMeter({ usage }: { usage: AgentContextUsage }) {
           id={detailsId}
           role="dialog"
           aria-label="上下文用量详情"
-          className="shadow-float absolute right-0 bottom-full z-40 mb-2 w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-panel-border bg-panel p-3 text-xs"
+          className={cn('absolute right-0 bottom-full z-40 w-60 max-w-[calc(100vw-2rem)]', skin.container)}
         >
-          <div className="mb-2 font-semibold text-text">上下文用量</div>
-          <div className="flex items-center justify-between gap-3 py-0.5 text-muted">
+          <div className={skin.heading}>上下文用量</div>
+          <div className={cn('flex items-center justify-between', skin.secondary)}>
             <span>已使用</span>
-            <span className="text-text tabular-nums">
+            <span className={skin.label}>
               {tokenCount(usage.used)}
               {' tokens'}
             </span>
           </div>
-          <div className="flex items-center justify-between gap-3 py-0.5 text-muted">
+          <div className={cn('flex items-center justify-between', skin.secondary)}>
             <span>窗口容量</span>
-            <span className="text-text tabular-nums">
+            <span className={skin.label}>
               {tokenCount(usage.size)}
               {' tokens'}
             </span>
           </div>
-          <div className="flex items-center justify-between gap-3 py-0.5 text-muted">
+          <div className={cn('flex items-center justify-between', skin.secondary)}>
             <span>使用率</span>
-            <span className="text-text tabular-nums">
+            <span className={skin.label}>
               {percent}
               %
             </span>
           </div>
           {usage.cost && (
-            <div className="mt-2 flex items-center justify-between gap-3 border-t border-hairline pt-2 text-muted">
+            <div className={cn('flex items-center justify-between', skin.divBorderT)}>
               <span>累计成本</span>
-              <span className="text-text tabular-nums">
+              <span className={skin.label}>
                 {usage.cost.amount.toLocaleString(undefined, { maximumFractionDigits: 6 })}
                 {' '}
                 {usage.cost.currency}

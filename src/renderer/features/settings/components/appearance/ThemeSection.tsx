@@ -3,19 +3,26 @@
  */
 
 import { useApp } from '@renderer/app/hooks/useApp'
+import { Button } from '@renderer/components/ui/Button'
 import { ModalPresence } from '@renderer/components/ui/ModalShell'
 import SectionCard from '@renderer/components/ui/SectionCard'
 import Segmented from '@renderer/components/ui/Segmented'
 import CustomSchemeDialog from '@renderer/features/settings/components/appearance/CustomSchemeDialog'
 import ThemeSchemeSelect from '@renderer/features/settings/components/appearance/ThemeSchemeSelect'
 import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
+import { cn } from '@renderer/lib/cn'
+import { logger } from '@renderer/lib/logger'
 import { saveSetting } from '@renderer/lib/settings'
+import { ThemeSection as skin } from '@renderer/themes/parts/settings'
 import {
+  broadcastUiStyle,
   broadcastUiTheme,
   broadcastUiThemeScheme,
   normalizeTheme,
   THEME_OPTIONS,
-} from '@renderer/lib/theme'
+  useUiStyle,
+} from '@renderer/themes/runtime'
+import { UI_STYLE, type UiStyle } from '@shared/lib/settingsMeta'
 import {
   customSchemePair,
   customSchemeRef,
@@ -32,6 +39,10 @@ import {
 import { type ThemeSetting } from '@shared/types'
 import { nanoid } from 'nanoid'
 import { useState } from 'react'
+import toast from 'react-hot-toast'
+import './ThemePreview.css'
+import '@renderer/themes/classic/preview.css'
+import '@renderer/themes/glass/preview.css'
 
 /**
  * @description 新建自定义方案的默认名称：按现有数量取下一个未被占用的「自定义 N」。
@@ -48,6 +59,24 @@ function nextCustomSchemeName(customs: readonly CustomThemeScheme[]): string {
  */
 export default function ThemeSection() {
   const { settings } = useApp()
+  const style = useUiStyle()
+  const [saving, setSaving] = useState(false)
+  const chooseStyle = async (next: UiStyle) => {
+    if (saving || next === style)
+      return
+    setSaving(true)
+    try {
+      if (await saveSetting({ uiStyle: next }))
+        broadcastUiStyle(next)
+    }
+    catch (error) {
+      logger().error('[ui-style-changed] 广播失败', String(error))
+      toast.error('应用主题已保存，其他窗口未能同步')
+    }
+    finally {
+      setSaving(false)
+    }
+  }
   const themeSetting = normalizeTheme(settings.theme)
   const customSchemes = normalizeCustomSchemes(settings.themeSchemeCustom)
   const schemeRef = normalizeThemeSchemeRef(settings.themeScheme)
@@ -128,13 +157,49 @@ export default function ThemeSection() {
 
   return (
     <>
+      <GroupCaption>应用主题</GroupCaption>
+      <SectionCard>
+        <div className="style-options" role="group" aria-label="应用主题" aria-busy={saving}>
+          {UI_STYLE.options.map(option => (
+            <Button
+              variant="ghost"
+              className={cn('grid h-auto w-full min-w-0 grid-cols-1', skin.action)}
+              type="button"
+              key={option.value}
+              disabled={saving}
+              aria-pressed={style === option.value}
+              onClick={() => void chooseStyle(option.value)}
+            >
+              <span className="style-preview" data-preview={option.value} aria-hidden="true">
+                <span className="style-preview-rail">
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="style-preview-tools">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="style-preview-list">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              </span>
+              <span className="style-label">{option.label}</span>
+            </Button>
+          ))}
+        </div>
+      </SectionCard>
       <GroupCaption>配色</GroupCaption>
       <SectionCard>
         <SettingRow
-          label="主题"
+          label="明暗模式"
           control={(
             <Segmented
-              label="主题"
+              label="明暗模式"
               value={themeSetting}
               options={THEME_OPTIONS}
               onChange={saveTheme}

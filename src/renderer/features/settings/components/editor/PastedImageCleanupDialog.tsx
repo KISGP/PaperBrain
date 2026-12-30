@@ -6,7 +6,9 @@ import { Button } from '@renderer/components/ui/Button'
 import Checkbox from '@renderer/components/ui/Checkbox'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { cn } from '@renderer/lib/cn'
+import { PastedImageCleanupDialog as skin } from '@renderer/themes/parts/settings'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { type UnreferencedPastedImageCandidate } from '@shared/types'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
@@ -111,46 +113,46 @@ export default function PastedImageCleanupDialog({ open, onClose }: { open: bool
           onDismiss={close}
           dismissOnBackdrop
           escClose
-          panelClassName="flex max-h-[82vh] w-[48rem] flex-col overflow-hidden p-0"
+          panelClassName={`flex max-h-[82vh] w-[48rem] flex-col overflow-hidden ${skin.ModalShell}`}
         >
-          <div className="flex items-center justify-between border-b border-panel-border px-5 py-4">
-            <div id="pasted-image-cleanup-title" className="text-md font-semibold text-text">清理未引用图片</div>
+          <div className={cn('flex items-center justify-between', skin.divBorderB)}>
+            <div id="pasted-image-cleanup-title" className={skin.heading}>清理未引用图片</div>
             <Button type="button" variant="ghost" size="sm" onClick={toggleAll} disabled={query.isFetching || candidates.length === 0}>
               {allSelected ? '取消全选' : '全选'}
             </Button>
           </div>
-          <div className="px-5 pt-3 text-sm text-muted">
+          <div className={skin.secondary}>
             扫描已保存的 Markdown 笔记和白板内容。清理前请先等待打开中的文档自动保存。
           </div>
-          <div className="min-h-36 flex-1 overflow-y-auto px-5 py-4">
+          <div className={cn('min-h-36 flex-1 overflow-y-auto', skin.container)}>
             {query.isFetching
-              ? <div className="py-10 text-center text-sm text-muted">正在扫描图片引用…</div>
+              ? <div className={cn('text-center', skin.secondary2)}>正在扫描图片引用…</div>
               : query.isError
                 ? (
-                    <div role="alert" className="py-8 text-center text-sm text-danger">
+                    <div role="alert" className={cn('text-center', skin.danger)}>
                       扫描失败：
                       {query.error instanceof Error
                         ? query.error.message
                         : String(query.error)}
-                      <div className="mt-3">
+                      <div className={skin.container2}>
                         <Button variant="ghost" size="sm" onClick={() => void query.refetch()}>重试</Button>
                       </div>
                     </div>
                   )
                 : candidates.length === 0
-                  ? <div className="py-10 text-center text-sm text-muted">没有发现未引用的粘贴图片。</div>
+                  ? <div className={cn('text-center', skin.secondary2)}>没有发现未引用的粘贴图片。</div>
                   : (
-                      <div className="space-y-4">
+                      <div className={skin.container3}>
                         {grouped.map(([paperId, group]) => (
-                          <section key={paperId} className="overflow-hidden rounded-md border border-panel-border">
-                            <div className="truncate border-b border-panel-border bg-chipbg px-3 py-2 text-sm font-medium text-text" title={group.title}>
+                          <section key={paperId} className={cn('overflow-hidden', skin.sectionRoundedMd)}>
+                            <div className={skin.divBorderB2} title={group.title}>
                               {group.title}
                             </div>
-                            <div className="divide-y divide-panel-border">
+                            <div className={skin.container4}>
                               {group.candidates.map((candidate) => {
                                 const key = candidateKey(candidate)
                                 return (
-                                  <label key={key} className="flex cursor-pointer items-center gap-2 px-3 py-2 hover:bg-hover">
+                                  <label key={key} className={cn('flex cursor-pointer items-center', skin.label)}>
                                     <Checkbox
                                       checked={selected.has(key)}
                                       disabled={deleting}
@@ -166,7 +168,7 @@ export default function PastedImageCleanupDialog({ open, onClose }: { open: bool
                                         })
                                       }}
                                     />
-                                    <span className="min-w-0 truncate text-sm text-text" title={candidate.fileName}>{candidate.fileName}</span>
+                                    <span className={cn('min-w-0', skin.label2)} title={candidate.fileName}>{candidate.fileName}</span>
                                   </label>
                                 )
                               })}
@@ -176,15 +178,15 @@ export default function PastedImageCleanupDialog({ open, onClose }: { open: bool
                       </div>
                     )}
             {failures.length > 0 && (
-              <div role="alert" className="mt-4 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+              <div role="alert" className={skin.container5}>
                 <div>以下图片未能清理：</div>
-                <ul className="mt-1 list-inside list-disc space-y-1">
+                <ul className={cn('list-inside list-disc', skin.ul)}>
                   {failures.map(failure => <li key={failure} className="break-all">{failure}</li>)}
                 </ul>
               </div>
             )}
           </div>
-          <div className="border-t border-panel-border px-5 py-4">
+          <div className={skin.divBorderT}>
             <DialogFooter
               cancel={{ label: '关闭', onClick: close, disabled: deleting }}
               confirm={{

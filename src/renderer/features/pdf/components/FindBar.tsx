@@ -8,6 +8,7 @@ import { Input } from '@renderer/components/ui/Input'
 import { Spinner } from '@renderer/components/ui/Spinner'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
+import { FindBar as skin } from '@renderer/themes/parts/pdf'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 
@@ -16,6 +17,8 @@ import { useEffect, useRef } from 'react'
  * @remarks 按钮一律 onMouseDown preventDefault，点击后焦点保持在输入框（浏览器同款）。
  */
 export default function FindBar({
+  top,
+  onHeight,
   query,
   onQueryChange,
   caseSensitive,
@@ -28,6 +31,10 @@ export default function FindBar({
   onClose,
   focusEpoch,
 }: {
+  /** 工具栏占用的顶部空间。 */
+  top: number
+  /** 上报定位时需要避开的高度。 */
+  onHeight: (height: number) => void
   /** 搜索词（受控；输入即搜由宿主防抖触发） */
   query: string
   onQueryChange: (v: string) => void
@@ -46,6 +53,18 @@ export default function FindBar({
   /** 大于 0 时聚焦输入框并全选（Ctrl+F 重复唤出回焦用） */
   focusEpoch: number
 }) {
+  const barRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const bar = barRef.current
+    if (!bar || !top)
+      return
+    const observer = new ResizeObserver(() => onHeight(bar.offsetHeight + 8))
+    observer.observe(bar)
+    return () => {
+      observer.disconnect()
+      onHeight(0)
+    }
+  }, [top, onHeight])
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (focusEpoch > 0) {
@@ -55,8 +74,8 @@ export default function FindBar({
   }, [focusEpoch])
   const stop = (e: React.MouseEvent): void => e.preventDefault()
   return (
-    <div className="absolute top-3 right-4 z-40 w-80 rounded-md border border-panel-border bg-panel p-2 shadow-pb-float">
-      <div className="flex items-center gap-1">
+    <div ref={barRef} style={{ top: top || undefined }} className={cn('canvas-tools absolute top-3 right-4 z-40 w-80 max-w-[calc(100%-2rem)]', skin.container)}>
+      <div className={cn('flex items-center', skin.container2)}>
         <Input
           ref={inputRef}
           value={query}
@@ -81,13 +100,13 @@ export default function FindBar({
             }
           }}
         />
-        <span className="flex-none text-sm text-faint tabular-nums">
+        <span className={cn('flex-none', skin.hint)}>
           {total > 0
             ? `${current + 1}/${total}`
             : '0/0'}
         </span>
         {searching
-          ? <Spinner className="size-3.5 flex-none text-faint" />
+          ? <Spinner className={cn('flex-none', skin.Spinner)} />
           : null}
         <Button variant="ghost" size="icon-sm" title="上一个（Shift+Enter）" aria-label="上一个" onMouseDown={stop} onClick={onPrev}>
           <ChevronUp />
@@ -103,9 +122,9 @@ export default function FindBar({
           aria-pressed={caseSensitive}
           onMouseDown={stop}
           onClick={onToggleCase}
-          className={cn(caseSensitive && 'bg-hover text-accent')}
+          className={cn(caseSensitive && skin.action)}
         >
-          <span className="text-xs leading-none font-medium">Aa</span>
+          <span className={skin.label}>Aa</span>
         </Button>
         <Button variant="ghost" size="icon-sm" title="关闭（Esc）" aria-label="关闭查找" onMouseDown={stop} onClick={onClose}>
           <X />

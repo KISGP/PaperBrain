@@ -6,7 +6,8 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
-import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/styles/menu'
+import { ThemeSchemeSelect as skin } from '@renderer/themes/parts/settings'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { customSchemeRef, type CustomThemeScheme, isCustomSchemeRef, radixSchemeCore, schemeCoresOf, THEME_SCHEMES, type ThemeSchemeCore, type ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import { Check, ChevronDown, MoreHorizontal, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -16,11 +17,11 @@ const SWATCH_KEYS = ['bg', 'accent', 'text', 'panel'] as const
 
 function Swatches({ colors, compact }: { colors: ThemeSchemeCore, compact?: boolean }) {
   return (
-    <span className="flex flex-none items-center gap-0.75" aria-hidden>
+    <span className={cn('flex flex-none items-center', skin.label)} aria-hidden>
       {SWATCH_KEYS.map(key => (
         <span
           key={key}
-          className={cn('rounded border border-chipborder', compact ? 'size-2.75' : 'size-3')}
+          className={cn(skin.spanBorderChipborder, compact ? skin.label2 : skin.label3)}
           style={{ backgroundColor: colors[key] }}
         />
       ))}
@@ -61,13 +62,13 @@ export default function ThemeSchemeSelect({
           variant="ghost"
           className={cn(
             inputVariants({ size: 'field' }),
-            'flex w-full cursor-pointer items-center justify-between gap-2 font-normal hover:bg-panel',
+            `flex w-full cursor-pointer items-center justify-between ${skin.ButtonFontNormal}`,
           )}
           aria-label="配色方案"
         >
           <Swatches colors={schemeCoresOf(value, customs).light} compact />
-          <span className="min-w-0 flex-1 truncate text-left">{currentName}</span>
-          <ChevronDown className="flex-none text-muted" />
+          <span className={cn('min-w-0 flex-1 text-left', skin.label4)}>{currentName}</span>
+          <ChevronDown className={cn('flex-none', skin.ChevronDown)} />
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -88,9 +89,9 @@ export default function ThemeSchemeSelect({
                 onSelect={() => onChange(scheme.id)}
               >
                 <Swatches colors={scheme.light} />
-                <span className="min-w-0 flex-1 truncate">{scheme.name}</span>
+                <span className={cn('min-w-0 flex-1', skin.label4)}>{scheme.name}</span>
                 {active
-                  ? <Check size={13} className="flex-none text-accent" />
+                  ? <Check size={13} className={cn('flex-none', skin.Check)} />
                   : null}
               </DropdownMenu.Item>
             )
@@ -102,7 +103,7 @@ export default function ThemeSchemeSelect({
             return (
               <DropdownMenu.Item
                 key={custom.id}
-                className={cn(menuItemCls(active), 'pr-1')}
+                className={cn(menuItemCls(active), skin.DropdownMenuItem)}
                 onSelect={() => {
                   /* 管理钮的点击优先在 onClick 处理；此处兜底打开编辑并拦掉选中 */
                   if (manageRef.current === custom.id) {
@@ -117,15 +118,15 @@ export default function ThemeSchemeSelect({
                 <Swatches
                   colors={radixSchemeCore(custom.neutral, custom.accent, 'light')}
                 />
-                <span className="min-w-0 flex-1 truncate">{custom.name}</span>
+                <span className={cn('min-w-0 flex-1', skin.label4)}>{custom.name}</span>
                 {active
-                  ? <Check size={13} className="flex-none text-accent" />
+                  ? <Check size={13} className={cn('flex-none', skin.Check)} />
                   : null}
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  className="size-5 flex-none"
+                  className={cn('flex-none', skin.action)}
                   aria-label={`管理 ${custom.name}`}
                   title={`管理 ${custom.name}`}
                   onPointerDown={(event) => {
@@ -148,8 +149,8 @@ export default function ThemeSchemeSelect({
             )
           })}
           <DropdownMenu.Item className={menuItemCls(false)} onSelect={onCreate}>
-            <Plus size={13} className="flex-none text-muted" />
-            <span className="min-w-0 flex-1 truncate">新建自定义…</span>
+            <Plus size={13} className={cn('flex-none', skin.Plus)} />
+            <span className={cn('min-w-0 flex-1', skin.label4)}>新建自定义…</span>
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

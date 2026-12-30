@@ -11,6 +11,8 @@ import { getAbsolutePosition, getNodeSize } from '@renderer/features/whiteboard/
 import { isBorderStyle, isCanvasBackgroundStyle, isCanvasLineType, isCanvasSide } from '@renderer/features/whiteboard/lib/guards'
 import { readBooleanPreference, readEnumPreference, writeBooleanPreference, writeEnumPreference } from '@renderer/features/whiteboard/lib/preferences'
 import { type CanvasSnapshot, type ContextMenuState, type WhiteboardActions, type WhiteboardCanvasProps, type WhiteboardEdge, type WhiteboardNode } from '@renderer/features/whiteboard/types'
+import { cn } from '@renderer/lib/cn'
+import { WhiteboardCanvas as skin } from '@renderer/themes/parts/whiteboard'
 import { Background, BackgroundVariant, type Connection, ConnectionLineType, ConnectionMode, type FinalConnectionState, MarkerType, type OnConnectStartParams, ReactFlow, reconnectEdge, SelectionMode, useReactFlow, useReactFlowStoreApi, type XYPosition } from '@xyflow/react'
 import { AlignHorizontalJustifyCenter, BoxSelect, FilePlus2, FolderPlus, Grid3X3, Magnet, Maximize2, Palette, Redo2, Search, Square, SquareDashed, SquareSlash, Trash2, Undo2 } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -796,12 +798,12 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
             </button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
-            <DropdownMenu.Content align="start" sideOffset={4} className="z-50 rounded-xl border border-panel-border bg-panel p-2 shadow-pb-float">
-              <div className="grid grid-cols-3 gap-1">
+            <DropdownMenu.Content align="start" sideOffset={4} className={cn('z-50', skin.DropdownMenuContent)}>
+              <div className={cn('grid grid-cols-3', skin.container)}>
                 {WHITEBOARD_COLORS.map(color => (
                   <DropdownMenu.Item
                     key={color.id}
-                    className="grid size-8 cursor-pointer place-items-center rounded-md outline-none data-highlighted:bg-hover"
+                    className={cn('grid cursor-pointer place-items-center', skin.DropdownMenuItem)}
                     title={color.name}
                     aria-label={color.name}
                     onSelect={() => updateSelectedColor(color.id)}
@@ -810,7 +812,7 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
                   </DropdownMenu.Item>
                 ))}
                 <DropdownMenu.Item
-                  className="grid size-8 cursor-pointer place-items-center rounded-md outline-none data-highlighted:bg-hover"
+                  className={cn('grid cursor-pointer place-items-center', skin.DropdownMenuItem)}
                   title="清除颜色"
                   aria-label="清除颜色"
                   onSelect={() => updateSelectedColor(undefined)}
@@ -855,10 +857,10 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
         )}
         {selectedEdge && (
           <>
-            <span className="mx-0.5 h-5 w-px bg-hairline" />
+            <span className={cn('h-5 w-px', skin.spanBgHairline)} />
             {editingEdgeId !== selectedEdge.id && (
               <input
-                className="h-7 w-32 rounded-md border border-hairline bg-panel px-2 text-xs text-text outline-none focus:border-accent"
+                className={cn('h-7 w-32', skin.input)}
                 aria-label="连线标签"
                 placeholder="连线标签"
                 value={typeof selectedEdge.label === 'string'
@@ -887,7 +889,7 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
             />
           </>
         )}
-        <button type="button" className={`${WHITEBOARD_TOOL_CLASS} text-danger-text`} title="删除选中内容" aria-label="删除选中内容" onClick={handleDeleteSelection}><Trash2 size={16} /></button>
+        <button type="button" className={cn(WHITEBOARD_TOOL_CLASS, skin.buttonTextDangerText)} title="删除选中内容" aria-label="删除选中内容" onClick={handleDeleteSelection}><Trash2 size={16} /></button>
       </>
     )
   }, [
@@ -924,7 +926,7 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
     <div
       ref={hostRef}
       tabIndex={0}
-      className="pb-whiteboard relative isolate h-full min-h-0 min-w-0 overflow-hidden bg-win outline-none"
+      className={cn('pb-whiteboard relative isolate h-full min-h-0 min-w-0 overflow-hidden', skin.pbWhiteboard)}
       onKeyDownCapture={(event) => {
         if (expandedCardId)
           return
@@ -1044,7 +1046,7 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
             connectOnClick={false}
             defaultEdgeOptions={DEFAULT_EDGE_OPTIONS}
             proOptions={FLOW_PRO_OPTIONS}
-            className="bg-transparent"
+            className={skin.ReactFlow}
           >
             {canvasBackground !== 'none' && (
               <Background
@@ -1082,7 +1084,7 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
         </FloatingSelectionToolbar>
       )}
 
-      <div className="absolute top-3 left-3 z-10 flex items-center gap-1 rounded-xl border border-hairline bg-panel/95 p-1 shadow-pb-float">
+      <div className={cn('canvas-tools absolute top-3 left-3 z-10 flex items-center', skin.container2)}>
         <button
           type="button"
           className={WHITEBOARD_TOOL_CLASS}
@@ -1099,10 +1101,10 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
           <FilePlus2 size={16} />
         </button>
         <button type="button" className={WHITEBOARD_TOOL_CLASS} title="新建分组" aria-label="新建分组" onClick={groupSelection}><FolderPlus size={16} /></button>
-        <span className="mx-0.5 h-5 w-px bg-hairline" />
+        <span className={cn('h-5 w-px', skin.spanBgHairline)} />
         <button type="button" className={WHITEBOARD_TOOL_CLASS} title="撤销（Ctrl+Z）" aria-label="撤销" disabled={!canUndo} onClick={undo}><Undo2 size={16} /></button>
         <button type="button" className={WHITEBOARD_TOOL_CLASS} title="重做（Ctrl+Y）" aria-label="重做" disabled={!canRedo} onClick={redo}><Redo2 size={16} /></button>
-        <span className="mx-0.5 h-5 w-px bg-hairline" />
+        <span className={cn('h-5 w-px', skin.spanBgHairline)} />
         <button
           type="button"
           className={WHITEBOARD_TOOL_CLASS}
@@ -1133,7 +1135,7 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
         >
           <Magnet size={16} />
         </button>
-        <span className="mx-0.5 h-5 w-px bg-hairline" />
+        <span className={cn('h-5 w-px', skin.spanBgHairline)} />
         <Select
           value={canvasBackground}
           options={CANVAS_BACKGROUND_OPTIONS}
@@ -1160,7 +1162,7 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
         />
       </div>
 
-      <div className="absolute top-3 right-3 z-10 rounded-xl border border-hairline bg-panel/95 p-1 shadow-pb-float">
+      <div className={cn('canvas-tools absolute top-3 right-3 z-10', skin.container3)}>
         <button
           type="button"
           className={WHITEBOARD_TOOL_CLASS}
@@ -1178,13 +1180,13 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
       {searchOpen && <WhiteboardSearch nodes={nodes} inputRef={searchInputRef} onPick={jumpToSearchResult} onClose={closeSearch} />}
 
       {nodes.length === 0 && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-faint">
+        <div className={cn('pointer-events-none absolute inset-0 flex items-center justify-center', skin.hint)}>
           双击画布或点击左上角添加文本卡片；拖动卡片边缘可创建连线和新卡片
         </div>
       )}
 
       {contextMenu && (
-        <div className="absolute z-20 min-w-44 rounded-lg border border-hairline bg-panel p-1 shadow-pb-float" style={{ left: contextMenu.x, top: contextMenu.y }} onClick={event => event.stopPropagation()}>
+        <div className={cn('absolute z-20 min-w-44', skin.container4)} style={{ left: contextMenu.x, top: contextMenu.y }} onClick={event => event.stopPropagation()}>
           <button type="button" className={WHITEBOARD_MENU_ITEM_CLASS} onClick={() => addTextAt(contextMenu.canvasX, contextMenu.canvasY)}>
             <FilePlus2 size={15} />
             新建文本卡片

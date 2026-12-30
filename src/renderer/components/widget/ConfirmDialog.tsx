@@ -1,7 +1,9 @@
 import Checkbox from '@renderer/components/ui/Checkbox'
 import ModalShell from '@renderer/components/ui/ModalShell'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { cn } from '@renderer/lib/cn'
+import { ConfirmDialog as skin } from '@renderer/themes/parts/components'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { type ReactNode, useId } from 'react'
 
 interface ConfirmDialogProps {
@@ -41,21 +43,21 @@ export default function ConfirmDialog({
 }: ConfirmDialogProps) {
   const titleId = useId()
   return (
-    <ModalShell z={z ?? OVERLAY_Z.confirm} ariaLabelledBy={titleId} panelClassName="w-[26.25rem] p-5">
-      <div id={titleId} className="text-md font-semibold text-text">
+    <ModalShell z={z ?? OVERLAY_Z.confirm} ariaLabelledBy={titleId} panelClassName={`w-[26.25rem] ${skin.ModalShell}`}>
+      <div id={titleId} className={skin.heading}>
         {title}
       </div>
       {children}
       {dontAsk
         ? (
-            <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm text-text select-none">
+            <label className={cn('flex cursor-pointer items-center select-none', skin.label)}>
               <Checkbox checked={dontAsk.value} onChange={dontAsk.onChange} />
               {dontAsk.label ?? '下次不再询问'}
             </label>
           )
         : null}
       <DialogFooter
-        className="mt-4"
+        className={skin.DialogFooter}
         cancel={{ label: cancelText ?? '取消', onClick: onCancel }}
         confirm={{
           label: confirmText ?? '删除',

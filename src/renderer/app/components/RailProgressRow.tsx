@@ -2,6 +2,7 @@ import { type RailTask } from '@renderer/app/hooks/useRailProgress'
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
 import { useUiStore } from '@renderer/store/store'
+import { RailProgressRow as skin } from '@renderer/themes/parts/app'
 import {
   BookOpen,
   Check,
@@ -83,13 +84,13 @@ function ActionButton({ label, action, kind }: {
       type="button"
       variant="ghost"
       size="icon-xs"
-      className="size-5 transition-colors hover:bg-active"
+      className={skin.action}
       title={label}
       aria-label={label}
       disabled={pending}
       onClick={() => void run()}
     >
-      <Icon aria-hidden="true" className={cn(kind === 'retry' && pending && 'animate-spin')} />
+      <Icon aria-hidden="true" className={cn(kind === 'retry' && pending && skin.Icon)} />
     </Button>
   )
 }
@@ -102,13 +103,13 @@ export function RailProgressBar({ ratio, label }: { ratio: number | null, label:
       aria-valuenow={ratio === null
         ? undefined
         : Math.round(ratio * 100)}
-      className="h-0.75 overflow-hidden rounded-full bg-hairline"
+      className={cn('h-0.75 overflow-hidden', skin.container)}
     >
       {ratio === null
-        ? <div className="h-full w-1/3 animate-rail-transfer rounded-full bg-accent app-motion-reduce:w-full app-motion-reduce:bg-accent/40" />
+        ? <div className={cn('h-full w-1/3 app-motion-reduce:w-full', skin.divAnimateRailTransfer)} />
         : (
             <div
-              className="h-full origin-left rounded-full bg-accent transition-transform duration-200 ease-linear"
+              className={cn('h-full origin-left', skin.container2)}
               style={{ transform: `scaleX(${ratio})` }}
             />
           )}
@@ -134,28 +135,28 @@ export const RailProgressRow = memo(({ task, multiple, onNavigate }: {
     <>
       <Icon
         aria-hidden="true"
-        className={cn('size-3.5 shrink-0 text-muted', failed && 'text-danger-text', done && 'text-green')}
+        className={cn(`shrink-0 ${skin.Icon2}`, failed && skin.Icon3, done && skin.Icon4)}
       />
-      <span className="min-w-0 flex-1 truncate">{name}</span>
+      <span className={cn('min-w-0 flex-1', skin.label)}>{name}</span>
       {failed || partial
-        ? <span className={cn('shrink-0 text-xs', partial ? 'text-want-text' : 'text-danger-text')}>{partial ? '部分失败' : '失败'}</span>
+        ? <span className={cn(`shrink-0 ${skin.label2}`, partial ? skin.label3 : skin.spanTextDangerText)}>{partial ? '部分失败' : '失败'}</span>
         : !done && ratio !== null && (
-            <span className="shrink-0 text-xs text-muted tabular-nums">
+            <span className={cn('shrink-0', skin.secondary)}>
               {Math.round(ratio * 100)}
               %
             </span>
           )}
     </>
   )
-  const labelClass = 'flex h-5 w-full min-w-0 items-center gap-1.5 text-left text-sm font-medium text-text'
+  const labelClass = `flex h-5 w-full min-w-0 items-center text-left ${skin.labelClass}`
   return (
     <li
       title={title}
       className={cn(
-        'relative flex flex-col gap-1 rounded-md p-1.5',
-        onNavigate && 'gap-1.5 p-2',
-        navigate && 'hover:bg-hover',
-        done && 'animate-rail-complete app-motion-reduce:animate-none',
+        `relative flex flex-col ${skin.li}`,
+        onNavigate && skin.li2,
+        navigate && skin.li3,
+        done && skin.li4,
       )}
     >
       {navigate
@@ -163,7 +164,7 @@ export const RailProgressRow = memo(({ task, multiple, onNavigate }: {
             <Button
               variant="ghost"
               type="button"
-              className={cn(labelClass, 'px-0 transition-colors after:absolute after:inset-0 hover:bg-transparent [&_svg]:size-3.5')}
+              className={cn(labelClass, `after:absolute after:inset-0 ${skin.action2}`)}
               onClick={() => {
                 navigate()
                 onNavigate?.()
@@ -178,8 +179,8 @@ export const RailProgressRow = memo(({ task, multiple, onNavigate }: {
           <RailProgressBar ratio={ratio} label={name} />
         </div>
       )}
-      <div className="flex h-5 items-center gap-1.5 text-xs tabular-nums">
-        <span className={cn('min-w-0 flex-1 truncate text-muted', done && 'text-green')}>
+      <div className={cn('flex h-5 items-center', skin.container3)}>
+        <span className={cn(`min-w-0 flex-1 ${skin.secondary2}`, done && skin.label4)}>
           {detail}
         </span>
         {cancel && (
@@ -188,7 +189,7 @@ export const RailProgressRow = memo(({ task, multiple, onNavigate }: {
           </span>
         )}
         {(failed || partial) && (
-          <span className="relative flex gap-0.5">
+          <span className={cn('relative flex', skin.label5)}>
             {retry && <ActionButton kind="retry" label="重试" action={retry} />}
             <ActionButton kind="dismiss" label="关闭" action={() => useUiStore.getState().dismissRailProgressRow(task.id)} />
           </span>

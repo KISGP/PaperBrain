@@ -13,6 +13,7 @@ import { type VenueTagChange } from '@shared/easyScholar'
 import { type ExtractModelId } from '@shared/extractModels'
 import { type TextAttachmentKind } from '@shared/lib/attachmentKinds'
 import { type ReadingDelta } from '@shared/lib/reading'
+import { isUiStyle, UI_STYLE } from '@shared/lib/settingsMeta'
 import {
   normalizeSchemePair,
   normalizeThemeSchemeRef,
@@ -51,11 +52,14 @@ try {
     }
   ).document
   if (doc && boot && typeof boot === 'object') {
-    const payload = boot as { theme?: unknown, scheme?: unknown, pair?: unknown }
+    const payload = boot as { theme?: unknown, uiStyle?: unknown, scheme?: unknown, pair?: unknown }
     const mode = payload.theme === 'dark'
       ? 'dark'
       : 'light'
     doc.documentElement.dataset.theme = mode
+    doc.documentElement.dataset.uiStyle = isUiStyle(payload.uiStyle)
+      ? payload.uiStyle
+      : UI_STYLE.def
     const vars = schemeCssVars(
       normalizeThemeSchemeRef(payload.scheme),
       normalizeSchemePair(payload.pair),

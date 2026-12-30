@@ -1,5 +1,7 @@
 import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
+import { replyActions as skin } from '@renderer/themes/parts/agent'
 import { Copy } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -41,7 +43,7 @@ export function ReplyActions({ text, at, duration }: { text: string, at?: number
   }
   const durationText = formatDuration(duration)
   return (
-    <div className="pointer-events-none mt-0.5 flex items-center gap-2 self-start text-xs text-faint opacity-0 transition-opacity group-hover/reply:pointer-events-auto group-hover/reply:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:opacity-100 motion-reduce:transition-none">
+    <div className={cn('pointer-events-none flex items-center self-start group-hover/reply:pointer-events-auto has-focus-visible:pointer-events-auto', skin.hint)}>
       <Button
         variant="ghost"
         size="icon-xs"
@@ -59,7 +61,7 @@ export function ReplyActions({ text, at, duration }: { text: string, at?: number
         }}
         aria-label="复制这条回复"
         title="复制这条回复"
-        className="text-faint"
+        className={skin.hint2}
       >
         <Copy />
       </Button>

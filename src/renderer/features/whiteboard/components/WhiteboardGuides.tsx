@@ -1,4 +1,6 @@
 import { type CardAlignment, type ResizeDimensionGuide } from '@renderer/features/whiteboard/types'
+import { cn } from '@renderer/lib/cn'
+import { WhiteboardGuides as skin } from '@renderer/themes/parts/whiteboard'
 import { useViewportStore, ViewportPortal } from '@xyflow/react'
 
 export function WhiteboardAlignmentGuides({ alignment }: { alignment: CardAlignment }) {
@@ -7,9 +9,9 @@ export function WhiteboardAlignmentGuides({ alignment }: { alignment: CardAlignm
     <ViewportPortal>
       {alignment.x && (
         <div
-          className={`pointer-events-none absolute z-1001 ${alignment.x.anchor === 0.5
-            ? 'bg-[repeating-linear-gradient(to_bottom,var(--color-accent)_0_5px,transparent_5px_9px)]'
-            : 'bg-accent'}`}
+          className={cn('pointer-events-none absolute z-1001', alignment.x.anchor === 0.5
+            ? skin.divBg
+            : skin.divBgAccent)}
           data-axis="x"
           data-anchor={alignment.x.anchor === 0.5
             ? 'center'
@@ -24,9 +26,9 @@ export function WhiteboardAlignmentGuides({ alignment }: { alignment: CardAlignm
       )}
       {alignment.y && (
         <div
-          className={`pointer-events-none absolute z-1001 ${alignment.y.anchor === 0.5
-            ? 'bg-[repeating-linear-gradient(to_right,var(--color-accent)_0_5px,transparent_5px_9px)]'
-            : 'bg-accent'}`}
+          className={cn('pointer-events-none absolute z-1001', alignment.y.anchor === 0.5
+            ? skin.divBg2
+            : skin.divBgAccent)}
           data-axis="y"
           data-anchor={alignment.y.anchor === 0.5
             ? 'center'
@@ -50,7 +52,7 @@ export function WhiteboardResizeGuides({ guides }: { guides: ResizeDimensionGuid
       {guides.map(guide => (
         <div
           key={guide.axis}
-          className="pointer-events-none absolute z-1001 bg-accent [&>span]:absolute [&>span]:rounded-full [&>span]:border [&>span]:border-accent [&>span]:bg-panel [&>span]:leading-none [&>span]:font-semibold [&>span]:whitespace-nowrap [&>span]:text-accent"
+          className={cn('pointer-events-none absolute z-1001 [&>span]:absolute [&>span]:whitespace-nowrap', skin.divBgAccent2)}
           data-axis={guide.axis}
           style={guide.axis === 'x'
             ? {

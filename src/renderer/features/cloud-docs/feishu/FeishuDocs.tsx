@@ -11,15 +11,16 @@ import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { VirtualRows } from '@renderer/components/widget/VirtualRows'
 import { CloudDocActionsMenu, CloudDocsToolbar } from '@renderer/features/cloud-docs/components/CloudDocsActions'
+import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@renderer/features/cloud-docs/components/layout'
 import FeishuFolderPicker from '@renderer/features/cloud-docs/feishu/FeishuFolderPicker'
 import FeishuWiki from '@renderer/features/cloud-docs/feishu/FeishuWiki'
 import InfiniteListStates from '@renderer/features/cloud-docs/InfiniteListStates'
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { useQueryErrorToast } from '@renderer/features/cloud-docs/useQueryErrorToast'
 import { cn } from '@renderer/lib/cn'
-import { CLOUD_DOCS_BODY_CLS, CLOUD_DOCS_FOCUS_CLS, CLOUD_DOCS_LIST_CLS, CLOUD_DOCS_ROW_BUTTON_CLS, CLOUD_DOCS_ROW_CLS } from '@renderer/styles/cloudDocs'
-import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { FeishuDocs as skin } from '@renderer/themes/parts/cloudDocs'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { type FeishuFile, type FeishuFileAction, isFeishuMovableFileType } from '@shared/cloudDocs/feishu'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Folder, FolderInput, FolderOpen, FolderPlus, Pencil, Plus, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react'
@@ -43,7 +44,7 @@ interface FeishuTreeDrag {
 }
 
 const FEISHU_TREE_DRAG_TYPE = 'application/x-paperbrain-feishu-entry'
-const DROP_HIGHLIGHT = 'bg-blue-soft ring-1 ring-accent-line ring-inset'
+const DROP_HIGHLIGHT = skin.DROPHIGHLIGHT
 
 function displayName(file: FeishuFile): string {
   if (file.name.trim())
@@ -84,7 +85,7 @@ function FolderChildren(props: TreeProps) {
   useQueryErrorToast(children)
 
   return (
-    <ul className="ml-3.5 space-y-0.5 border-l border-hairline pl-2">
+    <ul className={skin.ul}>
       <InfiniteListStates
         query={children}
         hasItems={childFiles.length > 0}
@@ -131,9 +132,9 @@ function FeishuTreeItem(props: TreeProps) {
     <div
       className={cn(
         CLOUD_DOCS_ROW_CLS,
-        selected && 'bg-selected hover:bg-selected',
-        dropHighlighted && cn(DROP_HIGHLIGHT, 'hover:bg-blue-soft'),
-        drag?.sourceToken === file.token && 'opacity-50',
+        selected && skin.divBgSelected,
+        dropHighlighted && cn(DROP_HIGHLIGHT, skin.action),
+        drag?.sourceToken === file.token && skin.container,
       )}
       {...(isFolder
         ? drag?.dropProps([...path, file])
@@ -158,9 +159,9 @@ function FeishuTreeItem(props: TreeProps) {
                     ? 'location'
                     : undefined}
                 >
-                  <ChevronRight className="text-muted group-data-[state=open]/button:rotate-90 motion-safe:transition-transform" />
-                  <Folder className="text-muted" />
-                  <span className="min-w-0 flex-1 truncate text-left" title={name}>{name}</span>
+                  <ChevronRight className={skin.ChevronRight} />
+                  <Folder className={skin.Folder} />
+                  <span className={cn('min-w-0 flex-1 text-left', skin.label)} title={name}>{name}</span>
                 </Button>
               </CollapsibleTrigger>
             )
@@ -175,24 +176,24 @@ function FeishuTreeItem(props: TreeProps) {
                   : `${name}，暂不支持在阅读器中打开`}
                 onClick={() => onOpenDocument(file)}
               >
-                <span aria-hidden="true" className="size-3.5 shrink-0" />
-                <FileText className="text-muted" />
-                <span className="min-w-0 flex-1 truncate text-left" title={name}>{name}</span>
+                <span aria-hidden="true" className={cn('shrink-0', skin.label2)} />
+                <FileText className={skin.FileText} />
+                <span className={cn('min-w-0 flex-1 text-left', skin.label)} title={name}>{name}</span>
                 {!canOpen
-                  ? <span className="shrink-0 text-xs text-muted">暂不支持打开</span>
+                  ? <span className={cn('shrink-0', skin.secondary)}>暂不支持打开</span>
                   : null}
               </Button>
             )}
       </div>
       <CloudDocActionsMenu name={name} disabled={busy}>
         <DropdownMenu.Item className={menuItemCls(false)} onSelect={() => startAction('rename')}>
-          <Pencil className="size-3.5" />
+          <Pencil className={skin.Pencil} />
           重命名
         </DropdownMenu.Item>
         {!isFolder
           ? (
               <DropdownMenu.Item className={menuItemCls(false)} onSelect={() => startAction('copy')}>
-                <Copy className="size-3.5" />
+                <Copy className={skin.Copy} />
                 复制
               </DropdownMenu.Item>
             )
@@ -200,13 +201,13 @@ function FeishuTreeItem(props: TreeProps) {
         {canMove
           ? (
               <DropdownMenu.Item className={menuItemCls(false)} onSelect={() => startAction('move')}>
-                <FolderInput className="size-3.5" />
+                <FolderInput className={skin.FolderInput} />
                 移动
               </DropdownMenu.Item>
             )
           : null}
-        <DropdownMenu.Item className={cn(menuItemCls(false), 'text-danger-text data-highlighted:text-danger-text')} onSelect={() => startAction('delete')}>
-          <Trash2 className="size-3.5" />
+        <DropdownMenu.Item className={cn(menuItemCls(false), skin.DropdownMenuItem)} onSelect={() => startAction('delete')}>
+          <Trash2 className={skin.Trash2} />
           删除
         </DropdownMenu.Item>
       </CloudDocActionsMenu>
@@ -434,9 +435,9 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
   }
 
   return (
-    <section className="flex h-full flex-col bg-panel" aria-label="飞书云文档">
-      <header className="relative z-40 flex h-11 shrink-0 items-center gap-6 border-b border-hairline pr-titlebar-reserve pl-5" data-drag-region>
-        <h1 className="shrink-0 font-semibold whitespace-nowrap text-text">飞书云文档</h1>
+    <section className={cn('flex h-full flex-col', skin.sectionBgPanel)} aria-label="飞书云文档">
+      <header className={cn('workspace-bar relative z-40 flex h-11 shrink-0 items-center', skin.header)} data-drag-region>
+        <h1 className={cn('shrink-0 whitespace-nowrap', skin.h1)}>飞书云文档</h1>
         {status.data
           ? (
               <Tabs
@@ -447,9 +448,9 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                 value={section}
                 onChange={setSection}
                 label="飞书内容"
-                className="gap-4 self-stretch border-0 bg-transparent p-0 [-webkit-app-region:no-drag]"
-                cursorClassName="rounded-none border-b-2 border-accent bg-transparent shadow-none"
-                itemClassName="px-0.5 text-sm font-normal focus-visible:ring-2 focus-visible:ring-accent-line focus-visible:ring-inset focus-visible:outline-none aria-selected:font-semibold"
+                className={cn('self-stretch [-webkit-app-region:no-drag]', skin.Tabs)}
+                cursorClassName={skin.Tabs2}
+                itemClassName={skin.Tabs3}
               />
             )
           : null}
@@ -457,12 +458,12 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
       </header>
       {status.isPending || !status.data
         ? (
-            <div className="p-5">
+            <div className={skin.container2}>
               {status.isPending
-                ? <p role="status" className="text-muted">正在读取飞书连接…</p>
+                ? <p role="status" className={skin.secondary2}>正在读取飞书连接…</p>
                 : (
-                    <div className="space-y-3">
-                      <p className="text-muted">连接飞书后即可浏览和编辑云文档。</p>
+                    <div className={skin.container3}>
+                      <p className={skin.secondary2}>连接飞书后即可浏览和编辑云文档。</p>
                       <Button variant="ghost" onClick={openSettings}>
                         <ExternalLink />
                         前往飞书设置
@@ -547,7 +548,7 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                         )}
                       >
                         <div role="group" aria-label="新建和导入" className="flex shrink-0 items-center">
-                          <Button className={cn('rounded-r-none', CLOUD_DOCS_FOCUS_CLS)} disabled={treeBusy} onClick={() => create.mutate()}>
+                          <Button className={cn(skin.action2, CLOUD_DOCS_FOCUS_CLS)} disabled={treeBusy} onClick={() => create.mutate()}>
                             <Plus />
                             {create.isPending
                               ? '正在新建…'
@@ -558,7 +559,7 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                               <Button
                                 size="icon"
                                 aria-label="更多新建和导入操作"
-                                className={cn('rounded-l-none rounded-r-md border-l border-primary-text/25', CLOUD_DOCS_FOCUS_CLS)}
+                                className={cn(skin.action3, CLOUD_DOCS_FOCUS_CLS)}
                                 disabled={treeBusy}
                               >
                                 <ChevronDown />
@@ -586,11 +587,11 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                                     setShowFolderForm(true)
                                   }}
                                 >
-                                  <Folder className="size-3.5" />
+                                  <Folder className={skin.Folder2} />
                                   新建文件夹
                                 </DropdownMenu.Item>
                                 <DropdownMenu.Item className={menuItemCls(false)} onSelect={() => markdownInputRef.current?.click()}>
-                                  <Upload className="size-3.5" />
+                                  <Upload className={skin.Upload} />
                                   导入 Markdown
                                 </DropdownMenu.Item>
                               </DropdownMenu.Content>
@@ -652,12 +653,12 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                         : null}
 
                       <ScrollPane className={CLOUD_DOCS_LIST_CLS}>
-                        <div className="flex min-w-0 flex-1 flex-col p-2">
+                        <div className={cn('flex min-w-0 flex-1 flex-col', skin.container4)}>
                           {searchQuery && search.data
                             ? (
-                                <div className="mx-2 mb-1 flex items-center justify-between gap-3 py-1.5 text-sm">
-                                  <h2 className="font-medium text-text">搜索结果</h2>
-                                  <span className="text-muted">
+                                <div className={cn('flex items-center justify-between', skin.container5)}>
+                                  <h2 className={skin.h2}>搜索结果</h2>
+                                  <span className={skin.secondary2}>
                                     {search.data.total}
                                     {' '}
                                     项
@@ -666,7 +667,7 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                               )
                             : null}
                           {searchQuery && search.isPending
-                            ? <p role="status" className="px-2 py-3 text-sm text-muted">正在搜索…</p>
+                            ? <p role="status" className={skin.secondary3}>正在搜索…</p>
                             : null}
                           {searchQuery && search.isError
                             ? (
@@ -677,7 +678,7 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                               )
                             : null}
                           {searchQuery && search.data && !search.isError && !files.length
-                            ? <p className="px-2 py-3 text-sm text-muted">没有找到匹配的内容。</p>
+                            ? <p className={skin.secondary3}>没有找到匹配的内容。</p>
                             : null}
                           <InfiniteListStates
                             query={rootList}
@@ -686,7 +687,7 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                             loadingText="正在读取云空间…"
                             emptyText="此目录为空。"
                           >
-                            <ul aria-label={searchQuery ? '飞书搜索结果' : '飞书云空间文件树'} className="space-y-0.5">
+                            <ul aria-label={searchQuery ? '飞书搜索结果' : '飞书云空间文件树'} className={skin.ul2}>
                               <VirtualRows items={files} rowHeight={34} keep={item => tokens.has(item.token) || dragSourceToken === item.token}>
                                 {item => (
                                   <FeishuTreeItem
@@ -724,11 +725,11 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                           {!searchQuery
                             ? (
                                 <div
-                                  className={cn('flex-1 rounded-md', dragSourceToken && 'mt-1 min-h-8', dropTargetKey === '' && DROP_HIGHLIGHT)}
+                                  className={cn(`flex-1 ${skin.container6}`, dragSourceToken && `min-h-8 ${skin.container7}`, dropTargetKey === '' && DROP_HIGHLIGHT)}
                                   {...treeDrag.dropProps([])}
                                 >
                                   {dropTargetKey === ''
-                                    ? <p className="pointer-events-none px-2 py-1.5 text-sm text-text">移到根目录</p>
+                                    ? <p className={cn('pointer-events-none', skin.description)}>移到根目录</p>
                                     : null}
                                 </div>
                               )
@@ -751,7 +752,7 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                   input: { action: 'delete' },
                 })}
               >
-                <p className="mt-3 text-sm wrap-break-word text-muted">
+                <p className={cn('wrap-break-word', skin.secondary4)}>
                   确定删除“
                   {displayName(fileAction.file)}
                   ”吗？
@@ -760,8 +761,8 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
             )
           : fileAction
             ? (
-                <ModalShell z={OVERLAY_Z.confirm} onDismiss={() => setFileAction(null)} dismissOnBackdrop escClose panelClassName="w-[28rem] p-5">
-                  <h2 className="mb-4 text-lg font-semibold text-text">
+                <ModalShell z={OVERLAY_Z.confirm} onDismiss={() => setFileAction(null)} dismissOnBackdrop escClose panelClassName={`w-[28rem] ${skin.ModalShell}`}>
+                  <h2 className={skin.h22}>
                     {fileAction.action === 'rename'
                       ? '重命名文件'
                       : fileAction.action === 'copy'
@@ -773,8 +774,8 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                     : null}
                   {fileAction.action !== 'rename'
                     ? (
-                        <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-hairline p-3 text-sm">
-                          <span className="truncate text-muted">
+                        <div className={cn('flex items-center justify-between', skin.container8)}>
+                          <span className={skin.secondary5}>
                             {destinationChosen
                               ? destinationFolder ? '已选择目标文件夹' : '我的空间'
                               : '目标文件夹：我的空间'}
@@ -787,7 +788,7 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                       )
                     : null}
                   <DialogFooter
-                    className="mt-4"
+                    className={skin.DialogFooter}
                     cancel={{
                       label: '取消',
                       onClick: () => setFileAction(null),

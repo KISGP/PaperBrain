@@ -9,7 +9,8 @@ import { Button } from '@renderer/components/ui/Button'
 import { openDefaultAttachment } from '@renderer/features/papers/lib/openDefaultAttachment'
 import { cn } from '@renderer/lib/cn'
 import { useUiStore } from '@renderer/store/store'
-import { MENU_PANEL_CLS, menuItemCls } from '@renderer/styles/menu'
+import { RecentSection as skin } from '@renderer/themes/parts/app'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { type Paper } from '@shared/types'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, FileText, History } from 'lucide-react'
@@ -48,7 +49,7 @@ export default function RecentSection({
   return (
     <section
       className={cn(
-        'relative flex flex-col gap-0.5 px-2',
+        `relative flex flex-col ${skin.section}`,
         canShowRows ? 'max-h-max min-h-0 flex-1' : 'flex-none',
       )}
       aria-label="最近访问"
@@ -60,7 +61,7 @@ export default function RecentSection({
                 <Button
                   variant="ghost"
                   type="button"
-                  className="mx-auto flex h-8.5 w-8 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted transition-colors hover:bg-hover hover:text-text"
+                  className={cn('flex h-8.5 w-8 flex-none cursor-pointer items-center justify-center', skin.action)}
                   aria-label="最近访问"
                   title="最近访问"
                   onClick={() => {
@@ -78,7 +79,7 @@ export default function RecentSection({
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    className="size-5 flex-none [&_svg]:size-3"
+                    className={cn('flex-none', skin.action2)}
                     aria-label={recentCollapsed ? '展开最近访问' : '收起最近访问'}
                     aria-expanded={!recentCollapsed}
                     title={recentCollapsed ? '展开最近访问' : '收起最近访问'}
@@ -88,7 +89,7 @@ export default function RecentSection({
                       ? <ChevronRight size={13} />
                       : <ChevronDown size={13} />}
                   </Button>
-                  <span className="truncate pl-0.5 text-xs font-medium tracking-wide text-faint uppercase">
+                  <span className={skin.label}>
                     最近访问
                   </span>
                 </div>
@@ -102,13 +103,13 @@ export default function RecentSection({
             <div className="min-h-0 flex-1 overflow-y-auto" aria-label="最近访问论文">
               {recentQuery.isPending
                 ? (
-                    <div className="flex h-10 items-center px-2 text-sm text-faint" role="status">
+                    <div className={cn('flex h-10 items-center', skin.hint)} role="status">
                       正在加载…
                     </div>
                   )
                 : recentQuery.isError && !recentQuery.data
                   ? (
-                      <div className="flex min-h-10 items-center justify-between gap-2 px-2 text-sm text-muted" role="alert">
+                      <div className={cn('flex min-h-10 items-center justify-between', skin.secondary)} role="alert">
                         <span>加载失败</span>
                         <Button
                           type="button"
@@ -123,7 +124,7 @@ export default function RecentSection({
                   : papers.length === 0
                     ? <RailEmptyCard icon={History} label="暂无最近访问" />
                     : (
-                        <ul className="space-y-0.5" aria-label="最近访问论文列表">
+                        <ul className={skin.ul} aria-label="最近访问论文列表">
                           {papers.map(paper => <RecentPaperRow key={paper.id} paper={paper} />)}
                         </ul>
                       )}
@@ -144,12 +145,12 @@ function RecentPaperRow({ paper }: { paper: Paper }) {
       <Button
         type="button"
         variant="ghost"
-        className="flex h-auto min-h-8.5 w-full items-center justify-start gap-2 overflow-hidden rounded-md px-2 py-1 text-left text-sm text-muted hover:text-text"
+        className={cn('flex h-auto min-h-8.5 w-full items-center justify-start overflow-hidden text-left', skin.action3)}
         title={paper.title?.trim() || '未命名论文'}
         onClick={() => void openDefaultAttachment(paper.id)}
       >
         <FileText size={16} className="shrink-0" aria-hidden="true" />
-        <span className="block min-w-0 truncate leading-5">{paper.title?.trim() || '未命名论文'}</span>
+        <span className={cn('block min-w-0', skin.label2)}>{paper.title?.trim() || '未命名论文'}</span>
       </Button>
     </li>
   )

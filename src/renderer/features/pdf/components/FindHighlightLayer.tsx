@@ -4,6 +4,7 @@
  */
 
 import { type Rect } from '@renderer/lib/pageGeometry'
+import { FindHighlightLayer as skin } from '@renderer/themes/parts/pdf'
 
 /**
  * @description hits：本页逐命中的 quads 组；activeIndex：当前命中的序号（越界/负值视为无当前高亮）。
@@ -36,7 +37,7 @@ export default function FindHighlightLayer({
         if (active && i === activeIndex)
           return null
         const path = quadsPath(quads)
-        return <path key={path} d={path} fillRule="nonzero" className="fill-accent/20" />
+        return <path key={path} d={path} fillRule="nonzero" className={skin.path} />
       })}
       {/* 当前命中最后绘制置顶：深色不被同页其余命中叠色 */}
       {active
@@ -44,7 +45,7 @@ export default function FindHighlightLayer({
             <path
               d={quadsPath(hits[activeIndex])}
               fillRule="nonzero"
-              className="fill-accent/45"
+              className={skin.path2}
             />
           )
         : null}

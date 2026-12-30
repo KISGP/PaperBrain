@@ -2,6 +2,10 @@
 @import "katex/dist/katex.min.css" layer(base);
 
 @layer components {
+  .math-block {
+    display: block;
+    margin: 2px 0;
+  }
   .math-inline .katex {
     font-size: 1em;
   }

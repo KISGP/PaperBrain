@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 
 /*
  * Adapted from https://github.com/archisvaze/liquid-glass/blob/main/index.html
@@ -24,6 +24,9 @@ import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
  * SOFTWARE.
  */
 
+/**
+ * @description 采样玻璃边缘沿法线的折射位移。
+ */
 function refractionProfile(bezel: number) {
   const eta = 1 / 2
   const thickness = 8
@@ -41,6 +44,9 @@ function refractionProfile(bezel: number) {
   return samples
 }
 
+/**
+ * @description 按胶囊实际尺寸生成位移贴图与高光贴图。
+ */
 function createGlassMaps(width: number, height: number) {
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -91,8 +97,8 @@ function createGlassMaps(width: number, height: number) {
   }
 }
 
-export default function LatexToolbarGlass({ children }: { children: ReactNode }) {
-  const hostRef = useRef<HTMLDivElement>(null)
+export default function GlassBackdrop() {
+  const hostRef = useRef<HTMLSpanElement>(null)
   const id = useId()
   const [maps, setMaps] = useState<ReturnType<typeof createGlassMaps>>(null)
 
@@ -101,25 +107,34 @@ export default function LatexToolbarGlass({ children }: { children: ReactNode })
     if (!host)
       return
     let timer: number | undefined
-    const observer = new ResizeObserver(() => {
+    const reduced = window.matchMedia('(prefers-reduced-transparency: reduce), (forced-colors: active)')
+    const update = () => {
       window.clearTimeout(timer)
+      if (reduced.matches || !CSS.supports('backdrop-filter', 'url("#filter")')) {
+        setMaps(null)
+        return
+      }
       const { offsetWidth: width, offsetHeight: height } = host
       if (width < 2 || height < 2)
         return
       // 拖动分栏时复用上一张贴图，尺寸稳定后再编码。
       timer = window.setTimeout(() => setMaps(createGlassMaps(width, height)), 60)
-    })
+    }
+    const observer = new ResizeObserver(update)
+    reduced.addEventListener('change', update)
     observer.observe(host, { box: 'border-box' })
     return () => {
+      reduced.removeEventListener('change', update)
       observer.disconnect()
       window.clearTimeout(timer)
     }
   }, [])
 
   return (
-    <div
+    <span
       ref={hostRef}
-      className="latex-toolbar-glass"
+      aria-hidden="true"
+      className="glass-backdrop"
       style={{
         backdropFilter: maps
           ? `url("#${id}")`
@@ -130,14 +145,14 @@ export default function LatexToolbarGlass({ children }: { children: ReactNode })
         <svg aria-hidden="true" className="pointer-events-none absolute size-0">
           <defs>
             <filter id={id} x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
-              <feGaussianBlur in="SourceGraphic" stdDeviation="1" result="blurred" />
+              <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blurred" />
               <feImage href={maps.map} x="0" y="0" width={maps.width} height={maps.height} preserveAspectRatio="none" result="offsets" />
               <feDisplacementMap in="blurred" in2="offsets" scale={maps.scale} xChannelSelector="R" yChannelSelector="G" result="displaced" />
               <feColorMatrix in="displaced" type="saturate" values="1.4" result="saturated" />
               <feImage href={maps.highlights} x="0" y="0" width={maps.width} height={maps.height} preserveAspectRatio="none" result="light" />
               <feComposite in="saturated" in2="light" operator="in" result="edges" />
               <feComponentTransfer in="light" result="faded">
-                <feFuncA type="linear" slope="0.32" />
+                <feFuncA type="linear" slope="0.42" />
               </feComponentTransfer>
               <feBlend in="edges" in2="displaced" result="tinted" />
               <feBlend in="faded" in2="tinted" />
@@ -145,7 +160,6 @@ export default function LatexToolbarGlass({ children }: { children: ReactNode })
           </defs>
         </svg>
       )}
-      {children}
-    </div>
+    </span>
   )
 }

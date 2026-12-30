@@ -7,7 +7,8 @@ import { Button } from '@renderer/components/ui/Button'
 import { type PageAnnotationOverlay } from '@renderer/features/annotations/hooks/useAnnotationOverlay'
 import { firstPageOf } from '@renderer/features/annotations/lib/annotationLayout'
 import { cn } from '@renderer/lib/cn'
-import { MENU_SEPARATOR_CLS } from '@renderer/styles/menu'
+import { PageContextMenu as skin } from '@renderer/themes/parts/annotations'
+import { MENU_SEPARATOR_CLS } from '@renderer/themes/shared/menu'
 import { Check, Highlighter, MessageSquare, Trash2, Underline } from 'lucide-react'
 import { createPortal } from 'react-dom'
 
@@ -33,14 +34,14 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
       }}
     >
       <div
-        className="absolute w-40 rounded-md border border-panel-border bg-chipbg p-1 text-sm shadow-pb-float"
+        className={cn('absolute w-40', skin.container)}
         style={{
           left: Math.max(8, Math.min(pageMenu.cx, window.innerWidth - 176)),
           top: Math.max(8, Math.min(pageMenu.cy, window.innerHeight - menuHeight)),
         }}
         onMouseDown={e => e.stopPropagation()}
       >
-        <div className="flex flex-wrap gap-1 px-2 py-1">
+        <div className={cn('flex flex-wrap', skin.container2)}>
           {PALETTE.map(c => (
             <Button
               key={c.c}
@@ -48,7 +49,7 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
               aria-label="标注颜色"
               variant="ghost"
               size="icon"
-              className="size-5 rounded-full transition-transform duration-100 hover:scale-110 active:scale-95"
+              className={skin.action}
               onClick={() => {
                 if (pageMenu.a.color !== c.c)
                   void onUpdate(pageMenu.a.id, { color: c.c })
@@ -57,10 +58,10 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
             >
               <span
                 className={cn(
-                  'size-5 rounded-full ',
+                  skin.label,
                   pageMenu.a.color === c.c
-                    ? 'ring-[1.5px] ring-text'
-                    : 'ring-1 ring-black/10',
+                    ? skin.label2
+                    : skin.label3,
                 )}
                 style={{ background: c.c }}
               />
@@ -83,8 +84,8 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
                 key={kind}
                 type="button"
                 className={cn(
-                  'h-pane-label w-full justify-baseline gap-2 px-2.5 text-left',
-                  cur && 'text-text',
+                  `h-pane-label w-full justify-baseline text-left ${skin.action2}`,
+                  cur && skin.action3,
                 )}
                 onClick={() => {
                   if (!cur)
@@ -95,7 +96,7 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
                 <Icon className="flex-none" />
                 {label}
                 {cur && (
-                  <Check className="ml-auto flex-none text-accent" />
+                  <Check className={cn('flex-none', skin.Check)} />
                 )}
               </Button>
             )
@@ -104,7 +105,7 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
           <Button
             variant="ghost"
             type="button"
-            className="h-pane-label w-full justify-baseline gap-2 px-2.5 text-left"
+            className={cn('h-pane-label w-full justify-baseline text-left', skin.action2)}
             onClick={() => addComment(pageMenu.a.id)}
           >
             <MessageSquare className="flex-none" />
@@ -115,7 +116,7 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
         <Button
           variant="ghost"
           type="button"
-          className="h-pane-label w-full justify-baseline gap-2 px-2.5 text-left text-danger-text"
+          className={cn('h-pane-label w-full justify-baseline text-left', skin.ButtonTextDangerText)}
           onClick={() => {
             onDelete(pageMenu.a.id)
             setPageMenu(null)

@@ -1,0 +1,18 @@
+export const GraphView = {
+  pb25: 'classic:border-t classic:border-chipborder/40 classic:px-5 classic:pt-1.5 classic:pb-2.5 classic:first:border-t-0',
+  hint: 'classic:py-1.5 classic:text-[11px] classic:tracking-[0.12em] classic:text-faint',
+  container: 'classic:gap-3 classic:py-0.5',
+  label: 'classic:text-[13px]',
+  secondary: 'classic:text-xs classic:text-muted classic:tabular-nums',
+  container2: 'classic:rounded-md classic:px-2 classic:hover:bg-hover',
+  panel: 'classic:bg-panel',
+  Spinner: 'classic:size-5 classic:text-faint',
+  divBorderB: 'classic:border-b classic:border-chipborder/40 classic:px-5 classic:py-3 classic:text-[15px] classic:font-semibold classic:text-text',
+  container3: 'classic:py-0.5',
+  container4: 'classic:mt-1 classic:ml-25',
+  path: 'classic:fill-none classic:stroke-chipborder',
+  circle: 'classic:fill-muted',
+  divBorderT: 'classic:border-t classic:border-chipborder/40 classic:px-5 classic:py-2.5',
+  action: 'classic:gap-2 classic:px-3 classic:py-1.5 classic:text-xs',
+  hint2: 'classic:px-2 classic:py-1 classic:text-2xs classic:text-faint',
+}

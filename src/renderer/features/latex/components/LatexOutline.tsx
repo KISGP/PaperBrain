@@ -1,6 +1,7 @@
 import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { type OutlineEntry } from '@renderer/features/latex/lib/latexAnalysis'
 import { cn } from '@renderer/lib/cn'
+import { LatexOutline as skin } from '@renderer/themes/parts/latex'
 import { ChevronRight, Image, Sigma, Table2, Tag } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
@@ -29,14 +30,14 @@ function sectionOffsets(entries: OutlineEntry[]): number[] {
 
 function KindIcon({ entry }: { entry: OutlineEntry }) {
   if (entry.kind === 'label')
-    return <Tag size={13} className="flex-none text-faint" />
+    return <Tag size={13} className={cn('flex-none', skin.Tag)} />
   if (entry.kind === 'float') {
     return entry.env?.startsWith('table')
-      ? <Table2 size={13} className="flex-none text-faint" />
-      : <Image size={13} className="flex-none text-faint" />
+      ? <Table2 size={13} className={cn('flex-none', skin.Table2)} />
+      : <Image size={13} className={cn('flex-none', skin.Image)} />
   }
   if (entry.kind === 'math')
-    return <Sigma size={13} className="flex-none text-faint" />
+    return <Sigma size={13} className={cn('flex-none', skin.Sigma)} />
   return null
 }
 
@@ -97,8 +98,10 @@ function OutlineRow({
         role="button"
         tabIndex={-1}
         className={cn(
-          'group flex items-center gap-1 rounded py-1 pr-1 hover:bg-hover',
-          active ? 'cursor-pointer bg-accent/10' : 'cursor-pointer',
+          `group flex items-center ${skin.action}`,
+          active
+            ? `cursor-pointer ${skin.divBgAccent}`
+            : 'cursor-pointer',
         )}
         style={{ paddingLeft: 6 + depth * 14 }}
         onClick={() => onJump(entry)}
@@ -108,19 +111,19 @@ function OutlineRow({
           ? (
               <button
                 type="button"
-                className="flex size-4 flex-none items-center justify-center rounded hover:bg-hover"
+                className={cn('flex flex-none items-center justify-center', skin.action2)}
                 aria-label={collapsed ? '展开' : '收起'}
                 onClick={(event) => {
                   event.stopPropagation()
                   onToggle(entry.offset)
                 }}
               >
-                <ChevronRight size={13} className={cn('transition-transform', !collapsed && 'rotate-90')} />
+                <ChevronRight size={13} className={cn(skin.ChevronRight, !collapsed && skin.ChevronRight2)} />
               </button>
             )
-          : <span className="size-4 flex-none" aria-hidden />}
+          : <span className={cn('flex-none', skin.label)} aria-hidden />}
         <KindIcon entry={entry} />
-        <span className="min-w-0 flex-1 truncate text-sm leading-snug text-text">{entry.title}</span>
+        <span className={cn('min-w-0 flex-1', skin.label2)}>{entry.title}</span>
       </div>
       {hasChildren && !collapsed
         ? (
@@ -177,15 +180,15 @@ export default function LatexOutline({
 
   if (entries.length === 0) {
     return (
-      <div className="flex size-full flex-col items-center justify-center gap-2 p-4 text-center">
-        <div className="text-sm text-faint" aria-live="polite">
+      <div className={cn('flex size-full flex-col items-center justify-center text-center', skin.container)}>
+        <div className={skin.hint} aria-live="polite">
           暂无大纲条目
         </div>
       </div>
     )
   }
   return (
-    <ScrollPane viewportRef={containerRef} className="size-full flex-none bg-panel" viewportClassName="py-2 [&>div]:flex! [&>div]:flex-col">
+    <ScrollPane viewportRef={containerRef} className={cn('size-full flex-none', skin.ScrollPane)} viewportClassName={`[&>div]:flex! [&>div]:flex-col ${skin.ScrollPane2}`}>
       <OutlineRows
         entries={entries}
         onJump={onJump}

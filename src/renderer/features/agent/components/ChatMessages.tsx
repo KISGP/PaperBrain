@@ -15,15 +15,11 @@ import { StreamingResponse } from '@renderer/features/agent/components/ai/stream
 import { parseSearchCards, SearchCards } from '@renderer/features/agent/components/SearchCards'
 import { type AgentMsg } from '@renderer/features/agent/store'
 import { type ChatCardItem, useChatStore } from '@renderer/features/agent/store/chat'
+import { ChatMessages as skin } from '@renderer/themes/parts/agent'
 import { type ChatRecoveryMarker } from '@shared/types'
 import { Fragment, memo, useCallback } from 'react'
 
-const PROSE_CLS
-  = 'select-text text-base leading-relaxed text-text '
-    + 'prose prose-sm max-w-none prose-p:my-1.5 prose-headings:mt-3 prose-headings:mb-1.5 prose-headings:text-text '
-    + 'prose-strong:text-text prose-code:rounded prose-code:bg-chipbg prose-code:px-1 prose-code:py-0.5 prose-code:text-sm '
-    + 'prose-pre:bg-chipbg prose-pre:text-sm prose-li:my-0.5 prose-a:text-accent prose-blockquote:border-l-hairline '
-    + 'prose-hr:border-hairline'
+const PROSE_CLS = `select-text max-w-none ${skin.PROSECLS} ${skin.PROSECLS2} ${skin.PROSECLS3} ${skin.PROSECLS4} ${skin.PROSECLS5}`
 
 /**
  * @description 工具行是否为 search_papers 调用且有可解析结果（题录卡片渲染 + 过程块 keepOpen 判定）。

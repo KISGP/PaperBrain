@@ -1,3 +1,5 @@
+import { cn } from '@renderer/lib/cn'
+import { MarkdownWordCount as skin } from '@renderer/themes/parts/markdown'
 import { type Editor, useEditorState } from '@tiptap/react'
 import { useMemo } from 'react'
 
@@ -17,5 +19,5 @@ export function MarkdownWordCount({ editor }: { editor: Editor }) {
     return editor.storage.characterCount.words({ node: doc })
   }, [editor, doc])
 
-  return <span className="text-xs whitespace-nowrap text-muted tabular-nums">{`字数：${count}`}</span>
+  return <span className={cn('whitespace-nowrap', skin.secondary)}>{`字数：${count}`}</span>
 }

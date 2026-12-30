@@ -1,6 +1,8 @@
 import { Button } from '@renderer/components/ui/Button'
 import VirtualGrid from '@renderer/components/widget/VirtualGrid'
+import { cn } from '@renderer/lib/cn'
 import { gridLayout } from '@renderer/lib/gridLayout'
+import { WordbookGrid as skin } from '@renderer/themes/parts/wordbook'
 import { type WordbookEntry } from '@shared/types'
 import { Trash2 } from 'lucide-react'
 import { memo } from 'react'
@@ -49,20 +51,20 @@ function WordbookGrid({ viewport, entries, previewId, onOpen, onDelete }: Wordbo
               variant="ghost"
               aria-haspopup="dialog"
               onClick={event => onOpen(entry.id, event.currentTarget)}
-              className="flex size-full flex-col items-stretch gap-1.5 overflow-hidden rounded-md border border-hairline bg-panel-soft px-3 py-2.5 text-left whitespace-normal hover:border-chipborder"
+              className={cn('flex size-full flex-col items-stretch overflow-hidden text-left whitespace-normal', skin.action)}
             >
-              <span className="line-clamp-2 pr-5 text-md leading-5 font-semibold wrap-anywhere text-text">
+              <span className={cn('wrap-anywhere', skin.heading)}>
                 {entry.text}
               </span>
-              <span className="line-clamp-3 text-sm leading-4.5 wrap-anywhere text-muted">
-                {entry.meaning || <span className="text-faint">（无释义）</span>}
+              <span className={cn('wrap-anywhere', skin.secondary)}>
+                {entry.meaning || <span className={skin.hint}>（无释义）</span>}
               </span>
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              className="absolute top-1.5 right-1.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+              className={cn('absolute top-1.5 right-1.5', skin.action2)}
               aria-label={`删除 ${entry.text}`}
               onClick={() => void onDelete(entry.id)}
             >

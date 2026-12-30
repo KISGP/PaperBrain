@@ -1,11 +1,12 @@
 import type * as React from 'react'
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
+import { Chip as skin } from '@renderer/themes/parts/components'
 
 const CHIP_SIZE
   = {
-    default: 'h-auto px-3 py-1',
-    xs: 'h-auto gap-1 px-2.5 py-0.5 text-xs',
+    default: `h-auto ${skin.default}`,
+    xs: `h-auto ${skin.xs}`,
   } as const
 
 interface ChipProps extends Omit<React.ComponentProps<typeof Button>, 'variant' | 'size'> {
@@ -31,12 +32,12 @@ function Chip({
       size="sm"
       aria-pressed={selected}
       className={cn(
-        'max-w-full truncate rounded-full border',
+        `max-w-full ${skin.action}`,
         CHIP_SIZE[size],
         selected
-          ? 'border-accent-line bg-selected'
-          : 'border-chipborder bg-chipbg hover:bg-hover',
-        dimmed && 'opacity-60 hover:opacity-80',
+          ? skin.ButtonBorderAccentLine
+          : skin.ButtonBorderChipborder,
+        dimmed && skin.action2,
         className,
       )}
       {...props}

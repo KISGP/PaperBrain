@@ -9,6 +9,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { Chip } from '@renderer/components/ui/Chip'
 import { Input } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
+import { GroupEditor as skin } from '@renderer/themes/parts/papers'
 import { type Paper, type PaperPatch } from '@shared/types'
 import { Plus, X } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -85,7 +86,7 @@ export default function GroupEditor({
     else toggle(item.id)
   }
   const rowCls = (active: boolean): string =>
-    cn('h-auto w-full justify-start gap-2 px-2 py-1.25 text-left text-sm', active && 'bg-hover')
+    cn(`h-auto w-full justify-start text-left ${skin.rowCls}`, active && skin.rowCls2)
   /** 收起胶囊输入回 chip：清过滤词与高亮（勾选/建组成功后不收，支持连续多选） */
   const collapse = (): void => {
     setCreating(false)
@@ -96,12 +97,12 @@ export default function GroupEditor({
 
   return (
     <div className="relative">
-      <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+      <div className={cn('flex flex-wrap items-center', skin.container)}>
         {groups
           .filter(g => attachedSet.has(g.id))
           .map(g => (
             <span
-              className="inline-flex items-center gap-1.25 rounded border border-chipborder bg-chipbg py-0.5 pr-1 pl-2 text-xs text-text"
+              className={cn('inline-flex items-center', skin.spanBorderChipborder)}
               key={g.id}
             >
               {g.name}
@@ -109,7 +110,7 @@ export default function GroupEditor({
                 type="button"
                 variant="ghost"
                 size="icon-2xs"
-                className="rounded-full text-faint hover:bg-danger-soft hover:text-danger-text"
+                className={skin.action}
                 aria-label={`移出分组 ${g.name}`}
                 onClick={() => toggle(g.id)}
               >
@@ -123,7 +124,7 @@ export default function GroupEditor({
                 ref={inputRef}
                 size="inline"
                 autoFocus
-                className="h-pane-label w-40 rounded-full border-accent-line px-3 py-0 text-sm"
+                className={cn('h-pane-label w-40', skin.Input)}
                 placeholder="搜索分组，或输入新名称…"
                 value={query}
                 onChange={(e) => {
@@ -154,7 +155,7 @@ export default function GroupEditor({
               />
             )
           : (
-              <Chip className="gap-1 text-muted" onClick={() => setCreating(true)}>
+              <Chip className={skin.Chip} onClick={() => setCreating(true)}>
                 <Plus />
                 新建分组
               </Chip>
@@ -164,7 +165,7 @@ export default function GroupEditor({
         ? (
       // mousedown 阻止默认以保住输入框焦点，点击行不闪关浮层
             <div
-              className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-md border border-panel-border bg-panel p-1 shadow-pb-float"
+              className={cn('absolute inset-x-0 top-full z-10 max-h-64 overflow-y-auto', skin.container2)}
               onMouseDown={e => e.preventDefault()}
             >
               {showNew
@@ -174,13 +175,13 @@ export default function GroupEditor({
                       size="sm"
                       type="button"
                       className={cn(
-                        'h-auto w-full justify-start gap-1.5 px-2 py-1.25 text-left text-sm',
-                        highlightIndex === 0 && 'bg-hover',
+                        `h-auto w-full justify-start text-left ${skin.action2}`,
+                        highlightIndex === 0 && skin.action3,
                       )}
                       onClick={() => activateRow(0)}
                     >
                       <Plus />
-                      <span className="truncate">
+                      <span className={skin.label}>
                         新建“
                         {trimmed}
                         ”并加入
@@ -190,7 +191,7 @@ export default function GroupEditor({
                 : null}
               {groups.length === 0 && !showNew
                 ? (
-                    <div className="px-2 py-1.25 text-xs text-faint">
+                    <div className={skin.hint}>
                       输入名称，回车即可新建并加入
                     </div>
                   )
@@ -215,13 +216,13 @@ export default function GroupEditor({
                   >
                     <span
                       className={cn(
-                        'flex size-3.5 shrink-0 items-center justify-center rounded-full border text-2xs leading-none',
-                        on ? 'border-accent bg-accent text-white' : 'border-chipborder text-transparent',
+                        `flex shrink-0 items-center justify-center ${skin.label2}`,
+                        on ? skin.spanBorderAccent : skin.spanBorderChipborder2,
                       )}
                     >
                       ✓
                     </span>
-                    <span className="min-w-0 truncate">{g.name}</span>
+                    <span className={cn('min-w-0', skin.label)}>{g.name}</span>
                   </Button>
                 )
               })}

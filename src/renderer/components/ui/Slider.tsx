@@ -1,4 +1,5 @@
 import { cn } from '@renderer/lib/cn'
+import { Slider as skin } from '@renderer/themes/parts/components'
 import { Slider as SliderPrimitive } from 'radix-ui'
 
 interface SliderProps {
@@ -33,13 +34,13 @@ export default function Slider({ value, min, max, step = 1, onChange, label }: S
           onChange(v[0])
       }}
     >
-      <SliderPrimitive.Track className="relative h-1 w-full grow overflow-hidden rounded-full bg-chipborder">
-        <SliderPrimitive.Range className="absolute h-full rounded-full bg-primary" />
+      <SliderPrimitive.Track className={cn('relative h-1 w-full grow overflow-hidden', skin.SliderPrimitiveTrack)}>
+        <SliderPrimitive.Range className={cn('absolute h-full', skin.SliderPrimitiveRange)} />
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
         className={cn(
-          'block size-4 cursor-pointer rounded-full border border-chipborder bg-panel shadow-pb',
-          'transition-colors outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-primary/40',
+          `block cursor-pointer ${skin.SliderPrimitiveThumb}`,
+          skin.SliderPrimitiveThumb2,
         )}
       />
     </SliderPrimitive.Root>

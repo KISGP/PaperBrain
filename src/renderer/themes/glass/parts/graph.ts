@@ -1,0 +1,18 @@
+export const GraphView = {
+  pb25: 'glass:border-t glass:border-chipborder/40 glass:px-5 glass:pt-1.5 glass:pb-2.5 glass:first:border-t-0',
+  hint: 'glass:py-1.5 glass:text-[11px] glass:tracking-[0.12em] glass:text-faint',
+  container: 'glass:gap-3 glass:py-0.5',
+  label: 'glass:text-[13px]',
+  secondary: 'glass:text-xs glass:text-muted glass:tabular-nums',
+  container2: 'glass:rounded-md glass:px-2 glass:hover:bg-hover',
+  panel: 'glass:bg-panel',
+  Spinner: 'glass:size-5 glass:text-faint',
+  divBorderB: 'glass:border-b glass:border-chipborder/40 glass:px-5 glass:py-3 glass:text-[15px] glass:font-semibold glass:text-text',
+  container3: 'glass:py-0.5',
+  container4: 'glass:mt-1 glass:ml-25',
+  path: 'glass:fill-none glass:stroke-chipborder',
+  circle: 'glass:fill-muted',
+  divBorderT: 'glass:border-t glass:border-chipborder/40 glass:px-5 glass:py-2.5',
+  action: 'glass:gap-2 glass:px-3 glass:py-1.5 glass:text-xs',
+  hint2: 'glass:px-2 glass:py-1 glass:text-2xs glass:text-faint',
+}

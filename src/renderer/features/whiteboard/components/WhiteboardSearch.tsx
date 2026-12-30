@@ -1,5 +1,7 @@
 import { SEARCH_RESULT_LIMIT, WHITEBOARD_MENU_ITEM_CLASS, WHITEBOARD_TOOL_CLASS } from '@renderer/features/whiteboard/lib/constants'
 import { type WhiteboardNode } from '@renderer/features/whiteboard/types'
+import { cn } from '@renderer/lib/cn'
+import { WhiteboardSearch as skin } from '@renderer/themes/parts/whiteboard'
 import { FilePlus2, FolderPlus, Search, X } from 'lucide-react'
 import { type Ref, useMemo, useState } from 'react'
 
@@ -43,7 +45,7 @@ export function WhiteboardSearch({ nodes, inputRef, onPick, onClose }: {
     <div
       role="search"
       aria-label="白板搜索"
-      className="absolute top-14 right-3 z-20 w-80 max-w-[calc(100%-1.5rem)] rounded-xl border border-hairline bg-panel p-2 shadow-pb-float"
+      className={cn('canvas-tools absolute top-14 right-3 z-20 w-80 max-w-[calc(100%-1.5rem)]', skin.container)}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing)
           return
@@ -54,8 +56,8 @@ export function WhiteboardSearch({ nodes, inputRef, onPick, onClose }: {
         }
       }}
     >
-      <div className="flex items-center gap-1.5">
-        <Search size={16} className="ml-2 shrink-0 text-muted" aria-hidden />
+      <div className={cn('flex items-center', skin.container2)}>
+        <Search size={16} className={cn('shrink-0', skin.Search)} aria-hidden />
         <input
           ref={inputRef}
           autoFocus
@@ -70,13 +72,13 @@ export function WhiteboardSearch({ nodes, inputRef, onPick, onClose }: {
               onPick(matches[0].id)
             }
           }}
-          className="h-8 min-w-0 grow bg-transparent px-1 text-sm text-text outline-none placeholder:text-faint"
+          className={cn('h-8 min-w-0 grow', skin.input)}
         />
         <button type="button" className={WHITEBOARD_TOOL_CLASS} aria-label="关闭搜索" title="关闭搜索（Esc）" onClick={onClose}><X size={16} /></button>
       </div>
       {keyword && (
         <>
-          <div role="status" className="border-t border-hairline px-2 py-1.5 text-xs text-muted">
+          <div role="status" className={skin.divBorderT}>
             {total === 0
               ? '没有匹配的卡片或分组'
               : total > matches.length
@@ -88,9 +90,9 @@ export function WhiteboardSearch({ nodes, inputRef, onPick, onClose }: {
               <li key={match.id}>
                 <button type="button" className={WHITEBOARD_MENU_ITEM_CLASS} title={match.excerpt} onClick={() => onPick(match.id)}>
                   {match.group
-                    ? <FolderPlus size={15} className="shrink-0 text-muted" aria-label="分组" />
-                    : <FilePlus2 size={15} className="shrink-0 text-muted" aria-label="卡片" />}
-                  <span className="truncate">{match.excerpt}</span>
+                    ? <FolderPlus size={15} className={cn('shrink-0', skin.FolderPlus)} aria-label="分组" />
+                    : <FilePlus2 size={15} className={cn('shrink-0', skin.FilePlus2)} aria-label="卡片" />}
+                  <span className={skin.label}>{match.excerpt}</span>
                 </button>
               </li>
             ))}

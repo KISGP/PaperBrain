@@ -8,7 +8,8 @@ import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { cn } from '@renderer/lib/cn'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { CustomSchemeDialog as skin } from '@renderer/themes/parts/settings'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { type CustomThemeScheme, RADIX_ACCENT_IDS, RADIX_NEUTRAL_IDS, type RadixAccentId, type RadixNeutralId, radixPrimaryText, radixSchemeCore, type ThemeSchemeCore } from '@shared/lib/themeSchemes'
 import { useId, useState } from 'react'
 
@@ -24,19 +25,19 @@ function PreviewRow({
   primaryText: string
 }) {
   return (
-    <div className="flex items-center gap-2.5">
-      <span className="w-7 flex-none text-xs text-faint">{label}</span>
-      <span className="flex flex-none items-center gap-1">
+    <div className={cn('flex items-center', skin.container)}>
+      <span className={cn('w-7 flex-none', skin.hint)}>{label}</span>
+      <span className={cn('flex flex-none items-center', skin.label)}>
         {(['bg', 'panel', 'text', 'accent'] as const).map(key => (
           <span
             key={key}
-            className="size-4 rounded border border-chipborder"
+            className={skin.spanBorderChipborder}
             style={{ backgroundColor: colors[key] }}
           />
         ))}
       </span>
       <span
-        className="flex-none rounded px-2 py-0.5 text-xs font-medium"
+        className={cn('flex-none', skin.label2)}
         style={{ backgroundColor: colors.accent, color: primaryText }}
       >
         Aa
@@ -89,13 +90,13 @@ export default function CustomSchemeDialog({
         dismissOnBackdrop={!confirmingDelete}
         escClose={!confirmingDelete}
         ariaLabelledBy={titleId}
-        panelClassName="w-[35rem] max-w-full p-5"
+        panelClassName={`w-[35rem] max-w-full ${skin.ModalShell}`}
       >
-        <div id={titleId} className="text-md font-semibold text-text">
+        <div id={titleId} className={skin.heading}>
           {initial ? '编辑自定义配色' : '新建自定义配色'}
         </div>
-        <label className="mt-4 flex flex-col gap-1.5">
-          <span className="text-xs text-muted">名称</span>
+        <label className={cn('flex flex-col', skin.label3)}>
+          <span className={skin.secondary}>名称</span>
           <Input
             value={name}
             maxLength={40}
@@ -104,8 +105,8 @@ export default function CustomSchemeDialog({
           />
         </label>
 
-        <div className="mt-4 text-xs text-muted">中性色</div>
-        <div className="mt-2 grid grid-cols-6 gap-2.5">
+        <div className={skin.secondary2}>中性色</div>
+        <div className={cn('grid grid-cols-6', skin.container2)}>
           {RADIX_NEUTRAL_IDS.map((id) => {
             const active = neutral === id
             const color = radixSchemeCore(id, accent, 'light').bg
@@ -117,7 +118,7 @@ export default function CustomSchemeDialog({
                 aria-pressed={active}
                 aria-label={cap(id)}
                 title={cap(id)}
-                className="flex h-auto w-full min-w-0 flex-col items-stretch gap-1.5 p-0 text-left font-normal hover:bg-transparent"
+                className={cn('flex h-auto w-full min-w-0 flex-col items-stretch text-left', skin.ButtonFontNormal)}
                 onMouseEnter={() => setHover({ neutral: id, accent })}
                 onMouseLeave={() => setHover(null)}
                 onFocus={() => setHover({ neutral: id, accent })}
@@ -129,15 +130,15 @@ export default function CustomSchemeDialog({
               >
                 <span
                   className={cn(
-                    'h-8.5 rounded-md border',
-                    active ? 'border-accent ring-2 ring-accent' : 'border-chipborder',
+                    `h-8.5 ${skin.label4}`,
+                    active ? skin.spanBorderAccent : skin.spanBorderChipborder2,
                   )}
                   style={{ backgroundColor: color }}
                 />
                 <span
                   className={cn(
-                    'truncate text-center text-2xs',
-                    active ? 'font-semibold text-text' : 'text-muted',
+                    `text-center ${skin.label5}`,
+                    active ? skin.heading2 : skin.secondary3,
                   )}
                 >
                   {cap(id)}
@@ -147,8 +148,8 @@ export default function CustomSchemeDialog({
           })}
         </div>
 
-        <div className="mt-4 text-xs text-muted">强调色</div>
-        <div className="mt-2 grid grid-cols-7 gap-x-2 gap-y-2.5">
+        <div className={skin.secondary2}>强调色</div>
+        <div className={cn('grid grid-cols-7', skin.container3)}>
           {RADIX_ACCENT_IDS.map((id) => {
             const active = accent === id
             const color = radixSchemeCore(neutral, id, 'light').accent
@@ -160,7 +161,7 @@ export default function CustomSchemeDialog({
                 aria-pressed={active}
                 aria-label={cap(id)}
                 title={cap(id)}
-                className="flex h-auto w-full min-w-0 flex-col items-stretch gap-1.5 p-0 text-left font-normal hover:bg-transparent"
+                className={cn('flex h-auto w-full min-w-0 flex-col items-stretch text-left', skin.ButtonFontNormal)}
                 onMouseEnter={() => setHover({ neutral, accent: id })}
                 onMouseLeave={() => setHover(null)}
                 onFocus={() => setHover({ neutral, accent: id })}
@@ -172,15 +173,15 @@ export default function CustomSchemeDialog({
               >
                 <span
                   className={cn(
-                    'h-8.5 rounded-md border',
-                    active ? 'border-accent ring-2 ring-accent' : 'border-chipborder',
+                    `h-8.5 ${skin.label4}`,
+                    active ? skin.spanBorderAccent : skin.spanBorderChipborder2,
                   )}
                   style={{ backgroundColor: color }}
                 />
                 <span
                   className={cn(
-                    'truncate text-center text-2xs',
-                    active ? 'font-semibold text-text' : 'text-muted',
+                    `text-center ${skin.label5}`,
+                    active ? skin.heading2 : skin.secondary3,
                   )}
                 >
                   {cap(id)}
@@ -190,17 +191,17 @@ export default function CustomSchemeDialog({
           })}
         </div>
 
-        <div className="mt-4 rounded-md border border-panel-border bg-panel-soft p-3">
-          <div className="mb-2 flex items-center gap-2">
-            <span className="text-xs text-muted">预览</span>
-            <span className="ml-auto text-xs font-semibold text-text">
+        <div className={skin.container4}>
+          <div className={cn('flex items-center', skin.container5)}>
+            <span className={skin.secondary}>预览</span>
+            <span className={skin.heading3}>
               {cap(preview.neutral)}
               {' '}
               ·
               {cap(preview.accent)}
             </span>
           </div>
-          <div className="flex flex-col gap-2">
+          <div className={cn('flex flex-col', skin.container6)}>
             <PreviewRow
               label="浅色"
               colors={previewLight}
@@ -215,7 +216,7 @@ export default function CustomSchemeDialog({
         </div>
 
         <DialogFooter
-          className="mt-4"
+          className={skin.DialogFooter}
           cancel={{ onClick: onCancel }}
           confirm={{
             label: '保存',
@@ -234,7 +235,7 @@ export default function CustomSchemeDialog({
                   type="button"
                   variant="destructive"
                   size="sm"
-                  className="mr-auto"
+                  className={skin.action}
                   onClick={() => setConfirmingDelete(true)}
                 >
                   删除

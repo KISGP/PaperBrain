@@ -1,8 +1,9 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { Button } from '@renderer/components/ui/Button'
+import { CLOUD_DOCS_FOCUS_CLS } from '@renderer/features/cloud-docs/components/layout'
 import { cn } from '@renderer/lib/cn'
-import { CLOUD_DOCS_FOCUS_CLS } from '@renderer/styles/cloudDocs'
-import { MENU_PANEL_CLS } from '@renderer/styles/menu'
+import { CloudDocsActions as skin } from '@renderer/themes/parts/cloudDocs'
+import { MENU_PANEL_CLS } from '@renderer/themes/shared/menu'
 import { MoreHorizontal, RefreshCw } from 'lucide-react'
 import { type ReactNode } from 'react'
 
@@ -13,20 +14,20 @@ export function CloudDocsToolbar({ leading, refreshing, onRefresh, children }: {
   children?: ReactNode
 }) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2">
+    <div className={cn('flex shrink-0 flex-wrap items-center', skin.container)}>
       <div className="min-w-0 flex-[1_1_12rem]">{leading}</div>
-      <div className="ml-auto flex shrink-0 items-center gap-2">
+      <div className={cn('flex shrink-0 items-center', skin.container2)}>
         <Button
           type="button"
           size="icon"
           variant="ghost"
           aria-label="刷新文档列表"
           title="刷新文档列表"
-          className={cn('rounded-md', CLOUD_DOCS_FOCUS_CLS)}
+          className={cn(skin.action, CLOUD_DOCS_FOCUS_CLS)}
           disabled={refreshing}
           onClick={onRefresh}
         >
-          <RefreshCw aria-hidden="true" className={refreshing ? 'animate-spin' : undefined} />
+          <RefreshCw aria-hidden="true" className={refreshing ? skin.RefreshCw : undefined} />
         </Button>
         {children}
       </div>
@@ -49,7 +50,7 @@ export function CloudDocActionsMenu({ name, disabled, children }: {
           aria-label={`${name}的更多操作`}
           title="更多操作"
           disabled={disabled}
-          className={cn('opacity-0 group-focus-within/entry:opacity-100 group-hover/entry:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100', CLOUD_DOCS_FOCUS_CLS)}
+          className={cn(skin.action2, CLOUD_DOCS_FOCUS_CLS)}
         >
           <MoreHorizontal aria-hidden="true" />
         </Button>

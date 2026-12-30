@@ -6,27 +6,28 @@
 
 import type * as React from 'react'
 import { cn } from '@renderer/lib/cn'
+import { Button as skin } from '@renderer/themes/parts/components'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
 
 const buttonVariants = cva(
-  'group/button inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md whitespace-nowrap transition-all outline-none select-none focus-visible:ring-2 focus-visible:ring-accent-line focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  `pb-button group/button inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap select-none disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 ${skin.base}`,
   {
     variants: {
       variant: {
-        default: 'border-0 bg-primary text-primary-text hover:brightness-105',
-        ghost: 'border-0 bg-transparent text-muted hover:bg-hover hover:text-text',
-        destructive: 'border-0 bg-danger text-white hover:bg-danger-hover',
+        default: skin.primary,
+        ghost: skin.ghost,
+        destructive: skin.destructive,
       },
       size: {
-        'default': 'h-8 rounded-md px-3 text-base [&_svg]:size-4',
-        'sm': 'h-7 rounded-md px-2.5 text-sm [&_svg]:size-3.5',
-        'xs': 'h-6 gap-1 rounded px-2 text-xs [&_svg]:size-3',
-        'lg': 'h-9 rounded-md px-4 text-md [&_svg]:size-4',
-        'icon': 'size-8 justify-center rounded [&_svg]:size-4',
-        'icon-sm': 'size-7 justify-center rounded [&_svg]:size-3.5',
-        'icon-xs': 'size-6 justify-center rounded [&_svg]:size-3',
-        'icon-2xs': 'size-4 justify-center rounded [&_svg]:size-3',
+        'default': `h-(--control-height) ${skin.regularSize}`,
+        'sm': `h-(--control-height-sm) ${skin.sm}`,
+        'xs': `h-(--control-height-xs) ${skin.xs}`,
+        'lg': `h-(--control-height-lg) ${skin.lg}`,
+        'icon': `size-(--control-height) justify-center ${skin.icon}`,
+        'icon-sm': `size-(--control-height-sm) justify-center ${skin.iconSm}`,
+        'icon-xs': `size-(--control-height-xs) justify-center ${skin.iconXs}`,
+        'icon-2xs': `size-(--control-height-2xs) justify-center ${skin.icon2xs}`,
       },
     },
     defaultVariants: {

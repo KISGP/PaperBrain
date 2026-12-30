@@ -5,6 +5,7 @@ import { openDefaultAttachment } from '@renderer/features/papers/lib/openDefault
 import { paperUrl } from '@renderer/features/papers/lib/paper'
 import { cn } from '@renderer/lib/cn'
 import { isUiMotionReduced } from '@renderer/lib/motion'
+import { PaperFlipCover as skin } from '@renderer/themes/parts/papers'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { type Paper } from '@shared/types'
 import gsap from 'gsap'
@@ -24,27 +25,27 @@ function CoverBack({ paper, onRevealPaperFolder }: Omit<CoverProps, 'coverClass'
   return (
     <>
       <div className="min-h-0 flex-1 overflow-hidden">
-        <div className="line-clamp-4 text-md leading-snug font-semibold wrap-anywhere">
+        <div className={cn('wrap-anywhere', skin.heading)}>
           <MathText text={paper.title || '无标题'} />
         </div>
-        <div className="mt-2 line-clamp-2 text-sm leading-snug wrap-anywhere text-muted">
+        <div className={cn('wrap-anywhere', skin.secondary)}>
           {authorsSummary(paper.authors)}
         </div>
-        <div className="mt-1 flex gap-2 text-sm text-muted">
-          {paper.venue && <span className="truncate">{paper.venue}</span>}
-          <span className="shrink-0 tabular-nums">{paper.year}</span>
+        <div className={cn('flex', skin.secondary2)}>
+          {paper.venue && <span className={skin.label}>{paper.venue}</span>}
+          <span className={cn('shrink-0', skin.label2)}>{paper.year}</span>
         </div>
       </div>
-      <div className="mb-3 flex-none">
-        <div className="mb-1 flex justify-between text-sm text-muted">
+      <div className={cn('flex-none', skin.container)}>
+        <div className={cn('flex justify-between', skin.secondary3)}>
           阅读进度
-          <span className="tabular-nums">{`${percent}%`}</span>
+          <span className={skin.label2}>{`${percent}%`}</span>
         </div>
-        <div className="h-1 overflow-hidden rounded-full bg-chipbg">
-          <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
+        <div className={cn('h-1 overflow-hidden', skin.container2)}>
+          <div className={cn('h-full', skin.container3)} style={{ width: `${percent}%` }} />
         </div>
       </div>
-      <div className="flex flex-none items-center justify-center gap-1 [&_button]:pointer-events-auto">
+      <div className={cn('flex flex-none items-center justify-center [&_button]:pointer-events-auto', skin.container4)}>
         <Button
           type="button"
           variant="ghost"
@@ -90,8 +91,10 @@ function CoverGlare({ behind = false }: { behind?: boolean }) {
     <div
       aria-hidden
       className={cn(
-        'pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-200 app-motion-reduce:hidden',
-        behind ? '-z-10 group-hover/cover:opacity-60' : 'group-hover/cover:opacity-100',
+        `pointer-events-none absolute inset-0 app-motion-reduce:hidden ${skin.container5}`,
+        behind
+          ? `-z-10 ${skin.container6}`
+          : skin.container7,
       )}
       style={{
         backgroundImage: `
@@ -200,7 +203,7 @@ export default function PaperFlipCover({ paper, coverClass, onRevealPaperFolder 
 
   const title = paper.title || '无标题'
   const faceClass = 'absolute inset-0 backface-hidden'
-  const hoverClass = ready && 'transition-shadow duration-200 group-hover/cover:shadow-xl app-motion-reduce:shadow-sm'
+  const hoverClass = ready && skin.hoverClass
   return (
     <div
       ref={rootRef}
@@ -210,7 +213,7 @@ export default function PaperFlipCover({ paper, coverClass, onRevealPaperFolder 
       {ready && (
         <button
           type="button"
-          className="absolute inset-0 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className={cn('absolute inset-0 cursor-pointer', skin.button)}
           aria-label={`${flipped ? '翻回封面' : '查看论文信息'}：${title}`}
           aria-expanded={flipped}
           onClick={flip}
@@ -225,7 +228,7 @@ export default function PaperFlipCover({ paper, coverClass, onRevealPaperFolder 
           {(flipped || face === 'returning') && (
             <div
               inert={!flipped}
-              className={cn(faceClass, coverClass, hoverClass, 'transform-[rotateY(180deg)] flex-col items-stretch overflow-hidden bg-panel p-3 text-text')}
+              className={cn(faceClass, coverClass, hoverClass, `transform-[rotateY(180deg)] flex-col items-stretch overflow-hidden ${skin.panel}`)}
             >
               <CoverGlare behind />
               <CoverBack paper={paper} onRevealPaperFolder={onRevealPaperFolder} />

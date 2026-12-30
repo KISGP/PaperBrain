@@ -2,6 +2,8 @@ import { WhiteboardActionsContext, WhiteboardSelectionToolbarContext } from '@re
 import { colorValue } from '@renderer/features/whiteboard/lib/colors'
 import { getCardAtPointer, getCardHandlePoint, getHandlePosition, getNearestCardSide } from '@renderer/features/whiteboard/lib/geometry'
 import { type CanvasSide, type WhiteboardEdge, type WhiteboardNode } from '@renderer/features/whiteboard/types'
+import { cn } from '@renderer/lib/cn'
+import { WhiteboardEdge as skin } from '@renderer/themes/parts/whiteboard'
 import { BaseEdge, type EdgeProps, getBezierPath, getSmoothStepPath, getStraightPath, useReactFlow, type XYPosition } from '@xyflow/react'
 import { use, useCallback, useEffect, useRef, useState } from 'react'
 import { FloatingSelectionToolbar } from './FloatingSelectionToolbar'
@@ -218,7 +220,7 @@ export function WhiteboardEdgeLabelInput({ id, label, onCommit, onCancel }: {
     <input
       ref={attachInputRef}
       autoFocus
-      className="nodrag nopan pointer-events-auto min-w-32 rounded-[0.4rem] border border-accent-line bg-panel px-[0.45rem] py-[0.2rem] text-center text-xs leading-5 text-text outline-none focus:border-accent"
+      className={cn('nodrag nopan pointer-events-auto min-w-32 text-center', skin.input)}
       aria-label="连线标签"
       placeholder="连线标签"
       defaultValue={label}

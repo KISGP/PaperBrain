@@ -2,7 +2,9 @@ import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import CloudDocsAccountCard, { type CloudDocsAccountState } from '@renderer/features/cloud-docs/CloudDocsAccountCard'
 import { cloudDocsQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
+import { cn } from '@renderer/lib/cn'
 import { type SvgIconSource } from '@renderer/lib/svgIcon'
+import { GoogleDocsSettings as skin } from '@renderer/themes/parts/cloudDocs'
 import { isCancelledError, unwrapAuthorization } from '@shared/cancelledError'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eraser, ExternalLink, KeyRound, LogOut, RefreshCw, Save, Settings, X } from 'lucide-react'
@@ -185,15 +187,15 @@ export default function GoogleDocsSettings({ icon }: { icon: SvgIconSource }) {
             <form
               id={configId}
               aria-label="Google OAuth 配置"
-              className="space-y-3 border-t border-hairline bg-panel-soft px-4 py-3.5"
+              className={skin.form}
               onSubmit={(event) => {
                 event.preventDefault()
                 if (!busy && settingsChanged)
                   saveClient.mutate()
               }}
             >
-              <div className="space-y-1">
-                <label className="block text-sm text-text" htmlFor="google-docs-client-id">Google OAuth Client ID</label>
+              <div className={skin.container}>
+                <label className={cn('block', skin.label)} htmlFor="google-docs-client-id">Google OAuth Client ID</label>
                 <Input
                   id="google-docs-client-id"
                   autoComplete="off"
@@ -208,9 +210,9 @@ export default function GoogleDocsSettings({ icon }: { icon: SvgIconSource }) {
                   placeholder="粘贴 Google Cloud 中的桌面应用 Client ID"
                 />
               </div>
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-sm text-text" htmlFor="google-docs-client-secret">Google OAuth Client Secret</label>
+              <div className={skin.container}>
+                <div className={cn('flex flex-wrap items-center justify-between', skin.container2)}>
+                  <label className={skin.label} htmlFor="google-docs-client-secret">Google OAuth Client Secret</label>
                   {hasClientSecret && clientSecretDraft !== ''
                     ? (
                         <Button type="button" variant="ghost" size="xs" disabled={busy} onClick={() => setClientSecretDraft('')}>
@@ -234,9 +236,9 @@ export default function GoogleDocsSettings({ icon }: { icon: SvgIconSource }) {
                       ? '已保存，输入新密钥可替换'
                       : '粘贴同一个桌面应用的 Client Secret'}
                 />
-                <p className="text-xs text-muted">密钥加密保存在本机。</p>
+                <p className={skin.secondary}>密钥加密保存在本机。</p>
               </div>
-              <div className="flex flex-wrap justify-end gap-2">
+              <div className={cn('flex flex-wrap justify-end', skin.container2)}>
                 <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={closeConfig}>取消</Button>
                 <Button type="submit" size="sm" disabled={busy || !settingsChanged}>
                   <Save />

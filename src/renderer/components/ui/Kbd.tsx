@@ -1,4 +1,5 @@
 import { cn } from '@renderer/lib/cn'
+import { Kbd as skin } from '@renderer/themes/parts/components'
 import { type ComponentProps } from 'react'
 
 /**
@@ -8,7 +9,7 @@ export function Kbd({ className, ...props }: ComponentProps<'kbd'>) {
   return (
     <kbd
       className={cn(
-        'inline-flex min-h-5 min-w-5 items-center justify-center rounded border border-chipborder bg-chipbg px-1 font-sans text-xs leading-none font-medium text-muted',
+        `inline-flex min-h-5 min-w-5 items-center justify-center ${skin.kbd}`,
         className,
       )}
       {...props}
@@ -20,5 +21,5 @@ export function Kbd({ className, ...props }: ComponentProps<'kbd'>) {
  * @description 将同时按下的键位排列成一组。
  */
 export function KbdGroup({ className, ...props }: ComponentProps<'span'>) {
-  return <span className={cn('inline-flex items-center gap-0.5', className)} {...props} />
+  return <span className={cn(`inline-flex items-center ${skin.label}`, className)} {...props} />
 }

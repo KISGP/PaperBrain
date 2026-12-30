@@ -4,10 +4,10 @@ import { installAppContextMenu } from '@renderer/lib/appContextMenu'
 import { initUiTypography } from '@renderer/lib/fonts'
 import { initLogger } from '@renderer/lib/logger'
 import { initUiMotion } from '@renderer/lib/motion'
-import { initUiTheme } from '@renderer/lib/theme'
 import { themedToastOptions } from '@renderer/lib/toast'
+import { initUiTheme } from '@renderer/themes/runtime'
 import { createRoot } from 'react-dom/client'
-import '@renderer/styles/index.css'
+import '@renderer/themes/index.css'
 
 void initUiTypography()
 void initUiTheme()

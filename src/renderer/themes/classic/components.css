@@ -1,0 +1,62 @@
+:root[data-ui-style="classic"] {
+  & .pb-toast {
+    background: var(--color-panel);
+    color: var(--color-text);
+    border: 1px solid var(--color-panel-border);
+    box-shadow: var(--shadow-pb-float);
+    border-radius: 8px;
+    font-size: 0.8125rem;
+    padding: 8px 12px;
+  }
+
+  & .chat-input-light {
+    background: linear-gradient(transparent 60%, color-mix(in srgb, var(--color-accent) 18%, transparent));
+  }
+
+  & .effort-progress {
+    background: linear-gradient(90deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 86%, black));
+    box-shadow: inset 0 1px 1px rgb(255 255 255 / 16%);
+  }
+
+  & .effort-tick {
+    background: color-mix(in srgb, var(--color-text) 25%, transparent);
+    &[data-active="true"] { background: var(--color-accent-line) }
+    &[data-on-thumb="true"] { background: rgb(0 0 0 / 45%) }
+  }
+
+  & .toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 2rem;
+  }
+
+  & :is(.pb-menu, .canvas-tools) {
+    border: 1px solid var(--color-panel-border);
+    background: var(--color-panel);
+    box-shadow: var(--shadow-pb-float);
+  }
+
+  & .canvas-tools { border-radius: var(--surface-radius) }
+
+  & .search-hero {
+    border-radius: 2rem;
+    box-shadow: var(--shadow-pb);
+  }
+
+  & [data-chat-input] {
+    border-radius: 1rem;
+    background: var(--color-panel);
+    box-shadow: var(--shadow-pb-float);
+  }
+}
+
+:root[data-ui-style="classic"][data-theme="dark"] .sync-target-s3-icon {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* 标注颜色编辑卡：压低 Sketch 渐变面高度（组件内联 150px 定高，仅 !important 能覆盖） */
+:root[data-ui-style="classic"] .ann-picker .w-color-saturation {
+  height: 118px !important;
+}

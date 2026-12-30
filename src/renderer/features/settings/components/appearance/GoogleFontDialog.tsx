@@ -6,7 +6,9 @@
 import { Input } from '@renderer/components/ui/Input'
 import ModalShell from '@renderer/components/ui/ModalShell'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { cn } from '@renderer/lib/cn'
+import { GoogleFontDialog as skin } from '@renderer/themes/parts/settings'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { useId, useState } from 'react'
 
 export type GoogleFontAddResult = 'ok' | 'missing' | 'network' | 'duplicate'
@@ -51,11 +53,11 @@ function GoogleFontDialog({
       escClose={!pending}
       dismissOnBackdrop={!pending}
       ariaLabelledBy={titleId}
-      panelClassName="w-[24rem] max-w-full p-5"
+      panelClassName={`w-[24rem] max-w-full ${skin.ModalShell}`}
     >
-      <div id={titleId} className="text-md font-semibold text-text">从 Google Fonts 添加字体</div>
-      <label className="mt-4 flex flex-col gap-1.5">
-        <span className="text-xs text-muted">字体家族名（如 Noto Sans SC）</span>
+      <div id={titleId} className={skin.heading}>从 Google Fonts 添加字体</div>
+      <label className={cn('flex flex-col', skin.label)}>
+        <span className={skin.secondary}>字体家族名（如 Noto Sans SC）</span>
         <Input
           value={name}
           maxLength={80}
@@ -69,10 +71,10 @@ function GoogleFontDialog({
         />
       </label>
       {message
-        ? <div className="mt-2 text-xs text-danger-text">{message}</div>
+        ? <div className={skin.divTextDangerText}>{message}</div>
         : null}
       <DialogFooter
-        className="mt-4"
+        className={skin.DialogFooter}
         cancel={{ onClick: onClose, disabled: pending }}
         confirm={{
           label: pending ? '验证中' : '添加',

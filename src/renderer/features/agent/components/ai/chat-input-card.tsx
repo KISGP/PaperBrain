@@ -14,13 +14,14 @@ import { type AgentConfigOption, type ChatAttachDraft } from '@renderer/features
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { logger } from '@renderer/lib/logger'
+import { chatInputCard as skin } from '@renderer/themes/parts/agent'
 import { type AgentContextUsage, type AgentModeState } from '@shared/types'
 import { ArrowUp, Check, ChevronDown, ImageOff, Loader, Paperclip, RefreshCw, ShieldAlert, Square, X } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Zmage from 'react-zmage'
 
 const MENU_CLS
-  = 'absolute bottom-full left-0 z-30 mb-1.5 min-w-[190px] max-h-72 overflow-y-auto rounded-lg border border-panel-border bg-panel py-1 shadow-float'
+  = `absolute bottom-full left-0 z-30 min-w-[190px] max-h-72 overflow-y-auto ${skin.MENUCLS}`
 /**
  * @description 取配置项里当前选中的模型显示名（兼容扁平与分组两结构）。
  */
@@ -94,7 +95,7 @@ export function ChatInputCard({ agentSelector, ...props }: ChatInputCardProps) {
   return (
     <>
       {agentSelector && (
-        <div className="-mb-(--radius-2xl) flex w-full items-center rounded-t-2xl border border-b-0 border-panel-border bg-chipbg px-3 pt-1.5 pb-[calc(var(--radius-2xl)+0.25rem)]">
+        <div className={cn('flex w-full items-center', skin.pbCalcVarRadius2xl025rem)}>
           {agentSelector}
         </div>
       )}
@@ -211,7 +212,7 @@ function ChatInputCardBody({
     <div
       data-chat-input
       className={cn(
-        'relative isolate rounded-2xl border border-panel-border bg-panel px-3 pt-2 pb-2.5 shadow-pb-float transition-colors',
+        `relative isolate ${skin.pb25}`,
         className,
       )}
       onDragOver={(e) => {
@@ -244,15 +245,15 @@ function ChatInputCardBody({
       )}
       {/* 引用 chip 行：选区引文或区域截图缩略，单个可删 */}
       {(attachChips?.length ?? 0) > 0 && (
-        <div className="mb-1.5 flex flex-wrap gap-1.5">
+        <div className={cn('flex flex-wrap', skin.container)}>
           {attachChips!.map(c => (
             <span
               key={c.id}
               className={cn(
-                'group flex max-w-50 items-center gap-1.5 rounded-lg border py-1 pr-1 pl-1.5',
+                `group flex max-w-50 items-center ${skin.label}`,
                 c.status === 'failed'
-                  ? 'border-danger/50 bg-danger/10'
-                  : 'border-panel-border bg-chipbg',
+                  ? skin.spanBorderDanger
+                  : skin.spanBorderPanelBorder,
               )}
               title={c.label}
             >
@@ -261,7 +262,7 @@ function ChatInputCardBody({
                     <img
                       src={`data:${c.image.mimeType};base64,${c.image.data}`}
                       alt={c.label}
-                      className="size-8 flex-none cursor-zoom-in rounded object-cover"
+                      className={cn('flex-none cursor-zoom-in object-cover', skin.img)}
                       title="点击预览大图"
                       onClick={(e) => {
                         e.stopPropagation()
@@ -278,10 +279,10 @@ function ChatInputCardBody({
                             alt: x.label,
                           })),
                           defaultPage: Math.max(0, index),
-                          backdrop: 'rgba(0, 0, 0, 0.85)',
+                          backdrop: 'var(--preview-overlay)',
                           zIndex: 200,
                           controller: {
-                            color: '#f1f0ee',
+                            color: 'var(--preview-controls)',
                             rotate: true,
                             zoom: true,
                             close: true,
@@ -293,17 +294,17 @@ function ChatInputCardBody({
                   )
                 : c.status === 'loading'
                   ? (
-                      <Loader size={14} className="flex-none animate-spin text-muted" />
+                      <Loader size={14} className={cn('flex-none', skin.Loader)} />
                     )
                   : (
-                      <ImageOff size={14} className="flex-none text-danger-text" />
+                      <ImageOff size={14} className={cn('flex-none', skin.ImageOff)} />
                     )}
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-2xs"
                 onClick={() => onRemoveChip?.(c.id)}
-                className="flex-none text-faint"
+                className={cn('flex-none', skin.hint)}
                 title="移除引用"
               >
                 <X />
@@ -317,7 +318,7 @@ function ChatInputCardBody({
       <Textarea
         ref={textareaRef}
         size="bare"
-        className="field-sizing-content max-h-60 min-h-11.5 overflow-y-auto px-0.5 py-1 text-base leading-relaxed"
+        className={cn('field-sizing-content max-h-60 min-h-11.5 overflow-y-auto', skin.Textarea)}
         rows={1}
         value={value}
         onChange={(e) => {
@@ -351,8 +352,8 @@ function ChatInputCardBody({
       />
 
       {/* 底行：附件与权限靠左，用量、模型与发送操作靠右。 */}
-      <div className="flex items-center justify-between gap-1 pt-1">
-        <div className="flex min-w-0 items-center gap-1">
+      <div className={cn('flex items-center justify-between', skin.container2)}>
+        <div className={cn('flex min-w-0 items-center', skin.container3)}>
           {onAddImages
             ? (
                 <Button
@@ -360,7 +361,7 @@ function ChatInputCardBody({
                   type="button"
                   onClick={() => imageInputRef.current?.click()}
                   disabled={disabled}
-                  className="flex size-pane-label flex-none cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-text/8 hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                  className={cn('flex flex-none cursor-pointer items-center justify-center disabled:cursor-not-allowed', skin.action)}
                   title="添加图片"
                   aria-label="添加图片"
                 >
@@ -377,17 +378,17 @@ function ChatInputCardBody({
                   ? null
                   : 'mode'))}
                 className={cn(
-                  'flex h-6.5 max-w-37.5 cursor-pointer items-center gap-1 rounded-full px-2 text-[12px] text-muted transition-colors hover:bg-text/8 hover:text-text',
-                  seg === 'mode' && 'bg-text/8 text-text',
-                  !hasModeMenu && 'cursor-default hover:bg-transparent hover:text-muted',
-                  fullAccess && 'text-danger-text hover:text-danger-text',
+                  `flex h-6.5 max-w-37.5 cursor-pointer items-center ${skin.action2}`,
+                  seg === 'mode' && skin.ButtonBgText,
+                  !hasModeMenu && `cursor-default ${skin.action3}`,
+                  fullAccess && skin.ButtonTextDangerText,
                 )}
                 title={activeModeOption?.name ?? modeLabel}
                 aria-label={`Agent 模式：${modeLabel}`}
               >
-                {fullAccess && <ShieldAlert size={12} className="flex-none text-danger-text" />}
-                <span className="min-w-0 truncate">{modeLabel}</span>
-                {hasModeMenu && <ChevronDown size={11} className={cn('flex-none text-faint', fullAccess && 'text-danger-text')} />}
+                {fullAccess && <ShieldAlert size={12} className={cn('flex-none', skin.ShieldAlert)} />}
+                <span className={cn('min-w-0', skin.label2)}>{modeLabel}</span>
+                {hasModeMenu && <ChevronDown size={11} className={cn(`flex-none ${skin.ChevronDown}`, fullAccess && skin.ChevronDown2)} />}
               </Button>
               {seg === 'mode' && hasModeMenu && (
                 <div className={MENU_CLS}>
@@ -402,14 +403,14 @@ function ChatInputCardBody({
                             logger().info(`[agent-mode] 用户选择 configId=${activeModeOption.id} value=${choice.value}`)
                             onModeOptionChange?.(activeModeOption.id, choice.value)
                           }}
-                          className={cn('flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-hover', isFullAccessMode(choice.value, choice.name) && 'text-danger-text hover:text-danger-text')}
+                          className={cn(`flex w-full cursor-pointer items-center justify-between text-left ${skin.action4}`, isFullAccessMode(choice.value, choice.name) && skin.ButtonTextDangerText)}
                         >
-                          <span className="truncate">
+                          <span className={skin.label2}>
                             {choice.group
                               ? `${choice.group} · ${agentModeLabel(choice.name)}`
                               : agentModeLabel(choice.name)}
                           </span>
-                          {choice.value === activeModeOption.currentValue && <Check size={12} className={cn('flex-none text-accent', isFullAccessMode(choice.value, choice.name) && 'text-danger-text')} />}
+                          {choice.value === activeModeOption.currentValue && <Check size={12} className={cn(`flex-none ${skin.Check}`, isFullAccessMode(choice.value, choice.name) && skin.Check2)} />}
                         </Button>
                       ))
                     : nativeModes.map(mode => (
@@ -422,11 +423,11 @@ function ChatInputCardBody({
                             logger().info(`[agent-mode] 用户选择 modeId=${mode.id}`)
                             onModeChange?.(mode.id)
                           }}
-                          className={cn('flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-hover', isFullAccessMode(mode.id, mode.name) && 'text-danger-text hover:text-danger-text')}
+                          className={cn(`flex w-full cursor-pointer items-center justify-between text-left ${skin.action4}`, isFullAccessMode(mode.id, mode.name) && skin.ButtonTextDangerText)}
                           title={mode.description}
                         >
-                          <span className="truncate">{agentModeLabel(mode.name)}</span>
-                          {mode.id === modeState?.currentModeId && <Check size={12} className={cn('flex-none text-accent', isFullAccessMode(mode.id, mode.name) && 'text-danger-text')} />}
+                          <span className={skin.label2}>{agentModeLabel(mode.name)}</span>
+                          {mode.id === modeState?.currentModeId && <Check size={12} className={cn(`flex-none ${skin.Check}`, isFullAccessMode(mode.id, mode.name) && skin.Check2)} />}
                         </Button>
                       ))}
                 </div>
@@ -434,11 +435,11 @@ function ChatInputCardBody({
             </div>
           )}
         </div>
-        <div className="flex items-center justify-end gap-1">
+        <div className={cn('flex items-center justify-end', skin.container3)}>
           {connectionStatus?.kind === 'connecting'
             ? (
-                <span className="flex h-6.5 items-center gap-1 text-[12px] text-muted">
-                  <Loader size={12} className="animate-spin" />
+                <span className={cn('flex h-6.5 items-center', skin.secondary)}>
+                  <Loader size={12} className={skin.Loader2} />
                   连接中…
                 </span>
               )
@@ -450,7 +451,7 @@ function ChatInputCardBody({
                     size="xs"
                     onClick={onRetryConnection}
                     disabled={!onRetryConnection}
-                    className="h-auto max-w-45 truncate px-1.5 py-1 text-danger-text hover:bg-danger/10"
+                    className={cn('h-auto max-w-45', skin.ButtonTextDangerText2)}
                     title={connectionStatus.message}
                   >
                     <RefreshCw />
@@ -470,8 +471,8 @@ function ChatInputCardBody({
                             ? null
                             : 'model'))}
                           className={cn(
-                            'flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2 text-[12px] text-muted transition-colors hover:bg-text/8 hover:text-text aria-expanded:bg-text/8 aria-expanded:text-text',
-                            !hasModelMenu && 'cursor-default hover:bg-transparent hover:text-muted',
+                            `flex h-6.5 cursor-pointer items-center ${skin.action5}`,
+                            !hasModelMenu && `cursor-default ${skin.action3}`,
                           )}
                           title={combinedModelLabel}
                           aria-haspopup={hasModelMenu
@@ -484,8 +485,8 @@ function ChatInputCardBody({
                             ? modelMenuId
                             : undefined}
                         >
-                          <span className="min-w-0 truncate">{combinedModelLabel}</span>
-                          {hasModelMenu && <ChevronDown size={11} className="flex-none text-faint" />}
+                          <span className={cn('min-w-0', skin.label2)}>{combinedModelLabel}</span>
+                          {hasModelMenu && <ChevronDown size={11} className={cn('flex-none', skin.ChevronDown)} />}
                         </Button>
                         {seg === 'model' && hasModelMenu && (
                           <ModelReasoningMenu
@@ -508,7 +509,7 @@ function ChatInputCardBody({
                   variant="ghost"
                   size="icon"
                   onClick={onCancel}
-                  className="size-pane-label rounded-full bg-text/10 text-text hover:bg-text/16"
+                  className={skin.action6}
                   title="停止"
                 >
                   <Square />
@@ -520,7 +521,7 @@ function ChatInputCardBody({
                   size="icon"
                   onClick={onSubmit}
                   disabled={disabled || !canSubmit || hasLoadingAttachment}
-                  className="size-pane-label rounded-full bg-primary/90 hover:bg-primary"
+                  className={skin.action7}
                   title="发送"
                 >
                   <ArrowUp />

@@ -15,6 +15,7 @@ import { useAddStore } from '@renderer/features/add/store'
 import { cn } from '@renderer/lib/cn'
 import { attachmentSourcesFromPaths } from '@renderer/lib/ipc'
 import { startPdfDownload } from '@renderer/store/pdfDownload'
+import { PdfPanel as skin } from '@renderer/themes/parts/add'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
 import { paperPatchOf } from '@shared/lib/paperForm'
 import { useQueryClient } from '@tanstack/react-query'
@@ -249,31 +250,31 @@ export default function PdfPanel() {
     : null
 
   return (
-    <div className="flex items-start gap-6 @max-[45rem]:flex-col @max-[45rem]:items-stretch">
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
+    <div className={cn('flex items-start @max-[45rem]:flex-col @max-[45rem]:items-stretch', skin.container)}>
+      <div className={cn('flex min-w-0 flex-1 flex-col', skin.container2)}>
         {/* 入口区：空态为紧凑拖放条，已选态为文件栏，队列态为追加条；三者同为拖放目标 */}
         <div {...dragHandlers}>
           {inQueue
             ? (
                 <div
                   className={cn(
-                    'flex items-center justify-between gap-3 rounded-lg border-2 border-dashed px-4 py-2.5 transition-colors',
-                    dragOver ? 'border-accent bg-hover' : 'border-panel-border',
+                    `flex items-center justify-between ${skin.container3}`,
+                    dragOver ? skin.divBorderAccent : skin.divBorderPanelBorder,
                   )}
                 >
-                  <span className="text-sm text-muted">
+                  <span className={skin.secondary}>
                     继续拖入 PDF 追加队列，或
                     <Button
                       variant="ghost"
                       type="button"
-                      className="mx-1 px-1"
+                      className={skin.action}
                       onClick={() => fileInputRef.current?.click()}
                     >
                       <FileUp />
                       选择文件
                     </Button>
                   </span>
-                  <span className="flex-none text-sm text-faint">
+                  <span className={cn('flex-none', skin.hint)}>
                     {rows.length}
                     {' '}
                     个文件
@@ -284,14 +285,14 @@ export default function PdfPanel() {
               ? (
                   <div
                     className={cn(
-                      'flex items-center gap-2.5 rounded-md border bg-panel px-3 py-2 transition-colors',
-                      dragOver ? 'border-accent bg-hover' : 'border-panel-border',
+                      `flex items-center ${skin.container4}`,
+                      dragOver ? skin.divBorderAccent : skin.divBorderPanelBorder,
                     )}
                   >
-                    <FileText size={18} className="flex-none text-accent" />
+                    <FileText size={18} className={cn('flex-none', skin.FileText)} />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium text-text">{pdf.name}</div>
-                      <div className="mt-0.5 text-xs text-muted">
+                      <div className={skin.label}>{pdf.name}</div>
+                      <div className={skin.secondary2}>
                         {pdfState === 'extracting'
                           ? '正在提取元数据…'
                           : pdfState === 'failed'
@@ -315,23 +316,23 @@ export default function PdfPanel() {
               : (
                   <div
                     className={cn(
-                      'rounded-lg border-2 border-dashed px-4 py-3 text-center transition-colors',
-                      dragOver ? 'border-accent bg-hover' : 'border-panel-border',
+                      `text-center ${skin.container5}`,
+                      dragOver ? skin.divBorderAccent : skin.divBorderPanelBorder,
                     )}
                   >
-                    <div className="text-base text-text">
+                    <div className={skin.container6}>
                       拖拽 PDF 到此处（可多选），或
                       <Button
                         variant="ghost"
                         type="button"
-                        className="mx-1 px-1"
+                        className={skin.action}
                         onClick={() => fileInputRef.current?.click()}
                       >
                         <FileUp />
                         选择文件
                       </Button>
                     </div>
-                    <div className="text-sm text-faint">
+                    <div className={skin.hint}>
                       自动提取标题 / 作者 / DOI / 摘要，确认后入库；多个文件进入批量队列
                     </div>
                   </div>
@@ -379,34 +380,34 @@ export default function PdfPanel() {
             )}
       </div>
 
-      <aside className="sticky top-12 flex w-78 flex-none flex-col gap-3 rounded-lg border border-panel-border bg-panel-soft p-3.5 @max-[45rem]:static @max-[45rem]:w-full">
-        <span className="text-sm font-semibold text-muted">
+      <aside className={cn('sticky top-12 flex w-78 flex-none flex-col @max-[45rem]:static @max-[45rem]:w-full', skin.aside)}>
+        <span className={skin.heading}>
           {inQueue ? '选中行预览' : '入库预览'}
         </span>
         {inQueue
           ? (
               <>
-                <div className="flex flex-col gap-1">
-                  <div className="text-base leading-snug font-semibold text-text">
+                <div className={cn('flex flex-col', skin.container7)}>
+                  <div className={skin.heading2}>
                     {selectedRow?.form.title.trim() || '标题为空'}
                   </div>
-                  <div className="text-sm leading-6 text-muted">
+                  <div className={skin.secondary3}>
                     {selectedRow?.form.authors || '作者未填写'}
                   </div>
                 </div>
-                <div className="h-px bg-hairline" />
-                <div className="flex items-center gap-2 text-sm text-text">
-                  <FileText size={14} className="flex-none text-accent" />
-                  <span className="min-w-0 flex-1 truncate">{selectedRow?.name ?? '—'}</span>
+                <div className={cn('h-px', skin.divBgHairline)} />
+                <div className={cn('flex items-center', skin.container8)}>
+                  <FileText size={14} className={cn('flex-none', skin.FileText)} />
+                  <span className={cn('min-w-0 flex-1', skin.label2)}>{selectedRow?.name ?? '—'}</span>
                 </div>
                 {selectedStatus && selectedStatus !== 'ready'
                   ? (
                       <span
                         className={cn(
-                          'text-sm',
+                          skin.label3,
                           STATUS_TONE[selectedStatus] === 'danger'
-                            ? 'text-danger-text'
-                            : 'text-faint',
+                            ? skin.spanTextDangerText
+                            : skin.hint2,
                         )}
                       >
                         {STATUS_LABEL[selectedStatus]}
@@ -417,16 +418,16 @@ export default function PdfPanel() {
             )
           : (
               <>
-                <div className="flex flex-col gap-1">
+                <div className={cn('flex flex-col', skin.container7)}>
                   <div
                     className={cn(
-                      'text-lg leading-snug font-semibold',
-                      titleReady ? 'text-text' : 'text-faint',
+                      skin.heading3,
+                      titleReady ? skin.container9 : skin.hint2,
                     )}
                   >
                     {titleReady ? pdfForm.title : '（标题为空）'}
                   </div>
-                  <div className="text-sm leading-6 text-muted">
+                  <div className={skin.secondary3}>
                     {pdfForm.authors || '作者未填写'}
                     <br />
                     {[
@@ -435,24 +436,24 @@ export default function PdfPanel() {
                     ].filter(Boolean).join(' · ') || '出处未填写'}
                   </div>
                 </div>
-                <div className="h-px bg-hairline" />
-                <div className="flex items-center gap-2 text-sm text-text">
-                  <FileText size={14} className="flex-none text-accent" />
-                  <span className="min-w-0 flex-1 truncate">{pdf ? pdf.name : '未选择 PDF'}</span>
+                <div className={cn('h-px', skin.divBgHairline)} />
+                <div className={cn('flex items-center', skin.container8)}>
+                  <FileText size={14} className={cn('flex-none', skin.FileText)} />
+                  <span className={cn('min-w-0 flex-1', skin.label2)}>{pdf ? pdf.name : '未选择 PDF'}</span>
                 </div>
                 {pdf
                   ? (
-                      <p className="m-0 text-xs leading-5 text-faint">入库时 PDF 自动复制进附件夹。</p>
+                      <p className={skin.hint3}>入库时 PDF 自动复制进附件夹。</p>
                     )
                   : null}
               </>
             )}
         {actionHint
-          ? <p className="m-0 text-xs leading-5 text-faint">{actionHint}</p>
+          ? <p className={skin.hint3}>{actionHint}</p>
           : null}
         {actionFootnote
           ? (
-              <p className="m-0 text-xs leading-5 text-faint">{actionFootnote}</p>
+              <p className={skin.hint3}>{actionFootnote}</p>
             )
           : null}
         <Button

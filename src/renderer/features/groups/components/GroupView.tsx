@@ -10,8 +10,10 @@ import { ModalPresence } from '@renderer/components/ui/ModalShell'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import AddMembersPicker from '@renderer/features/groups/components/AddMembersPicker'
 import PaperList from '@renderer/features/papers/components/PaperList'
+import { cn } from '@renderer/lib/cn'
 import { useUiStore } from '@renderer/store/store'
-import { OVERLAY_Z } from '@renderer/styles/overlayZ'
+import { GroupView as skin } from '@renderer/themes/parts/groups'
+import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { type Paper } from '@shared/types'
 import { Plus, Trash2 } from 'lucide-react'
 import { useCallback, useState } from 'react'
@@ -48,7 +50,7 @@ function GroupNameInput({ name, onRename }: { name: string, onRename: (name: str
     <Input
       size="prop"
       aria-label="分组名称"
-      className="-ml-2 field-sizing-content w-auto min-w-0 truncate text-md font-semibold [-webkit-app-region:no-drag] focus:text-clip"
+      className={cn('field-sizing-content w-auto min-w-0 [-webkit-app-region:no-drag]', skin.Input)}
       value={draft}
       disabled={saving}
       onChange={e => setDraft(e.target.value)}
@@ -104,7 +106,7 @@ export default function GroupView() {
 
   /** 分组管理按钮在内容区工具行展示 */
   const groupActions = (
-    <div className="flex flex-none items-center gap-1 [-webkit-app-region:no-drag]">
+    <div className={cn('flex flex-none items-center [-webkit-app-region:no-drag]', skin.container)}>
       <Button
         type="button"
         variant="ghost"
@@ -130,14 +132,14 @@ export default function GroupView() {
 
   if (!group) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-panel">
-        <span className="text-sm text-faint">分组不存在或已被删除</span>
+      <div className={cn('absolute inset-0 flex items-center justify-center', skin.panel)}>
+        <span className={skin.hint}>分组不存在或已被删除</span>
       </div>
     )
   }
 
   return (
-    <div className="absolute inset-0 flex flex-col overflow-hidden bg-panel">
+    <div className={cn('absolute inset-0 flex flex-col overflow-hidden', skin.panel)}>
       {/* 成员列表复用完整论文列表，查询范围限定为当前分组。 */}
       <div className="relative min-h-0 flex-1">
         <PaperList
@@ -157,7 +159,7 @@ export default function GroupView() {
                 name={group.name}
                 onRename={async name => (await renameGroup(group.id, name)).name}
               />
-              <Badge variant="secondary" className="tabular-nums">
+              <Badge variant="secondary" className={skin.Badge}>
                 {groupCount}
               </Badge>
             </div>
@@ -183,8 +185,8 @@ export default function GroupView() {
                 onConfirm={() => void confirmDelete()}
                 onCancel={() => setConfirmDel(false)}
               >
-                <div className="mt-2 text-base break-all text-text">{group.name}</div>
-                <div className="mt-2 text-sm leading-relaxed text-muted">
+                <div className={cn('break-all', skin.container2)}>{group.name}</div>
+                <div className={skin.secondary}>
                   该分组有
                   {' '}
                   {groupCount}

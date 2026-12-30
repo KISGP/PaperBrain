@@ -1,4 +1,6 @@
 import { Button } from '@renderer/components/ui/Button'
+import { cn } from '@renderer/lib/cn'
+import { WindowControls as skin } from '@renderer/themes/parts/app'
 import { Copy, Minus, Square, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -10,12 +12,12 @@ export default function WindowControls() {
   }, [])
 
   return (
-    <div className="flex flex-none items-center gap-1">
+    <div className={cn('flex flex-none items-center', skin.container)}>
       <Button
         variant="ghost"
         type="button"
         aria-label="最小化"
-        className="flex h-full w-11 cursor-pointer items-center justify-center rounded-none border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-text"
+        className={cn('flex h-full w-11 cursor-pointer items-center justify-center', skin.action)}
         onClick={() => window.api.winMinimize()}
       >
         <Minus size={16} />
@@ -24,7 +26,7 @@ export default function WindowControls() {
         variant="ghost"
         type="button"
         aria-label={isMax ? '还原' : '最大化'}
-        className="flex h-full w-11 cursor-pointer items-center justify-center rounded-none border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-text"
+        className={cn('flex h-full w-11 cursor-pointer items-center justify-center', skin.action)}
         onClick={() => window.api.winMaximize()}
       >
         {isMax
@@ -35,7 +37,7 @@ export default function WindowControls() {
         variant="ghost"
         type="button"
         aria-label="关闭"
-        className="flex h-full w-11 cursor-pointer items-center justify-center rounded-none border-0 bg-transparent p-0 text-muted hover:bg-[#e81123] hover:text-white"
+        className={cn('flex h-full w-11 cursor-pointer items-center justify-center', skin.action2)}
         onClick={() => window.api.winClose()}
       >
         <X size={16} />
