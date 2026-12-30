@@ -1,9 +1,10 @@
+import MathText from '@renderer/components/ui/MathText'
 import { readQueue, renderCover, writeQueue } from '@renderer/features/papers/lib/coverTasks'
 import { useAttachmentsStore } from '@renderer/features/papers/store/attachments'
 import { logger } from '@renderer/lib/logger'
 import { coverVersion } from '@shared/lib/coverVersion'
 import { type AttachmentFile } from '@shared/types'
-import { FileExclamationPoint, Inbox } from 'lucide-react'
+import { FileExclamationPoint } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 const covers = new Map<string, { bitmap: ImageBitmap | null }>()
@@ -128,7 +129,7 @@ export function watchCoverChanges(): () => void {
   })
 }
 
-export default function PaperCover({ id }: { id: string }) {
+export default function PaperCover({ id, title }: { id: string, title: string }) {
   const inputs = coverInputs(useAttachmentsStore(state => state.byId[id]?.files))
   const [revision, setRevision] = useState(0)
   useLayoutEffect(() => {
@@ -209,7 +210,11 @@ export default function PaperCover({ id }: { id: string }) {
     <>
       <canvas ref={canvasRef} hidden={status !== 'ready'} className="size-full object-contain" aria-hidden />
       {status === 'loading' && <div className="size-full animate-pulse bg-chipbg" />}
-      {status === 'empty' && <Inbox className="size-10 text-faint" aria-label="未添加 PDF" />}
+      {status === 'empty' && (
+        <div className="mx-4 line-clamp-8 text-center text-sm leading-snug font-semibold text-balance wrap-anywhere text-neutral-800" aria-hidden>
+          <MathText text={title} />
+        </div>
+      )}
       {status === 'error' && <FileExclamationPoint className="size-10 text-faint" aria-label="预览加载失败" />}
     </>
   )

@@ -287,7 +287,7 @@ const PaperCard = memo(({
           (active || checked) && 'ring-2 ring-accent',
         )}
         >
-          <PaperCover key={p.id} id={p.id} />
+          <PaperCover key={p.id} id={p.id} title={p.title || '无标题'} />
         </div>
       )}
       {selectMode && onToggleSelect
