@@ -7,7 +7,7 @@ import { useViewport } from '@renderer/features/pdf/hooks/useViewport'
 import { PdfViewportEngine, type ViewportInputs } from '@renderer/features/pdf/lib/viewportEngine'
 import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { Check, CircleAlert, LoaderCircle, Maximize2, Minimize2, Minus, MoveHorizontal, Plus } from 'lucide-react'
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 
 const MIN_SCALE = 0.4
@@ -19,6 +19,30 @@ const EMPTY: ViewportInputs = {
   pageCount: 0,
   client: null,
   annotationsVisible: false,
+}
+
+export interface LatexPreviewPosition {
+  documentKey: string
+  page: number
+  ratio: number
+  left: number
+  fit: boolean
+  scale: number
+}
+
+function capturePosition(engine: PdfViewportEngine, el: HTMLDivElement | null, documentKey: string | undefined, fit: boolean) {
+  const { layout } = engine.store.getState()
+  if (!documentKey || !el?.clientHeight || !layout.count)
+    return null
+  const row = layout.rowAt(el.scrollTop)
+  return {
+    documentKey,
+    page: row.pages[0],
+    ratio: (el.scrollTop - row.offset) / row.height,
+    left: el.scrollLeft,
+    fit,
+    scale: layout.scale,
+  }
 }
 
 function fitScale(width: number, pageWidth: number) {
@@ -42,6 +66,8 @@ function ZoomLabel({ engine, scale }: { engine: PdfViewportEngine, scale: number
  */
 export default function LatexPdfViewport({
   document: display,
+  documentKey,
+  positionRef,
   empty,
   busy = false,
   failure = '',
@@ -52,6 +78,8 @@ export default function LatexPdfViewport({
   onSynctexEdit,
 }: {
   document: LatexPdfDocument | null
+  documentKey?: string
+  positionRef?: RefObject<LatexPreviewPosition | null>
   empty: ReactNode
   busy?: boolean
   failure?: string
@@ -74,7 +102,7 @@ export default function LatexPdfViewport({
   const frame = layout.frame(width, height, 0)
   const ready = !!display && layout.count > 0
   const fitRef = useRef(true)
-  const restoreRef = useRef<{ page: number, ratio: number } | null>(null)
+  const restoreRef = useRef<{ page: number, ratio: number, left?: number } | null>(null)
   const [beforeFocus, setBeforeFocus] = useState<{ fit: boolean, scale: number } | null>(null)
   const focused = beforeFocus !== null
   const focusLabel = focused ? '退出专注预览' : '专注预览'
@@ -116,12 +144,16 @@ export default function LatexPdfViewport({
         fitRef.current = false
     })
     return () => {
+      // 收起预览后视口可能被释放，工作区只保留阅读位置。
+      const position = capturePosition(engine, el, documentKey, fitRef.current)
+      if (positionRef && position)
+        positionRef.current = position
       unsubscribe()
       clientRef.current = null
       engine.setInputs(EMPTY)
       engine.destroy()
     }
-  }, [engine])
+  }, [engine, documentKey, positionRef])
 
   useLayoutEffect(() => {
     engine.syncContainerSize()
@@ -146,15 +178,31 @@ export default function LatexPdfViewport({
       engine.setInputs(inputs)
     }
     else {
-      const position = engine.getReadingPosition()
       const el = viewportRef.current
+      const saved = positionRef?.current
+      const position = capturePosition(engine, el, documentKey, fitRef.current)
+        ?? (saved?.documentKey === documentKey
+          ? saved
+          : null)
+      if (position) {
+        fitRef.current = position.fit
+        restoreRef.current = {
+          ...position,
+          page: Math.min(position.page, inputs.pageCount),
+        }
+      }
       const initialScale = fitRef.current && el?.clientWidth
         ? fitScale(el.clientWidth, display.pages[0].width)
-        : engine.store.getState().scale
-      engine.setInputs(inputs, { page: position?.page ?? 1, ratioY: position?.ratioY, scale: initialScale })
+        : position?.scale ?? engine.store.getState().scale
+      engine.setInputs(inputs, { page: position?.page ?? 1, ratioY: position?.ratio, scale: initialScale })
     }
     clientRef.current = display.client
-  }, [display, engine])
+  }, [
+    display,
+    engine,
+    documentKey,
+    positionRef,
+  ])
 
   useLayoutEffect(() => {
     if (!display || !fitRef.current || !width)
@@ -174,7 +222,14 @@ export default function LatexPdfViewport({
     if (anchor && el && width === el.clientWidth && anchor.page <= layout.count) {
       restoreRef.current = null
       const row = layout.row(anchor.page)
-      el.scrollTop = row.offset + row.height * anchor.ratio - el.clientHeight / 2
+      const top = row.offset + row.height * anchor.ratio
+      if (anchor.left === undefined) {
+        el.scrollTop = top - el.clientHeight / 2
+      }
+      else {
+        el.scrollTop = top
+        el.scrollLeft = anchor.left
+      }
     }
   }, [
     display,

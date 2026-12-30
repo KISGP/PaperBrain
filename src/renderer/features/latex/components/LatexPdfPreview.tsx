@@ -1,9 +1,9 @@
-import LatexPdfViewport from '@renderer/features/latex/components/LatexPdfViewport'
+import LatexPdfViewport, { type LatexPreviewPosition } from '@renderer/features/latex/components/LatexPdfViewport'
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import { useLatexPdfDocument } from '@renderer/features/latex/hooks/useLatexPdfDocument'
 import { logger } from '@renderer/lib/logger'
 import { FileWarning } from 'lucide-react'
-import { type ReactNode, type Ref, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, type Ref, type RefObject, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { type LatexCompileViewState } from './LatexDockviewPanels'
 
 function PaperSkeleton({ compiling }: { compiling: boolean }) {
@@ -43,6 +43,8 @@ export default function LatexPdfPreview({
   entryFile,
   compileState,
   version,
+  positionRef,
+  documentKey,
   jumpRef,
   transitionFocus,
   onSynctexEdit,
@@ -53,6 +55,8 @@ export default function LatexPdfPreview({
   entryFile: string
   compileState: LatexCompileViewState['compileState']
   version: number
+  positionRef: RefObject<LatexPreviewPosition | null>
+  documentKey: string
   jumpRef: Ref<(fileName: string, line: number) => void>
   transitionFocus: (update: () => void) => void
   onSynctexEdit?: (point: PdfPreviewSynctexPoint) => void
@@ -106,6 +110,8 @@ export default function LatexPdfPreview({
 
   return (
     <LatexPdfViewport
+      positionRef={positionRef}
+      documentKey={documentKey}
       transitionFocus={transitionFocus}
       document={document}
       jump={!loading && !error

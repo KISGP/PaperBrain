@@ -7,6 +7,7 @@ import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import DocumentRecovery, { DocumentNotice } from '@renderer/components/widget/DocumentRecovery'
 import { LatexAssetPreviewPanel, type LatexCompileLogLine, LatexCompilePanel, LatexCompileViewContext, LatexFilesPanel, LatexPreviewPanel, LatexSourcePanel, LatexSyncPanel, LatexWorkspaceContext, LatexWorkspaceHeaderActions } from '@renderer/features/latex/components/LatexDockviewPanels'
 import LatexOutline from '@renderer/features/latex/components/LatexOutline'
+import { type LatexPreviewPosition } from '@renderer/features/latex/components/LatexPdfViewport'
 import { LatexPreviewToolbar, LatexToolButton } from '@renderer/features/latex/components/LatexPreviewToolbar'
 import LatexTabStrip from '@renderer/features/latex/components/LatexTabStrip'
 import LatexToolbarGlass from '@renderer/features/latex/components/LatexToolbarGlass'
@@ -573,6 +574,7 @@ export default function LatexWorkspace({
 
   // 大纲条目点击：跳转到当前文件内对应位置（复用编译诊断的导航通道）。
   const jumpToPdfRef = useRef<(fileName: string, line: number) => void>(null)
+  const previewPositionRef = useRef<LatexPreviewPosition | null>(null)
   const handleOutlineJump = useCallback((entry: OutlineEntry): void => {
     if (!activeFileRef.current)
       return
@@ -948,6 +950,7 @@ export default function LatexWorkspace({
                           <LatexPreviewPanel
                             visible={mode === 'compare'}
                             jumpRef={jumpToPdfRef}
+                            positionRef={previewPositionRef}
                             transitionFocus={update => layout.transitionPanel('preview-focus', update)}
                           />
                         </div>

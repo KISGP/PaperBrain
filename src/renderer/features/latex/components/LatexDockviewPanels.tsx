@@ -6,6 +6,7 @@ import LatexEditor from '@renderer/features/latex/components/LatexEditor'
 import LatexFileTree from '@renderer/features/latex/components/LatexFileTree'
 import LatexOverleafSyncPanel from '@renderer/features/latex/components/LatexOverleafSyncPanel'
 import LatexPdfPreview from '@renderer/features/latex/components/LatexPdfPreview'
+import { type LatexPreviewPosition } from '@renderer/features/latex/components/LatexPdfViewport'
 import LatexWorkspaceAssetPreview from '@renderer/features/latex/components/LatexWorkspaceAssetPreview'
 import { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import { type LatexOverleafSyncRunState } from '@renderer/features/latex/lib/overleafSyncRun'
@@ -18,7 +19,7 @@ import {
   Settings2,
   X,
 } from 'lucide-react'
-import { createContext, type Ref, use, useCallback } from 'react'
+import { createContext, type Ref, type RefObject, use, useCallback } from 'react'
 import { useStore } from 'zustand'
 import { type StoreApi } from 'zustand/vanilla'
 
@@ -404,8 +405,9 @@ function LatexCompileOutputBody({ needsSetup }: { needsSetup: boolean }) {
   )
 }
 
-export function LatexPreviewPanel({ visible, jumpRef, transitionFocus }: {
+export function LatexPreviewPanel({ visible, jumpRef, positionRef, transitionFocus }: {
   visible: boolean
+  positionRef: RefObject<LatexPreviewPosition | null>
   jumpRef: Ref<(fileName: string, line: number) => void>
   transitionFocus: (update: () => void) => void
 }) {
@@ -413,16 +415,19 @@ export function LatexPreviewPanel({ visible, jumpRef, transitionFocus }: {
   const compiledFile = useLatexCompileView(state => state.compiledFile)
   const compileState = useLatexCompileView(state => state.compileState)
   const previewVersion = useLatexCompileView(state => state.previewVersion)
+  const documentKey = JSON.stringify([context.paperId, context.workspaceRoot, compiledFile])
   return (
     <div className="h-full min-h-0 overflow-hidden bg-panel">
       <LatexPdfPreview
-        key={JSON.stringify([context.paperId, context.workspaceRoot, compiledFile])}
+        key={documentKey}
+        documentKey={documentKey}
         visible={visible}
         paperId={context.paperId}
         workspaceRoot={context.workspaceRoot}
         entryFile={compiledFile}
         compileState={compileState}
         version={previewVersion}
+        positionRef={positionRef}
         jumpRef={visible ? jumpRef : null}
         transitionFocus={transitionFocus}
         onSynctexEdit={context.onSynctexEdit}
