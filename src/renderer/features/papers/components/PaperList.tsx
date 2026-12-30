@@ -589,7 +589,7 @@ export default function PaperList({
       <div
         className={cn(
           'relative z-40 flex h-11 flex-none items-center gap-1 border-b border-hairline',
-          'transition-[padding-right] duration-220 ease-[cubic-bezier(0.33,1,0.67,1)]',
+          'paper-toolbar',
           inspectorOpen ? 'pr-3' : 'pr-titlebar-reserve',
           toolbarStart ? 'pl-pane-label' : 'pl-3',
         )}

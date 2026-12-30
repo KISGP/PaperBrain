@@ -24,6 +24,7 @@ import { useTranslateEvents } from '@renderer/features/translate/hooks/useTransl
 import { cn } from '@renderer/lib/cn'
 import { listen } from '@renderer/lib/ipc'
 import { isUiMotionReduced } from '@renderer/lib/motion'
+import { onPanelSettled } from '@renderer/lib/panelTransition'
 import { pxToRailWidth, RAIL_WIDTH_COLLAPSED, remToPx } from '@renderer/lib/railWidth'
 import { onUsedRootFontSizeChange } from '@renderer/lib/rootFontSize'
 import { saveSetting } from '@renderer/lib/settings'
@@ -31,7 +32,7 @@ import { refreshUiThemeFromSettings } from '@renderer/lib/theme'
 import { useUiStore } from '@renderer/store/store'
 import { normalizeRailWidth, RAIL_WIDTH } from '@shared/lib/settingsMeta'
 import gsap from 'gsap'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Cell, Grid, Gridline, useGridRef } from 'react-resizable-panels'
 
@@ -95,6 +96,8 @@ function AppShell() {
   const stageRef = useRef<HTMLDivElement | null>(null)
   const lastErrRef = useRef('')
   const gridRef = useGridRef()
+  const shellRef = useRef<HTMLDivElement>(null)
+  const lastSideOpenRef = useRef(sideOpen)
   const [railAnimating, setRailAnimating] = useState(false)
   /** 根字号版本号：字号变化时自增，驱动下方轨道按新字号重算 */
   const [typographyRev, setTypographyRev] = useState(0)
@@ -131,84 +134,48 @@ function AppShell() {
     return onUsedRootFontSizeChange(() => setTypographyRev(n => n + 1))
   }, [])
   const railWidth = normalizeRailWidth(settings.railWidth)
-  const railWidthRef = useRef(railWidth)
-  railWidthRef.current = railWidth
-  const sideOpenRef = useRef(sideOpen)
-  sideOpenRef.current = sideOpen
-  // 初始宽度包含收起尺寸，展开宽度设置按其独立值域读取。
   const initialRailSizeRef = useRef(sideOpen ? railWidth : RAIL_WIDTH_COLLAPSED)
 
-  /* 展开/收起：只切换一次轨道布局，宽度由 CSS 过渡补间，避免逐帧触发 React 树重渲染 */
-  useEffect(() => {
-    let raf1 = 0
-    let raf2 = 0
-    let timer = 0
-    let tries = 0
-    let disposed = false
-    const apply = (): void => {
-      if (disposed)
-        return
-      const track = gridRef.current?.getTrackById('column', 'rail')
-      if (!track) {
-        if (tries++ < 10)
-          raf2 = requestAnimationFrame(apply)
-        return
-      }
-      if (sideOpen)
-        track.resize(remToPx(railWidthRef.current))
-      else
-        track.collapse()
-      timer = window.setTimeout(() => {
-        if (!disposed)
-          setRailAnimating(false)
-      }, 240)
+  // 只在开合时启用过渡。拖动、恢复设置和字号调整直接落位。
+  useLayoutEffect(() => {
+    const grid = gridRef.current
+    const shell = shellRef.current
+    if (!grid || !shell)
+      return
+    const toggle = lastSideOpenRef.current !== sideOpen
+    lastSideOpenRef.current = sideOpen
+    const animate = toggle && !isUiMotionReduced()
+    shell.toggleAttribute('data-rail-transition', animate)
+    setRailAnimating(animate)
+    const rail = grid.getTrackById('column', 'rail')
+    if (sideOpen) {
+      const target = remToPx(railWidth)
+      if (Math.abs(rail.getSize().inPixels - target) > 0.5)
+        rail.resize(target)
     }
-    /* 先提交过渡属性，下一帧再切换轨道尺寸，确保浏览器从旧宽度开始补间 */
-    raf1 = requestAnimationFrame(() => {
-      if (disposed)
-        return
-      setRailAnimating(true)
-      raf2 = requestAnimationFrame(apply)
-    })
-    return () => {
-      disposed = true
-      cancelAnimationFrame(raf1)
-      cancelAnimationFrame(raf2)
-      window.clearTimeout(timer)
+    else {
+      rail.collapse()
     }
-  }, [sideOpen, gridRef])
-
-  /* 宽度或根字号变化：把 Rail（展开/收起）与顶栏行高按当前字号重新落位；不随 sideOpen 播放展开动画 */
-  useEffect(() => {
-    let raf = 0
-    let tries = 0
-    const apply = (): void => {
-      const rail = gridRef.current?.getTrackById('column', 'rail')
-      const top = gridRef.current?.getTrackById('row', 'top')
-      if (!rail || !top) {
-        if (tries++ < 10)
-          raf = requestAnimationFrame(apply)
-        return
-      }
-      if (sideOpenRef.current) {
-        const railTarget = remToPx(railWidth)
-        if (Math.abs(rail.getSize().inPixels - railTarget) > 0.5)
-          rail.resize(railTarget)
-      }
-      else {
-        rail.collapse()
-      }
-      const topTarget = remToPx(TOP_HEIGHT)
-      if (Math.abs(top.getSize().inPixels - topTarget) > 0.5)
-        top.resize(topTarget)
+    const top = grid.getTrackById('row', 'top')
+    const height = remToPx(TOP_HEIGHT)
+    if (Math.abs(top.getSize().inPixels - height) > 0.5)
+      top.resize(height)
+    if (animate) {
+      return onPanelSettled(shell, 'grid-template-columns', () => {
+        shell.removeAttribute('data-rail-transition')
+        setRailAnimating(false)
+      })
     }
-    raf = requestAnimationFrame(apply)
-    return () => cancelAnimationFrame(raf)
-  }, [railWidth, typographyRev, gridRef])
+  }, [
+    gridRef,
+    sideOpen,
+    railWidth,
+    typographyRev,
+  ])
 
   /** 用户拖拽分隔条结束后，把当前轨道宽度写回设置 */
   const saveRailWidth = (value: number): void => {
-    if (value === railWidthRef.current)
+    if (value === railWidth)
       return
     void saveSetting({ railWidth: value })
   }
@@ -280,7 +247,7 @@ function AppShell() {
 
   const stage = (
     <main className="relative flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden bg-panel">
-      <div className="relative min-h-0 flex-1 bg-panel" ref={stageRef}>
+      <div className="relative min-h-0 min-w-0 flex-1 bg-panel" ref={stageRef}>
         <ErrorBoundary key={view}>
           <Suspense fallback={<div className="grid h-full place-items-center"><Spinner /></div>}>
             {renderView()}
@@ -333,10 +300,11 @@ function AppShell() {
           },
           { id: 'body', minSize: '0%' },
         ]}
+        elementRef={shellRef}
         gridRef={gridRef}
         resizeTargetMinimumSize={{ coarse: 14, fine: 8 }}
         onLayoutChanged={(_layout, meta) => {
-          if (!meta.isUserInteraction || !sideOpenRef.current)
+          if (!meta.isUserInteraction || !sideOpen)
             return
           const track = gridRef.current?.getTrackById('column', 'rail')
           if (!track)
@@ -348,13 +316,10 @@ function AppShell() {
           }
           saveRailWidth(pxToRailWidth(px))
         }}
-        className="relative h-screen w-screen overflow-hidden bg-win text-text"
+        className="workspace-shell relative h-screen w-screen overflow-hidden bg-win text-text"
         style={{
           '--shell-content-inset-y': contentInset,
           '--shell-content-inset-x': contentInset,
-          'transitionProperty': railAnimating ? 'grid-template-columns' : 'none',
-          'transitionDuration': '220ms',
-          'transitionTimingFunction': 'cubic-bezier(0.22, 1, 0.36, 1)',
         } as React.CSSProperties}
       >
         {/* 顶栏控件可越过固定行高，单元格保持可见溢出。 */}

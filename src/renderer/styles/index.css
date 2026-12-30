@@ -105,6 +105,33 @@
 
 @custom-variant app-motion-reduce (&:where(:root[data-motion="reduce"] *));
 
+.workspace-shell {
+  --panel-motion: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.workspace-shell[data-rail-transition] {
+  transition: grid-template-columns var(--panel-motion);
+}
+
+.workspace-inspector {
+  /* 尽量为列表保留 24rem。两栏放不下时，详情最多占一半。 */
+  width: min(var(--inspector-width), max(min(50%, 280px), 100% - 24rem));
+  transition: width var(--panel-motion), opacity var(--panel-motion);
+}
+
+.workspace-inspector[aria-hidden="true"] {
+  width: 0;
+  opacity: 0;
+}
+
+.workspace-inspector[data-resizing] {
+  transition: none;
+}
+
+.paper-toolbar {
+  transition: padding-right var(--panel-motion);
+}
+
 .trace-collapsible-viewport {
   height: 0;
   overflow: hidden;

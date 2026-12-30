@@ -4,15 +4,12 @@ import Checkbox from '@renderer/components/ui/Checkbox'
 import MathText from '@renderer/components/ui/MathText'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@renderer/components/ui/Tooltip'
 import { resolveAttachmentDragFromTransfer } from '@renderer/features/papers/components/attachmentDrag'
-import { useTrackSpace } from '@renderer/features/papers/components/ListPane'
+import { TagContentWidthContext } from '@renderer/features/papers/components/ListPane'
 import { addedDateTextOf, dateTextOf, lastReadTextOf, shortAuthors } from '@renderer/features/papers/lib/paper'
 import {
   COLUMN_SHIFT_TRANSITION,
   type ColumnDef,
   columnShift,
-  FALLBACK_MIN_WIDTH,
-  fitWidths,
-  gridTemplate,
   useListColumnsStore,
   visibleColumns,
 } from '@renderer/features/papers/store/listColumns'
@@ -48,11 +45,10 @@ const EMPTY_TAG_INDEX = new Map<string, Tag>()
 
 /* ---------- 标签列铺满布局：canvas 测宽 + 贪心放置 ----------
    常量与标签 chip / 单元格的 Tailwind 类一一对应：text-xs=0.6875rem（应用自定义档）、
-   px-1.5=左右各 0.375rem、gap-1=0.25rem、单元格 pr-3 与 sep 时的 pl-3 各 0.75rem。 */
+   px-1.5=左右各 0.375rem、gap-1=0.25rem。 */
 const TAG_CHIP_FONT_REM = 0.6875
 const TAG_CHIP_PAD_REM = 0.75
 const TAG_GAP_REM = 0.25
-const TAG_CELL_PAD_REM = 0.75
 
 const chipTextWidthCache = new Map<string, number>()
 let chipMeasureCtx: CanvasRenderingContext2D | null = null
@@ -120,7 +116,6 @@ function Cell({
   tagIndex,
   cellStyle,
   sep,
-  colWidth,
   onTogglePin,
 }: {
   col: ColumnDef
@@ -130,8 +125,6 @@ function Cell({
   cellStyle?: React.CSSProperties
   /** 是否为非首列：非首列加左分隔线与左内边距 */
   sep?: boolean
-  /** 本列实际轨道宽 px（固定列由 fitWidths/调宽快照给出；弹性列为 undefined） */
-  colWidth?: number
   onRemoveFromGroup?: (p: Paper) => void
   onTogglePin?: (p: Paper) => void
 }) {
@@ -238,101 +231,106 @@ function Cell({
           <span className="min-w-0 truncate">{p.venue}</span>
         </div>
       )
-    case 'tags': {
-      const chips = (p.tagIds ?? [])
-        .map(id => tagIndex.get(id))
-        .filter((t): t is Tag => !!t)
-        .map(t => ({
-          id: t.id,
-          path: tagPathIn(tagIndex, t.id),
-          color: effectiveTagColor(t, tagIndex),
-        }))
-        .filter(c => c.path !== '')
-      // 按本列轨道宽贪心铺满 chip（整颗放下才放），放不下的进「+N」；
-      // 连第一颗都放不下时强制截断显示第一颗，保证格子不空
-      const rem = usedRootFontSize()
-      const font = chipFontSpec()
-      const cellPad = TAG_CELL_PAD_REM * rem
-      const avail = (colWidth ?? col.width ?? col.minWidth ?? FALLBACK_MIN_WIDTH) - cellPad - (sep
-        ? cellPad + 1
-        : 0)
-      const shown = fitChipCount(
-        chips.map(c => chipTextWidth(c.path, font) + TAG_CHIP_PAD_REM * rem),
-        avail,
-        TAG_GAP_REM * rem,
-        rest => chipTextWidth(`+${rest}`, font),
-      )
-      const faceChips = chips.slice(0, shown > 0
-        ? shown
-        : 1)
-      const rest = chips.length - faceChips.length
-      return (
-        <div
-          className={cn(
-            'flex min-w-0 items-center gap-1 overflow-hidden pr-3',
-            sepCls,
-          )}
-          style={cellStyle}
-        >
-          {faceChips.map(c => (
-            <span
-              key={c.id}
-              className="max-w-full truncate rounded-full px-1.5 py-px text-xs leading-[1.6]"
-              style={tagChipFace(c.color)}
-            >
-              {c.path}
-            </span>
-          ))}
-          {rest > 0
-            ? (
-                <TooltipProvider delayDuration={250}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        className="h-auto min-h-0 p-0 text-xs leading-[1.6] text-faint hover:bg-transparent hover:text-text"
-                        aria-label={`查看全部 ${chips.length} 个标签`}
-                        onClick={e => e.stopPropagation()}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ')
-                            e.stopPropagation()
-                        }}
-                      >
-                        +
-                        {rest}
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent
-                      side="bottom"
-                      align="end"
-                      sideOffset={6}
-                      className="w-[min(32rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] rounded-lg p-3 text-text"
-                      style={{ boxShadow: 'var(--shadow-pb-float), 0 10px 24px rgba(15, 15, 15, 0.16)' }}
-                    >
-                      <div className="flex max-h-[min(60vh,28rem)] flex-wrap gap-1.5 overflow-y-auto overscroll-contain">
-                        {chips.map(c => (
-                          <span
-                            key={c.id}
-                            className="max-w-full rounded-full px-2 py-1 text-xs leading-snug wrap-break-word whitespace-normal"
-                            style={tagChipFace(c.color)}
-                          >
-                            {c.path}
-                          </span>
-                        ))}
-                      </div>
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              )
-            : null}
-        </div>
-      )
-    }
+    case 'tags':
+      return <TagCell p={p} tagIndex={tagIndex} sepCls={sepCls} cellStyle={cellStyle} />
     default:
       return null
   }
+}
+
+function TagCell({ p, tagIndex, sepCls, cellStyle }: {
+  p: Paper
+  tagIndex: Map<string, Tag>
+  sepCls: string
+  cellStyle?: React.CSSProperties
+}) {
+  const avail = React.use(TagContentWidthContext)
+  const chips = (p.tagIds ?? [])
+    .map(id => tagIndex.get(id))
+    .filter((t): t is Tag => !!t)
+    .map(t => ({
+      id: t.id,
+      path: tagPathIn(tagIndex, t.id),
+      color: effectiveTagColor(t, tagIndex),
+    }))
+    .filter(c => c.path !== '')
+  // 按本列轨道宽贪心铺满 chip（整颗放下才放），放不下的进「+N」；
+  // 连第一颗都放不下时强制截断显示第一颗，保证格子不空
+  const rem = usedRootFontSize()
+  const font = chipFontSpec()
+  const shown = fitChipCount(
+    chips.map(c => chipTextWidth(c.path, font) + TAG_CHIP_PAD_REM * rem),
+    avail,
+    TAG_GAP_REM * rem,
+    rest => chipTextWidth(`+${rest}`, font),
+  )
+  const faceChips = chips.slice(0, shown > 0
+    ? shown
+    : 1)
+  const rest = chips.length - faceChips.length
+  return (
+    <div
+      className={cn(
+        'flex min-w-0 items-center gap-1 overflow-hidden pr-3',
+        sepCls,
+      )}
+      style={cellStyle}
+    >
+      {faceChips.map(c => (
+        <span
+          key={c.id}
+          className="max-w-full truncate rounded-full px-1.5 py-px text-xs leading-[1.6]"
+          style={tagChipFace(c.color)}
+        >
+          {c.path}
+        </span>
+      ))}
+      {rest > 0
+        ? (
+            <TooltipProvider delayDuration={250}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="h-auto min-h-0 p-0 text-xs leading-[1.6] text-faint hover:bg-transparent hover:text-text"
+                    aria-label={`查看全部 ${chips.length} 个标签`}
+                    onClick={e => e.stopPropagation()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ')
+                        e.stopPropagation()
+                    }}
+                  >
+                    +
+                    {rest}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="bottom"
+                  align="end"
+                  sideOffset={6}
+                  className="w-[min(32rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] rounded-lg p-3 text-text"
+                  style={{ boxShadow: 'var(--shadow-pb-float), 0 10px 24px rgba(15, 15, 15, 0.16)' }}
+                >
+                  <div className="flex max-h-[min(60vh,28rem)] flex-wrap gap-1.5 overflow-y-auto overscroll-contain">
+                    {chips.map(c => (
+                      <span
+                        key={c.id}
+                        className="max-w-full rounded-full px-2 py-1 text-xs leading-snug wrap-break-word whitespace-normal"
+                        style={tagChipFace(c.color)}
+                      >
+                        {c.path}
+                      </span>
+                    ))}
+                  </div>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )
+        : null}
+    </div>
+  )
 }
 
 /**
@@ -465,22 +463,9 @@ export const PaperRowContent = React.memo((props: RowProps) => {
   /* 列序/显隐/宽度/拖拽全局配置：行 grid 模板与单元格集合都由它派生 */
   const order = useListColumnsStore(s => s.order)
   const hidden = useListColumnsStore(s => s.hidden)
-  const widths = useListColumnsStore(s => s.widths)
   const drag = useListColumnsStore(s => s.drag)
   const settle = useListColumnsStore(s => s.settle)
-  const resize = useListColumnsStore(s => s.resize)
-  const trackSpace = useTrackSpace()
   const visible = useMemo(() => visibleColumns(order, hidden), [order, hidden])
-  const template = useMemo(
-    () => gridTemplate(visible, widths, trackSpace, resize?.eff),
-    [visible, widths, trackSpace, resize],
-  )
-  // 各固定列的实际轨道宽（与 template 同源），供标签格按列宽铺满 chip
-  const effWidths = useMemo(
-    () => resize?.eff ?? fitWidths(visible, widths, trackSpace),
-    [visible, widths, trackSpace, resize],
-  )
-
   // 未加载区段：等高空骨架（行高与论文行一致，滚动条位置稳定）
   if (row.type === 'skeleton') {
     return (
@@ -508,7 +493,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
         {...(ariaAttributes || {})}
         style={{
           ...style,
-          gridTemplateColumns: template,
+          gridTemplateColumns: 'var(--paper-columns)',
         }}
         className={cn(
           ROW_BASE,
@@ -617,7 +602,6 @@ export const PaperRowContent = React.memo((props: RowProps) => {
               tagIndex={tagIndex}
               cellStyle={cellStyle}
               sep={slot > 0}
-              colWidth={effWidths[col.id]}
               onRemoveFromGroup={onRemoveFromGroup}
               onTogglePin={onTogglePin}
             />

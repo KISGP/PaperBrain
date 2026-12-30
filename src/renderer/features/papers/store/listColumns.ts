@@ -34,6 +34,7 @@ const columnOptions: Record<ColumnId, Omit<ColumnDef, 'id'>> = {
   title: {
     label: '标题',
     flex: true,
+    width: 180,
     locked: true,
     minWidth: 72,
   },
@@ -177,7 +178,7 @@ interface ListColumnsState {
   order: ColumnId[]
   /** 当前隐藏的列 id 集合（不含题名） */
   hidden: ColumnId[]
-  /** 手动调宽覆盖表（id→px）；缺条目用列默认宽，弹性列始终以 1fr 吸收剩余、忽略此表 */
+  /** 手动调宽覆盖表（id→px）；缺条目用列默认宽，标题宽度为优先预留值，仍可吸收剩余空间 */
   widths: Partial<Record<ColumnId, number>>
   /** 当前排序列（null = 按添加或最后访问时间的较新者降序；会话级，不持久化）。 */
   sortKey: ColumnId | null
@@ -197,7 +198,7 @@ interface ListColumnsState {
   resize: { eff: Partial<Record<ColumnId, number>> } | null
   /** 写入调宽快照（覆盖式，每次跟手更新调用） */
   beginResize: (eff: Partial<Record<ColumnId, number>>) => void
-  /** 提交两列调宽：把非弹性的相邻列目标宽写入偏好并落盘（弹性列不写、恒 1fr），清除调宽态 */
+  /** 提交两列调宽：把相邻列目标宽写入偏好并落盘，清除调宽态 */
   commitResizePair: (
     a: ColumnId,
     aWidth: number,
@@ -273,15 +274,9 @@ export const useListColumnsStore = create<ListColumnsState>((set, get) => ({
   commitResizePair: (a, aWidth, b, bWidth) => {
     const { order, hidden, widths } = get()
     const next: Partial<Record<ColumnId, number>> = { ...widths }
-    /* 弹性列不接受固定宽：始终由 1fr 吸收剩余，故不写入（并清掉历史残留），只固定另一列 */
-    if (COLUMN_BY_ID.get(a)?.flex)
-      delete next[a]
-    else next[a] = Math.max(minWidthOf(a), aWidth)
-    if (b && bWidth != null) {
-      if (COLUMN_BY_ID.get(b)?.flex)
-        delete next[b]
-      else next[b] = Math.max(minWidthOf(b), bWidth)
-    }
+    next[a] = Math.max(minWidthOf(a), aWidth)
+    if (b && bWidth != null)
+      next[b] = Math.max(minWidthOf(b), bWidth)
     persistStored({ order, hidden, widths: next })
     set({ widths: next, resize: null })
   },
@@ -337,106 +332,58 @@ export function visibleColumns(order: ColumnId[], hidden: ColumnId[]): ColumnDef
 }
 
 /**
- * @description 压缩自适应：由偏好宽度计算实际轨道宽度，保证固定列宽总和不超过可用空间。
- * @param cols 可见列集合（visibleColumns 的结果）。
- * @param widths 偏好宽度覆盖表（缺条目用列默认宽；入参不改动，压缩只作用于返回值）。
- * @param trackSpace 可用轨道空间 px（null=未测量，不压缩原样返回）。
- * @returns 各固定列的实际宽度（不含弹性列——它由模板的 minmax 下限表达）。
- * @remarks 压缩分两优先级：先按比例收回超出列默认宽的富余（不跌破默认值），仍超出再按可让空间（现宽−下限）比例把全部固定列压到各自下限；下限之和仍超出时保持下限接受溢出，仅极窄窗口可达。
- */
-export function fitWidths(
-  cols: ColumnDef[],
-  widths: Partial<Record<ColumnId, number>>,
-  trackSpace: number | null,
-): Partial<Record<ColumnId, number>> {
-  const eff: Partial<Record<ColumnId, number>> = {}
-  const floors: Partial<Record<ColumnId, number>> = {}
-  const defaults: Partial<Record<ColumnId, number>> = {}
-  const fixed: ColumnDef[] = []
-  let flexMin = 0
-  for (const c of cols) {
-    /* 弹性列恒以 minmax 吸收剩余空间，不参与固定列压缩（即便存有宽度也忽略） */
-    if (c.flex) {
-      flexMin = c.minWidth ?? FALLBACK_MIN_WIDTH
-      continue
-    }
-    fixed.push(c)
-    eff[c.id] = widths[c.id] ?? c.width ?? FALLBACK_MIN_WIDTH
-    floors[c.id] = c.minWidth ?? FALLBACK_MIN_WIDTH
-    defaults[c.id] = c.width ?? FALLBACK_MIN_WIDTH
-  }
-  if (trackSpace == null)
-    return eff
-  const total = fixed.reduce((s, c) => s + (eff[c.id] ?? 0), 0)
-  const budget = trackSpace - flexMin
-  let over = total - budget
-  if (over <= 0)
-    return eff
-  /* 第一优先：收回超出列默认宽的富余（按超出比例分摊，不跌破默认值） */
-  const excessPool = fixed.reduce(
-    (s, c) => s + Math.max(0, (eff[c.id] ?? 0) - (defaults[c.id] ?? 0)),
-    0,
-  )
-  if (excessPool > 0) {
-    const cut = Math.min(over, excessPool)
-    const k = cut / excessPool
-    for (const c of fixed) {
-      const excess = Math.max(0, (eff[c.id] ?? 0) - (defaults[c.id] ?? 0))
-      if (excess > 0)
-        eff[c.id] = (eff[c.id] ?? 0) - excess * k
-    }
-    over -= cut
-  }
-  /* 第二优先：全部固定列按可让空间（现宽−下限）比例分摊，压到下限为止 */
-  if (over > 0) {
-    const givePool = fixed.reduce(
-      (s, c) => s + Math.max(0, (eff[c.id] ?? 0) - (floors[c.id] ?? 0)),
-      0,
-    )
-    if (givePool > 0) {
-      const k = Math.min(1, over / givePool)
-      for (const c of fixed) {
-        const give = Math.max(0, (eff[c.id] ?? 0) - (floors[c.id] ?? 0))
-        if (give > 0)
-          eff[c.id] = (eff[c.id] ?? 0) - give * k
-      }
-    }
-  }
-  return eff
-}
-
-/**
- * @description 由可见列派生行的 grid 模板串（表头与行共用同一模板保证对齐）。
- * @param cols 可见列集合（visibleColumns 的结果）。
- * @param widths 偏好宽度覆盖表（缺条目用列默认宽；弹性列忽略覆盖）。
- * @param trackSpace 可用轨道空间 px（null=未测量，不压缩）。
- * @param override 调宽拖拽中的冻结快照（传入时跳过压缩，各列直接取快照宽；弹性列仍取 1fr）。
- * @returns 模板串；列宽总和经 fitWidths 保证不超过可用空间，横向永不溢出。
- *          弹性列恒以 minmax(下限,1fr) 吸收剩余空间，故列表始终填满、右侧不残留空白。
+ * @description 根据列偏好生成响应式网格，百分比由浏览器按每行扣除内边距后的宽度解析。
+ * @param cols 当前可见列。
+ * @param widths 手动调整的偏好宽度。
+ * @param override 拖动分隔线时的实测快照。
+ * @returns 表头和行共用的 CSS 轨道定义。
+ * @remarks 先保留所有列下限，再依次分给标题、手动调整的列、日期列和其他列。
+ * 同级按可增长量分配。每段增长总量不超过新增空间，标题吸收余量，极窄时保留下限并裁切。
  */
 export function gridTemplate(
   cols: ColumnDef[],
   widths: Partial<Record<ColumnId, number>>,
-  trackSpace: number | null,
-  override?: Partial<Record<ColumnId, number>> | null,
+  override?: Partial<Record<ColumnId, number>>,
 ): string {
-  if (override) {
-    return cols
-      .map((c) => {
-        if (c.flex)
-          return `minmax(${c.minWidth ?? FALLBACK_MIN_WIDTH}px,1fr)`
-        return `${override[c.id] ?? widths[c.id] ?? c.width}px`
-      })
-      .join(' ')
+  const tracks = new Map<ColumnId, string>()
+  let reserved = 0
+  const manual: ColumnDef[] = []
+  const dates: ColumnDef[] = []
+  const other: ColumnDef[] = []
+  for (const col of cols) {
+    const min = minWidthOf(col.id)
+    if (col.flex) {
+      reserved += widths[col.id] ?? col.width ?? min
+      tracks.set(col.id, `minmax(${min}px, 1fr)`)
+      continue
+    }
+    reserved += min
+    tracks.set(col.id, `${override?.[col.id] ?? min}px`)
+    if (override)
+      continue
+    if (widths[col.id] != null)
+      manual.push(col)
+    else if (col.id === 'addedAt' || col.id === 'lastReadAt' || col.id === 'year')
+      dates.push(col)
+    else
+      other.push(col)
   }
-  const eff = fitWidths(cols, widths, trackSpace)
-  return cols
-    .map((c) => {
-      if (c.flex)
-        return `minmax(${c.minWidth ?? FALLBACK_MIN_WIDTH}px,1fr)`
-      return `${eff[c.id] ?? c.width}px`
-    })
-    .join(' ')
+
+  for (const group of [manual, dates, other]) {
+    const growth = group.map(({ id, width }) => ({
+      id,
+      room: (widths[id] ?? width ?? minWidthOf(id)) - minWidthOf(id),
+    }))
+    const total = growth.reduce((sum, col) => sum + col.room, 0)
+    for (const { id, room } of growth) {
+      if (room <= 0)
+        continue
+      const available = `clamp(0px, 100% - ${reserved}px, ${total}px)`
+      tracks.set(id, `calc(${minWidthOf(id)}px + ${available} * ${room / total})`)
+    }
+    reserved += total
+  }
+  return cols.map(col => tracks.get(col.id)).join(' ')
 }
 
 /**

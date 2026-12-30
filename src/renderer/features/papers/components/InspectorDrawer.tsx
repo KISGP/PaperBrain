@@ -26,7 +26,9 @@ import {
   useAttachmentsStore,
 } from '@renderer/features/papers/store/attachments'
 import { cn } from '@renderer/lib/cn'
+import { logger } from '@renderer/lib/logger'
 import { isUiMotionReduced } from '@renderer/lib/motion'
+import { onPanelSettled } from '@renderer/lib/panelTransition'
 import { isPaperView, useUiStore } from '@renderer/store/store'
 import { OVERLAY_Z } from '@renderer/styles/overlayZ'
 import { authorsText } from '@shared/lib/paperOrder'
@@ -62,12 +64,16 @@ const INSPECTOR_MAX = 560
 const INSPECTOR_DEFAULT = 340
 function readInspectorWidth(): number {
   try {
-    const v = Number(localStorage.getItem('pb:inspectorWidth'))
+    const stored = localStorage.getItem('pb:inspectorWidth')
+    if (stored == null)
+      return INSPECTOR_DEFAULT
+    const v = Number(stored)
     if (Number.isFinite(v) && v >= INSPECTOR_MIN && v <= INSPECTOR_MAX)
       return v
+    logger().warn('[InspectorDrawer] 详情宽度无效，已恢复默认值', stored)
   }
-  catch {
-    /* ignore */
+  catch (error) {
+    logger().warn('[InspectorDrawer] 读取详情宽度失败', error)
   }
   return INSPECTOR_DEFAULT
 }
@@ -79,8 +85,8 @@ export default function InspectorDrawer() {
   const { tags, venues, setSelId, patchPaper, deletePaper, setInspectorOpen } = useApp()
   const qc = useQueryClient()
   const elRef = useRef<HTMLElement | null>(null)
-  const [initialPanelWidth] = useState(readInspectorWidth)
-  const widthRef = useRef(initialPanelWidth)
+  const [panelWidth, setPanelWidth] = useState(readInspectorWidth)
+  const dragRef = useRef<{ pointerId: number, x: number, start: number, width: number } | null>(null)
   const prevOpenRef = useRef(false)
   const [thumbReadyPaperId, setThumbReadyPaperId] = useState<string | null>(null)
   const [paperDialogState, setPaperDialogState] = useState(() => ({
@@ -115,19 +121,7 @@ export default function InspectorDrawer() {
   /* 图谱视图宿主切换为右侧悬浮弹层（portal 压过顶栏拖拽条带），其余视图保持停靠栏 */
   const floating = view === 'graph'
   const open = inspectorOpen && inPaperView && (!floating || !!selId)
-  const canReuseThumbs = Boolean(selId && open && !floating && prevOpenRef.current)
-  const nextThumbReadyPaperId = floating && !open
-    ? null
-    : canReuseThumbs
-      ? selId
-      : thumbReadyPaperId === selId
-        ? thumbReadyPaperId
-        : null
-  if (thumbReadyPaperId !== nextThumbReadyPaperId)
-    setThumbReadyPaperId(nextThumbReadyPaperId)
-  const thumbReady = floating
-    ? open
-    : Boolean(selId && (thumbReadyPaperId === selId || canReuseThumbs))
+  const thumbReady = open && (floating || (selId != null && thumbReadyPaperId === selId))
   /* 悬浮宿主在开合动画期间保持挂载。 */
   const [floatMounted, setFloatMounted] = useState(false)
   if (floating && open && !floatMounted)
@@ -143,55 +137,13 @@ export default function InspectorDrawer() {
   )
   const showFloating = floating && floatMounted && (open || canAnimateFloatExit)
   const floatBackdropRef = useRef<HTMLDivElement | null>(null)
-  const initiallyFloatingRef = useRef(floating)
+  // 停靠时由 CSS 负责开合，首次展开等尺寸稳定后再解码缩略图。
   useLayoutEffect(() => {
-    // 浮层随开随挂无宽度动画，跳过停靠栏的初始归零；仅挂载执行一次，floating 取挂载时视图
-    if (initiallyFloatingRef.current || !elRef.current)
-      return
-    gsap.set(elRef.current, { width: 0, opacity: 0 })
-  }, [])
-
-  /* 开合：首次为某论文打开时，宽度动画结束后再挂缩略图 src（避免动画期间抢解码）；
-     重开同一论文缩略图已在缓存，随动画直接显示；收起态切换论文则解除挂载。
-     浮层无宽度动画，缩略图随开合直接就绪/解除。 */
-  useEffect(() => {
-    if (floating) {
-      prevOpenRef.current = open
-      return
-    }
-    const el = elRef.current
-    if (!el)
-      return
-    const wasOpen = prevOpenRef.current
     prevOpenRef.current = open
-    const id = selId
-    if (!open) {
-      gsap.to(el, {
-        width: 0,
-        opacity: 0,
-        duration: isUiMotionReduced()
-          ? 0
-          : 0.22,
-        ease: 'power2.out',
-        overwrite: true,
-      })
+    const el = elRef.current
+    if (floating || !open || !el || !selId)
       return
-    }
-    if (wasOpen) {
-      // 已展开时切换论文/视图：无需宽度动画，直接显示
-      gsap.set(el, { width: widthRef.current, opacity: 1 })
-      return
-    }
-    gsap.to(el, {
-      width: widthRef.current,
-      opacity: 1,
-      duration: isUiMotionReduced()
-        ? 0
-        : 0.22,
-      ease: 'power2.out',
-      overwrite: true,
-      onComplete: () => setThumbReadyPaperId(id),
-    })
+    return onPanelSettled(el, 'width', () => setThumbReadyPaperId(selId))
   }, [open, selId, floating])
 
   /* 悬浮宿主进出动画（淡入+右滑入 0.2s，遮罩同步淡入；关闭反向播放后卸载）：
@@ -249,59 +201,65 @@ export default function InspectorDrawer() {
     )
   }, [floating, floatMounted, open])
 
-  /* 左边缘拖拽调宽：向左拖增大宽度；松手持久化；双击复位默认宽度。
-     pointer capture 把 move/up 定向到分隔条元素本身，中途卸载不留全局监听与游标残留 */
-  const onResizeStart = useCallback(
-    (e: React.PointerEvent) => {
-      if (!open)
-        return
-      e.preventDefault()
-      const el = elRef.current
-      if (!el)
-        return
-      const handle = e.currentTarget
-      handle.setPointerCapture(e.pointerId)
-      const startX = e.clientX
-      const startW = widthRef.current
-      const onMove = (ev: Event) => {
-        const next = Math.min(
-          INSPECTOR_MAX,
-          Math.max(
-            INSPECTOR_MIN,
-            startW - ((ev as PointerEvent).clientX - startX),
-          ),
-        )
-        widthRef.current = next
-        gsap.set(el, { width: next })
-      }
-      const onUp = () => {
-        handle.removeEventListener('pointermove', onMove)
-        handle.removeEventListener('pointerup', onUp)
-        document.body.style.cursor = ''
-        try {
-          localStorage.setItem('pb:inspectorWidth', String(widthRef.current))
-        }
-        catch {
-          /* ignore */
-        }
-      }
-      document.body.style.cursor = 'col-resize'
-      handle.addEventListener('pointermove', onMove)
-      handle.addEventListener('pointerup', onUp)
-    },
-    [open],
-  )
-  const resetWidth = useCallback(() => {
-    widthRef.current = INSPECTOR_DEFAULT
-    if (elRef.current)
-      gsap.set(elRef.current, { width: INSPECTOR_DEFAULT })
+  const commitWidth = (width: number) => {
+    setPanelWidth(width)
     try {
-      localStorage.setItem('pb:inspectorWidth', String(INSPECTOR_DEFAULT))
+      localStorage.setItem('pb:inspectorWidth', String(width))
     }
-    catch {
-      /* ignore */
+    catch (error) {
+      logger().warn('[InspectorDrawer] 保存详情宽度失败', error)
     }
-  }, [])
+  }
+
+  // 拖动时直接写入面板，松手才更新 React 和宽度偏好。取消或切换宿主时还原。
+  useLayoutEffect(() => {
+    const el = elRef.current
+    return () => {
+      if (el && dragRef.current) {
+        el.style.setProperty('--inspector-width', `${panelWidth}px`)
+        el.removeAttribute('data-resizing')
+        dragRef.current = null
+      }
+    }
+  }, [open, floating, panelWidth])
+
+  const onResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = elRef.current
+    if (!open || !el || e.button !== 0 || dragRef.current)
+      return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const start = el.getBoundingClientRect().width
+    dragRef.current = {
+      pointerId: e.pointerId,
+      x: e.clientX,
+      start,
+      width: panelWidth,
+    }
+  }
+
+  const onResizeMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    const el = elRef.current
+    if (!drag || !el || drag.pointerId !== e.pointerId || (e.clientX === drag.x && !el.hasAttribute('data-resizing')))
+      return
+    drag.width = Math.min(INSPECTOR_MAX, Math.max(INSPECTOR_MIN, drag.start + drag.x - e.clientX))
+    el.setAttribute('data-resizing', '')
+    el.style.setProperty('--inspector-width', `${drag.width}px`)
+  }
+
+  const finishResize = (e: React.PointerEvent<HTMLDivElement>, commit: boolean) => {
+    const drag = dragRef.current
+    const el = elRef.current
+    if (!drag || !el || drag.pointerId !== e.pointerId)
+      return
+    dragRef.current = null
+    el.removeAttribute('data-resizing')
+    if (commit && drag.width !== panelWidth)
+      commitWidth(drag.width)
+    else
+      el.style.setProperty('--inspector-width', `${panelWidth}px`)
+  }
 
   /* 详情按需取：摘要重字段不进窗口载荷，选中后单独拉取（键随论文切换）；附件缓存单点在 attachments store */
   const detailQuery = useQuery({
@@ -516,8 +474,12 @@ export default function InspectorDrawer() {
       aria-label="拖动调整宽度"
       title="拖动调整宽度，双击复位"
       onPointerDown={onResizeStart}
-      onDoubleClick={resetWidth}
-      className="absolute inset-y-0 left-0 z-40 w-1 cursor-col-resize bg-transparent transition-colors [-webkit-app-region:no-drag] hover:bg-accent-line/70 active:bg-accent/50"
+      onPointerMove={onResizeMove}
+      onPointerUp={e => finishResize(e, true)}
+      onPointerCancel={e => finishResize(e, false)}
+      onLostPointerCapture={e => finishResize(e, false)}
+      onDoubleClick={() => commitWidth(INSPECTOR_DEFAULT)}
+      className="absolute inset-y-0 left-0 z-40 w-1 cursor-col-resize touch-none bg-transparent transition-colors [-webkit-app-region:no-drag] hover:bg-accent-line/70 active:bg-accent/50"
     />
   )
 
@@ -566,7 +528,9 @@ export default function InspectorDrawer() {
       <>
         <aside
           ref={elRef}
-          className="relative flex-none shrink-0 overflow-hidden border-0 bg-panel p-0"
+          className="workspace-inspector relative flex-none overflow-hidden border-0 bg-panel p-0"
+          style={{ '--inspector-width': `${panelWidth}px` } as React.CSSProperties}
+          inert={!open}
           aria-live="polite"
           aria-hidden={!open}
         >
@@ -609,7 +573,11 @@ export default function InspectorDrawer() {
               <aside
                 ref={elRef}
                 className="fixed inset-y-3 right-3 flex min-h-0 flex-col overflow-hidden rounded-xl border border-panel-border bg-panel shadow-pb-float"
-                style={{ zIndex: OVERLAY_Z.modal, width: widthRef.current }}
+                style={{
+                  'zIndex': OVERLAY_Z.modal,
+                  '--inspector-width': `${panelWidth}px`,
+                  'width': 'var(--inspector-width)',
+                } as React.CSSProperties}
                 aria-live="polite"
               >
                 {p

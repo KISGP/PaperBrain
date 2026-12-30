@@ -6,8 +6,7 @@
 
 import type React from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { useTrackSpace } from '@renderer/features/papers/components/ListPane'
-import { COLUMN_SHIFT_TRANSITION, type ColumnDef, type ColumnDrag, type ColumnId, COLUMNS, columnShift, FALLBACK_MIN_WIDTH, gridTemplate, settleOffset, useListColumnsStore, visibleColumns } from '@renderer/features/papers/store/listColumns'
+import { COLUMN_SHIFT_TRANSITION, type ColumnDef, type ColumnDrag, type ColumnId, COLUMNS, columnShift, FALLBACK_MIN_WIDTH, settleOffset, useListColumnsStore, visibleColumns } from '@renderer/features/papers/store/listColumns'
 import { cn } from '@renderer/lib/cn'
 import {
   ArrowDown,
@@ -37,16 +36,13 @@ const MENU_CLS
 const ITEM_CLS
   = 'flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 outline-none data-[highlighted]:bg-hover'
 
-export default function ListHeader() {
+export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElement> }) {
   const order = useListColumnsStore(s => s.order)
   const hidden = useListColumnsStore(s => s.hidden)
-  const widths = useListColumnsStore(s => s.widths)
   const drag = useListColumnsStore(s => s.drag)
   const settle = useListColumnsStore(s => s.settle)
-  const resize = useListColumnsStore(s => s.resize)
   const sortKey = useListColumnsStore(s => s.sortKey)
   const sortDir = useListColumnsStore(s => s.sortDir)
-  const trackSpace = useTrackSpace()
   const visible = useMemo(() => visibleColumns(order, hidden), [order, hidden])
   // 显隐菜单条目：全部可隐藏列常驻（含已隐藏，未勾选态），按当前列序排列
   const menuCols = useMemo(
@@ -55,10 +51,6 @@ export default function ListHeader() {
         .map(id => COLUMNS.find(c => c.id === id))
         .filter((c): c is ColumnDef => c != null && !c.locked),
     [order],
-  )
-  const template = useMemo(
-    () => gridTemplate(visible, widths, trackSpace, resize?.eff),
-    [visible, widths, trackSpace, resize],
   )
   /** 可见列 id 序（拖拽槽位空间与落位提交的基准，含题名） */
   const visibleIds = useMemo(() => visible.map(c => c.id), [visible])
@@ -234,7 +226,7 @@ export default function ListHeader() {
         <div
           ref={gridRef}
           className="relative grid h-8.5 flex-none items-stretch border-b border-chipborder bg-panel pr-3 pl-pane-label text-xs text-muted"
-          style={{ gridTemplateColumns: template }}
+          style={{ gridTemplateColumns: 'var(--paper-columns)' }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={() => finish(true)}
@@ -281,6 +273,9 @@ export default function ListHeader() {
             return (
               <div
                 key={col.id}
+                ref={col.id === 'tags'
+                  ? tagRef
+                  : undefined}
                 data-col={col.id}
                 style={cellStyle}
                 title={`点击按「${col.label}」排序`}
@@ -355,12 +350,11 @@ export default function ListHeader() {
  * @description 表头列右缘调宽把手：仅调整相邻两列。
  *
  * 拖第 i 与 i+1 之间分隔符时两者等量增减、宽度之和不变，其余列完全不动；题名（flex）列参与时
- * 其「弹性撑满」就此转为显式宽度。拖拽中以各列实测宽快照做整表覆盖预览（保证布局稳定），
+ * 其目标宽作为优先预留值。拖拽中以各列实测宽快照做整表覆盖预览（保证布局稳定），
  * 松手只把这两列的目标宽提交为偏好；双击复位该列默认宽。
  */
 function WidthResizer({ col }: { col: ColumnDef }) {
   const [resizing, setResizing] = useState(false)
-  const trackSpace = useTrackSpace()
   /** 拖拽进行态：起点指针、可见列 id 序与实测宽、被拖槽位、是否已移动、待提交的两列目标宽 */
   const resizeStateRef = useRef<{
     startX: number
@@ -415,37 +409,19 @@ function WidthResizer({ col }: { col: ColumnDef }) {
         return
       s.moved = true
     }
-    let newLeft: number
-    let newRight: number | null = null
-    if (rightId) {
-      /* 两列联动：和不变，各自不跌破下限 */
-      const total = leftStart + s.measured[s.i + 1]
-      newLeft = Math.min(
-        Math.max(leftStart + delta, minOf(leftId)),
-        total - minOf(rightId),
-      )
-      newRight = total - newLeft
-    }
-    else {
-      /* 末列无右邻：仅改自身，按可用轨道空间封顶 */
-      const othersSum = s.measured.reduce(
-        (sum, w, j) => (j === s.i
-          ? sum
-          : sum + w),
-        0,
-      )
-      const cap
-        = trackSpace == null
-          ? Number.POSITIVE_INFINITY
-          : Math.max(minOf(leftId), trackSpace - othersSum)
-      newLeft = Math.min(Math.max(leftStart + delta, minOf(leftId)), cap)
-    }
+    if (!rightId)
+      return
+    const total = leftStart + s.measured[s.i + 1]
+    const newLeft = Math.min(
+      Math.max(leftStart + delta, minOf(leftId)),
+      total - minOf(rightId),
+    )
+    const newRight = total - newLeft
     /* 以实测快照覆盖整表预览：其余列维持当前视觉宽，只有相邻两列变化 */
     const eff: Partial<Record<ColumnId, number>> = {}
     s.ids.forEach((id, j) => (eff[id] = s.measured[j]))
     eff[leftId] = newLeft
-    if (rightId && newRight != null)
-      eff[rightId] = newRight
+    eff[rightId] = newRight
     useListColumnsStore.getState().beginResize(eff)
     s.commitLeft = newLeft
     s.commitRight = newRight
@@ -489,6 +465,7 @@ function WidthResizer({ col }: { col: ColumnDef }) {
       onPointerMove={onPointerMove}
       onPointerUp={finish}
       onPointerCancel={cancel}
+      onLostPointerCapture={cancel}
       onDoubleClick={() =>
         useListColumnsStore.getState().resetColumnWidth(col.id)}
       className="group/resizer absolute inset-y-0 -right-1.5 z-20 flex w-3 cursor-col-resize items-center justify-center"
