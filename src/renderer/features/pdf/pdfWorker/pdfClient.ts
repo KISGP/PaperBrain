@@ -19,7 +19,8 @@ const THUMBNAIL_CACHE_MAX = 80
 
 export class PdfDocClient {
   private worker: Worker
-  private api: Comlink.Remote<PdfDocApi>
+  // React 开发模式会遍历新旧 props，原生私有字段可避免它读取已释放的代理。
+  readonly #api: Comlink.Remote<PdfDocApi>
   private seq = 0
   /** 渲染用途 key → 请求 id（新请求会取消同 key 的旧请求） */
   private renderKeys = new Map<string, number>()
@@ -28,7 +29,7 @@ export class PdfDocClient {
 
   constructor() {
     this.worker = new Worker(new URL('./pdfDocWorker.ts', import.meta.url), { type: 'module' })
-    this.api = Comlink.wrap<PdfDocApi>(this.worker)
+    this.#api = Comlink.wrap<PdfDocApi>(this.worker)
   }
 
   /**
@@ -38,7 +39,7 @@ export class PdfDocClient {
    * @returns 首屏初始化结果，pages 自第 2 页起为第 1 页尺寸占位值。
    */
   init(bytes: ArrayBuffer, onPagesMeasured?: (pages: PageInfo[]) => void): Promise<PdfDocInit> {
-    return this.api.init(
+    return this.#api.init(
       Comlink.transfer(bytes, [bytes]),
       onPagesMeasured
         ? Comlink.proxy(onPagesMeasured)
@@ -50,24 +51,24 @@ export class PdfDocClient {
    * @description 在后台测量完成前按需读取首屏页尺寸。
    */
   measurePages(pages: number[]): Promise<Record<number, PageInfo>> {
-    return this.api.measurePages(pages)
+    return this.#api.measurePages(pages)
   }
 
   text(page: number): Promise<TextContentLike> {
-    return this.api.text(page)
+    return this.#api.text(page)
   }
 
   /** 全文档每页文本字符数（阅读进度评分用；worker 线程遍历，首遍较慢） */
   textStats(): Promise<{ totalPages: number, pageChars: number[] }> {
-    return this.api.textStats()
+    return this.#api.textStats()
   }
 
   outline(): Promise<OutlineNode[] | null> {
-    return this.api.outline()
+    return this.#api.outline()
   }
 
   links(page: number): Promise<LinkInfo[]> {
-    return this.api.links(page)
+    return this.#api.links(page)
   }
 
   citation(
@@ -76,12 +77,12 @@ export class PdfDocClient {
     dest?: { page: number, ratioY: number | null } | null,
     num?: string,
   ): Promise<CitationResult> {
-    return this.api.citation({ page, rect, dest, num })
+    return this.#api.citation({ page, rect, dest, num })
   }
 
   /** 批注定位（agent 批注落库用；worker 线程内匹配，命中缓存） */
   locateQuote(page: number, quote: string): Promise<{ found: boolean, segments: AnnotationSegment[] }> {
-    return this.api.locateQuote(page, quote)
+    return this.#api.locateQuote(page, quote)
   }
 
   /**
@@ -90,7 +91,7 @@ export class PdfDocClient {
   anchorPages(): Promise<{
     pages: string[]
   }> {
-    return this.api.anchorPages()
+    return this.#api.anchorPages()
   }
 
   /** 按句子锚点 id + 关键词定位关键词子片段（worker 内词边界对齐，返回高亮 quads） */
@@ -99,11 +100,11 @@ export class PdfDocClient {
     anchorId: string,
     keyword: string,
   ): Promise<{ found: boolean, segments: AnnotationSegment[], reason?: string }> {
-    return this.api.locateKeyword(page, anchorId, keyword)
+    return this.#api.locateKeyword(page, anchorId, keyword)
   }
 
   crop(page: number, width: number, top: number, height: number): Promise<Blob> {
-    return this.api.crop({ page, width, top, height })
+    return this.#api.crop({ page, width, top, height })
   }
 
   /** 页区间内查找全部命中（查找浮条用；worker 逐页缓存文本流，重复查找命中缓存） */
@@ -113,7 +114,7 @@ export class PdfDocClient {
     query: string,
     caseSensitive: boolean,
   ): Promise<FindMatch[]> {
-    return this.api.findRange(fromPage, toPage, query, caseSensitive)
+    return this.#api.findRange(fromPage, toPage, query, caseSensitive)
   }
 
   /**
@@ -170,7 +171,7 @@ export class PdfDocClient {
     const id = ++this.seq
     this.renderKeys.set(key, id)
     try {
-      const result = await this.api.render({ id, page, ...options })
+      const result = await this.#api.render({ id, page, ...options })
       if (this.renderKeys.get(key) === id)
         return result
       result?.bitmap.close()
@@ -195,7 +196,7 @@ export class PdfDocClient {
     if (id === undefined)
       return
     this.renderKeys.delete(key)
-    void this.api.cancel(id).catch(() => {
+    void this.#api.cancel(id).catch(() => {
       /* worker 已销毁 */
     })
   }
@@ -209,7 +210,7 @@ export class PdfDocClient {
       bitmap.close()
     this.thumbnailCache.clear()
     try {
-      void this.api[Comlink.releaseProxy]()
+      void this.#api[Comlink.releaseProxy]()
     }
     catch {
       /* ignore */
