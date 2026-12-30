@@ -25,6 +25,7 @@ import { type ChatAttachDraft } from '@renderer/features/agent/store'
 import { type ChatCardItem, useChatStore } from '@renderer/features/agent/store/chat'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
+import { onPanelSettled } from '@renderer/lib/panelTransition'
 import {
   Bot,
   Eye,
@@ -37,7 +38,7 @@ import {
   Square,
   Trash2,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -298,13 +299,7 @@ export default function ChatPage() {
   const [editName, setEditName] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const confirmTimerRef = useRef<number | null>(null)
-  /** 宽度过渡进行中标记：期间临时裁切 aside 溢出，静止关闭以保证新建会话下拉可弹出 */
-  const [clipping, setClipping] = useState(false)
-  const [previousSidebarOpen, setPreviousSidebarOpen] = useState(sidebarOpen)
-  if (previousSidebarOpen !== sidebarOpen) {
-    setPreviousSidebarOpen(sidebarOpen)
-    setClipping(true)
-  }
+  const sidebarRef = useRef<HTMLElement>(null)
   const [previousActiveId, setPreviousActiveId] = useState(activeId)
   if (previousActiveId !== activeId) {
     setPreviousActiveId(activeId)
@@ -351,13 +346,19 @@ export default function ChatPage() {
     [],
   )
 
-  // 宽度过渡期间临时裁切（固定宽内容层会超出窄容器）；静止不裁切，新建会话下拉可自由弹出
-  useEffect(() => {
-    if (!clipping)
+  // 过渡期间裁切固定宽度的内容层，结束后允许新建会话菜单越过侧栏边界。
+  useLayoutEffect(() => {
+    const sidebar = sidebarRef.current
+    if (!sidebar)
       return
-    const t = window.setTimeout(setClipping, 170, false)
-    return () => window.clearTimeout(t)
-  }, [clipping, sidebarOpen])
+    sidebar.style.overflow = 'hidden'
+    const restore = () => sidebar.style.removeProperty('overflow')
+    const cancel = onPanelSettled(sidebar, 'width', restore)
+    return () => {
+      cancel()
+      restore()
+    }
+  }, [sidebarOpen])
 
   const session = activeId != null
     ? sessions.find(s => s.id === activeId)
@@ -618,9 +619,9 @@ export default function ChatPage() {
     <div className="flex h-full min-h-0 min-w-0 bg-panel">
       {/* 会话栏：展开态列表 / 收起态窄条 */}
       <aside
+        ref={sidebarRef}
         className={cn(
           'flex min-h-0 flex-none flex-col border-r border-hairline transition-[width] duration-150',
-          clipping && 'overflow-hidden',
           sidebarOpen ? 'w-56' : 'w-11',
         )}
       >
