@@ -67,7 +67,6 @@ export const WhiteboardSearch = {
 }
 
 export const WhiteboardZoomControls = {
-  container: 'classic:gap-0.5 classic:px-0.5',
   output: 'classic:px-2 classic:text-xs classic:font-medium classic:text-muted classic:tabular-nums',
   spanBgHairline: 'classic:mx-0.5 classic:bg-hairline',
 }

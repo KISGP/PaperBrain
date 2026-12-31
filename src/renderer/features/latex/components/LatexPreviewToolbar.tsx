@@ -1,4 +1,5 @@
 import { Button } from '@renderer/components/ui/Button'
+import ButtonGroup from '@renderer/components/ui/ButtonGroup'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@renderer/components/ui/Tooltip'
 import { type LatexCompileViewStore } from '@renderer/features/latex/components/LatexDockviewPanels'
 import { cn } from '@renderer/lib/cn'
@@ -86,7 +87,7 @@ export function LatexPreviewToolbar({
 
   return (
     <TooltipProvider>
-      <div role="group" aria-label="论文操作" className="latex-tools">
+      <ButtonGroup size="lg" vertical aria-label="论文操作" className="latex-tools">
         {compileState === 'compiling'
           ? (
               <LatexToolButton label="取消编译" onClick={onCancel} className={skin.LatexToolButton}>
@@ -129,7 +130,7 @@ export function LatexPreviewToolbar({
           <Save />
         </LatexToolButton>
         <LatexToolButton
-          label="PDF 另存为…"
+          label="PDF 另存为"
           disabled={!compiledFile || previewVersion < 1 || savingAs}
           onClick={() => {
             setSavingAs(true)
@@ -143,8 +144,7 @@ export function LatexPreviewToolbar({
             ? <LoaderCircle className={skin.LoaderCircle} />
             : <RefreshCw />}
         </LatexToolButton>
-
-      </div>
+      </ButtonGroup>
     </TooltipProvider>
   )
 }

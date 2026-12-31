@@ -129,11 +129,11 @@
 
 :where([data-ui-style="glass"]) .latex-studio {
   container-type: inline-size;
-  --latex-rail-width: 2.5rem;
 }
 
 :where([data-ui-style="glass"]) .latex-studio:not([data-mode="focus"]) {
-  padding-inline: calc(var(--latex-rail-width) + 0.25rem);
+  /* 两侧工具栏距窗口边缘和内容区各留一格。 */
+  padding-inline: calc(var(--button-group-size-lg) + 2 * var(--spacing));
 }
 
 /* 只扩大预览层，避免两层网格和 Monaco 跟随专注切换重新测量。 */
@@ -239,15 +239,6 @@
   to {
     clip-path: var(--latex-panel-clip);
   }
-}
-
-:where([data-ui-style="glass"]) .latex-tools {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: var(--latex-rail-width);
-  gap: 4px;
-  padding-block: 6px;
 }
 
 :where([data-ui-style="glass"]) .latex-tools button {

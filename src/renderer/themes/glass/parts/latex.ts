@@ -305,7 +305,6 @@ export const useLatexSettings = {
   label2: 'glass:truncate',
   container4: 'glass:divide-y glass:divide-hairline',
   container5: 'glass:py-3',
-  container6: 'glass:gap-1',
   Minus: 'glass:size-4',
   output: 'glass:text-sm glass:tabular-nums',
   Plus: 'glass:size-4',

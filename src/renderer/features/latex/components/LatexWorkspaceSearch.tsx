@@ -325,14 +325,6 @@ export default function LatexWorkspaceSearch({
             )
           : null}
         <div className={cn('flex items-center justify-between', skin.secondary)}>
-          <span className="min-w-0">
-            {searching
-              ? '搜索中…'
-              : query && current
-                ? `${groups.length} 个文件，${count} 处匹配`
-                : query ? '' : '输入关键词搜索'}
-            {current?.result.truncated ? '（结果已截断）' : ''}
-          </span>
           <div className="flex shrink-0">
             <Button type="button" variant="ghost" size="icon-xs" title="刷新搜索" aria-label="刷新搜索" onClick={() => setRefresh(value => value + 1)}><RefreshCw /></Button>
             <Button type="button" variant="ghost" size="icon-xs" title="撤销上次全局替换" aria-label="撤销上次全局替换" disabled={!canUndo || busy} onClick={() => { void onUndo().then(() => setRefresh(value => value + 1)) }}><Undo2 /></Button>

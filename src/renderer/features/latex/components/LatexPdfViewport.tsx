@@ -1,12 +1,13 @@
 import { Button } from '@renderer/components/ui/Button'
+import ButtonGroup from '@renderer/components/ui/ButtonGroup'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
-import ToolbarGroup from '@renderer/components/ui/ToolbarGroup'
 import PdfPreviewPage, { type PdfPreviewSynctexPoint } from '@renderer/features/latex/components/PdfPreviewPage'
 import { type LatexPdfDocument } from '@renderer/features/latex/hooks/useLatexPdfDocument'
 import { useViewport } from '@renderer/features/pdf/hooks/useViewport'
 import { PdfViewportEngine, type ViewportInputs } from '@renderer/features/pdf/lib/viewportEngine'
 import { type PdfDocClient } from '@renderer/features/pdf/pdfWorker/pdfClient'
 import { cn } from '@renderer/lib/cn'
+import { useLatexPaddingTop, useThemeLayout } from '@renderer/themes/layout'
 import { LatexPdfViewport as skin } from '@renderer/themes/parts/latex'
 import { Check, CircleAlert, LoaderCircle, Maximize2, Minimize2, Minus, MoveHorizontal, Plus } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -47,8 +48,8 @@ function capturePosition(engine: PdfViewportEngine, el: HTMLDivElement | null, d
   }
 }
 
-function fitScale(width: number, pageWidth: number) {
-  return Math.max(0.2, Math.min(6, +((width - 2 * PADDING) / pageWidth).toFixed(3)))
+function fitScale(width: number, pageWidth: number, inset: number) {
+  return Math.max(0.2, Math.min(6, (width - 2 * inset) / pageWidth))
 }
 
 // 连续缩放期间只有数字订阅临时比例，页面由引擎直接变换。
@@ -92,6 +93,8 @@ export default function LatexPdfViewport({
   onSynctexEdit?: (point: PdfPreviewSynctexPoint) => void
 }) {
   const [engine] = useState(() => new PdfViewportEngine())
+  const editorPaddingTop = useLatexPaddingTop()
+  const { previewInset } = useThemeLayout().latex
   const viewportRef = useRef<HTMLDivElement>(null)
   const clientRef = useRef<PdfDocClient | null>(null)
   const layout = useViewport(engine, s => s.layout)
@@ -175,6 +178,7 @@ export default function LatexPdfViewport({
       rasterLimits: { buffer: 4, pixels: 16_000_000, side: 16_384 },
       wheelScale: { min: MIN_SCALE, max: MAX_SCALE },
       spacing: { gap: 28, padding: PADDING },
+      toolbarInset: editorPaddingTop,
     }
     if (clientRef.current === display.client) {
       engine.setInputs(inputs)
@@ -194,13 +198,15 @@ export default function LatexPdfViewport({
         }
       }
       const initialScale = fitRef.current && el?.clientWidth
-        ? fitScale(el.clientWidth, display.pages[0].width)
+        ? fitScale(el.clientWidth, display.pages[0].width, previewInset)
         : position?.scale ?? engine.store.getState().scale
       engine.setInputs(inputs, { page: position?.page ?? 1, ratioY: position?.ratio, scale: initialScale })
     }
     clientRef.current = display.client
   }, [
     display,
+    editorPaddingTop,
+    previewInset,
     engine,
     documentKey,
     positionRef,
@@ -211,8 +217,14 @@ export default function LatexPdfViewport({
       return
     const liveWidth = viewportRef.current?.clientWidth
     if (liveWidth && liveWidth === width)
-      engine.setScale(fitScale(width, display.pages[0].width))
-  }, [display, engine, width, focused])
+      engine.setScale(fitScale(width, display.pages[0].width, previewInset))
+  }, [
+    display,
+    engine,
+    width,
+    focused,
+    previewInset,
+  ])
 
   useLayoutEffect(() => {
     if (!display || layout !== engine.store.getState().layout)
@@ -301,7 +313,7 @@ export default function LatexPdfViewport({
     if (!el || !display)
       return
     fitRef.current = true
-    engine.setScale(fitScale(el.clientWidth, display.pages[0].width))
+    engine.setScale(fitScale(el.clientWidth, display.pages[0].width, previewInset))
   }
 
   const showSkeleton = !!initialPlaceholder && !painted && !warning
@@ -316,8 +328,8 @@ export default function LatexPdfViewport({
         </div>
       )}
       {(focused || (display && (!initialPlaceholder || painted || warning))) && (
-        <div className="latex-pdf-toolbar" role="group" aria-label="PDF 预览工具">
-          <ToolbarGroup>
+        <div className="latex-pdf-toolbar">
+          <ButtonGroup aria-label="PDF 预览工具" backdrop>
             {showSuccess !== undefined && (warning || updating || confirmed) && (
               <span role="status" className={cn('grid place-items-center', skin.label)} title={warning || undefined}>
                 {warning
@@ -349,7 +361,7 @@ export default function LatexPdfViewport({
                   : <Maximize2 />}
               </Button>
             )}
-          </ToolbarGroup>
+          </ButtonGroup>
         </div>
       )}
       <ScrollPane viewportRef={viewportRef} horizontal className="isolate min-h-0 min-w-0 flex-1">

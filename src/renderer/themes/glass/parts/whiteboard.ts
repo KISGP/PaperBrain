@@ -10,7 +10,7 @@ export const Whiteboard = {
 }
 
 export const WhiteboardCanvas = {
-  DropdownMenuContent: 'glass:rounded-xl glass:border glass:border-panel-border glass:bg-panel glass:p-2 glass:shadow-pb-float',
+  DropdownMenuContent: 'glass:surface-menu glass:p-2',
   container: 'glass:gap-1',
   DropdownMenuItem: 'glass:size-8 glass:rounded-md glass:outline-none glass:data-highlighted:bg-hover',
   spanBgHairline: 'glass:mx-0.5 glass:bg-hairline',
@@ -21,7 +21,7 @@ export const WhiteboardCanvas = {
   container2: 'glass:gap-1 glass:p-1',
   container3: 'glass:p-1',
   hint: 'glass:text-sm glass:text-faint',
-  container4: 'glass:rounded-lg glass:border glass:border-hairline glass:bg-panel glass:p-1 glass:shadow-pb-float',
+  container4: 'glass:surface-menu glass:p-1',
 }
 
 export const WhiteboardCard = {
@@ -67,7 +67,6 @@ export const WhiteboardSearch = {
 }
 
 export const WhiteboardZoomControls = {
-  container: 'glass:gap-0.5 glass:px-0.5',
   output: 'glass:px-2 glass:text-xs glass:font-medium glass:text-muted glass:tabular-nums',
   spanBgHairline: 'glass:mx-0.5 glass:bg-hairline',
 }

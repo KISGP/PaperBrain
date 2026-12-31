@@ -1,4 +1,5 @@
 import { Button } from '@renderer/components/ui/Button'
+import ButtonGroup from '@renderer/components/ui/ButtonGroup'
 import { Input } from '@renderer/components/ui/Input'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
@@ -459,7 +460,7 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                         <div className={skin.container4}>
                           <div className={cn('flex items-center justify-between', skin.container5)}>
                             <span className={skin.label}>编辑器缩放</span>
-                            <div role="group" aria-label="编辑器缩放" className={cn('flex items-center', skin.container6)}>
+                            <ButtonGroup aria-label="编辑器缩放">
                               <Button variant="ghost" size="icon-sm" aria-label="缩小" disabled={zoomLoading || zoom <= EDITOR_ZOOM.min} onClick={() => changeEditorZoom(zoom - EDITOR_ZOOM.step)}>
                                 <Minus className={skin.Minus} />
                               </Button>
@@ -473,7 +474,7 @@ export function LatexSettingsDialog({ settings }: { settings: ReturnType<typeof 
                               <Button variant="ghost" size="icon-sm" aria-label="重置缩放" title="重置缩放" disabled={zoomLoading || zoom === EDITOR_ZOOM.default} onClick={() => changeEditorZoom(EDITOR_ZOOM.default)}>
                                 <RotateCcw className={skin.RotateCcw} />
                               </Button>
-                            </div>
+                            </ButtonGroup>
                           </div>
                           {EDITOR_SWITCHES.map(({ key, label }) => (
                             <div key={key} className={cn('flex items-center justify-between', skin.container5)}>

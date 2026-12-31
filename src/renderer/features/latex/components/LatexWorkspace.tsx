@@ -1,7 +1,7 @@
 import { DiffEditor } from '@monaco-editor/react'
 import { Button } from '@renderer/components/ui/Button'
+import ButtonGroup from '@renderer/components/ui/ButtonGroup'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
-import ToolbarGroup from '@renderer/components/ui/ToolbarGroup'
 import { TooltipProvider } from '@renderer/components/ui/Tooltip'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
@@ -735,12 +735,9 @@ export default function LatexWorkspace({
             </DocumentNotice>
           )}
           {!focused && (
-            <div className="latex-side-tools absolute left-1 z-20">
+            <nav aria-label="LaTeX 侧栏" className="latex-side-tools absolute left-0 z-20">
               <TooltipProvider>
-                <nav
-                  aria-label="LaTeX 侧栏"
-                  className="latex-tools"
-                >
+                <ButtonGroup size="lg" vertical aria-label="切换侧栏视图" className="latex-tools">
                   {SIDEBAR_VIEWS.map(({ mode, label, icon: Icon }) => (
                     <LatexToolButton
                       key={mode}
@@ -755,12 +752,12 @@ export default function LatexWorkspace({
                       <Icon />
                     </LatexToolButton>
                   ))}
-                </nav>
+                </ButtonGroup>
               </TooltipProvider>
-            </div>
+            </nav>
           )}
           {!focused && (
-            <div className="latex-side-tools absolute right-1 z-20">
+            <div className="latex-side-tools absolute right-0 z-20">
               <LatexPreviewToolbar
                 store={compileViewStore}
                 manualEntry={manualEntry}
@@ -899,14 +896,14 @@ export default function LatexWorkspace({
                             <LatexTabStrip activeFile={activeFile} tabs={tabs} />
                           </div>
                           <div className="latex-editor-actions pointer-events-auto relative isolate shrink-0">
-                            <ToolbarGroup>
+                            <ButtonGroup aria-label="编辑器操作" backdrop>
                               {!focused && <LatexWorkspaceHeaderActions />}
                               <Button variant="ghost" size="icon-sm" onClick={toggleFocus} title={focused ? '退出专注写作' : '专注写作'} aria-label={focused ? '退出专注写作' : '专注写作'}>
                                 {focused
                                   ? <Minimize2 />
                                   : <Maximize2 />}
                               </Button>
-                            </ToolbarGroup>
+                            </ButtonGroup>
                           </div>
                         </div>
                         <div className={cn('latex-editor-body isolate min-h-0 flex-1 overflow-hidden', skin.latexEditorBody)}>

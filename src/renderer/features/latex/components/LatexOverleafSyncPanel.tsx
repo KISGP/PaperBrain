@@ -37,7 +37,6 @@ import {
   X,
 } from 'lucide-react'
 import { type ReactNode, use, useCallback, useEffect, useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
 import { useStore } from 'zustand'
 
@@ -92,7 +91,7 @@ function SyncConfirmationSurface({ conflictCount, resolvedConflicts, confirmedAc
       confirm={{ label: `确认同步（${confirmedActions} 项）`, icon: <RefreshCw aria-hidden />, onClick: onConfirm }}
     />
   )
-  return createPortal(
+  return (
     <ModalShell
       z={OVERLAY_Z.modal}
       onDismiss={onCancel}
@@ -124,8 +123,7 @@ function SyncConfirmationSurface({ conflictCount, resolvedConflicts, confirmedAc
       </header>
       <div className={cn('overleaf-sync-dialog-body', skin.secondary2)}>{children}</div>
       {footer}
-    </ModalShell>,
-    document.body,
+    </ModalShell>
   )
 }
 
@@ -943,32 +941,28 @@ export default function LatexOverleafSyncPanel({
           : null}
       </ModalPresence>
 
-      {/* 解绑确认区：工作区容器的布局包含会裁切页内 fixed 弹窗，挂到 body */}
-      {createPortal(
-        <ModalPresence>
-          {unbindPromptOpen && binding?.bound
-            ? (
-                <ConfirmDialog
-                  title="解除 Overleaf 绑定？"
-                  confirmText="解除绑定"
-                  onCancel={() => setUnbindPromptOpen(false)}
-                  onConfirm={() => {
-                    setUnbindPromptOpen(false)
-                    void unbind()
-                  }}
-                >
-                  <p className={cn('break-all', skin.secondary6)}>
-                    「
-                    {binding.projectName}
-                    」
-                    {OVERLEAF_UNBIND_NOTICE}
-                  </p>
-                </ConfirmDialog>
-              )
-            : null}
-        </ModalPresence>,
-        document.body,
-      )}
+      <ModalPresence>
+        {unbindPromptOpen && binding?.bound
+          ? (
+              <ConfirmDialog
+                title="解除 Overleaf 绑定？"
+                confirmText="解除绑定"
+                onCancel={() => setUnbindPromptOpen(false)}
+                onConfirm={() => {
+                  setUnbindPromptOpen(false)
+                  void unbind()
+                }}
+              >
+                <p className={cn('break-all', skin.secondary6)}>
+                  「
+                  {binding.projectName}
+                  」
+                  {OVERLEAF_UNBIND_NOTICE}
+                </p>
+              </ConfirmDialog>
+            )
+          : null}
+      </ModalPresence>
 
       {/* 进度区 */}
       {phase === 'checking' || phase === 'executing' || phase === 'planning'

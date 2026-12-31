@@ -1,13 +1,16 @@
 :root[data-ui-style="glass"] {
   & .latex-studio {
-    background-color: var(--color-win);
-    padding-block: 0.25rem;
+    padding-block: var(--reader-top-gap) 0.25rem;
   }
 
-  & .latex-side-tools { top: 0.25rem }
-  & .latex-tools { border-radius: 2rem }
-  & .latex-tools button { border-radius: 9px }
-  & .latex-navigation { border-radius: var(--surface-radius) }
+  & .latex-side-tools {
+    top: calc(var(--reader-tab-height, 0px) + var(--reader-top-gap));
+    margin-inline: var(--spacing);
+  }
+  & .latex-navigation {
+    margin-top: var(--reader-tab-height, 0px);
+    height: calc(100% - var(--reader-tab-height, 0px));
+  }
 
   & .latex-proof {
     border-radius: var(--surface-radius);
@@ -23,7 +26,7 @@
   & .latex-editor-body { border-radius: 0.5rem }
   & .latex-document-header {
     position: absolute;
-    inset: 0.75rem 1.25rem auto;
+    inset: calc(var(--reader-tab-height, 0px) + 0.75rem) 1.25rem auto;
     pointer-events: none;
   }
 
@@ -32,7 +35,7 @@
 
   & .latex-pdf-toolbar {
     position: absolute;
-    top: 12px;
+    top: calc(var(--reader-tab-height, 0px) + 12px);
     left: 50%;
     transform: translateX(-50%);
     width: max-content;
@@ -44,13 +47,15 @@
     bottom: 12px;
   }
 
-  & .latex-proof .latex-pdf-toolbar .toolbar-group {
+  & .latex-pdf-toolbar .button-group {
+    padding-inline-start: 12px;
+  }
+
+  & .latex-proof .latex-pdf-toolbar .button-group {
     overflow-x: auto;
     scrollbar-width: none;
   }
 
-  & :is(.latex-pdf-toolbar, .latex-editor-actions) button { border-radius: 50% }
-  & .latex-editor-actions .toolbar-group:has(> button:only-of-type) { min-height: 0 }
   & .latex-workspace-tabs-scroll { border-radius: 999px }
   & .latex-workspace-tab {
     height: 24px;
@@ -61,14 +66,7 @@
     background: color-mix(in srgb, var(--color-accent) 11%, transparent);
   }
 
-  /* 专注预览时避免逐帧采样滚动的纸张。 */
-  & .latex-studio[data-mode="compare"]:has([data-preview-focus]) .latex-pdf-toolbar .glass-backdrop {
-    backdrop-filter: none !important;
-    --glass-tint: 96%;
-  }
-
   &[data-theme="dark"] .latex-pdf-toolbar {
-    --glass-tint: 78%;
     --color-muted: var(--color-text);
     --color-hairline: color-mix(in srgb, var(--color-text) 24%, transparent);
   }

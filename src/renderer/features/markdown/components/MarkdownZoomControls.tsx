@@ -1,4 +1,5 @@
 import { Button } from '@renderer/components/ui/Button'
+import ButtonGroup from '@renderer/components/ui/ButtonGroup'
 import { MARKDOWN_ZOOM_MAX, MARKDOWN_ZOOM_MIN } from '@renderer/features/markdown/tiptap/zoom'
 import { cn } from '@renderer/lib/cn'
 import { MarkdownZoomControls as skin } from '@renderer/themes/parts/markdown'
@@ -20,7 +21,7 @@ interface Props {
  */
 export function MarkdownZoomControls({ scale, onStep }: Props) {
   return (
-    <div role="group" aria-label="Markdown 缩放" className={cn('flex items-center', skin.container)}>
+    <ButtonGroup aria-label="Markdown 缩放" className={cn('flex-none', skin.container)}>
       <Button
         type="button"
         variant="ghost"
@@ -46,6 +47,6 @@ export function MarkdownZoomControls({ scale, onStep }: Props) {
       >
         <Plus aria-hidden="true" />
       </Button>
-    </div>
+    </ButtonGroup>
   )
 }

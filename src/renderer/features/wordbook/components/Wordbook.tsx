@@ -5,6 +5,7 @@
 import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
+import ButtonGroup from '@renderer/components/ui/ButtonGroup'
 import { Input } from '@renderer/components/ui/Input'
 import ModalShell, { ModalPresence } from '@renderer/components/ui/ModalShell'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
@@ -230,7 +231,7 @@ export default function Wordbook() {
         className={cn('workspace-bar relative z-40 flex min-h-11 flex-none items-center', skin.workspaceBar)}
         data-drag-region
       >
-        <div className={cn('flex flex-none items-center [-webkit-app-region:no-drag]', skin.container)}>
+        <ButtonGroup size="sm" aria-label="单词本操作" className={cn('wordbook-actions flex-none [-webkit-app-region:no-drag]', skin.container)}>
           {WORDBOOK_LAYOUT.options.map(({ value, label }) => {
             const Icon = layoutIcons[value]
             return (
@@ -249,7 +250,7 @@ export default function Wordbook() {
               </Button>
             )
           })}
-        </div>
+        </ButtonGroup>
         <SearchField
           className="max-w-48 min-w-0 flex-1 [-webkit-app-region:no-drag]"
           value={q}
@@ -258,7 +259,7 @@ export default function Wordbook() {
         />
         <div
           ref={createRef}
-          className="relative flex-none [-webkit-app-region:no-drag]"
+          className="wordbook-create relative flex-none [-webkit-app-region:no-drag]"
         >
           <Button
             variant="ghost"

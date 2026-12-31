@@ -129,11 +129,10 @@
 
 :where([data-ui-style="classic"]) .latex-studio {
   container-type: inline-size;
-  --latex-rail-width: 2.5rem;
 }
 
 :where([data-ui-style="classic"]) .latex-studio:not([data-mode="focus"]) {
-  padding-inline: calc(var(--latex-rail-width) + 0.25rem);
+  padding-inline: var(--button-group-size-lg);
 }
 
 /* 只扩大预览层，避免两层网格和 Monaco 跟随专注切换重新测量。 */
@@ -149,7 +148,7 @@
 
   .latex-proof {
     position: absolute;
-    inset: 0.25rem;
+    inset: 0;
     height: auto;
     z-index: 10;
   }
@@ -239,15 +238,6 @@
   to {
     clip-path: var(--latex-panel-clip);
   }
-}
-
-:where([data-ui-style="classic"]) .latex-tools {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: var(--latex-rail-width);
-  gap: 4px;
-  padding-block: 6px;
 }
 
 :where([data-ui-style="classic"]) .latex-tools button {

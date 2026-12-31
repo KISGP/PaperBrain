@@ -414,7 +414,7 @@ function MarkdownInputCore({
       {/* 查找替换浮条：零高 sticky 包裹层（贴顶跟随、不占流不推正文），钉住时贴工具栏下方；须在正文之前才始终吸顶 */}
       {doc && showDocumentTools && editor && findOpen
         ? (
-            <div className={cn('sticky z-30 h-0', pinned ? 'top-10' : 'top-0')}>
+            <div className={cn('markdown-find sticky z-30 h-0', pinned ? 'top-10' : 'top-0')}>
               <div className={cn('flex w-full max-w-215 justify-end', skin.container2)}>
                 <FindPanel editor={editor} onClose={() => setFindOpen(false)} />
               </div>

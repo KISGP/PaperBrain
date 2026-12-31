@@ -471,7 +471,7 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
     )
   }
   return (
-    <div className="flex h-full">
+    <div className="markdown-document flex h-full">
       {/* 目录侧边栏：挤压式展开（收起时容器宽 0，内层定宽内容被 overflow 裁掉） */}
       <div
         ref={sidebarRef}
@@ -548,7 +548,7 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
           ref={scrollRef}
           style={{ '--md-note-zoom': zoomScale } as CSSProperties}
           className={cn(
-            'relative min-h-0 flex-1',
+            'markdown-scroll relative min-h-0 flex-1',
             skin.panel,
             sourceMode ? 'overflow-hidden' : 'overflow-y-auto',
           )}

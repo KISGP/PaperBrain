@@ -71,7 +71,7 @@ export const MarkdownWordCount = {
 }
 
 export const MarkdownZoomControls = {
-  container: 'classic:ml-auto classic:gap-1 classic:px-2',
+  container: 'classic:ml-auto',
   output: 'classic:text-xs classic:font-medium classic:text-muted classic:tabular-nums',
 }
 

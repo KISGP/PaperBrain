@@ -3,7 +3,7 @@ export const Wordbook = {
   Textarea2: 'classic:text-base',
   Textarea3: 'classic:mt-0.5 classic:text-sm',
   workspaceBar: 'classic:gap-2 classic:py-2 classic:pr-titlebar-reserve classic:pl-3.5',
-  container: 'classic:gap-0.5',
+  container: '',
   action: 'classic:bg-hover classic:text-text',
   accent: 'classic:text-accent classic:hover:text-accent',
   container2: 'classic:gap-2 classic:rounded-lg classic:border classic:border-chipborder classic:bg-panel classic:p-3 classic:shadow-pb-float',
