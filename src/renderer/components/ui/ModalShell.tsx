@@ -2,6 +2,7 @@ import { cn } from '@renderer/lib/cn'
 import { pushEscHandler } from '@renderer/lib/escStack'
 import { ModalShell as skin } from '@renderer/themes/parts/components'
 import { createContext, type ReactElement, type ReactNode, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 /**
  * @description 条件渲染弹窗的可见性与退场完成回调。
@@ -123,7 +124,8 @@ export default function ModalShell({
   if (!present)
     return null
 
-  return (
+  // 统一挂到 body，避免祖先的玻璃滤镜或变换改变固定定位的参照范围。
+  return createPortal(
     <div
       ref={shellRef}
       className={cn('modal-shell fixed inset-0 flex items-center justify-center', skin.container, backdropClassName)}
@@ -157,6 +159,7 @@ export default function ModalShell({
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

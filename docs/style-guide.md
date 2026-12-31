@@ -2,7 +2,7 @@
 
 ## 总体风格
 
-经典使用实色分区、紧凑控件和轻分隔线。玻璃按工作区选择悬浮布局，材质只作用于导航、面板和操作组的实际轮廓。两者共用业务状态、明暗模式和配色方案。默认使用经典。
+经典使用实色分区、紧凑控件和轻分隔线。玻璃按工作区选择悬浮布局，材质只作用于导航、面板和操作组的实际轮廓。两者共用业务状态、明暗模式和配色方案。默认使用玻璃。
 
 ## 双主题开发与审计
 
@@ -30,12 +30,49 @@
 
 ### 新增或调整一个部件
 
-以 PDF 更多菜单为例。组件使用 `import { PdfToolbar as skin } from '@renderer/themes/parts/pdf'`，用 `cn('absolute top-full right-0 z-50 overflow-y-auto', skin.moreMenu)` 组合定位与外观。
+右键菜单和下拉菜单统一使用 [SubMenu](../src/renderer/components/ui/SubMenu.tsx) 展开子菜单。`menu` 传入父级使用的 Radix 菜单原语，`label` 指定标题，`icon` 和 `trailing` 分别放置图标和当前状态。组件负责箭头、展开间距、边缘避让和滚动，调用方提供子菜单内容和选择行为。
 
 1. 在两个 `parts/pdf.ts` 的 `PdfToolbar` 中分别维护 `moreMenu`。每个工具类都带所属主题前缀，例如 `classic:rounded-md classic:hover:bg-hover` 或 `glass:rounded-xl glass:hover:bg-active`。保留完整静态字符串供 Tailwind 扫描。新增组件时再向公共域文件登记配对。
 2. 按用途命名，例如 `moreMenu`、`activeTool`。不同用途即使当前值相同也要能独立修改。禁用颜色、像素值和序号给新增部件命名。优先使用现有控件及菜单原语。
 3. 状态由业务组件给出，例如 `cn(skin.item, selected && skin.selected)`。主题负责定义状态的视觉反馈。两组类名可同时存在于 DOM，只有当前根属性匹配的规则生效。检查实际计算样式，不能只看类名字符串。
 4. 内容色、标注墨色、用户标签色、文档排版、画布坐标和拖动中的实时几何值随数据变化，留给内容渲染。第三方接口要求内联样式时用主题变量传值。固定装饰色、渐变和阴影不得借 `style` 绕开主题。
+
+### 玻璃材质与折射
+
+在 `themes/glass/parts/<域>.ts` 的目标部件上加一个材质类即可。比如 `panel: 'glass:surface-menu glass:p-1 glass:text-sm'`。业务组件继续使用 `skin.panel`，无需导入玻璃组件、增加包裹层或登记选择器。把材质放在实际可见的控件上，避免让整行空白区域参与采样。
+
+| 材质类 | 适用位置 |
+| --- | --- |
+| `glass:surface-menu` | 菜单、下拉框、级联子菜单。标准 Radix 菜单和 `MENU_PANEL_CLS` 已自动接入。 |
+| `glass:surface-popover` | 日期选择、画笔设置、划词翻译等含表单或多行文字的轻量弹窗。比短菜单使用更高的底色占比。 |
+| `glass:surface-toolbar` | 悬浮操作组。按钮组使用 `ButtonGroup`，内部浮层需要相对窗口定位时用 `backdrop` 单独绘制背景。 |
+| `glass:surface-clear-toolbar` | 批量操作等需要更通透底色的悬浮操作组。 |
+| `glass:surface-panel` | 普通浮动面板、文档侧栏。 |
+| `glass:surface-rail` | 主导航。现有导航会根据折叠状态自动选择外框或分组。 |
+| `glass:surface-inspector` | 文字较多的详情栏。 |
+| `glass:surface-field` | 主搜索框、对话输入区。 |
+| `glass:surface-simulated` | 分组、标签和跨窗口拖入时的预览。共用底色和阴影，跳过尺寸监听和折射贴图。 |
+
+[ButtonGroup](../src/renderer/components/ui/ButtonGroup.tsx) 用 `aria-label` 命名一组操作。`sm`、`md`、`lg` 的高度分别为 32、36、40px，图标按钮边长分别为 26、28、32px，间距统一为 2px。默认使用 `md`。纵向组设置 `vertical`，由组宽决定端部半径。图标按钮使用 `Button` 的图标尺寸，文字按钮和输入框保留自身宽度。两套主题共用[尺寸规则](../src/renderer/themes/shared/button-group.css)，玻璃主题的端部为正半圆。
+
+[materials.css](../src/renderer/themes/glass/materials.css) 统一定义底色占比、阴影、圆角预设、折射强度、模糊、饱和度、高光和降级策略。修改全局参数影响全部使用该参数的控件，单独调整某类控件时改对应的 `[data-glass-surface="…"]` 规则。新增预设也在这里定义。`npm run lint:themes` 检查预设名称、同一部件重复声明、与静态底色或阴影冲突，以及工作区 CSS 中散落的玻璃变量和背景滤镜。
+
+嵌套玻璃按实际 DOM 层级处理。存在需要折射的后代时，材质系统自动把父层的底色和滤镜移至 `::before`，避免父层截断子菜单的背景采样。宿主应保留这个伪元素，滚动放在内部容器。独立挂到页面根部的弹层和模拟材质不触发父层切换。检查时将菜单移到文字上方，确认背景文字发生模糊和偏折，前景文字清晰，开关菜单不改变定位。
+
+每个窗口挂载一次 `ThemeEffects`。[GlassSurfaces](../src/renderer/themes/glass/GlassSurfaces.tsx) 识别材质类，处理第三方菜单和依赖布局状态的宿主。显式材质类优先，同一宿主只挂载一份滤镜。[GlassBackdrop](../src/renderer/themes/glass/GlassBackdrop.tsx) 在挂载和尺寸变化时读取参数，按实际轮廓生成折射和高光贴图。调试时若仅修改 SVG 参数，重新打开控件或刷新窗口以更新贴图。
+
+跨视图阅读标签栏、独立拖拽窗中的标签和设置页缩略预览使用模拟材质。它们共用 `materials.css` 的底色、阴影、明暗配色和减少透明度规则，跳过背景采样。普通部件直接用 `glass:surface-simulated`，独立于主题运行时的静态预览由同一文件的共同材质选择器处理。拖拽窗仅由 `ghost.css` 引入材质，禁止加载完整主题入口或给透明窗背景着色。预览卡按 `data-preview` 生效，经典界面也能展示玻璃样例。
+
+审查浮层时同时检查手写绝对定位元素、Portal 和动态创建的菜单。优先给悬浮操作和短时交互提供材质。模态编辑器、正文预览、错误与恢复信息、纯文字提示保留稳定底色。验证时让菜单覆盖文字或网格，观察边缘位移、中央可读性和滚动时的边界。减少透明度、强制色彩和不支持滤镜时保留降级路径。LaTeX 专注预览关闭浮动工具栏的背景采样。
+
+### 玻璃主题的主窗口布局
+
+主窗共用一个连续的内容背景。[主窗口布局](../src/renderer/themes/glass/main-window.css)管理各栏的位置、悬浮范围和窄窗避让。[玻璃材质](../src/renderer/themes/glass/materials.css)只在导航、工具组和详情栏的实际轮廓内采样。设置分类和会话列表属于工作区的分栏，内容区本身不加外框或第二层底板。
+
+- 顶栏和两侧边距复用 `--workspace-band`、`--workspace-edge` 与 `--workspace-tools`。密集列表和表单给控件留出空间。图谱使用 `graphUnderRail` 跨越导航轨道，开合导航时保持画布尺寸。
+- 论文工具行按工作区宽度布局。详情栏从工具行下方开始，开合时只改变下方的分栏。列表和详情无法并排时，详情浮在列表右侧，保留左边的选行区域。空间再缩小时将操作组排到窗控下方，给详情栏同步留出高度。
+- 收起主导航后，上方导航和底部设置分别悬浮。两组之间的空白允许操作下层画布。包含固定定位拖拽预览的导航使用独立背景层承载模糊效果。
+- 窗口拖动区避开所有操作组。检查会话栏开合、菜单展开、列表与分组切换、详情栏拖拽和图谱平移，确认实际点击位置与可见轮廓一致。
 
 ### 验证边界
 

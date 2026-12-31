@@ -116,7 +116,7 @@ export const PartialDateInput = {
   button: 'glass:size-7 glass:rounded-md glass:border-0 glass:bg-transparent',
   button2: 'glass:bg-hover glass:text-text',
   secondary: 'glass:text-muted glass:hover:bg-hover glass:hover:text-text',
-  container: 'glass:mt-1 glass:rounded-lg glass:border glass:border-panel-border glass:bg-panel glass:p-2 glass:shadow-pb-float',
+  container: 'glass:surface-popover glass:mt-1 glass:p-2',
   container2: 'glass:mb-1',
   container3: 'glass:gap-0.5',
   secondary2: 'glass:px-1.5 glass:text-sm glass:text-muted glass:tabular-nums',
@@ -138,7 +138,7 @@ export const ScrollPane = {
 }
 
 export const SearchField = {
-  action: 'glass:gap-2 glass:pr-2 glass:pl-3 glass:transition glass:focus-within:border-accent-line glass:hover:border-panel-border',
+  action: 'glass:surface-field glass:gap-2 glass:pr-2 glass:pl-3 glass:transition glass:hover:border-panel-border',
   container: 'glass:gap-2 glass:focus-within:border-accent',
   Search: 'glass:text-muted',
   Search2: 'glass:text-faint',
@@ -164,7 +164,7 @@ export const Select = {
   TRIGGER: 'glass:gap-2',
   label: 'glass:truncate',
   ChevronDown: 'glass:text-muted',
-  DropdownMenuContent: 'glass:rounded-(--menu-radius) glass:p-1 glass:text-sm glass:text-text',
+  DropdownMenuContent: 'glass:surface-menu glass:p-1 glass:text-sm glass:text-text',
   Check: 'glass:text-accent',
 }
 
@@ -231,7 +231,7 @@ export const DialogFooter = {
 }
 
 export const DocumentRecovery = {
-  divider: 'glass:border glass:border-hairline glass:bg-panel glass:shadow-sm',
+  divider: 'glass:surface-toolbar',
   container: 'glass:rounded-lg glass:border glass:border-hairline glass:bg-panel glass:text-text glass:shadow-lg',
   container2: 'glass:gap-2 glass:p-3',
   FileWarning: 'glass:mt-0.5 glass:size-4 glass:text-muted',
@@ -253,7 +253,8 @@ export const ReaderLoading = {
 }
 
 export const Menu = {
-  panel: 'glass:rounded-(--menu-radius) glass:p-1 glass:text-sm glass:text-text',
+  subTrigger: 'glass:data-[state=open]:bg-hover',
+  panel: 'glass:surface-menu glass:p-1 glass:text-sm glass:text-text',
   item: 'glass:gap-2 glass:rounded glass:px-2 glass:py-1.5 glass:text-xs glass:outline-none glass:border-0 glass:bg-transparent glass:text-muted glass:data-[highlighted]:bg-hover glass:data-[highlighted]:text-text',
   active: 'glass:bg-active glass:text-text',
   idle: 'glass:hover:bg-hover glass:hover:text-text',

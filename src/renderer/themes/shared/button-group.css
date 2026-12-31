@@ -1,0 +1,50 @@
+:root {
+  --button-group-size-lg: 40px;
+}
+
+.button-group {
+  --group-height: 36px;
+  --group-inset: 4px;
+  --group-item: calc(var(--group-height) - 2 * var(--group-inset));
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: var(--group-height);
+  padding: var(--group-inset);
+
+  &[data-group-size="sm"] {
+    --group-height: 32px;
+    --group-inset: 3px;
+  }
+
+  &[data-group-size="lg"] { --group-height: var(--button-group-size-lg) }
+
+  &[data-vertical] {
+    flex-direction: column;
+    width: var(--group-height);
+    height: max-content;
+  }
+
+  &[hidden] { display: none }
+
+  & .button-group-row {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: inherit;
+  }
+
+  & .button-group-row[hidden] { display: none }
+
+  & > button, & .button-group-row > button { height: var(--group-item) }
+
+  & > button[data-size^="icon"], & .group-icon {
+    flex: none;
+    justify-content: center;
+    width: var(--group-item);
+    height: var(--group-item);
+    padding: 0;
+  }
+}

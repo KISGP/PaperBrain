@@ -1,10 +1,7 @@
 :root[data-ui-style="glass"] {
   & .pb-toast {
-    background: var(--color-panel);
     color: var(--color-text);
-    border: 1px solid var(--color-panel-border);
-    box-shadow: var(--shadow-pb-float);
-    border-radius: var(--surface-radius);
+    border-radius: 999px;
     font-size: 0.8125rem;
     padding: 8px 12px;
   }
@@ -24,14 +21,24 @@
     &[data-on-thumb="true"] { background: rgb(0 0 0 / 45%) }
   }
 
-  & .canvas-tools {
-    border: 1px solid var(--color-hairline);
-    border-radius: var(--surface-radius);
+  /* 端部半径只取决于组高，宽度增加时保持正半圆。 */
+  & .button-group[data-group-size] {
+    border-radius: calc(var(--group-height) / 2);
+
+    & > button, & .button-group-row > button { border-radius: 999px }
   }
 
-  & .pb-menu {
-    --glass-tint: 94%;
-    border: 1px solid var(--color-hairline);
+  & .button-group:has(> .glass-backdrop) {
+    position: relative;
+    isolation: isolate;
+    width: max-content;
+    max-width: 100%;
+    min-width: 0;
+    color: var(--color-text);
+  }
+
+  & .rail-menu [role^="menuitem"]:not([data-disabled]) {
+    color: var(--color-text);
   }
 
   & .pb-menu [role^="menuitem"], & [data-slot="tooltip-content"] {
@@ -47,17 +54,8 @@
     outline-offset: -2px;
   }
 
-  & :is(.search-hero, [data-chat-input]) {
-    --glass-tint: 92%;
-    background-image: var(--surface-wash);
-  }
-
   & [data-chat-input] {
     border-radius: 1.35rem;
-  }
-
-  & :is(.search-hero, [data-chat-input]):focus-within {
-    border-color: var(--color-accent-line);
   }
 
   & .toolbar-group {
@@ -75,7 +73,6 @@
     color: var(--color-text);
   }
 
-  & .search-hero { border-radius: 2rem }
   & :is(.pb-drawer, .modal-shell-panel) { border-color: var(--color-hairline) }
 }
 

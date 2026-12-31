@@ -5,6 +5,8 @@ import ts from 'typescript'
 const base = 'src/renderer'
 const themes = ['classic', 'glass']
 const slots = new Map()
+const materials = fs.readFileSync(path.join(base, 'themes/glass/materials.css'), 'utf8')
+const surfaceClasses = new Set(Array.from(materials.matchAll(/\[data-glass-surface="([\w-]+)"\]/g), match => `glass:surface-${match[1]}`))
 const visual = /(?:^|:)!?(?:bg-|text-(?!left$|center$|right$|start$|end$)|font-|rounded(?:-|$)|shadow(?:-|$)|border(?:-|$)|ring(?:-|$)|opacity-|outline-|backdrop-|transition(?:-|$)|duration-|animate-|leading-|tracking-|gap-|[mp][xytrblse]?-(?![a-z]{2,}-))/
 
 function report(file, line, reason) {
@@ -27,7 +29,17 @@ function checkParts(file, source, theme) {
           continue
         }
         keys.add(`${field.name.getText()}.${part.name.getText()}`)
-        for (const token of part.initializer.text.split(/\s+/)) {
+        const tokens = part.initializer.text.split(/\s+/)
+        const surfaces = tokens.filter(token => token.startsWith('glass:surface-'))
+        if (surfaces.length > 1)
+          report(file, line, '一个部件只能使用一种玻璃材质预设')
+        for (const surface of surfaces) {
+          if (!surfaceClasses.has(surface))
+            report(file, line, `materials.css 中没有对应的玻璃材质预设 ${surface}`)
+        }
+        if (surfaces.length && tokens.some(token => /^glass:!?(?:bg-|shadow(?:-|$)|backdrop-)/.test(token)))
+          report(file, line, '玻璃材质的底色、阴影和滤镜由 materials.css 统一维护')
+        for (const token of tokens) {
           if (token && !token.startsWith(`${theme}:`))
             report(file, line, `部件样式缺少 ${theme}: 前缀，发现 ${token}`)
         }
@@ -41,7 +53,7 @@ function checkComponent(file, source) {
   function inspect(node) {
     if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
       const text = node.text
-      const token = text.split(/\s+/).find(value => visual.test(value) && !/^pb-[a-z]/.test(value))
+      const token = text.split(/\s+/).find(value => value.startsWith('glass:surface-') || (visual.test(value) && !/^pb-[a-z]/.test(value)))
       const comparison = ts.isBinaryExpression(node.parent) && [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken].includes(node.parent.operatorToken.kind)
       if (token && !comparison) {
         const context = ts.findAncestor(node, n => ts.isJsxAttribute(n) || ts.isCallExpression(n) || ts.isVariableDeclaration(n))
@@ -71,6 +83,8 @@ for (const entry of fs.readdirSync(base, { recursive: true })) {
         report(file, index + 1, '共享样式不能定义主题关键帧或选择具体主题')
       if (owner && name && !name.startsWith(`${owner}-`))
         report(file, index + 1, `关键帧 ${name} 缺少 ${owner}- 前缀`)
+      if (owner === 'glass' && file !== 'themes/glass/materials.css' && /(?:backdrop-filter|--glass-[\w-]+|--surface-tint)\s*:/.test(line))
+        report(file, index + 1, '玻璃材质变量和背景滤镜统一放在 materials.css')
       if (themes.some(t => t !== owner && (line.includes(`data-ui-style="${t}"`) || line.includes(`../${t}/`))))
         report(file, index + 1, '主题样式跨目录引用或选择了另一套主题')
     })

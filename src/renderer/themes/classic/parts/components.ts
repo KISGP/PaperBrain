@@ -253,6 +253,7 @@ export const ReaderLoading = {
 }
 
 export const Menu = {
+  subTrigger: 'classic:data-[state=open]:bg-hover',
   panel: 'classic:rounded-(--menu-radius) classic:p-1 classic:text-sm classic:text-text',
   item: 'classic:gap-2 classic:rounded classic:px-2 classic:py-1.5 classic:text-xs classic:outline-none classic:border-0 classic:bg-transparent classic:text-muted classic:data-[highlighted]:bg-hover classic:data-[highlighted]:text-text',
   active: 'classic:bg-active classic:text-text',
