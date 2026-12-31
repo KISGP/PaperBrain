@@ -1,54 +1,63 @@
+/* 透明视图只承载悬浮控件，主题初始化和切换期间也不能绘制窗壳底色。 */
+:root[data-tab-overlay],
+:root[data-tab-overlay] :is(body, #root, .reader-tabbar, .reader-tabs) {
+  background: transparent;
+}
+
 :root[data-ui-style="glass"] {
-  & :is(.workspace-shell, .latex-studio) {
-    background-image: var(--surface-wash);
+  & :is(.pdf-scroll, .latex-studio) {
+    background: var(--color-win);
   }
 
-  /* 左栏保持原网格轨道和拖动范围，收起后仍有足够宽度容纳图标。 */
-  & .workspace-rail {
-    margin-block: var(--surface-gap);
-    height: calc(100% - 2 * var(--surface-gap));
-    border-radius: var(--surface-radius);
+  & .reader-tab { border-radius: 2rem }
+
+  /* 底层窗壳只留下加载提示和分屏缝，避免重复绘制或注册拖动区域。 */
+  & .reader-tabbar[data-underlay] > :not(.reader-divider, .reader-loading-grid) {
+    display: none;
   }
 
-  & .workspace-body {
-    border: 1px solid var(--color-chipborder);
-    border-radius: var(--surface-radius);
-    box-shadow: var(--shadow-pb-md);
-  }
-
-  & .workspace-nav {
-    margin: var(--surface-gap);
-    border: 0;
-    border-radius: var(--surface-radius);
-    background-image: var(--surface-wash);
-  }
-
-  & .workspace-inspector {
-    border-radius: var(--surface-radius) 0 0 var(--surface-radius);
-    box-shadow: var(--shadow-pb-float);
-  }
-
-  & .workspace-bar, & .paper-toolbar {
-    border-bottom: 1px solid transparent;
-    background: linear-gradient(to bottom, var(--color-win), transparent);
-  }
-
-  & .library-actions {
-    border-radius: 2rem;
-    padding: 0.2rem 0.35rem;
-  }
-
-  & .window-actions button, & .reader-tab, & .library-actions button,
-  & .workspace-rail nav button, & .workspace-nav button {
-    border-radius: 2rem;
+  & .reader-tabbar {
+    padding-right: 8px;
+    align-items: center;
+    gap: 4px;
   }
 
   & .reader-tabs {
-    background: var(--surface-wash);
+    height: 100%;
+  }
+
+  & .reader-tabbar .reader-tab {
+    height: 32px;
+    border-radius: 999px;
+  }
+
+  & .reader-tabs :is(.reader-tab:not(.is-selected), button):hover {
+    background-color: var(--color-panel);
+  }
+
+  & .markdown-document :is(.markdown-scroll, .document-nav) {
+    padding-top: var(--reader-tab-height, 0px);
+    scroll-padding-top: calc(var(--reader-tab-height, 0px) + 2.5rem);
+  }
+
+  & .markdown-document :is(.markdown-dock, .markdown-find) {
+    top: var(--reader-tab-height, 0px);
+  }
+
+  & .markdown-document .markdown-dock + .markdown-find {
+    top: calc(var(--reader-tab-height, 0px) + 2.5rem);
+  }
+
+  & .pb-whiteboard > .canvas-tools {
+    margin-top: var(--reader-tab-height, 0px);
+  }
+
+  & .excalidraw .layer-ui__wrapper {
+    top: var(--reader-tab-height, 0px);
+    height: calc(100% - var(--reader-tab-height, 0px));
   }
 
   & .document-nav {
-    border-radius: var(--surface-radius);
     border-right: 0;
     background-image: var(--surface-wash);
   }
@@ -61,6 +70,5 @@
 
   & .markdown-tools {
     pointer-events: auto;
-    border-radius: 2rem;
   }
 }

@@ -9,17 +9,17 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import RailEmptyCard from '@renderer/app/components/RailEmptyCard'
+import RailMenuTrigger, { RailMenuItem } from '@renderer/app/components/RailMenuTrigger'
+import { collapsedButtonClass, RailSectionToggle } from '@renderer/app/components/RailSectionHeader'
 import { useRailRowHeight } from '@renderer/app/hooks/useRailRowHeight'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
-import { GroupsSection as skin } from '@renderer/themes/parts/app'
+import { Rail as rail, GroupsSection as skin } from '@renderer/themes/parts/app'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { type Group } from '@shared/types'
 import {
-  ChevronDown,
-  ChevronRight,
   Folder,
   GripVertical,
   Pencil,
@@ -51,7 +51,6 @@ interface GroupSectionProps {
   sideOpen: boolean
   groupsCollapsed: boolean
   onHide: () => void
-  onExpandRail: () => void
   onToggleCollapsed: () => void
   openGroup: (groupId: string) => void
   addGroup: (name: string) => Promise<Group>
@@ -65,7 +64,6 @@ interface GroupRowProps {
   group: Group
   memberCount: number
   active: boolean
-  sideOpen: boolean
   editing: boolean
   editName: string
   confirming: boolean
@@ -84,20 +82,11 @@ interface GroupRowProps {
   onCancelDelete: () => void
 }
 
-/**
- * @description 分组首字圆片文字：取名称首个码点。
- */
-function groupInitial(name: string): string {
-  return [
-    ...name.trim(),
-  ][0] ?? '?'
-}
-
-function labelCls(open: boolean) {
+function labelCls() {
   return cn(
     'min-w-0 flex-1 text-left',
     skin.labelCls,
-    open ? skin.labelCls2 : skin.labelCls3,
+    skin.labelCls2,
   )
 }
 
@@ -115,7 +104,6 @@ function GroupRow({
   group,
   memberCount,
   active,
-  sideOpen,
   editing,
   editName,
   confirming,
@@ -144,7 +132,7 @@ function GroupRow({
   } = useSortable({
     id: group.id,
     data: { groupId: group.id },
-    disabled: !sideOpen || editing || keyboardSorting,
+    disabled: editing || keyboardSorting,
   })
 
   return (
@@ -169,7 +157,7 @@ function GroupRow({
         'group relative flex h-8.5 w-full items-center overflow-hidden whitespace-nowrap',
         skin.container,
         active && skin.divBgSelected,
-        sideOpen && !editing && 'cursor-pointer',
+        !editing && 'cursor-pointer',
         isDragging && ['z-10', skin.container2],
       )}
     >
@@ -181,11 +169,11 @@ function GroupRow({
 
       <span
         id={`group-handle-${group.id}`}
-        ref={sideOpen && !editing
+        ref={!editing
           ? setActivatorNodeRef
           : undefined}
         className="relative flex h-full w-8 flex-none touch-none items-center justify-center"
-        {...(sideOpen && !editing
+        {...(!editing
           ? {
               ...attributes,
               ...listeners,
@@ -193,34 +181,13 @@ function GroupRow({
           : {})}
         onFocus={onFocus}
         onKeyDown={onHandleKeyDown}
-        aria-label={sideOpen
-          ? `排序分组 ${group.name}`
-          : undefined}
+        aria-label={`排序分组 ${group.name}`}
       >
-        {sideOpen
-          ? (
-              <>
-                <Folder size={15} className={cn('shrink-0', skin.Folder)} />
-                <GripVertical
-                  size={14}
-                  className={cn('absolute cursor-grab active:cursor-grabbing', skin.GripVertical)}
-                />
-              </>
-            )
-          : (
-              <span
-                className={cn(
-                  'flex flex-none items-center justify-center',
-                  skin.label2,
-                  active
-                    ? skin.spanBorderTransparent
-                    : skin.spanBorderChipborder,
-                )}
-                aria-hidden="true"
-              >
-                {groupInitial(group.name)}
-              </span>
-            )}
+        <Folder size={15} className={cn('shrink-0', skin.Folder)} />
+        <GripVertical
+          size={14}
+          className={cn('absolute cursor-grab active:cursor-grabbing', skin.GripVertical)}
+        />
       </span>
 
       {editing
@@ -247,7 +214,7 @@ function GroupRow({
             />
           )
         : (
-            <span className={labelCls(sideOpen)}>{group.name}</span>
+            <span className={labelCls()}>{group.name}</span>
           )}
 
       {!editing
@@ -286,45 +253,41 @@ function GroupRow({
                       className={cn(
                         'flex-none group-hover:hidden',
                         skin.hint,
-                        sideOpen ? skin.label4 : skin.label5,
+                        skin.label4,
                       )}
                     >
                       {memberCount}
                     </span>
-                    {sideOpen
-                      ? (
-                          <span className={cn('hidden flex-none items-center group-hover:flex', skin.label3)}>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              className={skin.action}
-                              aria-label={`重命名分组 ${group.name}`}
-                              title="重命名"
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                onStartRename()
-                              }}
-                            >
-                              <Pencil />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              className={skin.hint2}
-                              aria-label={`删除分组 ${group.name}`}
-                              title="删除"
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                onRequestDelete()
-                              }}
-                            >
-                              <Trash2 />
-                            </Button>
-                          </span>
-                        )
-                      : null}
+                    <span className={cn('hidden flex-none items-center group-hover:flex', skin.label3)}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        className={skin.action}
+                        aria-label={`重命名分组 ${group.name}`}
+                        title="重命名"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onStartRename()
+                        }}
+                      >
+                        <Pencil />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        className={skin.hint2}
+                        aria-label={`删除分组 ${group.name}`}
+                        title="删除"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onRequestDelete()
+                        }}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </span>
                   </>
                 )
           )
@@ -341,7 +304,6 @@ interface GroupListRowProps {
   groupCounts: Map<string, number>
   activeGroupId: string | null
   view: string
-  sideOpen: boolean
   editingId: string | null
   editName: string
   pendingDelete: string | null
@@ -371,7 +333,6 @@ function GroupListRow({
   groupCounts,
   activeGroupId,
   view,
-  sideOpen,
   editingId,
   editName,
   pendingDelete,
@@ -399,7 +360,6 @@ function GroupListRow({
         group={group}
         memberCount={groupCounts.get(group.id) ?? 0}
         active={view === 'group' && activeGroupId === group.id}
-        sideOpen={sideOpen}
         editing={editingId === group.id}
         editName={editName}
         confirming={pendingDelete === group.id}
@@ -432,7 +392,6 @@ export default function GroupsSection({
   sideOpen,
   groupsCollapsed,
   onHide,
-  onExpandRail,
   onToggleCollapsed,
   openGroup,
   addGroup,
@@ -716,7 +675,7 @@ export default function GroupsSection({
     const index = rowIndexById.get(groupId)
     if (index == null || index < renderedRange.startIndex || index > renderedRange.stopIndex)
       return
-    const target = sideOpen && editingId !== groupId
+    const target = editingId !== groupId
       ? document.getElementById(`group-handle-${groupId}`)
       : document.getElementById(`group-row-${groupId}`)
     if (target instanceof HTMLElement) {
@@ -729,7 +688,6 @@ export default function GroupsSection({
     keyboardSession,
     renderedRange,
     rowIndexById,
-    sideOpen,
   ])
 
   useEffect(() => {
@@ -817,7 +775,6 @@ export default function GroupsSection({
       groupCounts,
       activeGroupId,
       view,
-      sideOpen,
       editingId,
       editName,
       pendingDelete,
@@ -848,7 +805,6 @@ export default function GroupsSection({
       handleOpenGroup,
       handleRowKeyDown,
       pendingDelete,
-      sideOpen,
       startRename,
       view,
       focusedGroupId,
@@ -864,59 +820,54 @@ export default function GroupsSection({
     <section
       className={cn(
         'relative flex flex-col',
-        skin.section,
-        groupsCollapsed ? 'flex-none' : 'max-h-max min-h-0 flex-1',
+        rail.section,
+        !canReorder
+          ? 'flex-none'
+          : 'max-h-max min-h-0 flex-1',
       )}
       aria-label="分组"
     >
       <ContextMenu.Root>
-        <ContextMenu.Trigger asChild>
+        <RailMenuTrigger
+          sideOpen={sideOpen}
+          renderMenu={() => groups.length
+            ? groups.map(group => (
+                <RailMenuItem
+                  key={group.id}
+                  label={group.name}
+                  count={groupCounts.get(group.id) ?? 0}
+                  active={view === 'group' && activeGroupId === group.id}
+                  onSelect={() => handleOpenGroup(group.id)}
+                />
+              ))
+            : <RailMenuItem label="暂无分组" />}
+        >
           <div className={cn('flex flex-none items-center justify-between', sideOpen ? 'h-6.5' : 'h-8.5')}>
-            <div className={cn('flex min-w-0 items-center', skin.container3, !sideOpen && 'hidden')}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className={cn('flex-none', skin.action2)}
-                aria-label={groupsCollapsed ? '展开分组' : '收起分组'}
-                aria-expanded={!groupsCollapsed}
-                title={groupsCollapsed ? '展开分组' : '收起分组'}
-                onClick={onToggleCollapsed}
-              >
-                {groupsCollapsed
-                  ? <ChevronRight size={13} />
-                  : <ChevronDown size={13} />}
-              </Button>
-              <span className={skin.label6}>
-                分组
-              </span>
+            <div className={cn('flex min-w-0 items-center', skin.header, !sideOpen && 'hidden')}>
+              <RailSectionToggle label="分组" collapsed={groupsCollapsed} onToggle={onToggleCollapsed} />
             </div>
             <Button
               variant="ghost"
               type="button"
               size="icon-xs"
-              className={cn('flex-none', skin.action3, !sideOpen && ['h-8.5 w-8', skin.action4])}
+              className={cn('flex-none', skin.groupButton, !sideOpen && collapsedButtonClass)}
               aria-label={!sideOpen
                 ? '分组'
                 : '新建分组'}
-              title={!sideOpen
-                ? '分组'
-                : '新建分组'}
-              onClick={() => {
-                if (!sideOpen) {
-                  onExpandRail()
-                  return
-                }
-                setCreating(true)
-                setName('')
-              }}
+              title={sideOpen ? '新建分组' : undefined}
+              onClick={!sideOpen
+                ? undefined
+                : () => {
+                    setCreating(true)
+                    setName('')
+                  }}
             >
               {!sideOpen
                 ? <Folder />
                 : <Plus />}
             </Button>
           </div>
-        </ContextMenu.Trigger>
+        </RailMenuTrigger>
         <ContextMenu.Portal>
           <ContextMenu.Content className={MENU_PANEL_CLS}>
             <ContextMenu.Item className={menuItemCls(false)} onSelect={onHide}>
@@ -957,7 +908,7 @@ export default function GroupsSection({
         ? <RailEmptyCard icon={Folder} label="暂无分组" />
         : null}
 
-      {!groupsCollapsed && !showGroupsPlaceholder
+      {canReorder && !showGroupsPlaceholder
         ? (
             <DndContext
               sensors={sensors}
@@ -1003,12 +954,8 @@ export default function GroupsSection({
                 {activePointerGroup
                   ? (
                       <div className={cn('flex h-8.5 items-center', skin.container5)}>
-                        {sideOpen
-                          ? <Folder size={15} />
-                          : <span>{groupInitial(activePointerGroup.name)}</span>}
-                        {sideOpen
-                          ? <span className={cn('max-w-56', skin.label7)}>{activePointerGroup.name}</span>
-                          : null}
+                        <Folder size={15} />
+                        <span className={cn('max-w-56', skin.label7)}>{activePointerGroup.name}</span>
                       </div>
                     )
                   : null}

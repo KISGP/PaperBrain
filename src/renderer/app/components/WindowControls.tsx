@@ -1,4 +1,5 @@
 import { Button } from '@renderer/components/ui/Button'
+import ButtonGroup from '@renderer/components/ui/ButtonGroup'
 import { cn } from '@renderer/lib/cn'
 import { WindowControls as skin } from '@renderer/themes/parts/app'
 import { Copy, Minus, Square, X } from 'lucide-react'
@@ -12,12 +13,12 @@ export default function WindowControls() {
   }, [])
 
   return (
-    <div className={cn('flex flex-none items-center', skin.container)}>
+    <ButtonGroup size="sm" aria-label="窗口控制" className="window-actions flex-none self-center [-webkit-app-region:no-drag]">
       <Button
         variant="ghost"
         type="button"
         aria-label="最小化"
-        className={cn('flex h-full w-11 cursor-pointer items-center justify-center', skin.action)}
+        className={cn('group-icon cursor-pointer', skin.action)}
         onClick={() => window.api.winMinimize()}
       >
         <Minus size={16} />
@@ -26,7 +27,7 @@ export default function WindowControls() {
         variant="ghost"
         type="button"
         aria-label={isMax ? '还原' : '最大化'}
-        className={cn('flex h-full w-11 cursor-pointer items-center justify-center', skin.action)}
+        className={cn('group-icon cursor-pointer', skin.action)}
         onClick={() => window.api.winMaximize()}
       >
         {isMax
@@ -37,11 +38,11 @@ export default function WindowControls() {
         variant="ghost"
         type="button"
         aria-label="关闭"
-        className={cn('flex h-full w-11 cursor-pointer items-center justify-center', skin.action2)}
+        className={cn('group-icon cursor-pointer', skin.action2)}
         onClick={() => window.api.winClose()}
       >
         <X size={16} />
       </Button>
-    </div>
+    </ButtonGroup>
   )
 }

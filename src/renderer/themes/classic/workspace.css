@@ -3,9 +3,21 @@
 }
 
 :where([data-ui-style="classic"]) .workspace-inspector {
-  /* 尽量为列表保留 24rem。两栏放不下时，详情最多占一半。 */
-  width: min(var(--inspector-width), max(min(50%, 280px), 100% - 24rem));
   transition: width var(--panel-motion), opacity var(--panel-motion);
+
+  &[data-mode="push"] {
+    /* 尽量为列表保留 24rem。两栏放不下时，详情最多占一半。 */
+    width: min(var(--inspector-width), max(min(50%, 280px), 100% - 24rem));
+  }
+
+  &[data-mode="overlay"] {
+    position: absolute;
+    z-index: 35;
+    inset: 2.75rem 0 0 auto;
+    width: min(var(--inspector-width), max(280px, 100% - 7rem));
+    max-width: 100%;
+    box-shadow: var(--shadow-pb-float);
+  }
 }
 
 :where([data-ui-style="classic"]) .workspace-inspector[aria-hidden="true"] {
@@ -18,7 +30,13 @@
 }
 
 :where([data-ui-style="classic"]) .paper-toolbar {
+  padding-right: var(--spacing-titlebar-reserve);
   transition: padding-right var(--panel-motion);
+}
+
+/* 只有展开的挤压栏已经替工具栏让出了窗控空间。 */
+:where([data-ui-style="classic"]) .workspace-body:has(.workspace-inspector[data-mode="push"][aria-hidden="false"]) .paper-toolbar {
+  padding-right: 0.75rem;
 }
 
 :where([data-ui-style="classic"]) .trace-collapsible-viewport {

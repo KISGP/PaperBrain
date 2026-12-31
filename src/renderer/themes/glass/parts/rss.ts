@@ -19,7 +19,7 @@ export const RssView = {
   accent3: 'glass:text-accent',
   action: 'glass:disabled:opacity-60',
   panel: 'glass:bg-panel',
-  workspaceBar: 'glass:gap-2 glass:py-2 glass:pr-titlebar-reserve glass:pl-10',
+  workspaceBar: 'glass:gap-2 glass:py-1.5 glass:pr-titlebar-reserve glass:pl-1.5',
   container5: 'glass:gap-1',
   action2: 'glass:gap-1.5 glass:rounded-md glass:px-2.5 glass:text-base glass:transition-colors',
   ButtonBgSelected: 'glass:bg-selected glass:text-text',

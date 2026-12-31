@@ -6,15 +6,17 @@ import { closestCenter, type CollisionDetection, DndContext, type DragEndEvent, 
 import { arrayMove } from '@dnd-kit/sortable'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import RailEmptyCard from '@renderer/app/components/RailEmptyCard'
+import { RailMenuItem } from '@renderer/app/components/RailMenuTrigger'
+import RailSectionHeader from '@renderer/app/components/RailSectionHeader'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { useRailRowHeight } from '@renderer/app/hooks/useRailRowHeight'
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
 import { useUiStore } from '@renderer/store/store'
-import { TagsSection as skin } from '@renderer/themes/parts/app'
+import { Rail as rail, TagsSection as skin } from '@renderer/themes/parts/app'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { buildTagIndex } from '@shared/lib/paperOrder'
-import { derivedTagColor, effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
+import { derivedTagColor, effectiveTagColor } from '@shared/lib/tagColor'
 import { tagChildrenIndex } from '@shared/lib/tagTree'
 import { type Tag } from '@shared/types'
 import { ChevronDown, ChevronRight, GripVertical, Tag as TagIcon, Tags } from 'lucide-react'
@@ -51,15 +53,6 @@ interface RowAriaAttributes {
   'aria-posinset': number
   'aria-setsize': number
   'role': 'listitem'
-}
-
-/**
- * @description 标签首字圆片文字：取名称首个码点。
- */
-function tagInitial(name: string): string {
-  return [
-    ...name.trim(),
-  ][0] ?? '?'
 }
 
 /**
@@ -669,224 +662,19 @@ function VirtualTagTree({
 
 const MemoizedVirtualTagTree = React.memo(VirtualTagTree)
 
-interface CompactRootRowProps {
-  ariaAttributes: RowAriaAttributes
-  index: number
-  style: React.CSSProperties
-  roots: Tag[]
-  /** 标签 id → 有效色（收起态圆片淡彩底用） */
-  colorById: Map<string, string>
-  activeTagId: string | null
-  view: string
-  focusedTagId: string | null
-  onOpenTag: (tagId: string) => void
-  onFocusTag: (tagId: string) => void
-  onKeyDown: (tagId: string, index: number, event: React.KeyboardEvent<HTMLButtonElement>) => void
-}
-
 /**
- * @description 将虚拟行槽位映射为收起态的顶级标签圆片。
- */
-function CompactRootRow({
-  ariaAttributes,
-  index,
-  style,
-  roots,
-  colorById,
-  activeTagId,
-  view,
-  focusedTagId,
-  onOpenTag,
-  onFocusTag,
-  onKeyDown,
-}: CompactRootRowProps) {
-  const tag = roots[index]
-  if (!tag)
-    return null
-  const active = view === 'tag' && activeTagId === tag.id
-
-  return (
-    <div {...ariaAttributes} style={style} className={cn('absolute flex justify-center', skin.container5)}>
-      <Button
-        variant="ghost"
-        type="button"
-        id={`compact-tag-root-${tag.id}`}
-        className={cn('flex h-8.5 w-8 flex-none cursor-pointer items-center justify-center', skin.action)}
-        aria-label={`标签 ${tag.name}`}
-        aria-pressed={active}
-        title={tag.name}
-        tabIndex={focusedTagId === tag.id || (!focusedTagId && index === 0)
-          ? 0
-          : -1}
-        onFocus={() => onFocusTag(tag.id)}
-        onKeyDown={event => onKeyDown(tag.id, index, event)}
-        onClick={() => onOpenTag(tag.id)}
-      >
-        <span
-          className={cn(
-            'flex flex-none items-center justify-center',
-            skin.label4,
-            active
-              ? skin.spanBorderTransparent
-              : skin.spanBorderTransparent2,
-          )}
-          style={active
-            ? undefined
-            : tagChipFace(colorById.get(tag.id) ?? derivedTagColor(tag.id))}
-          aria-hidden="true"
-        >
-          {tagInitial(tag.name)}
-        </span>
-      </Button>
-    </div>
-  )
-}
-
-function CompactRootList({
-  roots,
-  colorById,
-  activeTagId,
-  view,
-  rowHeight,
-  onOpenTag,
-}: {
-  roots: Tag[]
-  colorById: Map<string, string>
-  activeTagId: string | null
-  view: string
-  rowHeight: number
-  onOpenTag: (tagId: string) => void
-}) {
-  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
-  const [focusedTagId, setFocusedTagId] = useState<string | null>(null)
-  const [renderedRange, setRenderedRange] = useState({ startIndex: 0, stopIndex: -1 })
-  const listRef = useListRef(null!)
-  const pendingFocusIdRef = useRef<string | null>(null)
-  const rowIndexById = useMemo(
-    () => new Map(roots.map((tag, index) => [tag.id, index])),
-    [roots],
-  )
-
-  const onRowsRendered = useCallback((visible: { startIndex: number, stopIndex: number }) => {
-    setRenderedRange(current =>
-      current.startIndex === visible.startIndex && current.stopIndex === visible.stopIndex
-        ? current
-        : visible,
-    )
-  }, [])
-  const focusRoot = useCallback(
-    (index: number) => {
-      const tag = roots[index]
-      if (!tag)
-        return
-      pendingFocusIdRef.current = tag.id
-      setFocusedTagId(tag.id)
-      listRef.current.scrollToRow({ index, align: 'smart' })
-    },
-    [listRef, roots],
-  )
-  const handleRowKeyDown = useCallback(
-    (tagId: string, index: number, event: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
-        return
-      if (roots[index]?.id !== tagId)
-        return
-      event.preventDefault()
-      event.stopPropagation()
-      focusRoot(index + (event.key === 'ArrowDown'
-        ? 1
-        : -1))
-    },
-    [focusRoot, roots],
-  )
-  const rowKey = useCallback((index: number, data: { roots: Tag[] }) => {
-    return data.roots[index]?.id ?? index
-  }, [])
-  const rowProps = useMemo(
-    () => ({
-      roots,
-      colorById,
-      activeTagId,
-      view,
-      focusedTagId,
-      onOpenTag,
-      onFocusTag: setFocusedTagId,
-      onKeyDown: handleRowKeyDown,
-    }),
-    [
-      activeTagId,
-      colorById,
-      focusedTagId,
-      handleRowKeyDown,
-      onOpenTag,
-      roots,
-      view,
-    ],
-  )
-
-  useEffect(() => {
-    const tagId = pendingFocusIdRef.current
-    if (!tagId)
-      return
-    const index = rowIndexById.get(tagId)
-    if (index == null || index < renderedRange.startIndex || index > renderedRange.stopIndex)
-      return
-    const handle = document.getElementById(`compact-tag-root-${tagId}`)
-    if (handle instanceof HTMLButtonElement) {
-      handle.focus()
-      pendingFocusIdRef.current = null
-    }
-  }, [renderedRange, rowIndexById])
-
-  const rowRenderer = useCallback(
-    (props: CompactRootRowProps) => (
-      <CompactRootRow
-        {...props}
-        onKeyDown={handleRowKeyDown}
-        onFocusTag={setFocusedTagId}
-      />
-    ),
-    [handleRowKeyDown],
-  )
-
-  if (roots.length === 0)
-    return <div className="min-h-0 flex-1" />
-
-  return (
-    <div ref={setScrollElement} className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
-      {scrollElement
-        ? (
-            <ListAny
-              listRef={listRef}
-              scrollElement={scrollElement}
-              rowComponent={rowRenderer}
-              rowCount={roots.length}
-              rowHeight={rowHeight}
-              rowProps={rowProps}
-              rowKey={rowKey}
-              defaultHeight={600}
-              overscanCount={8}
-              onRowsRendered={onRowsRendered}
-            />
-          )
-        : null}
-    </div>
-  )
-}
-
-/**
- * @description 标签区块：支持隐藏区块；展开态显示树形列表，收起态显示顶级标签圆片。
+ * @description 标签区块：支持隐藏区块；展开态显示树形列表，收起态显示标签菜单入口。
  */
 export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, onHide: () => void }) {
   const view = useUiStore(state => state.view)
   const activeTagId = useUiStore(state => state.activeTagId)
   const tagsCollapsed = useUiStore(state => state.tagsCollapsed)
   const tagExpanded = useUiStore(state => state.tagExpanded)
-  const { tags, tagCounts, openTag, setSideOpen, toggleTagsCollapsed, toggleTagExpanded, reorderTags, previewTagsOrder } = useApp()
+  const { tags, tagCounts, openTag, toggleTagsCollapsed, toggleTagExpanded, reorderTags, previewTagsOrder } = useApp()
 
   const { roots, children } = useMemo(() => tagChildrenIndex(tags), [tags])
   const counts = useMemo(() => new Map(Object.entries(tagCounts)), [tagCounts])
-  /** 标签 id → 有效色（树行图标与收起态圆片共用） */
+  /** 标签 id → 有效色（树行图标与菜单共用） */
   const colorById = useMemo(() => {
     const index = buildTagIndex(tags)
     return new Map(tags.map(t => [
@@ -925,56 +713,58 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
   ])
   const treeVisible = sideOpen && !tagsCollapsed
 
+  function tagMenu(level: Tag[], close: () => void): React.ReactNode {
+    return level.map((tag) => {
+      const nested = children.get(tag.id)
+      return (
+        <RailMenuItem
+          key={tag.id}
+          label={tag.name}
+          icon={(
+            <TagIcon
+              size={14}
+              style={{
+                color: colorById.get(tag.id),
+              }}
+            />
+          )}
+          active={view === 'tag' && activeTagId === tag.id}
+          count={counts.get(tag.id) ?? 0}
+          onSelect={() => {
+            close()
+            openTag(tag.id)
+          }}
+        >
+          {nested?.length
+            ? tagMenu(nested, close)
+            : null}
+        </RailMenuItem>
+      )
+    })
+  }
+
   return (
-    <div
+    <section
       className={cn(
         'relative flex flex-col',
-        skin.container6,
-        tagsCollapsed ? 'flex-none' : 'max-h-max min-h-0 flex-1',
+        rail.section,
+        !treeVisible
+          ? 'flex-none'
+          : 'max-h-max min-h-0 flex-1',
       )}
       aria-label="标签"
     >
       <ContextMenu.Root>
-        <ContextMenu.Trigger asChild>
-          {!sideOpen
-            ? (
-                <Button
-                  variant="ghost"
-                  type="button"
-                  className={cn('flex h-8.5 w-8 flex-none cursor-pointer items-center justify-center', skin.action2)}
-                  aria-label="标签"
-                  title="标签"
-                  onClick={() => {
-                    setSideOpen(true)
-                    if (tagsCollapsed)
-                      toggleTagsCollapsed()
-                  }}
-                >
-                  <Tags size={17} className="shrink-0" />
-                </Button>
-              )
-            : (
-                <div className="flex h-6.5 flex-none items-center">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className={cn('flex-none', skin.action3)}
-                    aria-label={tagsCollapsed ? '展开标签' : '收起标签'}
-                    aria-expanded={!tagsCollapsed}
-                    title={tagsCollapsed ? '展开标签' : '收起标签'}
-                    onClick={toggleTagsCollapsed}
-                  >
-                    {tagsCollapsed
-                      ? <ChevronRight size={13} />
-                      : <ChevronDown size={13} />}
-                  </Button>
-                  <span className={skin.label5}>
-                    标签
-                  </span>
-                </div>
-              )}
-        </ContextMenu.Trigger>
+        <RailSectionHeader
+          sideOpen={sideOpen}
+          icon={Tags}
+          label="标签"
+          collapsed={tagsCollapsed}
+          onToggle={toggleTagsCollapsed}
+          renderMenu={close => roots.length
+            ? tagMenu(roots, close)
+            : <RailMenuItem label="暂无标签" />}
+        />
         <ContextMenu.Portal>
           <ContextMenu.Content className={MENU_PANEL_CLS}>
             <ContextMenu.Item className={menuItemCls(false)} onSelect={onHide}>
@@ -983,19 +773,6 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
           </ContextMenu.Content>
         </ContextMenu.Portal>
       </ContextMenu.Root>
-
-      {!sideOpen && !tagsCollapsed
-        ? (
-            <CompactRootList
-              roots={roots}
-              colorById={colorById}
-              activeTagId={activeTagId}
-              view={view}
-              rowHeight={rowHeight}
-              onOpenTag={openTag}
-            />
-          )
-        : null}
 
       <div
         className={cn('min-h-0 flex-1 overflow-hidden', !treeVisible && 'hidden')}
@@ -1021,6 +798,6 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
               />
             )}
       </div>
-    </div>
+    </section>
   )
 }

@@ -11,7 +11,7 @@ import { isUiMotionReduced } from '@renderer/lib/motion'
 import { isUiStyle, UI_STYLE, type UiStyle } from '@shared/lib/settingsMeta'
 import { DEFAULT_THEME_SCHEME, isCustomSchemeRef, normalizeCustomSchemes, normalizeSchemePair, normalizeThemeSchemeRef, type RadixSchemePair, schemeCssVars, schemePairOf, THEME_SCHEME_CSS_VARS, type ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import { type ThemeSetting } from '@shared/types'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 
 /**
  * @description 主题设置默认值。
@@ -67,7 +67,8 @@ export function broadcastUiStyle(style: UiStyle): void {
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
-/** 最近一次应用的主题设置值（useResolvedTheme 判断系统切换是否需要跟随） */
+const themeListeners = new Set<() => void>()
+/** 最近一次应用的主题设置值，用于判断是否跟随系统切换。 */
 let currentSetting: ThemeSetting = DEFAULT_THEME
 
 /** 当前配色方案引用与自定义配对（本窗唯一状态；系统切换与跨窗同步重写同一份令牌） */
@@ -126,6 +127,8 @@ function applySchemeVars(mode: 'light' | 'dark'): void {
 export function applyResolvedTheme(resolved: 'light' | 'dark'): void {
   document.documentElement.dataset.theme = resolved
   applySchemeVars(resolved)
+  // 初始化和跨窗过渡都可能晚于组件挂载，写入后再通知订阅者读取实际主题。
+  themeListeners.forEach(notify => notify())
 }
 
 /**
@@ -305,33 +308,6 @@ export function broadcastUiThemeScheme(
 }
 
 /**
- * @description 系统深浅偏好订阅：system 档下解析实际深浅用（直接读系统查询，不经 data-theme 回读，
- * 避免过渡回调帧与回播事件的时序竞争）；仅订阅系统切换，不随跨窗同步触发。
- */
-export function useSystemPrefersDark(): boolean {
-  const [dark, setDark] = useState(() => window.matchMedia(DARK_QUERY).matches)
-  useEffect(() => {
-    const mq = window.matchMedia(DARK_QUERY)
-    const onChange = () => setDark(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-  return dark
-}
-
-/**
- * @description 解析实际生效深浅：显式档直用，system 档跟系统偏好。不经 data-theme 回读，过渡回调帧与回播事件存在时序竞争。
- * @param setting 主题设置档。
- * @returns 实际生效深浅。
- */
-export function useEffectiveTheme(setting: ThemeSetting): 'light' | 'dark' {
-  const systemDark = useSystemPrefersDark()
-  return setting === 'system'
-    ? (systemDark ? 'dark' : 'light')
-    : setting
-}
-
-/**
  * @description React 侧已解析主题订阅：跨窗同步与系统切换都会触发重渲染（canvas 场景重绘用）。
  */
 export function useResolvedTheme(): 'light' | 'dark' {
@@ -343,15 +319,6 @@ export function useResolvedTheme(): 'light' | 'dark' {
 }
 
 function subscribeResolvedTheme(onChange: () => void): () => void {
-  const unlisten = listen('theme-changed', onChange)
-  const mq = window.matchMedia(DARK_QUERY)
-  const onSystem = () => {
-    if (currentSetting === 'system')
-      onChange()
-  }
-  mq.addEventListener('change', onSystem)
-  return () => {
-    unlisten()
-    mq.removeEventListener('change', onSystem)
-  }
+  themeListeners.add(onChange)
+  return () => themeListeners.delete(onChange)
 }

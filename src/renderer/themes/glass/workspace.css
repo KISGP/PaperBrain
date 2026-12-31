@@ -1,26 +1,3 @@
-:where([data-ui-style="glass"]) .workspace-shell[data-rail-transition] {
-  transition: grid-template-columns var(--panel-motion);
-}
-
-:where([data-ui-style="glass"]) .workspace-inspector {
-  /* 尽量为列表保留 24rem。两栏放不下时，详情最多占一半。 */
-  width: min(var(--inspector-width), max(min(50%, 280px), 100% - 24rem));
-  transition: width var(--panel-motion), opacity var(--panel-motion);
-}
-
-:where([data-ui-style="glass"]) .workspace-inspector[aria-hidden="true"] {
-  width: 0;
-  opacity: 0;
-}
-
-:where([data-ui-style="glass"]) .workspace-inspector[data-resizing] {
-  transition: none;
-}
-
-:where([data-ui-style="glass"]) .paper-toolbar {
-  transition: padding-right var(--panel-motion);
-}
-
 :where([data-ui-style="glass"]) .trace-collapsible-viewport {
   height: 0;
   overflow: hidden;

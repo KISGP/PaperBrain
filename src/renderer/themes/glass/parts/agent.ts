@@ -8,7 +8,7 @@ export const AgentPanel = {
   panel: 'glass:bg-panel',
   divBorderB: 'glass:gap-1 glass:border-b glass:border-hairline glass:px-2 glass:py-1',
   action: 'glass:gap-1 glass:rounded-md glass:px-1.5 glass:py-1 glass:text-sm glass:text-muted glass:transition-colors glass:hover:bg-hover glass:hover:text-text',
-  container: 'glass:mt-1 glass:rounded-lg glass:border glass:border-panel-border glass:bg-panel glass:py-1 glass:shadow-lg',
+  container: 'glass:surface-menu glass:mt-1 glass:py-1',
   hint: 'glass:px-2.5 glass:py-1.5 glass:text-sm glass:text-faint',
   Input: 'glass:text-sm',
   secondary: 'glass:gap-2 glass:px-2.5 glass:py-1.5 glass:text-sm glass:text-muted glass:transition-colors glass:hover:bg-hover glass:hover:text-text',
@@ -53,7 +53,7 @@ export const ChatPage = {
   action2: 'glass:hover:text-danger-text',
   spanBgDanger: 'glass:ml-1 glass:rounded glass:bg-danger/10 glass:px-1 glass:py-0.5 glass:text-2xs glass:text-danger-text',
   action3: 'glass:gap-1 glass:rounded-md glass:px-1.5 glass:py-1 glass:text-sm glass:text-muted glass:transition-colors glass:hover:bg-hover glass:hover:text-text glass:disabled:opacity-40',
-  container2: 'glass:mt-1 glass:rounded-lg glass:border glass:border-panel-border glass:bg-panel glass:py-1 glass:shadow-lg',
+  container2: 'glass:surface-menu glass:mt-1 glass:py-1',
   secondary2: 'glass:gap-2 glass:px-2.5 glass:py-1.5 glass:text-sm glass:text-muted glass:transition-colors glass:hover:bg-hover glass:hover:text-text',
   BrandIcon: 'glass:size-4',
   Bot: 'glass:text-muted',
@@ -89,7 +89,7 @@ export const ContextUsageMeter = {
   svg: 'glass:size-4 glass:-rotate-90',
   circle: 'glass:text-faint/40',
   circle2: 'glass:text-accent',
-  container: 'glass:shadow-pb-float glass:mb-2 glass:rounded-xl glass:border glass:border-panel-border glass:bg-panel glass:p-3 glass:text-xs',
+  container: 'glass:surface-popover glass:mb-2 glass:p-3 glass:text-xs',
   heading: 'glass:mb-2 glass:font-semibold glass:text-text',
   secondary: 'glass:gap-3 glass:py-0.5 glass:text-muted',
   label: 'glass:text-text glass:tabular-nums',
@@ -113,7 +113,7 @@ export const SearchCards = {
 export const agentSelector = {
   BrandIcon: 'glass:size-4',
   Bot: 'glass:text-muted',
-  DropdownMenuContent: 'glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-1 glass:text-sm glass:text-text glass:shadow-pb-float',
+  DropdownMenuContent: 'glass:surface-menu glass:p-1 glass:text-sm glass:text-text',
   DropdownMenuItem: 'glass:gap-2 glass:rounded glass:px-2 glass:py-1.5 glass:outline-none glass:data-highlighted:bg-hover',
   label: 'glass:truncate',
   Check: 'glass:text-accent',
@@ -155,9 +155,9 @@ export const chainOfThought = {
 }
 
 export const chatInputCard = {
-  MENUCLS: 'glass:mb-1.5 glass:rounded-lg glass:border glass:border-panel-border glass:bg-panel glass:py-1 glass:shadow-pb-float',
+  MENUCLS: 'glass:surface-menu glass:mb-1.5 glass:py-1',
   pbCalcVarRadius2xl025rem: 'glass:-mb-(--radius-2xl) glass:rounded-t-2xl glass:border glass:border-b-0 glass:border-panel-border glass:bg-chipbg glass:px-3 glass:pt-1.5 glass:pb-[calc(var(--radius-2xl)+0.25rem)]',
-  pb25: 'glass:border glass:border-panel-border glass:px-3 glass:pt-2 glass:pb-2.5 glass:transition-colors',
+  pb25: 'glass:surface-field glass:border glass:border-panel-border glass:px-3 glass:pt-2 glass:pb-2.5 glass:transition-colors',
   container: 'glass:mb-1.5 glass:gap-1.5',
   label: 'glass:gap-1.5 glass:rounded-lg glass:border glass:py-1 glass:pr-1 glass:pl-1.5',
   spanBorderDanger: 'glass:border-danger/50 glass:bg-danger/10',
@@ -220,7 +220,7 @@ export const CodeBlock = {
 
 export const messageScroller = {
   MessageScrollerPrimitiveContent: 'glass:mx-auto glass:gap-3',
-  SCROLLERBUTTONCLS: 'glass:rounded-full glass:border glass:border-hairline glass:bg-panel glass:text-muted glass:shadow-pb-float glass:transition-[translate,scale,opacity] glass:duration-200 glass:hover:bg-hover glass:hover:text-text glass:data-[active=false]:scale-95 glass:data-[active=false]:opacity-0 glass:data-[active=false]:duration-300 glass:data-[active=true]:scale-100 glass:data-[active=true]:opacity-100',
+  SCROLLERBUTTONCLS: 'glass:surface-toolbar glass:text-muted glass:transition-[translate,scale,opacity] glass:duration-200 glass:hover:bg-hover glass:hover:text-text glass:data-[active=false]:scale-95 glass:data-[active=false]:opacity-0 glass:data-[active=false]:duration-300 glass:data-[active=true]:scale-100 glass:data-[active=true]:opacity-100',
 }
 
 export const message = {
@@ -228,7 +228,7 @@ export const message = {
 }
 
 export const modelReasoningMenu = {
-  divRounded2xl: 'glass:mb-2 glass:rounded-2xl glass:border glass:border-panel-border glass:bg-panel glass:p-3 glass:text-text glass:shadow-pb-float',
+  divRounded2xl: 'glass:surface-popover glass:mb-2 glass:p-3 glass:text-text',
   container: 'glass:gap-0.5',
   heading: 'glass:text-lg glass:font-semibold glass:text-accent',
   action: 'glass:rounded-full glass:px-2 glass:text-sm',

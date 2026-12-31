@@ -4,6 +4,7 @@ import { installAppContextMenu } from '@renderer/lib/appContextMenu'
 import { initUiTypography } from '@renderer/lib/fonts'
 import { initLogger } from '@renderer/lib/logger'
 import { initUiMotion } from '@renderer/lib/motion'
+import { ThemeEffects } from '@renderer/themes/layout'
 import { initUiTheme } from '@renderer/themes/runtime'
 import { createRoot } from 'react-dom/client'
 import '@renderer/themes/index.css'
@@ -18,4 +19,9 @@ initLogger('agent-chat')
 
 installAppContextMenu()
 
-createRoot(document.getElementById('root')!).render(<ChatApp />)
+createRoot(document.getElementById('root')!).render(
+  <>
+    <ThemeEffects />
+    <ChatApp />
+  </>,
+)

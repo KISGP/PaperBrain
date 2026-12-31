@@ -8,6 +8,7 @@
 import { TitlebarControlsSlot } from '@renderer/app/components/TitlebarControls'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
+import ButtonGroup from '@renderer/components/ui/ButtonGroup'
 import { useRssImportStore } from '@renderer/features/rss/store'
 import { cn } from '@renderer/lib/cn'
 import { startPdfDownload } from '@renderer/store/pdfDownload'
@@ -566,12 +567,12 @@ export default function RssView() {
     <div className={cn('absolute inset-0 flex flex-col overflow-hidden', skin.panel)}>
       <div
         className={cn(
-          'workspace-bar relative z-40 flex flex-none items-center',
+          'workspace-bar feed-bar relative z-40 flex flex-none items-center',
           skin.workspaceBar,
         )}
         data-drag-region
       >
-        <div className={cn('flex min-w-0 flex-1 items-center overflow-x-auto [-webkit-app-region:drag]', skin.container5)}>
+        <div className={cn('feed-tabs flex min-w-0 flex-1 items-center overflow-x-auto [-webkit-app-region:drag]', skin.container5)}>
           {tabs.map((t) => {
             const on = selectedFeed === t.id
             return (
@@ -616,47 +617,49 @@ export default function RssView() {
             )
           })}
         </div>
-        <Button
-          variant="ghost"
-          type="button"
-          size="sm"
-          onClick={() => setUnreadOnly(v => !v)}
-          aria-pressed={unreadOnly}
-          className={cn(
-            'flex-none',
-            unreadOnly && skin.ButtonBgSelected,
-            '[-webkit-app-region:no-drag]',
-          )}
-          title="仅看未读"
-        >
-          <Mail />
-          仅未读
-        </Button>
-        <Button
-          variant="ghost"
-          type="button"
-          size="sm"
-          onClick={() => void markAll()}
-          className="flex-none [-webkit-app-region:no-drag]"
-          title="全部已读"
-        >
-          <CheckCheck />
-          已读
-        </Button>
-        <Button
-          variant="ghost"
-          type="button"
-          size="sm"
-          onClick={() => void refresh()}
-          disabled={refreshing}
-          className="flex-none [-webkit-app-region:no-drag]"
-          title={selectedFeed === 'all'
-            ? '刷新全部源'
-            : '刷新当前源'}
-        >
-          <RefreshCw size={14} className={cn(refreshing && skin.RefreshCw)} />
-          {refreshing ? '刷新中' : '刷新'}
-        </Button>
+        <ButtonGroup size="sm" aria-label="订阅操作" className="feed-actions flex-none">
+          <Button
+            variant="ghost"
+            type="button"
+            size="sm"
+            onClick={() => setUnreadOnly(v => !v)}
+            aria-pressed={unreadOnly}
+            className={cn(
+              'flex-none',
+              unreadOnly && skin.ButtonBgSelected,
+              '[-webkit-app-region:no-drag]',
+            )}
+            title="仅看未读"
+          >
+            <Mail />
+            仅未读
+          </Button>
+          <Button
+            variant="ghost"
+            type="button"
+            size="sm"
+            onClick={() => void markAll()}
+            className="flex-none [-webkit-app-region:no-drag]"
+            title="全部已读"
+          >
+            <CheckCheck />
+            已读
+          </Button>
+          <Button
+            variant="ghost"
+            type="button"
+            size="sm"
+            onClick={() => void refresh()}
+            disabled={refreshing}
+            className="flex-none [-webkit-app-region:no-drag]"
+            title={selectedFeed === 'all'
+              ? '刷新全部源'
+              : '刷新当前源'}
+          >
+            <RefreshCw size={14} className={cn(refreshing && skin.RefreshCw)} />
+            {refreshing ? '刷新中' : '刷新'}
+          </Button>
+        </ButtonGroup>
         <TitlebarControlsSlot />
       </div>
 

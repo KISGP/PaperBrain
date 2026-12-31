@@ -1,5 +1,6 @@
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import GroupsSection from '@renderer/app/components/GroupsSection'
+import { RailMenuGroup } from '@renderer/app/components/RailMenuTrigger'
 import { RailProgressBadge, RailProgressSection } from '@renderer/app/components/RailProgress'
 import RecentSection from '@renderer/app/components/RecentSection'
 import TagsSection from '@renderer/app/components/TagsSection'
@@ -61,20 +62,17 @@ const NAV_LABEL = Object.fromEntries(SIDEBAR_NAV.map(n => [n.id, n.label])) as R
   string
 >
 
-function labelCls(open: boolean) {
-  return `min-w-0 flex-1 text-left ${skin.labelCls} ${
-    open ? skin.labelCls2 : skin.labelCls3
-  }`
+function navLabelClass(open: boolean) {
+  return cn('min-w-0 flex-1 text-left', skin.navLabel, open ? skin.navLabelOpen : skin.navLabelCollapsed)
 }
 
-// justify-start 与 gap-0 必须显式声明：tailwind-merge 只清理 className 中成对出现的类，
-// 缺席时 Button 基础变体的 justify-center 与 gap-1.5 会残留——收起态行内容
-// （图标槽 2rem + 间隙 0.375rem）超出 2rem 行宽，justify-center 把溢出向两侧均摊，
-// 图标随槽左移半间隙，视觉上不在 pill 中间。
-function rowCls(on: boolean) {
-  return `flex h-[2.125rem] w-full cursor-pointer items-center justify-start overflow-hidden whitespace-nowrap ${skin.rowCls} ${
-    on ? skin.rowCls2 : ''
-  }`
+// 收起时图标槽占满整行，靠左排列并清除按钮默认间距，避免隐藏的文字挤偏图标。
+function navItemClass(selected: boolean) {
+  return cn(
+    'flex h-8.5 w-full cursor-pointer items-center justify-start overflow-hidden whitespace-nowrap',
+    skin.navItem,
+    selected && skin.navItemSelected,
+  )
 }
 
 function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
@@ -113,7 +111,7 @@ function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
           <Button
             variant="ghost"
             type="button"
-            className={rowCls(active)}
+            className={navItemClass(active)}
             aria-label={label}
             title={label}
             onPointerEnter={(event) => {
@@ -157,7 +155,7 @@ function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
           sideOffset={8}
           collisionPadding={8}
           aria-label={label}
-          className={cn(MENU_PANEL_CLS, 'starting:-translate-x-1', skin.PopoverContent)}
+          className={cn(MENU_PANEL_CLS, 'starting:-translate-x-1', skin.cloudMenu)}
           onPointerEnter={() => window.clearTimeout(closeTimerRef.current)}
           onPointerLeave={handlePointerLeave}
           onKeyDown={(event) => {
@@ -185,7 +183,7 @@ function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
               key={id}
               type="button"
               variant="ghost"
-              className={cn(menuItemCls(view === id), 'h-auto justify-start', skin.action)}
+              className={cn(menuItemCls(view === id), 'h-auto justify-start', skin.cloudMenuItem)}
               aria-current={view === id
                 ? 'page'
                 : undefined}
@@ -194,7 +192,7 @@ function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
                 changeOpen(false)
               }}
             >
-              <BrandIcon source={icon} className={cn('shrink-0 object-contain', skin.BrandIcon)} />
+              <BrandIcon source={icon} className={cn('shrink-0 object-contain', skin.providerIcon)} />
               {serviceLabel}
             </Button>
           ))}
@@ -276,11 +274,6 @@ export default function Rail() {
     () => new Map(Object.entries(groupCountRecord)),
     [groupCountRecord],
   )
-  const onExpandGroupRail = useCallback(() => {
-    setSideOpen(true)
-    if (groupsCollapsed)
-      toggleGroupsCollapsed()
-  }, [groupsCollapsed, setSideOpen, toggleGroupsCollapsed])
   const hideNavItem = useCallback((id: SidebarNavId) => {
     const next = [
       ...hiddenNav.filter(item => item !== id),
@@ -303,37 +296,26 @@ export default function Rail() {
   const hideTagsSection = useCallback(() => hideSection('tags'), [hideSection])
   const hideRecentSection = useCallback(() => hideSection('recent'), [hideSection])
 
-  return (
-    <aside
-      className={cn('workspace-rail relative z-2 flex size-full flex-col items-stretch overflow-hidden', skin.aside)}
-      aria-label="侧栏"
-      onContextMenu={(event) => {
-        if (event.defaultPrevented)
-          return
-        const target = event.target
-        if (target instanceof Element && target.closest('input, textarea, [contenteditable=\'true\']'))
-          return
-        event.preventDefault()
-      }}
-    >
-      <div className={cn('flex h-11 flex-none items-center', skin.container)}>
+  const navigation = (
+    <>
+      <div className={cn('rail-heading flex h-11 flex-none items-center', skin.header)}>
         <div className="flex w-8 flex-none items-center justify-center">
           <Button
             variant="ghost"
             type="button"
-            className={cn('flex flex-none cursor-pointer items-center justify-center', skin.action2)}
+            className={cn('flex flex-none cursor-pointer items-center justify-center', skin.logoButton)}
             aria-label={sideOpen ? '收起侧栏' : '展开侧栏'}
             aria-pressed={sideOpen}
             title={sideOpen ? '收起侧栏' : '展开侧栏'}
             onClick={() => setSideOpen(v => !v)}
           >
-            <BrandLogo className={cn('block flex-none', skin.BrandLogo)} />
+            <BrandLogo className={cn('block flex-none', skin.logo)} />
           </Button>
         </div>
         {sideOpen
           ? (
               <div className={cn('flex min-w-0 items-center whitespace-nowrap', skin.heading)}>
-                <span className={skin.label}>PaperBrain</span>
+                <span className={skin.title}>PaperBrain</span>
               </div>
             )
           : null}
@@ -372,7 +354,7 @@ export default function Rail() {
                   <Button
                     variant="ghost"
                     type="button"
-                    className={rowCls(on)}
+                    className={navItemClass(on)}
                     aria-label={label}
                     aria-pressed={isCloudDocs ? undefined : on}
                     aria-expanded={isCloudDocs ? showCloudDocs : undefined}
@@ -388,13 +370,13 @@ export default function Rail() {
                     <span className="flex h-full w-8 flex-none items-center justify-center">
                       <ViewIcon size={17} className="shrink-0" />
                     </span>
-                    <span className={labelCls(sideOpen)}>{label}</span>
+                    <span className={navLabelClass(sideOpen)}>{label}</span>
                     {isCloudDocs && sideOpen
-                      ? <CloudChevron size={14} className={cn('shrink-0', skin.CloudChevron)} aria-hidden="true" />
+                      ? <CloudChevron size={14} className={cn('shrink-0', skin.cloudChevron)} aria-hidden="true" />
                       : null}
                     {key === 'rss' && sideOpen && rssUnread > 0
                       ? (
-                          <span className={cn('flex h-4 min-w-4 flex-none items-center justify-center', skin.label2)}>
+                          <span className={cn('flex h-4 min-w-4 flex-none items-center justify-center', skin.unreadBadge)}>
                             {rssUnread > 99
                               ? '99+'
                               : rssUnread}
@@ -408,21 +390,21 @@ export default function Rail() {
               {isCloudDocs
                 ? (
                     <div id={cloudDocsId} hidden={!showCloudDocs}>
-                      <ul className={skin.ul}>
+                      <ul className={skin.providerList}>
                         {visibleCloudDocs.map(({ id, label: serviceLabel, icon }) => (
                           <li key={id}>
                             <Button
                               variant="ghost"
                               type="button"
-                              className={cn(rowCls(view === id), 'h-7', skin.action3)}
+                              className={cn(navItemClass(view === id), 'h-7', skin.providerItem)}
                               aria-current={view === id
                                 ? 'page'
                                 : undefined}
                               title={serviceLabel}
                               onClick={() => setView(id)}
                             >
-                              <BrandIcon source={icon} className={cn('shrink-0 object-contain', skin.BrandIcon)} />
-                              <span className={skin.label}>{serviceLabel}</span>
+                              <BrandIcon source={icon} className={cn('shrink-0 object-contain', skin.providerIcon)} />
+                              <span className={skin.title}>{serviceLabel}</span>
                             </Button>
                           </li>
                         ))}
@@ -435,10 +417,10 @@ export default function Rail() {
         })}
       </nav>
 
-      <div className={cn('flex-none', skin.divBorderT)} />
+      <div className={cn('flex-none', skin.navDivider)} />
 
       {/* 侧栏内容区块按内容高度封顶，长列表平分剩余空间并各自滚动。 */}
-      <div className={cn('flex min-h-0 flex-1 flex-col', skin.container2)}>
+      <div className={cn('rail-sections flex min-h-0 flex-1 flex-col', skin.sections)}>
         {visibleSections.map(id => (
           <React.Fragment key={id}>
             {id === 'groups'
@@ -451,7 +433,6 @@ export default function Rail() {
                     sideOpen={sideOpen}
                     groupsCollapsed={groupsCollapsed}
                     onHide={hideGroupsSection}
-                    onExpandRail={onExpandGroupRail}
                     onToggleCollapsed={toggleGroupsCollapsed}
                     openGroup={openGroup}
                     addGroup={addGroup}
@@ -486,11 +467,30 @@ export default function Rail() {
             />
           )
         : null}
+    </>
+  )
 
-      <div className={cn('flex-none', skin.divBorderT2)} />
+  return (
+    <aside
+      className={cn('workspace-rail relative z-2 flex size-full flex-col items-stretch overflow-hidden', skin.aside)}
+      data-collapsed={!sideOpen}
+      aria-label="侧栏"
+      onContextMenu={(event) => {
+        if (event.defaultPrevented)
+          return
+        const target = event.target
+        if (target instanceof Element && target.closest('input, textarea, [contenteditable=\'true\']'))
+          return
+        event.preventDefault()
+      }}
+    >
+      <div className="rail-navigation contents">
+        <RailMenuGroup>{navigation}</RailMenuGroup>
+      </div>
+      <div className={cn('rail-footer-divider flex-none', skin.footerDivider)} />
 
       {/* 底部动作区 */}
-      <div className={skin.container3}>
+      <div className={cn('rail-footer', skin.footer)}>
         {!sideOpen
           ? (
               <RailProgressBadge allowMultipleExpanded={settings.listMultiExpand !== false} />
@@ -499,7 +499,7 @@ export default function Rail() {
         <Button
           variant="ghost"
           type="button"
-          className={rowCls(view === 'settings')}
+          className={cn(navItemClass(view === 'settings'), skin.settingsButton)}
           aria-label="设置"
           aria-pressed={view === 'settings'}
           title="设置"
@@ -508,7 +508,7 @@ export default function Rail() {
           <span className="flex h-full w-8 flex-none items-center justify-center">
             <SettingsIcon size={17} className="shrink-0" />
           </span>
-          <span className={labelCls(sideOpen)}>设置</span>
+          <span className={navLabelClass(sideOpen)}>设置</span>
         </Button>
       </div>
     </aside>

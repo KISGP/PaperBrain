@@ -1,6 +1,7 @@
 import { refreshPaperWindow } from '@renderer/features/papers/store/windowRev'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
+import { type Settings } from '@shared/types'
 import { type InfiniteData, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
@@ -41,6 +42,14 @@ export function useServerEvents(): void {
     try {
       // 期刊指标批量刷新的增量写入：详情即时生效；字典、图谱与论文窗口留给批次结束的 paper-tags-changed
       unlistens.push(
+        listen('theme-changed', ({ payload }) => {
+          // 阅读器写入的主题也要反映到主窗口已打开的设置页。
+          if (queryClient.getQueryData<Settings>(['config'])?.theme !== payload.setting) {
+            void queryClient.invalidateQueries({
+              queryKey: ['config'],
+            })
+          }
+        }),
         listen('paper-tags-updated', ({ payload }) => {
           invalidateDetails(payload.paperIds)
         }),

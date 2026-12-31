@@ -4,16 +4,56 @@
 
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import RailEmptyCard from '@renderer/app/components/RailEmptyCard'
+import { RailMenuItem } from '@renderer/app/components/RailMenuTrigger'
+import RailSectionHeader from '@renderer/app/components/RailSectionHeader'
 import { useApp } from '@renderer/app/hooks/useApp'
+import { useRailRowHeight } from '@renderer/app/hooks/useRailRowHeight'
 import { Button } from '@renderer/components/ui/Button'
 import { openDefaultAttachment } from '@renderer/features/papers/lib/openDefaultAttachment'
 import { cn } from '@renderer/lib/cn'
 import { useUiStore } from '@renderer/store/store'
-import { RecentSection as skin } from '@renderer/themes/parts/app'
+import { Rail as rail, RecentSection as skin } from '@renderer/themes/parts/app'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { type Paper } from '@shared/types'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, FileText, History } from 'lucide-react'
+import { FileText, History } from 'lucide-react'
+import { useState } from 'react'
+import { List, type RowComponentProps } from 'react-window'
+
+function useRecentPapers(limit: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['recentPapers', limit],
+    queryFn: () => window.api.papersRecent(limit),
+    enabled,
+  })
+}
+
+function RecentMenu({ limit }: { limit: number }) {
+  const query = useRecentPapers(limit, true)
+  if (query.isPending)
+    return <RailMenuItem label="正在加载…" />
+  if (query.isError && !query.data) {
+    return (
+      <RailMenuItem
+        label="加载失败，点击重试"
+        onSelect={(event) => {
+          event.preventDefault()
+          void query.refetch()
+        }}
+      />
+    )
+  }
+  if (!query.data?.length)
+    return <RailMenuItem label="暂无最近访问" />
+  return query.data.map(paper => (
+    <RailMenuItem
+      key={paper.id}
+      label={paper.title?.trim() || '未命名论文'}
+      icon={<FileText size={14} />}
+      onSelect={() => void openDefaultAttachment(paper.id)}
+    />
+  ))
+}
 
 /**
  * @description 最近访问侧栏区块。
@@ -28,13 +68,11 @@ export default function RecentSection({
   onHide: () => void
 }) {
   const recentCollapsed = useUiStore(state => state.recentCollapsed)
-  const { setSideOpen, toggleRecentCollapsed } = useApp()
-  const recentQuery = useQuery({
-    queryKey: ['recentPapers', limit],
-    queryFn: () => window.api.papersRecent(limit),
-    enabled: sideOpen && !recentCollapsed,
-  })
+  const { toggleRecentCollapsed } = useApp()
+  const recentQuery = useRecentPapers(limit, sideOpen && !recentCollapsed)
   const canShowRows = sideOpen && !recentCollapsed
+  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
+  const rowHeight = useRailRowHeight()
   const papers = recentQuery.data ?? []
   const hideMenu = (
     <ContextMenu.Portal>
@@ -50,58 +88,26 @@ export default function RecentSection({
     <section
       className={cn(
         'relative flex flex-col',
-        skin.section,
+        rail.section,
         canShowRows ? 'max-h-max min-h-0 flex-1' : 'flex-none',
       )}
       aria-label="最近访问"
     >
       <ContextMenu.Root>
-        <ContextMenu.Trigger asChild>
-          {!sideOpen
-            ? (
-                <Button
-                  variant="ghost"
-                  type="button"
-                  className={cn('flex h-8.5 w-8 flex-none cursor-pointer items-center justify-center', skin.action)}
-                  aria-label="最近访问"
-                  title="最近访问"
-                  onClick={() => {
-                    setSideOpen(true)
-                    if (recentCollapsed)
-                      toggleRecentCollapsed()
-                  }}
-                >
-                  <History size={17} className="shrink-0" />
-                </Button>
-              )
-            : (
-                <div className="flex h-6.5 flex-none items-center">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className={cn('flex-none', skin.action2)}
-                    aria-label={recentCollapsed ? '展开最近访问' : '收起最近访问'}
-                    aria-expanded={!recentCollapsed}
-                    title={recentCollapsed ? '展开最近访问' : '收起最近访问'}
-                    onClick={toggleRecentCollapsed}
-                  >
-                    {recentCollapsed
-                      ? <ChevronRight size={13} />
-                      : <ChevronDown size={13} />}
-                  </Button>
-                  <span className={skin.label}>
-                    最近访问
-                  </span>
-                </div>
-              )}
-        </ContextMenu.Trigger>
+        <RailSectionHeader
+          sideOpen={sideOpen}
+          icon={History}
+          label="最近访问"
+          collapsed={recentCollapsed}
+          onToggle={toggleRecentCollapsed}
+          renderMenu={() => <RecentMenu limit={limit} />}
+        />
         {hideMenu}
       </ContextMenu.Root>
 
       {sideOpen && !recentCollapsed
         ? (
-            <div className="min-h-0 flex-1 overflow-y-auto" aria-label="最近访问论文">
+            <div ref={setScrollElement} className="no-scrollbar min-h-0 flex-1 overflow-y-auto" aria-label="最近访问论文">
               {recentQuery.isPending
                 ? (
                     <div className={cn('flex h-10 items-center', skin.hint)} role="status">
@@ -124,11 +130,19 @@ export default function RecentSection({
                     )
                   : papers.length === 0
                     ? <RailEmptyCard icon={History} label="暂无最近访问" />
-                    : (
-                        <ul className={skin.ul} aria-label="最近访问论文列表">
-                          {papers.map(paper => <RecentPaperRow key={paper.id} paper={paper} />)}
-                        </ul>
-                      )}
+                    : scrollElement && (
+                      <List
+                        aria-label="最近访问论文列表"
+                        scrollElement={scrollElement}
+                        rowComponent={RecentPaperRow}
+                        rowCount={papers.length}
+                        rowHeight={rowHeight}
+                        rowProps={{ papers }}
+                        rowKey={(index, data) => data.papers[index].id}
+                        defaultHeight={600}
+                        overscanCount={8}
+                      />
+                    )}
             </div>
           )
         : null}
@@ -138,21 +152,21 @@ export default function RecentSection({
 
 /**
  * @description 最近访问论文行，点击打开该论文的默认附件。
- * @param paper 最近访问的论文。
  */
-function RecentPaperRow({ paper }: { paper: Paper }) {
+function RecentPaperRow({ ariaAttributes, index, style, papers }: RowComponentProps<{ papers: Paper[] }>) {
+  const paper = papers[index]
   return (
-    <li>
+    <div {...ariaAttributes} style={style} className="absolute overflow-hidden">
       <Button
         type="button"
         variant="ghost"
-        className={cn('flex h-auto min-h-8.5 w-full items-center justify-start overflow-hidden text-left', skin.action3)}
+        className={cn('flex size-full items-center justify-start overflow-hidden text-left', skin.paperButton)}
         title={paper.title?.trim() || '未命名论文'}
         onClick={() => void openDefaultAttachment(paper.id)}
       >
         <FileText size={16} className="shrink-0" aria-hidden="true" />
-        <span className={cn('block min-w-0', skin.label2)}>{paper.title?.trim() || '未命名论文'}</span>
+        <span className={cn('block min-w-0', skin.paperTitle)}>{paper.title?.trim() || '未命名论文'}</span>
       </Button>
-    </li>
+    </div>
   )
 }

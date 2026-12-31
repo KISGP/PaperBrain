@@ -30,7 +30,6 @@ import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY
 import GraphConstructor from 'graphology'
 import { RotateCcw } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import Sigma from 'sigma'
 import { pathCurved, pathLine } from 'sigma/rendering'
 import { type EdgeDisplayData, type NodeDisplayData } from 'sigma/types'
@@ -1162,112 +1161,109 @@ export default function GraphView() {
             </div>
           )
         : null}
-      {createPortal(
-        <ModalShell
-          open={graphSettingsOpen}
-          z={OVERLAY_Z.modal}
-          onDismiss={() => setGraphSettingsOpen(false)}
-          dismissOnBackdrop
-          escClose
-          ariaLabelledBy="graph-settings-title"
-          panelClassName="flex max-h-[80vh] w-[30rem] flex-col"
-        >
-          <div className={cn('flex-none', skin.divBorderB)} id="graph-settings-title">
-            图谱设置
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <SettingsSection title="布局">
-              <SettingsSwitchRow label="环形布局" checked={layoutMode === 'ring'} onToggle={toggleLayout} />
-              {layoutMode === 'ring'
-                ? (
-                    <SettingsSliderRow label="环形间距" min={32} max={128} step={8} value={ringSpacing} onChange={setRingSpacing} />
-                  )
-                : null}
-              <div className={cn('flex min-h-9 items-center justify-between', skin.container3)}>
-                <span className={cn('w-22 flex-none', skin.label)}>物理松紧</span>
-                <div className="w-37.5">
-                  <Segmented
-                    label="物理松紧"
-                    value={physPreset}
-                    onChange={setPhysPreset}
-                    options={[
-                      { label: '紧凑', value: 'compact' },
-                      { label: '标准', value: 'standard' },
-                      { label: '松散', value: 'loose' },
-                    ]}
-                  />
-                </div>
+      <ModalShell
+        open={graphSettingsOpen}
+        z={OVERLAY_Z.modal}
+        onDismiss={() => setGraphSettingsOpen(false)}
+        dismissOnBackdrop
+        escClose
+        ariaLabelledBy="graph-settings-title"
+        panelClassName="flex max-h-[80vh] w-[30rem] flex-col"
+      >
+        <div className={cn('flex-none', skin.divBorderB)} id="graph-settings-title">
+          图谱设置
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <SettingsSection title="布局">
+            <SettingsSwitchRow label="环形布局" checked={layoutMode === 'ring'} onToggle={toggleLayout} />
+            {layoutMode === 'ring'
+              ? (
+                  <SettingsSliderRow label="环形间距" min={32} max={128} step={8} value={ringSpacing} onChange={setRingSpacing} />
+                )
+              : null}
+            <div className={cn('flex min-h-9 items-center justify-between', skin.container3)}>
+              <span className={cn('w-22 flex-none', skin.label)}>物理松紧</span>
+              <div className="w-37.5">
+                <Segmented
+                  label="物理松紧"
+                  value={physPreset}
+                  onChange={setPhysPreset}
+                  options={[
+                    { label: '紧凑', value: 'compact' },
+                    { label: '标准', value: 'standard' },
+                    { label: '松散', value: 'loose' },
+                  ]}
+                />
               </div>
-            </SettingsSection>
-            <SettingsSection title="节点与标签">
-              <SettingsSwitchRow label="标签节点" checked={showTags} onToggle={toggleShowTags} />
-              <SettingsSwitchRow label="隐藏无标签论文" checked={hideOrphans} onToggle={toggleHideOrphans} />
-              <SettingsSliderRow label="节点大小" min={2} max={10} step={0.5} value={nodeSize} onChange={setNodeSize} />
-              <SettingsSliderRow label="标签文字大小" min={8} max={20} step={1} value={labelSize} onChange={setLabelSize} />
-              <div className={cn('flex min-h-9 items-center justify-between', skin.container3)}>
-                <span className={cn('w-22 flex-none', skin.label)}>标签显示密度</span>
-                <div className="w-37.5">
-                  <Segmented
-                    label="标签显示密度"
-                    value={labelDensity}
-                    onChange={setLabelDensity}
-                    options={[
-                      { label: '少', value: 0.4 },
-                      { label: '中', value: 1.2 },
-                      { label: '多', value: 3 },
-                    ]}
-                  />
-                </div>
+            </div>
+          </SettingsSection>
+          <SettingsSection title="节点与标签">
+            <SettingsSwitchRow label="标签节点" checked={showTags} onToggle={toggleShowTags} />
+            <SettingsSwitchRow label="隐藏无标签论文" checked={hideOrphans} onToggle={toggleHideOrphans} />
+            <SettingsSliderRow label="节点大小" min={2} max={10} step={0.5} value={nodeSize} onChange={setNodeSize} />
+            <SettingsSliderRow label="标签文字大小" min={8} max={20} step={1} value={labelSize} onChange={setLabelSize} />
+            <div className={cn('flex min-h-9 items-center justify-between', skin.container3)}>
+              <span className={cn('w-22 flex-none', skin.label)}>标签显示密度</span>
+              <div className="w-37.5">
+                <Segmented
+                  label="标签显示密度"
+                  value={labelDensity}
+                  onChange={setLabelDensity}
+                  options={[
+                    { label: '少', value: 0.4 },
+                    { label: '中', value: 1.2 },
+                    { label: '多', value: 3 },
+                  ]}
+                />
               </div>
-              <SettingsSwitchRow label="仅悬停显示标签" checked={hoverOnlyLabels} onToggle={() => setHoverOnlyLabels(!hoverOnlyLabels)} />
-            </SettingsSection>
-            <SettingsSection title="连线">
-              <div className={cn('flex min-h-9 items-center', skin.container)}>
-                <span className={cn('w-22 flex-none', skin.label)}>连线样式</span>
-                <div className="min-w-0 flex-1">
-                  <Segmented
-                    label="连线样式"
-                    value={edgeStyle}
-                    onChange={setEdgeStyle}
-                    options={[
-                      { label: '直线', value: 'line' },
-                      { label: '曲线', value: 'curve' },
-                    ]}
-                  />
-                </div>
+            </div>
+            <SettingsSwitchRow label="仅悬停显示标签" checked={hoverOnlyLabels} onToggle={() => setHoverOnlyLabels(!hoverOnlyLabels)} />
+          </SettingsSection>
+          <SettingsSection title="连线">
+            <div className={cn('flex min-h-9 items-center', skin.container)}>
+              <span className={cn('w-22 flex-none', skin.label)}>连线样式</span>
+              <div className="min-w-0 flex-1">
+                <Segmented
+                  label="连线样式"
+                  value={edgeStyle}
+                  onChange={setEdgeStyle}
+                  options={[
+                    { label: '直线', value: 'line' },
+                    { label: '曲线', value: 'curve' },
+                  ]}
+                />
               </div>
-              {edgeStyle === 'curve'
-                ? (
-                    <>
-                      <SettingsSliderRow label="弯度" min={-1} max={1} step={0.05} value={edgeCurvature} onChange={setEdgeCurvature} />
-                      {/* 弯度效果示意：两点连线按当前弯度画二次贝塞尔（控制点在中垂线上偏移 curvature×边长） */}
-                      <div className={cn('h-8 w-37.5', skin.container4)}>
-                        <svg viewBox="0 0 150 30" className="size-full">
-                          <path
-                            d={`M 6 15 Q 75 ${15 + edgeCurvature * 56} 144 15`}
-                            className={skin.path}
-                            strokeWidth={1.5}
-                          />
-                          <circle cx={6} cy={15} r={3.5} className={skin.circle} />
-                          <circle cx={144} cy={15} r={3.5} className={skin.circle} />
-                        </svg>
-                      </div>
-                    </>
-                  )
-                : null}
-              <SettingsSliderRow label="连线粗细" min={0.5} max={3} step={0.5} value={edgeWidth} onChange={setEdgeWidth} />
-              <SettingsSliderRow label="连线透明度" min={0.2} max={1} step={0.05} value={edgeDim} onChange={setEdgeDim} />
-            </SettingsSection>
-          </div>
-          <div className={cn('flex flex-none justify-end', skin.divBorderT)}>
-            <Button variant="ghost" className={skin.action} onClick={resetLayout}>
-              <RotateCcw size={12} />
-              重置布局
-            </Button>
-          </div>
-        </ModalShell>,
-        document.body,
-      )}
+            </div>
+            {edgeStyle === 'curve'
+              ? (
+                  <>
+                    <SettingsSliderRow label="弯度" min={-1} max={1} step={0.05} value={edgeCurvature} onChange={setEdgeCurvature} />
+                    {/* 弯度效果示意：两点连线按当前弯度画二次贝塞尔（控制点在中垂线上偏移 curvature×边长） */}
+                    <div className={cn('h-8 w-37.5', skin.container4)}>
+                      <svg viewBox="0 0 150 30" className="size-full">
+                        <path
+                          d={`M 6 15 Q 75 ${15 + edgeCurvature * 56} 144 15`}
+                          className={skin.path}
+                          strokeWidth={1.5}
+                        />
+                        <circle cx={6} cy={15} r={3.5} className={skin.circle} />
+                        <circle cx={144} cy={15} r={3.5} className={skin.circle} />
+                      </svg>
+                    </div>
+                  </>
+                )
+              : null}
+            <SettingsSliderRow label="连线粗细" min={0.5} max={3} step={0.5} value={edgeWidth} onChange={setEdgeWidth} />
+            <SettingsSliderRow label="连线透明度" min={0.2} max={1} step={0.05} value={edgeDim} onChange={setEdgeDim} />
+          </SettingsSection>
+        </div>
+        <div className={cn('flex flex-none justify-end', skin.divBorderT)}>
+          <Button variant="ghost" className={skin.action} onClick={resetLayout}>
+            <RotateCcw size={12} />
+            重置布局
+          </Button>
+        </div>
+      </ModalShell>
       {overlay === null
         ? (
             <div className={cn('canvas-tools pointer-events-none absolute bottom-3 left-3 z-10', skin.hint2)}>

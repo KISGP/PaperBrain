@@ -188,7 +188,7 @@ function NewSessionMenu({
       {open && (
         <div
           className={cn(
-            'absolute top-full z-30 w-52',
+            'session-create-menu absolute top-full z-30 w-52',
             skin.container2,
             // 收起态窄条内左锚右弹（菜单完全落在页面内）；展开态右锚左弹进侧栏自身宽度
             iconOnly ? 'left-0' : 'right-0',
@@ -617,25 +617,26 @@ export default function ChatPage() {
     : null
 
   return (
-    <div className={cn('flex h-full min-h-0 min-w-0', skin.panel)}>
-      {/* 会话栏：展开态列表 / 收起态窄条 */}
+    <div className={cn('session-workspace flex h-full min-h-0 min-w-0', skin.panel)}>
       <aside
         ref={sidebarRef}
+        aria-label="会话列表"
+        data-collapsed={!sidebarOpen}
         className={cn(
-          'workspace-nav flex min-h-0 flex-none flex-col',
+          'workspace-nav session-nav flex min-h-0 flex-none flex-col',
           skin.aside,
           sidebarOpen ? 'w-56' : 'w-11',
         )}
       >
         {/* 头部两态为固定宽度内容层：宽度动画期间零重排，按钮随容器擦入擦出 */}
         <div
-          className={cn('relative z-40 flex-none', sidebarOpen ? 'h-11' : 'h-18')}
+          className={cn('session-tools relative z-40 flex-none', sidebarOpen ? 'h-11' : 'h-18')}
           data-drag-region
         >
-          {/* 展开层：带标签新建钮，固定宽 224px 左锚 */}
           <div
+            inert={!sidebarOpen}
             className={cn(
-              'absolute top-0 left-0 flex h-11 w-56 items-center justify-end',
+              'session-create absolute top-0 left-0 flex h-11 w-56 items-center justify-end',
               skin.container4,
               sidebarOpen
                 ? skin.container5
@@ -648,10 +649,10 @@ export default function ChatPage() {
               onCreate={id => void useChatStore.getState().createSession(id)}
             />
           </div>
-          {/* 收起层：纯图标新建钮，固定宽 44px 左锚（避开展开层折叠钮槽位） */}
           <div
+            inert={sidebarOpen}
             className={cn(
-              'absolute top-0 left-0 flex w-11 flex-col items-start',
+              'session-create absolute top-0 left-0 flex w-11 flex-col items-start',
               skin.container7,
               sidebarOpen
                 ? ['pointer-events-none', skin.container6]
@@ -670,6 +671,7 @@ export default function ChatPage() {
             type="button"
             onClick={() => useChatStore.getState().setSidebarOpen(!sidebarOpen)}
             className={cn(ICON_BTN, 'absolute top-2 left-2')}
+            aria-expanded={sidebarOpen}
             title={sidebarOpen ? '收起会话栏' : '展开会话栏'}
           >
             {sidebarOpen
@@ -716,7 +718,7 @@ export default function ChatPage() {
       </aside>
 
       {/* 右侧聊天列 */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="session-content flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           className={cn('workspace-bar relative z-40 flex min-h-11 flex-none items-center', skin.workspaceBar)}
           data-drag-region

@@ -30,5 +30,5 @@
     box-shadow: var(--shadow-pb);
   }
 
-  & .library-actions { display: contents }
+  & .library-actions { overflow-x: auto; scrollbar-width: none }
 }

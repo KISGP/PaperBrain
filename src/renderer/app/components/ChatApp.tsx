@@ -4,8 +4,10 @@
  * 收回走主进程请求链（agent-chat-dock-request → 本窗出快照 → agent-chat-return）。
  */
 
+import ThemeToggleButton from '@renderer/app/components/ThemeToggleButton'
 import WindowControls from '@renderer/app/components/WindowControls'
 import { Button } from '@renderer/components/ui/Button'
+import ButtonGroup from '@renderer/components/ui/ButtonGroup'
 import AgentPanel from '@renderer/features/agent/components/AgentPanel'
 import { useAgentUpdates } from '@renderer/features/agent/hooks/useAgentBridge'
 import { applyChatAttachOp, waitForChatAttachments } from '@renderer/features/agent/lib/attachOps'
@@ -150,28 +152,31 @@ export default function ChatApp() {
     <div className={cn('flex h-screen flex-col overflow-hidden', skin.divBgWin2)}>
       {/* 标题栏：可拖拽移动（自绘窗控区禁拖） */}
       <div
-        className={cn('workspace-bar flex h-10 flex-none items-center', skin.workspaceBar)}
+        className={cn('workspace-bar flex flex-none items-center', skin.workspaceBar)}
         style={{ WebkitAppRegion: 'drag' } as CSSProperties}
       >
         <span className={skin.secondary} title={docInfo.fileName}>
           {docInfo.fileName.replace(/\.[^.]+$/, '')}
         </span>
-        <div className={cn('flex flex-none items-center', skin.container)} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
-          <Button
-            variant="ghost"
-            type="button"
-            title="收回停靠面板"
-            aria-label="收回停靠面板"
-            className={cn('flex h-10 w-9 cursor-pointer items-center justify-center', skin.secondary2)}
-            onClick={() => {
-              void window.api.agentChatDock(docKey).catch((error) => {
-                logger().error('请求收回聊天窗失败', error)
-                setReturnError(true)
-              })
-            }}
-          >
-            <PanelRightClose size={14} />
-          </Button>
+        <div className={cn('agent-window-actions flex flex-none items-center', skin.container)} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
+          <ButtonGroup size="sm" aria-label="主题与停靠">
+            <ThemeToggleButton />
+            <Button
+              variant="ghost"
+              type="button"
+              title="收回停靠面板"
+              aria-label="收回停靠面板"
+              className={cn('group-icon cursor-pointer', skin.secondary2)}
+              onClick={() => {
+                void window.api.agentChatDock(docKey).catch((error) => {
+                  logger().error('请求收回聊天窗失败', error)
+                  setReturnError(true)
+                })
+              }}
+            >
+              <PanelRightClose size={14} />
+            </Button>
+          </ButtonGroup>
           <WindowControls />
         </div>
       </div>
@@ -184,7 +189,7 @@ export default function ChatApp() {
           <Button variant="ghost" type="button" onClick={() => setLoadAttempt(n => n + 1)}>重试</Button>
         </div>
       )}
-      <div className="min-h-0 flex-1" inert={returning}>
+      <div className="agent-window-content relative min-h-0 flex-1" inert={returning}>
         {chatId
           ? (
               <AgentPanel
