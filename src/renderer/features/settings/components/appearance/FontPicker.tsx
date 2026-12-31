@@ -77,7 +77,7 @@ function FontPicker({
         <DropdownMenu.Content
           align="start"
           sideOffset={4}
-          className={cn('z-50 max-h-80 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto', skin.DropdownMenuContent)}
+          className={cn('pb-menu z-50 max-h-80 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto', skin.DropdownMenuContent)}
         >
           {/* 跟随系统 */}
           <DropdownMenu.Item className={ITEM} onSelect={() => onPick('')}>

@@ -69,7 +69,7 @@ export interface UiState {
   searchTab: SearchTab
   popOpen: boolean
   sideOpen: boolean
-  /** 右侧论文详情栏是否展开（顶栏开关与详情栏内关闭钮控制；localStorage 持久化，默认开） */
+  /** 论文详情栏当前开合状态，独立于点击自动展开的设置。 */
   inspectorOpen: boolean
   /** 图谱设置弹窗是否打开（仅会话态，不落库） */
   graphSettingsOpen: boolean

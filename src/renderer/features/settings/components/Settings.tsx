@@ -123,6 +123,7 @@ const SECTION_KEYWORDS: Record<SectionId, string[]> = {
     '字号',
     'logo',
     '列表布局',
+    '阅读记录范围',
     '多篇展开',
     '附件列表',
     '表格',

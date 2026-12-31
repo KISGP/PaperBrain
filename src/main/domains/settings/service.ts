@@ -18,12 +18,16 @@ import {
   DEFAULT_MD_IMAGE_PASTE_MODE,
   normalizeMdImagePasteMode,
 } from '@shared/lib/markdownImages'
+import { DEFAULT_READING_RANGE, readingRangeOf } from '@shared/lib/reading'
 import {
+  DEFAULT_INSPECTOR_AUTO_OPEN,
   DETECT_CONCURRENCY,
   EXTRACT_CONCURRENCY,
+  INSPECTOR_MODE,
   isUiStyle,
   LATEX_OVERLEAF_AUTO_SYNC_MINUTES_DEFAULT,
   LATEX_PREVIEW_RETENTION_DEFAULT,
+  normalizeInspectorMode,
   normalizeRailWidth,
   normalizeSidebarRecentLimit,
   normalizeUiFontSize,
@@ -93,6 +97,9 @@ export function getSettings(core: Core): Json {
     attachmentDeleteWarn: true,
     // 论文列表布局：表格、卡片、网格。
     listLayout: 'table',
+    inspectorMode: INSPECTOR_MODE.def,
+    inspectorAutoOpen: DEFAULT_INSPECTOR_AUTO_OPEN,
+    readingRangeDays: DEFAULT_READING_RANGE,
     uiStyle: UI_STYLE.def,
     gridCover3d: false,
     wordbookLayout: WORDBOOK_LAYOUT.def,
@@ -156,6 +163,10 @@ export function getSettings(core: Core): Json {
     settingsLog.warn('Agent 系统提示词无效，已回退到默认值。')
   merged.agentSystemPrompt = agentSystemPromptOf(merged.agentSystemPrompt)
   merged.railWidth = normalizeRailWidth(merged.railWidth)
+  if (readingRangeOf(merged.readingRangeDays) !== merged.readingRangeDays) {
+    settingsLog.warn('阅读记录范围无效，已回退到默认值。')
+    merged.readingRangeDays = DEFAULT_READING_RANGE
+  }
   const sidebarRecentLimit = normalizeSidebarRecentLimit(merged.sidebarRecentLimit)
   if (sidebarRecentLimit !== merged.sidebarRecentLimit)
     settingsLog.warn('侧栏最近访问条数无效，已回退到默认值或合法范围。')
@@ -169,6 +180,14 @@ export function getSettings(core: Core): Json {
   if (typeof merged.gridCover3d !== 'boolean') {
     settingsLog.warn('论文网格 3D 效果设置无效，已回退为关闭。')
     merged.gridCover3d = false
+  }
+  if (normalizeInspectorMode(merged.inspectorMode) !== merged.inspectorMode) {
+    settingsLog.warn('论文详情栏显示方式无效，已回退为浮窗。')
+    merged.inspectorMode = INSPECTOR_MODE.def
+  }
+  if (typeof merged.inspectorAutoOpen !== 'boolean') {
+    settingsLog.warn('点击论文时自动展开详情栏的设置无效，已恢复默认值。')
+    merged.inspectorAutoOpen = DEFAULT_INSPECTOR_AUTO_OPEN
   }
   const wordbookLayout = normalizeWordbookLayout(merged.wordbookLayout)
   if (wordbookLayout !== merged.wordbookLayout) {
@@ -212,6 +231,8 @@ export function saveSettings(core: Core, patch: Json): Json {
   }
   if (Object.hasOwn(devicePatch, 'railWidth'))
     devicePatch.railWidth = normalizeRailWidth(devicePatch.railWidth)
+  if (Object.hasOwn(devicePatch, 'readingRangeDays') && readingRangeOf(devicePatch.readingRangeDays) !== devicePatch.readingRangeDays)
+    throw new TypeError('阅读记录范围无效。')
   if (Object.hasOwn(devicePatch, 'sidebarRecentLimit')) {
     const sidebarRecentLimit = normalizeSidebarRecentLimit(devicePatch.sidebarRecentLimit)
     if (sidebarRecentLimit !== devicePatch.sidebarRecentLimit)
@@ -226,6 +247,10 @@ export function saveSettings(core: Core, patch: Json): Json {
     throw new TypeError('应用主题无效。')
   if (Object.hasOwn(devicePatch, 'gridCover3d') && typeof devicePatch.gridCover3d !== 'boolean')
     throw new TypeError('论文网格 3D 效果设置无效。')
+  if (Object.hasOwn(devicePatch, 'inspectorMode') && normalizeInspectorMode(devicePatch.inspectorMode) !== devicePatch.inspectorMode)
+    throw new TypeError('论文详情栏显示方式无效。')
+  if (Object.hasOwn(devicePatch, 'inspectorAutoOpen') && typeof devicePatch.inspectorAutoOpen !== 'boolean')
+    throw new TypeError('点击论文时自动展开详情栏的设置无效。')
   if (Object.hasOwn(devicePatch, 'wordbookLayout'))
     devicePatch.wordbookLayout = normalizeWordbookLayout(devicePatch.wordbookLayout)
   if (Object.hasOwn(devicePatch, 'onnxInferenceDevice'))

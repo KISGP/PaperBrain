@@ -16,7 +16,7 @@ export const SIDEBAR_RECENT_LIMIT = { def: 5, min: 1, max: 50 } as const
 
 /** 应用外观风格，与明暗和配色分开存储。 */
 export const UI_STYLE = {
-  def: 'classic',
+  def: 'glass',
   options: [
     { value: 'classic', label: '经典' },
     { value: 'glass', label: '玻璃' },
@@ -37,6 +37,41 @@ export const UI_MOTION = {
   def: 'system',
   options: ['system', 'full', 'reduce'],
 } as const
+
+/** 点击论文时默认保持详情栏的开合状态。 */
+export const DEFAULT_INSPECTOR_AUTO_OPEN = false
+
+/**
+ * @description 解析点击论文时自动展开详情栏的偏好。
+ * @param value 原始设置值。
+ * @returns 有效的布尔值或默认值。
+ */
+export function normalizeInspectorAutoOpen(value: unknown): boolean {
+  return typeof value === 'boolean'
+    ? value
+    : DEFAULT_INSPECTOR_AUTO_OPEN
+}
+
+/** 主窗口论文详情栏的显示方式。 */
+export const INSPECTOR_MODE = {
+  def: 'overlay',
+  options: [
+    { value: 'overlay', label: '浮窗' },
+    { value: 'push', label: '挤压' },
+  ],
+} as const
+
+/** 论文详情栏显示方式。 */
+export type InspectorMode = typeof INSPECTOR_MODE.options[number]['value']
+
+/**
+ * @description 从显示选项解析详情栏设置，旧配置默认使用浮窗。
+ * @param value 原始设置值。
+ * @returns 支持的显示方式或默认值。
+ */
+export function normalizeInspectorMode(value: unknown): InspectorMode {
+  return INSPECTOR_MODE.options.find(option => option.value === value)?.value ?? INSPECTOR_MODE.def
+}
 
 /** 词句收藏布局，独立于论文列表。 */
 export const WORDBOOK_LAYOUT = {

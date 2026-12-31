@@ -1,7 +1,17 @@
 /**
- * @description 阅读曲线展示的自然日数，包含今天。
+ * @description 阅读曲线可用的最大自然日数，包含今天。
  */
 export const READING_DAY_COUNT = 30
+
+export const DEFAULT_READING_RANGE = 7
+export const READING_RANGES = [DEFAULT_READING_RANGE, 14, READING_DAY_COUNT] as const
+
+/**
+ * @description 将阅读记录范围限制在可选天数内，旧配置默认显示近七天。
+ */
+export function readingRangeOf(value: unknown) {
+  return READING_RANGES.find(days => days === value) ?? DEFAULT_READING_RANGE
+}
 
 /** PDF 阅读器在一次上报周期内采集的进度证据。 */
 export interface ReadingDelta {

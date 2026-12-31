@@ -1,5 +1,5 @@
 /**
- * @description 设置页外观界面块：圆角面板、附件列表展开与列表布局。
+ * @description 设置页的界面布局与论文浏览偏好。
  */
 
 import { useApp } from '@renderer/app/hooks/useApp'
@@ -11,13 +11,17 @@ import { GroupCaption, SettingRow } from '@renderer/features/settings/ui'
 import { saveSetting } from '@renderer/lib/settings'
 import { useUiStore } from '@renderer/store/store'
 import { useThemeLayout } from '@renderer/themes/layout'
+import { READING_RANGES, readingRangeOf } from '@shared/lib/reading'
+import { INSPECTOR_MODE, normalizeInspectorAutoOpen, normalizeInspectorMode } from '@shared/lib/settingsMeta'
 
-/**
- * @description 外观界面块：圆角面板、同时展开附件列表与列表布局。
- */
+const readingOptions = READING_RANGES.map(value => ({ value, label: `近 ${value} 天` }))
+
 export default function InterfaceSection() {
   const { settings } = useApp()
   const listLayout = listLayoutOf(settings.listLayout)
+  const inspectorMode = normalizeInspectorMode(settings.inspectorMode)
+  const inspectorAutoOpen = normalizeInspectorAutoOpen(settings.inspectorAutoOpen)
+  const readingRange = readingRangeOf(settings.readingRangeDays)
   const gridCover3d = settings.gridCover3d === true
   const listMultiExpand = settings.listMultiExpand !== false
   const { configurablePanels } = useThemeLayout()
@@ -82,6 +86,45 @@ export default function InterfaceSection() {
               value={listLayout}
               options={LIST_LAYOUT_OPTIONS}
               onChange={saveListLayout}
+            />
+          )}
+        />
+        <SettingRow
+          label="论文详情栏显示方式"
+          control={(
+            <Segmented
+              label="论文详情栏显示方式"
+              value={inspectorMode}
+              options={INSPECTOR_MODE.options}
+              onChange={(mode) => {
+                if (mode !== inspectorMode)
+                  void saveSetting({ inspectorMode: mode })
+              }}
+            />
+          )}
+        />
+        <SettingRow
+          label="点击论文时自动展开详情栏"
+          control={(
+            <Switch
+              checked={inspectorAutoOpen}
+              label="点击论文时自动展开详情栏"
+              onChange={() => void saveSetting({ inspectorAutoOpen: !inspectorAutoOpen })}
+            />
+          )}
+        />
+        <SettingRow
+          label="阅读记录范围"
+          description="仅影响文献表中的阅读曲线，阅读时长始终显示累计时间。"
+          control={(
+            <Segmented
+              label="阅读记录范围"
+              value={readingRange}
+              options={readingOptions}
+              onChange={(days) => {
+                if (days !== readingRange)
+                  void saveSetting({ readingRangeDays: days })
+              }}
             />
           )}
         />
