@@ -723,10 +723,3 @@ export const PaperRowContent = React.memo((props: RowProps) => {
     />
   )
 })
-
-export function Row({ index, rowAt, ...props }: Omit<RowProps, 'row'> & {
-  index: number
-  rowAt: (index: number) => RowItem
-}) {
-  return <PaperRowContent {...props} row={rowAt(index)} />
-}

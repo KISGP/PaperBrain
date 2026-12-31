@@ -3,8 +3,8 @@
  */
 
 import { useApp } from '@renderer/app/hooks/useApp'
-import { Badge } from '@renderer/components/ui/Badge'
 import { Button } from '@renderer/components/ui/Button'
+import ButtonGroup from '@renderer/components/ui/ButtonGroup'
 import { Input } from '@renderer/components/ui/Input'
 import { ModalPresence } from '@renderer/components/ui/ModalShell'
 import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
@@ -70,7 +70,7 @@ function GroupNameInput({ name, onRename }: { name: string, onRename: (name: str
 
 export default function GroupView() {
   const activeGroupId = useUiStore(state => state.activeGroupId)
-  const { groups, groupCounts, clearPaperRows, renameGroup, deleteGroup, removeFromGroup } = useApp()
+  const { groups, groupCounts, renameGroup, deleteGroup, removeFromGroup } = useApp()
   const group = groups.find(g => g.id === activeGroupId) ?? null
   const groupCount = group
     ? (groupCounts[group.id] ?? 0)
@@ -106,7 +106,7 @@ export default function GroupView() {
 
   /** 分组管理按钮在内容区工具行展示 */
   const groupActions = (
-    <div className={cn('flex flex-none items-center [-webkit-app-region:no-drag]', skin.container)}>
+    <ButtonGroup size="sm" aria-label="分组操作" className={cn('group-actions flex-none [-webkit-app-region:no-drag]', skin.container)}>
       <Button
         type="button"
         variant="ghost"
@@ -127,7 +127,7 @@ export default function GroupView() {
       >
         <Trash2 />
       </Button>
-    </div>
+    </ButtonGroup>
   )
 
   if (!group) {
@@ -139,35 +139,25 @@ export default function GroupView() {
   }
 
   return (
-    <div className={cn('absolute inset-0 flex flex-col overflow-hidden', skin.panel)}>
-      {/* 成员列表复用完整论文列表，查询范围限定为当前分组。 */}
-      <div className="relative min-h-0 flex-1">
-        <PaperList
-          key={group.id}
-          onBackground={clearPaperRows}
-          filter={{ groupId: group.id }}
-          onRemoveFromGroup={onRemoveFromGroup}
-          emptyText="此分组还没有论文"
-          emptyAction={{
-            label: '添加到此分组',
-            onClick: () => setAdding(true),
-          }}
-          toolbarStart={(
-            <div className="flex min-w-0 flex-1 items-center">
-              <GroupNameInput
-                key={group.name}
-                name={group.name}
-                onRename={async name => (await renameGroup(group.id, name)).name}
-              />
-              <Badge variant="secondary" className={skin.Badge}>
-                {groupCount}
-              </Badge>
-            </div>
-          )}
-          toolbarEnd={groupActions}
-          showTotal={false}
-        />
-      </div>
+    <>
+      <PaperList
+        key={group.id}
+        filter={{ groupId: group.id }}
+        onRemoveFromGroup={onRemoveFromGroup}
+        emptyText="此分组还没有论文"
+        emptyAction={{
+          label: '添加到此分组',
+          onClick: () => setAdding(true),
+        }}
+        toolbarTitle={(
+          <GroupNameInput
+            key={group.name}
+            name={group.name}
+            onRename={async name => (await renameGroup(group.id, name)).name}
+          />
+        )}
+        toolbarEnd={groupActions}
+      />
 
       <ModalPresence>
         {adding
@@ -197,6 +187,6 @@ export default function GroupView() {
             )
           : null}
       </ModalPresence>
-    </div>
+    </>
   )
 }

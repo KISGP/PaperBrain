@@ -1,15 +1,16 @@
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
+import SubMenu from '@renderer/components/ui/SubMenu'
 import { CLOUD_DOCS_UPLOAD_TOAST_CLS } from '@renderer/features/cloud-docs/components/layout'
 import { uploadedDocumentQueryKeys } from '@renderer/features/cloud-docs/queryKeys'
 import { useCloudDocsConnections } from '@renderer/features/cloud-docs/useCloudDocsConnections'
 import { cn } from '@renderer/lib/cn'
 import { AttachmentCloudDocsMenu as skin } from '@renderer/themes/parts/papers'
-import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import { menuItemCls } from '@renderer/themes/shared/menu'
 import { CLOUD_DOCS_PROVIDER, type CloudDocsProvider, type CloudDocsUploadResult } from '@shared/cloudDocs/provider'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, CloudUpload } from 'lucide-react'
+import { CloudUpload } from 'lucide-react'
 import { type ReactNode } from 'react'
 import toast from 'react-hot-toast'
 
@@ -111,22 +112,13 @@ export default function AttachmentCloudDocsMenu({ paperId, fileName }: { paperId
   }
 
   return (
-    <ContextMenu.Sub>
-      <ContextMenu.SubTrigger className={menuItemCls(false)}>
-        <CloudUpload aria-hidden="true" className={skin.CloudUpload} />
-        上传到云文档
-        <ChevronRight aria-hidden="true" className={skin.ChevronRight} />
-      </ContextMenu.SubTrigger>
-      <ContextMenu.Portal>
-        <ContextMenu.SubContent className={MENU_PANEL_CLS} sideOffset={4}>
-          {connectedProviders.map(({ id, label, icon }) => (
-            <ContextMenu.Item key={id} className={menuItemCls(false)} onSelect={() => void upload(id, label)}>
-              <BrandIcon source={icon} className={cn('shrink-0 object-contain', skin.BrandIcon)} />
-              {label}
-            </ContextMenu.Item>
-          ))}
-        </ContextMenu.SubContent>
-      </ContextMenu.Portal>
-    </ContextMenu.Sub>
+    <SubMenu menu={ContextMenu} label="上传到云文档" icon={<CloudUpload aria-hidden="true" className={skin.CloudUpload} />}>
+      {connectedProviders.map(({ id, label, icon }) => (
+        <ContextMenu.Item key={id} className={menuItemCls(false)} onSelect={() => void upload(id, label)}>
+          <BrandIcon source={icon} className={cn('shrink-0 object-contain', skin.BrandIcon)} />
+          {label}
+        </ContextMenu.Item>
+      ))}
+    </SubMenu>
   )
 }

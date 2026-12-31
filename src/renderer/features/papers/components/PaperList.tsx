@@ -1,21 +1,13 @@
 import type React from 'react'
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
-import { ModalPresence } from '@renderer/components/ui/ModalShell'
-import ConfirmDialog from '@renderer/components/widget/ConfirmDialog'
-import OverleafProjectDialog from '@renderer/features/latex/components/OverleafProjectDialog'
-import { overleafBindingsQueryOptions } from '@renderer/features/latex/lib/overleafQueries'
-import BatchBar from '@renderer/features/papers/components/BatchBar'
-import DeleteConfirmDialog from '@renderer/features/papers/components/DeleteConfirmDialog'
-import ListLayoutSwitch from '@renderer/features/papers/components/ListLayoutToggle'
 import ListPane from '@renderer/features/papers/components/ListPane'
 import PaperCardList from '@renderer/features/papers/components/PaperCardList'
-import { PaperDeleteDialog } from '@renderer/features/papers/components/PaperDeleteDialog'
+import PaperListOverlays, { type PaperListDialog } from '@renderer/features/papers/components/PaperListOverlays'
+import PaperListToolbar from '@renderer/features/papers/components/PaperListToolbar'
 import PaperTable, { type PaperTableHandle } from '@renderer/features/papers/components/PaperTable'
-import ResetSortButton from '@renderer/features/papers/components/ResetSortButton'
-import { TitleTranslationMenu } from '@renderer/features/papers/components/TitleTranslationMenu'
-import TranslateRangeDialog from '@renderer/features/papers/components/TranslateRangeDialog'
 import useAttachments from '@renderer/features/papers/hooks/useAttachments'
+import { usePaperSelection } from '@renderer/features/papers/hooks/usePaperSelection'
 import { type PaperWindow, usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
 import { moveOrCopyAttachment } from '@renderer/features/papers/lib/attachmentTransfer'
 import { listLayoutOf } from '@renderer/features/papers/lib/listLayout'
@@ -27,16 +19,10 @@ import { tasksByPaper, useDownloads } from '@renderer/store/downloads'
 import { useUiStore } from '@renderer/store/store'
 import { PaperList as skin } from '@renderer/themes/parts/papers'
 import { buildTagIndex } from '@shared/lib/paperOrder'
-import { type BulkPaperSpec, type Paper, type PaperFilter, type PaperSortDir, type PaperSortKey } from '@shared/types'
-import { useQueryClient } from '@tanstack/react-query'
-import { CheckSquare } from 'lucide-react'
+import { normalizeInspectorAutoOpen } from '@shared/lib/settingsMeta'
+import { type Paper, type PaperFilter, type PaperSortDir, type PaperSortKey } from '@shared/types'
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-
-/**
- * @description 待选择翻译页码的 PDF 附件。
- */
-interface TranslatePrompt { attachmentId: string, fileName: string }
 
 /**
  * @description 消费检索页的论文跳转请求：选中已生效，这里负责滚动定位到该行
@@ -109,23 +95,19 @@ function PaperJumpController({
 }
 
 export default function PaperList({
-  onBackground,
   filter = null,
   onRemoveFromGroup,
   emptyText = '还没有论文，先从检索或网页入库添加',
   emptyAction,
-  toolbarStart,
+  toolbarTitle,
   toolbarEnd,
-  showTotal = true,
 }: {
-  onBackground: () => void
   filter?: PaperFilter | null
   onRemoveFromGroup?: (paper: Paper) => void
   emptyText?: string
   emptyAction?: { label: string, onClick: () => void }
-  toolbarStart?: React.ReactNode
+  toolbarTitle?: React.ReactNode
   toolbarEnd?: React.ReactNode
-  showTotal?: boolean
 }) {
   const selId = useUiStore(state => state.selId)
   const sortKey = useListColumnsStore(state => state.sortKey)
@@ -150,9 +132,7 @@ export default function PaperList({
   const cancelDownload = useDownloads(s => s.cancel)
   const cancelCopy = useDownloads(s => s.cancelAttachmentCopy)
   const tasksByPaperId = useMemo(() => tasksByPaper(tasks), [tasks])
-  const inspectorOpen = useUiStore(s => s.inspectorOpen)
   const activatePaper = useUiStore(s => s.activatePaper)
-  const togglePaperRow = useUiStore(s => s.togglePaperRow)
   const clearPaperRows = useUiStore(s => s.clearPaperRows)
   /** 展开态为列表视图状态（与 selId 同层存 uiStore）。 */
   const expandedIds = useUiStore(s => s.expandedIds)
@@ -160,24 +140,11 @@ export default function PaperList({
   const previouslyExpandedRef = useRef<ReadonlySet<string>>(new Set())
   const listRef = useRef<PaperTableHandle>(null)
   const [cardViewport, setCardViewport] = useState<HTMLDivElement | null>(null)
-  /** 多选集合（逐行勾选；批量操作用，视图内临时态） */
-  const [selected, setSelected] = useState<Set<string>>(() => new Set())
-  /** 全选模式下的排除集合（按当前查询范围全选，逐行取消即记入排除） */
-  const [excluded, setExcluded] = useState<Set<string>>(() => new Set())
-  /** 是否按查询范围全选（跨页选中，不持有全库 id） */
-  const [selectAll, setSelectAll] = useState(false)
-  /** 多选模式（与卡片布局一致：默认不显示复选框，进入多选后行首才出现复选框） */
-  const [selectMode, setSelectMode] = useState(false)
+  const selection = usePaperSelection(filter, win.total)
+  const { selectMode, isRowSelected, toggleSelect, removeFromSelection } = selection
+  const autoOpenInspector = !selectMode && normalizeInspectorAutoOpen(settings.inspectorAutoOpen)
   const folderStateRef = useRef(new Map<string, Set<string>>())
-  /** 待确认删除的论文（行菜单「删除论文」→ 对话框确认） */
-  const [delPrompt, setDelPrompt] = useState<Paper | null>(null)
-  const [bulkDeletePrompt, setBulkDeletePrompt] = useState<{ spec: BulkPaperSpec, count: number } | null>(null)
-  const [bulkDeleting, setBulkDeleting] = useState(false)
-  const [translatePrompt, setTranslatePrompt] = useState<TranslatePrompt | null>(null)
-  const [folderDeletePrompt, setFolderDeletePrompt] = useState<{ paperId: string, path: string } | null>(null)
-  const [folderDeleteBusy, setFolderDeleteBusy] = useState(false)
-  const [overleafPaperId, setOverleafPaperId] = useState<string | null>(null)
-  const queryClient = useQueryClient()
+  const [dialog, setDialog] = useState<PaperListDialog | null>(null)
 
   const cancelAttachmentCopy = useCallback((batchId: string) => {
     void cancelCopy(batchId).catch((error: unknown) => {
@@ -185,24 +152,19 @@ export default function PaperList({
     })
   }, [cancelCopy])
 
+  const attachments = useAttachments(activatePaper, allowMultipleExpanded)
   const {
     attach,
     editing,
-    deletePrompt,
-    dontAsk,
-    setDontAsk,
     dropTargetId,
     load,
     setEditing,
-    setDeletePrompt,
     onFileClick,
     createTextAttachment,
     createLatexProject,
-    translateFile,
     generateLayoutFile,
     exportMarkdown,
     deleteFile,
-    confirmDelete,
     retryDownload,
     openWithDefault,
     revealAttachment,
@@ -210,10 +172,10 @@ export default function PaperList({
     startRename,
     cancelRename,
     commitRename,
-  } = useAttachments(activatePaper, allowMultipleExpanded)
+  } = attachments
   const openTranslatePrompt = useCallback(
     (_paperId: string, attachmentId: string, fileName: string) => {
-      setTranslatePrompt({ attachmentId, fileName })
+      setDialog({ kind: 'translate', attachmentId, fileName })
     },
     [],
   )
@@ -233,81 +195,30 @@ export default function PaperList({
   const onPaperClick = useCallback(
     (id: string) => {
       setEditing(null)
-      togglePaperRow(id, allowMultipleExpanded)
-    },
-    [setEditing, togglePaperRow, allowMultipleExpanded],
-  )
-
-  /** 卡片布局点击：只切换选中并打开详情，不展开附件（卡片无附件行） */
-  const onCardClick = useCallback(
-    (id: string) => {
-      setEditing(null)
-      setSelId(useUiStore.getState().selId === id
-        ? null
-        : id)
-    },
-    [setSelId, setEditing],
-  )
-
-  /** 切换单篇选中态（多选批量用）；全选模式下记入排除集合 */
-  const toggleSelect = useCallback(
-    (id: string) => {
-      if (selectAll) {
-        setExcluded((prev) => {
-          const next = new Set(prev)
-          if (next.has(id))
-            next.delete(id)
-          else next.add(id)
-          return next
-        })
-        return
+      const ui = useUiStore.getState()
+      const opening = autoOpenInspector && !ui.inspectorOpen
+      // 重新展开详情时保留选中状态，避免再次点击同一行收起附件。
+      if (layout === 'table') {
+        if (opening)
+          ui.activatePaper(id, allowMultipleExpanded)
+        else
+          ui.togglePaperRow(id, allowMultipleExpanded)
       }
-      setSelected((prev) => {
-        const next = new Set(prev)
-        if (next.has(id))
-          next.delete(id)
-        else next.add(id)
-        return next
-      })
+      else {
+        ui.setSelId(!opening && ui.selId === id
+          ? null
+          : id)
+      }
+      if (opening)
+        ui.setInspectorOpen(true)
     },
-    [selectAll],
+    [
+      setEditing,
+      autoOpenInspector,
+      layout,
+      allowMultipleExpanded,
+    ],
   )
-
-  /** 切换全选：按当前查询范围选中全库，清空逐行选择 */
-  const toggleSelectAll = useCallback(() => {
-    setSelectAll((prev) => {
-      if (prev)
-        return false
-      setSelected(new Set())
-      setExcluded(new Set())
-      return true
-    })
-  }, [])
-
-  /** 清空多选 */
-  const clearSelect = useCallback(() => {
-    setSelected(new Set())
-    setExcluded(new Set())
-    setSelectAll(false)
-  }, [])
-
-  /** 从当前查询范围移出的论文不再占用多选集合。 */
-  const removeFromSelection = useCallback((paperId: string) => {
-    setSelected((prev) => {
-      if (!prev.has(paperId))
-        return prev
-      const next = new Set(prev)
-      next.delete(paperId)
-      return next
-    })
-    setExcluded((prev) => {
-      if (!prev.has(paperId))
-        return prev
-      const next = new Set(prev)
-      next.delete(paperId)
-      return next
-    })
-  }, [])
 
   const handleToggleGroup = useCallback(
     (paper: Paper, groupId: string, joined: boolean) => {
@@ -325,53 +236,6 @@ export default function PaperList({
     },
     [onRemoveFromGroup, removeFromSelection],
   )
-
-  /** 行是否处于选中态（全选模式下按排除集合判定） */
-  const isRowSelected = useCallback(
-    (id: string) => (selectAll
-      ? !excluded.has(id)
-      : selected.has(id)),
-    [selectAll, excluded, selected],
-  )
-
-  /** 批量操作范围：全选 → 查询范围 + 排除；逐行 → 显式 id */
-  const bulkSpec = useMemo<BulkPaperSpec>(
-    () =>
-      selectAll
-        ? {
-            scope: 'filter',
-            filter,
-            excludeIds: [...excluded],
-          }
-        : {
-            scope: 'ids',
-            ids: [...selected],
-          },
-    [filter, selectAll, excluded, selected],
-  )
-
-  /** 已选条数（全选按全库总数减排除） */
-  const selectCount = selectAll
-    ? Math.max(0, win.total - excluded.size)
-    : selected.size
-
-  const confirmBulkDelete = async () => {
-    if (!bulkDeletePrompt || bulkDeleting)
-      return
-    setBulkDeleting(true)
-    try {
-      const deleted = await bulkDelete(bulkDeletePrompt.spec)
-      toast.success(`已删除 ${deleted} 篇论文`)
-      setBulkDeletePrompt(null)
-      clearSelect()
-    }
-    catch (e) {
-      toast.error(String((e as Error)?.message || e))
-    }
-    finally {
-      setBulkDeleting(false)
-    }
-  }
 
   const renameAttachmentFolder = useCallback(
     async (paperId: string, folderPath: string, newName: string): Promise<boolean> => {
@@ -397,29 +261,6 @@ export default function PaperList({
     [load],
   )
 
-  const confirmDeleteAttachmentFolder = useCallback(async () => {
-    const prompt = folderDeletePrompt
-    if (!prompt)
-      return
-    setFolderDeleteBusy(true)
-    try {
-      const result = await window.api.deleteAttachmentFolder(prompt.paperId, prompt.path)
-      if (result?.error) {
-        toast.error(result.error)
-        return
-      }
-      toast.success('文件夹已移入回收站')
-      setFolderDeletePrompt(null)
-      void load(prompt.paperId)
-    }
-    catch (e) {
-      toast.error(String((e as Error)?.message || e))
-    }
-    finally {
-      setFolderDeleteBusy(false)
-    }
-  }, [folderDeletePrompt, load])
-
   const moveAttachment = useCallback(
     async (
       sourcePaperId: string,
@@ -440,14 +281,44 @@ export default function PaperList({
     [load],
   )
 
-  const data = useMemo(
+  const paperActions = useMemo(
     () => ({
       selId,
       onPaperClick,
+      onCreateLatex: createLatexProject,
+      onCreateOverleaf: (paperId: string) => setDialog({ kind: 'overleaf', paperId }),
+      onRefreshAttachments: load,
+      onRevealPaperFolder: revealPaperFolder,
+      groups,
+      onToggleGroup: handleToggleGroup,
+      onRemoveFromGroup: onRemoveFromGroup ? handleRemoveFromGroup : undefined,
+      onDeletePaper: (paper: Paper) => setDialog({ kind: 'deletePaper', paperId: paper.id }),
+      onTogglePin: togglePinnedPaper,
+      isSelected: selectMode ? isRowSelected : undefined,
+      onToggleSelect: selectMode ? toggleSelect : undefined,
+    }),
+    [
+      selId,
+      onPaperClick,
+      createLatexProject,
+      load,
+      revealPaperFolder,
+      groups,
+      handleToggleGroup,
+      handleRemoveFromGroup,
+      onRemoveFromGroup,
+      togglePinnedPaper,
+      isRowSelected,
+      selectMode,
+      toggleSelect,
+    ],
+  )
+
+  const tableActions = useMemo(
+    () => ({
+      ...paperActions,
       onFileClick,
       onCreateTextAttachment: createTextAttachment,
-      onCreateLatex: createLatexProject,
-      onCreateOverleaf: setOverleafPaperId,
       onTranslateFile: openTranslatePrompt,
       onGenerateLayoutFile: generateLayoutFile,
       onExportMarkdown: exportMarkdown,
@@ -465,25 +336,14 @@ export default function PaperList({
       onSetMainFile: setMainFile,
       onRenameAttachmentFolder: renameAttachmentFolder,
       onDeleteAttachmentFolder: (paperId: string, path: string) =>
-        setFolderDeletePrompt({ paperId, path }),
-      onRefreshAttachments: load,
-      onRevealPaperFolder: revealPaperFolder,
+        setDialog({ kind: 'deleteFolder', paperId, path }),
       onMoveAttachment: moveAttachment,
-      groups: groups.map(g => ({ id: g.id, name: g.name })),
-      onToggleGroup: handleToggleGroup,
-      onRemoveFromGroup: onRemoveFromGroup ? handleRemoveFromGroup : undefined,
-      onDeletePaper: setDelPrompt,
-      onTogglePin: togglePinnedPaper,
       tagIndex,
-      isSelected: selectMode ? isRowSelected : undefined,
-      onToggleSelect: selectMode ? toggleSelect : undefined,
     }),
     [
-      selId,
-      onPaperClick,
+      paperActions,
       onFileClick,
       createTextAttachment,
-      createLatexProject,
       openTranslatePrompt,
       generateLayoutFile,
       exportMarkdown,
@@ -500,23 +360,12 @@ export default function PaperList({
       revealAttachment,
       setMainFile,
       renameAttachmentFolder,
-      setFolderDeletePrompt,
-      load,
-      revealPaperFolder,
       moveAttachment,
-      groups,
-      handleToggleGroup,
-      handleRemoveFromGroup,
-      onRemoveFromGroup,
-      togglePinnedPaper,
       tagIndex,
-      isRowSelected,
-      selectMode,
-      toggleSelect,
     ],
   )
 
-  /** 列表键盘导航：方向键移动选中并滚动入视；Enter 执行论文行点击行为；Esc 清除选中并收起附件列表。 */
+  /** 列表键盘导航：方向键移动选中并滚动入视；Esc 清除选中并收起附件列表。 */
   const onKeyDown = (e: React.KeyboardEvent): void => {
     const t = e.target as HTMLElement | null
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))
@@ -580,83 +429,21 @@ export default function PaperList({
 
   return (
     <div
-      className={cn('absolute inset-0 flex flex-col overflow-hidden', skin.panel)}
+      className={cn('paper-list absolute inset-0 flex flex-col overflow-hidden', skin.panel)}
       onKeyDown={onKeyDown}
       onClick={(e) => {
         if (e.target === e.currentTarget)
-          onBackground()
+          clearPaperRows()
       }}
     >
-      {/* 不带拖拽区：app-region 按树序并集结算，工具行的 drag 会盖回浮动窗控的 no-drag；条带拖拽由顶栏行兜底 */}
-      <div
-        className={cn(
-          'relative z-40 flex h-11 flex-none items-center',
-          skin.container,
-          'paper-toolbar',
-          inspectorOpen ? skin.container2 : skin.container3,
-          toolbarStart ? skin.container4 : skin.container5,
-        )}
-      >
-        {toolbarStart}
-        <div className={cn('library-actions flex min-w-0 items-center', skin.container)}>
-          <ListLayoutSwitch />
-          <Button
-            variant="ghost"
-            type="button"
-            size="icon-sm"
-            aria-pressed={selectMode}
-            aria-label="多选"
-            title="多选"
-            onClick={() => {
-              setSelectMode((v) => {
-                const nv = !v
-                if (!nv)
-                  clearSelect()
-                return nv
-              })
-            }}
-            className={cn('[-webkit-app-region:no-drag]', selectMode && skin.action)}
-          >
-            <CheckSquare />
-          </Button>
-          <TitleTranslationMenu filter={filter} />
-          <ResetSortButton />
-          {selectMode
-            ? (
-                <Button
-                  variant="ghost"
-                  type="button"
-                  size="sm"
-                  aria-pressed={selectAll}
-                  className={cn(
-                    '[-webkit-app-region:no-drag]',
-                    skin.action2,
-                    selectAll && skin.action,
-                  )}
-                  onClick={toggleSelectAll}
-                >
-                  <CheckSquare />
-                  {selectAll ? '取消全选' : '全选'}
-                </Button>
-              )
-            : null}
-        </div>
-        <div className={cn('flex flex-none items-center', skin.container6)}>
-          {showTotal
-            ? (
-                <span className={skin.hint}>
-                  共
-                  {' '}
-                  {win.total}
-                  {' '}
-                  篇
-                </span>
-              )
-            : null}
-          {toolbarEnd}
-        </div>
-      </div>
-      <div className="relative min-h-0 flex-1">
+      <PaperListToolbar
+        toolbarTitle={toolbarTitle}
+        toolbarEnd={toolbarEnd}
+        filter={filter}
+        total={win.total}
+        selection={selection}
+      />
+      <div className="paper-list-content relative min-h-0 flex-1">
         {win.total === 0
           ? (
               <div className={cn('flex flex-col items-center text-center', skin.hint2)}>
@@ -696,20 +483,8 @@ export default function PaperList({
                     total={win.total}
                     paperAt={win.paperAt}
                     ensureRange={win.ensureRange}
-                    selId={selId}
-                    onPaperClick={onCardClick}
-                    groups={groups}
-                    onToggleGroup={handleToggleGroup}
-                    onRemoveFromGroup={onRemoveFromGroup ? handleRemoveFromGroup : undefined}
-                    onDeletePaper={setDelPrompt}
-                    onTogglePin={togglePinnedPaper}
-                    onCreateLatex={createLatexProject}
-                    onCreateOverleaf={setOverleafPaperId}
-                    onRefreshAttachments={load}
-                    onRevealPaperFolder={revealPaperFolder}
+                    {...paperActions}
                     selectMode={selectMode}
-                    isSelected={selectMode ? isRowSelected : undefined}
-                    onToggleSelect={toggleSelect}
                   />
                 </>
               )
@@ -733,7 +508,7 @@ export default function PaperList({
                         attachments={attach}
                         tasks={tasksByPaperId}
                         folderState={folderStateRef.current}
-                        actions={data}
+                        actions={tableActions}
                         tableRef={listRef}
                       />
                     </>
@@ -742,132 +517,15 @@ export default function PaperList({
               )}
       </div>
 
-      {selectCount > 0
-        ? (
-            <BatchBar
-              spec={bulkSpec}
-              count={selectCount}
-              deleting={bulkDeleting}
-              onDelete={() => setBulkDeletePrompt({ spec: bulkSpec, count: selectCount })}
-              onClear={clearSelect}
-            />
-          )
-        : null}
-
-      <ModalPresence>
-        {bulkDeletePrompt
-          ? (
-              <PaperDeleteDialog
-                count={bulkDeletePrompt.count}
-                busy={bulkDeleting}
-                onConfirm={() => void confirmBulkDelete()}
-                onCancel={() => setBulkDeletePrompt(null)}
-              />
-            )
-          : null}
-      </ModalPresence>
-
-      <ModalPresence>
-        {translatePrompt
-          ? (
-              <TranslateRangeDialog
-                key={translatePrompt.attachmentId}
-                fileName={translatePrompt.fileName}
-                onCancel={() => setTranslatePrompt(null)}
-                onConfirm={(pageRange) => {
-                  translateFile(
-                    translatePrompt.attachmentId,
-                    pageRange,
-                  )
-                  setTranslatePrompt(null)
-                }}
-              />
-            )
-          : null}
-      </ModalPresence>
-
-      <ModalPresence>
-        {deletePrompt
-          ? (
-              <DeleteConfirmDialog
-                prompt={deletePrompt}
-                dontAsk={dontAsk}
-                onDontAsk={setDontAsk}
-                onCancel={() => setDeletePrompt(null)}
-                onConfirm={confirmDelete}
-              />
-            )
-          : null}
-      </ModalPresence>
-
-      <ModalPresence>
-        {delPrompt
-          ? (
-              <PaperDeleteDialog
-                count={1}
-                onConfirm={() => {
-                  const id = delPrompt.id
-                  setSelected((prev) => {
-                    if (!prev.has(id))
-                      return prev
-                    const next = new Set(prev)
-                    next.delete(id)
-                    return next
-                  })
-                  setExcluded((prev) => {
-                    if (!prev.has(id))
-                      return prev
-                    const next = new Set(prev)
-                    next.delete(id)
-                    return next
-                  })
-                  void deletePaper(id)
-                  setDelPrompt(null)
-                }}
-                onCancel={() => setDelPrompt(null)}
-              />
-            )
-          : null}
-      </ModalPresence>
-
-      <ModalPresence>
-        {overleafPaperId && (
-          <OverleafProjectDialog
-            key={overleafPaperId}
-            paperId={overleafPaperId}
-            onClose={() => setOverleafPaperId(null)}
-            onImported={({ directory, fileName }) => {
-              setOverleafPaperId(null)
-              activatePaper(overleafPaperId, allowMultipleExpanded)
-              void queryClient.invalidateQueries({ queryKey: overleafBindingsQueryOptions.queryKey })
-              toast.success(`已导入并绑定「${directory}」`)
-              void window.api.openReader(overleafPaperId, fileName).catch((error: unknown) => {
-                toast.error(`打开 LaTeX 工作区失败：${error instanceof Error
-                  ? error.message
-                  : String(error)}`)
-              })
-            }}
-          />
-        )}
-      </ModalPresence>
-
-      <ModalPresence>
-        {folderDeletePrompt
-          ? (
-              <ConfirmDialog
-                title="删除文件夹？"
-                confirmText="移入回收站"
-                busy={folderDeleteBusy}
-                onConfirm={() => void confirmDeleteAttachmentFolder()}
-                onCancel={() => setFolderDeletePrompt(null)}
-              >
-                <div className={cn('break-all', skin.container7)}>
-                  {folderDeletePrompt.path}
-                </div>
-              </ConfirmDialog>
-            )
-          : null}
-      </ModalPresence>
+      <PaperListOverlays
+        dialog={dialog}
+        setDialog={setDialog}
+        selection={selection}
+        attachments={attachments}
+        deletePaper={deletePaper}
+        bulkDelete={bulkDelete}
+        allowMultipleExpanded={allowMultipleExpanded}
+      />
     </div>
   )
 }

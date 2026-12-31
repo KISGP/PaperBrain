@@ -354,7 +354,7 @@ export function visibleColumns(order: ColumnId[], hidden: ColumnId[]): ColumnDef
  * @param widths 手动调整的偏好宽度。
  * @param override 拖动分隔线时的实测快照。
  * @returns 表头和行共用的 CSS 轨道定义。
- * @remarks 先保留所有列下限，再依次分给标题、手动调整的列、日期列和其他列。
+ * @remarks 先保留所有列下限，再依次分给标题、手动调整的列、日期列和其他列。隐藏原题时译文接替标题。
  * 同级按可增长量分配。每段增长总量不超过新增空间，标题吸收余量，极窄时保留下限并裁切。
  */
 export function gridTemplate(
@@ -362,6 +362,7 @@ export function gridTemplate(
   widths: Partial<Record<ColumnId, number>>,
   override?: Partial<Record<ColumnId, number>>,
 ): string {
+  const titleColumn = cols.find(col => col.flex) ?? cols.find(col => col.id === 'titleTranslation')
   const tracks = new Map<ColumnId, string>()
   let reserved = 0
   const manual: ColumnDef[] = []
@@ -369,7 +370,7 @@ export function gridTemplate(
   const other: ColumnDef[] = []
   for (const col of cols) {
     const min = minWidthOf(col.id)
-    if (col.flex) {
+    if (col === titleColumn) {
       reserved += widths[col.id] ?? col.width ?? min
       tracks.set(col.id, `minmax(${min}px, 1fr)`)
       continue

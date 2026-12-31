@@ -82,7 +82,7 @@ export interface PaperCardListProps {
   onToggleGroup: (p: Paper, groupId: string, joined: boolean) => void
   /** 把论文移出当前分组（仅分组视图传入） */
   onRemoveFromGroup?: (p: Paper) => void
-  /** 删除论文（仅全库论文视图传入，点击后由调用方弹确认框） */
+  /** 删除论文前由列表统一确认。 */
   onDeletePaper?: (p: Paper) => void
   /** 切换论文置顶状态。 */
   onTogglePin?: (p: Paper) => void
@@ -303,6 +303,10 @@ const PaperCard = memo(({
               key={p.id}
               paper={p}
               coverClass={coverClass}
+              onFlip={() => {
+                if (!active)
+                  onPaperClick(p.id)
+              }}
               onRevealPaperFolder={onRevealPaperFolder}
             />
           )

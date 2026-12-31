@@ -62,10 +62,7 @@ export const LibraryManagePage = {
 export const TagView = {
   panel: 'classic:bg-panel',
   hint: 'classic:text-sm classic:text-faint',
-  workspaceBar: 'classic:gap-2 classic:pr-titlebar-reserve classic:pl-pane-label',
-  label: 'classic:size-2 classic:rounded-full',
   heading: 'classic:truncate classic:text-md classic:font-semibold classic:text-text',
-  hint2: 'classic:text-sm classic:text-faint classic:tabular-nums',
 }
 
 export const VenueTags = {

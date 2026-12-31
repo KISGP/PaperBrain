@@ -33,6 +33,7 @@ import { isPaperView, useUiStore } from '@renderer/store/store'
 import { InspectorDrawer as skin } from '@renderer/themes/parts/papers'
 import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
 import { authorsText } from '@shared/lib/paperOrder'
+import { normalizeInspectorMode } from '@shared/lib/settingsMeta'
 import { type PaperDetail, type PaperPage } from '@shared/types'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
@@ -83,7 +84,8 @@ export default function InspectorDrawer() {
   const selId = useUiStore(state => state.selId)
   const view = useUiStore(state => state.view)
   const inspectorOpen = useUiStore(state => state.inspectorOpen)
-  const { tags, venues, setSelId, patchPaper, deletePaper, setInspectorOpen } = useApp()
+  const { tags, venues, settings, setSelId, patchPaper, deletePaper, setInspectorOpen } = useApp()
+  const inspectorMode = normalizeInspectorMode(settings.inspectorMode)
   const qc = useQueryClient()
   const elRef = useRef<HTMLElement | null>(null)
   const [panelWidth, setPanelWidth] = useState(readInspectorWidth)
@@ -117,41 +119,41 @@ export default function InspectorDrawer() {
   const setEditOpen = useCallback((value: boolean) => {
     setPaperDialogState(current => ({ ...current, editOpen: value }))
   }, [])
-  /* 显隐只归顶栏开关；「论文类」视图之外临时收起，开关状态不变；图谱浮层要求已选中论文（点节点才弹，残留开关态不凭空弹窗） */
+  // 离开论文视图时保留开合状态。图谱中只有选中论文才显示详情。
   const inPaperView = isPaperView(view)
-  /* 图谱视图宿主切换为右侧悬浮弹层（portal 压过顶栏拖拽条带），其余视图保持停靠栏 */
-  const floating = view === 'graph'
-  const open = inspectorOpen && inPaperView && (!floating || !!selId)
-  const thumbReady = open && (floating || (selId != null && thumbReadyPaperId === selId))
+  // 只有图谱使用带遮罩的弹层。列表的两种布局共用工作区详情栏，允许直接选中另一篇论文。
+  const isGraph = view === 'graph'
+  const open = inspectorOpen && inPaperView && (!isGraph || !!selId)
+  const thumbReady = open && (isGraph || (selId != null && thumbReadyPaperId === selId))
   /* 悬浮宿主在开合动画期间保持挂载。 */
   const [floatMounted, setFloatMounted] = useState(false)
-  if (floating && open && !floatMounted)
+  if (isGraph && open && !floatMounted)
     setFloatMounted(true)
-  if (!floating && floatMounted)
+  if (!isGraph && floatMounted)
     setFloatMounted(false)
   const canAnimateFloatExit = Boolean(
-    floating
+    isGraph
     && !open
     && floatMounted
     && prevOpenRef.current
     && !isUiMotionReduced(),
   )
-  const showFloating = floating && floatMounted && (open || canAnimateFloatExit)
+  const showFloating = isGraph && floatMounted && (open || canAnimateFloatExit)
   const floatBackdropRef = useRef<HTMLDivElement | null>(null)
-  // 停靠时由 CSS 负责开合，首次展开等尺寸稳定后再解码缩略图。
+  // 工作区详情栏由 CSS 负责开合，首次展开等尺寸稳定后再解码缩略图。
   useLayoutEffect(() => {
     prevOpenRef.current = open
     const el = elRef.current
-    if (floating || !open || !el || !selId)
+    if (isGraph || !open || !el || !selId)
       return
     return onPanelSettled(el, 'width', () => setThumbReadyPaperId(selId))
-  }, [open, selId, floating])
+  }, [open, selId, isGraph])
 
   /* 悬浮宿主进出动画（淡入+右滑入 0.2s，遮罩同步淡入；关闭反向播放后卸载）：
      快速关-开时 killTweensOf 让 enter 覆盖进行中的 exit（其 onComplete 随之取消、保持挂载）；
      reduced-motion 或元素缺失时直接挂/卸。 */
   useEffect(() => {
-    if (!floating || open)
+    if (!isGraph || open)
       return
     const el = elRef.current
     const backdrop = floatBackdropRef.current
@@ -172,12 +174,12 @@ export default function InspectorDrawer() {
       overwrite: true,
       onComplete: () => setFloatMounted(false),
     })
-  }, [open, floating])
+  }, [open, isGraph])
 
   useLayoutEffect(() => {
     const el = elRef.current
     const backdrop = floatBackdropRef.current
-    if (!floating || !floatMounted || !open || !el || !backdrop || isUiMotionReduced())
+    if (!isGraph || !floatMounted || !open || !el || !backdrop || isUiMotionReduced())
       return
     gsap.fromTo(
       backdrop,
@@ -200,7 +202,7 @@ export default function InspectorDrawer() {
         overwrite: true,
       },
     )
-  }, [floating, floatMounted, open])
+  }, [isGraph, floatMounted, open])
 
   const commitWidth = (width: number) => {
     setPanelWidth(width)
@@ -222,7 +224,7 @@ export default function InspectorDrawer() {
         dragRef.current = null
       }
     }
-  }, [open, floating, panelWidth])
+  }, [open, isGraph, panelWidth])
 
   const onResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = elRef.current
@@ -321,18 +323,18 @@ export default function InspectorDrawer() {
   // 缩略图挂载条件：开合动画结束（thumbReady）且图表区展开
   const showThumbs = thumbReady && !figuresCollapsed
 
-  /* 内容体：身份区与各 Section，停靠栏与悬浮弹层两宿主共用（详情未到时为 null） */
+  // 工作区详情栏与图谱弹层共用内容。
   const contentBody = p
     ? (
         <div
           className={cn(
-            'size-full min-w-0 overflow-y-auto',
+            'inspector-content size-full min-w-0 overflow-y-auto',
             skin.panel,
-            !floating && skin.divBorderL,
+            !isGraph && skin.divBorderL,
           )}
         >
           {/* 身份区：标题/作者/venue·年 + 阅读进度环 + 顶部图标操作行（随内容滚动） */}
-          <div className={cn('relative z-40 [-webkit-app-region:no-drag]', skin.pb3)}>
+          <div className={cn('inspector-heading relative z-40 [-webkit-app-region:no-drag]', skin.pb3)}>
             <div className={cn('flex items-center justify-between', skin.container)}>
               <span className={skin.hint}>论文详情</span>
             </div>
@@ -525,7 +527,7 @@ export default function InspectorDrawer() {
     </>
   )
 
-  if (!floating) {
+  if (!isGraph) {
     return (
       <>
         <aside
@@ -533,26 +535,17 @@ export default function InspectorDrawer() {
           className={cn('workspace-inspector relative flex-none overflow-hidden', skin.aside)}
           style={{ '--inspector-width': `${panelWidth}px` } as React.CSSProperties}
           inert={!open}
+          data-mode={inspectorMode}
           aria-live="polite"
           aria-hidden={!open}
         >
-          {!p
-            ? (
-          /* 未选中占位态：开关开着但没有选中论文时给出指引 */
-                open
-                  ? (
-                      <div className={cn('flex size-full flex-col items-center justify-center text-center', skin.divBorderL2)}>
-                        <PanelRight size={20} className={skin.PanelRight} />
-                        <span className={skin.hint2}>
-                          在列表中选择一篇论文查看详情
-                        </span>
-                      </div>
-                    )
-                  : null
-              )
-            : (
-                contentBody
-              )}
+          {contentBody}
+          {open && !p && (
+            <div className={cn('inspector-content flex size-full flex-col items-center justify-center text-center', skin.empty)}>
+              <PanelRight size={20} className={skin.PanelRight} />
+              <span className={skin.hint2}>在列表中选择一篇论文查看详情</span>
+            </div>
+          )}
           {open ? resizeHandle : null}
         </aside>
         {dialogs}
@@ -574,7 +567,7 @@ export default function InspectorDrawer() {
               />
               <aside
                 ref={elRef}
-                className={cn('fixed inset-y-3 right-3 flex min-h-0 flex-col overflow-hidden', skin.aside2)}
+                className={cn('graph-inspector fixed inset-y-3 right-3 flex min-h-0 flex-col overflow-hidden', skin.aside2)}
                 style={{
                   'zIndex': OVERLAY_Z.modal,
                   '--inspector-width': `${panelWidth}px`,

@@ -176,8 +176,7 @@ export default function PaperCover({ id, title, onReadyChange }: {
       draw(hit.bitmap)
       return
     }
-    // 保留当前画布，重绘期间暂停旧封面的交互。
-    onReadyChange?.(false)
+    // 详情栏加载附件清单可能触发重绘。画布仍可用，保留翻面状态直到新结果返回。
     const started = generation
     const job = async () => {
       try {
@@ -207,6 +206,7 @@ export default function PaperCover({ id, title, onReadyChange }: {
       catch (error) {
         if (!signal.aborted) {
           logger().warn('[paper-grid] 首页预览失败', id, error)
+          onReadyChange?.(false)
           setStatus('error')
         }
       }

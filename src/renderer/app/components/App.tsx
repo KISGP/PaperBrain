@@ -12,6 +12,7 @@ import { useModelDownloadEvents } from '@renderer/features/extract/hooks/useMode
 import { useLatexEngineEvents } from '@renderer/features/latex/hooks/useLatexEngineEvents'
 import InspectorDrawer from '@renderer/features/papers/components/InspectorDrawer'
 import PaperList from '@renderer/features/papers/components/PaperList'
+import { ReadingDatesProvider } from '@renderer/features/papers/components/ReadingCurve'
 import { useAttachmentEvents } from '@renderer/features/papers/hooks/useAttachmentEvents'
 import { useDownloadEvents } from '@renderer/features/papers/hooks/useDownloadEvents'
 import { useFigureEvents } from '@renderer/features/papers/hooks/useFigureEvents'
@@ -28,6 +29,7 @@ import { pxToRailWidth, RAIL_WIDTH_COLLAPSED, remToPx } from '@renderer/lib/rail
 import { onUsedRootFontSizeChange } from '@renderer/lib/rootFontSize'
 import { saveSetting } from '@renderer/lib/settings'
 import { useUiStore } from '@renderer/store/store'
+import { useThemeLayout } from '@renderer/themes/layout'
 import { App as skin } from '@renderer/themes/parts/app'
 import { refreshUiThemeFromSettings } from '@renderer/themes/runtime'
 import { normalizeRailWidth, RAIL_WIDTH } from '@shared/lib/settingsMeta'
@@ -74,8 +76,10 @@ export default function App() {
 
 function AppShell() {
   const view = useUiStore(state => state.view)
+  const { graphUnderRail } = useThemeLayout()
+  const extendCanvas = view === 'graph' && graphUnderRail
   const sideOpen = useUiStore(state => state.sideOpen)
-  const { setView, clearPaperRows, error, settings } = useApp()
+  const { setView, error, settings } = useApp()
   /* 库级变更事件桥：主窗常驻挂载，统一失效库载荷/详情/订阅查询 */
   useServerEvents()
   usePaperReadingEvents()
@@ -238,7 +242,7 @@ function AppShell() {
       case 'google-docs':
         return <GoogleDocsPage openSettings={() => openCloudDocsSettings('google-docs')} />
       default:
-        return <PaperList onBackground={clearPaperRows} />
+        return <PaperList />
     }
   }
 
@@ -259,7 +263,7 @@ function AppShell() {
   const topCellCls = 'min-w-0'
 
   /* 内容单元格：圆角时右侧与上下内缩（量统一走 --shell-content-inset-*）、左侧贴边 */
-  const contentCellCls = 'min-w-0 min-h-0'
+  const contentCellCls = cn('workspace-stage min-h-0 min-w-0', extendCanvas && 'workspace-canvas')
 
   return (
     <TitlebarControlsProvider>
@@ -327,13 +331,15 @@ function AppShell() {
           row={0}
           column={0}
           rowSpan={2}
-          className="h-full min-h-0 min-w-0"
+          className="workspace-rail-slot h-full min-h-0 min-w-0"
+          style={{ overflow: 'var(--rail-slot-overflow, auto)' }}
         >
           <Rail />
         </Cell>
         <Cell
           row={0}
-          column={1}
+          column={extendCanvas ? 0 : 1}
+          columnSpan={extendCanvas ? 2 : 1}
           rowSpan={2}
           className={contentCellCls}
           style={{
@@ -342,7 +348,9 @@ function AppShell() {
             paddingRight: 'var(--shell-content-inset-x)',
           }}
         >
-          <div className={cn('workspace-body flex h-full min-h-0 min-w-0 flex-col overflow-hidden', skin.workspaceBody)}>{stage}</div>
+          <div className={cn('workspace-body flex h-full min-h-0 min-w-0 flex-col overflow-hidden', skin.workspaceBody)}>
+            <ReadingDatesProvider range={settings.readingRangeDays}>{stage}</ReadingDatesProvider>
+          </div>
         </Cell>
         <Gridline
           type="column"

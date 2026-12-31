@@ -16,10 +16,11 @@ import toast from 'react-hot-toast'
 interface CoverProps {
   paper: Paper
   coverClass: string
+  onFlip: () => void
   onRevealPaperFolder?: (id: string) => void
 }
 
-function CoverBack({ paper, onRevealPaperFolder }: Omit<CoverProps, 'coverClass'>) {
+function CoverBack({ paper, onRevealPaperFolder }: Omit<CoverProps, 'coverClass' | 'onFlip'>) {
   const url = paperUrl(paper)
   const percent = Math.round((paper.progress ?? 0) * 100)
   return (
@@ -109,7 +110,7 @@ function CoverGlare({ behind = false }: { behind?: boolean }) {
   )
 }
 
-export default function PaperFlipCover({ paper, coverClass, onRevealPaperFolder }: CoverProps) {
+export default function PaperFlipCover({ paper, coverClass, onFlip, onRevealPaperFolder }: CoverProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const tiltRef = useRef<HTMLDivElement>(null)
   const turnRef = useRef<HTMLDivElement>(null)
@@ -187,6 +188,7 @@ export default function PaperFlipCover({ paper, coverClass, onRevealPaperFolder 
   }, [ready])
 
   const flip = () => {
+    onFlip()
     // 翻回时保留背面内容，直到正面完全复位。
     setFace(flipped ? 'returning' : 'back')
     gsap.to(turnRef.current, {

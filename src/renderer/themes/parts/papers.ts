@@ -21,7 +21,6 @@ import {
   PaperList as classic_PaperList,
   PaperListRow as classic_PaperListRow,
   PaperMenuItems as classic_PaperMenuItems,
-  PaperRowsView as classic_PaperRowsView,
   primitives as classic_primitives,
   ProgressRing as classic_ProgressRing,
   ReadingCurve as classic_ReadingCurve,
@@ -54,7 +53,6 @@ import {
   PaperList as glass_PaperList,
   PaperListRow as glass_PaperListRow,
   PaperMenuItems as glass_PaperMenuItems,
-  PaperRowsView as glass_PaperRowsView,
   primitives as glass_primitives,
   ProgressRing as glass_ProgressRing,
   ReadingCurve as glass_ReadingCurve,
@@ -93,8 +91,6 @@ export const PaperList = pairParts(classic_PaperList, glass_PaperList)
 export const PaperListRow = pairParts(classic_PaperListRow, glass_PaperListRow)
 
 export const PaperMenuItems = pairParts(classic_PaperMenuItems, glass_PaperMenuItems)
-
-export const PaperRowsView = pairParts(classic_PaperRowsView, glass_PaperRowsView)
 
 export const ReadingCurve = pairParts(classic_ReadingCurve, glass_ReadingCurve)
 

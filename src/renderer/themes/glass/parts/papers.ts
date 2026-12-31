@@ -3,7 +3,6 @@ export const AttachmentCloudDocsMenu = {
   label: 'glass:font-medium',
   secondary: 'glass:mt-0.5 glass:text-xs glass:leading-relaxed glass:text-muted',
   CloudUpload: 'glass:size-3.5',
-  ChevronRight: 'glass:ml-auto glass:size-3.5',
   BrandIcon: 'glass:size-4',
 }
 
@@ -45,8 +44,8 @@ export const AttachmentRows = {
 
 export const BatchBar = {
   btn: 'glass:gap-1 glass:px-2',
-  panel: 'glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-1 glass:text-base glass:text-text glass:shadow-pb-float',
-  container: 'glass:gap-1 glass:rounded-full glass:border glass:border-panel-border glass:bg-panel glass:px-2 glass:py-1 glass:shadow-pb-float',
+  panel: 'glass:surface-menu glass:p-1 glass:text-base glass:text-text',
+  container: 'glass:surface-clear-toolbar glass:gap-1 glass:px-2 glass:py-1',
   hint: 'glass:mr-0.5 glass:text-faint glass:hover:text-muted',
   secondary: 'glass:px-1 glass:text-sm glass:text-muted',
   label: 'glass:text-text glass:tabular-nums',
@@ -82,27 +81,23 @@ export const InspectorDrawer = {
   divBgTransparent: 'glass:bg-transparent glass:transition-colors glass:hover:bg-accent-line/70 glass:active:bg-accent/50',
   container4: 'glass:mt-2 glass:text-base glass:text-text',
   secondary4: 'glass:mt-2 glass:text-sm glass:leading-relaxed glass:text-muted',
-  aside: 'glass:border-0 glass:bg-panel glass:p-0',
-  divBorderL2: 'glass:gap-2 glass:border-l glass:border-panel-border glass:bg-panel glass:px-6',
+  aside: 'glass:surface-inspector glass:border-0 glass:p-0',
+  empty: 'glass:gap-2 glass:border-l glass:border-panel-border glass:bg-panel glass:px-6',
   PanelRight: 'glass:text-faint',
   hint2: 'glass:text-sm glass:leading-relaxed glass:text-faint',
   divBgBlack: 'glass:bg-black/20',
-  aside2: 'glass:rounded-xl glass:border glass:border-panel-border glass:bg-panel glass:shadow-pb-float',
+  aside2: 'glass:surface-inspector',
   Spinner2: 'glass:size-5 glass:text-faint',
 }
 
 export const ListHeader = {
-  MENUCLS: 'glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-1 glass:text-base glass:text-text glass:shadow-pb-float',
-  ITEMCLS: 'glass:gap-2 glass:rounded glass:px-2 glass:py-1.5 glass:outline-none glass:data-[highlighted]:bg-hover',
   divBorderB: 'glass:border-b glass:border-chipborder glass:bg-panel glass:pr-3 glass:pl-pane-label glass:text-xs glass:text-muted',
   container: 'glass:gap-1 glass:pr-3',
   divBorderL: 'glass:border-l glass:border-hairline glass:pl-3',
   label: 'glass:truncate',
   ArrowUp: 'glass:text-accent',
   ArrowDown: 'glass:text-accent',
-  ContextMenuSubTrigger: 'glass:data-[state=open]:bg-hover',
   Columns3: 'glass:text-muted',
-  ChevronRight: 'glass:ml-auto glass:text-faint',
   Check: 'glass:text-accent',
   label2: 'glass:transition-colors',
   spanBgAccent: 'glass:bg-accent',
@@ -177,10 +172,9 @@ export const PaperFlipCover = {
 }
 
 export const PaperList = {
+  count: 'glass:tabular-nums',
   panel: 'glass:bg-panel',
   container: 'glass:gap-1',
-  container2: 'glass:pr-3',
-  container3: 'glass:pr-titlebar-reserve',
   container4: 'glass:pl-pane-label',
   container5: 'glass:pl-3',
   action: 'glass:bg-hover glass:text-text',
@@ -223,19 +217,12 @@ export const PaperMenuItems = {
   Icon: 'glass:text-muted',
   FilePlus2: 'glass:text-muted',
   Overleaf: 'glass:size-3.5',
-  SubTrigger: 'glass:data-[state=open]:bg-hover',
   FolderPlus: 'glass:text-muted',
-  ChevronRight: 'glass:ml-auto glass:text-faint',
   Item: 'glass:gap-2 glass:rounded glass:px-2 glass:py-1.5 glass:outline-none',
   Check: 'glass:text-accent',
   label: 'glass:truncate',
   FolderMinus: 'glass:text-muted',
   Item2: 'glass:text-danger-text glass:data-highlighted:bg-danger-soft',
-}
-
-export const PaperRowsView = {
-  container: 'glass:gap-3',
-  hint: 'glass:text-sm glass:text-faint',
 }
 
 export const ReadingCurve = {
@@ -272,7 +259,7 @@ export const TranslateRangeDialog = {
 }
 
 export const VenueCombobox = {
-  container: 'glass:mt-1 glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-1 glass:text-base glass:shadow-pb-float',
+  container: 'glass:surface-menu glass:mt-1 glass:p-1 glass:text-base',
   container2: 'glass:gap-2 glass:rounded glass:px-2 glass:py-1.5',
   container3: 'glass:bg-hover',
   action: 'glass:hover:bg-hover',
@@ -311,7 +298,7 @@ export const AttachmentsSection = {
 }
 
 export const BibtexButton = {
-  container: 'glass:mt-1 glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-2 glass:shadow-pb-float',
+  container: 'glass:surface-popover glass:mt-1 glass:p-2',
   hint: 'glass:gap-1.5 glass:px-1 glass:py-2 glass:text-sm glass:text-faint',
   RefreshCw: 'glass:animate-spin',
   container2: 'glass:gap-2 glass:p-1',
@@ -366,7 +353,7 @@ export const GroupEditor = {
   action: 'glass:rounded-full glass:text-faint glass:hover:bg-danger-soft glass:hover:text-danger-text',
   Input: 'glass:rounded-full glass:border-accent-line glass:px-3 glass:py-0 glass:text-sm',
   Chip: 'glass:gap-1 glass:text-muted',
-  container2: 'glass:mt-1 glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-1 glass:shadow-pb-float',
+  container2: 'glass:surface-menu glass:mt-1 glass:p-1',
   action2: 'glass:gap-1.5 glass:px-2 glass:py-1.25 glass:text-sm',
   action3: 'glass:bg-hover',
   label: 'glass:truncate',
@@ -392,7 +379,7 @@ export const ProgressRing = {
   svg: 'glass:-rotate-90',
   circle: 'glass:transition-[stroke-dasharray] glass:duration-200',
   label: 'glass:tabular-nums',
-  container: 'glass:mt-1 glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-2.5 glass:shadow-pb-md',
+  container: 'glass:surface-popover glass:mt-1 glass:p-2.5',
   secondary: 'glass:mb-1.5 glass:text-xs glass:text-muted',
   label2: 'glass:text-text glass:tabular-nums',
   action2: 'glass:mt-1.5',
@@ -406,7 +393,7 @@ export const TagEditor = {
   container: 'glass:mb-1.5 glass:gap-1.5',
   Input: 'glass:rounded-full glass:border-accent-line glass:px-3 glass:py-0 glass:text-sm',
   Chip: 'glass:gap-1 glass:text-muted',
-  container2: 'glass:mt-1 glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-1 glass:shadow-pb-float',
+  container2: 'glass:surface-menu glass:mt-1 glass:p-1',
   action: 'glass:gap-1.5 glass:px-2 glass:py-1.25 glass:text-sm',
   action2: 'glass:bg-hover',
   label: 'glass:truncate',

@@ -3,7 +3,6 @@ export const AttachmentCloudDocsMenu = {
   label: 'classic:font-medium',
   secondary: 'classic:mt-0.5 classic:text-xs classic:leading-relaxed classic:text-muted',
   CloudUpload: 'classic:size-3.5',
-  ChevronRight: 'classic:ml-auto classic:size-3.5',
   BrandIcon: 'classic:size-4',
 }
 
@@ -83,7 +82,7 @@ export const InspectorDrawer = {
   container4: 'classic:mt-2 classic:text-base classic:text-text',
   secondary4: 'classic:mt-2 classic:text-sm classic:leading-relaxed classic:text-muted',
   aside: 'classic:border-0 classic:bg-panel classic:p-0',
-  divBorderL2: 'classic:gap-2 classic:border-l classic:border-panel-border classic:bg-panel classic:px-6',
+  empty: 'classic:gap-2 classic:border-l classic:border-panel-border classic:bg-panel classic:px-6',
   PanelRight: 'classic:text-faint',
   hint2: 'classic:text-sm classic:leading-relaxed classic:text-faint',
   divBgBlack: 'classic:bg-black/20',
@@ -92,17 +91,13 @@ export const InspectorDrawer = {
 }
 
 export const ListHeader = {
-  MENUCLS: 'classic:rounded-md classic:border classic:border-panel-border classic:bg-panel classic:p-1 classic:text-base classic:text-text classic:shadow-pb-float',
-  ITEMCLS: 'classic:gap-2 classic:rounded classic:px-2 classic:py-1.5 classic:outline-none classic:data-[highlighted]:bg-hover',
   divBorderB: 'classic:border-b classic:border-chipborder classic:bg-panel classic:pr-3 classic:pl-pane-label classic:text-xs classic:text-muted',
   container: 'classic:gap-1 classic:pr-3',
   divBorderL: 'classic:border-l classic:border-hairline classic:pl-3',
   label: 'classic:truncate',
   ArrowUp: 'classic:text-accent',
   ArrowDown: 'classic:text-accent',
-  ContextMenuSubTrigger: 'classic:data-[state=open]:bg-hover',
   Columns3: 'classic:text-muted',
-  ChevronRight: 'classic:ml-auto classic:text-faint',
   Check: 'classic:text-accent',
   label2: 'classic:transition-colors',
   spanBgAccent: 'classic:bg-accent',
@@ -177,10 +172,9 @@ export const PaperFlipCover = {
 }
 
 export const PaperList = {
+  count: 'classic:tabular-nums',
   panel: 'classic:bg-panel',
   container: 'classic:gap-1',
-  container2: 'classic:pr-3',
-  container3: 'classic:pr-titlebar-reserve',
   container4: 'classic:pl-pane-label',
   container5: 'classic:pl-3',
   action: 'classic:bg-hover classic:text-text',
@@ -223,19 +217,12 @@ export const PaperMenuItems = {
   Icon: 'classic:text-muted',
   FilePlus2: 'classic:text-muted',
   Overleaf: 'classic:size-3.5',
-  SubTrigger: 'classic:data-[state=open]:bg-hover',
   FolderPlus: 'classic:text-muted',
-  ChevronRight: 'classic:ml-auto classic:text-faint',
   Item: 'classic:gap-2 classic:rounded classic:px-2 classic:py-1.5 classic:outline-none',
   Check: 'classic:text-accent',
   label: 'classic:truncate',
   FolderMinus: 'classic:text-muted',
   Item2: 'classic:text-danger-text classic:data-highlighted:bg-danger-soft',
-}
-
-export const PaperRowsView = {
-  container: 'classic:gap-3',
-  hint: 'classic:text-sm classic:text-faint',
 }
 
 export const ReadingCurve = {

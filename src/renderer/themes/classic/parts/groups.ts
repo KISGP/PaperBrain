@@ -15,10 +15,9 @@ export const AddMembersPicker = {
 
 export const GroupView = {
   Input: 'classic:-ml-2 classic:truncate classic:text-md classic:font-semibold classic:focus:text-clip',
-  container: 'classic:gap-1',
+  container: '',
   panel: 'classic:bg-panel',
   hint: 'classic:text-sm classic:text-faint',
-  Badge: 'classic:tabular-nums',
   container2: 'classic:mt-2 classic:text-base classic:text-text',
   secondary: 'classic:mt-2 classic:text-sm classic:leading-relaxed classic:text-muted',
 }

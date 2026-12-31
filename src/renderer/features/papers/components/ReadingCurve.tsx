@@ -2,7 +2,16 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@rende
 import { usePaperWindowRev } from '@renderer/features/papers/store/windowRev'
 import { cn } from '@renderer/lib/cn'
 import { ReadingCurve as skin } from '@renderer/themes/parts/papers'
-import { memo, useId, useMemo, useState } from 'react'
+import { readingRangeOf } from '@shared/lib/reading'
+import { createContext, memo, type ReactNode, use, useId, useMemo, useState } from 'react'
+
+const ReadingDatesContext = createContext<string[]>([])
+
+export function ReadingDatesProvider({ range, children }: { range: unknown, children: ReactNode }) {
+  const calendar = usePaperWindowRev(s => s.readingDates)
+  const dates = useMemo(() => calendar.slice(-readingRangeOf(range)), [calendar, range])
+  return <ReadingDatesContext value={dates}>{children}</ReadingDatesContext>
+}
 
 /**
  * @description 列表按分钟展示累计时长，不足一分钟显示秒数。悬停时保留秒数。
@@ -21,7 +30,11 @@ export function readingDuration(seconds: number, precise = false): string {
 }
 
 export const ReadingCurve = memo(({ days }: { days: Record<string, number> }) => {
-  const dates = usePaperWindowRev(s => s.readingDates)
+  const dates = use(ReadingDatesContext)
+  return <CurvePlot key={dates.length} days={days} dates={dates} />
+})
+
+function CurvePlot({ days, dates }: { days: Record<string, number>, dates: string[] }) {
   const gradientId = useId()
   const [hover, setHover] = useState<number | null>(null)
   const last = dates.length - 1
@@ -49,7 +62,7 @@ export const ReadingCurve = memo(({ days }: { days: Record<string, number> }) =>
         <TooltipTrigger asChild>
           <div
             role="img"
-            aria-label={`近 30 天阅读记录，累计${readingDuration(curve.values.reduce((sum, n) => sum + n, 0))}`}
+            aria-label={`近 ${dates.length} 天阅读记录`}
             className={cn('relative h-6.5 w-full', skin.accent)}
             onPointerMove={(event) => {
               const rect = event.currentTarget.getBoundingClientRect()
@@ -85,4 +98,4 @@ export const ReadingCurve = memo(({ days }: { days: Record<string, number> }) =>
       </Tooltip>
     </TooltipProvider>
   )
-})
+}

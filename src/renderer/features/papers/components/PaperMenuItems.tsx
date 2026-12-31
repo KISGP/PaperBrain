@@ -1,13 +1,13 @@
 import type * as ContextMenu from '@radix-ui/react-context-menu'
+import SubMenu, { type SubMenuPrimitives } from '@renderer/components/ui/SubMenu'
 import { cn } from '@renderer/lib/cn'
 import { PaperMenuItems as skin } from '@renderer/themes/parts/papers'
-import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import { MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { TEXT_ATTACHMENT_KINDS, type TextAttachmentKind } from '@shared/lib/attachmentKinds'
 import { type Paper } from '@shared/types'
 import Overleaf from '@thesvg/react/overleaf'
 import {
   Check,
-  ChevronRight,
   FilePlus,
   FilePlus2,
   FolderMinus,
@@ -23,14 +23,10 @@ import {
 /**
  * @description ContextMenu 与 DropdownMenu 共有的菜单原语集合（两者同名同签名，可互换渲染同一份条目）。
  */
-type MenuPrimitives = Pick<
+type MenuPrimitives = SubMenuPrimitives & Pick<
   typeof ContextMenu,
   | 'Item'
   | 'Separator'
-  | 'Sub'
-  | 'SubTrigger'
-  | 'Portal'
-  | 'SubContent'
   | 'CheckboxItem'
   | 'ItemIndicator'
 >
@@ -77,10 +73,6 @@ export function PaperMenuItems({
   const {
     Item,
     Separator,
-    Sub,
-    SubTrigger,
-    Portal,
-    SubContent,
     CheckboxItem,
     ItemIndicator,
   } = M
@@ -137,48 +129,37 @@ export function PaperMenuItems({
         : null}
       {onToggleGroup
         ? (
-            <Sub>
-              <SubTrigger
-                className={cn(MENU_ITEM_CLS, skin.SubTrigger)}
-              >
-                <FolderPlus size={13} className={skin.FolderPlus} />
-                加入分组…
-                <ChevronRight size={12} className={skin.ChevronRight} />
-              </SubTrigger>
-              <Portal>
-                <SubContent className={MENU_PANEL_CLS} sideOffset={4}>
-                  {(groups ?? []).length === 0
-                    ? (
-                        <Item
-                          disabled
-                          className={cn('flex items-center select-none', skin.Item)}
+            <SubMenu menu={M} label="加入分组…" icon={<FolderPlus size={13} className={skin.FolderPlus} />}>
+              {(groups ?? []).length === 0
+                ? (
+                    <Item
+                      disabled
+                      className={cn('flex items-center select-none', skin.Item)}
+                    >
+                      暂无分组
+                    </Item>
+                  )
+                : (
+                    (groups ?? []).map((g) => {
+                      const joined = (p.groupIds ?? []).includes(g.id)
+                      return (
+                        <CheckboxItem
+                          key={g.id}
+                          checked={joined}
+                          onCheckedChange={() => onToggleGroup(p, g.id, joined)}
+                          className={MENU_ITEM_CLS}
                         >
-                          暂无分组
-                        </Item>
+                          <span className="flex w-3 flex-none items-center justify-center">
+                            <ItemIndicator>
+                              <Check size={12} className={skin.Check} />
+                            </ItemIndicator>
+                          </span>
+                          <span className={cn('min-w-0', skin.label)}>{g.name}</span>
+                        </CheckboxItem>
                       )
-                    : (
-                        (groups ?? []).map((g) => {
-                          const joined = (p.groupIds ?? []).includes(g.id)
-                          return (
-                            <CheckboxItem
-                              key={g.id}
-                              checked={joined}
-                              onCheckedChange={() => onToggleGroup(p, g.id, joined)}
-                              className={MENU_ITEM_CLS}
-                            >
-                              <span className="flex w-3 flex-none items-center justify-center">
-                                <ItemIndicator>
-                                  <Check size={12} className={skin.Check} />
-                                </ItemIndicator>
-                              </span>
-                              <span className={cn('min-w-0', skin.label)}>{g.name}</span>
-                            </CheckboxItem>
-                          )
-                        })
-                      )}
-                </SubContent>
-              </Portal>
-            </Sub>
+                    })
+                  )}
+            </SubMenu>
           )
         : null}
       {onRemoveFromGroup

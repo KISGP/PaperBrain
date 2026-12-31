@@ -25,7 +25,7 @@ export default function BatchBar({
 }: {
   /** 批量操作范围：全选为「查询 + 排除」，逐行为显式 id */
   spec: BulkPaperSpec
-  /** 已选条数（全选按全库总数减排除） */
+  /** 已选条数（全选时按查询总数减去排除项）。 */
   count: number
   deleting: boolean
   onDelete: () => void

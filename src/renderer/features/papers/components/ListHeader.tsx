@@ -6,14 +6,15 @@
 
 import type React from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
+import SubMenu from '@renderer/components/ui/SubMenu'
 import { COLUMN_SHIFT_TRANSITION, type ColumnDef, type ColumnDrag, type ColumnId, COLUMNS, columnShift, FALLBACK_MIN_WIDTH, settleOffset, useListColumnsStore, visibleColumns } from '@renderer/features/papers/store/listColumns'
 import { cn } from '@renderer/lib/cn'
 import { ListHeader as skin } from '@renderer/themes/parts/papers'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import {
   ArrowDown,
   ArrowUp,
   Check,
-  ChevronRight,
   Columns3,
   GripVertical,
 } from 'lucide-react'
@@ -31,11 +32,6 @@ const SETTLE_DELAY = 20
  * @description 收尾过渡的清理时刻（ms）。
  */
 const SETTLE_MS = 200
-
-const MENU_CLS
-  = `z-50 min-w-[9.25rem] ${skin.MENUCLS}`
-const ITEM_CLS
-  = `flex cursor-pointer select-none items-center ${skin.ITEMCLS}`
 
 export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElement> }) {
   const order = useListColumnsStore(s => s.order)
@@ -282,7 +278,7 @@ export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElemen
                 data-col={col.id}
                 style={cellStyle}
                 title={col.id === 'readingDays'
-                  ? '近 30 天每日阅读时长，每篇独立缩放'
+                  ? '每日阅读记录'
                   : `点击按「${col.label}」排序`}
                 className={cn(
                   'group/cell relative flex min-w-0 items-center select-none',
@@ -314,38 +310,27 @@ export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElemen
         </div>
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content className={MENU_CLS}>
-          <ContextMenu.Sub>
-            <ContextMenu.SubTrigger
-              className={cn(ITEM_CLS, skin.ContextMenuSubTrigger)}
-            >
-              <Columns3 size={13} className={skin.Columns3} />
-              列
-              <ChevronRight size={12} className={skin.ChevronRight} />
-            </ContextMenu.SubTrigger>
-            <ContextMenu.Portal>
-              <ContextMenu.SubContent className={MENU_CLS} sideOffset={4}>
-                {menuCols.map(col => (
-                  <ContextMenu.CheckboxItem
-                    key={col.id}
-                    checked={!hidden.includes(col.id)}
-                    onCheckedChange={() =>
-                      useListColumnsStore.getState().toggleColumn(col.id)}
-                    /* 勾选后菜单保持打开，便于连续调整显隐 */
-                    onSelect={e => e.preventDefault()}
-                    className={ITEM_CLS}
-                  >
-                    <span className="flex w-3 flex-none items-center justify-center">
-                      <ContextMenu.ItemIndicator>
-                        <Check size={12} className={skin.Check} />
-                      </ContextMenu.ItemIndicator>
-                    </span>
-                    <span className={cn('min-w-0', skin.label)}>{col.label}</span>
-                  </ContextMenu.CheckboxItem>
-                ))}
-              </ContextMenu.SubContent>
-            </ContextMenu.Portal>
-          </ContextMenu.Sub>
+        <ContextMenu.Content className={MENU_PANEL_CLS}>
+          <SubMenu menu={ContextMenu} label="列" icon={<Columns3 size={13} className={skin.Columns3} />}>
+            {menuCols.map(col => (
+              <ContextMenu.CheckboxItem
+                key={col.id}
+                checked={!hidden.includes(col.id)}
+                onCheckedChange={() =>
+                  useListColumnsStore.getState().toggleColumn(col.id)}
+                /* 勾选后菜单保持打开，便于连续调整显隐 */
+                onSelect={e => e.preventDefault()}
+                className={menuItemCls(false)}
+              >
+                <span className="flex w-3 flex-none items-center justify-center">
+                  <ContextMenu.ItemIndicator>
+                    <Check size={12} className={skin.Check} />
+                  </ContextMenu.ItemIndicator>
+                </span>
+                <span className={cn('min-w-0', skin.label)}>{col.label}</span>
+              </ContextMenu.CheckboxItem>
+            ))}
+          </SubMenu>
         </ContextMenu.Content>
       </ContextMenu.Portal>
     </ContextMenu.Root>
