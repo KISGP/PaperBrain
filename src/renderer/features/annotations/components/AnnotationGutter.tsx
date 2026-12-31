@@ -14,7 +14,6 @@ import { type Annotation, type AnnotationCardOrder } from '@shared/types'
 import { type Editor } from '@tiptap/core'
 import { GripVertical, Maximize2, RotateCcw, X } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 
 /**
  * @description 落点为移除被拖卡片后的目标栏与插入下标。
@@ -209,10 +208,9 @@ function AnnotationCard({
         </div>
         <CardComment a={annotation} paperId={paperId} onSave={(id, md) => { void saveComment(id, md) }} focusAnnId={focusAnnId} />
       </div>
-      {/* 批注层容器 pointer-events-none 且页面包裹带 contain，弹窗须 portal 到 body 才可点、不被裁 */}
       <ModalPresence keepMounted>
         {expanded
-          && createPortal(
+          && (
             <ModalShell
               z={OVERLAY_Z.modal}
               ariaLabel="编辑批注"
@@ -250,8 +248,7 @@ function AnnotationCard({
                   setCommentDraft(id, md)
                 }}
               />
-            </ModalShell>,
-            document.body,
+            </ModalShell>
           )}
       </ModalPresence>
     </>

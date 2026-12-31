@@ -631,6 +631,14 @@ export default function PdfReader() {
     ? Math.max(0, containerW - 2 * sidebarMargin)
     : undefined
   const sidebarWidth = Math.min(sidebarW, sidebarLimit ?? sidebarW)
+  const sidebarStyle = {
+    width: 0,
+    opacity: 0,
+    top: sidebarMargin !== null
+      ? readableTop
+      : undefined,
+    maxWidth: sidebarLimit,
+  }
 
   // 批注 gutter 宽度：显隐只跟随批注开关，宽度恒定；侧边空间不足时页面与卡列溢出，由横向滚动消化
   const gutterWidth = annotationsVisible ? ANN_GUTTER_WIDTH : 0
@@ -865,6 +873,7 @@ export default function PdfReader() {
     agentW,
     startAgentResize,
   } = usePdfAgent(docKey, docInfo, client)
+  const agentWidth = Math.min(agentW, sidebarLimit ?? agentW)
   const {
     formulaItems,
     formulaEditorLatex,
@@ -1083,7 +1092,7 @@ export default function PdfReader() {
       goPage={goPage}
       engine={engine}
       setScale={setScale}
-      onFitWidth={() => engine.fitWidth()}
+      onFitWidth={() => engine.fitWidth(pdf.fitWidthInset)}
       onFitHeight={() => engine.fitHeight()}
       fitDisabled={!base}
       annotationsVisible={annotationsVisible}
@@ -1173,15 +1182,7 @@ export default function PdfReader() {
         <div
           ref={sidebarRef}
           className="pdf-sidebar overflow-hidden"
-          style={{
-            width: 0,
-            opacity: 0,
-            top: sidebarMargin !== null
-              ? readableTop
-              : undefined,
-            left: sidebarMargin ?? undefined,
-            maxWidth: sidebarLimit,
-          }}
+          style={{ ...sidebarStyle, left: sidebarMargin ?? undefined }}
           aria-hidden={!sidebarShown}
           inert={!sidebarShown}
         >
@@ -1233,9 +1234,9 @@ export default function PdfReader() {
             aria-busy={!opened && !active.error}
             className={cn('pdf-scroll relative size-full overflow-auto', !opened && !active.error && 'invisible')}
             style={{
-              overflowAnchor: 'none',
-              background: pdfGapColor(pdfTheme),
-            }}
+              '--pdf-gap-color': pdfGapColor(pdfTheme),
+              'overflowAnchor': 'none',
+            } as React.CSSProperties}
           >
             {renderPagesArea()}
             {/* 激光笔指读层：纯视觉轨迹（pointer-events-none）+ 接管页面区指针（容器捕获监听），滚轮零干预 */}
@@ -1283,16 +1284,20 @@ export default function PdfReader() {
         {/* 右侧 Agent/公式面板；左缘可拖拽调宽 */}
         <div
           ref={agentPanelRef}
-          className={cn('relative h-full flex-none overflow-hidden', skin.divBorderL)}
-          style={{ width: 0, opacity: 0 }}
+          className="pdf-sidebar overflow-hidden"
+          style={{ ...sidebarStyle, right: sidebarMargin ?? undefined }}
           aria-hidden={!agentPanelOpen}
+          inert={!agentPanelOpen}
         >
           {/* 拖拽调宽把手：贴面板左缘 5px，仅展开时可用（收起时被 overflow 裁掉） */}
           <div
             className="absolute top-0 left-0 z-40 h-full w-1.25 cursor-col-resize"
             onPointerDown={startAgentResize}
           />
-          <div className="flex h-full flex-col" style={{ width: agentW }}>
+          <div
+            className={cn('flex h-full flex-col', skin.divBorderL)}
+            style={{ width: agentWidth }}
+          >
             <div className={cn('workspace-bar flex flex-none items-end', skin.workspaceBar)}>
               <Tabs
                 items={[
@@ -1310,7 +1315,7 @@ export default function PdfReader() {
                 itemClassName={skin.Tabs3}
               />
             </div>
-            <div className="min-h-0 flex-1">
+            <div className="pdf-sidebar-content min-h-0 flex-1">
               <div className="h-full" hidden={rightPanelTab !== 'agent'}>
                 <RightPanelContent active={agentPanelOpen && rightPanelTab === 'agent'}>
                   <AgentPanel

@@ -1,8 +1,7 @@
 :root[data-ui-style="glass"] {
   & .pdf-toolbar {
-    --glass-tint: 78%;
     position: absolute;
-    inset: 12px 0 auto;
+    inset: calc(var(--reader-tab-height, 0px) + var(--reader-top-gap)) 0 auto;
     z-index: 40;
     gap: 0.5rem;
     pointer-events: none;
@@ -11,34 +10,27 @@
     & button[aria-label] { border-radius: 50rem }
   }
 
-  & :is(.pdf-primary, .pdf-secondary, .pdf-right-toggle, .pdf-more) {
+  & .pdf-right-toggle {
     position: relative;
     isolation: isolate;
   }
 
-  & .pdf-primary {
+  & .button-group.pdf-primary {
     min-width: 0;
     max-width: calc(100% - 7rem);
     flex-shrink: 0;
   }
 
   & .pdf-zoom {
-    display: flex;
-    height: 100%;
+    flex: 0 1 auto;
     min-width: 0;
-    gap: 0.25rem;
-    align-items: center;
     overflow-x: auto;
   }
 
-  & .pdf-zoom, & .pdf-secondary {
-    padding-inline: 0.5rem;
-    border-radius: 999px;
-    scrollbar-width: none;
-  }
+  & .pdf-zoom, & .pdf-secondary > .button-group-row { scrollbar-width: none }
 
   & .pdf-divider { display: none }
-  & .pdf-more { z-index: 10; padding: 0.375rem }
+  & .pdf-secondary { z-index: 10 }
   & .pdf-right-toggle { width: 2.5rem; height: 2.5rem }
   & .pdf-scroll { isolation: isolate }
 
@@ -46,7 +38,6 @@
     position: absolute;
     bottom: 0.75rem;
     z-index: 30;
-    border-radius: var(--surface-radius);
   }
 
   & .pdf-sidebar-content > div > [class~="glass:bg-panel"] { background: transparent }

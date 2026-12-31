@@ -1,9 +1,10 @@
+import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Button } from '@renderer/components/ui/Button'
-import { ToolbarBackdrop } from '@renderer/components/ui/ToolbarGroup'
+import ButtonGroup, { ToolbarBackdrop } from '@renderer/components/ui/ButtonGroup'
 import { cn } from '@renderer/lib/cn'
 import { useThemeLayout } from '@renderer/themes/layout'
 import { PdfToolbar as skin } from '@renderer/themes/parts/pdf'
-import { MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { EXTRACT_MODEL_LABELS } from '@shared/extractModels'
 import { BookOpen, Eye, EyeOff, Flashlight, GalleryHorizontal, Lambda, Maximize2, MessagesSquare, MoreHorizontal, PanelLeft, PanelRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -33,9 +34,6 @@ const TOOL_HIDE_AT = {
   horizontal: 11,
   dual: 12,
 } as const
-
-/** 分组界工具：其收起/恢复同时增减一条分隔线的宽度（测量逻辑按此计价，替代魔法序数）。 */
-const DIVIDER_BEFORE_KEYS: Array<keyof typeof TOOL_HIDE_AT> = ['annotations', 'horizontal']
 
 export default function PdfToolbar({
   onInsetChange,
@@ -83,11 +81,19 @@ export default function PdfToolbar({
     const root = rootRef.current
     if (!floating || !root)
       return
-    const update = () => onInsetChange(root.offsetHeight + 2 * root.offsetTop)
+    const update = () => onInsetChange(root.offsetHeight + root.offsetTop + 12)
     update()
     const observer = new ResizeObserver(update)
     observer.observe(root)
-    return () => observer.disconnect()
+    // 标签栏覆盖状态只改变工具栏位置，不一定触发尺寸变化。
+    const insetObserver = new MutationObserver(update)
+    insetObserver.observe(document.documentElement, {
+      attributeFilter: ['style'],
+    })
+    return () => {
+      observer.disconnect()
+      insetObserver.disconnect()
+    }
   }, [floating, onInsetChange])
   const toolbarRef = useRef<HTMLDivElement>(null)
 
@@ -95,8 +101,7 @@ export default function PdfToolbar({
   const moreButtonRef = useRef<HTMLButtonElement>(null)
   const dividerRef = useRef<HTMLDivElement>(null)
 
-  /* 溢出收缩：工具按 TOOL_HIDE_AT 的阈值顺序逐一收入「更多」菜单，阈值序即 JSX 出现序；
-     分组界（批注开关/视图形态前）收起时还需把分隔线宽度计入 */
+  // 批注开关是最后收起的阅读工具，收起它时视图与阅读工具之间的分隔线一起消失。
   const hide = (k: keyof typeof TOOL_HIDE_AT) => hiddenToolCount >= TOOL_HIDE_AT[k]
   const hideTheme = hide('theme')
   const hideFormula = hide('formula')
@@ -138,20 +143,16 @@ export default function PdfToolbar({
     penSettings,
     onPenSettingsChange,
     userColors,
-    setMoreOpen,
   })
-  const { themeButtonRef, setThemeOpen, themeButton, themeMenu } = useThemeMenu(setMoreOpen)
+  const { themeButtonRef, setThemeOpen, themeButton, themeMenu } = useThemeMenu()
   useEffect(() => {
     const toolbar = toolbarRef.current
     if (!toolbar)
       return
-    const container = toolbar.parentElement
+    const container = rootRef.current
     const measureWidth = () => {
       const toolbarGap
         = Number.parseFloat(getComputedStyle(toolbar).columnGap) || 0
-      const containerGap = container
-        ? Number.parseFloat(getComputedStyle(container).columnGap) || 0
-        : 0
       const divider = dividerRef.current
       const dividerStyle = divider
         ? getComputedStyle(divider)
@@ -163,14 +164,13 @@ export default function PdfToolbar({
           + (Number.parseFloat(dividerStyle.marginRight) || 0)
           + toolbarGap
           : 0
-      const moreButtonWidth
-        = moreButtonRef.current?.getBoundingClientRect().width ?? 28
       const toolbarButtonWidth
         = themeButtonRef.current?.getBoundingClientRect().width
-          ?? moreButtonWidth
+          ?? toolbar.querySelector('button')?.getBoundingClientRect().width
+          ?? moreButtonRef.current?.getBoundingClientRect().width
+          ?? toolbar.offsetHeight
       const toolbarButtonCost = toolbarButtonWidth + toolbarGap
-      const moreButtonCost = moreButtonWidth + containerGap
-      const restoreReserve = 40
+      const restoreReserve = 6
       let nextHiddenToolCount = hiddenToolCount
 
       const overflow = toolbar.scrollWidth - toolbar.clientWidth
@@ -180,17 +180,11 @@ export default function PdfToolbar({
           remainingOverflow > 0
           && nextHiddenToolCount < (collapseViewModes ? TOOL_HIDE_AT.dual : TOOL_HIDE_AT.annotations)
         ) {
-          const hiddenToolCost = toolbarButtonCost
-          if (nextHiddenToolCount === 0) {
-            remainingOverflow += moreButtonCost - hiddenToolCost
-          }
-          else {
-            remainingOverflow -= hiddenToolCost
-          }
+          // 首个收起的按钮由同尺寸的「更多」替代，第二个起才释放空间。
+          if (nextHiddenToolCount > 0)
+            remainingOverflow -= toolbarButtonCost
           nextHiddenToolCount += 1
-          if (
-            DIVIDER_BEFORE_KEYS.some(k => TOOL_HIDE_AT[k] === nextHiddenToolCount)
-          ) {
+          if (nextHiddenToolCount === TOOL_HIDE_AT.annotations) {
             remainingOverflow -= dividerWidth
           }
         }
@@ -199,23 +193,15 @@ export default function PdfToolbar({
         let availableWidth = spacerRef.current?.clientWidth ?? 0
         while (nextHiddenToolCount > 1) {
           const restoredToolCost = toolbarButtonCost
-          const restoresDivider = DIVIDER_BEFORE_KEYS.some(
-            k => TOOL_HIDE_AT[k] === nextHiddenToolCount,
-          )
+          const restoresDivider = nextHiddenToolCount === TOOL_HIDE_AT.annotations
           const dividerCost = restoresDivider ? dividerWidth : 0
-          const restoreThreshold
-            = Math.max(restoreReserve, moreButtonCost + restoredToolCost)
-              + dividerCost
+          const restoreThreshold = restoreReserve + restoredToolCost + dividerCost
           if (availableWidth < restoreThreshold)
             break
           nextHiddenToolCount -= 1
           availableWidth -= restoredToolCost + dividerCost
         }
-        const themeButtonCost = toolbarButtonCost - moreButtonCost
-        if (
-          nextHiddenToolCount === 1
-          && availableWidth >= restoreReserve + Math.max(0, themeButtonCost)
-        ) {
+        if (nextHiddenToolCount === 1 && availableWidth >= restoreReserve) {
           nextHiddenToolCount = 0
         }
       }
@@ -239,186 +225,144 @@ export default function PdfToolbar({
     themeButtonRef,
   ])
   const moreMenu = hiddenToolCount > 0 && (
-    <div className="pdf-more relative flex-none">
-      <ToolbarBackdrop />
-      <Button
-        variant="ghost"
-        ref={moreButtonRef}
-        className={cn(TB, moreOpen && skin.activeTool)}
-        aria-label="更多阅读工具"
-        aria-expanded={moreOpen}
-        aria-controls="reader-toolbar-more-menu"
-        title="更多阅读工具"
-        onClick={() => setMoreOpen(open => !open)}
-      >
-        <MoreHorizontal />
-      </Button>
-      {moreOpen && (
-        <>
-          <div
-            className="fixed inset-0 z-40"
-            onMouseDown={() => setMoreOpen(false)}
-          />
-          <div
-            id="reader-toolbar-more-menu"
-            role="group"
-            aria-label="更多阅读工具"
-            className={cn('absolute top-full right-0 z-50 max-h-[calc(100vh-3rem)] w-60 overflow-y-auto', skin.moreMenu)}
-          >
-            {hideDual && (
-              <Button
-                variant="ghost"
-                type="button"
-                className={menuItemCls(viewMode === 'dual')}
-                aria-pressed={viewMode === 'dual'}
-                disabled={!pageCount}
-                onClick={() => {
-                  onToggleDual()
-                  setMoreOpen(false)
-                }}
-              >
-                <BookOpen />
-                {' '}
-                双栏视图
-              </Button>
-            )}
-            {hideHorizontal && (
-              <Button
-                variant="ghost"
-                type="button"
-                className={menuItemCls(viewMode === 'horizontal')}
-                aria-pressed={viewMode === 'horizontal'}
-                disabled={!pageCount}
-                onClick={() => {
-                  onToggleHorizontal()
-                  setMoreOpen(false)
-                }}
-              >
-                <GalleryHorizontal />
-                {' '}
-                横向滚动
-              </Button>
-            )}
-            {hasHiddenViewMode && hideAnnotations && (
-              <div className={MENU_SEPARATOR_CLS} />
-            )}
-            {hideAnnotations && (
-              <Button
-                variant="ghost"
-                type="button"
-                className={menuItemCls(annotationsVisible)}
-                aria-pressed={annotationsVisible}
-                onClick={() => {
-                  onToggleAnnotations()
-                  setMoreOpen(false)
-                }}
-              >
-                {annotationsVisible
-                  ? <Eye />
-                  : <EyeOff />}
-                {annotationsVisible ? '隐藏批注' : '显示批注'}
-              </Button>
-            )}
-            {hideAnnotations && hasHiddenModeTool && (
-              <div className={MENU_SEPARATOR_CLS} />
-            )}
-            {hideHighlight && highlightTool.menu}
-            {hideUnderline && underlineTool.menu}
-            {hideText && textTool.menu}
-            {hidePen && penTool.menu}
-            {hideLaser && (
-              <Button
-                variant="ghost"
-                type="button"
-                className={cn(menuItemCls(laserOn), laserOn && skin.laser)}
-                aria-pressed={laserOn}
-                disabled={!pageCount}
-                onClick={() => {
-                  onToggleLaser()
-                  setMoreOpen(false)
-                }}
-              >
-                <Flashlight />
-                {' '}
-                激光笔指读
-              </Button>
-            )}
-            {hideFormula && (
-              <Button
-                variant="ghost"
-                type="button"
-                className={menuItemCls(formulaPickEnabled)}
-                aria-pressed={formulaPickEnabled}
-                title={
-                  formulaModelMissing
-                    ? `公式点击识别：需要${EXTRACT_MODEL_LABELS.layout}和${EXTRACT_MODEL_LABELS.formula}（未安装）${MODEL_DOWNLOAD_HINT}`
-                    : undefined
-                }
-                disabled={!pageCount || formulaModelMissing}
-                onClick={() => {
-                  onToggleFormulaPick()
-                  setMoreOpen(false)
-                }}
-              >
-                <Lambda />
-                {' '}
-                公式点击识别
-              </Button>
-            )}
-            {hideAttachHit && (
-              <Button
-                variant="ghost"
-                type="button"
-                className={menuItemCls(attachHitEnabled)}
-                aria-pressed={attachHitEnabled}
-                title={
-                  layoutModelMissing
-                    ? `添加到聊天：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
-                    : undefined
-                }
-                disabled={!pageCount || layoutModelMissing}
-                onClick={() => {
-                  onToggleAttachHit()
-                  setMoreOpen(false)
-                }}
-              >
-                <MessagesSquare />
-                {' '}
-                添加到聊天
-              </Button>
-            )}
-            {hideImagePreview && (
-              <Button
-                variant="ghost"
-                type="button"
-                className={menuItemCls(imagePreviewEnabled)}
-                aria-pressed={imagePreviewEnabled}
-                title={
-                  layoutModelMissing
-                    ? `图表全屏预览：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
-                    : undefined
-                }
-                disabled={!pageCount || layoutModelMissing}
-                onClick={() => {
-                  onToggleImagePreview()
-                  setMoreOpen(false)
-                }}
-              >
-                <Maximize2 />
-                {' '}
-                图表全屏预览
-              </Button>
-            )}
-            {hideTheme && hideFormula && (
-              <div className={MENU_SEPARATOR_CLS} />
-            )}
-            {hideTheme && (
-              themeMenu
-            )}
-          </div>
-        </>
-      )}
-    </div>
+    <Menu.Root open={moreOpen} onOpenChange={setMoreOpen} modal={false}>
+      <Menu.Trigger asChild>
+        <Button
+          ref={moreButtonRef}
+          variant="ghost"
+          className={cn(TB, moreOpen && skin.activeTool)}
+          aria-label="更多阅读工具"
+          title="更多阅读工具"
+        >
+          <MoreHorizontal />
+        </Button>
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content
+          aria-label="更多阅读工具"
+          align="end"
+          sideOffset={8}
+          collisionPadding={8}
+          className={cn(MENU_PANEL_CLS, 'max-h-(--radix-dropdown-menu-content-available-height) w-60 overflow-y-auto', skin.moreMenu)}
+        >
+          {hideDual && (
+            <Menu.CheckboxItem
+              className={menuItemCls(viewMode === 'dual')}
+              checked={viewMode === 'dual'}
+              disabled={!pageCount}
+              onSelect={onToggleDual}
+            >
+              <BookOpen size={16} />
+              {' '}
+              双栏视图
+            </Menu.CheckboxItem>
+          )}
+          {hideHorizontal && (
+            <Menu.CheckboxItem
+              className={menuItemCls(viewMode === 'horizontal')}
+              checked={viewMode === 'horizontal'}
+              disabled={!pageCount}
+              onSelect={onToggleHorizontal}
+            >
+              <GalleryHorizontal size={16} />
+              {' '}
+              横向滚动
+            </Menu.CheckboxItem>
+          )}
+          {hasHiddenViewMode && hideAnnotations && (
+            <Menu.Separator className={MENU_SEPARATOR_CLS} />
+          )}
+          {hideAnnotations && (
+            <Menu.CheckboxItem
+              className={menuItemCls(annotationsVisible)}
+              checked={annotationsVisible}
+              onSelect={onToggleAnnotations}
+            >
+              {annotationsVisible
+                ? <Eye size={16} />
+                : <EyeOff size={16} />}
+              {annotationsVisible ? '隐藏批注' : '显示批注'}
+            </Menu.CheckboxItem>
+          )}
+          {hideAnnotations && hasHiddenModeTool && (
+            <Menu.Separator className={MENU_SEPARATOR_CLS} />
+          )}
+          {hideHighlight && highlightTool.menu}
+          {hideUnderline && underlineTool.menu}
+          {hideText && textTool.menu}
+          {hidePen && penTool.menu}
+          {hideLaser && (
+            <Menu.CheckboxItem
+              className={cn(menuItemCls(laserOn), laserOn && skin.laser)}
+              checked={laserOn}
+              disabled={!pageCount}
+              onSelect={onToggleLaser}
+            >
+              <Flashlight size={16} />
+              {' '}
+              激光笔指读
+            </Menu.CheckboxItem>
+          )}
+          {hideFormula && (
+            <Menu.CheckboxItem
+              className={menuItemCls(formulaPickEnabled)}
+              checked={formulaPickEnabled}
+              title={
+                formulaModelMissing
+                  ? `公式点击识别：需要${EXTRACT_MODEL_LABELS.layout}和${EXTRACT_MODEL_LABELS.formula}（未安装）${MODEL_DOWNLOAD_HINT}`
+                  : undefined
+              }
+              disabled={!pageCount || formulaModelMissing}
+              onSelect={onToggleFormulaPick}
+            >
+              <Lambda size={16} />
+              {' '}
+              公式点击识别
+            </Menu.CheckboxItem>
+          )}
+          {hideAttachHit && (
+            <Menu.CheckboxItem
+              className={menuItemCls(attachHitEnabled)}
+              checked={attachHitEnabled}
+              title={
+                layoutModelMissing
+                  ? `添加到聊天：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
+                  : undefined
+              }
+              disabled={!pageCount || layoutModelMissing}
+              onSelect={onToggleAttachHit}
+            >
+              <MessagesSquare size={16} />
+              {' '}
+              添加到聊天
+            </Menu.CheckboxItem>
+          )}
+          {hideImagePreview && (
+            <Menu.CheckboxItem
+              className={menuItemCls(imagePreviewEnabled)}
+              checked={imagePreviewEnabled}
+              title={
+                layoutModelMissing
+                  ? `图表全屏预览：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
+                  : undefined
+              }
+              disabled={!pageCount || layoutModelMissing}
+              onSelect={onToggleImagePreview}
+            >
+              <Maximize2 size={16} />
+              {' '}
+              图表全屏预览
+            </Menu.CheckboxItem>
+          )}
+          {hideTheme && hideFormula && (
+            <Menu.Separator className={MENU_SEPARATOR_CLS} />
+          )}
+          {hideTheme && (
+            themeMenu
+          )}
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
   )
   return (
     <div
@@ -427,9 +371,8 @@ export default function PdfToolbar({
       aria-label="阅读工具"
       className={cn('pdf-toolbar flex h-10 items-center', skin.pdfToolbar)}
     >
-      <div className={cn('pdf-primary flex h-full items-center whitespace-nowrap', skin.pdfPrimary)}>
-        <ToolbarBackdrop />
-        <div className="pdf-zoom">
+      <ButtonGroup size="lg" aria-label="PDF 导航与缩放" backdrop className="pdf-primary whitespace-nowrap">
+        <div className="pdf-zoom button-group-row">
           {/* 侧边栏开关：位于工具区最左 */}
           <Button
             variant="ghost"
@@ -458,152 +401,154 @@ export default function PdfToolbar({
             fitDisabled={fitDisabled}
           />
         </div>
-      </div>
-      {hasVisibleSecondary && <div className={cn('pdf-divider h-5 w-px', skin.pdfDivider)} />}
-      <div
-        ref={toolbarRef}
-        tabIndex={0}
-        className={cn('flex h-full min-w-0 items-center overflow-x-auto overflow-y-hidden', skin.secondaryTools, hasVisibleSecondary && 'pdf-secondary')}
-      >
-        {hasVisibleSecondary && <ToolbarBackdrop />}
-        {/* 视图形态：纵向双栏 / 横向滚动（互斥，再点回纵向单栏；偏好不记忆，每次打开默认纵向单栏） */}
-        {!hideDual && (
-          <Button
-            variant="ghost"
-            className={cn(TB, viewMode === 'dual' && skin.activeTool)}
-            aria-label="双栏视图"
-            aria-pressed={viewMode === 'dual'}
-            title="双栏视图（纵向滚动，1-2 / 3-4 配对）"
-            disabled={!pageCount}
-            onClick={onToggleDual}
-          >
-            <BookOpen />
-          </Button>
-        )}
-        {!hideHorizontal && (
-          <Button
-            variant="ghost"
-            className={cn(
-              TB,
-              viewMode === 'horizontal' && skin.activeTool,
-            )}
-            aria-label="横向滚动"
-            aria-pressed={viewMode === 'horizontal'}
-            title="横向滚动（单行排列，滚轮即横滚）"
-            disabled={!pageCount}
-            onClick={onToggleHorizontal}
-          >
-            <GalleryHorizontal />
-          </Button>
-        )}
-        {hasVisibleViewMode && hasVisibleReadingTool && (
-          <div className={cn('h-5 w-px', skin.divider)} />
-        )}
-        {!hideAnnotations && (
-          <Button
-            variant="ghost"
-            className={cn(TB, annotationsVisible && skin.activeTool)}
-            aria-label={annotationsVisible ? '隐藏批注' : '显示批注'}
-            aria-pressed={annotationsVisible}
-            title={
-              annotationsVisible
-                ? '批注：显示中（点击隐藏）'
-                : '批注：已隐藏（点击显示）'
-            }
-            onClick={onToggleAnnotations}
-          >
-            {annotationsVisible
-              ? <Eye />
-              : <EyeOff />}
-          </Button>
-        )}
-        {/* 连续标注激活态：互斥、可全灭；会话内记忆。未激活时拖选弹创建浮条（随时可标注）。
-      激活时图标着当前记忆色，拖选文字直接创建；再点已激活的模式可退出。 */}
-        {!hideHighlight && highlightTool.toolbar}
-        {!hideUnderline && underlineTool.toolbar}
-        {!hideText && textTool.toolbar}
-        {/* 画笔涂写：激活后页面区指针归画笔，按住拖动出笔迹并聚合落批注；线宽浮层锚在按钮下方 */}
-        {!hidePen && penTool.toolbar}
-        {/* 激光笔指读：按住拖动出渐隐轨迹，页面区指针归激光笔；滚轮/滚动条照常滚页 */}
-        {!hideLaser && (
-          <Button
-            variant="ghost"
-            className={cn(TB, laserOn && skin.activeLaser)}
-            aria-label={laserOn ? '关闭激光笔指读' : '激光笔指读'}
-            aria-pressed={laserOn}
-            title={
-              laserOn
-                ? '激光笔指读：开启中（点击关闭；按住拖动出轨迹，滚轮/滚动条照常滚页）'
-                : '激光笔指读（按住拖动出轨迹，滚轮/滚动条照常滚页）'
-            }
-            disabled={!pageCount}
-            onClick={onToggleLaser}
-          >
-            <Flashlight />
-          </Button>
-        )}
-        {!hideImagePreview && (
-          <Button
-            variant="ghost"
-            className={cn(TB, imagePreviewEnabled && skin.activeTool)}
-            aria-label={imagePreviewEnabled ? '关闭图表点击全屏预览' : '开启图表点击全屏预览'}
-            aria-pressed={imagePreviewEnabled}
-            title={
-              layoutModelMissing
-                ? `图表全屏预览：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
-                : imagePreviewEnabled
-                  ? '图表全屏预览：开启（点击图表区域直开全屏；点击关闭）'
-                  : '图表全屏预览：关闭（点击开启）'
-            }
-            disabled={!pageCount || layoutModelMissing}
-            onClick={onToggleImagePreview}
-          >
-            <Maximize2 />
-          </Button>
-        )}
-        {!hideAttachHit && (
-          <Button
-            variant="ghost"
-            className={cn(TB, attachHitEnabled && skin.activeTool)}
-            aria-label={attachHitEnabled ? '关闭添加到聊天区域入口' : '开启添加到聊天区域入口'}
-            aria-pressed={attachHitEnabled}
-            title={
-              layoutModelMissing
-                ? `添加到聊天：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
-                : attachHitEnabled
-                  ? '添加到聊天：开启（悬停图表/公式区域出高亮，右键可添加到聊天；点击关闭）'
-                  : '添加到聊天：关闭（点击开启）'
-            }
-            disabled={!pageCount || layoutModelMissing}
-            onClick={onToggleAttachHit}
-          >
-            <MessagesSquare />
-          </Button>
-        )}
-        {!hideFormula && (
-          <Button
-            variant="ghost"
-            className={cn(TB, formulaPickEnabled && skin.activeTool)}
-            aria-label={
-              formulaPickEnabled ? '关闭公式点击识别' : '开启公式点击识别'
-            }
-            aria-pressed={formulaPickEnabled}
-            title={
-              formulaModelMissing
-                ? `公式点击识别：需要${EXTRACT_MODEL_LABELS.layout}和${EXTRACT_MODEL_LABELS.formula}（未安装）${MODEL_DOWNLOAD_HINT}`
-                : formulaPickEnabled
-                  ? '公式点击识别：开启（点击关闭）'
-                  : '公式点击识别：关闭（点击开启）'
-            }
-            disabled={!pageCount || formulaModelMissing}
-            onClick={onToggleFormulaPick}
-          >
-            <Lambda />
-          </Button>
-        )}
-        {!hideTheme && themeButton}
-      </div>
-      {moreMenu}
+      </ButtonGroup>
+      <div className={cn('pdf-divider h-5 w-px', skin.pdfDivider)} />
+      <ButtonGroup size="lg" aria-label="阅读与标注" backdrop className="pdf-secondary relative min-w-0">
+        <div
+          ref={toolbarRef}
+          hidden={!hasVisibleSecondary}
+          tabIndex={0}
+          className="button-group-row min-w-0 overflow-x-auto overflow-y-hidden"
+        >
+          {/* 视图形态：纵向双栏 / 横向滚动（互斥，再点回纵向单栏；偏好不记忆，每次打开默认纵向单栏） */}
+          {!hideDual && (
+            <Button
+              variant="ghost"
+              className={cn(TB, viewMode === 'dual' && skin.activeTool)}
+              aria-label="双栏视图"
+              aria-pressed={viewMode === 'dual'}
+              title="双栏视图（纵向滚动，1-2 / 3-4 配对）"
+              disabled={!pageCount}
+              onClick={onToggleDual}
+            >
+              <BookOpen />
+            </Button>
+          )}
+          {!hideHorizontal && (
+            <Button
+              variant="ghost"
+              className={cn(
+                TB,
+                viewMode === 'horizontal' && skin.activeTool,
+              )}
+              aria-label="横向滚动"
+              aria-pressed={viewMode === 'horizontal'}
+              title="横向滚动（单行排列，滚轮即横滚）"
+              disabled={!pageCount}
+              onClick={onToggleHorizontal}
+            >
+              <GalleryHorizontal />
+            </Button>
+          )}
+          {hasVisibleViewMode && hasVisibleReadingTool && (
+            <div className={cn('h-5 w-px', skin.divider)} />
+          )}
+          {!hideAnnotations && (
+            <Button
+              variant="ghost"
+              className={cn(TB, annotationsVisible && skin.activeTool)}
+              aria-label={annotationsVisible ? '隐藏批注' : '显示批注'}
+              aria-pressed={annotationsVisible}
+              title={
+                annotationsVisible
+                  ? '批注：显示中（点击隐藏）'
+                  : '批注：已隐藏（点击显示）'
+              }
+              onClick={onToggleAnnotations}
+            >
+              {annotationsVisible
+                ? <Eye />
+                : <EyeOff />}
+            </Button>
+          )}
+          {/* 连续标注激活态：互斥、可全灭；会话内记忆。未激活时拖选弹创建浮条（随时可标注）。
+        激活时图标着当前记忆色，拖选文字直接创建；再点已激活的模式可退出。 */}
+          {!hideHighlight && highlightTool.toolbar}
+          {!hideUnderline && underlineTool.toolbar}
+          {!hideText && textTool.toolbar}
+          {/* 画笔涂写：激活后页面区指针归画笔，按住拖动出笔迹并聚合落批注；线宽浮层锚在按钮下方 */}
+          {!hidePen && penTool.toolbar}
+          {/* 激光笔指读：按住拖动出渐隐轨迹，页面区指针归激光笔；滚轮/滚动条照常滚页 */}
+          {!hideLaser && (
+            <Button
+              variant="ghost"
+              className={cn(TB, laserOn && skin.activeLaser)}
+              aria-label={laserOn ? '关闭激光笔指读' : '激光笔指读'}
+              aria-pressed={laserOn}
+              title={
+                laserOn
+                  ? '激光笔指读：开启中（点击关闭；按住拖动出轨迹，滚轮/滚动条照常滚页）'
+                  : '激光笔指读（按住拖动出轨迹，滚轮/滚动条照常滚页）'
+              }
+              disabled={!pageCount}
+              onClick={onToggleLaser}
+            >
+              <Flashlight />
+            </Button>
+          )}
+          {!hideImagePreview && (
+            <Button
+              variant="ghost"
+              className={cn(TB, imagePreviewEnabled && skin.activeTool)}
+              aria-label={imagePreviewEnabled ? '关闭图表点击全屏预览' : '开启图表点击全屏预览'}
+              aria-pressed={imagePreviewEnabled}
+              title={
+                layoutModelMissing
+                  ? `图表全屏预览：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
+                  : imagePreviewEnabled
+                    ? '图表全屏预览：开启（点击图表区域直开全屏；点击关闭）'
+                    : '图表全屏预览：关闭（点击开启）'
+              }
+              disabled={!pageCount || layoutModelMissing}
+              onClick={onToggleImagePreview}
+            >
+              <Maximize2 />
+            </Button>
+          )}
+          {!hideAttachHit && (
+            <Button
+              variant="ghost"
+              className={cn(TB, attachHitEnabled && skin.activeTool)}
+              aria-label={attachHitEnabled ? '关闭添加到聊天区域入口' : '开启添加到聊天区域入口'}
+              aria-pressed={attachHitEnabled}
+              title={
+                layoutModelMissing
+                  ? `添加到聊天：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
+                  : attachHitEnabled
+                    ? '添加到聊天：开启（悬停图表/公式区域出高亮，右键可添加到聊天；点击关闭）'
+                    : '添加到聊天：关闭（点击开启）'
+              }
+              disabled={!pageCount || layoutModelMissing}
+              onClick={onToggleAttachHit}
+            >
+              <MessagesSquare />
+            </Button>
+          )}
+          {!hideFormula && (
+            <Button
+              variant="ghost"
+              className={cn(TB, formulaPickEnabled && skin.activeTool)}
+              aria-label={
+                formulaPickEnabled ? '关闭公式点击识别' : '开启公式点击识别'
+              }
+              aria-pressed={formulaPickEnabled}
+              title={
+                formulaModelMissing
+                  ? `公式点击识别：需要${EXTRACT_MODEL_LABELS.layout}和${EXTRACT_MODEL_LABELS.formula}（未安装）${MODEL_DOWNLOAD_HINT}`
+                  : formulaPickEnabled
+                    ? '公式点击识别：开启（点击关闭）'
+                    : '公式点击识别：关闭（点击开启）'
+              }
+              disabled={!pageCount || formulaModelMissing}
+              onClick={onToggleFormulaPick}
+            >
+              <Lambda />
+            </Button>
+          )}
+          {!hideTheme && themeButton}
+        </div>
+        {moreMenu}
+      </ButtonGroup>
       <div
         ref={spacerRef}
         className="pdf-spacer min-w-0 flex-1"

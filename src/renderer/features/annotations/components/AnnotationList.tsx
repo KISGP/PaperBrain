@@ -6,6 +6,7 @@
 
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
+import SubMenu from '@renderer/components/ui/SubMenu'
 import { Textarea } from '@renderer/components/ui/Textarea'
 import { cn } from '@renderer/lib/cn'
 import { AnnotationList as skin } from '@renderer/themes/parts/annotations'
@@ -348,38 +349,31 @@ function AnnotationList({
                     </ContextMenu.Trigger>
                     <ContextMenu.Portal>
                       <ContextMenu.Content className={cn('z-50 min-w-30', skin.ContextMenuContent)}>
-                        <ContextMenu.Sub>
-                          <ContextMenu.SubTrigger className={cn('flex cursor-pointer items-center select-none', skin.ContextMenuSubTrigger)}>
-                            <Pencil size={12} className={skin.Pencil} />
-                            修改批注颜色
-                          </ContextMenu.SubTrigger>
-                          <ContextMenu.Portal>
-                            <ContextMenu.SubContent className={cn('z-50 min-w-9', skin.ContextMenuSubContent)}>
-                              <div className={cn('grid grid-cols-2', skin.container3)}>
-                                {PALETTE.map(c => (
-                                  <ContextMenu.Item
-                                    key={c.c}
-                                    className={cn('flex cursor-pointer items-center justify-center select-none', skin.ContextMenuItem)}
-                                    onSelect={() => {
-                                      if (a.color !== c.c)
-                                        onUpdateColor(a.id, c.c)
-                                    }}
-                                  >
-                                    <span
-                                      className={cn(
-                                        skin.label2,
-                                        a.color === c.c
-                                          ? skin.label3
-                                          : skin.label4,
-                                      )}
-                                      style={{ background: c.c }}
-                                    />
-                                  </ContextMenu.Item>
-                                ))}
-                              </div>
-                            </ContextMenu.SubContent>
-                          </ContextMenu.Portal>
-                        </ContextMenu.Sub>
+                        <SubMenu menu={ContextMenu} label="修改批注颜色" icon={<Pencil size={12} className={skin.Pencil} />} panelClassName="min-w-9">
+                          <div className={cn('grid grid-cols-2', skin.container3)}>
+                            {PALETTE.map(c => (
+                              <ContextMenu.Item
+                                key={c.c}
+                                aria-label={c.desc || c.c}
+                                className={cn('flex cursor-pointer items-center justify-center select-none', skin.ContextMenuItem)}
+                                onSelect={() => {
+                                  if (a.color !== c.c)
+                                    onUpdateColor(a.id, c.c)
+                                }}
+                              >
+                                <span
+                                  className={cn(
+                                    skin.label2,
+                                    a.color === c.c
+                                      ? skin.label3
+                                      : skin.label4,
+                                  )}
+                                  style={{ background: c.c }}
+                                />
+                              </ContextMenu.Item>
+                            ))}
+                          </div>
+                        </SubMenu>
                         {a.kind !== 'text' && (
                           <ContextMenu.Item
                             className={cn('flex cursor-pointer items-center select-none', skin.ContextMenuItem2)}
@@ -398,75 +392,68 @@ function AnnotationList({
                           </ContextMenu.Item>
                         )}
                         {underline && (
-                          <ContextMenu.Sub>
-                            <ContextMenu.SubTrigger className={cn('flex cursor-pointer items-center select-none', skin.ContextMenuSubTrigger2)}>
-                              下划线样式
-                            </ContextMenu.SubTrigger>
-                            <ContextMenu.Portal>
-                              <ContextMenu.SubContent className={cn('z-50 min-w-20', skin.ContextMenuSubContent2)}>
-                                {(
-                                  [
-                                    { key: 'straight', label: '直线' },
-                                    { key: 'squiggly', label: '波浪线' },
-                                  ] as const
-                                ).map(s => (
-                                  <ContextMenu.Item
-                                    key={s.key}
-                                    className={cn(
-                                      'flex cursor-pointer items-center select-none',
-                                      skin.ContextMenuItem3,
-                                      (a.style || 'straight') === s.key
-                                        ? skin.ContextMenuItem4
-                                        : '',
+                          <SubMenu menu={ContextMenu} label="下划线样式" panelClassName="min-w-20">
+                            {(
+                              [
+                                { key: 'straight', label: '直线' },
+                                { key: 'squiggly', label: '波浪线' },
+                              ] as const
+                            ).map(s => (
+                              <ContextMenu.Item
+                                key={s.key}
+                                className={cn(
+                                  'flex cursor-pointer items-center select-none',
+                                  skin.ContextMenuItem3,
+                                  (a.style || 'straight') === s.key
+                                    ? skin.ContextMenuItem4
+                                    : '',
+                                )}
+                                onSelect={() => {
+                                  if ((a.style || 'straight') !== s.key) {
+                                    onUpdateMeta(a.id, {
+                                      style:
+                                    s.key === 'straight'
+                                      ? null
+                                      : 'squiggly',
+                                    })
+                                  }
+                                }}
+                              >
+                                {s.key === 'straight'
+                                  ? (
+                                      <svg
+                                        width="16"
+                                        height="10"
+                                        viewBox="0 0 16 10"
+                                        className="flex-none"
+                                      >
+                                        <path
+                                          d="M1 5 H15"
+                                          stroke="currentColor"
+                                          strokeWidth={1.4}
+                                          fill="none"
+                                        />
+                                      </svg>
+                                    )
+                                  : (
+                                      <svg
+                                        width="16"
+                                        height="10"
+                                        viewBox="0 0 16 10"
+                                        className="flex-none"
+                                      >
+                                        <path
+                                          d="M1 5 q1.5 -4 3 0 t3 0 t3 0 t3 0"
+                                          stroke="currentColor"
+                                          strokeWidth={1.2}
+                                          fill="none"
+                                        />
+                                      </svg>
                                     )}
-                                    onSelect={() => {
-                                      if ((a.style || 'straight') !== s.key) {
-                                        onUpdateMeta(a.id, {
-                                          style:
-                                        s.key === 'straight'
-                                          ? null
-                                          : 'squiggly',
-                                        })
-                                      }
-                                    }}
-                                  >
-                                    {s.key === 'straight'
-                                      ? (
-                                          <svg
-                                            width="16"
-                                            height="10"
-                                            viewBox="0 0 16 10"
-                                            className="flex-none"
-                                          >
-                                            <path
-                                              d="M1 5 H15"
-                                              stroke="currentColor"
-                                              strokeWidth={1.4}
-                                              fill="none"
-                                            />
-                                          </svg>
-                                        )
-                                      : (
-                                          <svg
-                                            width="16"
-                                            height="10"
-                                            viewBox="0 0 16 10"
-                                            className="flex-none"
-                                          >
-                                            <path
-                                              d="M1 5 q1.5 -4 3 0 t3 0 t3 0 t3 0"
-                                              stroke="currentColor"
-                                              strokeWidth={1.2}
-                                              fill="none"
-                                            />
-                                          </svg>
-                                        )}
-                                    {s.label}
-                                  </ContextMenu.Item>
-                                ))}
-                              </ContextMenu.SubContent>
-                            </ContextMenu.Portal>
-                          </ContextMenu.Sub>
+                                {s.label}
+                              </ContextMenu.Item>
+                            ))}
+                          </SubMenu>
                         )}
                       </ContextMenu.Content>
                     </ContextMenu.Portal>

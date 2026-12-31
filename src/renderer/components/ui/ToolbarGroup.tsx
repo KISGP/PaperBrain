@@ -1,9 +1,5 @@
-import { useThemeLayout } from '@renderer/themes/layout'
 import { type ReactNode } from 'react'
-
-export function ToolbarBackdrop() {
-  return useThemeLayout().toolbarBackdrop
-}
+import { ToolbarBackdrop } from './ButtonGroup'
 
 export default function ToolbarGroup({ children }: { children: ReactNode }) {
   return (

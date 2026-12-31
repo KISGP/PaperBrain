@@ -33,17 +33,13 @@ export const AnnotationList = {
   hint2: 'glass:text-faint',
   container6: 'glass:mt-0.5 glass:text-xs glass:leading-snug',
   hint3: 'glass:pt-0.5 glass:text-2xs glass:text-faint glass:tabular-nums',
-  ContextMenuContent: 'glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-1 glass:text-sm glass:text-text glass:shadow-pb-float',
-  ContextMenuSubTrigger: 'glass:gap-2 glass:rounded glass:px-2 glass:py-1.5 glass:outline-none glass:data-highlighted:bg-hover glass:data-[state=open]:bg-hover',
+  ContextMenuContent: 'glass:surface-menu glass:p-1 glass:text-sm glass:text-text',
   Pencil: 'glass:text-muted',
-  ContextMenuSubContent: 'glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-1.5 glass:shadow-pb-float',
   ContextMenuItem: 'glass:size-7 glass:rounded glass:outline-none glass:data-highlighted:bg-hover',
   label2: 'glass:size-4 glass:rounded-full',
   label3: 'glass:ring-[1.5px] glass:ring-text',
   label4: 'glass:ring-1 glass:ring-black/10',
   ContextMenuItem2: 'glass:rounded glass:px-2 glass:py-1.5 glass:outline-none glass:data-highlighted:bg-hover',
-  ContextMenuSubTrigger2: 'glass:rounded glass:px-2 glass:py-1.5 glass:outline-none glass:data-highlighted:bg-hover glass:data-[state=open]:bg-hover',
-  ContextMenuSubContent2: 'glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-1 glass:shadow-pb-float',
   ContextMenuItem3: 'glass:gap-2 glass:rounded glass:px-2 glass:py-1.5 glass:outline-none glass:data-highlighted:bg-hover',
   ContextMenuItem4: 'glass:text-accent',
 }
@@ -53,7 +49,7 @@ export const CardComment = {
 }
 
 export const PageContextMenu = {
-  container: 'glass:rounded-md glass:border glass:border-panel-border glass:bg-chipbg glass:p-1 glass:text-sm glass:shadow-pb-float',
+  container: 'glass:surface-menu glass:p-1 glass:text-sm',
   container2: 'glass:gap-1 glass:px-2 glass:py-1',
   action: 'glass:size-5 glass:rounded-full glass:transition-transform glass:duration-100 glass:hover:scale-110 glass:active:scale-95',
   label: 'glass:size-5 glass:rounded-full',
@@ -66,7 +62,7 @@ export const PageContextMenu = {
 }
 
 export const PageOverlayControls = {
-  container: 'glass:gap-1 glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:px-1 glass:shadow-pb-float',
+  container: 'glass:surface-toolbar glass:gap-1 glass:px-1',
   action: 'glass:rounded-full glass:text-faint',
   action2: 'glass:rounded-full',
   label: 'glass:size-3.5 glass:rounded-full glass:ring-1 glass:ring-black/10',
@@ -76,7 +72,7 @@ export const PageOverlayControls = {
   action3: 'glass:rounded-full glass:text-danger-text glass:hover:bg-danger/15 glass:hover:text-danger',
   divBorderDashed: 'glass:border glass:border-dashed glass:border-accent-line',
   divBgAccent: 'glass:ml-[6.5px] glass:rounded glass:bg-accent glass:opacity-50',
-  container2: 'glass:rounded-full glass:border glass:border-panel-border glass:bg-panel glass:p-1 glass:shadow-pb-float',
+  container2: 'glass:surface-toolbar glass:p-1',
   container3: 'glass:gap-1',
   ButtonBgBlueSoft: 'glass:bg-blue-soft glass:font-medium glass:text-accent',
   divBgHairline: 'glass:mx-1 glass:bg-hairline',
@@ -86,7 +82,7 @@ export const PageOverlayControls = {
 }
 
 export const SelectionTranslationPanel = {
-  container: 'glass:rounded-lg glass:border glass:border-panel-border glass:bg-panel glass:text-text glass:shadow-pb-float',
+  container: 'glass:surface-popover glass:text-text',
   divBorderB: 'glass:gap-1 glass:border-b glass:border-hairline glass:px-2',
   secondary: 'glass:gap-1.5 glass:text-sm glass:text-muted',
   action: 'glass:rounded-md',
@@ -99,7 +95,7 @@ export const TextAnnotationLayer = {
   divBgTransparent: 'glass:rounded glass:border glass:bg-transparent',
   container: 'glass:shadow-sm',
   container2: 'glass:shadow-none',
-  container3: 'glass:gap-1 glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:px-1 glass:shadow-pb-float',
+  container3: 'glass:surface-toolbar glass:gap-1 glass:px-1',
   action: 'glass:rounded-full glass:text-faint',
   Select: 'glass:border-0 glass:bg-transparent glass:px-1 glass:py-0 glass:text-xs glass:shadow-none glass:hover:bg-hover',
   container4: 'glass:gap-0.5',

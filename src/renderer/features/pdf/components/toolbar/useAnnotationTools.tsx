@@ -1,4 +1,5 @@
 import type React from 'react'
+import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
 import { useAnnotationTools as skin } from '@renderer/themes/parts/pdf'
@@ -13,8 +14,8 @@ import { type PdfToolbarProps, TB } from './toolbar'
 /**
  * @description 为工具栏和溢出菜单提供共用的批注操作。
  */
-export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, penSettings, onPenSettingsChange, userColors, setMoreOpen }: Pick<PdfToolbarProps, 'pageCount' | 'annMode' | 'setAnnMode' | 'lastColor' | 'penSettings' | 'onPenSettingsChange' | 'userColors'> & { setMoreOpen: (open: boolean) => void }) {
-  // 画笔设置面板：画笔激活时随激活弹出（面板外点击即收），与页面主题下拉同一套定位/关闭范式
+export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, penSettings, onPenSettingsChange, userColors }: Pick<PdfToolbarProps, 'pageCount' | 'annMode' | 'setAnnMode' | 'lastColor' | 'penSettings' | 'onPenSettingsChange' | 'userColors'>) {
+  // 画笔设置面板在画笔激活时弹出，点击外部时关闭。
   const [penPanelOpen, setPenPanelOpen] = useState(false)
   const penButtonRef = useRef<HTMLButtonElement>(null)
   /** 画笔设置面板定位：锚在画笔钮下方并 clamp 视口；画笔退出激活即随收 */
@@ -81,24 +82,19 @@ export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, 
       </Button>
     )
     const menu = (
-      <Button
-        variant="ghost"
+      <Menu.CheckboxItem
         key={`menu-${mode}`}
-        type="button"
         className={menuItemCls(active)}
         style={active
           ? { color: lastColor }
           : undefined}
-        aria-pressed={active}
-        onClick={() => {
-          toggle()
-          setMoreOpen(false)
-        }}
+        checked={active}
+        onSelect={toggle}
       >
-        <Icon />
+        <Icon size={16} />
         {' '}
         {label}
-      </Button>
+      </Menu.CheckboxItem>
     )
     return { toolbar, menu }
   }
@@ -129,21 +125,16 @@ export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, 
       </Button>
     ),
     menu: (
-      <Button
-        variant="ghost"
-        type="button"
+      <Menu.CheckboxItem
         className={menuItemCls(textActive)}
-        aria-pressed={textActive}
+        checked={textActive}
         disabled={!pageCount}
-        onClick={() => {
-          toggleText()
-          setMoreOpen(false)
-        }}
+        onSelect={toggleText}
       >
-        <Type />
+        <Type size={16} />
         {' '}
         文字标注
-      </Button>
+      </Menu.CheckboxItem>
     ),
   }
   /** 画笔涂写：激活后页面区指针归画笔（拖动即出笔迹），滚轮/滚动条照常滚页；设置面板随激活弹出 */
@@ -197,23 +188,18 @@ export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, 
       </>
     ),
     menu: (
-      <Button
-        variant="ghost"
-        type="button"
+      <Menu.CheckboxItem
         className={menuItemCls(penActive)}
         style={penActive
           ? { color: penSettings.color }
           : undefined}
-        aria-pressed={penActive}
-        onClick={() => {
-          togglePen()
-          setMoreOpen(false)
-        }}
+        checked={penActive}
+        onSelect={togglePen}
       >
-        <Pen />
+        <Pen size={16} />
         {' '}
         画笔涂写
-      </Button>
+      </Menu.CheckboxItem>
     ),
   }
 

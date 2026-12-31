@@ -1,6 +1,6 @@
 /**
  * @description 页内高亮右键菜单：色板 + 类型切换 + 批注入口 + 删除；portal 到 body（wrap 的 contain-layout 会把
- * fixed 收进页内被裁剪）；底色 chipbg 与 PDF 深色页拉开一档保证边界可辨。
+ * fixed 收进页内被裁剪）。菜单外观由主题部件提供。
  */
 
 import { Button } from '@renderer/components/ui/Button'

@@ -1,4 +1,6 @@
 :root[data-ui-style="classic"] {
+  & .pdf-scroll { background-color: var(--pdf-gap-color) }
+
   & .pdf-toolbar {
     flex: none;
     gap: 0.25rem;

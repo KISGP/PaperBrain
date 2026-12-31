@@ -23,9 +23,9 @@ export const FormulaPanel = {
 }
 
 export const LinkPreview = {
-  container: 'glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:shadow-pb-float',
+  container: 'glass:surface-popover',
   divBorderB: 'glass:gap-2 glass:border-b glass:border-hairline glass:py-1 glass:pr-1 glass:pl-2.5',
-  hint: 'glass:truncate glass:text-xs glass:text-faint',
+  hint: 'glass:truncate glass:text-xs glass:text-muted',
   ButtonBorder0: 'glass:gap-0.5 glass:rounded glass:border-0 glass:bg-transparent glass:px-1.5 glass:py-0.5 glass:text-xs glass:text-accent glass:hover:bg-blue-soft',
   divBorderB2: 'glass:border-b glass:border-hairline glass:px-2.5 glass:py-1 glass:text-xs glass:text-muted',
   divBg: 'glass:bg-[#eb5757]',
@@ -61,7 +61,7 @@ export const PdfReader = {
   container2: 'glass:text-base glass:text-text',
   hint2: 'glass:text-sm glass:text-faint',
   divBgWin: 'glass:bg-win glass:text-text',
-  divBorderL: 'glass:border-l glass:border-hairline',
+  divBorderL: '',
   workspaceBar: 'glass:gap-1 glass:p-2',
   Tabs: 'glass:border-0 glass:bg-transparent glass:p-0',
   Tabs2: 'glass:rounded-none glass:bg-transparent glass:shadow-none glass:border-b-2 glass:border-accent',
@@ -78,13 +78,11 @@ export const PdfSidebar = {
 
 export const PdfToolbar = {
   activeTool: 'glass:bg-active glass:text-text',
-  moreMenu: 'glass:mt-1 glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-1 glass:shadow-pb-float',
+  moreMenu: 'glass:**:data-disabled:opacity-50',
   laser: 'glass:text-danger-text',
   pdfToolbar: 'glass:px-2',
-  pdfPrimary: 'glass:gap-1',
   divider: 'glass:mx-2 glass:bg-hairline',
   pdfDivider: 'glass:mx-2 glass:bg-hairline',
-  secondaryTools: 'glass:gap-1',
   activeLaser: 'glass:bg-active glass:text-danger-text',
 }
 
@@ -120,20 +118,15 @@ export const PenSlider = {
 
 export const useAnnotationTools = {
   activeTool: 'glass:bg-active',
-  palette: 'glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-2 glass:shadow-pb-float',
+  palette: 'glass:surface-popover glass:p-2',
 }
 
 export const useThemeMenu = {
   swatch: 'glass:size-3.5 glass:rounded-full glass:border glass:border-panel-border',
   paper: 'glass:bg-white',
-  menu: 'glass:rounded-md glass:border glass:border-panel-border glass:bg-panel glass:p-1 glass:shadow-pb-float',
-  option: 'glass:gap-1.5 glass:px-1.5 glass:py-1 glass:text-sm',
-  selected: 'glass:bg-active glass:text-text',
-  label: 'glass:gap-2 glass:px-2 glass:py-1.5 glass:text-sm glass:text-muted',
 }
 
 export const ZoomControls = {
-  container: 'glass:gap-1',
   Input: 'glass:px-0 glass:text-sm',
   hint: 'glass:text-sm glass:text-faint',
   divBgHairline: 'glass:mx-2 glass:bg-hairline',

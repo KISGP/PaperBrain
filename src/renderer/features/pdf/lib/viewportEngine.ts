@@ -490,9 +490,10 @@ export class PdfViewportEngine {
 
   /**
    * @description 按实时容器宽度和批注栏占用缩放当前页面布局。
+   * @param inset 页面左右每侧的额外留白，单位为像素。
    */
-  fitWidth(): void {
-    const next = this.fitScaleFor('width')
+  fitWidth(inset: number): void {
+    const next = this.fitScaleFor('width', inset)
     if (next !== null)
       this.setScale(next)
   }
@@ -672,7 +673,7 @@ export class PdfViewportEngine {
   /**
    * @description fit scale 计算（width：基准页宽 + 批注 gutter 预留；height：可视高 - 工具余量；双栏按两页宽之和）。
    */
-  private fitScaleFor(axis: 'width' | 'height'): number | null {
+  private fitScaleFor(axis: 'width' | 'height', inset = 0): number | null {
     const { pageSizes, annotationsVisible } = this.inputs
     const base = pageSizes[this.pageRef - 1]
     const el = this.el
@@ -684,14 +685,14 @@ export class PdfViewportEngine {
       const ch = el.getBoundingClientRect().height
       return clampS((ch - 56 - Math.max(0, (this.inputs.toolbarInset ?? 0) - PADY)) / base.h)
     }
-    const containerW = el.clientWidth
+    const availableWidth = el.clientWidth - 2 * inset
     // 批注 gutter 预留：批注可见即按固定宽预留，单栏每页左右各一条（2g）；双栏两页各左右两条（4g）——
     // 预留必须按「有批注页渲染出的 gutter 总宽」算，少预留会让行溢出出现横向滚动
     let g = 0
     if (annotationsVisible) {
       // 守卫：容器放不下「最小可读页 + 两侧 gutter」时不预留，页面保持可读宽度，溢出交横向滚动
       const MIN_PAGE = 520
-      if (containerW - 40 - 2 * ANN_GUTTER_WIDTH >= MIN_PAGE)
+      if (availableWidth - 2 * ANN_GUTTER_WIDTH >= MIN_PAGE)
         g = ANN_GUTTER_WIDTH
     }
     const { viewMode, layout } = this.store.getState()
@@ -702,10 +703,10 @@ export class PdfViewportEngine {
       if (row?.pages.length === 2) {
         const [left, right] = row.pages
         const width = pageSizes[left - 1].w + pageSizes[right - 1].w
-        return clampS((containerW - 40 - PDF_PAGE_GAP - 4 * g) / Math.max(1, width))
+        return clampS((availableWidth - PDF_PAGE_GAP - 4 * g) / Math.max(1, width))
       }
     }
-    return clampS((containerW - 40 - 2 * g) / base.w)
+    return clampS((availableWidth - 2 * g) / base.w)
   }
 
   /**

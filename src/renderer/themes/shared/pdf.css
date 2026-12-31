@@ -1,3 +1,7 @@
+/* 仅工具行可收缩和滚动，右侧的「更多」和弹层始终留在滚动区外。 */
+.button-group.pdf-secondary { min-width: var(--group-height) }
+.button-group.pdf-secondary > .button-group-row { flex: 0 1 auto }
+
 /* ===== PDF 文本层（pdf.js TextLayer）===== */
 .textLayer {
   position: absolute;

@@ -1,166 +1,79 @@
+import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Button } from '@renderer/components/ui/Button'
-import { PDF_THEMES, setPdfTheme, usePdfTheme } from '@renderer/features/pdf/lib/pdfTheme'
+import SubMenu from '@renderer/components/ui/SubMenu'
+import { PDF_THEMES, type PdfThemeItem, setPdfTheme, usePdfTheme } from '@renderer/features/pdf/lib/pdfTheme'
 import { cn } from '@renderer/lib/cn'
 import { useThemeMenu as skin } from '@renderer/themes/parts/pdf'
-import { menuItemCls } from '@renderer/themes/shared/menu'
-import { Palette } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import { Check, Palette } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { TB } from './toolbar'
 
+function ThemeSwatch({ theme }: { theme: PdfThemeItem }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('flex-none', skin.swatch, !theme.color && skin.paper)}
+      style={{ backgroundColor: theme.color }}
+    />
+  )
+}
+
 /**
- * @description 同步工具栏和溢出菜单的 PDF 主题选项。
+ * @description 工具栏和「更多」子菜单共用页面主题选项。
  */
-export function useThemeMenu(setMoreOpen: (open: boolean) => void) {
-  // PDF 页面主题下拉：档位清单来自 pdfTheme 单一事实源，选择即持久化并广播跨窗同步
+export function useThemeMenu() {
   const pdfTheme = usePdfTheme()
   const [themeOpen, setThemeOpen] = useState(false)
   const themeButtonRef = useRef<HTMLButtonElement>(null)
-  const themeMenuRef = useRef<HTMLDivElement>(null)
-  const [themeMenuPosition, setThemeMenuPosition] = useState<{
-    left: number
-    top: number
-  } | null>(null)
-  const currentItem
-    = PDF_THEMES.find(t => t.value === pdfTheme) ?? PDF_THEMES[0]
-  /** PDF 页面主题档位选项钮：溢出菜单与顶栏 portal 两处共用，仅类名与收尾动作不同 */
-  const themeOption = (
-    theme: (typeof PDF_THEMES)[number],
-    className: string,
-    onSelect: () => void,
-  ) => (
-    <Button
-      variant="ghost"
-      key={theme.value}
-      type="button"
-      role="menuitemradio"
-      aria-checked={theme.value === pdfTheme}
-      className={className}
-      onClick={onSelect}
-    >
-      <span
-        className={cn(
-          'flex-none',
-          skin.swatch,
-          !theme.color && skin.paper,
-        )}
-        style={theme.color
-          ? { background: theme.color }
-          : undefined}
-      />
-      {theme.label}
-    </Button>
+  const current = PDF_THEMES.find(theme => theme.value === pdfTheme) ?? PDF_THEMES[0]
+  const panel = cn(MENU_PANEL_CLS, 'max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto')
+  const options = (
+    <Menu.RadioGroup value={current.value} aria-label="PDF 页面主题">
+      {PDF_THEMES.map(theme => (
+        <Menu.RadioItem
+          key={theme.value}
+          value={theme.value}
+          className={menuItemCls(theme.value === current.value)}
+          onSelect={() => void setPdfTheme(theme.value)}
+        >
+          <ThemeSwatch theme={theme} />
+          <span className="flex-1">{theme.label}</span>
+          <Menu.ItemIndicator><Check size={14} /></Menu.ItemIndicator>
+        </Menu.RadioItem>
+      ))}
+    </Menu.RadioGroup>
   )
-  const positionThemeMenu = useCallback(() => {
-    const trigger = themeButtonRef.current
-    const menu = themeMenuRef.current
-    if (!trigger || !menu)
-      return
-    const rect = trigger.getBoundingClientRect()
-    const margin = 8
-    const gap = 4
-    const menuWidth = menu.offsetWidth
-    const menuHeight = menu.offsetHeight
-    let left = rect.left
-    if (left + menuWidth > window.innerWidth - margin) {
-      left = window.innerWidth - margin - menuWidth
-    }
-    left = Math.max(margin, left)
-    let top = rect.bottom + gap
-    if (top + menuHeight > window.innerHeight - margin) {
-      top
-        = rect.top - gap - menuHeight >= margin
-          ? rect.top - gap - menuHeight
-          : Math.max(margin, window.innerHeight - margin - menuHeight)
-    }
-    setThemeMenuPosition({ left, top })
-  }, [])
-  useLayoutEffect(() => {
-    if (themeOpen)
-      positionThemeMenu()
-  }, [themeOpen, positionThemeMenu])
-  useEffect(() => {
-    if (!themeOpen)
-      return
-    const reposition = () => positionThemeMenu()
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape')
-        setThemeOpen(false)
-    }
-    window.addEventListener('scroll', reposition, true)
-    window.addEventListener('resize', reposition)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('scroll', reposition, true)
-      window.removeEventListener('resize', reposition)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [themeOpen, positionThemeMenu])
   const themeButton = (
-    <>
-      <Button
-        variant="ghost"
-        ref={themeButtonRef}
-        className={TB}
-        aria-label="PDF 页面主题"
-        aria-haspopup="menu"
-        aria-expanded={themeOpen}
-        title={`PDF 页面主题：${currentItem.label}（点击选择）`}
-        onClick={() => setThemeOpen(open => !open)}
-      >
-        <Palette />
-      </Button>
-      {themeOpen
-        && createPortal(
-          <>
-            <div
-              className="fixed inset-0 z-40"
-              onMouseDown={() => setThemeOpen(false)}
-            />
-            <div
-              ref={themeMenuRef}
-              role="menu"
-              className={cn('fixed z-50 w-34', skin.menu)}
-              style={{
-                left: themeMenuPosition?.left ?? 0,
-                top: themeMenuPosition?.top ?? 0,
-                visibility: themeMenuPosition ? 'visible' : 'hidden',
-              }}
-            >
-              {PDF_THEMES.map(theme =>
-                themeOption(
-                  theme,
-                  cn(
-                    'h-auto w-full justify-start text-left',
-                    skin.option,
-                    theme.value === pdfTheme && skin.selected,
-                  ),
-                  () => {
-                    void setPdfTheme(theme.value)
-                    setThemeOpen(false)
-                  },
-                ),
-              )}
-            </div>
-          </>,
-          document.body,
-        )}
-    </>
+    <Menu.Root open={themeOpen} onOpenChange={setThemeOpen} modal={false}>
+      <Menu.Trigger asChild>
+        <Button
+          variant="ghost"
+          ref={themeButtonRef}
+          className={TB}
+          aria-label="PDF 页面主题"
+          title={`PDF 页面主题：${current.label}（点击选择）`}
+        >
+          <Palette />
+        </Button>
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content className={panel} align="start" collisionPadding={8} sideOffset={4}>
+          {options}
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
   )
   const themeMenu = (
-    <div role="group" aria-label="PDF 页面主题">
-      <div className={cn('flex items-center', skin.label)}>
-        <Palette size={15} />
-        {' '}
-        PDF 页面主题
-      </div>
-      {PDF_THEMES.map(theme =>
-        themeOption(theme, menuItemCls(theme.value === pdfTheme), () => {
-          void setPdfTheme(theme.value)
-          setMoreOpen(false)
-        }),
-      )}
-    </div>
+    <SubMenu
+      menu={Menu}
+      label="PDF 页面主题"
+      accessibleLabel={`PDF 页面主题，当前为${current.label}`}
+      icon={<Palette size={16} />}
+      trailing={<ThemeSwatch theme={current} />}
+    >
+      {options}
+    </SubMenu>
   )
 
   return {

@@ -78,13 +78,11 @@ export const PdfSidebar = {
 
 export const PdfToolbar = {
   activeTool: 'classic:bg-active classic:text-text',
-  moreMenu: 'classic:mt-1 classic:rounded-md classic:border classic:border-panel-border classic:bg-panel classic:p-1 classic:shadow-pb-float',
+  moreMenu: 'classic:**:data-disabled:opacity-50',
   laser: 'classic:text-danger-text',
   pdfToolbar: 'classic:px-2',
-  pdfPrimary: 'classic:gap-1',
   divider: 'classic:mx-2 classic:bg-hairline',
   pdfDivider: 'classic:mx-2 classic:bg-hairline',
-  secondaryTools: 'classic:gap-1',
   activeLaser: 'classic:bg-active classic:text-danger-text',
 }
 
@@ -126,14 +124,9 @@ export const useAnnotationTools = {
 export const useThemeMenu = {
   swatch: 'classic:size-3.5 classic:rounded-full classic:border classic:border-panel-border',
   paper: 'classic:bg-white',
-  menu: 'classic:rounded-md classic:border classic:border-panel-border classic:bg-panel classic:p-1 classic:shadow-pb-float',
-  option: 'classic:gap-1.5 classic:px-1.5 classic:py-1 classic:text-sm',
-  selected: 'classic:bg-active classic:text-text',
-  label: 'classic:gap-2 classic:px-2 classic:py-1.5 classic:text-sm classic:text-muted',
 }
 
 export const ZoomControls = {
-  container: 'classic:gap-1',
   Input: 'classic:px-0 classic:text-sm',
   hint: 'classic:text-sm classic:text-faint',
   divBgHairline: 'classic:mx-2 classic:bg-hairline',

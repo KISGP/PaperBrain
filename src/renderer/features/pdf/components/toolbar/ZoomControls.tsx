@@ -11,7 +11,7 @@ export function ZoomControls({ pageCount, page, goPage, engine, setScale, onFitW
   return (
     <>
       <div
-        className={cn('flex flex-none items-center whitespace-nowrap', skin.container)}
+        className="button-group-row whitespace-nowrap"
         role="group"
         aria-label="分页"
       >
@@ -46,7 +46,7 @@ export function ZoomControls({ pageCount, page, goPage, engine, setScale, onFitW
         </Button>
       </div>
       <div className={cn('h-5 w-px', skin.divBgHairline)} />
-      <div className={cn('flex flex-none items-center', skin.container)}>
+      <div className="button-group-row">
         <Button
           variant="ghost"
           className={TB}
