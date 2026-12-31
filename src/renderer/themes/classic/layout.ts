@@ -3,6 +3,14 @@ import { type ThemeLayout } from '@renderer/themes/layout'
 export const classic: ThemeLayout = {
   configurablePanels: true,
   toolbarBackdrop: null,
-  pdf: { toolbar: 'row', sidebarMargin: null, collapseViewModes: false },
-  latex: { editorPaddingTop: 12, allowTabAutoHide: false },
+  windowEffects: null,
+  graphUnderRail: false,
+  instantRailMenuSwitch: false,
+  pdf: {
+    toolbar: 'row',
+    sidebarMargin: null,
+    fitWidthInset: 0,
+    collapseViewModes: false,
+  },
+  latex: { editorPaddingTop: 12, previewInset: 0, allowTabAutoHide: false },
 }

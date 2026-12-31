@@ -1,4 +1,5 @@
 :root[data-ui-style="glass"] {
+  --reader-top-gap: 0.25rem;
   --control-height-2xs: 1rem;
   --control-height-xs: 1.5rem;
   --control-height-sm: 1.75rem;
@@ -21,13 +22,15 @@
   --segment-radius: 2rem;
   --menu-radius: 0.85rem;
   --panel-motion: 220ms cubic-bezier(0.22, 1, 0.36, 1);
-  --shell-content-inset-y: 0.375rem;
-  --shell-content-inset-x: 0.375rem;
+  --shell-content-inset-y: 0px;
+  --shell-content-inset-x: 0px;
+  --workspace-edge: 0.375rem;
+  --workspace-band: 2.75rem;
+  --workspace-tools: calc(var(--workspace-band) - 2 * var(--workspace-edge));
   --surface-shadow: 0 1px 3px rgb(0 0 0 / 7%);
   --raised-shadow: 0 2px 8px rgb(0 0 0 / 8%);
   --popup-shadow: 0 8px 24px rgb(0 0 0 / 13%);
   --surface-radius: 1rem;
-  --surface-gap: 0.375rem;
   --surface-wash: radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--color-accent) 13%, transparent), transparent 70%);
 }
 

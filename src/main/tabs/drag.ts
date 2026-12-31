@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { type GhostMeta, hideGhost, moveGhost } from '@main/tabs/ghost'
 import { activeTab, orderAdd, orderRemove, pushTabs, quitState, type ReaderTab, sendToShell, shells, splitState, TABBAR_H, tabIconOf, tabs } from '@main/tabs/registry'
 import { closeShellTabs } from '@main/tabs/service'
-import { attachView, focusTab, layoutShell, loadEntry, pushSplit, retireShell } from '@main/tabs/shell'
+import { attachView, bindTabOverlay, focusTab, layoutShell, layoutSingleView, loadEntry, pushSplit, retireShell } from '@main/tabs/shell'
 import { attachMergeWatch } from '@main/tabs/windowMerge'
 import { resolveIcon } from '@main/windows/appIcon'
 import { themeBackgroundColor } from '@main/windows/theme'
@@ -132,8 +132,9 @@ function attachDragMouseTracking(): void {
         if (!win)
           return
         const cb = win.getContentBounds()
-        sx = cb.x + m.x
-        sy = cb.y + TABBAR_H + m.y
+        const bounds = t.view.getBounds()
+        sx = cb.x + bounds.x + m.x
+        sy = cb.y + bounds.y + m.y
       }
       if (m.type === 'mouseMove')
         dragMove(sx, sy)
@@ -269,6 +270,7 @@ function createCarrierWindow(fb: { x: number, y: number, width: number, height: 
   })
   const shellId = win.webContents.id
   shells.set(shellId, win)
+  bindTabOverlay(win)
   attachMergeWatch(win, { attachView, retireShell })
   const relayout = () => {
     // 壳内按当前布局（分屏双槽/单视图）重排
@@ -318,16 +320,10 @@ function detachViewFromSource(t: ReaderTab, shellId: number): void {
     if (keep && win.contentView.children.includes(keep.view))
       win.contentView.removeChildView(keep.view)
     if (keep)
-      win.contentView.addChildView(keep.view)
+      win.contentView.addChildView(keep.view, 0)
     activeTab.set(shellId, keepId)
     if (keep) {
-      const [w, h] = win.getContentSize()
-      keep.view.setBounds({
-        x: 0,
-        y: TABBAR_H,
-        width: w,
-        height: Math.max(1, h - TABBAR_H),
-      })
+      layoutSingleView(win, keep)
       win.setTitle(`${keep.title} - PaperBrain`)
     }
     pushSplit(shellId)
@@ -439,7 +435,7 @@ export function moveTabsToNewWindow(shellId: number, tabIds: string[], sx: numbe
     for (const id of [split.leftId, split.rightId]) {
       const tab = tabs.get(id)
       if (tab && !win.contentView.children.includes(tab.view))
-        win.contentView.addChildView(tab.view)
+        win.contentView.addChildView(tab.view, 0)
     }
     layoutShell(win, targetShellId)
     const focused = tabs.get(focusedId)

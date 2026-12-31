@@ -1,37 +1,146 @@
-:root[data-ui-style="glass"] {
-  --glass-base: var(--color-panel);
-  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 65%), inset 0 0 0 1px var(--color-hairline),
+/* 预览卡即使在经典主题下也展示玻璃。透明拖拽窗只提供 --pb-* 后备色。 */
+:root[data-ui-style="glass"], .style-preview[data-preview="glass"] {
+  --glass-base: var(--color-panel, var(--pb-panel));
+  --glass-tint: 80%;
+  --glass-menu-tint: 46%;
+  --glass-rail-tint: 86%;
+  --glass-reading-tint: 78%;
+  --glass-content-tint: 92%;
+  --glass-focus-tint: 96%;
+  /* SVG 滤镜使用无单位数值。贴图就绪前使用普通模糊。 */
+  --glass-blur: 4;
+  --glass-displacement: 1.6;
+  --glass-saturation: 1.4;
+  --glass-highlight: 0.42;
+  --glass-filter: blur(12px) saturate(125%);
+  --glass-rail-menu-filter: blur(calc(var(--glass-blur) * 1px));
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 65%), inset 0 0 0 1px var(--color-hairline, var(--pb-hairline)),
     0 2px 4px rgb(0 0 0 / 5%), 0 6px 18px rgb(0 0 0 / 8%);
 }
 
-:root[data-ui-style="glass"][data-theme="dark"] {
-  --glass-base: var(--color-panel-soft);
+:root[data-theme="dark"][data-ui-style="glass"],
+:root[data-theme="dark"] .style-preview[data-preview="glass"] {
+  --glass-base: var(--color-panel-soft, var(--color-panel, var(--pb-panel)));
   --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 19%), inset 0 0 0 1px rgb(255 255 255 / 9%),
     0 4px 14px rgb(0 0 0 / 22%);
 }
 
-/* 只在导航和操作组的实际轮廓内采样。 */
-:root[data-ui-style="glass"] :where(
-  .glass-backdrop, .pdf-sidebar, .workspace-rail, .workspace-nav, .document-nav,
-  .library-actions, .canvas-tools, .search-hero, .latex-tools,
-  .latex-navigation[data-collapsed="false"], .markdown-tools,
-  .reader-tab.is-selected, [data-chat-input], .pb-menu
-) {
-  background: color-mix(in srgb, var(--glass-base) var(--glass-opacity, var(--glass-tint, 80%)), transparent);
-  backdrop-filter: var(--glass-filter, blur(12px) saturate(125%));
+/* 跨视图标签、拖拽窗和缩略预览只绘制材质，无法采样真实文档。 */
+:root[data-ui-style="glass"] :where([data-glass-surface], .pb-toast, .reader-tabbar :is(.reader-tab, .reader-actions, .window-actions), .agent-window-actions > .button-group, #pb-pill),
+.style-preview[data-preview="glass"] :is(.style-preview-rail, .style-preview-tools) {
+  --surface-tint: var(--glass-rail-tint);
+  --surface-fill: color-mix(in srgb, var(--glass-base) var(--glass-opacity, var(--surface-tint)), transparent);
+  background: var(--surface-fill);
   box-shadow: var(--glass-shadow);
 }
 
+:root[data-ui-style="glass"] {
+  /* 每层独立选择预设，嵌套菜单不继承外层滤镜或透明度。 */
+  & :where([data-glass-surface]:not([data-glass-surface="simulated"]), .pb-toast) {
+    --glass-refraction: initial;
+    --surface-tint: var(--glass-tint);
+    backdrop-filter: var(--glass-refraction, var(--glass-filter));
+  }
+
+  & :is([data-glass-surface="panel"], [data-glass-surface="rail"], [data-glass-surface="inspector"]) {
+    border-radius: var(--surface-radius);
+  }
+
+  & :is([data-glass-surface="menu"], [data-glass-surface="popover"]) {
+    border: 1px solid var(--color-hairline);
+    border-radius: var(--menu-radius);
+  }
+
+  & :is([data-glass-surface="menu"], [data-glass-surface="clear-toolbar"]) {
+    --surface-tint: var(--glass-menu-tint);
+  }
+
+  /* 折射就绪前沿用最终模糊半径，避免背景文字突然变清晰。 */
+  & .rail-menu[data-glass-surface="menu"] {
+    --glass-filter: var(--glass-rail-menu-filter);
+  }
+  & :is([data-glass-surface="toolbar"], [data-glass-surface="clear-toolbar"], [data-glass-surface="simulated"]) {
+    border-radius: 2rem;
+  }
+  & [data-glass-surface="rail"] { --surface-tint: var(--glass-rail-tint) }
+
+  & :is([data-glass-surface="inspector"], [data-glass-surface="field"], [data-glass-surface="popover"]) {
+    --surface-tint: var(--glass-content-tint);
+  }
+
+  & [data-glass-surface="field"] {
+    background-image: var(--surface-wash);
+    border-radius: 2rem;
+    &:focus-within { border-color: var(--color-accent-line) }
+  }
+
+  & .pdf-toolbar .glass-backdrop,
+  &[data-theme="dark"] .latex-pdf-toolbar .glass-backdrop {
+    --surface-tint: var(--glass-reading-tint);
+  }
+
+  /* 专注预览时避免逐帧采样滚动的纸张。 */
+  & .latex-studio[data-mode="compare"]:has([data-preview-focus]) .latex-pdf-toolbar .glass-backdrop {
+    --surface-tint: var(--glass-focus-tint);
+    backdrop-filter: none;
+  }
+
+  & .reader-tabbar .reader-tab {
+    box-shadow: none;
+  }
+
+  & .reader-tabbar .reader-tab.is-selected {
+    background: color-mix(in srgb, var(--color-accent) 10%, var(--glass-base));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+}
+
+:root[data-ui-style="glass"] :is(
+  .workspace-rail[data-collapsed="false"],
+  .workspace-rail[data-collapsed="true"] .rail-navigation
+) {
+  position: relative;
+}
+
+/* 父级滤镜会截断后代采样。每级非叶子材质将滤镜和底色一起移到背板。
+   导航还承载相对窗口定位的拖拽预览，始终保留背板。 */
+:root[data-ui-style="glass"] :is(
+  .workspace-rail[data-collapsed="false"],
+  .workspace-rail[data-collapsed="true"] .rail-navigation,
+  [data-glass-surface]:not([data-glass-surface="simulated"]):has([data-glass-surface]:not([data-glass-surface="simulated"]))
+) {
+  isolation: isolate;
+  backdrop-filter: none;
+  background-color: transparent;
+
+  /* 为背板提供定位参照，布局层的 absolute、fixed 和 sticky 优先。 */
+  @layer base {
+    position: relative;
+  }
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    background-color: var(--surface-fill);
+    backdrop-filter: var(--glass-refraction, var(--glass-filter));
+  }
+}
+
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  :root[data-ui-style="glass"] {
+  :root[data-ui-style="glass"], .style-preview[data-preview="glass"] {
     --glass-opacity: 100%;
     --glass-filter: none;
-    --glass-shadow: inset 0 0 0 1px var(--color-panel-border);
+    --glass-rail-menu-filter: none;
+    --glass-shadow: inset 0 0 0 1px var(--color-panel-border, var(--pb-border));
   }
 }
 
 @supports not (backdrop-filter: blur(1px)) {
-  :root[data-ui-style="glass"] {
+  :root[data-ui-style="glass"], .style-preview[data-preview="glass"] {
     --glass-opacity: 100%;
   }
 }

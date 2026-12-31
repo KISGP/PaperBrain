@@ -6,8 +6,10 @@
  * 动效统一 gsap（重排用 Flip 插件）；减少动效档下脚本动效即时结算。
  */
 
+import ThemeToggleButton from '@renderer/app/components/ThemeToggleButton'
 import WindowControls from '@renderer/app/components/WindowControls'
 import { Button } from '@renderer/components/ui/Button'
+import ButtonGroup from '@renderer/components/ui/ButtonGroup'
 import ReaderLoading from '@renderer/components/widget/ReaderLoading'
 import { useIpcEvents } from '@renderer/hooks/useIpcEvents'
 import { cn } from '@renderer/lib/cn'
@@ -15,7 +17,7 @@ import { isUiMotionReduced } from '@renderer/lib/motion'
 import { tabIconSrc } from '@renderer/lib/tabIcon'
 import { TabsApp as skin } from '@renderer/themes/parts/app'
 import { opensInReader } from '@shared/lib/attachmentKinds'
-import { type ReaderTabIcon, type ReaderTabItem, type ShellSplit, type SplitSlot, TABS_CHANGED_EVENT } from '@shared/readerTabs'
+import { type ReaderTabIcon, type ReaderTabItem, type ShellSplit, type SplitSlot, TABBAR_H, TABS_CHANGED_EVENT } from '@shared/readerTabs'
 import { type AttachmentRevealTarget } from '@shared/types'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
@@ -90,10 +92,6 @@ const TITLE_FADE
 const ENTRY_W = 'w-60 min-w-14'
 
 /**
- * @description 标签条高度——必须与主进程 tabs 域的 TABBAR_H 一致。
- */
-const TABBAR_H = 44
-/**
  * @description 分屏分隔缝宽度——必须与主进程 tabs 域的 DIVIDER_W 一致。
  */
 const DIVIDER_W = 6
@@ -128,7 +126,8 @@ interface LocalDrag {
   overIndex: number
 }
 
-export default function TabsApp() {
+export default function TabsApp({ overlay }: { overlay: boolean }) {
+  const [underlay, setUnderlay] = useState(false)
   const [tabs, setTabs] = useState<ReaderTabItem[]>([])
   /** 分屏信息（null = 未分屏；leftId/rightId 供条目合并与比例记忆） */
   const [splitInfo, setSplitInfo] = useState<ShellSplit | null>(null)
@@ -210,6 +209,7 @@ export default function TabsApp() {
 
   useIpcEvents(() => {
     const un = window.api.on(TABS_CHANGED_EVENT, ({ payload: pl }) => {
+      setUnderlay(pl.overlay && !overlay)
       captureFlip()
       const nextTabs = Array.isArray(pl?.tabs)
         ? pl.tabs
@@ -218,7 +218,7 @@ export default function TabsApp() {
       if (activeDrag && !nextTabs.some(tab => tab.id === activeDrag.id))
         updateLocalDrag(null)
       setTabs(nextTabs)
-      if (pl?.split && !splitInfoRef.current) {
+      if (!overlay && pl?.split && !splitInfoRef.current) {
         // 进入分屏：恢复偏好比例（无偏好则用主进程默认），主进程随后按 emit 的比例重排
         const stored = Number(window.localStorage.getItem(SPLIT_RATIO_KEY))
         if (Number.isFinite(stored) && stored >= RATIO_MIN && stored <= RATIO_MAX && Math.abs(stored - pl.split.ratio) > 1e-4) {
@@ -698,7 +698,8 @@ export default function TabsApp() {
   return (
     <div
       ref={barRef}
-      className={cn('flex size-full items-stretch select-none', skin.divBgWin)}
+      data-underlay={underlay || undefined}
+      className={cn('reader-tabbar flex size-full items-stretch select-none', skin.divBgWin)}
       style={{ height: TABBAR_H }}
     >
       {/* 拖拽区 + 页签 */}
@@ -847,71 +848,68 @@ export default function TabsApp() {
         <div className="w-8 flex-none self-stretch" data-drag-region aria-hidden />
       </div>
 
-      {/* 交换左右视图：分屏时才显示（与分屏按钮并排，贴窗控） */}
-      {splitInfo != null
-        ? (
-            <Button
-              variant="ghost"
-              type="button"
-              aria-label="交换左右视图"
-              title="交换左右视图"
-              className={cn('flex h-full w-10.5 flex-none cursor-pointer items-center justify-center', skin.action2)}
-              onClick={() => window.api.emit('tab-split-swap')}
-            >
-              <ArrowLeftRight size={15} />
-            </Button>
-          )
-        : null}
+      <ButtonGroup size="sm" aria-label="主题、附件与分屏" className="reader-actions flex-none">
+        <ThemeToggleButton />
+        {splitInfo != null && (
+          <Button
+            variant="ghost"
+            type="button"
+            aria-label="交换左右视图"
+            title="交换左右视图"
+            className={cn('group-icon cursor-pointer', skin.action2)}
+            onClick={() => window.api.emit('tab-split-swap')}
+          >
+            <ArrowLeftRight size={15} />
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          type="button"
+          ref={attachButtonRef}
+          aria-label="附件"
+          aria-haspopup="menu"
+          title={attachDisabled ? '当前标签无所属论文附件' : '附件'}
+          disabled={attachDisabled}
+          className={
+            cn('group-icon cursor-pointer', skin.action3, attachDisabled
+              ? ['disabled:pointer-events-auto disabled:cursor-default', skin.hint]
+              : skin.secondary)
+          }
+          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+          onClick={() => {
+            const rect = attachButtonRef.current?.getBoundingClientRect()
+            window.api.emit('tab-attachments-picker', {
+              x: Math.round(rect?.left ?? 0),
+              y: Math.round((rect?.bottom ?? 0) + 2),
+            })
+          }}
+        >
+          <Paperclip size={15} />
+        </Button>
 
-      {/* 附件选择器：当前焦点标签所属论文的附件清单（LaTeX 工作区/外部页签置灰；列表走原生菜单） */}
-      <Button
-        variant="ghost"
-        type="button"
-        ref={attachButtonRef}
-        aria-label="附件"
-        aria-haspopup="menu"
-        title={attachDisabled ? '当前标签无所属论文附件' : '附件'}
-        disabled={attachDisabled}
-        className={
-          cn('flex h-full w-10.5 flex-none cursor-pointer items-center justify-center', skin.action3, attachDisabled
-            ? ['disabled:pointer-events-auto disabled:cursor-default', skin.hint]
-            : skin.secondary)
-        }
-        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-        onClick={() => {
-          const rect = attachButtonRef.current?.getBoundingClientRect()
-          window.api.emit('tab-attachments-picker', {
-            x: Math.round(rect?.left ?? 0),
-            y: Math.round((rect?.bottom ?? 0) + 2),
-          })
-        }}
-      >
-        <Paperclip size={15} />
-      </Button>
+        <Button
+          variant="ghost"
+          type="button"
+          aria-label="分屏"
+          title={splitInfo != null
+            ? '分屏选项'
+            : '分屏'}
+          className={
+            cn('group-icon cursor-pointer', skin.action3, splitInfo != null
+              ? skin.accent
+              : skin.secondary)
+          }
+          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+          onClick={() => window.api.emit('tab-split-picker')}
+        >
+          <Columns2 size={15} />
+        </Button>
+      </ButtonGroup>
 
-      {/* 分屏按钮：根容器独立项、与窗控三键同构（通栏高度内部居中；选择器走原生菜单） */}
-      <Button
-        variant="ghost"
-        type="button"
-        aria-label="分屏"
-        title={splitInfo != null
-          ? '分屏选项'
-          : '分屏'}
-        className={
-          cn('flex h-full w-10.5 flex-none cursor-pointer items-center justify-center', skin.action3, splitInfo != null
-            ? skin.accent
-            : skin.secondary)
-        }
-        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-        onClick={() => window.api.emit('tab-split-picker')}
-      >
-        <Columns2 size={15} />
-      </Button>
-
-      {loadingTabs.length > 0
+      {!overlay && loadingTabs.length > 0
         ? (
             <div
-              className="pointer-events-none fixed inset-x-0 bottom-0 grid"
+              className="reader-loading-grid pointer-events-none fixed inset-x-0 bottom-0 grid"
               style={{
                 top: TABBAR_H,
                 gridTemplateColumns: splitInfo
@@ -935,10 +933,10 @@ export default function TabsApp() {
         : null}
 
       {/* 分屏分隔条：两 view 之间的缝隙（主进程按比例给双槽留缝），壳层负责拖拽与交换 */}
-      {splitInfo != null
+      {!overlay && splitInfo != null
         ? (
             <div
-              className="group fixed z-40 flex cursor-col-resize items-center justify-center"
+              className="reader-divider group fixed z-40 flex cursor-col-resize items-center justify-center"
               style={{
                 // fixed 元素百分比含块是视口：calc 随窗口缩放实时成立，无需监听 resize
                 left: `calc((100vw - ${DIVIDER_W}px) * ${splitRatio})`,

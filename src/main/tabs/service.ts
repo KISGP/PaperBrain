@@ -11,8 +11,8 @@ import { join } from 'node:path'
 import { type EditorTabOptions } from '@main/infra/editorTabs'
 import { resetDrag } from '@main/tabs/drag'
 import { destroyGhost } from '@main/tabs/ghost'
-import { activeTab, DEFAULT_SPLIT_RATIO, nextTabSeq, orderAdd, orderRemove, type PaperReaderTab, pushTabs, quitState, type ReaderTab, shellOrder, shells, type ShellSplit, type SplitSlot, splitState, TABBAR_H, tabs } from '@main/tabs/registry'
-import { attachView, focusTab, getOrCreateShell, layoutShell, loadEntry, pushSplit, reportActivePaperRead, retireShell, setFocusedSlot } from '@main/tabs/shell'
+import { activeTab, DEFAULT_SPLIT_RATIO, nextTabSeq, orderAdd, orderRemove, type PaperReaderTab, pushTabs, quitState, type ReaderTab, shellOrder, shells, type ShellSplit, type SplitSlot, splitState, tabs } from '@main/tabs/registry'
+import { attachView, focusTab, getOrCreateShell, layoutShell, layoutSingleView, loadEntry, pushSplit, reportActivePaperRead, retireShell, setFocusedSlot } from '@main/tabs/shell'
 import { themeBackgroundColor } from '@main/windows/theme'
 import { paperDocKey } from '@shared/docKey'
 import { isTextAttachment } from '@shared/lib/attachmentKinds'
@@ -21,7 +21,7 @@ import { type BrowserWindow, type WebContents, WebContentsView } from 'electron'
 import log from 'electron-log/main'
 
 export { dragEnd, dragMove, dragStart, moveTabsToNewWindow } from '@main/tabs/drag'
-export { pushTabsFor, reorderTabs, sendToShell, shells, TABBAR_H } from '@main/tabs/registry'
+export { reorderTabs, sendToShell, shells, TABBAR_H } from '@main/tabs/registry'
 /**
  * @description 取壳的焦点标签，仅限论文且非 LaTeX 工作区标签。
  * @param shellId 壳 webContents id。
@@ -784,16 +784,10 @@ export function closeTab(tabId: string): void {
     if (keep && win.contentView.children.includes(keep.view))
       win.contentView.removeChildView(keep.view)
     if (keep)
-      win.contentView.addChildView(keep.view)
+      win.contentView.addChildView(keep.view, 0)
     activeTab.set(shellId, keepId)
     if (keep) {
-      const [w, h] = win.getContentSize()
-      keep.view.setBounds({
-        x: 0,
-        y: TABBAR_H,
-        width: w,
-        height: Math.max(1, h - TABBAR_H),
-      })
+      layoutSingleView(win, keep)
       win.setTitle(`${keep.title} - PaperBrain`)
     }
   }
@@ -905,7 +899,7 @@ export function enterSplit(shellId: number, rightTabId: string): void {
     splitState.set(shellId, split)
   }
   if (!win.contentView.children.includes(right.view))
-    win.contentView.addChildView(right.view)
+    win.contentView.addChildView(right.view, 0)
   layoutShell(win, shellId)
   // 焦点交给焦点槽 view（键盘/滚轮事件随焦点走，不滞留壳层）
   const focused = tabs.get(activeTab.get(shellId) ?? '')
@@ -964,7 +958,7 @@ export function splitTabs(
   for (const id of [leftId, rightId]) {
     const tab = tabs.get(id)!
     if (!win.contentView.children.includes(tab.view))
-      win.contentView.addChildView(tab.view)
+      win.contentView.addChildView(tab.view, 0)
   }
   splitState.set(shellId, {
     leftId,
@@ -1001,14 +995,8 @@ export function exitSplit(shellId: number): void {
   const keep = tabs.get(keepId) ?? null
   if (keep) {
     if (!win.contentView.children.includes(keep.view))
-      win.contentView.addChildView(keep.view)
-    const [w, h] = win.getContentSize()
-    keep.view.setBounds({
-      x: 0,
-      y: TABBAR_H,
-      width: w,
-      height: Math.max(1, h - TABBAR_H),
-    })
+      win.contentView.addChildView(keep.view, 0)
+    layoutSingleView(win, keep)
     win.setTitle(`${keep.title} - PaperBrain`)
     keep.view.webContents.focus()
   }

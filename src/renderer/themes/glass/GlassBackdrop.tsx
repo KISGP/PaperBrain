@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useState } from 'react'
 
 /*
  * Adapted from https://github.com/archisvaze/liquid-glass/blob/main/index.html
@@ -45,9 +45,9 @@ function refractionProfile(bezel: number) {
 }
 
 /**
- * @description 按胶囊实际尺寸生成位移贴图与高光贴图。
+ * @description 按控件尺寸和圆角生成位移贴图与高光贴图。
  */
-function createGlassMaps(width: number, height: number) {
+function createGlassMaps(width: number, height: number, radius: number) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
@@ -55,23 +55,26 @@ function createGlassMaps(width: number, height: number) {
   if (!ctx)
     return null
 
-  const radius = Math.min(width, height) / 2
   const bezel = Math.min(8, radius)
   const profile = refractionProfile(bezel)
   const scale = Math.max(...profile)
   const displacement = ctx.createImageData(width, height)
   const specular = ctx.createImageData(width, height)
-  // 胶囊两端共用半圆法线，直边只沿垂直方向折射。
+  // 位移图的中性值为半量红绿。整块填充后，大面板中央无需逐像素计算法线。
+  const pixels = displacement.data
+  const neutral = new Uint8Array([128, 128, 0, 255])
+  new Uint32Array(pixels.buffer).fill(new Uint32Array(neutral.buffer)[0])
+  const corner = Math.ceil(radius)
+  // 以圆角矩形内核的最近点为原点，直边沿法线折射，圆角沿径向折射。
   for (let row = 0; row < height; row++) {
-    const y = row + 0.5 - height / 2
+    const y = row + 0.5 - Math.max(radius, Math.min(row + 0.5, height - radius))
     for (let col = 0; col < width; col++) {
+      if (col === corner && width > 2 * corner && Math.abs(y) <= radius - bezel)
+        col = width - corner
       const x = col + 0.5 - Math.max(radius, Math.min(col + 0.5, width - radius))
       const distance = Math.hypot(x, y)
       const depth = radius - distance
       const index = (row * width + col) * 4
-      const pixels = displacement.data
-      pixels[index] = pixels[index + 1] = 128
-      pixels[index + 3] = 255
       if (depth < 0 || depth >= bezel || !distance)
         continue
       const offset = profile[Math.floor(depth / bezel * profile.length)] * 127 / (scale * distance)
@@ -93,18 +96,47 @@ function createGlassMaps(width: number, height: number) {
     highlights: canvas.toDataURL(),
     width,
     height,
-    scale: scale * 1.6,
+    scale,
   }
 }
 
-export default function GlassBackdrop() {
-  const hostRef = useRef<HTMLSpanElement>(null)
+// 侧栏菜单反复挂载，只复用几何贴图。滤镜强度和标识仍属于各自的宿主。
+const railMaps = new Map<string, NonNullable<ReturnType<typeof createGlassMaps>>>()
+const railMapLimit = 6
+
+function readMaterial(host: HTMLElement, width: number, height: number, cacheOnly = false) {
+  const style = getComputedStyle(host)
+  const radius = Math.min(width / 2, height / 2, Number.parseFloat(style.borderTopLeftRadius))
+  if (!(radius > 0))
+    return null
+  const key = host.classList.contains('rail-menu') && `${width}:${height}:${radius}`
+  const cached = key && railMaps.get(key)
+  const maps = cached || (!cacheOnly && createGlassMaps(width, height, radius))
+  if (!maps)
+    return null
+  if (key) {
+    railMaps.delete(key)
+    railMaps.set(key, maps)
+    if (railMaps.size > railMapLimit) {
+      const [oldest] = railMaps.keys()
+      railMaps.delete(oldest)
+    }
+  }
+  return {
+    ...maps,
+    blur: Number(style.getPropertyValue('--glass-blur')),
+    scale: maps.scale * Number(style.getPropertyValue('--glass-displacement')),
+    saturation: style.getPropertyValue('--glass-saturation').trim(),
+    highlight: Number(style.getPropertyValue('--glass-highlight')),
+  }
+}
+
+export default function GlassBackdrop({ host }: { host: HTMLElement }) {
   const id = useId()
-  const [maps, setMaps] = useState<ReturnType<typeof createGlassMaps>>(null)
+  const [maps, setMaps] = useState<ReturnType<typeof readMaterial>>(null)
 
   useLayoutEffect(() => {
-    const host = hostRef.current
-    if (!host)
+    if (host.dataset.glassSurface === 'simulated')
       return
     let timer: number | undefined
     const reduced = window.matchMedia('(prefers-reduced-transparency: reduce), (forced-colors: active)')
@@ -115,10 +147,22 @@ export default function GlassBackdrop() {
         return
       }
       const { offsetWidth: width, offsetHeight: height } = host
-      if (width < 2 || height < 2)
+      if (width < 2 || height < 2) {
+        setMaps(null)
         return
+      }
+      if (host.classList.contains('rail-menu')) {
+        const cached = readMaterial(host, width, height, true)
+        if (cached) {
+          setMaps(cached)
+          return
+        }
+      }
       // 拖动分栏时复用上一张贴图，尺寸稳定后再编码。
-      timer = window.setTimeout(() => setMaps(createGlassMaps(width, height)), 60)
+      timer = window.setTimeout(() => {
+        if (host.isConnected)
+          setMaps(readMaterial(host, width, height))
+      }, 60)
     }
     const observer = new ResizeObserver(update)
     reduced.addEventListener('change', update)
@@ -128,38 +172,32 @@ export default function GlassBackdrop() {
       observer.disconnect()
       window.clearTimeout(timer)
     }
-  }, [])
+  }, [host])
 
+  useLayoutEffect(() => {
+    if (!maps)
+      return
+    host.style.setProperty('--glass-refraction', `url("#${id}")`)
+    return () => {
+      host.style.removeProperty('--glass-refraction')
+    }
+  }, [host, id, maps])
+
+  if (!maps)
+    return null
   return (
-    <span
-      ref={hostRef}
-      aria-hidden="true"
-      className="glass-backdrop"
-      style={{
-        backdropFilter: maps
-          ? `url("#${id}")`
-          : undefined,
-      }}
-    >
-      {maps && (
-        <svg aria-hidden="true" className="pointer-events-none absolute size-0">
-          <defs>
-            <filter id={id} x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
-              <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blurred" />
-              <feImage href={maps.map} x="0" y="0" width={maps.width} height={maps.height} preserveAspectRatio="none" result="offsets" />
-              <feDisplacementMap in="blurred" in2="offsets" scale={maps.scale} xChannelSelector="R" yChannelSelector="G" result="displaced" />
-              <feColorMatrix in="displaced" type="saturate" values="1.4" result="saturated" />
-              <feImage href={maps.highlights} x="0" y="0" width={maps.width} height={maps.height} preserveAspectRatio="none" result="light" />
-              <feComposite in="saturated" in2="light" operator="in" result="edges" />
-              <feComponentTransfer in="light" result="faded">
-                <feFuncA type="linear" slope="0.42" />
-              </feComponentTransfer>
-              <feBlend in="edges" in2="displaced" result="tinted" />
-              <feBlend in="faded" in2="tinted" />
-            </filter>
-          </defs>
-        </svg>
-      )}
-    </span>
+    <filter id={id} x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation={maps.blur} result="blurred" />
+      <feImage href={maps.map} x="0" y="0" width={maps.width} height={maps.height} preserveAspectRatio="none" result="offsets" />
+      <feDisplacementMap in="blurred" in2="offsets" scale={maps.scale} xChannelSelector="R" yChannelSelector="G" result="displaced" />
+      <feColorMatrix in="displaced" type="saturate" values={maps.saturation} result="saturated" />
+      <feImage href={maps.highlights} x="0" y="0" width={maps.width} height={maps.height} preserveAspectRatio="none" result="light" />
+      <feComposite in="saturated" in2="light" operator="in" result="edges" />
+      <feComponentTransfer in="light" result="faded">
+        <feFuncA type="linear" slope={maps.highlight} />
+      </feComponentTransfer>
+      <feBlend in="edges" in2="displaced" result="tinted" />
+      <feBlend in="faded" in2="tinted" />
+    </filter>
   )
 }

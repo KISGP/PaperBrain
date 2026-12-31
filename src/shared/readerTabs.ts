@@ -1,6 +1,11 @@
 import { type BackendEventPayload, type ShellEventPayload } from '@shared/events'
 
 /**
+ * @description 阅读窗标签栏高度，单位为设备独立像素。
+ */
+export const TABBAR_H = 44
+
+/**
  * @description 阅读窗外部页签可用的图标标识。
  */
 export const EXTERNAL_TAB_ICON = {
@@ -68,6 +73,8 @@ export const TABS_CHANGED_EVENT = 'tabs-changed'
  * @description 标签列表事件的完整快照。
  */
 export interface TabsChangedPayload {
+  /** 标签是否由独立的顶部视图承载。 */
+  overlay: boolean
   /** 依照标签栏顺序排列的标签。 */
   tabs: ReaderTabItem[]
   /** 分屏状态，未分屏时为 null。 */

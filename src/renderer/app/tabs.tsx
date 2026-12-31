@@ -5,9 +5,14 @@ import { initUiTypography } from '@renderer/lib/fonts'
 import { initLogger } from '@renderer/lib/logger'
 import { initUiMotion } from '@renderer/lib/motion'
 import { themedToastOptions } from '@renderer/lib/toast'
+import { ThemeEffects } from '@renderer/themes/layout'
 import { initUiTheme } from '@renderer/themes/runtime'
 import { createRoot } from 'react-dom/client'
 import '@renderer/themes/index.css'
+
+const overlay = new URLSearchParams(window.location.search).has('overlay')
+if (overlay)
+  document.documentElement.dataset.tabOverlay = 'true'
 
 void initUiTypography()
 void initUiTheme()
@@ -19,7 +24,8 @@ installAppContextMenu()
 
 createRoot(document.getElementById('root')!).render(
   <>
-    <TabsApp />
+    <ThemeEffects />
+    <TabsApp overlay={overlay} />
     <AppToaster position="top-center" toastOptions={themedToastOptions} />
   </>,
 )

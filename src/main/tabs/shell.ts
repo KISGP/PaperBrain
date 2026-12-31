@@ -4,14 +4,14 @@
 
 import { join } from 'node:path'
 import { isDragCarrier } from '@main/tabs/drag'
-import { activeTab, DEFAULT_SPLIT_RATIO, DIVIDER_W, pushTabs, quitState, type ReaderTab, sendToShell, shellOrder, shells, type SplitSlot, splitState, TABBAR_H, tabs } from '@main/tabs/registry'
+import { activeTab, DEFAULT_SPLIT_RATIO, DIVIDER_W, pushTabs, quitState, type ReaderTab, sendToShell, shellOrder, shells, type SplitSlot, splitState, TABBAR_H, tabOverlays, tabs } from '@main/tabs/registry'
 import { closeShellTabs } from '@main/tabs/service'
 import { readShellWindowState, saveShellWindowState } from '@main/tabs/shellWindowState'
 import { attachMergeWatch } from '@main/tabs/windowMerge'
 import { resolveIcon } from '@main/windows/appIcon'
-import { themeBackgroundColor } from '@main/windows/theme'
+import { resolvedUiStyle, themeBackgroundColor } from '@main/windows/theme'
 import { bindMaximizedBroadcast } from '@main/windows/windowState'
-import { app, BrowserWindow, screen } from 'electron'
+import { app, BrowserWindow, screen, WebContentsView } from 'electron'
 import log from 'electron-log/main'
 
 const isDev = !app.isPackaged
@@ -61,15 +61,143 @@ export function loadEntry(
     : undefined)
 }
 
+const readerOverlays = new WeakMap<WebContentsView, boolean>()
+
+/**
+ * @description 文档视图已下移时，渲染层无需再为标签栏留位。页面重载后补发当前布局。
+ */
+function documentTop(win: BrowserWindow, tab: ReaderTab): number {
+  if (tab.kind !== 'paper')
+    return TABBAR_H
+  const { view } = tab
+  const active = tabOverlays.get(win.webContents.id)?.getVisible() ?? false
+  const previous = readerOverlays.get(view)
+  if (previous !== active) {
+    readerOverlays.set(view, active)
+    const notify = () => view.webContents.send('event', {
+      event: 'reader-tab-overlay',
+      payload: {
+        active: readerOverlays.get(view) === true,
+      },
+    })
+    if (previous === undefined)
+      view.webContents.on('did-finish-load', notify)
+    if (!view.webContents.isLoadingMainFrame())
+      notify()
+  }
+  return active ? 0 : TABBAR_H
+}
+
+/**
+ * @description 单页、退出分屏和拖出标签共用相同的文档边界。
+ */
+export function layoutSingleView(win: BrowserWindow, tab: ReaderTab): void {
+  const [width, height] = win.getContentSize()
+  const y = documentTop(win, tab)
+  tab.view.setBounds({
+    x: 0,
+    y,
+    width,
+    height: Math.max(1, height - y),
+  })
+}
+
+/**
+ * @description 释放顶部视图。原生子视图的网页需要显式关闭。
+ */
+function releaseOverlay(shellId: number): void {
+  const view = tabOverlays.get(shellId)
+  if (!view)
+    return
+  tabOverlays.delete(shellId)
+  const win = shells.get(shellId)
+  if (win && !win.isDestroyed())
+    win.contentView.removeChildView(view)
+  if (!view.webContents.isDestroyed())
+    view.webContents.close()
+}
+
+/**
+ * @description 普通阅读窗和拖出标签预热窗使用相同的顶部视图生命周期。
+ */
+export function bindTabOverlay(win: BrowserWindow): void {
+  const shellId = win.webContents.id
+  win.once('closed', () => releaseOverlay(shellId))
+  syncTabOverlay(win)
+}
+
+/**
+ * @description 同步玻璃标签层。保留底层窗壳处理分屏缝和加载提示，顶部视图只覆盖标签行。
+ */
+export function syncTabOverlay(win: BrowserWindow): void {
+  if (win.isDestroyed())
+    return
+  const shellId = win.webContents.id
+  if (resolvedUiStyle() !== 'glass') {
+    if (!tabOverlays.has(shellId))
+      return
+    releaseOverlay(shellId)
+    layoutShell(win, shellId)
+    pushTabs(shellId)
+    return
+  }
+  if (tabOverlays.has(shellId))
+    return
+  const view = new WebContentsView({
+    webPreferences: {
+      transparent: true,
+      preload: join(__dirname, '../preload/index.js'),
+      sandbox: false,
+    },
+  })
+  view.setBackgroundColor('#00000000')
+  view.setVisible(false)
+  tabOverlays.set(shellId, view)
+  win.contentView.addChildView(view)
+  layoutShell(win, shellId)
+  const fallback = (error: unknown) => {
+    if (tabOverlays.get(shellId) !== view || win.isDestroyed())
+      return
+    log.warn('玻璃标签层不可用，恢复窗壳标签栏。', error)
+    releaseOverlay(shellId)
+    layoutShell(win, shellId)
+    pushTabs(shellId)
+  }
+  view.webContents.once('render-process-gone', (_event, details) => fallback(details.reason))
+  void loadEntry(view.webContents, 'tabs.html', { overlay: '1' }).catch(fallback)
+}
+
+/**
+ * @description 顶部视图订阅标签事件后才交接操作区域，底层窗壳就绪时只补发状态。
+ */
+export function tabBarReady(senderId: number): void {
+  if (shells.has(senderId)) {
+    pushTabs(senderId)
+    return
+  }
+  // 子视图按注册关系定位窗壳，避免依赖原生窗口对嵌入视图的反查。
+  for (const [shellId, overlay] of tabOverlays) {
+    if (overlay.webContents.id !== senderId)
+      continue
+    const win = shells.get(shellId)
+    if (!win || win.isDestroyed())
+      return
+    overlay.setVisible(true)
+    layoutShell(win, shellId)
+    pushTabs(shellId)
+    return
+  }
+}
+
 /**
  * @description 槽位 view 的 bounds（分屏布局：左右两份，中间留分隔缝；ratio = 左槽份额）。
  */
-function slotBounds(win: BrowserWindow, slot: SplitSlot, ratio: number): { x: number, y: number, width: number, height: number } {
+function slotBounds(win: BrowserWindow, tab: ReaderTab, slot: SplitSlot, ratio: number): { x: number, y: number, width: number, height: number } {
   const [w, h] = win.getContentSize()
   const usable = Math.max(0, w - DIVIDER_W)
   const leftW = Math.round(usable * Math.min(0.9, Math.max(0.1, ratio)))
-  const y = TABBAR_H
-  const height = Math.max(1, h - TABBAR_H)
+  const y = documentTop(win, tab)
+  const height = Math.max(1, h - y)
   if (slot === 'left') {
     return {
       x: 0,
@@ -92,6 +220,12 @@ function slotBounds(win: BrowserWindow, slot: SplitSlot, ratio: number): { x: nu
  * @param shellId 壳 id（win.webContents.id）。
  */
 export function layoutShell(win: BrowserWindow, shellId: number): void {
+  tabOverlays.get(shellId)?.setBounds({
+    x: 0,
+    y: 0,
+    width: win.getContentSize()[0],
+    height: TABBAR_H,
+  })
   const split = splitState.get(shellId)
   if (!split) {
     const curId = activeTab.get(shellId)
@@ -100,21 +234,15 @@ export function layoutShell(win: BrowserWindow, shellId: number): void {
       : null
     if (!cur)
       return
-    const [w, h] = win.getContentSize()
-    cur.view.setBounds({
-      x: 0,
-      y: TABBAR_H,
-      width: w,
-      height: Math.max(1, h - TABBAR_H),
-    })
+    layoutSingleView(win, cur)
     return
   }
   const left = tabs.get(split.leftId)
   const right = tabs.get(split.rightId)
   if (left)
-    left.view.setBounds(slotBounds(win, 'left', split.ratio))
+    left.view.setBounds(slotBounds(win, left, 'left', split.ratio))
   if (right)
-    right.view.setBounds(slotBounds(win, 'right', split.ratio))
+    right.view.setBounds(slotBounds(win, right, 'right', split.ratio))
 }
 
 /**
@@ -128,13 +256,7 @@ export function attachView(shellId: number, tab: ReaderTab): void {
   if (!split) {
     const curId = activeTab.get(shellId)
     if (curId === tab.id) {
-      const [w, h] = win.getContentSize()
-      tab.view.setBounds({
-        x: 0,
-        y: TABBAR_H,
-        width: w,
-        height: Math.max(1, h - TABBAR_H),
-      })
+      layoutSingleView(win, tab)
       tab.view.webContents.focus()
       return
     }
@@ -143,14 +265,8 @@ export function attachView(shellId: number, tab: ReaderTab): void {
       : null
     if (cur)
       win.contentView.removeChildView(cur.view)
-    win.contentView.addChildView(tab.view)
-    const [w2, h2] = win.getContentSize()
-    tab.view.setBounds({
-      x: 0,
-      y: TABBAR_H,
-      width: w2,
-      height: Math.max(1, h2 - TABBAR_H),
-    })
+    win.contentView.addChildView(tab.view, 0)
+    layoutSingleView(win, tab)
     activeTab.set(shellId, tab.id)
     reportActivePaperRead(shellId)
     const title = `${tab.title} - PaperBrain`
@@ -165,7 +281,7 @@ export function attachView(shellId: number, tab: ReaderTab): void {
     : split.rightId
   if (slotId === tab.id) {
     // 已是焦点槽内容：仅确保 bounds 正确并聚焦，绝不重复挂载同一 view
-    tab.view.setBounds(slotBounds(win, slot, split.ratio))
+    tab.view.setBounds(slotBounds(win, tab, slot, split.ratio))
     tab.view.webContents.focus()
     return
   }
@@ -175,8 +291,8 @@ export function attachView(shellId: number, tab: ReaderTab): void {
   if (slot === 'left')
     split.leftId = tab.id
   else split.rightId = tab.id
-  win.contentView.addChildView(tab.view)
-  tab.view.setBounds(slotBounds(win, slot, split.ratio))
+  win.contentView.addChildView(tab.view, 0)
+  tab.view.setBounds(slotBounds(win, tab, slot, split.ratio))
   activeTab.set(shellId, tab.id)
   reportActivePaperRead(shellId)
   const title = `${tab.title} - PaperBrain`
@@ -268,6 +384,7 @@ function createShell(): BrowserWindow {
     },
   })
   shells.set(win.webContents.id, win)
+  bindTabOverlay(win)
   activeTab.set(win.webContents.id, '')
   // 原生窗口拖动合并：单页签壳拖到其他壳标签条上松手即并入
   attachMergeWatch(win, { attachView, retireShell })

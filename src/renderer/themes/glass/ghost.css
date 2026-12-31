@@ -1,7 +1,7 @@
+@import "./materials.css";
+
 :root[data-ui-style="glass"] #pb-pill {
   border-radius: 1rem;
-  background: color-mix(in srgb, var(--color-panel, var(--pb-panel)) 90%, transparent);
-  box-shadow: inset 0 1px rgb(255 255 255 / 35%), var(--pb-float);
   gap: 0.25rem;
   color: var(--pb-text);
   padding: 0 0.625rem;

@@ -5,12 +5,11 @@
 import { type ExternalTabIcon, type ReaderTabEventPayload, type ReaderTabIcon, type ReaderTabItem, type ShellSplit, TABS_CHANGED_EVENT } from '@shared/readerTabs'
 import { type BrowserWindow, type WebContentsView } from 'electron'
 
+export { TABBAR_H } from '@shared/readerTabs'
 export type { ShellSplit, SplitSlot } from '@shared/readerTabs'
 
-/**
- * @description 标签条高度（px）——tabs.html 的标签条区高度，view 从其下方铺满。
- */
-export const TABBAR_H = 44
+/** 正在加载或已挂载的顶部视图，随所属窗壳销毁。 */
+export const tabOverlays = new Map<number, WebContentsView>()
 
 /**
  * @description 分屏分隔缝宽度（px）：两 view 之间的留缝，壳渲染层的分隔条从缝里露出并承载拖拽手势。
@@ -103,13 +102,9 @@ export function sendToShell<Event extends string>(shellId: number, event: Event,
   const win = shells.get(shellId)
   if (win && !win.isDestroyed())
     win.webContents.send('event', { event, payload })
-}
-
-/**
- * @description 推送标签列表变化给对应窗壳（壳据此渲染页签）。
- */
-export function pushTabsFor(shellId: number): void {
-  pushTabs(shellId)
+  const overlay = tabOverlays.get(shellId)
+  if (overlay && !overlay.webContents.isDestroyed() && (event === TABS_CHANGED_EVENT || event === 'tab-attach-preview' || event === 'tab-drag-finish'))
+    overlay.webContents.send('event', { event, payload })
 }
 
 /**
@@ -154,6 +149,7 @@ export function pushTabs(shellId: number): void {
         : undefined,
     }))
   sendToShell(shellId, TABS_CHANGED_EVENT, {
+    overlay: tabOverlays.get(shellId)?.getVisible() ?? false,
     tabs: list,
     // 分屏组：壳渲染层把两槽标签合并渲染为一个页签条目（标题取焦点半，由壳组装）
     split: split

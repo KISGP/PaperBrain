@@ -5,7 +5,7 @@
 import { type Deps } from '@main/app/backend'
 import { recordItemAccess } from '@main/app/workflows/recordItemAccess'
 import { listAttachments } from '@main/domains/attachments'
-import { allReaderWebContents, attachmentMenuItems, buildAttachmentMenuTree, dragEnd, dragMove, dragStart, enterSplit, exitSplit, focusedPaperTab, focusTab, followAttachmentMove, getTabContextMenuState, markDocCloseReady, markLatexWorkspaceReady, moveTabsToNewWindow, pushTabsFor, readerPageReady, reloadTab, reorderTabs, requestCloseTab, requestCloseTabs, resolveEditorCloseRequest, sendToShell, setDocClosedHook, setFocusedSlot, setPaperReadHook, setSplitRatio, shells, splitPicker, splitTabs, swapSplit } from '@main/tabs'
+import { allReaderWebContents, attachmentMenuItems, buildAttachmentMenuTree, dragEnd, dragMove, dragStart, enterSplit, exitSplit, focusedPaperTab, focusTab, followAttachmentMove, getTabContextMenuState, markDocCloseReady, markLatexWorkspaceReady, moveTabsToNewWindow, readerPageReady, reloadTab, reorderTabs, requestCloseTab, requestCloseTabs, resolveEditorCloseRequest, sendToShell, setDocClosedHook, setFocusedSlot, setPaperReadHook, setSplitRatio, shells, splitPicker, splitTabs, swapSplit, syncTabOverlay, tabBarReady, tabOverlays } from '@main/tabs'
 import { closeForDoc, markAttachReady } from '@main/windows/chatWindow'
 import { getMainWindow } from '@main/windows/mainWindow'
 import { syncWindowBackgrounds } from '@main/windows/theme'
@@ -49,8 +49,12 @@ export function broadcast(channel: string, payload: unknown, only?: BrowserWindo
     ? [only]
     : BrowserWindow.getAllWindows()
   for (const w of targets) {
-    if (!w.isDestroyed())
-      w.webContents.send(channel, payload)
+    if (w.isDestroyed())
+      continue
+    w.webContents.send(channel, payload)
+    const overlay = tabOverlays.get(w.webContents.id)
+    if (overlay && !overlay.webContents.isDestroyed())
+      overlay.webContents.send(channel, payload)
   }
   if (!only) {
     for (const wc of allReaderWebContents()) {
@@ -91,9 +95,7 @@ export function installEventChannel(getDeps: () => Deps | null): void {
       }
       case 'shell-ready': {
         // 壳 React 挂载完成（监听已就绪）→ 补推该壳的标签列表
-        const shellId = BrowserWindow.fromWebContents(_e.sender)?.webContents.id
-        if (shellId != null)
-          pushTabsFor(shellId)
+        tabBarReady(_e.sender.id)
         return
       }
       case 'tab-focus':
@@ -269,10 +271,12 @@ export function installEventChannel(getDeps: () => Deps | null): void {
         return
       }
       case 'tab-context-menu': {
-        const win = shells.get(_e.sender.id)
-        if (win == null || win.isDestroyed())
+        const win = BrowserWindow.fromWebContents(_e.sender)
+        if (!win || win.isDestroyed())
           return
-        const shellId = _e.sender.id
+        const shellId = win.webContents.id
+        if (!shells.has(shellId) || (_e.sender !== win.webContents && tabOverlays.get(shellId)?.webContents !== _e.sender))
+          return
         const entryId = typeof pl.tabId === 'string'
           ? pl.tabId
           : ''
@@ -400,6 +404,10 @@ export function installEventChannel(getDeps: () => Deps | null): void {
         win.webContents.send('event', { event, payload })
         return
       }
+      case 'ui-style-changed':
+        for (const win of shells.values())
+          syncTabOverlay(win)
+        break
       case 'theme-changed': {
         // 主题跨窗同步：转播给全部窗口/阅读标签，并同步原生窗口底色
         broadcast('event', { event, payload })
