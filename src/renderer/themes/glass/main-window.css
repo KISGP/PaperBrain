@@ -45,6 +45,24 @@
     & :is(.rail-heading, nav, section, .rail-footer) {
       padding-inline: var(--rail-item-inset);
     }
+    & nav {
+      position: relative;
+      isolation: isolate;
+    }
+    & .rail-indicator {
+      position: absolute;
+      pointer-events: none;
+      z-index: -1;
+      top: 0;
+      inset-inline: 0;
+      margin-inline: auto;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 50%;
+    }
+    & .rail-indicator ~ button[data-nav-selected] {
+      background: transparent;
+    }
     /* 圆形按钮上下各留半个高度差，维持原有的 2.125rem 行高。 */
     & nav > button {
       width: 2rem;

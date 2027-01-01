@@ -14,6 +14,7 @@ import { saveSetting } from '@renderer/lib/settings'
 import { type CLOUD_DOCS_NAV, readHiddenNav, readSidebarNavOrder, SIDEBAR_NAV, type SidebarNavId, sidebarNavIdForView } from '@renderer/lib/sidebarNav'
 import { readSidebarOrder, type SidebarSectionId } from '@renderer/lib/sidebarSections'
 import { useUiStore, type View } from '@renderer/store/store'
+import { useThemeLayout } from '@renderer/themes/layout'
 import { Rail as skin } from '@renderer/themes/parts/app'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import Surface from '@renderer/themes/Surface'
@@ -113,6 +114,7 @@ function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
             variant="ghost"
             type="button"
             className={navItemClass(active)}
+            data-nav-selected={active || undefined}
             aria-label={label}
             title={label}
             onPointerEnter={(event) => {
@@ -211,6 +213,7 @@ function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
 export default function Rail() {
   const view = useUiStore(state => state.view)
   const sideOpen = useUiStore(state => state.sideOpen)
+  const { railIndicator } = useThemeLayout()
   const activeGroupId = useUiStore(state => state.activeGroupId)
   const groupsCollapsed = useUiStore(state => state.groupsCollapsed)
   const railProgressCollapsed = useUiStore(state => state.railProgressCollapsed)
@@ -240,6 +243,10 @@ export default function Rail() {
     () => navOrder.filter(id => !hiddenNav.includes(id) && (id !== 'cloud-docs' || hasConnectedCloudDocs)),
     [navOrder, hiddenNav, hasConnectedCloudDocs],
   )
+
+  const activeIndex = activeNav
+    ? visibleNav.indexOf(activeNav)
+    : -1
 
   // 当前入口被隐藏或服务已确认断开时，切换到可用视图。
   useEffect(() => {
@@ -325,6 +332,7 @@ export default function Rail() {
 
       {/* 导航区 */}
       <nav className={cn('flex min-h-0 flex-col overflow-y-auto', skin.nav)} aria-label="功能">
+        {!sideOpen && activeIndex >= 0 && railIndicator?.(activeIndex, visibleNav.join(','))}
         {visibleNav.map((key) => {
           const ViewIcon = NAV_ICON[key]
           const label = NAV_LABEL[key]
@@ -358,6 +366,7 @@ export default function Rail() {
                     variant="ghost"
                     type="button"
                     className={navItemClass(on)}
+                    data-nav-selected={on || undefined}
                     aria-label={label}
                     aria-pressed={isCloudDocs ? undefined : on}
                     aria-expanded={isCloudDocs ? showCloudDocs : undefined}

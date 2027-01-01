@@ -21,6 +21,10 @@ export interface ThemeLayout {
   graphUnderRail: boolean
   /** 收起侧栏后，已打开的区块菜单是否随鼠标即时切换。 */
   instantRailMenuSwitch: boolean
+  /** 点击收起的区块入口时展开侧栏及对应区块。 */
+  expandRailOnClick: boolean
+  /** 收起时跟随主导航选中项的装饰层。 */
+  railIndicator: ((index: number, order: string) => ReactElement) | null
   /** 阅读器的工具栏和侧栏布局。 */
   pdf: {
     /** 工具栏位于阅读视口内或占据单独一行。 */

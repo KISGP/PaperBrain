@@ -41,7 +41,7 @@ export default function RailSectionHeader({ sideOpen, icon: Icon, renderMenu, ..
   renderMenu: (close: () => void) => ReactNode
 }) {
   return (
-    <RailMenuTrigger sideOpen={sideOpen} renderMenu={renderMenu}>
+    <RailMenuTrigger sideOpen={sideOpen} renderMenu={renderMenu} collapsed={toggle.collapsed} onToggle={toggle.onToggle}>
       {sideOpen
         ? (
             <div className="flex h-6.5 flex-none items-center">

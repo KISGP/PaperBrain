@@ -5,6 +5,8 @@ export const classic: ThemeLayout = {
   toolbarBackdrop: null,
   graphUnderRail: false,
   instantRailMenuSwitch: false,
+  expandRailOnClick: false,
+  railIndicator: null,
   pdf: {
     toolbar: 'row',
     sidebarMargin: null,

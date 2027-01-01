@@ -3,6 +3,7 @@ import * as Menu from '@radix-ui/react-dropdown-menu'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
 import SubMenu from '@renderer/components/ui/SubMenu'
 import { cn } from '@renderer/lib/cn'
+import { useUiStore } from '@renderer/store/store'
 import { useThemeLayout } from '@renderer/themes/layout'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import Surface from '@renderer/themes/Surface'
@@ -13,6 +14,8 @@ const railPanel = 'rail-menu relative max-h-[min(24rem,var(--radix-dropdown-menu
 
 interface MenuProps {
   children: ReactElement
+  collapsed: boolean
+  onToggle: () => void
   renderMenu: (close: () => void) => ReactNode
 }
 
@@ -26,15 +29,17 @@ export function RailMenuGroup({ children }: { children: ReactNode }) {
   return <ActiveMenuContext value={instantRailMenuSwitch ? activeRef : null}>{children}</ActiveMenuContext>
 }
 
-export default function RailMenuTrigger({ sideOpen, children, renderMenu }: MenuProps & { sideOpen: boolean }) {
+export default function RailMenuTrigger({ sideOpen, children, ...menu }: MenuProps & { sideOpen: boolean }) {
   const activeRef = use(ActiveMenuContext)
   const trigger = <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
   return sideOpen
     ? trigger
-    : <CollapsedMenu key={activeRef ? 'group' : 'single'} activeRef={activeRef} renderMenu={renderMenu}>{trigger}</CollapsedMenu>
+    : <CollapsedMenu key={activeRef ? 'group' : 'single'} activeRef={activeRef} {...menu}>{trigger}</CollapsedMenu>
 }
 
-function CollapsedMenu({ children, renderMenu, activeRef }: MenuProps & { activeRef: ActiveMenuRef }) {
+function CollapsedMenu({ children, renderMenu, activeRef, collapsed, onToggle }: MenuProps & { activeRef: ActiveMenuRef }) {
+  const { expandRailOnClick } = useThemeLayout()
+  const setSideOpen = useUiStore(state => state.setSideOpen)
   const [open, setOpen] = useState(false)
   const timerRef = useRef(0)
   const keyboardRef = useRef(false)
@@ -116,6 +121,14 @@ function CollapsedMenu({ children, renderMenu, activeRef }: MenuProps & { active
           close()
         }}
         onClick={(event) => {
+          if (expandRailOnClick) {
+            keyboardRef.current = false
+            close()
+            if (collapsed)
+              onToggle()
+            setSideOpen(true)
+            return
+          }
           keyboardRef.current = event.detail === 0
           if (keyboardRef.current)
             menuRef.current?.focus()

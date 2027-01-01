@@ -831,6 +831,8 @@ export default function GroupsSection({
       <ContextMenu.Root>
         <RailMenuTrigger
           sideOpen={sideOpen}
+          collapsed={groupsCollapsed}
+          onToggle={onToggleCollapsed}
           renderMenu={() => groups.length
             ? groups.map(group => (
                 <RailMenuItem
