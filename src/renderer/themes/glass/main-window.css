@@ -75,6 +75,15 @@
       margin-top: auto;
       padding-block: 0.25rem;
 
+      &:has(> button[aria-pressed]:only-of-type) {
+        display: grid;
+        place-items: center;
+        width: 100%;
+        aspect-ratio: 1;
+        padding-block: 0;
+        border-radius: 50%;
+      }
+
       & > button[aria-pressed] {
         width: 2rem;
         height: 2rem;
