@@ -23,7 +23,7 @@ export const FormulaPanel = {
 }
 
 export const LinkPreview = {
-  container: 'glass:surface-popover',
+  container: '',
   divBorderB: 'glass:gap-2 glass:border-b glass:border-hairline glass:py-1 glass:pr-1 glass:pl-2.5',
   hint: 'glass:truncate glass:text-xs glass:text-muted',
   ButtonBorder0: 'glass:gap-0.5 glass:rounded glass:border-0 glass:bg-transparent glass:px-1.5 glass:py-0.5 glass:text-xs glass:text-accent glass:hover:bg-blue-soft',
@@ -63,17 +63,17 @@ export const PdfReader = {
   divBgWin: 'glass:bg-win glass:text-text',
   divBorderL: '',
   workspaceBar: 'glass:gap-1 glass:p-2',
-  Tabs: 'glass:border-0 glass:bg-transparent glass:p-0',
-  Tabs2: 'glass:rounded-none glass:bg-transparent glass:shadow-none glass:border-b-2 glass:border-accent',
-  Tabs3: 'glass:px-2 glass:pb-1.5 glass:pt-1 glass:text-sm glass:leading-none',
+  Tabs: '',
+  Tabs2: '',
+  Tabs3: 'glass:px-2',
 }
 
 export const PdfSidebar = {
   divBorderB: 'glass:border-b glass:border-hairline glass:p-2',
   hint: 'glass:ml-1 glass:text-faint',
-  Tabs: 'glass:border-0 glass:bg-transparent glass:p-0',
-  Tabs2: 'glass:rounded-none glass:bg-transparent glass:shadow-none glass:border-b-2 glass:border-accent',
-  Tabs3: 'glass:px-2 glass:py-1 glass:text-sm glass:leading-none',
+  Tabs: '',
+  Tabs2: '',
+  Tabs3: 'glass:px-2',
 }
 
 export const PdfToolbar = {
@@ -118,7 +118,7 @@ export const PenSlider = {
 
 export const useAnnotationTools = {
   activeTool: 'glass:bg-active',
-  palette: 'glass:surface-popover glass:p-2',
+  palette: 'glass:p-2',
 }
 
 export const useThemeMenu = {

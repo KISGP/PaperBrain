@@ -9,6 +9,7 @@ import { fmtBytes } from '@renderer/lib/format'
 import { DOWNLOAD_KIND_NOUNS } from '@renderer/store/downloads'
 import { AttachmentRows as skin } from '@renderer/themes/parts/papers'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { isNoteAttachment } from '@shared/lib/attachmentKinds'
 import Overleaf from '@thesvg/react/overleaf'
 import {
@@ -193,6 +194,7 @@ export function FolderRow({
       {!exiting && (
         <ContextMenu.Portal>
           <ContextMenu.Content className={MENU_PANEL_CLS}>
+            <Surface variant="menu" />
             <ContextMenu.Item
               className={MENU_ITEM_CLS}
               onSelect={() => {
@@ -477,6 +479,7 @@ export function FileRow({
       {!exiting && (
         <ContextMenu.Portal>
           <ContextMenu.Content className={MENU_PANEL_CLS}>
+            <Surface variant="menu" />
             {onTranslateFile && f.ext === 'pdf'
               ? (
                   <ContextMenu.Item

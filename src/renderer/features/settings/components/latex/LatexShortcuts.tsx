@@ -9,6 +9,7 @@ import { GroupCaption } from '@renderer/features/settings/ui'
 import { cn } from '@renderer/lib/cn'
 import { saveSetting } from '@renderer/lib/settings'
 import { LatexShortcuts as skin } from '@renderer/themes/parts/settings'
+import Surface from '@renderer/themes/Surface'
 import { defaultLatexShortcut, effectiveLatexShortcut, isLatexShortcutKey, LATEX_SHORTCUT_ACTIONS, type LatexShortcutDiff, type LatexShortcutId, normalizeLatexShortcutDiff } from '@shared/lib/latexShortcuts'
 import { MoreHorizontal, RotateCcw, X } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
@@ -268,6 +269,7 @@ export default function LatexShortcutsCard() {
                             sideOffset={4}
                             className={cn('z-50 min-w-28', skin.DropdownMenuContent)}
                           >
+                            <Surface variant="menu" />
                             <DropdownMenu.Item
                               disabled={value === null}
                               className={cn('flex cursor-pointer items-center data-disabled:pointer-events-none', skin.DropdownMenuItem)}

@@ -31,6 +31,7 @@ import { emit } from '@renderer/lib/ipc'
 import { useThemeLayout } from '@renderer/themes/layout'
 import { LatexWorkspace as skin } from '@renderer/themes/parts/latex'
 import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
+import Surface from '@renderer/themes/Surface'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import {
   type LatexImportEntry,
@@ -738,6 +739,7 @@ export default function LatexWorkspace({
             <nav aria-label="LaTeX 侧栏" className="latex-side-tools absolute left-0 z-20">
               <TooltipProvider>
                 <ButtonGroup size="lg" vertical aria-label="切换侧栏视图" className="latex-tools">
+                  <Surface variant="toolbar" />
                   {SIDEBAR_VIEWS.map(({ mode, label, icon: Icon }) => (
                     <LatexToolButton
                       key={mode}
@@ -806,6 +808,7 @@ export default function LatexWorkspace({
           >
             <Cell row={0} column={0} className="min-h-0 min-w-0 overflow-hidden">
               <div data-collapsed={filesCollapsed} className="latex-navigation flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
+                {!filesCollapsed && <Surface variant="panel" />}
                 <div
                   id={sidebarContentId}
                   className={cn('flex min-w-0 flex-1 flex-col overflow-hidden', filesCollapsed && 'hidden')}

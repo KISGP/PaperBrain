@@ -1,10 +1,12 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Button } from '@renderer/components/ui/Button'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import SubMenu from '@renderer/components/ui/SubMenu'
 import { PDF_THEMES, type PdfThemeItem, setPdfTheme, usePdfTheme } from '@renderer/features/pdf/lib/pdfTheme'
 import { cn } from '@renderer/lib/cn'
 import { useThemeMenu as skin } from '@renderer/themes/parts/pdf'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { Check, Palette } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { TB } from './toolbar'
@@ -27,7 +29,7 @@ export function useThemeMenu() {
   const [themeOpen, setThemeOpen] = useState(false)
   const themeButtonRef = useRef<HTMLButtonElement>(null)
   const current = PDF_THEMES.find(theme => theme.value === pdfTheme) ?? PDF_THEMES[0]
-  const panel = cn(MENU_PANEL_CLS, 'max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto')
+  const panel = cn(MENU_PANEL_CLS)
   const options = (
     <Menu.RadioGroup value={current.value} aria-label="PDF 页面主题">
       {PDF_THEMES.map(theme => (
@@ -59,7 +61,10 @@ export function useThemeMenu() {
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content className={panel} align="start" collisionPadding={8} sideOffset={4}>
-          {options}
+          <Surface variant="menu" />
+          <ScrollPane className="max-h-(--radix-dropdown-menu-content-available-height) **:data-radix-scroll-area-viewport:max-h-(--radix-dropdown-menu-content-available-height)">
+            {options}
+          </ScrollPane>
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>

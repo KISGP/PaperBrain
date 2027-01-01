@@ -7,10 +7,12 @@
 import { Button } from '@renderer/components/ui/Button'
 import { Chip } from '@renderer/components/ui/Chip'
 import { Input } from '@renderer/components/ui/Input'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { TagChip } from '@renderer/components/ui/TagChip'
 import { buildTagRows, ensureTagChain, resolveTagPath, type TagRow } from '@renderer/features/papers/lib/tagPicker'
 import { cn } from '@renderer/lib/cn'
 import { TagEditor as skin } from '@renderer/themes/parts/papers'
+import Surface from '@renderer/themes/Surface'
 import { buildTagIndex, tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor } from '@shared/lib/tagColor'
 import { type PaperDetail, type PaperPatch, type Tag } from '@shared/types'
@@ -172,75 +174,78 @@ export default function TagEditor({
         ? (
       // mousedown 阻止默认以保住输入框焦点，点击行不闪关浮层
             <div
-              className={cn('absolute inset-x-0 top-full z-10 max-h-64 overflow-y-auto', skin.container2)}
+              className={cn('absolute inset-x-0 top-full z-10', skin.container2)}
               onMouseDown={e => e.preventDefault()}
             >
-              {showNew
-                ? (
+              <Surface variant="menu" />
+              <ScrollPane className="max-h-64 **:data-radix-scroll-area-viewport:max-h-64">
+                {showNew
+                  ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        className={cn(
+                          'h-auto w-full justify-start text-left',
+                          skin.action,
+                          highlightIndex === 0 && skin.action2,
+                        )}
+                        onClick={() => activateRow(0)}
+                      >
+                        <Plus />
+                        <span className={skin.label}>
+                          新建“
+                          {trimmed}
+                          ”
+                        </span>
+                      </Button>
+                    )
+                  : null}
+                {(trimmed ? filteredRows : treeRows).map((row) => {
+                  const item = menuRows[highlightIndex]
+                  const active = !!item && item.kind === 'row' && item.row === row
+                  const flat = trimmed !== ''
+                  return (
                     <Button
                       variant="ghost"
                       size="sm"
+                      key={row.tag.id}
                       type="button"
-                      className={cn(
-                        'h-auto w-full justify-start text-left',
-                        skin.action,
-                        highlightIndex === 0 && skin.action2,
-                      )}
-                      onClick={() => activateRow(0)}
+                      className={rowCls(active, row.structural)}
+                      style={flat
+                        ? undefined
+                        : { paddingLeft: `${0.5 + row.depth * 0.75}rem` }}
+                      onClick={() => {
+                        if (!row.structural) {
+                          const idx = menuRows.findIndex(m => m.kind === 'row' && m.row === row)
+                          if (idx >= 0)
+                            activateRow(idx)
+                        }
+                      }}
                     >
-                      <Plus />
-                      <span className={skin.label}>
-                        新建“
-                        {trimmed}
-                        ”
-                      </span>
+                      {!row.structural
+                        ? (
+                            <span
+                              className={cn('flex-none', skin.label2)}
+                              style={{
+                                background: effectiveTagColor(row.tag, tagIndex),
+                              }}
+                              aria-hidden="true"
+                            />
+                          )
+                        : null}
+                      {flat && row.path !== row.tag.name
+                        ? (
+                            <span className={cn('min-w-0', skin.hint)}>
+                              {row.path.slice(0, row.path.length - row.tag.name.length)}
+                            </span>
+                          )
+                        : null}
+                      <span className={cn('min-w-0', skin.label)}>{row.tag.name}</span>
                     </Button>
                   )
-                : null}
-              {(trimmed ? filteredRows : treeRows).map((row) => {
-                const item = menuRows[highlightIndex]
-                const active = !!item && item.kind === 'row' && item.row === row
-                const flat = trimmed !== ''
-                return (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    key={row.tag.id}
-                    type="button"
-                    className={rowCls(active, row.structural)}
-                    style={flat
-                      ? undefined
-                      : { paddingLeft: `${0.5 + row.depth * 0.75}rem` }}
-                    onClick={() => {
-                      if (!row.structural) {
-                        const idx = menuRows.findIndex(m => m.kind === 'row' && m.row === row)
-                        if (idx >= 0)
-                          activateRow(idx)
-                      }
-                    }}
-                  >
-                    {!row.structural
-                      ? (
-                          <span
-                            className={cn('flex-none', skin.label2)}
-                            style={{
-                              background: effectiveTagColor(row.tag, tagIndex),
-                            }}
-                            aria-hidden="true"
-                          />
-                        )
-                      : null}
-                    {flat && row.path !== row.tag.name
-                      ? (
-                          <span className={cn('min-w-0', skin.hint)}>
-                            {row.path.slice(0, row.path.length - row.tag.name.length)}
-                          </span>
-                        )
-                      : null}
-                    <span className={cn('min-w-0', skin.label)}>{row.tag.name}</span>
-                  </Button>
-                )
-              })}
+                })}
+              </ScrollPane>
             </div>
           )
         : null}

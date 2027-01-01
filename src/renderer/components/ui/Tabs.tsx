@@ -4,7 +4,9 @@
 
 import { cn } from '@renderer/lib/cn'
 import { useTabIndicator } from '@renderer/lib/useTabIndicator'
-import { Tabs as skin } from '@renderer/themes/parts/components'
+import { Segmented as segments, Tabs as skin } from '@renderer/themes/parts/components'
+import { useUiStyle } from '@renderer/themes/runtime'
+import GlassLens from '@renderer/vendor/liquid-glass/glass-lens'
 import { type KeyboardEvent, type ReactNode, useRef } from 'react'
 
 interface TabsItem<T extends string> {
@@ -48,9 +50,10 @@ export default function Tabs<T extends string>({
   cursorClassName,
   itemClassName,
 }: TabsProps<T>) {
+  const glass = useUiStyle() === 'glass'
   const listRef = useRef<HTMLDivElement>(null)
   const cursorRef = useRef<HTMLDivElement>(null)
-  useTabIndicator(listRef, cursorRef, value, label)
+  useTabIndicator(listRef, cursorRef, glass ? undefined : value, label)
 
   const onKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
@@ -84,19 +87,25 @@ export default function Tabs<T extends string>({
   return (
     <div
       ref={listRef}
+      data-glass-host={glass ? '' : undefined}
       role="tablist"
       aria-label={label}
       className={cn(
         'pb-segments relative inline-flex flex-none items-stretch',
+        glass && segments.pbSegments,
         skin.pbSegments,
         className,
       )}
     >
-      <div
-        ref={cursorRef}
-        data-initialized={false}
-        className={cn(CURSOR_BASE, cursorClassName)}
-      />
+      {glass
+        ? <GlassLens value={value} orientation="horizontal" />
+        : (
+            <div
+              ref={cursorRef}
+              data-initialized={false}
+              className={cn(CURSOR_BASE, cursorClassName)}
+            />
+          )}
       {items.map(({ id, label: itemLabel }, index) => {
         const active = value === id
         return (
@@ -113,12 +122,16 @@ export default function Tabs<T extends string>({
             onClick={() => onChange(id)}
             className={cn(
               'relative cursor-pointer',
+              glass && ['inline-flex h-full items-center justify-center', segments.button],
               skin.button,
               active ? skin.button2 : skin.secondary,
               itemClassName,
             )}
           >
-            {itemLabel}
+            {glass && active && <span aria-hidden data-glass-highlight="" className={cn('pointer-events-none absolute inset-0', segments.container2, cursorClassName)} />}
+            {glass
+              ? <span className="relative z-20">{itemLabel}</span>
+              : itemLabel}
           </button>
         )
       })}

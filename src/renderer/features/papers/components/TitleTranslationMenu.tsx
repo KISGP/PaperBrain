@@ -7,6 +7,7 @@ import { cn } from '@renderer/lib/cn'
 import { useProjectProgress } from '@renderer/store/projectProgress'
 import { TitleTranslationMenu as skin } from '@renderer/themes/parts/papers'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { type PaperFilter, type TitleBatchAction } from '@shared/types'
 import { Eye, EyeOff, Languages, RefreshCw, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
@@ -55,6 +56,7 @@ export function TitleTranslationMenu({ filter }: { filter: PaperFilter | null })
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content align="start" sideOffset={6} className={MENU_PANEL_CLS}>
+            <Surface variant="menu" />
             <Menu.Label className={cn('flex items-center justify-between', skin.MenuLabel)}>
               标题翻译
               <span className={cn('max-w-56', skin.spanFontNormal)} title={scope}>{scope}</span>

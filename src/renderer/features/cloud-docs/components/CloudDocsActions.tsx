@@ -4,6 +4,7 @@ import { CLOUD_DOCS_FOCUS_CLS } from '@renderer/features/cloud-docs/components/l
 import { cn } from '@renderer/lib/cn'
 import { CloudDocsActions as skin } from '@renderer/themes/parts/cloudDocs'
 import { MENU_PANEL_CLS } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { MoreHorizontal, RefreshCw } from 'lucide-react'
 import { type ReactNode } from 'react'
 
@@ -57,6 +58,7 @@ export function CloudDocActionsMenu({ name, disabled, children }: {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={4} className={MENU_PANEL_CLS}>
+          <Surface variant="menu" />
           {children}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

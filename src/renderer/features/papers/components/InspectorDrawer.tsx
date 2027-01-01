@@ -32,6 +32,7 @@ import { onPanelSettled } from '@renderer/lib/panelTransition'
 import { isPaperView, useUiStore } from '@renderer/store/store'
 import { InspectorDrawer as skin } from '@renderer/themes/parts/papers'
 import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
+import Surface from '@renderer/themes/Surface'
 import { authorsText } from '@shared/lib/paperOrder'
 import { normalizeInspectorMode } from '@shared/lib/settingsMeta'
 import { type PaperDetail, type PaperPage } from '@shared/types'
@@ -539,6 +540,7 @@ export default function InspectorDrawer() {
           aria-live="polite"
           aria-hidden={!open}
         >
+          <Surface variant="inspector" />
           {contentBody}
           {open && !p && (
             <div className={cn('inspector-content flex size-full flex-col items-center justify-center text-center', skin.empty)}>
@@ -575,6 +577,7 @@ export default function InspectorDrawer() {
                 } as React.CSSProperties}
                 aria-live="polite"
               >
+                <Surface variant="inspector" />
                 {p
                   ? (
                       contentBody

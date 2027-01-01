@@ -5,6 +5,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
 import { ContextUsageMeter as skin } from '@renderer/themes/parts/agent'
+import Surface from '@renderer/themes/Surface'
 import { type AgentContextUsage } from '@shared/types'
 import { useEffect, useId, useRef, useState } from 'react'
 
@@ -82,6 +83,7 @@ export function ContextUsageMeter({ usage }: { usage: AgentContextUsage }) {
           aria-label="上下文用量详情"
           className={cn('absolute right-0 bottom-full z-40 w-60 max-w-[calc(100vw-2rem)]', skin.container)}
         >
+          <Surface variant="popover" />
           <div className={skin.heading}>上下文用量</div>
           <div className={cn('flex items-center justify-between', skin.secondary)}>
             <span>已使用</span>

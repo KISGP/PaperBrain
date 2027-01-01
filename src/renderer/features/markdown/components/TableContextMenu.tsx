@@ -1,6 +1,7 @@
 import { cn } from '@renderer/lib/cn'
 import { TableContextMenu as skin } from '@renderer/themes/parts/markdown'
 import { MENU_SEPARATOR_CLS } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { type Editor } from '@tiptap/react'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
@@ -77,6 +78,7 @@ export function TableContextMenu({
       className={cn('fixed z-40 w-40', skin.container)}
       style={{ left, top }}
     >
+      <Surface variant="menu" />
       <TableMenuItem
         label="上方插入行"
         onRun={() => run(() => editor.chain().focus().addRowBefore().run())}

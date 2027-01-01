@@ -3,17 +3,12 @@ import { glass } from '@renderer/themes/glass/layout'
 import { useUiStyle } from '@renderer/themes/runtime'
 import { type UiStyle } from '@shared/lib/settingsMeta'
 import { type ReactElement } from 'react'
-import { create } from 'zustand'
-
-/** 原生标签层实际覆盖正文的高度，未覆盖时由窗壳预留空间。 */
-export const useReaderTabHeight = create<number>(() => 0)
 
 /**
- * @description 编辑器和预览共用滚动内容的初始留白，悬浮文件栏与窗口标签栏分别占一行。
+ * @description 编辑器和预览共用滚动内容的初始留白。
  */
 export function useLatexPaddingTop(): number {
-  const { editorPaddingTop } = useThemeLayout().latex
-  return editorPaddingTop + useReaderTabHeight()
+  return useThemeLayout().latex.editorPaddingTop
 }
 
 /** 仅描述需要参与组件挂载或尺寸计算的差异，纯视觉差异交给主题样式。 */
@@ -21,9 +16,7 @@ export interface ThemeLayout {
   /** 是否允许用户选择主内容区圆角。 */
   configurablePanels: boolean
   /** 工具栏装饰层，不接管操作和子节点。 */
-  toolbarBackdrop: ReactElement | null
-  /** 每个窗口只挂载一次的主题效果。 */
-  windowEffects: ReactElement | null
+  toolbarBackdrop: ((variant: 'toolbar' | 'reading') => ReactElement) | null
   /** 图谱画布是否延伸到主导航下方。 */
   graphUnderRail: boolean
   /** 收起侧栏后，已打开的区块菜单是否随鼠标即时切换。 */
@@ -57,8 +50,4 @@ const layouts = { classic, glass } satisfies Record<UiStyle, ThemeLayout>
  */
 export function useThemeLayout(): ThemeLayout {
   return layouts[useUiStyle()]
-}
-
-export function ThemeEffects() {
-  return useThemeLayout().windowEffects
 }

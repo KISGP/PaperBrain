@@ -5,8 +5,6 @@ import ts from 'typescript'
 const base = 'src/renderer'
 const themes = ['classic', 'glass']
 const slots = new Map()
-const materials = fs.readFileSync(path.join(base, 'themes/glass/materials.css'), 'utf8')
-const surfaceClasses = new Set(Array.from(materials.matchAll(/\[data-glass-surface="([\w-]+)"\]/g), match => `glass:surface-${match[1]}`))
 const visual = /(?:^|:)!?(?:bg-|text-(?!left$|center$|right$|start$|end$)|font-|rounded(?:-|$)|shadow(?:-|$)|border(?:-|$)|ring(?:-|$)|opacity-|outline-|backdrop-|transition(?:-|$)|duration-|animate-|leading-|tracking-|gap-|[mp][xytrblse]?-(?![a-z]{2,}-))/
 
 function report(file, line, reason) {
@@ -30,15 +28,8 @@ function checkParts(file, source, theme) {
         }
         keys.add(`${field.name.getText()}.${part.name.getText()}`)
         const tokens = part.initializer.text.split(/\s+/)
-        const surfaces = tokens.filter(token => token.startsWith('glass:surface-'))
-        if (surfaces.length > 1)
-          report(file, line, '一个部件只能使用一种玻璃材质预设')
-        for (const surface of surfaces) {
-          if (!surfaceClasses.has(surface))
-            report(file, line, `materials.css 中没有对应的玻璃材质预设 ${surface}`)
-        }
-        if (surfaces.length && tokens.some(token => /^glass:!?(?:bg-|shadow(?:-|$)|backdrop-)/.test(token)))
-          report(file, line, '玻璃材质的底色、阴影和滤镜由 materials.css 统一维护')
+        if (tokens.some(token => token.startsWith('glass:surface-')))
+          report(file, line, '玻璃材质由 Surface 显式挂载')
         for (const token of tokens) {
           if (token && !token.startsWith(`${theme}:`))
             report(file, line, `部件样式缺少 ${theme}: 前缀，发现 ${token}`)
@@ -95,7 +86,7 @@ for (const entry of fs.readdirSync(base, { recursive: true })) {
   const theme = themes.find(t => file.startsWith(`themes/${t}/parts/`))
   if (theme)
     checkParts(file, source, theme)
-  else if (shared || !file.startsWith('themes/'))
+  else if (!file.startsWith('vendor/liquid-glass/') && (shared || !file.startsWith('themes/')))
     checkComponent(file, source)
 }
 

@@ -9,7 +9,9 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
 import { Select as skin } from '@renderer/themes/parts/components'
+import Surface from '@renderer/themes/Surface'
 import { Check, ChevronDown } from 'lucide-react'
+import ScrollPane from './ScrollPane'
 
 const ITEM
   = `relative flex cursor-pointer select-none items-center ${skin.ITEM}`
@@ -76,21 +78,24 @@ export default function Select({
         <DropdownMenu.Content
           align="start"
           sideOffset={4}
-          className={cn('pb-menu z-50 max-h-80 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto', skin.DropdownMenuContent, contentClassName)}
+          className={cn('pb-menu z-50 w-(--radix-dropdown-menu-trigger-width)', skin.DropdownMenuContent, contentClassName)}
         >
-          {options.map(o => (
-            <DropdownMenu.Item
-              key={o.value}
-              className={ITEM}
-              onSelect={() => onChange(o.value)}
-            >
-              {o.mark
-                ? <span className="flex-none">{o.mark}</span>
-                : null}
-              <span className={cn('min-w-0 flex-1', skin.label)}>{o.label}</span>
-              {value === o.value && <Check size={13} className={cn('flex-none', skin.Check)} />}
-            </DropdownMenu.Item>
-          ))}
+          <Surface variant="menu" />
+          <ScrollPane className="max-h-80 **:data-radix-scroll-area-viewport:max-h-80">
+            {options.map(o => (
+              <DropdownMenu.Item
+                key={o.value}
+                className={ITEM}
+                onSelect={() => onChange(o.value)}
+              >
+                {o.mark
+                  ? <span className="flex-none">{o.mark}</span>
+                  : null}
+                <span className={cn('min-w-0 flex-1', skin.label)}>{o.label}</span>
+                {value === o.value && <Check size={13} className={cn('flex-none', skin.Check)} />}
+              </DropdownMenu.Item>
+            ))}
+          </ScrollPane>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

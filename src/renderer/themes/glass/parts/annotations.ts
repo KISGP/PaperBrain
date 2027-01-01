@@ -33,7 +33,7 @@ export const AnnotationList = {
   hint2: 'glass:text-faint',
   container6: 'glass:mt-0.5 glass:text-xs glass:leading-snug',
   hint3: 'glass:pt-0.5 glass:text-2xs glass:text-faint glass:tabular-nums',
-  ContextMenuContent: 'glass:surface-menu glass:p-1 glass:text-sm glass:text-text',
+  ContextMenuContent: 'glass:p-1 glass:text-sm glass:text-text',
   Pencil: 'glass:text-muted',
   ContextMenuItem: 'glass:size-7 glass:rounded glass:outline-none glass:data-highlighted:bg-hover',
   label2: 'glass:size-4 glass:rounded-full',
@@ -49,7 +49,7 @@ export const CardComment = {
 }
 
 export const PageContextMenu = {
-  container: 'glass:surface-menu glass:p-1 glass:text-sm',
+  container: 'glass:p-1 glass:text-sm',
   container2: 'glass:gap-1 glass:px-2 glass:py-1',
   action: 'glass:size-5 glass:rounded-full glass:transition-transform glass:duration-100 glass:hover:scale-110 glass:active:scale-95',
   label: 'glass:size-5 glass:rounded-full',
@@ -62,7 +62,7 @@ export const PageContextMenu = {
 }
 
 export const PageOverlayControls = {
-  container: 'glass:surface-toolbar glass:gap-1 glass:px-1',
+  container: 'glass:gap-1 glass:px-1',
   action: 'glass:rounded-full glass:text-faint',
   action2: 'glass:rounded-full',
   label: 'glass:size-3.5 glass:rounded-full glass:ring-1 glass:ring-black/10',
@@ -72,7 +72,7 @@ export const PageOverlayControls = {
   action3: 'glass:rounded-full glass:text-danger-text glass:hover:bg-danger/15 glass:hover:text-danger',
   divBorderDashed: 'glass:border glass:border-dashed glass:border-accent-line',
   divBgAccent: 'glass:ml-[6.5px] glass:rounded glass:bg-accent glass:opacity-50',
-  container2: 'glass:surface-toolbar glass:p-1',
+  container2: 'glass:p-1',
   container3: 'glass:gap-1',
   ButtonBgBlueSoft: 'glass:bg-blue-soft glass:font-medium glass:text-accent',
   divBgHairline: 'glass:mx-1 glass:bg-hairline',
@@ -82,7 +82,7 @@ export const PageOverlayControls = {
 }
 
 export const SelectionTranslationPanel = {
-  container: 'glass:surface-popover glass:text-text',
+  container: 'glass:text-text',
   divBorderB: 'glass:gap-1 glass:border-b glass:border-hairline glass:px-2',
   secondary: 'glass:gap-1.5 glass:text-sm glass:text-muted',
   action: 'glass:rounded-md',
@@ -95,7 +95,7 @@ export const TextAnnotationLayer = {
   divBgTransparent: 'glass:rounded glass:border glass:bg-transparent',
   container: 'glass:shadow-sm',
   container2: 'glass:shadow-none',
-  container3: 'glass:surface-toolbar glass:gap-1 glass:px-1',
+  container3: 'glass:gap-1 glass:px-1',
   action: 'glass:rounded-full glass:text-faint',
   Select: 'glass:border-0 glass:bg-transparent glass:px-1 glass:py-0 glass:text-xs glass:shadow-none glass:hover:bg-hover',
   container4: 'glass:gap-0.5',

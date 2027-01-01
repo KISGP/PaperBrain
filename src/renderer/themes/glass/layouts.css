@@ -1,9 +1,3 @@
-/* 透明视图只承载悬浮控件，主题初始化和切换期间也不能绘制窗壳底色。 */
-:root[data-tab-overlay],
-:root[data-tab-overlay] :is(body, #root, .reader-tabbar, .reader-tabs) {
-  background: transparent;
-}
-
 :root[data-ui-style="glass"] {
   & :is(.pdf-scroll, .latex-studio) {
     background: var(--color-win);
@@ -36,25 +30,25 @@
   }
 
   & .markdown-document :is(.markdown-scroll, .document-nav) {
-    padding-top: var(--reader-tab-height, 0px);
-    scroll-padding-top: calc(var(--reader-tab-height, 0px) + 2.5rem);
+    padding-top: 0;
+    scroll-padding-top: 2.5rem;
   }
 
   & .markdown-document :is(.markdown-dock, .markdown-find) {
-    top: var(--reader-tab-height, 0px);
+    top: 0;
   }
 
   & .markdown-document .markdown-dock + .markdown-find {
-    top: calc(var(--reader-tab-height, 0px) + 2.5rem);
+    top: 2.5rem;
   }
 
   & .pb-whiteboard > .canvas-tools {
-    margin-top: var(--reader-tab-height, 0px);
+    margin-top: 0;
   }
 
   & .excalidraw .layer-ui__wrapper {
-    top: var(--reader-tab-height, 0px);
-    height: calc(100% - var(--reader-tab-height, 0px));
+    top: 0;
+    height: 100%;
   }
 
   & .document-nav {

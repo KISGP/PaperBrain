@@ -4,6 +4,8 @@
 
 import { cn } from '@renderer/lib/cn'
 import { Switch as skin } from '@renderer/themes/parts/components'
+import { useUiStyle } from '@renderer/themes/runtime'
+import { Switch as GlassSwitch } from '@renderer/vendor/liquid-glass/controls/Switch'
 
 interface SwitchProps {
   /** 开关状态 */
@@ -17,9 +19,12 @@ interface SwitchProps {
 }
 
 /**
- * @description 开关：22×38 圆角轨道 + 白色滑块，选中时轨道用主色；禁用态不可点且降透明度。
+ * @description 经典主题使用 38×22 轨道，玻璃主题以 22px 高度等比绘制轨道和滑块。
  */
 export default function Switch({ checked, onChange, label, disabled }: SwitchProps) {
+  if (useUiStyle() === 'glass')
+    return <GlassSwitch checked={checked} disabled={disabled} label={label} onChange={onChange} />
+
   return (
     <button
       type="button"

@@ -4,6 +4,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@rende
 import { type LatexCompileViewStore } from '@renderer/features/latex/components/LatexDockviewPanels'
 import { cn } from '@renderer/lib/cn'
 import { LatexPreviewToolbar as skin } from '@renderer/themes/parts/latex'
+import Surface from '@renderer/themes/Surface'
 import {
   Download,
   LoaderCircle,
@@ -88,6 +89,7 @@ export function LatexPreviewToolbar({
   return (
     <TooltipProvider>
       <ButtonGroup size="lg" vertical aria-label="论文操作" className="latex-tools">
+        <Surface variant="toolbar" />
         {compileState === 'compiling'
           ? (
               <LatexToolButton label="取消编译" onClick={onCancel} className={skin.LatexToolButton}>

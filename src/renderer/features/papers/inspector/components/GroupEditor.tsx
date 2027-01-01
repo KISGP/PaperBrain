@@ -8,8 +8,10 @@ import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { Chip } from '@renderer/components/ui/Chip'
 import { Input } from '@renderer/components/ui/Input'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { cn } from '@renderer/lib/cn'
 import { GroupEditor as skin } from '@renderer/themes/parts/papers'
+import Surface from '@renderer/themes/Surface'
 import { type Paper, type PaperPatch } from '@shared/types'
 import { Plus, X } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -165,69 +167,72 @@ export default function GroupEditor({
         ? (
       // mousedown 阻止默认以保住输入框焦点，点击行不闪关浮层
             <div
-              className={cn('absolute inset-x-0 top-full z-10 max-h-64 overflow-y-auto', skin.container2)}
+              className={cn('absolute inset-x-0 top-full z-10', skin.container2)}
               onMouseDown={e => e.preventDefault()}
             >
-              {showNew
-                ? (
+              <Surface variant="menu" />
+              <ScrollPane className="max-h-64 **:data-radix-scroll-area-viewport:max-h-64">
+                {showNew
+                  ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        className={cn(
+                          'h-auto w-full justify-start text-left',
+                          skin.action2,
+                          highlightIndex === 0 && skin.action3,
+                        )}
+                        onClick={() => activateRow(0)}
+                      >
+                        <Plus />
+                        <span className={skin.label}>
+                          新建“
+                          {trimmed}
+                          ”并加入
+                        </span>
+                      </Button>
+                    )
+                  : null}
+                {groups.length === 0 && !showNew
+                  ? (
+                      <div className={skin.hint}>
+                        输入名称，回车即可新建并加入
+                      </div>
+                    )
+                  : null}
+                {rows.map((g) => {
+                  const on = attachedSet.has(g.id)
+                  const item = menuRows[highlightIndex]
+                  const active = !!item && item.kind === 'row' && item.id === g.id
+                  return (
                     <Button
                       variant="ghost"
                       size="sm"
+                      key={g.id}
                       type="button"
-                      className={cn(
-                        'h-auto w-full justify-start text-left',
-                        skin.action2,
-                        highlightIndex === 0 && skin.action3,
-                      )}
-                      onClick={() => activateRow(0)}
+                      className={rowCls(active)}
+                      title={on ? '点击移出分组' : '点击加入分组'}
+                      onClick={() => {
+                        const idx = menuRows.findIndex(m => m.kind === 'row' && m.id === g.id)
+                        if (idx >= 0)
+                          activateRow(idx)
+                      }}
                     >
-                      <Plus />
-                      <span className={skin.label}>
-                        新建“
-                        {trimmed}
-                        ”并加入
+                      <span
+                        className={cn(
+                          'flex shrink-0 items-center justify-center',
+                          skin.label2,
+                          on ? skin.spanBorderAccent : skin.spanBorderChipborder2,
+                        )}
+                      >
+                        ✓
                       </span>
+                      <span className={cn('min-w-0', skin.label)}>{g.name}</span>
                     </Button>
                   )
-                : null}
-              {groups.length === 0 && !showNew
-                ? (
-                    <div className={skin.hint}>
-                      输入名称，回车即可新建并加入
-                    </div>
-                  )
-                : null}
-              {rows.map((g) => {
-                const on = attachedSet.has(g.id)
-                const item = menuRows[highlightIndex]
-                const active = !!item && item.kind === 'row' && item.id === g.id
-                return (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    key={g.id}
-                    type="button"
-                    className={rowCls(active)}
-                    title={on ? '点击移出分组' : '点击加入分组'}
-                    onClick={() => {
-                      const idx = menuRows.findIndex(m => m.kind === 'row' && m.id === g.id)
-                      if (idx >= 0)
-                        activateRow(idx)
-                    }}
-                  >
-                    <span
-                      className={cn(
-                        'flex shrink-0 items-center justify-center',
-                        skin.label2,
-                        on ? skin.spanBorderAccent : skin.spanBorderChipborder2,
-                      )}
-                    >
-                      ✓
-                    </span>
-                    <span className={cn('min-w-0', skin.label)}>{g.name}</span>
-                  </Button>
-                )
-              })}
+                })}
+              </ScrollPane>
             </div>
           )
         : null}

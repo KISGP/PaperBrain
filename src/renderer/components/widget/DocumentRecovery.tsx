@@ -1,6 +1,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
 import { DocumentRecovery as skin } from '@renderer/themes/parts/components'
+import Surface from '@renderer/themes/Surface'
 import { FileWarning, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -25,6 +26,7 @@ export function DocumentNotice({ fileName, message, actions, children, expanded,
         aria-label={`查看文件提示：${label}`}
         onClick={() => setClosed(false)}
       >
+        <Surface variant="toolbar" />
         <FileWarning />
       </Button>
     )

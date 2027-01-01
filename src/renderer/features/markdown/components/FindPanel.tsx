@@ -1,6 +1,7 @@
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { FindPanel as skin } from '@renderer/themes/parts/markdown'
+import Surface from '@renderer/themes/Surface'
 import { type Editor, useEditorState } from '@tiptap/react'
 import { ChevronDown, ChevronUp, Replace, ReplaceAll, X } from 'lucide-react'
 import { useState } from 'react'
@@ -34,6 +35,7 @@ export function FindPanel({
   }
   return (
     <div className={cn('w-80', skin.container)}>
+      <Surface variant="menu" />
       <div className={cn('flex items-center', skin.container2)}>
         <input
           value={term}

@@ -61,39 +61,12 @@ export function loadEntry(
     : undefined)
 }
 
-const readerOverlays = new WeakMap<WebContentsView, boolean>()
-
-/**
- * @description 文档视图已下移时，渲染层无需再为标签栏留位。页面重载后补发当前布局。
- */
-function documentTop(win: BrowserWindow, tab: ReaderTab): number {
-  if (tab.kind !== 'paper')
-    return TABBAR_H
-  const { view } = tab
-  const active = tabOverlays.get(win.webContents.id)?.getVisible() ?? false
-  const previous = readerOverlays.get(view)
-  if (previous !== active) {
-    readerOverlays.set(view, active)
-    const notify = () => view.webContents.send('event', {
-      event: 'reader-tab-overlay',
-      payload: {
-        active: readerOverlays.get(view) === true,
-      },
-    })
-    if (previous === undefined)
-      view.webContents.on('did-finish-load', notify)
-    if (!view.webContents.isLoadingMainFrame())
-      notify()
-  }
-  return active ? 0 : TABBAR_H
-}
-
 /**
  * @description 单页、退出分屏和拖出标签共用相同的文档边界。
  */
 export function layoutSingleView(win: BrowserWindow, tab: ReaderTab): void {
   const [width, height] = win.getContentSize()
-  const y = documentTop(win, tab)
+  const y = TABBAR_H
   tab.view.setBounds({
     x: 0,
     y,
@@ -192,11 +165,11 @@ export function tabBarReady(senderId: number): void {
 /**
  * @description 槽位 view 的 bounds（分屏布局：左右两份，中间留分隔缝；ratio = 左槽份额）。
  */
-function slotBounds(win: BrowserWindow, tab: ReaderTab, slot: SplitSlot, ratio: number): { x: number, y: number, width: number, height: number } {
+function slotBounds(win: BrowserWindow, slot: SplitSlot, ratio: number): { x: number, y: number, width: number, height: number } {
   const [w, h] = win.getContentSize()
   const usable = Math.max(0, w - DIVIDER_W)
   const leftW = Math.round(usable * Math.min(0.9, Math.max(0.1, ratio)))
-  const y = documentTop(win, tab)
+  const y = TABBAR_H
   const height = Math.max(1, h - y)
   if (slot === 'left') {
     return {
@@ -240,9 +213,9 @@ export function layoutShell(win: BrowserWindow, shellId: number): void {
   const left = tabs.get(split.leftId)
   const right = tabs.get(split.rightId)
   if (left)
-    left.view.setBounds(slotBounds(win, left, 'left', split.ratio))
+    left.view.setBounds(slotBounds(win, 'left', split.ratio))
   if (right)
-    right.view.setBounds(slotBounds(win, right, 'right', split.ratio))
+    right.view.setBounds(slotBounds(win, 'right', split.ratio))
 }
 
 /**
@@ -281,7 +254,7 @@ export function attachView(shellId: number, tab: ReaderTab): void {
     : split.rightId
   if (slotId === tab.id) {
     // 已是焦点槽内容：仅确保 bounds 正确并聚焦，绝不重复挂载同一 view
-    tab.view.setBounds(slotBounds(win, tab, slot, split.ratio))
+    tab.view.setBounds(slotBounds(win, slot, split.ratio))
     tab.view.webContents.focus()
     return
   }
@@ -292,7 +265,7 @@ export function attachView(shellId: number, tab: ReaderTab): void {
     split.leftId = tab.id
   else split.rightId = tab.id
   win.contentView.addChildView(tab.view, 0)
-  tab.view.setBounds(slotBounds(win, tab, slot, split.ratio))
+  tab.view.setBounds(slotBounds(win, slot, split.ratio))
   activeTab.set(shellId, tab.id)
   reportActivePaperRead(shellId)
   const title = `${tab.title} - PaperBrain`

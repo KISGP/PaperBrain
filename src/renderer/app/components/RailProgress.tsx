@@ -4,6 +4,7 @@ import { Button } from '@renderer/components/ui/Button'
 import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { cn } from '@renderer/lib/cn'
 import { RailProgress as skin } from '@renderer/themes/parts/app'
+import Surface from '@renderer/themes/Surface'
 import { Check, ChevronRight, CircleAlert } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useCallback, useState } from 'react'
@@ -168,6 +169,7 @@ function ProgressPopover({ progress, multiple }: { progress: Progress, multiple:
             }
           }}
         >
+          <Surface variant="popover" />
           {progress.rows.length > 1 && (
             <div className={cn('flex h-7 items-center', skin.divBorderB)}>
               <Heading progress={progress} />

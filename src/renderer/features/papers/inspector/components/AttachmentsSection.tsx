@@ -25,6 +25,7 @@ import { cn } from '@renderer/lib/cn'
 import { attachmentSourcesFromDataTransfer } from '@renderer/lib/ipc'
 import { AttachmentsSection as skin } from '@renderer/themes/parts/papers'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { isNoteAttachment, opensInReader } from '@shared/lib/attachmentKinds'
 import { type AttachmentFile, type AttachmentRevealTarget, type AttachmentSource } from '@shared/types'
 import { useQueryClient } from '@tanstack/react-query'
@@ -541,6 +542,7 @@ export default function AttachmentsSection({
                       </ContextMenu.Trigger>
                       <ContextMenu.Portal>
                         <ContextMenu.Content className={MENU_PANEL_CLS}>
+                          <Surface variant="menu" />
                           <ContextMenu.Item
                             className={menuItemCls(false)}
                             onSelect={() => setEditingFolder({ path: node.path, value: node.name })}
@@ -638,6 +640,7 @@ export default function AttachmentsSection({
                         <ContextMenu.Trigger asChild>{row}</ContextMenu.Trigger>
                         <ContextMenu.Portal>
                           <ContextMenu.Content className={MENU_PANEL_CLS}>
+                            <Surface variant="menu" />
                             <AttachmentCloudDocsMenu paperId={paperId} fileName={f.fileName} />
                           </ContextMenu.Content>
                         </ContextMenu.Portal>

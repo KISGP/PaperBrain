@@ -7,6 +7,7 @@ import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { isPaperView, useUiStore } from '@renderer/store/store'
 import { TopBar as skin } from '@renderer/themes/parts/app'
+import Surface from '@renderer/themes/Surface'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Minus, PanelRight, RefreshCw, Settings, Square, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -106,6 +107,7 @@ export default function TopBar() {
           : undefined,
       }}
     >
+      <Surface variant="toolbar" />
       {settings.showSyncButton === true
         ? (
             <Button

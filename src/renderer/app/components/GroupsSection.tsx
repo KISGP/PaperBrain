@@ -18,6 +18,7 @@ import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { Rail as rail, GroupsSection as skin } from '@renderer/themes/parts/app'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { type Group } from '@shared/types'
 import {
   Folder,
@@ -870,6 +871,7 @@ export default function GroupsSection({
         </RailMenuTrigger>
         <ContextMenu.Portal>
           <ContextMenu.Content className={MENU_PANEL_CLS}>
+            <Surface variant="menu" />
             <ContextMenu.Item className={menuItemCls(false)} onSelect={onHide}>
               隐藏
             </ContextMenu.Item>
@@ -953,7 +955,7 @@ export default function GroupsSection({
               <DragOverlay dropAnimation={null}>
                 {activePointerGroup
                   ? (
-                      <div className={cn('flex h-8.5 items-center', skin.container5)}>
+                      <div data-glass-surface="simulated" className={cn('flex h-8.5 items-center', skin.container5)}>
                         <Folder size={15} />
                         <span className={cn('max-w-56', skin.label7)}>{activePointerGroup.name}</span>
                       </div>

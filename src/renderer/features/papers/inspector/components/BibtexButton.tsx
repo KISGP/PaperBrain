@@ -6,6 +6,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { IconBtn } from '@renderer/features/papers/inspector/components/primitives'
 import { cn } from '@renderer/lib/cn'
 import { BibtexButton as skin } from '@renderer/themes/parts/papers'
+import Surface from '@renderer/themes/Surface'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
 import { type Paper } from '@shared/types'
 import { Copy, Quote, RefreshCw } from 'lucide-react'
@@ -163,6 +164,7 @@ export default function BibtexButton({ paper }: { paper: Paper }) {
               ref={popRef}
               className={cn('absolute inset-x-0 top-full z-10', skin.container)}
             >
+              <Surface variant="popover" />
               {state.kind === 'loading'
                 ? (
                     <div className={cn('flex items-center', skin.hint)}>

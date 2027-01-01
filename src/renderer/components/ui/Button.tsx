@@ -7,6 +7,7 @@
 import type * as React from 'react'
 import { cn } from '@renderer/lib/cn'
 import { Button as skin } from '@renderer/themes/parts/components'
+import Surface from '@renderer/themes/Surface'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
 
@@ -42,10 +43,12 @@ function Button({
   variant = 'default',
   size = 'default',
   asChild = false,
+  backdrop = false,
   ...props
 }: React.ComponentProps<'button'>
   & VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    backdrop?: boolean
   }) {
   const Comp = asChild ? Slot.Root : 'button'
 
@@ -56,7 +59,16 @@ function Button({
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
-    />
+    >
+      {backdrop && !asChild
+        ? (
+            <>
+              <Surface variant="toolbar" />
+              {props.children}
+            </>
+          )
+        : props.children}
+    </Comp>
   )
 }
 

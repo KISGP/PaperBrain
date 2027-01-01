@@ -43,7 +43,7 @@ export const LocalSearchResults = {
 }
 
 export const AdvancedPanel = {
-  CATEGORYPOPOVERCLS: 'glass:surface-popover glass:mt-1 glass:p-1',
+  CATEGORYPOPOVERCLS: 'glass:mt-1 glass:p-1',
   ChevronDown: 'glass:text-muted',
   container: 'glass:p-2',
   Input: 'glass:mb-1.5 glass:px-2',

@@ -102,6 +102,7 @@ function MessageScrollerButton({
         : undefined}
       render={render ?? (
         <Button
+          backdrop
           variant={variant}
           size={size}
           className={cn(SCROLLER_BUTTON_CLS, className)}

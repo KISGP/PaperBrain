@@ -2,6 +2,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
 import ModalShell from '@renderer/components/ui/ModalShell'
 import Radio from '@renderer/components/ui/Radio'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import Segmented from '@renderer/components/ui/Segmented'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { OVERLEAF_NOT_CONNECTED_HINT } from '@renderer/features/latex/lib/overleafLabels'
@@ -162,7 +163,7 @@ export default function OverleafProjectDialog({
                               : (
                                   <fieldset className="min-w-0" disabled={busy}>
                                     <legend className={skin.legend}>选择 Overleaf 项目</legend>
-                                    <div className={cn('max-h-48 overflow-y-auto', skin.container)}>
+                                    <ScrollPane className={cn('max-h-48 **:data-radix-scroll-area-viewport:max-h-48', skin.container)}>
                                       {projects.data.map(project => (
                                         <label key={project.id} className={cn('flex min-w-0 cursor-pointer items-center', skin.label2)}>
                                           <Radio
@@ -179,7 +180,7 @@ export default function OverleafProjectDialog({
                                           <span className={skin.label3} title={project.name}>{project.name}</span>
                                         </label>
                                       ))}
-                                    </div>
+                                    </ScrollPane>
                                   </fieldset>
                                 )}
                     </>

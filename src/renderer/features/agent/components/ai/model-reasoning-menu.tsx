@@ -6,6 +6,7 @@ import { type AgentConfigOption } from '@renderer/features/agent/store'
 import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { modelReasoningMenu as skin } from '@renderer/themes/parts/agent'
+import Surface from '@renderer/themes/Surface'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -90,6 +91,7 @@ export function ModelReasoningMenu({ id, modelOption, modelLabel, reasoningOptio
       aria-busy={pending}
       className={cn('absolute right-0 bottom-full z-30 w-63', skin.divRounded2xl)}
     >
+      <Surface variant="popover" />
       {showEffort
         ? (
             <>

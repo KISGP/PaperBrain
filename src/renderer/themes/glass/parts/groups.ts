@@ -15,7 +15,7 @@ export const AddMembersPicker = {
 
 export const GroupView = {
   Input: 'glass:-ml-2 glass:truncate glass:text-md glass:font-semibold glass:focus:text-clip',
-  container: 'glass:surface-toolbar',
+  container: '',
   panel: 'glass:bg-panel',
   hint: 'glass:text-sm glass:text-faint',
   container2: 'glass:mt-2 glass:text-base glass:text-text',

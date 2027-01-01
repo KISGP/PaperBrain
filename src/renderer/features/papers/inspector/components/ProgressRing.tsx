@@ -7,6 +7,7 @@ import { Button } from '@renderer/components/ui/Button'
 import Slider from '@renderer/components/ui/Slider'
 import { cn } from '@renderer/lib/cn'
 import { ProgressRing as skin } from '@renderer/themes/parts/papers'
+import Surface from '@renderer/themes/Surface'
 import { type Paper, type PaperPatch } from '@shared/types'
 import { RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -103,6 +104,7 @@ export default function ProgressRing({
       {open
         ? (
             <div className={cn('absolute top-full right-0 z-20 w-44', skin.container)}>
+              <Surface variant="popover" />
               <div className={cn('flex items-center justify-between', skin.secondary)}>
                 <span>阅读进度</span>
                 <span className={skin.label2}>

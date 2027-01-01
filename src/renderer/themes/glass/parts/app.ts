@@ -95,7 +95,7 @@ export const GroupsSection = {
   header: 'glass:gap-0.5',
   groupButton: 'glass:[&_svg]:size-4',
   container4: 'glass:px-1',
-  container5: 'glass:surface-simulated glass:gap-2 glass:px-2 glass:text-sm glass:text-text',
+  container5: 'glass:gap-2 glass:px-2 glass:text-sm glass:text-text',
   label7: 'glass:truncate',
 }
 
@@ -162,7 +162,7 @@ export const RailProgress = {
   spanBgDanger: 'glass:bg-danger',
   spanBgWant: 'glass:bg-want',
   action: 'glass:px-0 glass:transition-colors glass:hover:bg-active glass:data-[state=open]:bg-active glass:[&_svg]:size-6.5',
-  PopoverContent: 'glass:surface-popover glass:p-1 glass:transition-[opacity,translate] glass:duration-150 glass:ease-out glass:outline-none glass:starting:opacity-0',
+  PopoverContent: 'glass:p-1 glass:transition-[opacity,translate] glass:duration-150 glass:ease-out glass:outline-none glass:starting:opacity-0',
   divBorderB: 'glass:mx-2 glass:gap-1.5 glass:border-b glass:border-hairline glass:text-xs glass:text-muted',
 }
 
@@ -200,7 +200,7 @@ export const RecentSection = {
 }
 
 export const TabsApp = {
-  divBgWin: 'glass:bg-transparent',
+  divBgWin: 'glass:bg-win',
   container: 'glass:gap-1 glass:px-2',
   container2: 'glass:rounded-md glass:border glass:border-dashed glass:border-chipborder',
   halfCls: 'glass:text-text',
@@ -212,7 +212,7 @@ export const TabsApp = {
   divBorder02: 'glass:gap-1 glass:border-0 glass:px-2.5 glass:text-sm glass:transition-colors glass:duration-150',
   container3: 'glass:text-text',
   divBgTransparent: 'glass:bg-transparent glass:text-muted glass:hover:bg-hover glass:hover:text-text',
-  container4: 'glass:surface-simulated glass:gap-1 glass:border glass:border-dashed glass:border-accent glass:px-2.5 glass:text-sm glass:text-muted',
+  container4: 'glass:gap-1 glass:border glass:border-dashed glass:border-accent glass:px-2.5 glass:text-sm glass:text-muted',
   action2: 'glass:rounded-none glass:border-0 glass:bg-transparent glass:p-0 glass:text-muted glass:transition-colors glass:hover:bg-hover glass:hover:text-text',
   action3: 'glass:rounded-none glass:border-0 glass:bg-transparent glass:p-0 glass:transition-colors',
   hint: 'glass:text-faint glass:disabled:hover:bg-transparent glass:disabled:hover:text-faint',
@@ -232,7 +232,7 @@ export const TagsSection = {
   GripVertical: 'glass:text-faint glass:opacity-0 glass:transition-opacity glass:group-hover:opacity-100',
   label2: 'glass:truncate glass:pr-2 glass:pl-1',
   hint: 'glass:mx-1 glass:text-2xs glass:leading-[1.4] glass:text-faint glass:tabular-nums',
-  container4: 'glass:surface-simulated glass:gap-2 glass:px-2 glass:text-sm glass:text-text',
+  container4: 'glass:gap-2 glass:px-2 glass:text-sm glass:text-text',
   label3: 'glass:truncate',
   container5: 'glass:px-2',
   action: 'glass:rounded-md glass:border-0 glass:bg-transparent glass:p-0 glass:transition-colors glass:hover:bg-hover',
@@ -243,7 +243,7 @@ export const TagsSection = {
 
 export const TopBar = {
   iconBtn: 'glass:rounded-md glass:border-0 glass:bg-transparent glass:text-muted glass:transition-colors glass:hover:bg-hover glass:hover:text-text glass:active:bg-active',
-  container: 'glass:surface-toolbar',
+  container: '',
   RefreshCw: 'glass:animate-spin',
   ButtonBgAccent: 'glass:bg-accent/10 glass:text-accent',
   divBgHairline: 'glass:mx-1 glass:bg-hairline',

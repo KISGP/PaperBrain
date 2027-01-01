@@ -2,6 +2,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { addWordbookEntry } from '@renderer/features/wordbook/lib/addEntry'
 import { cn } from '@renderer/lib/cn'
 import { SelectionTranslationPanel as skin } from '@renderer/themes/parts/annotations'
+import Surface from '@renderer/themes/Surface'
 import { BookmarkPlus, Languages, Pin, RotateCw, X } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -248,6 +249,7 @@ export default function SelectionTranslationPanel({
       onMouseUp={event => event.stopPropagation()}
       onClick={event => event.stopPropagation()}
     >
+      <Surface variant="popover" />
       <div className={cn('flex h-9 flex-none items-center', skin.divBorderB)}>
         <span
           className={cn('flex min-w-0 flex-1 cursor-grab touch-none items-center select-none active:cursor-grabbing', skin.secondary)}

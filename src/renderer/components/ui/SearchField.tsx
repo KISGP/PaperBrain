@@ -1,6 +1,7 @@
 import { Input, inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
 import { SearchField as skin } from '@renderer/themes/parts/components'
+import Surface from '@renderer/themes/Surface'
 import { Search } from 'lucide-react'
 import { type ComponentProps, type ReactNode } from 'react'
 
@@ -39,6 +40,7 @@ function SearchField({
         className,
       )}
     >
+      {hero && <Surface variant="field" />}
       {icon ?? (
         <Search
           aria-hidden="true"

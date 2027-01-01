@@ -16,6 +16,7 @@ import { cn } from '@renderer/lib/cn'
 import { listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { ChatApp as skin } from '@renderer/themes/parts/app'
+import Surface from '@renderer/themes/Surface'
 import { docInfoOf, paperDocKey } from '@shared/docKey'
 import { PanelRightClose } from 'lucide-react'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
@@ -159,7 +160,7 @@ export default function ChatApp() {
           {docInfo.fileName.replace(/\.[^.]+$/, '')}
         </span>
         <div className={cn('agent-window-actions flex flex-none items-center', skin.container)} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
-          <ButtonGroup size="sm" aria-label="主题与停靠">
+          <ButtonGroup size="sm" aria-label="主题与停靠" backdrop>
             <ThemeToggleButton />
             <Button
               variant="ghost"
@@ -177,7 +178,7 @@ export default function ChatApp() {
               <PanelRightClose size={14} />
             </Button>
           </ButtonGroup>
-          <WindowControls />
+          <WindowControls backdrop />
         </div>
       </div>
       {returnError && (
@@ -190,6 +191,7 @@ export default function ChatApp() {
         </div>
       )}
       <div className="agent-window-content relative min-h-0 flex-1" inert={returning}>
+        <Surface variant="panel" />
         {chatId
           ? (
               <AgentPanel

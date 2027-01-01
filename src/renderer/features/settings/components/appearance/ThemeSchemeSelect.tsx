@@ -5,9 +5,11 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { inputVariants } from '@renderer/components/ui/Input'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { cn } from '@renderer/lib/cn'
 import { ThemeSchemeSelect as skin } from '@renderer/themes/parts/settings'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { customSchemeRef, type CustomThemeScheme, isCustomSchemeRef, radixSchemeCore, schemeCoresOf, THEME_SCHEMES, type ThemeSchemeCore, type ThemeSchemeRef } from '@shared/lib/themeSchemes'
 import { Check, ChevronDown, MoreHorizontal, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -78,81 +80,84 @@ export default function ThemeSchemeSelect({
           sideOffset={4}
           className={cn(
             MENU_PANEL_CLS,
-            'max-h-88 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto',
+            'w-(--radix-dropdown-menu-trigger-width)',
           )}
         >
-          {THEME_SCHEMES.map((scheme) => {
-            const active = scheme.id === value
-            return (
-              <DropdownMenu.Item
-                key={scheme.id}
-                className={menuItemCls(active)}
-                onSelect={() => onChange(scheme.id)}
-              >
-                <Swatches colors={scheme.light} />
-                <span className={cn('min-w-0 flex-1', skin.label4)}>{scheme.name}</span>
-                {active
-                  ? <Check size={13} className={cn('flex-none', skin.Check)} />
-                  : null}
-              </DropdownMenu.Item>
-            )
-          })}
-          <DropdownMenu.Separator className={MENU_SEPARATOR_CLS} />
-          {customs.map((custom) => {
-            const ref = customSchemeRef(custom.id)
-            const active = ref === value
-            return (
-              <DropdownMenu.Item
-                key={custom.id}
-                className={cn(menuItemCls(active), skin.DropdownMenuItem)}
-                onSelect={() => {
+          <Surface variant="menu" />
+          <ScrollPane className="max-h-88 **:data-radix-scroll-area-viewport:max-h-88">
+            {THEME_SCHEMES.map((scheme) => {
+              const active = scheme.id === value
+              return (
+                <DropdownMenu.Item
+                  key={scheme.id}
+                  className={menuItemCls(active)}
+                  onSelect={() => onChange(scheme.id)}
+                >
+                  <Swatches colors={scheme.light} />
+                  <span className={cn('min-w-0 flex-1', skin.label4)}>{scheme.name}</span>
+                  {active
+                    ? <Check size={13} className={cn('flex-none', skin.Check)} />
+                    : null}
+                </DropdownMenu.Item>
+              )
+            })}
+            <DropdownMenu.Separator className={MENU_SEPARATOR_CLS} />
+            {customs.map((custom) => {
+              const ref = customSchemeRef(custom.id)
+              const active = ref === value
+              return (
+                <DropdownMenu.Item
+                  key={custom.id}
+                  className={cn(menuItemCls(active), skin.DropdownMenuItem)}
+                  onSelect={() => {
                   /* 管理钮的点击优先在 onClick 处理；此处兜底打开编辑并拦掉选中 */
-                  if (manageRef.current === custom.id) {
-                    manageRef.current = null
-                    setOpen(false)
-                    onEdit(custom)
-                    return
-                  }
-                  onChange(ref)
-                }}
-              >
-                <Swatches
-                  colors={radixSchemeCore(custom.neutral, custom.accent, 'light')}
-                />
-                <span className={cn('min-w-0 flex-1', skin.label4)}>{custom.name}</span>
-                {active
-                  ? <Check size={13} className={cn('flex-none', skin.Check)} />
-                  : null}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className={cn('flex-none', skin.action)}
-                  aria-label={`管理 ${custom.name}`}
-                  title={`管理 ${custom.name}`}
-                  onPointerDown={(event) => {
-                    event.stopPropagation()
-                    manageRef.current = custom.id
-                  }}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    setOpen(false)
-                    onEdit(custom)
-                    window.setTimeout(() => {
-                      if (manageRef.current === custom.id)
-                        manageRef.current = null
-                    }, 0)
+                    if (manageRef.current === custom.id) {
+                      manageRef.current = null
+                      setOpen(false)
+                      onEdit(custom)
+                      return
+                    }
+                    onChange(ref)
                   }}
                 >
-                  <MoreHorizontal />
-                </Button>
-              </DropdownMenu.Item>
-            )
-          })}
-          <DropdownMenu.Item className={menuItemCls(false)} onSelect={onCreate}>
-            <Plus size={13} className={cn('flex-none', skin.Plus)} />
-            <span className={cn('min-w-0 flex-1', skin.label4)}>新建自定义…</span>
-          </DropdownMenu.Item>
+                  <Swatches
+                    colors={radixSchemeCore(custom.neutral, custom.accent, 'light')}
+                  />
+                  <span className={cn('min-w-0 flex-1', skin.label4)}>{custom.name}</span>
+                  {active
+                    ? <Check size={13} className={cn('flex-none', skin.Check)} />
+                    : null}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className={cn('flex-none', skin.action)}
+                    aria-label={`管理 ${custom.name}`}
+                    title={`管理 ${custom.name}`}
+                    onPointerDown={(event) => {
+                      event.stopPropagation()
+                      manageRef.current = custom.id
+                    }}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setOpen(false)
+                      onEdit(custom)
+                      window.setTimeout(() => {
+                        if (manageRef.current === custom.id)
+                          manageRef.current = null
+                      }, 0)
+                    }}
+                  >
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenu.Item>
+              )
+            })}
+            <DropdownMenu.Item className={menuItemCls(false)} onSelect={onCreate}>
+              <Plus size={13} className={cn('flex-none', skin.Plus)} />
+              <span className={cn('min-w-0 flex-1', skin.label4)}>新建自定义…</span>
+            </DropdownMenu.Item>
+          </ScrollPane>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

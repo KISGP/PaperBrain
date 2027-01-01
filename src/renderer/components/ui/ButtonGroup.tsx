@@ -10,17 +10,18 @@ type ButtonGroupProps = ComponentProps<'div'> & {
   /** 纵向排列时以组宽控制端部半径。 */
   'vertical'?: boolean
   /** 独立绘制背景，避免滤镜改变浮层的定位参照。 */
-  'backdrop'?: boolean
+  'backdrop'?: boolean | 'reading'
 }
 
-export function ToolbarBackdrop() {
-  return useThemeLayout().toolbarBackdrop
+export function ToolbarBackdrop({ reading = false }: { reading?: boolean }) {
+  const render = useThemeLayout().toolbarBackdrop
+  return render?.(reading ? 'reading' : 'toolbar') ?? null
 }
 
 export default function ButtonGroup({ size = 'md', vertical, backdrop, className, children, ...props }: ButtonGroupProps) {
   return (
     <div {...props} role="group" data-group-size={size} data-vertical={vertical || undefined} className={cn('button-group', className)}>
-      {backdrop && <ToolbarBackdrop />}
+      {backdrop && <ToolbarBackdrop reading={backdrop === 'reading'} />}
       {children}
     </div>
   )

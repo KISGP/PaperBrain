@@ -4,6 +4,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
 import { useAnnotationTools as skin } from '@renderer/themes/parts/pdf'
 import { menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { type AnnotationKind } from '@shared/types'
 import { Highlighter, Pen, Type, Underline } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -65,9 +66,8 @@ export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, 
     const toolbar = (
       <Button
         variant="ghost"
-        size="icon-sm"
         key={`tb-${mode}`}
-        className={cn('flex-none', active && skin.activeTool)}
+        className={cn(TB, active && skin.activeTool)}
         style={active
           ? { color: lastColor }
           : undefined}
@@ -180,6 +180,7 @@ export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, 
                 className={cn('fixed z-50 w-60', skin.palette)}
                 style={{ left: penMenuPosition?.left ?? 0, top: penMenuPosition?.top ?? 0 }}
               >
+                <Surface variant="menu" />
                 <PenMenu penSettings={penSettings} onPenSettingsChange={onPenSettingsChange} userColors={userColors} close={() => setPenPanelOpen(false)} />
               </div>
             </>,

@@ -1,5 +1,5 @@
 export const FindPanel = {
-  container: 'glass:surface-popover glass:p-2',
+  container: 'glass:p-2',
   container2: 'glass:gap-1',
   input: 'glass:rounded glass:border glass:border-chipborder glass:bg-panel glass:px-1.5 glass:text-base glass:text-text glass:outline-none glass:focus:border-accent',
   hint: 'glass:text-sm glass:text-faint glass:tabular-nums',
@@ -62,7 +62,7 @@ export const MarkdownToolbar = {
   container2: 'glass:gap-0.5 glass:px-1 glass:py-0.5',
   mainRowCls: 'glass:gap-0.5 glass:px-1',
   mainRowCls2: 'glass:gap-0.5 glass:p-1',
-  panelRowCls: 'glass:surface-toolbar glass:gap-0.5 glass:p-1',
+  panelRowCls: 'glass:gap-0.5 glass:p-1',
   panelRowCls2: 'glass:gap-0.5 glass:border-t glass:border-hairline glass:p-1',
 }
 
@@ -81,12 +81,12 @@ export const PaperReferenceEditor = {
   ButtonBgActive: 'glass:bg-active glass:text-text',
   label: 'glass:line-clamp-2 glass:text-sm glass:text-text',
   hint: 'glass:truncate glass:text-xs glass:text-faint',
-  container2: 'glass:surface-popover glass:text-text',
+  container2: 'glass:text-text',
   container3: 'glass:p-1',
   secondary: 'glass:gap-2 glass:px-2 glass:py-3 glass:text-sm glass:text-muted',
   hint2: 'glass:px-2 glass:py-3 glass:text-sm glass:text-faint',
   action2: 'glass:m-1',
-  container4: 'glass:surface-popover glass:p-3 glass:text-text',
+  container4: 'glass:p-3 glass:text-text',
   label2: 'glass:text-base glass:font-medium',
   secondary2: 'glass:mt-1 glass:text-sm glass:text-muted',
   hint3: 'glass:mt-0.5 glass:text-sm glass:text-faint',
@@ -96,7 +96,7 @@ export const PaperReferenceEditor = {
 
 export const TableContextMenu = {
   buttonBorder0: 'glass:rounded glass:border-0 glass:bg-transparent glass:px-2 glass:text-base glass:text-text glass:transition-colors glass:hover:bg-hover',
-  container: 'glass:surface-menu glass:p-1',
+  container: 'glass:p-1',
 }
 
 export const extensions = {

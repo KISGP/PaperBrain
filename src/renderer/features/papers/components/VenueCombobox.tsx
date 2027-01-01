@@ -6,8 +6,10 @@
 
 import type React from 'react'
 import { Input, inputVariants } from '@renderer/components/ui/Input'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { cn } from '@renderer/lib/cn'
 import { VenueCombobox as skin } from '@renderer/themes/parts/papers'
+import Surface from '@renderer/themes/Surface'
 import { type Venue } from '@shared/types'
 import { useMemo, useState } from 'react'
 
@@ -123,34 +125,37 @@ export default function VenueCombobox({
                 ? `${id}-list`
                 : undefined}
               role="listbox"
-              className={cn('absolute inset-x-0 top-full z-50 max-h-[14rem] overflow-y-auto', skin.container)}
+              className={cn('absolute inset-x-0 top-full z-50', skin.container)}
               onMouseDown={e => e.preventDefault()}
             >
-              {filtered.map((v, i) => (
-                <div
-                  key={v.id}
-                  role="option"
-                  aria-selected={i === hi}
-                  className={cn(
-                    'flex cursor-pointer items-center justify-between',
-                    skin.container2,
-                    i === hi
-                      ? skin.container3
-                      : skin.action,
-                  )}
-                  onMouseEnter={() => setHi(i)}
-                  onClick={() => pick(v.name)}
-                >
-                  <span className={cn('min-w-0', skin.label)}>{v.name}</span>
-                  {v.count
-                    ? (
-                        <span className={cn('flex-none', skin.hint)}>
-                          {v.count}
-                        </span>
-                      )
-                    : null}
-                </div>
-              ))}
+              <Surface variant="menu" />
+              <ScrollPane className="max-h-[14rem] **:data-radix-scroll-area-viewport:max-h-[14rem]">
+                {filtered.map((v, i) => (
+                  <div
+                    key={v.id}
+                    role="option"
+                    aria-selected={i === hi}
+                    className={cn(
+                      'flex cursor-pointer items-center justify-between',
+                      skin.container2,
+                      i === hi
+                        ? skin.container3
+                        : skin.action,
+                    )}
+                    onMouseEnter={() => setHi(i)}
+                    onClick={() => pick(v.name)}
+                  >
+                    <span className={cn('min-w-0', skin.label)}>{v.name}</span>
+                    {v.count
+                      ? (
+                          <span className={cn('flex-none', skin.hint)}>
+                            {v.count}
+                          </span>
+                        )
+                      : null}
+                  </div>
+                ))}
+              </ScrollPane>
               {canCreate
                 ? (
                     <div

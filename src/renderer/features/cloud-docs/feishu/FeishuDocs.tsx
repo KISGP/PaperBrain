@@ -21,6 +21,7 @@ import { cn } from '@renderer/lib/cn'
 import { FeishuDocs as skin } from '@renderer/themes/parts/cloudDocs'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
+import Surface from '@renderer/themes/Surface'
 import { type FeishuFile, type FeishuFileAction, isFeishuMovableFileType } from '@shared/cloudDocs/feishu'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Folder, FolderInput, FolderOpen, FolderPlus, Pencil, Plus, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react'
@@ -580,6 +581,7 @@ export default function FeishuDocs({ openSettings }: { openSettings: () => void 
                                   }
                                 }}
                               >
+                                <Surface variant="menu" />
                                 <DropdownMenu.Item
                                   className={menuItemCls(false)}
                                   onSelect={() => {

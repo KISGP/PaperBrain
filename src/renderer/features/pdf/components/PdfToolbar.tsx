@@ -1,10 +1,12 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Button } from '@renderer/components/ui/Button'
 import ButtonGroup, { ToolbarBackdrop } from '@renderer/components/ui/ButtonGroup'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { cn } from '@renderer/lib/cn'
 import { useThemeLayout } from '@renderer/themes/layout'
 import { PdfToolbar as skin } from '@renderer/themes/parts/pdf'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { EXTRACT_MODEL_LABELS } from '@shared/extractModels'
 import { BookOpen, Eye, EyeOff, Flashlight, GalleryHorizontal, Lambda, Maximize2, MessagesSquare, MoreHorizontal, PanelLeft, PanelRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -243,123 +245,126 @@ export default function PdfToolbar({
           align="end"
           sideOffset={8}
           collisionPadding={8}
-          className={cn(MENU_PANEL_CLS, 'max-h-(--radix-dropdown-menu-content-available-height) w-60 overflow-y-auto', skin.moreMenu)}
+          className={cn(MENU_PANEL_CLS, 'w-60', skin.moreMenu)}
         >
-          {hideDual && (
-            <Menu.CheckboxItem
-              className={menuItemCls(viewMode === 'dual')}
-              checked={viewMode === 'dual'}
-              disabled={!pageCount}
-              onSelect={onToggleDual}
-            >
-              <BookOpen size={16} />
-              {' '}
-              双栏视图
-            </Menu.CheckboxItem>
-          )}
-          {hideHorizontal && (
-            <Menu.CheckboxItem
-              className={menuItemCls(viewMode === 'horizontal')}
-              checked={viewMode === 'horizontal'}
-              disabled={!pageCount}
-              onSelect={onToggleHorizontal}
-            >
-              <GalleryHorizontal size={16} />
-              {' '}
-              横向滚动
-            </Menu.CheckboxItem>
-          )}
-          {hasHiddenViewMode && hideAnnotations && (
-            <Menu.Separator className={MENU_SEPARATOR_CLS} />
-          )}
-          {hideAnnotations && (
-            <Menu.CheckboxItem
-              className={menuItemCls(annotationsVisible)}
-              checked={annotationsVisible}
-              onSelect={onToggleAnnotations}
-            >
-              {annotationsVisible
-                ? <Eye size={16} />
-                : <EyeOff size={16} />}
-              {annotationsVisible ? '隐藏批注' : '显示批注'}
-            </Menu.CheckboxItem>
-          )}
-          {hideAnnotations && hasHiddenModeTool && (
-            <Menu.Separator className={MENU_SEPARATOR_CLS} />
-          )}
-          {hideHighlight && highlightTool.menu}
-          {hideUnderline && underlineTool.menu}
-          {hideText && textTool.menu}
-          {hidePen && penTool.menu}
-          {hideLaser && (
-            <Menu.CheckboxItem
-              className={cn(menuItemCls(laserOn), laserOn && skin.laser)}
-              checked={laserOn}
-              disabled={!pageCount}
-              onSelect={onToggleLaser}
-            >
-              <Flashlight size={16} />
-              {' '}
-              激光笔指读
-            </Menu.CheckboxItem>
-          )}
-          {hideFormula && (
-            <Menu.CheckboxItem
-              className={menuItemCls(formulaPickEnabled)}
-              checked={formulaPickEnabled}
-              title={
-                formulaModelMissing
-                  ? `公式点击识别：需要${EXTRACT_MODEL_LABELS.layout}和${EXTRACT_MODEL_LABELS.formula}（未安装）${MODEL_DOWNLOAD_HINT}`
-                  : undefined
-              }
-              disabled={!pageCount || formulaModelMissing}
-              onSelect={onToggleFormulaPick}
-            >
-              <Lambda size={16} />
-              {' '}
-              公式点击识别
-            </Menu.CheckboxItem>
-          )}
-          {hideAttachHit && (
-            <Menu.CheckboxItem
-              className={menuItemCls(attachHitEnabled)}
-              checked={attachHitEnabled}
-              title={
-                layoutModelMissing
-                  ? `添加到聊天：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
-                  : undefined
-              }
-              disabled={!pageCount || layoutModelMissing}
-              onSelect={onToggleAttachHit}
-            >
-              <MessagesSquare size={16} />
-              {' '}
-              添加到聊天
-            </Menu.CheckboxItem>
-          )}
-          {hideImagePreview && (
-            <Menu.CheckboxItem
-              className={menuItemCls(imagePreviewEnabled)}
-              checked={imagePreviewEnabled}
-              title={
-                layoutModelMissing
-                  ? `图表全屏预览：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
-                  : undefined
-              }
-              disabled={!pageCount || layoutModelMissing}
-              onSelect={onToggleImagePreview}
-            >
-              <Maximize2 size={16} />
-              {' '}
-              图表全屏预览
-            </Menu.CheckboxItem>
-          )}
-          {hideTheme && hideFormula && (
-            <Menu.Separator className={MENU_SEPARATOR_CLS} />
-          )}
-          {hideTheme && (
-            themeMenu
-          )}
+          <Surface variant="menu" />
+          <ScrollPane className="max-h-(--radix-dropdown-menu-content-available-height) **:data-radix-scroll-area-viewport:max-h-(--radix-dropdown-menu-content-available-height)">
+            {hideDual && (
+              <Menu.CheckboxItem
+                className={menuItemCls(viewMode === 'dual')}
+                checked={viewMode === 'dual'}
+                disabled={!pageCount}
+                onSelect={onToggleDual}
+              >
+                <BookOpen size={16} />
+                {' '}
+                双栏视图
+              </Menu.CheckboxItem>
+            )}
+            {hideHorizontal && (
+              <Menu.CheckboxItem
+                className={menuItemCls(viewMode === 'horizontal')}
+                checked={viewMode === 'horizontal'}
+                disabled={!pageCount}
+                onSelect={onToggleHorizontal}
+              >
+                <GalleryHorizontal size={16} />
+                {' '}
+                横向滚动
+              </Menu.CheckboxItem>
+            )}
+            {hasHiddenViewMode && hideAnnotations && (
+              <Menu.Separator className={MENU_SEPARATOR_CLS} />
+            )}
+            {hideAnnotations && (
+              <Menu.CheckboxItem
+                className={menuItemCls(annotationsVisible)}
+                checked={annotationsVisible}
+                onSelect={onToggleAnnotations}
+              >
+                {annotationsVisible
+                  ? <Eye size={16} />
+                  : <EyeOff size={16} />}
+                {annotationsVisible ? '隐藏批注' : '显示批注'}
+              </Menu.CheckboxItem>
+            )}
+            {hideAnnotations && hasHiddenModeTool && (
+              <Menu.Separator className={MENU_SEPARATOR_CLS} />
+            )}
+            {hideHighlight && highlightTool.menu}
+            {hideUnderline && underlineTool.menu}
+            {hideText && textTool.menu}
+            {hidePen && penTool.menu}
+            {hideLaser && (
+              <Menu.CheckboxItem
+                className={cn(menuItemCls(laserOn), laserOn && skin.laser)}
+                checked={laserOn}
+                disabled={!pageCount}
+                onSelect={onToggleLaser}
+              >
+                <Flashlight size={16} />
+                {' '}
+                激光笔指读
+              </Menu.CheckboxItem>
+            )}
+            {hideFormula && (
+              <Menu.CheckboxItem
+                className={menuItemCls(formulaPickEnabled)}
+                checked={formulaPickEnabled}
+                title={
+                  formulaModelMissing
+                    ? `公式点击识别：需要${EXTRACT_MODEL_LABELS.layout}和${EXTRACT_MODEL_LABELS.formula}（未安装）${MODEL_DOWNLOAD_HINT}`
+                    : undefined
+                }
+                disabled={!pageCount || formulaModelMissing}
+                onSelect={onToggleFormulaPick}
+              >
+                <Lambda size={16} />
+                {' '}
+                公式点击识别
+              </Menu.CheckboxItem>
+            )}
+            {hideAttachHit && (
+              <Menu.CheckboxItem
+                className={menuItemCls(attachHitEnabled)}
+                checked={attachHitEnabled}
+                title={
+                  layoutModelMissing
+                    ? `添加到聊天：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
+                    : undefined
+                }
+                disabled={!pageCount || layoutModelMissing}
+                onSelect={onToggleAttachHit}
+              >
+                <MessagesSquare size={16} />
+                {' '}
+                添加到聊天
+              </Menu.CheckboxItem>
+            )}
+            {hideImagePreview && (
+              <Menu.CheckboxItem
+                className={menuItemCls(imagePreviewEnabled)}
+                checked={imagePreviewEnabled}
+                title={
+                  layoutModelMissing
+                    ? `图表全屏预览：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
+                    : undefined
+                }
+                disabled={!pageCount || layoutModelMissing}
+                onSelect={onToggleImagePreview}
+              >
+                <Maximize2 size={16} />
+                {' '}
+                图表全屏预览
+              </Menu.CheckboxItem>
+            )}
+            {hideTheme && hideFormula && (
+              <Menu.Separator className={MENU_SEPARATOR_CLS} />
+            )}
+            {hideTheme && (
+              themeMenu
+            )}
+          </ScrollPane>
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
@@ -371,7 +376,7 @@ export default function PdfToolbar({
       aria-label="阅读工具"
       className={cn('pdf-toolbar flex h-10 items-center', skin.pdfToolbar)}
     >
-      <ButtonGroup size="lg" aria-label="PDF 导航与缩放" backdrop className="pdf-primary whitespace-nowrap">
+      <ButtonGroup size="lg" aria-label="PDF 导航与缩放" backdrop="reading" className="pdf-primary whitespace-nowrap">
         <div className="pdf-zoom button-group-row">
           {/* 侧边栏开关：位于工具区最左 */}
           <Button
@@ -403,7 +408,7 @@ export default function PdfToolbar({
         </div>
       </ButtonGroup>
       <div className={cn('pdf-divider h-5 w-px', skin.pdfDivider)} />
-      <ButtonGroup size="lg" aria-label="阅读与标注" backdrop className="pdf-secondary relative min-w-0">
+      <ButtonGroup size="lg" aria-label="阅读与标注" backdrop="reading" className="pdf-secondary relative min-w-0">
         <div
           ref={toolbarRef}
           hidden={!hasVisibleSecondary}
@@ -578,7 +583,7 @@ export default function PdfToolbar({
         }
         onClick={onToggleRightPanel}
       >
-        <ToolbarBackdrop />
+        <ToolbarBackdrop reading />
         <PanelRight />
       </Button>
     </div>

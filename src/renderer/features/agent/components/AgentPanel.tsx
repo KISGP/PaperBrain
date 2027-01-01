@@ -6,6 +6,7 @@
 
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { AgentIdentity, AgentMenu } from '@renderer/features/agent/components/ai/agent-selector'
 import { Bubble, BubbleContent } from '@renderer/features/agent/components/ai/bubble'
 import { ChainOfThought, GeneratingLine } from '@renderer/features/agent/components/ai/chain-of-thought'
@@ -31,6 +32,7 @@ import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { logger } from '@renderer/lib/logger'
 import { AgentPanel as skin } from '@renderer/themes/parts/agent'
+import Surface from '@renderer/themes/Surface'
 import { paperDocKey } from '@shared/docKey'
 import { type ChatSession } from '@shared/types'
 import { Check, ChevronDown, Copy, History, Pencil, PictureInPicture2, Plus, Sparkles, Trash2 } from 'lucide-react'
@@ -336,84 +338,87 @@ function AgentPanel({ chatId, paperId, fileName, pagesProvider, onUndock }: Agen
             <ChevronDown size={11} />
           </Button>
           {sessionMenu && (
-            <div className={cn('absolute top-full left-0 z-30 max-h-64 w-60 overflow-y-auto', skin.container)}>
-              {sessions.length === 0
-                ? (
-                    <div className={skin.hint}>本论文还没有会话</div>
-                  )
-                : (
-                    sessions.map(s => (
-                      <div key={s.id} className="group relative flex items-center">
-                        {editingId === s.id
-                          ? (
-                              <Input
-                                autoFocus
-                                size="prop"
-                                value={editName}
-                                onChange={e => setEditName(e.target.value)}
-                                onBlur={() => void commitRename(s.id)}
-                                onKeyDown={(e) => {
-                                  if (isImeComposing(e))
-                                    return
-                                  if (e.key === 'Enter')
-                                    void commitRename(s.id)
-                                  if (e.key === 'Escape')
-                                    setEditingId(null)
-                                }}
-                                className={cn('min-w-0 flex-1', skin.Input)}
-                              />
-                            )
-                          : (
-                              <>
-                                <Button
-                                  variant="ghost"
-                                  type="button"
-                                  onClick={() => {
-                                    setSessionMenu(false)
-                                    void useAgentStore.getState().selectSession(docKey, s.id, { pagesProvider })
+            <div className={cn('absolute top-full left-0 z-30 w-60', skin.container)}>
+              <Surface variant="menu" />
+              <ScrollPane className="max-h-64 **:data-radix-scroll-area-viewport:max-h-64">
+                {sessions.length === 0
+                  ? (
+                      <div className={skin.hint}>本论文还没有会话</div>
+                    )
+                  : (
+                      sessions.map(s => (
+                        <div key={s.id} className="group relative flex items-center">
+                          {editingId === s.id
+                            ? (
+                                <Input
+                                  autoFocus
+                                  size="prop"
+                                  value={editName}
+                                  onChange={e => setEditName(e.target.value)}
+                                  onBlur={() => void commitRename(s.id)}
+                                  onKeyDown={(e) => {
+                                    if (isImeComposing(e))
+                                      return
+                                    if (e.key === 'Enter')
+                                      void commitRename(s.id)
+                                    if (e.key === 'Escape')
+                                      setEditingId(null)
                                   }}
-                                  className={cn('flex min-w-0 flex-1 cursor-pointer items-center justify-between text-left', skin.secondary)}
-                                  title={s.title}
-                                >
-                                  <span className={cn('min-w-0', skin.label)}>{s.title}</span>
-                                  {chatId === s.id && <Check size={12} className={cn('flex-none', skin.Check)} />}
-                                </Button>
-                                <span className={cn('absolute right-1 hidden items-center group-hover:flex', skin.label2)}>
+                                  className={cn('min-w-0 flex-1', skin.Input)}
+                                />
+                              )
+                            : (
+                                <>
                                   <Button
                                     variant="ghost"
                                     type="button"
                                     onClick={() => {
-                                      setEditingId(s.id)
-                                      setEditName(s.title)
+                                      setSessionMenu(false)
+                                      void useAgentStore.getState().selectSession(docKey, s.id, { pagesProvider })
                                     }}
-                                    className={cn('flex cursor-pointer items-center justify-center', skin.hint2)}
-                                    title="重命名"
+                                    className={cn('flex min-w-0 flex-1 cursor-pointer items-center justify-between text-left', skin.secondary)}
+                                    title={s.title}
                                   >
-                                    <Pencil size={11} />
+                                    <span className={cn('min-w-0', skin.label)}>{s.title}</span>
+                                    {chatId === s.id && <Check size={12} className={cn('flex-none', skin.Check)} />}
                                   </Button>
-                                  <Button
-                                    variant="ghost"
-                                    type="button"
-                                    onClick={() => void deleteSession(s.id)}
-                                    className={cn(
-                                      'flex cursor-pointer items-center justify-center',
-                                      skin.action2,
-                                      pendingDelete === s.id
-                                        ? skin.ButtonTextDangerText
-                                        : skin.hint3,
-                                    )}
-                                    title={pendingDelete === s.id
-                                      ? '再次点击确认删除'
-                                      : '删除会话'}
-                                  >
-                                    <Trash2 size={11} />
-                                  </Button>
-                                </span>
-                              </>
-                            )}
-                      </div>
-                    ))
-                  )}
+                                  <span className={cn('absolute right-1 hidden items-center group-hover:flex', skin.label2)}>
+                                    <Button
+                                      variant="ghost"
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingId(s.id)
+                                        setEditName(s.title)
+                                      }}
+                                      className={cn('flex cursor-pointer items-center justify-center', skin.hint2)}
+                                      title="重命名"
+                                    >
+                                      <Pencil size={11} />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      type="button"
+                                      onClick={() => void deleteSession(s.id)}
+                                      className={cn(
+                                        'flex cursor-pointer items-center justify-center',
+                                        skin.action2,
+                                        pendingDelete === s.id
+                                          ? skin.ButtonTextDangerText
+                                          : skin.hint3,
+                                      )}
+                                      title={pendingDelete === s.id
+                                        ? '再次点击确认删除'
+                                        : '删除会话'}
+                                    >
+                                      <Trash2 size={11} />
+                                    </Button>
+                                  </span>
+                                </>
+                              )}
+                        </div>
+                      ))
+                    )}
+              </ScrollPane>
             </div>
           )}
         </div>

@@ -7,6 +7,7 @@ import Select, { type SelectOption } from '@renderer/components/ui/Select'
 import { Textarea } from '@renderer/components/ui/Textarea'
 import { cn } from '@renderer/lib/cn'
 import { TextAnnotationLayer as skin } from '@renderer/themes/parts/annotations'
+import Surface from '@renderer/themes/Surface'
 import { type AnnColor, DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import { type Annotation, type AnnotationSegment } from '@shared/types'
 import { Grip, MoveDiagonal2, X } from 'lucide-react'
@@ -377,6 +378,7 @@ function TextAnnotationBox({
           }}
           onClick={event => event.stopPropagation()}
         >
+          <Surface variant="reading" />
           <Button
             type="button"
             variant="ghost"

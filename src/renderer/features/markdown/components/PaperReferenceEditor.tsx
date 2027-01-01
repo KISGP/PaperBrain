@@ -5,6 +5,7 @@ import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { PaperReferenceEditor as skin } from '@renderer/themes/parts/markdown'
 import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
+import Surface from '@renderer/themes/Surface'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { isPaperReferenceId, paperIdFromReference, paperReferenceHref, type PaperReferenceInfo } from '@shared/lib/paperReference'
 import { type Paper } from '@shared/types'
@@ -612,6 +613,7 @@ export function PaperReferenceEditor({ editor, children }: { editor: Editor | nu
               className={cn('flex flex-col overflow-hidden', skin.container2)}
               onMouseDown={event => event.preventDefault()}
             >
+              <Surface variant="popover" />
               {rows.length > 0
                 ? (
                     <SuggestionList
@@ -676,6 +678,7 @@ export function PaperReferenceEditor({ editor, children }: { editor: Editor | nu
                 }
               }}
             >
+              <Surface variant="popover" />
               <div className={cn('wrap-break-word', skin.label2)}>{data?.paper?.title || card.label}</div>
               {data?.paper && authorsSummary(data.paper.authors)
                 ? <div className={cn('wrap-break-word', skin.secondary2)}>{authorsSummary(data.paper.authors)}</div>

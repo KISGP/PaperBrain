@@ -9,6 +9,7 @@ import { cn } from '@renderer/lib/cn'
 import { logger } from '@renderer/lib/logger'
 import { DEFAULT_PEN_WIDTH } from '@renderer/lib/penStroke'
 import { PageOverlayControls as skin } from '@renderer/themes/parts/annotations'
+import Surface from '@renderer/themes/Surface'
 import { DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import { type AnnotationSegment } from '@shared/types'
 import {
@@ -291,6 +292,7 @@ export default function PageOverlayControls({
             onMouseUp={event => event.stopPropagation()}
             onClick={event => event.stopPropagation()}
           >
+            <Surface variant="reading" />
             <Button
               type="button"
               variant="ghost"
@@ -485,6 +487,7 @@ export default function PageOverlayControls({
           onMouseUp={e => e.stopPropagation()}
           onClick={e => e.stopPropagation()}
         >
+          <Surface variant="reading" />
           <div className={cn('flex items-center', skin.container3)}>
             <Button
               variant="ghost"

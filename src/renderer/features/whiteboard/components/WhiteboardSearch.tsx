@@ -1,7 +1,9 @@
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { SEARCH_RESULT_LIMIT, WHITEBOARD_MENU_ITEM_CLASS, WHITEBOARD_TOOL_CLASS } from '@renderer/features/whiteboard/lib/constants'
 import { type WhiteboardNode } from '@renderer/features/whiteboard/types'
 import { cn } from '@renderer/lib/cn'
 import { WhiteboardSearch as skin } from '@renderer/themes/parts/whiteboard'
+import Surface from '@renderer/themes/Surface'
 import { FilePlus2, FolderPlus, Search, X } from 'lucide-react'
 import { type Ref, useMemo, useState } from 'react'
 
@@ -56,6 +58,7 @@ export function WhiteboardSearch({ nodes, inputRef, onPick, onClose }: {
         }
       }}
     >
+      <Surface variant="toolPanel" />
       <div className={cn('flex items-center', skin.container2)}>
         <Search size={16} className={cn('shrink-0', skin.Search)} aria-hidden />
         <input
@@ -85,18 +88,20 @@ export function WhiteboardSearch({ nodes, inputRef, onPick, onClose }: {
                 ? `共 ${total} 项，显示前 ${matches.length} 项`
                 : `${total} 项匹配`}
           </div>
-          <ul className="max-h-64 overflow-auto">
-            {matches.map(match => (
-              <li key={match.id}>
-                <button type="button" className={WHITEBOARD_MENU_ITEM_CLASS} title={match.excerpt} onClick={() => onPick(match.id)}>
-                  {match.group
-                    ? <FolderPlus size={15} className={cn('shrink-0', skin.FolderPlus)} aria-label="分组" />
-                    : <FilePlus2 size={15} className={cn('shrink-0', skin.FilePlus2)} aria-label="卡片" />}
-                  <span className={skin.label}>{match.excerpt}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <ScrollPane className="max-h-64 **:data-radix-scroll-area-viewport:max-h-64">
+            <ul>
+              {matches.map(match => (
+                <li key={match.id}>
+                  <button type="button" className={WHITEBOARD_MENU_ITEM_CLASS} title={match.excerpt} onClick={() => onPick(match.id)}>
+                    {match.group
+                      ? <FolderPlus size={15} className={cn('shrink-0', skin.FolderPlus)} aria-label="分组" />
+                      : <FilePlus2 size={15} className={cn('shrink-0', skin.FilePlus2)} aria-label="卡片" />}
+                    <span className={skin.label}>{match.excerpt}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </ScrollPane>
         </>
       )}
     </div>

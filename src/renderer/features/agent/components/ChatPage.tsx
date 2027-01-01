@@ -27,6 +27,7 @@ import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { onPanelSettled } from '@renderer/lib/panelTransition'
 import { ChatPage as skin } from '@renderer/themes/parts/agent'
+import Surface from '@renderer/themes/Surface'
 import {
   Bot,
   Eye,
@@ -194,6 +195,7 @@ function NewSessionMenu({
             iconOnly ? 'left-0' : 'right-0',
           )}
         >
+          <Surface variant="menu" />
           {usable.map((a, i) => {
             const ic = agentIconOf(a.id)
             return (
@@ -633,6 +635,7 @@ export default function ChatPage() {
           className={cn('session-tools relative z-40 flex-none', sidebarOpen ? 'h-11' : 'h-18')}
           data-drag-region
         >
+          <Surface variant="toolbar" />
           <div
             inert={!sidebarOpen}
             className={cn(

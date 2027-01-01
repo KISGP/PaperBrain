@@ -13,6 +13,7 @@ import { useRssImportStore } from '@renderer/features/rss/store'
 import { cn } from '@renderer/lib/cn'
 import { startPdfDownload } from '@renderer/store/pdfDownload'
 import { RssView as skin } from '@renderer/themes/parts/rss'
+import Surface from '@renderer/themes/Surface'
 import { arxivIdFromUrl } from '@shared/arxiv/domain'
 import { authorsSummary } from '@shared/lib/paperOrder'
 import { type FeedItem } from '@shared/types'
@@ -618,6 +619,7 @@ export default function RssView() {
           })}
         </div>
         <ButtonGroup size="sm" aria-label="订阅操作" className="feed-actions flex-none">
+          <Surface variant="toolbar" />
           <Button
             variant="ghost"
             type="button"

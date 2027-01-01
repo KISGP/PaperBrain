@@ -20,6 +20,7 @@ export default antfu(
       '**/node_modules',
       'out/**',
       '.tmp/**',
+      'src/renderer/vendor/liquid-glass/**',
       'resources/**',
       'vibe_images/**',
       '.agents/**',

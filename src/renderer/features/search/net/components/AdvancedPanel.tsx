@@ -14,6 +14,7 @@ import { cn } from '@renderer/lib/cn'
 import { useDismiss } from '@renderer/lib/useDismiss'
 import { AdvancedPanel as skin } from '@renderer/themes/parts/search'
 import { menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { ARXIV_CATEGORY_GROUPS } from '@shared/arxiv/taxonomy'
 import { FIELD_OPTIONS, filtersKey, OP_OPTIONS, type SearchCondition, type SearchField, type SearchFilters, type SearchOperator, SORT_OPTIONS } from '@shared/search/filters'
 import { type SearchCapability, type SearchSourceCapabilities, sourceCapabilities } from '@shared/search/net/capabilities'
@@ -143,6 +144,7 @@ function CategoryPicker({
       {open
         ? (
             <div className={cn(CATEGORY_POPOVER_CLS, 'w-[20rem]', skin.container)} role="listbox" aria-label="分类过滤">
+              <Surface variant="popover" />
               <Input
                 className={cn('h-7', skin.Input)}
                 value={q}

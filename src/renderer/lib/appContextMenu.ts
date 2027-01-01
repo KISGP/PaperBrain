@@ -7,6 +7,10 @@
 
 import { appContextMenu as skin } from '@renderer/themes/parts/lib'
 import { MENU_SEPARATOR_CLS } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
+import { createElement } from 'react'
+import { createPortal } from 'react-dom'
+import { createRoot, type Root } from 'react-dom/client'
 
 /**
  * @description 菜单项：可点项或分隔线。
@@ -44,10 +48,14 @@ export function registerContextMenuItems(provider: MenuProvider): () => void {
   }
 }
 
+let menuLayer: Root | undefined
+
 /**
  * @description 关闭当前打开的菜单（移除 DOM 与全局监听）。
  */
 function closeMenu(): void {
+  menuLayer?.unmount()
+  menuLayer = undefined
   document.getElementById('pb-context-menu')?.remove()
   document.removeEventListener('keydown', onKeydown, true)
 }
@@ -102,6 +110,8 @@ function openMenu(x: number, y: number, items: ContextMenuItem[]): void {
     panel.appendChild(btn)
   }
   root.appendChild(panel)
+  menuLayer = createRoot(document.createDocumentFragment())
+  menuLayer.render(createPortal(createElement(Surface, { variant: 'menu' }), panel))
   document.body.appendChild(root)
   // 渲染后按实际尺寸夹紧（右/下缘留 8px）
   const w = panel.offsetWidth

@@ -9,6 +9,7 @@ import { Spinner } from '@renderer/components/ui/Spinner'
 import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { FindBar as skin } from '@renderer/themes/parts/pdf'
+import Surface from '@renderer/themes/Surface'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 
@@ -75,6 +76,7 @@ export default function FindBar({
   const stop = (e: React.MouseEvent): void => e.preventDefault()
   return (
     <div ref={barRef} style={{ top: top || undefined }} className={cn('canvas-tools absolute top-3 right-4 z-40 w-80 max-w-[calc(100%-2rem)]', skin.container)}>
+      <Surface variant="readingPanel" />
       <div className={cn('flex items-center', skin.container2)}>
         <Input
           ref={inputRef}

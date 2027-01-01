@@ -116,7 +116,7 @@ export const PartialDateInput = {
   button: 'glass:size-7 glass:rounded-md glass:border-0 glass:bg-transparent',
   button2: 'glass:bg-hover glass:text-text',
   secondary: 'glass:text-muted glass:hover:bg-hover glass:hover:text-text',
-  container: 'glass:surface-popover glass:mt-1 glass:p-2',
+  container: 'glass:mt-1 glass:p-2',
   container2: 'glass:mb-1',
   container3: 'glass:gap-0.5',
   secondary2: 'glass:px-1.5 glass:text-sm glass:text-muted glass:tabular-nums',
@@ -138,7 +138,7 @@ export const ScrollPane = {
 }
 
 export const SearchField = {
-  action: 'glass:surface-field glass:gap-2 glass:pr-2 glass:pl-3 glass:transition glass:hover:border-panel-border',
+  action: 'glass:gap-2 glass:pr-2 glass:pl-3 glass:transition glass:hover:border-panel-border',
   container: 'glass:gap-2 glass:focus-within:border-accent',
   Search: 'glass:text-muted',
   Search2: 'glass:text-faint',
@@ -151,12 +151,12 @@ export const SectionCard = {
 }
 
 export const Segmented = {
-  pbSegments: 'glass:gap-0.5 glass:rounded-(--control-radius) glass:border glass:border-chipborder glass:bg-panel glass:p-0.5',
+  pbSegments: 'glass:isolate glass:items-center glass:rounded-full',
   container: 'glass:opacity-50',
-  container2: 'glass:rounded-(--segment-radius) glass:bg-primary glass:data-[initialized=true]:transition-[transform,width,height] glass:data-[initialized=true]:duration-200 glass:data-[initialized=true]:ease-out',
-  button: 'glass:rounded-(--segment-radius) glass:border-0 glass:text-base glass:transition-colors',
-  label: 'glass:font-medium glass:text-primary-text',
-  buttonBgTransparent: 'glass:bg-transparent glass:text-muted glass:hover:bg-hover glass:hover:text-text',
+  container2: 'glass:rounded-full',
+  button: 'glass:rounded-full glass:border-0 glass:bg-transparent glass:text-base glass:font-semibold glass:whitespace-nowrap glass:transition-colors glass:duration-200 glass:select-none',
+  label: '',
+  buttonBgTransparent: '',
 }
 
 export const Select = {
@@ -164,7 +164,7 @@ export const Select = {
   TRIGGER: 'glass:gap-2',
   label: 'glass:truncate',
   ChevronDown: 'glass:text-muted',
-  DropdownMenuContent: 'glass:surface-menu glass:p-1 glass:text-sm glass:text-text',
+  DropdownMenuContent: 'glass:p-1 glass:text-sm glass:text-text',
   Check: 'glass:text-accent',
 }
 
@@ -188,11 +188,11 @@ export const Switch = {
 }
 
 export const Tabs = {
-  CURSORBASE: 'glass:rounded-(--segment-radius) glass:bg-panel glass:shadow-pb glass:data-[initialized=true]:transition-[transform,width,height] glass:data-[initialized=true]:duration-200 glass:data-[initialized=true]:ease-out',
-  pbSegments: 'glass:gap-0.5 glass:rounded-(--control-radius) glass:border glass:border-chipborder glass:bg-chipbg glass:p-0.5',
-  button: 'glass:rounded-(--segment-radius) glass:border-0 glass:bg-transparent glass:px-3.5 glass:py-1.25 glass:text-base glass:font-medium glass:transition-colors',
-  button2: 'glass:text-text',
-  secondary: 'glass:text-muted glass:hover:text-text',
+  CURSORBASE: '',
+  pbSegments: 'glass:h-(--control-height)',
+  button: 'glass:px-3.5',
+  button2: '',
+  secondary: '',
 }
 
 export const TagChip = {
@@ -231,7 +231,7 @@ export const DialogFooter = {
 }
 
 export const DocumentRecovery = {
-  divider: 'glass:surface-toolbar',
+  divider: '',
   container: 'glass:rounded-lg glass:border glass:border-hairline glass:bg-panel glass:text-text glass:shadow-lg',
   container2: 'glass:gap-2 glass:p-3',
   FileWarning: 'glass:mt-0.5 glass:size-4 glass:text-muted',
@@ -254,7 +254,7 @@ export const ReaderLoading = {
 
 export const Menu = {
   subTrigger: 'glass:data-[state=open]:bg-hover',
-  panel: 'glass:surface-menu glass:p-1 glass:text-sm glass:text-text',
+  panel: 'glass:p-1 glass:text-sm glass:text-text',
   item: 'glass:gap-2 glass:rounded glass:px-2 glass:py-1.5 glass:text-xs glass:outline-none glass:border-0 glass:bg-transparent glass:text-muted glass:data-[highlighted]:bg-hover glass:data-[highlighted]:text-text',
   active: 'glass:bg-active glass:text-text',
   idle: 'glass:hover:bg-hover glass:hover:text-text',

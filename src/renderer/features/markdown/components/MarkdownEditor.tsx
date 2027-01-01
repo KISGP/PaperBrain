@@ -17,6 +17,7 @@ import { logger } from '@renderer/lib/logger'
 import { ensureMonacoConfigured } from '@renderer/lib/monaco'
 import { isUiMotionReduced } from '@renderer/lib/motion'
 import { MarkdownEditor as skin } from '@renderer/themes/parts/markdown'
+import Surface from '@renderer/themes/Surface'
 import { type Editor } from '@tiptap/core'
 import { type TableOfContentDataItem } from '@tiptap/extension-table-of-contents'
 import gsap from 'gsap'
@@ -483,6 +484,7 @@ export default function MarkdownEditor({ paperId, fileName }: Props) {
           className="document-nav flex h-full flex-col"
           style={{ width: TOC_W }}
         >
+          <Surface variant="panel" />
           <div className={cn('flex h-10 flex-none items-center', skin.divBorderB)}>
             目录
           </div>

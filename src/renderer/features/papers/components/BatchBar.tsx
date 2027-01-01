@@ -5,9 +5,11 @@
 import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import { Input } from '@renderer/components/ui/Input'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { buildTagRows, ensureTagChain } from '@renderer/features/papers/lib/tagPicker'
 import { cn } from '@renderer/lib/cn'
 import { BatchBar as skin } from '@renderer/themes/parts/papers'
+import Surface from '@renderer/themes/Surface'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { effectiveTagColor } from '@shared/lib/tagColor'
 import { type BulkPaperSpec } from '@shared/types'
@@ -104,6 +106,7 @@ export default function BatchBar({
           style={{ transform: `translate(calc(-50% + ${offset.x}px), ${offset.y}px)` }}
           className={cn('fixed bottom-6 left-1/2 z-100 flex items-center', skin.container)}
         >
+          <Surface variant="floating" />
           <span
             role="button"
             aria-label="拖动"
@@ -156,9 +159,10 @@ export default function BatchBar({
             {menu === 'tag'
               ? (
                   <div className={panel}>
+                    <Surface variant="menu" />
                     {tags.length > 0
                       ? (
-                          <div className={cn('max-h-[14rem] overflow-y-auto', skin.container2)}>
+                          <ScrollPane className={cn('max-h-[14rem] **:data-radix-scroll-area-viewport:max-h-[14rem]', skin.container2)}>
                             {tagRows.map(row => (
                               <Button
                                 variant="ghost"
@@ -182,7 +186,7 @@ export default function BatchBar({
                                 <span className={cn('min-w-0', skin.label3)}>{row.tag.name}</span>
                               </Button>
                             ))}
-                          </div>
+                          </ScrollPane>
                         )
                       : (
                           <div className={skin.hint2}>暂无标签，可在下方新建。</div>
@@ -232,6 +236,7 @@ export default function BatchBar({
             {menu === 'group'
               ? (
                   <div className={panel}>
+                    <Surface variant="menu" />
                     {groups.length === 0
                       ? (
                           <div className={skin.hint2}>还没有分组。</div>

@@ -5,7 +5,7 @@ import { WindowControls as skin } from '@renderer/themes/parts/app'
 import { Copy, Minus, Square, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-export default function WindowControls() {
+export default function WindowControls({ backdrop = false }: { backdrop?: boolean }) {
   const [isMax, setIsMax] = useState(false)
   useEffect(() => {
     const un = window.api.onMaximized?.(setIsMax)
@@ -13,7 +13,7 @@ export default function WindowControls() {
   }, [])
 
   return (
-    <ButtonGroup size="sm" aria-label="窗口控制" className="window-actions flex-none self-center [-webkit-app-region:no-drag]">
+    <ButtonGroup size="sm" aria-label="窗口控制" backdrop={backdrop} className="window-actions flex-none self-center [-webkit-app-region:no-drag]">
       <Button
         variant="ghost"
         type="button"

@@ -7,6 +7,7 @@ import { TitleTranslationMenu } from '@renderer/features/papers/components/Title
 import { type PaperSelection } from '@renderer/features/papers/hooks/usePaperSelection'
 import { cn } from '@renderer/lib/cn'
 import { PaperList as skin } from '@renderer/themes/parts/papers'
+import Surface from '@renderer/themes/Surface'
 import { type PaperFilter } from '@shared/types'
 import { CheckSquare } from 'lucide-react'
 import { type ReactNode } from 'react'
@@ -37,6 +38,7 @@ export default function PaperListToolbar({ toolbarTitle, toolbarEnd, filter, tot
         </div>
       )}
       <ButtonGroup size="sm" aria-label="论文列表操作" className="library-actions min-w-0">
+        <Surface variant="toolbar" />
         <ListLayoutSwitch />
         <Button
           variant="ghost"

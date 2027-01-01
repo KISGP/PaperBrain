@@ -21,7 +21,7 @@ interface Props {
  */
 export function MarkdownZoomControls({ scale, onStep }: Props) {
   return (
-    <ButtonGroup aria-label="Markdown 缩放" className={cn('flex-none', skin.container)}>
+    <ButtonGroup aria-label="Markdown 缩放" backdrop className={cn('flex-none', skin.container)}>
       <Button
         type="button"
         variant="ghost"

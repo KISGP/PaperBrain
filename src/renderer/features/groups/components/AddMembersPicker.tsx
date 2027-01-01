@@ -6,6 +6,7 @@ import { useApp } from '@renderer/app/hooks/useApp'
 import { Button } from '@renderer/components/ui/Button'
 import Checkbox from '@renderer/components/ui/Checkbox'
 import ModalShell from '@renderer/components/ui/ModalShell'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { SearchField } from '@renderer/components/ui/SearchField'
 import { DialogFooter } from '@renderer/components/widget/DialogFooter'
 import { usePaperWindow } from '@renderer/features/papers/hooks/usePaperWindow'
@@ -120,9 +121,9 @@ export default function AddMembersPicker({
         onChange={e => setQ(e.target.value)}
       />
 
-      <div
-        ref={scrollRef}
-        className={cn('max-h-75 min-h-15 overflow-y-auto', skin.container)}
+      <ScrollPane
+        viewportRef={scrollRef}
+        className={cn('max-h-75 min-h-15', skin.container)}
         onScroll={(e) => {
           const el = e.currentTarget
           const first = Math.floor(el.scrollTop / CANDIDATE_ROW_PX)
@@ -171,7 +172,7 @@ export default function AddMembersPicker({
                 })}
               </div>
             )}
-      </div>
+      </ScrollPane>
 
       <DialogFooter
         className={skin.DialogFooter}

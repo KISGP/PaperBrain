@@ -1,6 +1,7 @@
 import { type WhiteboardEdge, type WhiteboardNode } from '@renderer/features/whiteboard/types'
 import { cn } from '@renderer/lib/cn'
 import { FloatingSelectionToolbar as skin } from '@renderer/themes/parts/whiteboard'
+import Surface from '@renderer/themes/Surface'
 import { useReactFlow, useReactFlowStoreApi, useViewportStore, type XYPosition } from '@xyflow/react'
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -348,6 +349,7 @@ export function FloatingSelectionToolbar({ hostRef, nodeIds, anchor, edgePath, c
     >
       {children && (
         <div className={cn('canvas-tools flex items-center overflow-x-auto whitespace-nowrap', skin.container)} style={{ maxWidth: `${Math.max(0, hostSize.width - 24)}px` }}>
+          <Surface variant="floating" />
           {children}
         </div>
       )}

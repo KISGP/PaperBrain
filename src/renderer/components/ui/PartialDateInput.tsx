@@ -10,6 +10,7 @@ import { inputVariants } from '@renderer/components/ui/Input'
 import { cn } from '@renderer/lib/cn'
 import { useDismiss } from '@renderer/lib/useDismiss'
 import { PartialDateInput as skin } from '@renderer/themes/parts/components'
+import Surface from '@renderer/themes/Surface'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { DayPicker } from 'react-day-picker'
@@ -257,6 +258,7 @@ export default function PartialDateInput({
       {open
         ? (
             <div className={cn('absolute top-full right-0 z-50', skin.container)}>
+              <Surface variant="popover" />
               <div className={cn('flex items-center justify-between', skin.container2)}>
                 <button
                   type="button"

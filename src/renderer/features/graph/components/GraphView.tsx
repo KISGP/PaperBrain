@@ -25,6 +25,7 @@ import { useUiStore } from '@renderer/store/store'
 import { GraphView as skin } from '@renderer/themes/parts/graph'
 import { useResolvedTheme } from '@renderer/themes/runtime'
 import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
+import Surface from '@renderer/themes/Surface'
 import { useQuery } from '@tanstack/react-query'
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type Simulation, type SimulationLinkDatum } from 'd3-force'
 import GraphConstructor from 'graphology'
@@ -1267,6 +1268,7 @@ export default function GraphView() {
       {overlay === null
         ? (
             <div className={cn('canvas-tools pointer-events-none absolute bottom-3 left-3 z-10', skin.hint2)}>
+              <Surface variant="toolbar" />
               {display.papers}
               {' '}
               论文 ·

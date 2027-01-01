@@ -20,6 +20,7 @@ import { saveSetting } from '@renderer/lib/settings'
 import { useDismiss } from '@renderer/lib/useDismiss'
 import { Wordbook as skin } from '@renderer/themes/parts/wordbook'
 import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
+import Surface from '@renderer/themes/Surface'
 import { normalizeWordbookLayout, WORDBOOK_LAYOUT, type WordbookLayout } from '@shared/lib/settingsMeta'
 import { type WordbookEntry } from '@shared/types'
 import { Grid2X2, List, Plus, Trash2, X } from 'lucide-react'
@@ -232,6 +233,7 @@ export default function Wordbook() {
         data-drag-region
       >
         <ButtonGroup size="sm" aria-label="单词本操作" className={cn('wordbook-actions flex-none [-webkit-app-region:no-drag]', skin.container)}>
+          <Surface variant="toolbar" />
           {WORDBOOK_LAYOUT.options.map(({ value, label }) => {
             const Icon = layoutIcons[value]
             return (
@@ -273,10 +275,12 @@ export default function Wordbook() {
             title="新建"
             className={cn(creating && skin.accent)}
           >
+            <Surface variant="toolbar" />
             <Plus />
           </Button>
           {creating && (
             <div className={cn('absolute top-8.5 left-0 z-30 flex w-74 flex-col', skin.container2)}>
+              <Surface variant="popover" />
               <label className={cn('flex flex-col', skin.label)}>
                 <span className={skin.hint}>单词或短语</span>
                 <Input

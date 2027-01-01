@@ -10,6 +10,7 @@ import { INTERNAL_DND_TYPE } from '@renderer/features/latex/lib/latexImageDrop'
 import { cn } from '@renderer/lib/cn'
 import { LatexFileTree as skin } from '@renderer/themes/parts/latex'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { getLatexWorkspacePreviewInfo } from '@shared/lib/latexWorkspacePreview'
 import { type LatexImportEntry, type LatexWorkspaceEntry } from '@shared/types'
 import {
@@ -937,6 +938,7 @@ export default function LatexFileTree({
             }
           }}
         >
+          <Surface variant="menu" />
           <ContextMenu.Item className={menuItemCls(false)} onSelect={() => startCreate('file', targetDirectory)}>
             <FilePlus2 size={14} />
             新建文件

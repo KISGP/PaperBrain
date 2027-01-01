@@ -1,12 +1,15 @@
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import * as Menu from '@radix-ui/react-dropdown-menu'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import SubMenu from '@renderer/components/ui/SubMenu'
 import { cn } from '@renderer/lib/cn'
 import { useThemeLayout } from '@renderer/themes/layout'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { createContext, type ReactElement, type ReactNode, type RefObject, use, useCallback, useLayoutEffect, useRef, useState } from 'react'
 
-const railPanel = 'rail-menu relative max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] w-64 max-w-(--radix-dropdown-menu-content-available-width) overflow-y-auto overscroll-contain'
+// Radix 默认用表格测量内容，长标题会撑宽整列，导致条目无法触发省略号。
+const railPanel = 'rail-menu relative max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] w-64 max-w-(--radix-dropdown-menu-content-available-width) [&_[data-radix-scroll-area-viewport]>div]:block!'
 
 interface MenuProps {
   children: ReactElement
@@ -147,7 +150,10 @@ function CollapsedMenu({ children, renderMenu, activeRef }: MenuProps & { active
           onPointerLeave={leave}
           onKeyDown={() => { keyboardRef.current = true }}
         >
-          {open && renderMenu(close)}
+          <Surface variant="menu" />
+          <ScrollPane className="max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] overscroll-contain **:data-radix-scroll-area-viewport:max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))]">
+            {open && renderMenu(close)}
+          </ScrollPane>
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>

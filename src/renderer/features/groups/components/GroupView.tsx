@@ -14,6 +14,7 @@ import { cn } from '@renderer/lib/cn'
 import { useUiStore } from '@renderer/store/store'
 import { GroupView as skin } from '@renderer/themes/parts/groups'
 import { OVERLAY_Z } from '@renderer/themes/shared/overlayZ'
+import Surface from '@renderer/themes/Surface'
 import { type Paper } from '@shared/types'
 import { Plus, Trash2 } from 'lucide-react'
 import { useCallback, useState } from 'react'
@@ -107,6 +108,7 @@ export default function GroupView() {
   /** 分组管理按钮在内容区工具行展示 */
   const groupActions = (
     <ButtonGroup size="sm" aria-label="分组操作" className={cn('group-actions flex-none [-webkit-app-region:no-drag]', skin.container)}>
+      <Surface variant="toolbar" />
       <Button
         type="button"
         variant="ghost"

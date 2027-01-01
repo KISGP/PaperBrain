@@ -39,6 +39,7 @@ import { logger } from '@renderer/lib/logger'
 import { loadPenSettings, type PenSettings, savePenSettings } from '@renderer/lib/penStroke'
 import { useThemeLayout } from '@renderer/themes/layout'
 import { PdfReader as skin } from '@renderer/themes/parts/pdf'
+import Surface from '@renderer/themes/Surface'
 import { paperDocKey } from '@shared/docKey'
 import { type AnnColor, annColorsOf } from '@shared/lib/annColors'
 import { sortAnnotationsByReadingOrder } from '@shared/lib/readingOrder'
@@ -1186,6 +1187,7 @@ export default function PdfReader() {
           aria-hidden={!sidebarShown}
           inert={!sidebarShown}
         >
+          <Surface variant="panel" />
           {/* 拖拽调宽把手：贴侧栏右缘 5px，仅展开时可用（收起时被 overflow 裁掉） */}
           <div
             className="absolute top-0 right-0 z-40 h-full w-1.25 cursor-col-resize"
@@ -1289,6 +1291,7 @@ export default function PdfReader() {
           aria-hidden={!agentPanelOpen}
           inert={!agentPanelOpen}
         >
+          <Surface variant="panel" />
           {/* 拖拽调宽把手：贴面板左缘 5px，仅展开时可用（收起时被 overflow 裁掉） */}
           <div
             className="absolute top-0 left-0 z-40 h-full w-1.25 cursor-col-resize"

@@ -1,4 +1,40 @@
 :root[data-ui-style="glass"] {
+
+  & [data-glass-switch="fallback"] {
+    background: var(--color-chipbg);
+    &[aria-checked="true"] { background: var(--color-primary) }
+  }
+
+  & [data-glass-slider="fallback"] input { opacity: 1; accent-color: var(--color-primary) }
+
+  & .pb-glass-checkbox {
+    /* 列表只缩小玻璃画布，保留原生输入框的点击范围。 */
+    &[data-paper-row-select] + span { width: 80%; height: 80% }
+    &:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px }
+    &:disabled + span { opacity: 0.5 }
+  }
+
+  & .pb-segments {
+    /* 保留原版大号轨道的内距比例，让透镜展开时越过轨道边缘。 */
+    padding: calc(var(--control-height) / 12);
+    gap: calc(var(--control-height) / 12);
+    background: rgb(0 0 0 / 5%);
+    -webkit-tap-highlight-color: transparent;
+
+    & button { color: #737373 }
+    & button:hover, &:not([data-glass-traveling]) button:is([aria-checked="true"], [aria-selected="true"]) { color: #171717 }
+    & [data-glass-highlight] { background: white }
+    &[data-glass-moving] [data-glass-highlight] { opacity: 0 }
+    &[data-glass-moving] button { transition: none }
+  }
+
+  &[data-theme="dark"] .pb-segments {
+    background: rgb(255 255 255 / 8%);
+    & button { color: #a3a3a3 }
+    & button:hover, &:not([data-glass-traveling]) button:is([aria-checked="true"], [aria-selected="true"]) { color: white }
+    & [data-glass-highlight] { background: #404040 }
+  }
+
   & .pb-toast {
     color: var(--color-text);
     border-radius: 999px;

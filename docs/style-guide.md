@@ -39,31 +39,13 @@
 
 ### 玻璃材质与折射
 
-在 `themes/glass/parts/<域>.ts` 的目标部件上加一个材质类即可。比如 `panel: 'glass:surface-menu glass:p-1 glass:text-sm'`。业务组件继续使用 `skin.panel`，无需导入玻璃组件、增加包裹层或登记选择器。把材质放在实际可见的控件上，避免让整行空白区域参与采样。
+在实际宿主内使用 `<Surface variant="menu" />`。经典主题不挂载背景节点。禁止通过全局扫描寻找宿主。可用材质见 [Surface](../src/renderer/themes/Surface.tsx)。浮动按钮组使用 backdrop。预览与跨视图标签保留静态样式。
 
-| 材质类 | 适用位置 |
-| --- | --- |
-| `glass:surface-menu` | 菜单、下拉框、级联子菜单。标准 Radix 菜单和 `MENU_PANEL_CLS` 已自动接入。 |
-| `glass:surface-popover` | 日期选择、画笔设置、划词翻译等含表单或多行文字的轻量弹窗。比短菜单使用更高的底色占比。 |
-| `glass:surface-toolbar` | 悬浮操作组。按钮组使用 `ButtonGroup`，内部浮层需要相对窗口定位时用 `backdrop` 单独绘制背景。 |
-| `glass:surface-clear-toolbar` | 批量操作等需要更通透底色的悬浮操作组。 |
-| `glass:surface-panel` | 普通浮动面板、文档侧栏。 |
-| `glass:surface-rail` | 主导航。现有导航会根据折叠状态自动选择外框或分组。 |
-| `glass:surface-inspector` | 文字较多的详情栏。 |
-| `glass:surface-field` | 主搜索框、对话输入区。 |
-| `glass:surface-simulated` | 分组、标签和跨窗口拖入时的预览。共用底色和阴影，跳过尺寸监听和折射贴图。 |
+静态玻璃按用途选择。侧栏和常驻工具组使用轻悬浮层（`rail`、`toolbar`），菜单和批量操作栏使用悬浮层（`menu`、`floating`），PDF 阅读和批注使用阅读层（`reading` 或 `backdrop="reading"`）。光学参数由 Surface 管理，明暗色、轮廓和外阴影由 [materials.css](../src/renderer/themes/glass/materials.css) 管理。
 
-[ButtonGroup](../src/renderer/components/ui/ButtonGroup.tsx) 用 `aria-label` 命名一组操作。`sm`、`md`、`lg` 的高度分别为 32、36、40px，图标按钮边长分别为 26、28、32px，间距统一为 2px。默认使用 `md`。纵向组设置 `vertical`，由组宽决定端部半径。图标按钮使用 `Button` 的图标尺寸，文字按钮和输入框保留自身宽度。两套主题共用[尺寸规则](../src/renderer/themes/shared/button-group.css)，玻璃主题的端部为正半圆。
+可展开的工具面板使用 `toolPanel` 或 `readingPanel`，沿用对应材质和面板圆角。跨视图标签、拖拽预览和主题缩略图使用轻悬浮层的模拟底色与阴影，不创建 WebGL 画布。普通内容面板和复杂表单保留实体背景。
 
-[materials.css](../src/renderer/themes/glass/materials.css) 统一定义底色占比、阴影、圆角预设、折射强度、模糊、饱和度、高光和降级策略。修改全局参数影响全部使用该参数的控件，单独调整某类控件时改对应的 `[data-glass-surface="…"]` 规则。新增预设也在这里定义。`npm run lint:themes` 检查预设名称、同一部件重复声明、与静态底色或阴影冲突，以及工作区 CSS 中散落的玻璃变量和背景滤镜。
-
-嵌套玻璃按实际 DOM 层级处理。存在需要折射的后代时，材质系统自动把父层的底色和滤镜移至 `::before`，避免父层截断子菜单的背景采样。宿主应保留这个伪元素，滚动放在内部容器。独立挂到页面根部的弹层和模拟材质不触发父层切换。检查时将菜单移到文字上方，确认背景文字发生模糊和偏折，前景文字清晰，开关菜单不改变定位。
-
-每个窗口挂载一次 `ThemeEffects`。[GlassSurfaces](../src/renderer/themes/glass/GlassSurfaces.tsx) 识别材质类，处理第三方菜单和依赖布局状态的宿主。显式材质类优先，同一宿主只挂载一份滤镜。[GlassBackdrop](../src/renderer/themes/glass/GlassBackdrop.tsx) 在挂载和尺寸变化时读取参数，按实际轮廓生成折射和高光贴图。调试时若仅修改 SVG 参数，重新打开控件或刷新窗口以更新贴图。
-
-跨视图阅读标签栏、独立拖拽窗中的标签和设置页缩略预览使用模拟材质。它们共用 `materials.css` 的底色、阴影、明暗配色和减少透明度规则，跳过背景采样。普通部件直接用 `glass:surface-simulated`，独立于主题运行时的静态预览由同一文件的共同材质选择器处理。拖拽窗仅由 `ghost.css` 引入材质，禁止加载完整主题入口或给透明窗背景着色。预览卡按 `data-preview` 生效，经典界面也能展示玻璃样例。
-
-审查浮层时同时检查手写绝对定位元素、Portal 和动态创建的菜单。优先给悬浮操作和短时交互提供材质。模态编辑器、正文预览、错误与恢复信息、纯文字提示保留稳定底色。验证时让菜单覆盖文字或网格，观察边缘位移、中央可读性和滚动时的边界。减少透明度、强制色彩和不支持滤镜时保留降级路径。LaTeX 专注预览关闭浮动工具栏的背景采样。
+玻璃主题按文档共享一个 WebGL2 设备和帧队列，背板、透镜、控件各自绑定绘制程序。切换主题或卸载最后一个消费者时释放设备。不可用时保留 CSS 和原有控件操作。检查明暗模式、缩放、滚动、键盘、禁用和上下文恢复。
 
 ### 玻璃主题的主窗口布局
 

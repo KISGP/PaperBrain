@@ -11,6 +11,7 @@ import { COLUMN_SHIFT_TRANSITION, type ColumnDef, type ColumnDrag, type ColumnId
 import { cn } from '@renderer/lib/cn'
 import { ListHeader as skin } from '@renderer/themes/parts/papers'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import {
   ArrowDown,
   ArrowUp,
@@ -311,6 +312,7 @@ export default function ListHeader({ tagRef }: { tagRef: React.Ref<HTMLDivElemen
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Content className={MENU_PANEL_CLS}>
+          <Surface variant="menu" />
           <SubMenu menu={ContextMenu} label="列" icon={<Columns3 size={13} className={skin.Columns3} />}>
             {menuCols.map(col => (
               <ContextMenu.CheckboxItem

@@ -3,7 +3,6 @@ import { type ThemeLayout } from '@renderer/themes/layout'
 export const classic: ThemeLayout = {
   configurablePanels: true,
   toolbarBackdrop: null,
-  windowEffects: null,
   graphUnderRail: false,
   instantRailMenuSwitch: false,
   pdf: {

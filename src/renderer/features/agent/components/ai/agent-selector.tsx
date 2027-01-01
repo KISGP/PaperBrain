@@ -5,9 +5,11 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import BrandIcon from '@renderer/components/ui/BrandIcon'
 import { Button } from '@renderer/components/ui/Button'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { agentIconOf } from '@renderer/features/agent/lib/agentIcons'
 import { cn } from '@renderer/lib/cn'
 import { agentSelector as skin } from '@renderer/themes/parts/agent'
+import Surface from '@renderer/themes/Surface'
 import { Bot, Check, ChevronDown } from 'lucide-react'
 import { type ReactNode } from 'react'
 
@@ -60,19 +62,22 @@ export function AgentMenu({
           align="start"
           side={side}
           sideOffset={4}
-          className={cn('z-50 max-h-80 min-w-48 overflow-y-auto', skin.DropdownMenuContent)}
+          className={cn('z-50 min-w-48', skin.DropdownMenuContent)}
         >
-          {agents.map(agent => (
-            <DropdownMenu.Item
-              key={agent.id}
-              onSelect={() => onSelect(agent.id)}
-              className={cn('flex cursor-pointer items-center select-none', skin.DropdownMenuItem)}
-            >
-              <AgentMark id={agent.id} />
-              <span className={cn('min-w-0 flex-1', skin.label)}>{agent.name}</span>
-              {agent.id === selectedId && <Check size={13} className={cn('flex-none', skin.Check)} />}
-            </DropdownMenu.Item>
-          ))}
+          <Surface variant="menu" />
+          <ScrollPane className="max-h-80 **:data-radix-scroll-area-viewport:max-h-80">
+            {agents.map(agent => (
+              <DropdownMenu.Item
+                key={agent.id}
+                onSelect={() => onSelect(agent.id)}
+                className={cn('flex cursor-pointer items-center select-none', skin.DropdownMenuItem)}
+              >
+                <AgentMark id={agent.id} />
+                <span className={cn('min-w-0 flex-1', skin.label)}>{agent.name}</span>
+                {agent.id === selectedId && <Check size={13} className={cn('flex-none', skin.Check)} />}
+              </DropdownMenu.Item>
+            ))}
+          </ScrollPane>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

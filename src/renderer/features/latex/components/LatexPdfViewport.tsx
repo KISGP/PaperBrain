@@ -329,7 +329,7 @@ export default function LatexPdfViewport({
       )}
       {(focused || (display && (!initialPlaceholder || painted || warning))) && (
         <div className="latex-pdf-toolbar">
-          <ButtonGroup aria-label="PDF 预览工具" backdrop>
+          <ButtonGroup aria-label="PDF 预览工具" backdrop="reading">
             {showSuccess !== undefined && (warning || updating || confirmed) && (
               <span role="status" className={cn('grid place-items-center', skin.label)} title={warning || undefined}>
                 {warning

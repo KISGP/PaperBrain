@@ -1,6 +1,7 @@
 import { insertEmptyMath } from '@renderer/features/markdown/tiptap/math'
 import { cn } from '@renderer/lib/cn'
 import { MarkdownToolbar as skin } from '@renderer/themes/parts/markdown'
+import Surface from '@renderer/themes/Surface'
 import { type Editor, useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { Baseline, Bold, Code, FoldVertical, Heading2, Heading3, Highlighter, Italic, Link2, List, ListOrdered, ListTree, PaintBucket, Pin, PinOff, Plus, Search, Sigma, SquareSigma, Strikethrough, Subscript as SubscriptIcon, Superscript as SuperscriptIcon, Table as TableIcon, TextQuote, Workflow, X } from 'lucide-react'
@@ -290,6 +291,10 @@ export function ToolbarRow({
       : `flex items-center ${skin.panelRowCls2}`
   return (
     <div className={cn('flex flex-col', boxCls)}>
+      <Surface variant={variant === 'dock'
+        ? 'toolbar'
+        : 'floating'}
+      />
       {/* 主行：始终可见；子面板钮再点收起 */}
       <div className={mainRowCls}>
         <BubbleButton
@@ -423,6 +428,7 @@ export function ToolbarRow({
       {panel !== null
         ? (
             <div className={panelRowCls}>
+              {variant === 'dock' && <Surface variant="toolbar" />}
               {panel === 'text' || panel === 'bg'
                 ? (
                     <ColorPanel

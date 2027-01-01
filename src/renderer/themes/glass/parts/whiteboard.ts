@@ -10,7 +10,7 @@ export const Whiteboard = {
 }
 
 export const WhiteboardCanvas = {
-  DropdownMenuContent: 'glass:surface-menu glass:p-2',
+  DropdownMenuContent: 'glass:p-2',
   container: 'glass:gap-1',
   DropdownMenuItem: 'glass:size-8 glass:rounded-md glass:outline-none glass:data-highlighted:bg-hover',
   spanBgHairline: 'glass:mx-0.5 glass:bg-hairline',
@@ -21,7 +21,7 @@ export const WhiteboardCanvas = {
   container2: 'glass:gap-1 glass:p-1',
   container3: 'glass:p-1',
   hint: 'glass:text-sm glass:text-faint',
-  container4: 'glass:surface-menu glass:p-1',
+  container4: 'glass:p-1',
 }
 
 export const WhiteboardCard = {

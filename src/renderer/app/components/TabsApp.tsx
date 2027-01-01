@@ -835,6 +835,7 @@ export default function TabsApp({ overlay }: { overlay: boolean }) {
         {attachPreview
           ? (
               <div
+                data-glass-surface="simulated"
                 ref={previewRef}
                 className={cn('attach-pulse flex h-8 max-w-45 flex-none items-center', skin.container4)}
                 style={{ width: TAB_MAX_W }}

@@ -2,8 +2,10 @@ import type * as ContextMenu from '@radix-ui/react-context-menu'
 import { cn } from '@renderer/lib/cn'
 import { Menu as skin } from '@renderer/themes/parts/components'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { ChevronRight } from 'lucide-react'
 import { type MouseEventHandler, type ReactNode, useCallback, useRef, useState } from 'react'
+import ScrollPane from './ScrollPane'
 
 export type SubMenuPrimitives = Pick<typeof ContextMenu, 'Sub' | 'SubTrigger' | 'Portal' | 'SubContent'>
 
@@ -61,11 +63,14 @@ export default function SubMenu({ menu: Menu, label, icon, trailing, active = fa
       <Menu.Portal>
         <Menu.SubContent
           ref={offsetFromPanel ? observePanel : undefined}
-          className={cn(MENU_PANEL_CLS, 'max-h-(--radix-popper-available-height) overflow-y-auto overscroll-contain', panelClassName)}
+          className={cn(MENU_PANEL_CLS, panelClassName)}
           collisionPadding={8}
           sideOffset={4 + inset}
         >
-          {children}
+          <Surface variant="menu" />
+          <ScrollPane className="max-h-(--radix-popper-available-height) overscroll-contain **:data-radix-scroll-area-viewport:max-h-(--radix-popper-available-height)">
+            {children}
+          </ScrollPane>
         </Menu.SubContent>
       </Menu.Portal>
     </Menu.Sub>

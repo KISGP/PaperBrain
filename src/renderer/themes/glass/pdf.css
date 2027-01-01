@@ -1,7 +1,7 @@
 :root[data-ui-style="glass"] {
   & .pdf-toolbar {
     position: absolute;
-    inset: calc(var(--reader-tab-height, 0px) + var(--reader-top-gap)) 0 auto;
+    inset: var(--reader-top-gap) 0 auto;
     z-index: 40;
     gap: 0.5rem;
     pointer-events: none;

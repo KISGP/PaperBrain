@@ -3,6 +3,7 @@ import { MAX_ZOOM, MIN_ZOOM, WHITEBOARD_TOOL_CLASS } from '@renderer/features/wh
 import { type WhiteboardEdge, type WhiteboardNode } from '@renderer/features/whiteboard/types'
 import { cn } from '@renderer/lib/cn'
 import { WhiteboardZoomControls as skin } from '@renderer/themes/parts/whiteboard'
+import Surface from '@renderer/themes/Surface'
 import { useReactFlow, useViewportStore } from '@xyflow/react'
 import { Focus, Minus, Plus, Scan } from 'lucide-react'
 
@@ -11,6 +12,7 @@ export function WhiteboardZoomControls({ canFitAll, canFitSelection, onFitSelect
   const { zoomIn, zoomOut, fitView } = useReactFlow<WhiteboardNode, WhiteboardEdge>()
   return (
     <ButtonGroup aria-label="画布缩放" className="canvas-tools absolute right-3 bottom-3 z-10">
+      <Surface variant="toolbar" />
       <button type="button" className={cn('group-icon', WHITEBOARD_TOOL_CLASS)} title="缩小画布" aria-label="缩小画布" disabled={zoom <= MIN_ZOOM} onClick={() => void zoomOut()}><Minus size={15} /></button>
       <output className={cn('min-w-14 text-center', skin.output)} aria-label={`当前缩放 ${Math.round(zoom * 100)}%`}>
         {Math.round(zoom * 100)}

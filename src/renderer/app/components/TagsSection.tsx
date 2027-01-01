@@ -15,6 +15,7 @@ import { cn } from '@renderer/lib/cn'
 import { useUiStore } from '@renderer/store/store'
 import { Rail as rail, TagsSection as skin } from '@renderer/themes/parts/app'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { buildTagIndex } from '@shared/lib/paperOrder'
 import { derivedTagColor, effectiveTagColor } from '@shared/lib/tagColor'
 import { tagChildrenIndex } from '@shared/lib/tagTree'
@@ -644,7 +645,7 @@ function VirtualTagTree({
       <DragOverlay dropAnimation={null}>
         {pointerTag
           ? (
-              <div className={cn('flex h-8.5 items-center', skin.container4)}>
+              <div data-glass-surface="simulated" className={cn('flex h-8.5 items-center', skin.container4)}>
                 <TagIcon
                   size={14}
                   style={{
@@ -767,6 +768,7 @@ export default function TagsSection({ sideOpen, onHide }: { sideOpen: boolean, o
         />
         <ContextMenu.Portal>
           <ContextMenu.Content className={MENU_PANEL_CLS}>
+            <Surface variant="menu" />
             <ContextMenu.Item className={menuItemCls(false)} onSelect={onHide}>
               隐藏
             </ContextMenu.Item>

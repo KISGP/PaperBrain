@@ -10,6 +10,7 @@ import SubMenu from '@renderer/components/ui/SubMenu'
 import { Textarea } from '@renderer/components/ui/Textarea'
 import { cn } from '@renderer/lib/cn'
 import { AnnotationList as skin } from '@renderer/themes/parts/annotations'
+import Surface from '@renderer/themes/Surface'
 import { type AnnColor, DEFAULT_ANN_COLOR } from '@shared/lib/annColors'
 import { type Annotation, type AnnotationKind } from '@shared/types'
 import { CheckSquare, Merge, Pencil, Square, Trash2 } from 'lucide-react'
@@ -349,6 +350,7 @@ function AnnotationList({
                     </ContextMenu.Trigger>
                     <ContextMenu.Portal>
                       <ContextMenu.Content className={cn('z-50 min-w-30', skin.ContextMenuContent)}>
+                        <Surface variant="menu" />
                         <SubMenu menu={ContextMenu} label="修改批注颜色" icon={<Pencil size={12} className={skin.Pencil} />} panelClassName="min-w-9">
                           <div className={cn('grid grid-cols-2', skin.container3)}>
                             {PALETTE.map(c => (

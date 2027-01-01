@@ -9,6 +9,7 @@ import { firstPageOf } from '@renderer/features/annotations/lib/annotationLayout
 import { cn } from '@renderer/lib/cn'
 import { PageContextMenu as skin } from '@renderer/themes/parts/annotations'
 import { MENU_SEPARATOR_CLS } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { Check, Highlighter, MessageSquare, Trash2, Underline } from 'lucide-react'
 import { createPortal } from 'react-dom'
 
@@ -41,6 +42,7 @@ export default function PageContextMenu({ ov }: { ov: PageAnnotationOverlay }) {
         }}
         onMouseDown={e => e.stopPropagation()}
       >
+        <Surface variant="menu" />
         <div className={cn('flex flex-wrap', skin.container2)}>
           {PALETTE.map(c => (
             <Button

@@ -4,9 +4,11 @@
  */
 
 import { Button } from '@renderer/components/ui/Button'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { pdfBitmapStyle, pdfSurfaceColor, usePdfTheme } from '@renderer/features/pdf/lib/pdfTheme'
 import { cn } from '@renderer/lib/cn'
 import { LinkPreview as skin } from '@renderer/themes/parts/pdf'
+import Surface from '@renderer/themes/Surface'
 import { ArrowUpRight } from 'lucide-react'
 
 export default function LinkPreview({
@@ -49,6 +51,7 @@ export default function LinkPreview({
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
     >
+      <Surface variant="popover" />
       <div className={cn('flex items-center justify-between', skin.divBorderB)}>
         <span className={cn('min-w-0 flex-1', skin.hint)}>
           {kind === 'dest'
@@ -124,7 +127,7 @@ export default function LinkPreview({
             </>
           )
         : (
-            <div className={cn('max-h-31 overflow-y-auto select-text', skin.container2)}>
+            <ScrollPane className={cn('max-h-31 select-text **:data-radix-scroll-area-viewport:max-h-31', skin.container2)}>
               {lines.length
                 ? (
                     lines.map((line) => {
@@ -140,7 +143,7 @@ export default function LinkPreview({
                 : (
                     <span className={skin.hint2}>…</span>
                   )}
-            </div>
+            </ScrollPane>
           )}
     </div>
   )

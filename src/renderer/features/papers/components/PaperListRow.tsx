@@ -2,6 +2,7 @@ import * as ContextMenu from '@radix-ui/react-context-menu'
 import { Button } from '@renderer/components/ui/Button'
 import Checkbox from '@renderer/components/ui/Checkbox'
 import MathText from '@renderer/components/ui/MathText'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@renderer/components/ui/Tooltip'
 import { resolveAttachmentDragFromTransfer } from '@renderer/features/papers/components/attachmentDrag'
 import { TagContentWidthContext } from '@renderer/features/papers/components/ListPane'
@@ -18,6 +19,7 @@ import { cn } from '@renderer/lib/cn'
 import { usedRootFontSize } from '@renderer/lib/rootFontSize'
 import { PaperListRow as skin } from '@renderer/themes/parts/papers'
 import { MENU_PANEL_CLS } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { type TextAttachmentKind } from '@shared/lib/attachmentKinds'
 import { tagPathIn } from '@shared/lib/paperOrder'
 import { effectiveTagColor, tagChipFace } from '@shared/lib/tagColor'
@@ -350,7 +352,7 @@ function TagCell({ p, tagIndex, sepCls, cellStyle }: {
                   className={cn('w-[min(32rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]', skin.TooltipContent)}
                   style={{ boxShadow: 'var(--tag-popover-shadow)' }}
                 >
-                  <div className={cn('flex max-h-[min(60vh,28rem)] flex-wrap overflow-y-auto overscroll-contain', skin.container3)}>
+                  <ScrollPane className={cn('max-h-[min(60vh,28rem)] overscroll-contain **:data-radix-scroll-area-viewport:max-h-[min(60vh,28rem)]', skin.container3)} viewportClassName="flex flex-wrap">
                     {chips.map(c => (
                       <span
                         key={c.id}
@@ -360,7 +362,7 @@ function TagCell({ p, tagIndex, sepCls, cellStyle }: {
                         {c.path}
                       </span>
                     ))}
-                  </div>
+                  </ScrollPane>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -588,6 +590,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
         {onToggleSelect
           ? (
               <Checkbox
+                data-paper-row-select=""
                 checked={isSelected?.(p.id) ?? false}
                 onChange={() => onToggleSelect(p.id)}
                 onClick={e => e.stopPropagation()}
@@ -653,6 +656,7 @@ export const PaperRowContent = React.memo((props: RowProps) => {
         <ContextMenu.Trigger asChild>{body}</ContextMenu.Trigger>
         <ContextMenu.Portal>
           <ContextMenu.Content className={MENU_PANEL_CLS}>
+            <Surface variant="menu" />
             <PaperMenuItems
               M={ContextMenu}
               p={p}

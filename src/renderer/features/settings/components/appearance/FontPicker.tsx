@@ -8,10 +8,12 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { Button } from '@renderer/components/ui/Button'
 import { inputVariants } from '@renderer/components/ui/Input'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { cn } from '@renderer/lib/cn'
 import { ensureOnlineFontCss, registerCustomFont } from '@renderer/lib/fonts'
 import { FontPicker as skin } from '@renderer/themes/parts/settings'
 import { MENU_SEPARATOR_CLS } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { Check, ChevronDown, Plus, Trash2 } from 'lucide-react'
 
 export interface FontOption {
@@ -77,87 +79,24 @@ function FontPicker({
         <DropdownMenu.Content
           align="start"
           sideOffset={4}
-          className={cn('pb-menu z-50 max-h-80 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto', skin.DropdownMenuContent)}
+          className={cn('pb-menu z-50 w-(--radix-dropdown-menu-trigger-width)', skin.DropdownMenuContent)}
         >
-          {/* 跟随系统 */}
-          <DropdownMenu.Item className={ITEM} onSelect={() => onPick('')}>
-            <span className="min-w-0 flex-1">跟随系统</span>
-            {value === '' && <Check size={13} className={cn('flex-none', skin.Check)} />}
-          </DropdownMenu.Item>
+          <Surface variant="menu" />
+          <ScrollPane className="max-h-80 **:data-radix-scroll-area-viewport:max-h-80">
+            {/* 跟随系统 */}
+            <DropdownMenu.Item className={ITEM} onSelect={() => onPick('')}>
+              <span className="min-w-0 flex-1">跟随系统</span>
+              {value === '' && <Check size={13} className={cn('flex-none', skin.Check)} />}
+            </DropdownMenu.Item>
 
-          {/* 预置：常量清单派生（以自身字体渲染，分片 CSS 已启动注入） */}
-          {options
-            .filter(o => o.kind === 'preset')
-            .map(o => (
-              <DropdownMenu.Item
-                key={o.id}
-                className={ITEM}
-                onSelect={() => onPick(o.id)}
-              >
-                <span
-                  className={cn('min-w-0 flex-1', skin.label)}
-                  style={{ fontFamily: o.previewFamily }}
-                >
-                  {o.family}
-                </span>
-                {value === o.id && <Check size={13} className={cn('flex-none', skin.Check)} />}
-              </DropdownMenu.Item>
-            ))}
-
-          {/* 自定义：面板打开时已惰性注册 FontFace，条目以自身字体渲染 */}
-          {options.some(o => o.kind === 'custom')
-            ? (
-                <DropdownMenu.Separator className={MENU_SEPARATOR_CLS} />
-              )
-            : null}
-          {options
-            .filter(o => o.kind === 'custom')
-            .map(o => (
-              <div key={o.id} className="relative">
+            {/* 预置：常量清单派生（以自身字体渲染，分片 CSS 已启动注入） */}
+            {options
+              .filter(o => o.kind === 'preset')
+              .map(o => (
                 <DropdownMenu.Item
+                  key={o.id}
                   className={ITEM}
                   onSelect={() => onPick(o.id)}
-                  onMouseEnter={() => void registerCustomFont(o.id)}
-                >
-                  <span
-                    className={cn('min-w-0 flex-1', skin.label)}
-                    style={{ fontFamily: `pb-custom-${o.id}` }}
-                  >
-                    {o.family}
-                  </span>
-                  {value === o.id && <Check size={13} className={cn('flex-none', skin.Check)} />}
-                  {o.deletable && (
-                    <Button
-                      type="button"
-                      aria-label={`删除字体 ${o.family}`}
-                      variant="ghost"
-                      size="icon-xs"
-                      className={cn('flex-none', skin.hint)}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onDelete(o.id)
-                      }}
-                    >
-                      <Trash2 />
-                    </Button>
-                  )}
-                </DropdownMenu.Item>
-              </div>
-            ))}
-          {/* 在线字体：Google Fonts 按家族添加（css2 直链），hover 惰性注入分片 CSS */}
-          {options.some(o => o.kind === 'online')
-            ? (
-                <DropdownMenu.Separator className={MENU_SEPARATOR_CLS} />
-              )
-            : null}
-          {options
-            .filter(o => o.kind === 'online')
-            .map(o => (
-              <div key={o.id} className="relative">
-                <DropdownMenu.Item
-                  className={ITEM}
-                  onSelect={() => onPick(o.id)}
-                  onMouseEnter={() => void ensureOnlineFontCss(o.family)}
                 >
                   <span
                     className={cn('min-w-0 flex-1', skin.label)}
@@ -166,35 +105,101 @@ function FontPicker({
                     {o.family}
                   </span>
                   {value === o.id && <Check size={13} className={cn('flex-none', skin.Check)} />}
-                  {o.deletable && (
-                    <Button
-                      type="button"
-                      aria-label={`删除字体 ${o.family}`}
-                      variant="ghost"
-                      size="icon-xs"
-                      className={cn('flex-none', skin.hint)}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onDelete(o.id)
-                      }}
-                    >
-                      <Trash2 />
-                    </Button>
-                  )}
                 </DropdownMenu.Item>
-              </div>
-            ))}
+              ))}
 
-          {/* 底部添加入口：本地走系统文件对话框（导入后自动应用最后导入项）；在线走家族名对话框 */}
-          <DropdownMenu.Separator className={MENU_SEPARATOR_CLS} />
-          <DropdownMenu.Item className={ITEM} onSelect={onAddLocal}>
-            <Plus size={13} className={cn('flex-none', skin.Plus)} />
-            <span className="min-w-0 flex-1">添加本地字体</span>
-          </DropdownMenu.Item>
-          <DropdownMenu.Item className={ITEM} onSelect={onAddOnline}>
-            <Plus size={13} className={cn('flex-none', skin.Plus)} />
-            <span className="min-w-0 flex-1">从 Google Fonts 添加</span>
-          </DropdownMenu.Item>
+            {/* 自定义：面板打开时已惰性注册 FontFace，条目以自身字体渲染 */}
+            {options.some(o => o.kind === 'custom')
+              ? (
+                  <DropdownMenu.Separator className={MENU_SEPARATOR_CLS} />
+                )
+              : null}
+            {options
+              .filter(o => o.kind === 'custom')
+              .map(o => (
+                <div key={o.id} className="relative">
+                  <DropdownMenu.Item
+                    className={ITEM}
+                    onSelect={() => onPick(o.id)}
+                    onMouseEnter={() => void registerCustomFont(o.id)}
+                  >
+                    <span
+                      className={cn('min-w-0 flex-1', skin.label)}
+                      style={{ fontFamily: `pb-custom-${o.id}` }}
+                    >
+                      {o.family}
+                    </span>
+                    {value === o.id && <Check size={13} className={cn('flex-none', skin.Check)} />}
+                    {o.deletable && (
+                      <Button
+                        type="button"
+                        aria-label={`删除字体 ${o.family}`}
+                        variant="ghost"
+                        size="icon-xs"
+                        className={cn('flex-none', skin.hint)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onDelete(o.id)
+                        }}
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
+                  </DropdownMenu.Item>
+                </div>
+              ))}
+            {/* 在线字体：Google Fonts 按家族添加（css2 直链），hover 惰性注入分片 CSS */}
+            {options.some(o => o.kind === 'online')
+              ? (
+                  <DropdownMenu.Separator className={MENU_SEPARATOR_CLS} />
+                )
+              : null}
+            {options
+              .filter(o => o.kind === 'online')
+              .map(o => (
+                <div key={o.id} className="relative">
+                  <DropdownMenu.Item
+                    className={ITEM}
+                    onSelect={() => onPick(o.id)}
+                    onMouseEnter={() => void ensureOnlineFontCss(o.family)}
+                  >
+                    <span
+                      className={cn('min-w-0 flex-1', skin.label)}
+                      style={{ fontFamily: o.previewFamily }}
+                    >
+                      {o.family}
+                    </span>
+                    {value === o.id && <Check size={13} className={cn('flex-none', skin.Check)} />}
+                    {o.deletable && (
+                      <Button
+                        type="button"
+                        aria-label={`删除字体 ${o.family}`}
+                        variant="ghost"
+                        size="icon-xs"
+                        className={cn('flex-none', skin.hint)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onDelete(o.id)
+                        }}
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
+                  </DropdownMenu.Item>
+                </div>
+              ))}
+
+            {/* 底部添加入口：本地走系统文件对话框（导入后自动应用最后导入项）；在线走家族名对话框 */}
+            <DropdownMenu.Separator className={MENU_SEPARATOR_CLS} />
+            <DropdownMenu.Item className={ITEM} onSelect={onAddLocal}>
+              <Plus size={13} className={cn('flex-none', skin.Plus)} />
+              <span className="min-w-0 flex-1">添加本地字体</span>
+            </DropdownMenu.Item>
+            <DropdownMenu.Item className={ITEM} onSelect={onAddOnline}>
+              <Plus size={13} className={cn('flex-none', skin.Plus)} />
+              <span className="min-w-0 flex-1">从 Google Fonts 添加</span>
+            </DropdownMenu.Item>
+          </ScrollPane>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

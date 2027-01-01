@@ -4,17 +4,17 @@
   }
 
   & .latex-side-tools {
-    top: calc(var(--reader-tab-height, 0px) + var(--reader-top-gap));
+    top: var(--reader-top-gap);
     margin-inline: var(--spacing);
   }
   & .latex-navigation {
-    margin-top: var(--reader-tab-height, 0px);
-    height: calc(100% - var(--reader-tab-height, 0px));
+    margin-top: 0;
+    height: 100%;
   }
 
   & .latex-proof {
     border-radius: var(--surface-radius);
-    box-shadow: var(--shadow-pb-md);
+    box-shadow: var(--glass-reading-shadow);
   }
 
   & .latex-studio .latex-proof :is([class~="glass:bg-panel"], [class~="glass:bg-panel-soft"]),
@@ -26,7 +26,7 @@
   & .latex-editor-body { border-radius: 0.5rem }
   & .latex-document-header {
     position: absolute;
-    inset: calc(var(--reader-tab-height, 0px) + 0.75rem) 1.25rem auto;
+    inset: 0.75rem 1.25rem auto;
     pointer-events: none;
   }
 
@@ -35,7 +35,7 @@
 
   & .latex-pdf-toolbar {
     position: absolute;
-    top: calc(var(--reader-tab-height, 0px) + 12px);
+    top: 12px;
     left: 50%;
     transform: translateX(-50%);
     width: max-content;

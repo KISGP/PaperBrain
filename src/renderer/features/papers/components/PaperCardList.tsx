@@ -25,6 +25,7 @@ import { DOWNLOAD_KIND_NOUNS, type DownloadTask, tasksByPaper, useDownloads } fr
 import { useUiStore } from '@renderer/store/store'
 import { PaperCardList as skin } from '@renderer/themes/parts/papers'
 import { MENU_PANEL_CLS } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { authorsSummary, authorsText } from '@shared/lib/paperOrder'
 import { type Paper } from '@shared/types'
 import { Pin, X } from 'lucide-react'
@@ -401,6 +402,7 @@ const PaperCard = memo(({
               <ContextMenu.Trigger asChild>{body}</ContextMenu.Trigger>
               <ContextMenu.Portal>
                 <ContextMenu.Content className={MENU_PANEL_CLS}>
+                  <Surface variant="menu" />
                   <PaperMenuItems
                     M={ContextMenu}
                     p={p}

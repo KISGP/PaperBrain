@@ -5,6 +5,7 @@ import { getTabTitle } from '@renderer/features/latex/lib/latexWorkspacePaths'
 import { cn } from '@renderer/lib/cn'
 import { LatexTabStrip as skin } from '@renderer/themes/parts/latex'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { LatexWorkspaceTab } from './LatexDockviewPanels'
 
@@ -109,6 +110,7 @@ export default function LatexTabStrip({ activeFile, tabs }: { activeFile: string
                 </ContextMenu.Trigger>
                 <ContextMenu.Portal>
                   <ContextMenu.Content className={MENU_PANEL_CLS}>
+                    <Surface variant="menu" />
                     <ContextMenu.Item
                       disabled={tabIndex >= openTabs.length - 1}
                       className={cn(menuItemCls(false), 'data-disabled:pointer-events-none', skin.ContextMenuItem)}

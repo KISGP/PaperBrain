@@ -8,7 +8,6 @@ import { initUiMotion } from '@renderer/lib/motion'
 import { queryClient } from '@renderer/lib/queryClient'
 import { themedToastOptions } from '@renderer/lib/toast'
 import { useUiStore } from '@renderer/store/store'
-import { ThemeEffects } from '@renderer/themes/layout'
 import { initUiTheme } from '@renderer/themes/runtime'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, ZOTERO_CONNECTOR_READY_EVENT, type ZoteroConnectorBindFailure } from '@shared/zotero'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -68,7 +67,6 @@ emit(ZOTERO_CONNECTOR_READY_EVENT)
 
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={queryClient}>
-    <ThemeEffects />
     <App />
     <AppToaster
       position="top-center"

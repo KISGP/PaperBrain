@@ -44,8 +44,8 @@ export const AttachmentRows = {
 
 export const BatchBar = {
   btn: 'glass:gap-1 glass:px-2',
-  panel: 'glass:surface-menu glass:p-1 glass:text-base glass:text-text',
-  container: 'glass:surface-clear-toolbar glass:gap-1 glass:px-2 glass:py-1',
+  panel: 'glass:p-1 glass:text-base glass:text-text',
+  container: 'glass:gap-1 glass:px-2 glass:py-1',
   hint: 'glass:mr-0.5 glass:text-faint glass:hover:text-muted',
   secondary: 'glass:px-1 glass:text-sm glass:text-muted',
   label: 'glass:text-text glass:tabular-nums',
@@ -81,12 +81,12 @@ export const InspectorDrawer = {
   divBgTransparent: 'glass:bg-transparent glass:transition-colors glass:hover:bg-accent-line/70 glass:active:bg-accent/50',
   container4: 'glass:mt-2 glass:text-base glass:text-text',
   secondary4: 'glass:mt-2 glass:text-sm glass:leading-relaxed glass:text-muted',
-  aside: 'glass:surface-inspector glass:border-0 glass:p-0',
+  aside: 'glass:border-0 glass:p-0',
   empty: 'glass:gap-2 glass:border-l glass:border-panel-border glass:bg-panel glass:px-6',
   PanelRight: 'glass:text-faint',
   hint2: 'glass:text-sm glass:leading-relaxed glass:text-faint',
   divBgBlack: 'glass:bg-black/20',
-  aside2: 'glass:surface-inspector',
+  aside2: '',
   Spinner2: 'glass:size-5 glass:text-faint',
 }
 
@@ -259,7 +259,7 @@ export const TranslateRangeDialog = {
 }
 
 export const VenueCombobox = {
-  container: 'glass:surface-menu glass:mt-1 glass:p-1 glass:text-base',
+  container: 'glass:mt-1 glass:p-1 glass:text-base',
   container2: 'glass:gap-2 glass:rounded glass:px-2 glass:py-1.5',
   container3: 'glass:bg-hover',
   action: 'glass:hover:bg-hover',
@@ -298,7 +298,7 @@ export const AttachmentsSection = {
 }
 
 export const BibtexButton = {
-  container: 'glass:surface-popover glass:mt-1 glass:p-2',
+  container: 'glass:mt-1 glass:p-2',
   hint: 'glass:gap-1.5 glass:px-1 glass:py-2 glass:text-sm glass:text-faint',
   RefreshCw: 'glass:animate-spin',
   container2: 'glass:gap-2 glass:p-1',
@@ -353,7 +353,7 @@ export const GroupEditor = {
   action: 'glass:rounded-full glass:text-faint glass:hover:bg-danger-soft glass:hover:text-danger-text',
   Input: 'glass:rounded-full glass:border-accent-line glass:px-3 glass:py-0 glass:text-sm',
   Chip: 'glass:gap-1 glass:text-muted',
-  container2: 'glass:surface-menu glass:mt-1 glass:p-1',
+  container2: 'glass:mt-1 glass:p-1',
   action2: 'glass:gap-1.5 glass:px-2 glass:py-1.25 glass:text-sm',
   action3: 'glass:bg-hover',
   label: 'glass:truncate',
@@ -379,7 +379,7 @@ export const ProgressRing = {
   svg: 'glass:-rotate-90',
   circle: 'glass:transition-[stroke-dasharray] glass:duration-200',
   label: 'glass:tabular-nums',
-  container: 'glass:surface-popover glass:mt-1 glass:p-2.5',
+  container: 'glass:mt-1 glass:p-2.5',
   secondary: 'glass:mb-1.5 glass:text-xs glass:text-muted',
   label2: 'glass:text-text glass:tabular-nums',
   action2: 'glass:mt-1.5',
@@ -393,7 +393,7 @@ export const TagEditor = {
   container: 'glass:mb-1.5 glass:gap-1.5',
   Input: 'glass:rounded-full glass:border-accent-line glass:px-3 glass:py-0 glass:text-sm',
   Chip: 'glass:gap-1 glass:text-muted',
-  container2: 'glass:surface-menu glass:mt-1 glass:p-1',
+  container2: 'glass:mt-1 glass:p-1',
   action: 'glass:gap-1.5 glass:px-2 glass:py-1.25 glass:text-sm',
   action2: 'glass:bg-hover',
   label: 'glass:truncate',

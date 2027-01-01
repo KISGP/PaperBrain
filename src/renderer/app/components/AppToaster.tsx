@@ -1,6 +1,7 @@
 import { Button } from '@renderer/components/ui/Button'
 import { cn } from '@renderer/lib/cn'
 import { AppToaster as skin } from '@renderer/themes/parts/app'
+import Surface from '@renderer/themes/Surface'
 import { X } from 'lucide-react'
 import toast, { ToastBar, Toaster, type ToasterProps } from 'react-hot-toast'
 
@@ -11,6 +12,7 @@ export default function AppToaster(props: Omit<ToasterProps, 'children'>) {
         <ToastBar toast={item} position={item.position ?? props.position}>
           {({ icon, message }) => (
             <>
+              <Surface variant="toast" />
               {icon}
               <div className="min-w-0 flex-1 wrap-anywhere select-text">
                 {message}

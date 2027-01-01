@@ -4,6 +4,7 @@
  */
 
 import { Button } from '@renderer/components/ui/Button'
+import ScrollPane from '@renderer/components/ui/ScrollPane'
 import { Textarea } from '@renderer/components/ui/Textarea'
 import { ChatInputLight } from '@renderer/features/agent/components/ai/chat-input-light'
 import { ModelReasoningMenu } from '@renderer/features/agent/components/ai/model-reasoning-menu'
@@ -15,13 +16,14 @@ import { cn } from '@renderer/lib/cn'
 import { isImeComposing } from '@renderer/lib/imeGuard'
 import { logger } from '@renderer/lib/logger'
 import { chatInputCard as skin } from '@renderer/themes/parts/agent'
+import Surface from '@renderer/themes/Surface'
 import { type AgentContextUsage, type AgentModeState } from '@shared/types'
 import { ArrowUp, Check, ChevronDown, ImageOff, Loader, Paperclip, RefreshCw, ShieldAlert, Square, X } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Zmage from 'react-zmage'
 
 const MENU_CLS
-  = `absolute bottom-full left-0 z-30 min-w-[190px] max-h-72 overflow-y-auto ${skin.MENUCLS}`
+  = `absolute bottom-full left-0 z-30 min-w-[190px] ${skin.MENUCLS}`
 /**
  * @description 取配置项里当前选中的模型显示名（兼容扁平与分组两结构）。
  */
@@ -229,6 +231,7 @@ function ChatInputCardBody({
         onAddImages(Array.from(e.dataTransfer.files))
       }}
     >
+      <Surface variant="field" />
       <ChatInputLight active={maxed} charge={chargeRef} />
       {onAddImages && (
         <input
@@ -395,44 +398,47 @@ function ChatInputCardBody({
               </Button>
               {seg === 'mode' && hasModeMenu && (
                 <div className={MENU_CLS}>
-                  {activeModeOption
-                    ? modeChoices.map(choice => (
-                        <Button
-                          variant="ghost"
-                          key={choice.value}
-                          type="button"
-                          onClick={() => {
-                            setSeg(null)
-                            logger().info(`[agent-mode] 用户选择 configId=${activeModeOption.id} value=${choice.value}`)
-                            onModeOptionChange?.(activeModeOption.id, choice.value)
-                          }}
-                          className={cn('flex w-full cursor-pointer items-center justify-between text-left', skin.action4, isFullAccessMode(choice.value, choice.name) && skin.ButtonTextDangerText)}
-                        >
-                          <span className={skin.label2}>
-                            {choice.group
-                              ? `${choice.group} · ${agentModeLabel(choice.name)}`
-                              : agentModeLabel(choice.name)}
-                          </span>
-                          {choice.value === activeModeOption.currentValue && <Check size={12} className={cn('flex-none', skin.Check, isFullAccessMode(choice.value, choice.name) && skin.Check2)} />}
-                        </Button>
-                      ))
-                    : nativeModes.map(mode => (
-                        <Button
-                          variant="ghost"
-                          key={mode.id}
-                          type="button"
-                          onClick={() => {
-                            setSeg(null)
-                            logger().info(`[agent-mode] 用户选择 modeId=${mode.id}`)
-                            onModeChange?.(mode.id)
-                          }}
-                          className={cn('flex w-full cursor-pointer items-center justify-between text-left', skin.action4, isFullAccessMode(mode.id, mode.name) && skin.ButtonTextDangerText)}
-                          title={mode.description}
-                        >
-                          <span className={skin.label2}>{agentModeLabel(mode.name)}</span>
-                          {mode.id === modeState?.currentModeId && <Check size={12} className={cn('flex-none', skin.Check, isFullAccessMode(mode.id, mode.name) && skin.Check2)} />}
-                        </Button>
-                      ))}
+                  <Surface variant="menu" />
+                  <ScrollPane className="max-h-72 **:data-radix-scroll-area-viewport:max-h-72">
+                    {activeModeOption
+                      ? modeChoices.map(choice => (
+                          <Button
+                            variant="ghost"
+                            key={choice.value}
+                            type="button"
+                            onClick={() => {
+                              setSeg(null)
+                              logger().info(`[agent-mode] 用户选择 configId=${activeModeOption.id} value=${choice.value}`)
+                              onModeOptionChange?.(activeModeOption.id, choice.value)
+                            }}
+                            className={cn('flex w-full cursor-pointer items-center justify-between text-left', skin.action4, isFullAccessMode(choice.value, choice.name) && skin.ButtonTextDangerText)}
+                          >
+                            <span className={skin.label2}>
+                              {choice.group
+                                ? `${choice.group} · ${agentModeLabel(choice.name)}`
+                                : agentModeLabel(choice.name)}
+                            </span>
+                            {choice.value === activeModeOption.currentValue && <Check size={12} className={cn('flex-none', skin.Check, isFullAccessMode(choice.value, choice.name) && skin.Check2)} />}
+                          </Button>
+                        ))
+                      : nativeModes.map(mode => (
+                          <Button
+                            variant="ghost"
+                            key={mode.id}
+                            type="button"
+                            onClick={() => {
+                              setSeg(null)
+                              logger().info(`[agent-mode] 用户选择 modeId=${mode.id}`)
+                              onModeChange?.(mode.id)
+                            }}
+                            className={cn('flex w-full cursor-pointer items-center justify-between text-left', skin.action4, isFullAccessMode(mode.id, mode.name) && skin.ButtonTextDangerText)}
+                            title={mode.description}
+                          >
+                            <span className={skin.label2}>{agentModeLabel(mode.name)}</span>
+                            {mode.id === modeState?.currentModeId && <Check size={12} className={cn('flex-none', skin.Check, isFullAccessMode(mode.id, mode.name) && skin.Check2)} />}
+                          </Button>
+                        ))}
+                  </ScrollPane>
                 </div>
               )}
             </div>

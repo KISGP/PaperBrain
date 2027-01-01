@@ -16,6 +16,7 @@ import { readSidebarOrder, type SidebarSectionId } from '@renderer/lib/sidebarSe
 import { useUiStore, type View } from '@renderer/store/store'
 import { Rail as skin } from '@renderer/themes/parts/app'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { isCloudDocsProvider } from '@shared/cloudDocs/provider'
 import { normalizeSidebarRecentLimit } from '@shared/lib/settingsMeta'
 import { useQuery } from '@tanstack/react-query'
@@ -178,6 +179,7 @@ function CollapsedCloudDocsMenu({ providers, view, active, onSelect }: {
               event.preventDefault()
           }}
         >
+          <Surface variant="menu" />
           {providers.map(({ id, label: serviceLabel, icon }) => (
             <Button
               key={id}
@@ -332,6 +334,7 @@ export default function Rail() {
           const hideMenu = (
             <ContextMenu.Portal>
               <ContextMenu.Content className={MENU_PANEL_CLS}>
+                <Surface variant="menu" />
                 <ContextMenu.Item className={menuItemCls(false)} onSelect={() => hideNavItem(key)}>
                   隐藏
                 </ContextMenu.Item>
@@ -484,13 +487,16 @@ export default function Rail() {
         event.preventDefault()
       }}
     >
+      {sideOpen && <Surface variant="rail" />}
       <div className="rail-navigation contents">
+        {!sideOpen && <Surface variant="rail" />}
         <RailMenuGroup>{navigation}</RailMenuGroup>
       </div>
       <div className={cn('rail-footer-divider flex-none', skin.footerDivider)} />
 
       {/* 底部动作区 */}
       <div className={cn('rail-footer', skin.footer)}>
+        {!sideOpen && <Surface variant="rail" />}
         {!sideOpen
           ? (
               <RailProgressBadge allowMultipleExpanded={settings.listMultiExpand !== false} />

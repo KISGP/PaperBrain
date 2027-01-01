@@ -13,6 +13,7 @@ import { readBooleanPreference, readEnumPreference, writeBooleanPreference, writ
 import { type CanvasSnapshot, type ContextMenuState, type WhiteboardActions, type WhiteboardCanvasProps, type WhiteboardEdge, type WhiteboardNode } from '@renderer/features/whiteboard/types'
 import { cn } from '@renderer/lib/cn'
 import { WhiteboardCanvas as skin } from '@renderer/themes/parts/whiteboard'
+import Surface from '@renderer/themes/Surface'
 import { Background, BackgroundVariant, type Connection, ConnectionLineType, ConnectionMode, type FinalConnectionState, MarkerType, type OnConnectStartParams, ReactFlow, reconnectEdge, SelectionMode, useReactFlow, useReactFlowStoreApi, type XYPosition } from '@xyflow/react'
 import { AlignHorizontalJustifyCenter, BoxSelect, FilePlus2, FolderPlus, Grid3X3, Magnet, Maximize2, Palette, Redo2, Search, Square, SquareDashed, SquareSlash, Trash2, Undo2 } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -799,6 +800,7 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content align="start" sideOffset={4} className={cn('z-50', skin.DropdownMenuContent)}>
+              <Surface variant="menu" />
               <div className={cn('grid grid-cols-3', skin.container)}>
                 {WHITEBOARD_COLORS.map(color => (
                   <DropdownMenu.Item
@@ -1085,6 +1087,7 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
       )}
 
       <div className={cn('canvas-tools absolute top-3 left-3 z-10 flex items-center', skin.container2)}>
+        <Surface variant="toolbar" />
         <button
           type="button"
           className={WHITEBOARD_TOOL_CLASS}
@@ -1163,6 +1166,7 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
       </div>
 
       <div className={cn('canvas-tools absolute top-3 right-3 z-10', skin.container3)}>
+        <Surface variant="toolbar" />
         <button
           type="button"
           className={WHITEBOARD_TOOL_CLASS}
@@ -1187,6 +1191,7 @@ export function WhiteboardCanvas({ paperId, fileName, nodes, edges, viewport, vi
 
       {contextMenu && (
         <div className={cn('absolute z-20 min-w-44', skin.container4)} style={{ left: contextMenu.x, top: contextMenu.y }} onClick={event => event.stopPropagation()}>
+          <Surface variant="menu" />
           <button type="button" className={WHITEBOARD_MENU_ITEM_CLASS} onClick={() => addTextAt(contextMenu.canvasX, contextMenu.canvasY)}>
             <FilePlus2 size={15} />
             新建文本卡片

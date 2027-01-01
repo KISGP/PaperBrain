@@ -14,6 +14,7 @@ import { cn } from '@renderer/lib/cn'
 import { useUiStore } from '@renderer/store/store'
 import { Rail as rail, RecentSection as skin } from '@renderer/themes/parts/app'
 import { MENU_PANEL_CLS, menuItemCls } from '@renderer/themes/shared/menu'
+import Surface from '@renderer/themes/Surface'
 import { type Paper } from '@shared/types'
 import { useQuery } from '@tanstack/react-query'
 import { FileText, History } from 'lucide-react'
@@ -77,6 +78,7 @@ export default function RecentSection({
   const hideMenu = (
     <ContextMenu.Portal>
       <ContextMenu.Content className={MENU_PANEL_CLS}>
+        <Surface variant="menu" />
         <ContextMenu.Item className={menuItemCls(false)} onSelect={onHide}>
           隐藏
         </ContextMenu.Item>
