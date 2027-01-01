@@ -7,16 +7,12 @@ import { useThemeLayout } from '@renderer/themes/layout'
 import { PdfToolbar as skin } from '@renderer/themes/parts/pdf'
 import { MENU_PANEL_CLS, MENU_SEPARATOR_CLS, menuItemCls } from '@renderer/themes/shared/menu'
 import Surface from '@renderer/themes/Surface'
-import { EXTRACT_MODEL_LABELS } from '@shared/extractModels'
 import { BookOpen, Eye, EyeOff, Flashlight, GalleryHorizontal, Lambda, Maximize2, MessagesSquare, MoreHorizontal, PanelLeft, PanelRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type PdfToolbarProps, TB } from './toolbar/toolbar'
 import { useAnnotationTools } from './toolbar/useAnnotationTools'
 import { useThemeMenu } from './toolbar/useThemeMenu'
 import { ZoomControls } from './toolbar/ZoomControls'
-
-/** 模型未装时禁用钮的提示尾缀（下载入口在设置页）。 */
-const MODEL_DOWNLOAD_HINT = '，前往设置 → 检测与提取 → 模型下载'
 
 /**
  * @description 溢出收缩阈值表：值 = 收起该工具所需的 hiddenToolCount 下限（1 起且不重复），
@@ -311,11 +307,6 @@ export default function PdfToolbar({
               <Menu.CheckboxItem
                 className={menuItemCls(formulaPickEnabled)}
                 checked={formulaPickEnabled}
-                title={
-                  formulaModelMissing
-                    ? `公式点击识别：需要${EXTRACT_MODEL_LABELS.layout}和${EXTRACT_MODEL_LABELS.formula}（未安装）${MODEL_DOWNLOAD_HINT}`
-                    : undefined
-                }
                 disabled={!pageCount || formulaModelMissing}
                 onSelect={onToggleFormulaPick}
               >
@@ -328,11 +319,6 @@ export default function PdfToolbar({
               <Menu.CheckboxItem
                 className={menuItemCls(attachHitEnabled)}
                 checked={attachHitEnabled}
-                title={
-                  layoutModelMissing
-                    ? `添加到聊天：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
-                    : undefined
-                }
                 disabled={!pageCount || layoutModelMissing}
                 onSelect={onToggleAttachHit}
               >
@@ -345,11 +331,6 @@ export default function PdfToolbar({
               <Menu.CheckboxItem
                 className={menuItemCls(imagePreviewEnabled)}
                 checked={imagePreviewEnabled}
-                title={
-                  layoutModelMissing
-                    ? `图表全屏预览：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
-                    : undefined
-                }
                 disabled={!pageCount || layoutModelMissing}
                 onSelect={onToggleImagePreview}
               >
@@ -384,11 +365,7 @@ export default function PdfToolbar({
             className={cn(TB, sidebarOpen && skin.activeTool)}
             aria-label={sidebarOpen ? '收起侧边栏' : '展开侧边栏'}
             aria-pressed={sidebarOpen}
-            title={
-              sidebarOpen
-                ? '侧边栏：显示中（点击收起）'
-                : '侧边栏：已收起（点击展开）'
-            }
+            title="侧边栏"
             disabled={!pageCount}
             onClick={onToggleSidebar}
           >
@@ -422,7 +399,7 @@ export default function PdfToolbar({
               className={cn(TB, viewMode === 'dual' && skin.activeTool)}
               aria-label="双栏视图"
               aria-pressed={viewMode === 'dual'}
-              title="双栏视图（纵向滚动，1-2 / 3-4 配对）"
+              title="双栏视图"
               disabled={!pageCount}
               onClick={onToggleDual}
             >
@@ -438,7 +415,7 @@ export default function PdfToolbar({
               )}
               aria-label="横向滚动"
               aria-pressed={viewMode === 'horizontal'}
-              title="横向滚动（单行排列，滚轮即横滚）"
+              title="横向滚动"
               disabled={!pageCount}
               onClick={onToggleHorizontal}
             >
@@ -454,11 +431,7 @@ export default function PdfToolbar({
               className={cn(TB, annotationsVisible && skin.activeTool)}
               aria-label={annotationsVisible ? '隐藏批注' : '显示批注'}
               aria-pressed={annotationsVisible}
-              title={
-                annotationsVisible
-                  ? '批注：显示中（点击隐藏）'
-                  : '批注：已隐藏（点击显示）'
-              }
+              title="批注"
               onClick={onToggleAnnotations}
             >
               {annotationsVisible
@@ -480,11 +453,7 @@ export default function PdfToolbar({
               className={cn(TB, laserOn && skin.activeLaser)}
               aria-label={laserOn ? '关闭激光笔指读' : '激光笔指读'}
               aria-pressed={laserOn}
-              title={
-                laserOn
-                  ? '激光笔指读：开启中（点击关闭；按住拖动出轨迹，滚轮/滚动条照常滚页）'
-                  : '激光笔指读（按住拖动出轨迹，滚轮/滚动条照常滚页）'
-              }
+              title="激光笔指读"
               disabled={!pageCount}
               onClick={onToggleLaser}
             >
@@ -497,13 +466,7 @@ export default function PdfToolbar({
               className={cn(TB, imagePreviewEnabled && skin.activeTool)}
               aria-label={imagePreviewEnabled ? '关闭图表点击全屏预览' : '开启图表点击全屏预览'}
               aria-pressed={imagePreviewEnabled}
-              title={
-                layoutModelMissing
-                  ? `图表全屏预览：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
-                  : imagePreviewEnabled
-                    ? '图表全屏预览：开启（点击图表区域直开全屏；点击关闭）'
-                    : '图表全屏预览：关闭（点击开启）'
-              }
+              title="图表全屏预览"
               disabled={!pageCount || layoutModelMissing}
               onClick={onToggleImagePreview}
             >
@@ -516,13 +479,7 @@ export default function PdfToolbar({
               className={cn(TB, attachHitEnabled && skin.activeTool)}
               aria-label={attachHitEnabled ? '关闭添加到聊天区域入口' : '开启添加到聊天区域入口'}
               aria-pressed={attachHitEnabled}
-              title={
-                layoutModelMissing
-                  ? `添加到聊天：需要${EXTRACT_MODEL_LABELS.layout}（未安装）${MODEL_DOWNLOAD_HINT}`
-                  : attachHitEnabled
-                    ? '添加到聊天：开启（悬停图表/公式区域出高亮，右键可添加到聊天；点击关闭）'
-                    : '添加到聊天：关闭（点击开启）'
-              }
+              title="添加到聊天"
               disabled={!pageCount || layoutModelMissing}
               onClick={onToggleAttachHit}
             >
@@ -537,13 +494,7 @@ export default function PdfToolbar({
                 formulaPickEnabled ? '关闭公式点击识别' : '开启公式点击识别'
               }
               aria-pressed={formulaPickEnabled}
-              title={
-                formulaModelMissing
-                  ? `公式点击识别：需要${EXTRACT_MODEL_LABELS.layout}和${EXTRACT_MODEL_LABELS.formula}（未安装）${MODEL_DOWNLOAD_HINT}`
-                  : formulaPickEnabled
-                    ? '公式点击识别：开启（点击关闭）'
-                    : '公式点击识别：关闭（点击开启）'
-              }
+              title="公式点击识别"
               disabled={!pageCount || formulaModelMissing}
               onClick={onToggleFormulaPick}
             >
@@ -574,13 +525,7 @@ export default function PdfToolbar({
               : '展开右侧面板'
         }
         aria-pressed={rightPanelOpen || !!agentUndocked}
-        title={
-          agentUndocked
-            ? 'Agent 聊天已弹出为独立窗口（点击收回停靠）'
-            : rightPanelOpen
-              ? '右侧面板：显示中（点击收起）'
-              : '右侧面板：已收起（点击展开）'
-        }
+        title="右侧面板"
         onClick={onToggleRightPanel}
       >
         <ToolbarBackdrop reading />

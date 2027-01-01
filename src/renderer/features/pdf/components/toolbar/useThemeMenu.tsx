@@ -54,7 +54,7 @@ export function useThemeMenu() {
           ref={themeButtonRef}
           className={TB}
           aria-label="PDF 页面主题"
-          title={`PDF 页面主题：${current.label}（点击选择）`}
+          title="PDF 页面主题"
         >
           <Palette />
         </Button>

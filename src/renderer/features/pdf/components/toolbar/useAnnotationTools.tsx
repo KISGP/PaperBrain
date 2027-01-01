@@ -73,9 +73,7 @@ export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, 
           : undefined}
         aria-label={label}
         aria-pressed={active}
-        title={active
-          ? `${label}：选中文字直接创建（再点退出）`
-          : `${label}：点击激活，选中文字直接创建`}
+        title={label}
         onClick={toggle}
       >
         <Icon />
@@ -117,7 +115,7 @@ export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, 
           : undefined}
         aria-label={textActive ? '关闭文字标注' : '文字标注'}
         aria-pressed={textActive}
-        title={textActive ? '文字标注：开启中（点击页面放置文本框，再点退出）' : '文字标注（点击激活，再点击页面放置文本框）'}
+        title="文字标注"
         disabled={!pageCount}
         onClick={toggleText}
       >
@@ -156,11 +154,7 @@ export function useAnnotationTools({ pageCount, annMode, setAnnMode, lastColor, 
           aria-label={penActive ? '关闭画笔涂写' : '画笔涂写'}
           aria-pressed={penActive}
           aria-expanded={penActive}
-          title={
-            penActive
-              ? '画笔涂写：开启中（点击关闭；按住拖动出笔迹，1 秒内连续笔画记为同一条批注）'
-              : '画笔涂写（点击激活，按住拖动出笔迹；面板可调色/粗细/笔型参数）'
-          }
+          title="画笔涂写"
           disabled={!pageCount}
           onClick={togglePen}
         >

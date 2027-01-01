@@ -19,6 +19,7 @@ export function ZoomControls({ pageCount, page, goPage, engine, setScale, onFitW
           variant="ghost"
           className={TB}
           aria-label="上一页"
+          title="上一页"
           onClick={() => goPage(page - 1)}
           disabled={!pageCount}
         >
@@ -39,6 +40,7 @@ export function ZoomControls({ pageCount, page, goPage, engine, setScale, onFitW
           variant="ghost"
           className={TB}
           aria-label="下一页"
+          title="下一页"
           onClick={() => goPage(page + 1)}
           disabled={!pageCount}
         >
@@ -51,6 +53,7 @@ export function ZoomControls({ pageCount, page, goPage, engine, setScale, onFitW
           variant="ghost"
           className={TB}
           aria-label="缩小"
+          title="缩小"
           onClick={() => setScale(s => Math.max(0.4, +(s - 0.2).toFixed(2)))}
         >
           <Minus />
@@ -63,6 +66,7 @@ export function ZoomControls({ pageCount, page, goPage, engine, setScale, onFitW
           variant="ghost"
           className={TB}
           aria-label="放大"
+          title="放大"
           onClick={() => setScale(s => Math.min(4, +(s + 0.2).toFixed(2)))}
         >
           <Plus />
