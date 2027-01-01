@@ -18,11 +18,13 @@ import {
   broadcastUiStyle,
   broadcastUiTheme,
   broadcastUiThemeScheme,
+  broadcastUiThemeTransition,
   normalizeTheme,
   THEME_OPTIONS,
+  useThemeTransition,
   useUiStyle,
 } from '@renderer/themes/runtime'
-import { UI_STYLE, type UiStyle } from '@shared/lib/settingsMeta'
+import { THEME_TRANSITION, UI_STYLE, type UiStyle } from '@shared/lib/settingsMeta'
 import {
   customSchemePair,
   customSchemeRef,
@@ -78,6 +80,7 @@ export default function ThemeSection() {
     }
   }
   const themeSetting = normalizeTheme(settings.theme)
+  const themeTransition = useThemeTransition()
   const customSchemes = normalizeCustomSchemes(settings.themeSchemeCustom)
   const schemeRef = normalizeThemeSchemeRef(settings.themeScheme)
   const themeScheme
@@ -95,6 +98,13 @@ export default function ThemeSection() {
       return
     void saveSetting({ theme: v })
     void broadcastUiTheme(v)
+  }
+
+  const saveThemeTransition = async (v: typeof THEME_TRANSITION.options[number]['value']) => {
+    if (v === themeTransition)
+      return
+    if (await saveSetting({ themeTransition: v }))
+      broadcastUiThemeTransition(v)
   }
 
   // 配色方案即时生效：本窗先应用并广播，库写入与配置刷新随后跟上
@@ -215,6 +225,20 @@ export default function ThemeSection() {
               onChange={saveThemeScheme}
               onCreate={() => setSchemeEditor({ scheme: null })}
               onEdit={scheme => setSchemeEditor({ scheme })}
+            />
+          )}
+        />
+      </SectionCard>
+      <GroupCaption>主题切换</GroupCaption>
+      <SectionCard>
+        <SettingRow
+          label="切换效果"
+          control={(
+            <Segmented
+              label="切换效果"
+              value={themeTransition}
+              options={THEME_TRANSITION.options}
+              onChange={value => void saveThemeTransition(value)}
             />
           )}
         />

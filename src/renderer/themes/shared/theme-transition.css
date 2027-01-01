@@ -1,0 +1,63 @@
+:root[data-theme-transition="liquid-glass"] {
+  & * {
+    view-transition-name: none;
+  }
+
+  & .theme-transition-toggle-icon {
+    view-transition-name: theme-icon;
+  }
+
+  & .theme-transition-sweep {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    view-transition-name: theme-band;
+  }
+
+  &::view-transition-group(theme-band) {
+    z-index: 2;
+    translate: 0 -100%;
+    background:
+      radial-gradient(ellipse 65% 40% at 100% 30%, rgb(127 79 255 / 62%), transparent),
+      radial-gradient(ellipse 110% 100% at 50% -50%,
+        transparent 58%, rgb(172 174 255 / 32%) 78%,
+        rgb(83 121 255 / 96%) 100%, rgb(50 116 245 / 55%) 112%,
+        rgb(43 147 221 / 10%) 128%, transparent 140%);
+  }
+
+  &[data-theme="dark"]::view-transition-group(theme-band) {
+    background:
+      radial-gradient(ellipse 65% 40% at 100% 30%, rgb(142 83 222 / 55%), transparent),
+      radial-gradient(ellipse 110% 100% at 50% -50%,
+        transparent 58%, rgb(112 78 183 / 42%) 78%,
+        rgb(225 108 139 / 96%) 100%, rgb(255 161 96 / 60%) 112%,
+        rgb(255 200 136 / 15%) 128%, transparent 140%);
+  }
+
+  &::view-transition {
+    pointer-events: none;
+  }
+
+  &::view-transition-group(*),
+  &::view-transition-old(*),
+  &::view-transition-new(*) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  &::view-transition-old(root) {
+    z-index: 1;
+    mask-image: radial-gradient(ellipse 110% 33.3333% at 50% 16.6667%, transparent 88%, black 112%);
+    mask-size: 100% 300%;
+    mask-position: 0 100%;
+    mask-repeat: no-repeat;
+  }
+
+  &::view-transition-group(theme-icon) {
+    z-index: 3;
+  }
+
+  &::view-transition-old(theme-icon) {
+    display: none;
+  }
+}

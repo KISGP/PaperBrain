@@ -3,6 +3,7 @@
 @import "./shared/theme-default.generated.css";
 @import "./shared/tokens.css";
 @import "./shared/base.css";
+@import "./shared/theme-transition.css";
 @import "./shared/pdf.css";
 @import "./shared/button-group.css";
 @import "./classic/index.css";

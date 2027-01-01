@@ -93,6 +93,7 @@ function ThemeMorphIcon({ dark }: { dark: boolean }) {
       viewBox="0 0 25 25"
       fill="none"
       aria-hidden="true"
+      className="theme-transition-toggle-icon"
     >
       {SUN_PATHS.map((d, i) => (
         <path

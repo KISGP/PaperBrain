@@ -5,16 +5,58 @@
 import { type Deps } from '@main/app/backend'
 import { recordItemAccess } from '@main/app/workflows/recordItemAccess'
 import { listAttachments } from '@main/domains/attachments'
-import { allReaderWebContents, attachmentMenuItems, buildAttachmentMenuTree, dragEnd, dragMove, dragStart, enterSplit, exitSplit, focusedPaperTab, focusTab, followAttachmentMove, getTabContextMenuState, markDocCloseReady, markLatexWorkspaceReady, moveTabsToNewWindow, readerPageReady, reloadTab, reorderTabs, requestCloseTab, requestCloseTabs, resolveEditorCloseRequest, sendToShell, setDocClosedHook, setFocusedSlot, setPaperReadHook, setSplitRatio, shells, splitPicker, splitTabs, swapSplit, syncTabOverlay, tabBarReady, tabOverlays } from '@main/tabs'
+import { allReaderWebContents, attachmentMenuItems, buildAttachmentMenuTree, dragEnd, dragMove, dragStart, enterSplit, exitSplit, focusedPaperTab, focusTab, followAttachmentMove, getTabContextMenuState, markDocCloseReady, markLatexWorkspaceReady, moveTabsToNewWindow, readerPageReady, reloadTab, reorderTabs, requestCloseTab, requestCloseTabs, resolveEditorCloseRequest, sendToShell, setDocClosedHook, setFocusedSlot, setPaperReadHook, setSplitRatio, shells, splitPicker, splitTabs, swapSplit, syncTabOverlay, tabBarReady, tabOverlays, tabs } from '@main/tabs'
 import { closeForDoc, markAttachReady } from '@main/windows/chatWindow'
 import { getMainWindow } from '@main/windows/mainWindow'
 import { syncWindowBackgrounds } from '@main/windows/theme'
+import { type ThemeSweepFrame } from '@shared/events'
 import { TABS_CHANGED_EVENT } from '@shared/readerTabs'
 import { ZOTERO_CONNECTOR_BIND_FAILURE_EVENT, ZOTERO_CONNECTOR_READY_EVENT } from '@shared/zotero'
-import { BrowserWindow, clipboard, ipcMain, Menu } from 'electron'
+import { BrowserWindow, clipboard, ipcMain, Menu, type WebContentsView } from 'electron'
 import log from 'electron-log/main'
 
 const pickerLog = log.scope('tab-attachments-picker')
+
+/**
+ * @description 在同一次布局快照中分发整窗坐标，预留首帧采集时间，晚就绪的视图按时间戳追帧。
+ */
+function broadcastThemeChange(payload: Record<string, unknown>): void {
+  const startAt = Date.now() + 80
+  const frames = new Map<number, ThemeSweepFrame>()
+  const message = (frame?: ThemeSweepFrame) => ({
+    event: 'theme-changed',
+    payload: { setting: payload.setting, animated: payload.animated === true, frame },
+  })
+  const sendView = (view: WebContentsView, shellId: number) => {
+    if (view.webContents.isDestroyed())
+      return
+    const frame = frames.get(shellId)
+    view.webContents.send('event', message(frame && {
+      ...frame,
+      bounds: view.getBounds(),
+    }))
+  }
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (win.isDestroyed())
+      continue
+    const id = win.webContents.id
+    if (payload.animated === true && shells.has(id)) {
+      const [width, height] = win.getContentSize()
+      frames.set(id, {
+        startAt,
+        width,
+        height,
+        bounds: { x: 0, y: 0, width, height },
+      })
+    }
+    win.webContents.send('event', message(frames.get(id)))
+    const overlay = tabOverlays.get(id)
+    if (overlay)
+      sendView(overlay, id)
+  }
+  for (const tab of tabs.values())
+    sendView(tab.view, tab.shellId)
+}
 
 type FileChangeHook = (paperId: string, fileNames?: string[]) => void
 let fileChangeHook: FileChangeHook | null = null
@@ -410,7 +452,7 @@ export function installEventChannel(getDeps: () => Deps | null): void {
         break
       case 'theme-changed': {
         // 主题跨窗同步：转播给全部窗口/阅读标签，并同步原生窗口底色
-        broadcast('event', { event, payload })
+        broadcastThemeChange(pl)
         syncWindowBackgrounds()
         return
       }

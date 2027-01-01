@@ -30,11 +30,13 @@ import {
   normalizeInspectorMode,
   normalizeRailWidth,
   normalizeSidebarRecentLimit,
+  normalizeThemeTransition,
   normalizeUiFontSize,
   normalizeUiMotion,
   normalizeWordbookLayout,
   SEARCH_CACHE_TTL_DEF,
   SIDEBAR_RECENT_LIMIT,
+  THEME_TRANSITION,
   TRANSLATE_CACHE_TTL_DEF,
   TRANSLATE_CONCURRENCY,
   UI_STYLE,
@@ -51,6 +53,7 @@ const settingsLog = log.scope('settings')
  */
 export const ACCOUNT_SETTING_KEYS = [
   'theme',
+  'themeTransition',
   'pdfTranslateEngine',
   'wordTranslateEngine',
   'sentenceTranslateEngine',
@@ -101,6 +104,7 @@ export function getSettings(core: Core): Json {
     inspectorAutoOpen: DEFAULT_INSPECTOR_AUTO_OPEN,
     readingRangeDays: DEFAULT_READING_RANGE,
     uiStyle: UI_STYLE.def,
+    themeTransition: THEME_TRANSITION.def,
     gridCover3d: false,
     wordbookLayout: WORDBOOK_LAYOUT.def,
     // 论文列表允许同时展开多篇附件。
@@ -173,6 +177,10 @@ export function getSettings(core: Core): Json {
   merged.sidebarRecentLimit = sidebarRecentLimit
   merged.uiFontSize = normalizeUiFontSize(merged.uiFontSize)
   merged.uiMotion = normalizeUiMotion(merged.uiMotion)
+  if (normalizeThemeTransition(merged.themeTransition) !== merged.themeTransition) {
+    settingsLog.warn('主题切换效果无效，已回退为关闭。')
+    merged.themeTransition = THEME_TRANSITION.def
+  }
   if (!isUiStyle(merged.uiStyle)) {
     settingsLog.warn('应用主题无效，已回退到经典风格。')
     merged.uiStyle = UI_STYLE.def
@@ -243,6 +251,8 @@ export function saveSettings(core: Core, patch: Json): Json {
     devicePatch.uiFontSize = normalizeUiFontSize(devicePatch.uiFontSize)
   if (Object.hasOwn(devicePatch, 'uiMotion'))
     devicePatch.uiMotion = normalizeUiMotion(devicePatch.uiMotion)
+  if (Object.hasOwn(accountPatch, 'themeTransition') && normalizeThemeTransition(accountPatch.themeTransition) !== accountPatch.themeTransition)
+    throw new TypeError('主题切换效果无效。')
   if (Object.hasOwn(devicePatch, 'uiStyle') && !isUiStyle(devicePatch.uiStyle))
     throw new TypeError('应用主题无效。')
   if (Object.hasOwn(devicePatch, 'gridCover3d') && typeof devicePatch.gridCover3d !== 'boolean')

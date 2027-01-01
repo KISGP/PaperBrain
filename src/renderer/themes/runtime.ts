@@ -8,9 +8,10 @@
 import { emit, listen } from '@renderer/lib/ipc'
 import { logger } from '@renderer/lib/logger'
 import { isUiMotionReduced } from '@renderer/lib/motion'
-import { isUiStyle, UI_STYLE, type UiStyle } from '@shared/lib/settingsMeta'
+import { type ThemeSweepFrame } from '@shared/events'
+import { isUiStyle, normalizeThemeTransition, UI_STYLE, type UiStyle } from '@shared/lib/settingsMeta'
 import { DEFAULT_THEME_SCHEME, isCustomSchemeRef, normalizeCustomSchemes, normalizeSchemePair, normalizeThemeSchemeRef, type RadixSchemePair, schemeCssVars, schemePairOf, THEME_SCHEME_CSS_VARS, type ThemeSchemeRef } from '@shared/lib/themeSchemes'
-import { type ThemeSetting } from '@shared/types'
+import { type ThemeSetting, type ThemeTransitionSetting } from '@shared/types'
 import { useSyncExternalStore } from 'react'
 
 /**
@@ -70,6 +71,13 @@ const DARK_QUERY = '(prefers-color-scheme: dark)'
 const themeListeners = new Set<() => void>()
 /** 最近一次应用的主题设置值，用于判断是否跟随系统切换。 */
 let currentSetting: ThemeSetting = DEFAULT_THEME
+let currentTransition: ThemeTransitionSetting = 'off'
+const transitionListeners = new Set<() => void>()
+let activeLiquidGlassTransition: {
+  transition: ViewTransition
+  sweep: HTMLDivElement
+  resolved: 'light' | 'dark'
+} | null = null
 
 /** 当前配色方案引用与自定义配对（本窗唯一状态；系统切换与跨窗同步重写同一份令牌） */
 let currentScheme: ThemeSchemeRef = DEFAULT_THEME_SCHEME
@@ -98,6 +106,115 @@ export function normalizeTheme(value: unknown): ThemeSetting {
  */
 function canAnimateTheme(): boolean {
   return !isUiMotionReduced()
+}
+
+/**
+ * @description 当前明暗主题切换效果。
+ */
+export function useThemeTransition(): ThemeTransitionSetting {
+  return useSyncExternalStore(
+    subscribeThemeTransition,
+    () => currentTransition,
+    () => 'off',
+  )
+}
+
+function subscribeThemeTransition(notify: () => void): () => void {
+  transitionListeners.add(notify)
+  return () => transitionListeners.delete(notify)
+}
+
+function applyThemeTransition(setting: ThemeTransitionSetting): void {
+  if (setting === currentTransition)
+    return
+  currentTransition = setting
+  if (setting === 'off')
+    cancelLiquidGlassTransition(true)
+  transitionListeners.forEach(notify => notify())
+}
+
+function cancelLiquidGlassTransition(commitPending: boolean): void {
+  const active = activeLiquidGlassTransition
+  if (!active)
+    return
+  activeLiquidGlassTransition = null
+  active.transition.skipTransition()
+  active.sweep.remove()
+  delete document.documentElement.dataset.themeTransition
+  if (commitPending && resolvedTheme() !== active.resolved)
+    applyResolvedTheme(active.resolved)
+}
+
+function runLiquidGlassTransition(resolved: 'light' | 'dark', frame?: ThemeSweepFrame): void {
+  cancelLiquidGlassTransition(false)
+  if (resolved === resolvedTheme())
+    return
+
+  const root = document.documentElement
+  root.dataset.themeTransition = 'liquid-glass'
+  const sweep = document.createElement('div')
+  sweep.className = 'theme-transition-sweep'
+  sweep.setAttribute('aria-hidden', 'true')
+  const transition = document.startViewTransition(() => {
+    if (activeLiquidGlassTransition?.sweep !== sweep)
+      return
+    applyResolvedTheme(resolved)
+    document.body.append(sweep)
+  })
+  const active = { transition, sweep, resolved }
+  activeLiquidGlassTransition = active
+
+  void transition.ready.then(() => {
+    if (activeLiquidGlassTransition !== active)
+      return
+    // 将整窗 DIP 映射到当前视图的 CSS 像素，分屏两侧沿用同一个椭圆中心。
+    const sx = window.innerWidth / (frame?.bounds.width || window.innerWidth || 1)
+    const sy = window.innerHeight / (frame?.bounds.height || window.innerHeight || 1)
+    const width = (frame?.width ?? window.innerWidth) * sx
+    const height = (frame?.height ?? window.innerHeight) * sy
+    const x = (frame?.bounds.x ?? 0) * sx
+    const y = (frame?.bounds.y ?? 0) * sy
+    const position = (offset: number) => `${-x}px ${offset * height - y}px`
+    const maskSize = `${width}px ${height * 3}px`
+    const timing = { duration: 1500, easing: 'cubic-bezier(0.33, 0, 0.35, 1)', fill: 'both' } as const
+    const mask = root.animate({
+      maskPosition: [
+        position(-2),
+        position(0),
+      ],
+      maskSize: [maskSize, maskSize],
+    }, {
+      ...timing,
+      pseudoElement: '::view-transition-old(root)',
+    })
+    const band = root.animate({
+      width: [`${width}px`, `${width}px`],
+      height: [`${height}px`, `${height}px`],
+      translate: [
+        position(-1),
+        position(1),
+      ],
+    }, {
+      ...timing,
+      pseudoElement: '::view-transition-group(theme-band)',
+    })
+    if (frame) {
+      const start = frame.startAt - performance.timeOrigin
+      mask.startTime = start
+      band.startTime = start
+    }
+  }).catch(() => transition.skipTransition())
+
+  const finish = () => {
+    if (activeLiquidGlassTransition !== active)
+      return
+    activeLiquidGlassTransition = null
+    sweep.remove()
+    delete root.dataset.themeTransition
+    if (resolvedTheme() !== resolved)
+      applyResolvedTheme(resolved)
+  }
+  void transition.finished.then(finish, finish)
 }
 
 /**
@@ -143,12 +260,17 @@ function systemResolved(): 'light' | 'dark' {
 /**
  * @description 按设置值解析并应用主题（system 档实时读系统偏好）；animated 且可动画时整页交叉淡变，否则即时切换。
  */
-function applyThemeSetting(setting: ThemeSetting, animated = false): void {
+function applyThemeSetting(setting: ThemeSetting, animated = false, frame?: ThemeSweepFrame): void {
   currentSetting = setting
   const resolved = setting === 'system'
     ? systemResolved()
     : setting
-  if (animated && canAnimateTheme()) {
+  if (animated && canAnimateTheme() && !document.hidden && typeof document.startViewTransition === 'function') {
+    if (currentTransition === 'liquid-glass') {
+      runLiquidGlassTransition(resolved, frame)
+      return
+    }
+    cancelLiquidGlassTransition(true)
     /* 被抢占/跳过的过渡其 ready 等 reject，未接会进 unhandledrejection 兜底日志，显式吞掉 */
     const vt = document.startViewTransition(() => {
       applyResolvedTheme(resolved)
@@ -158,6 +280,7 @@ function applyThemeSetting(setting: ThemeSetting, animated = false): void {
     vt.finished.catch(() => {})
     return
   }
+  cancelLiquidGlassTransition(true)
   applyResolvedTheme(resolved)
 }
 
@@ -168,6 +291,7 @@ function applyThemeSetting(setting: ThemeSetting, animated = false): void {
 async function applyThemeFromSettings(): Promise<void> {
   const revision = styleRevision
   const settings = (await window.api.getConfig()) as Record<string, unknown>
+  applyThemeTransition(normalizeThemeTransition(settings.themeTransition))
   if (revision === styleRevision) {
     applyUiStyle(isUiStyle(settings.uiStyle)
       ? settings.uiStyle
@@ -216,11 +340,13 @@ export async function initUiTheme(): Promise<void> {
   try {
     listen('theme-changed', (e) => {
       const setting = normalizeTheme(e.payload?.setting)
-      /* 发端窗应用在先、主进程回播同一事件在后：同值跳过二次应用，
-         否则重复起过渡会抢占前一个并触发其 ready reject */
+      // 普通切换已在发端窗本地应用，光带切换统一从回播启动。
       if (setting === currentSetting)
         return
-      applyThemeSetting(setting, e.payload?.animated === true)
+      applyThemeSetting(setting, e.payload?.animated === true, e.payload?.frame)
+    })
+    listen('theme-transition-changed', (e) => {
+      applyThemeTransition(normalizeThemeTransition(e.payload?.setting))
     })
     listen('theme-scheme-changed', (e) => {
       const ref = normalizeThemeSchemeRef(e.payload?.scheme)
@@ -242,8 +368,10 @@ export async function initUiTheme(): Promise<void> {
     })
     // 系统自动切换即时生效，无动画（仅手动切换才有过渡）
     window.matchMedia(DARK_QUERY).addEventListener('change', () => {
-      if (currentSetting === 'system')
+      if (currentSetting === 'system') {
+        cancelLiquidGlassTransition(false)
         applyResolvedTheme(systemResolved())
+      }
     })
   }
   catch {
@@ -269,14 +397,31 @@ export async function refreshUiThemeFromSettings(): Promise<void> {
  * 交叉淡变（顶栏图标自带形变动画，整页淡变会把它盖住），动画标记随载荷传递到各窗。
  */
 export function broadcastUiTheme(setting: ThemeSetting, animated = true): Promise<void> {
-  applyThemeSetting(setting, animated)
+  const shouldAnimate = animated || currentTransition === 'liquid-glass'
+  if (currentTransition !== 'liquid-glass')
+    applyThemeSetting(setting, shouldAnimate)
   try {
-    emit('theme-changed', { setting, animated })
+    emit('theme-changed', { setting, animated: shouldAnimate })
   }
   catch {
-    /* 事件桥不可用则忽略 */
+    if (currentTransition === 'liquid-glass')
+      applyThemeSetting(setting, shouldAnimate)
   }
   return Promise.resolve()
+}
+
+/**
+ * @description 设置保存后更新本窗的明暗切换效果并同步其他窗口。
+ * @param setting 新的明暗切换效果。
+ */
+export function broadcastUiThemeTransition(setting: ThemeTransitionSetting): void {
+  applyThemeTransition(setting)
+  try {
+    emit('theme-transition-changed', { setting })
+  }
+  catch (error) {
+    logger().error('[theme-transition] 广播失败', String(error))
+  }
 }
 
 /**

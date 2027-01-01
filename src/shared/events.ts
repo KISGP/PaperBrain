@@ -8,9 +8,20 @@ import { type OverleafSyncProgress } from '@shared/overleaf'
 import { type ReaderTabIcon } from '@shared/readerTabs'
 import { type LibrarySearchProgress } from '@shared/search/local/types'
 import { type SyncProgress } from '@shared/sync'
-import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type AttachmentRevealTarget, type ChatAttachOp, type ChatSession, type MdImagePasteMode, type ThemeSetting, type TitleBatchStatus, type TranslateProgress, type TranslateRun, type UiMotionSetting } from '@shared/types'
+import { type AgentContextUsage, type AgentModeState, type AgentPermissionRequest, type AgentToolOutput, type AttachmentRevealTarget, type ChatAttachOp, type ChatSession, type MdImagePasteMode, type ThemeSetting, type ThemeTransitionSetting, type TitleBatchStatus, type TranslateProgress, type TranslateRun, type UiMotionSetting } from '@shared/types'
 import { type UpdaterSnapshot } from '@shared/updater'
 import { type ZoteroConnectorBindFailure } from '@shared/zotero'
+
+export interface ThemeSweepFrame {
+  /** 整窗光带起点，Unix 毫秒。 */
+  startAt: number
+  /** 窗口内容区宽度，单位为 DIP。 */
+  width: number
+  /** 窗口内容区高度，单位为 DIP。 */
+  height: number
+  /** 当前视图在窗口内容区内的边界，单位为 DIP。 */
+  bounds: { x: number, y: number, width: number, height: number }
+}
 
 /**
  * @description 事件载荷唯一类型表：`event` 通道的业务事件名 → 载荷（渲染层 api.on 的推断源）。
@@ -40,7 +51,8 @@ export interface BackendEventPayload {
   'extract-stats': ExtractStats
 
   // ---- 设置跨窗同步 ----
-  'theme-changed': { setting: ThemeSetting, animated: boolean }
+  'theme-changed': { setting: ThemeSetting, animated: boolean, frame?: ThemeSweepFrame }
+  'theme-transition-changed': { setting: ThemeTransitionSetting }
   'theme-scheme-changed': { scheme: ThemeSchemeRef, pair: unknown }
   'ui-font-changed': { value: string }
   'ui-font-size-changed': { value: number | null }

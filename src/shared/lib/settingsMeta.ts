@@ -100,6 +100,27 @@ export type UiFontSize = typeof UI_FONT_SIZE.options[number]
 /** 界面动效设置。 */
 export type UiMotionSetting = typeof UI_MOTION.options[number]
 
+/** 明暗主题切换效果。 */
+export const THEME_TRANSITION = {
+  def: 'off',
+  options: [
+    { value: 'off', label: '关闭' },
+    { value: 'liquid-glass', label: '昼夜光带' },
+  ],
+} as const
+
+/** 明暗主题切换效果设置。 */
+export type ThemeTransitionSetting = typeof THEME_TRANSITION.options[number]['value']
+
+/**
+ * @description 归一化明暗主题切换效果设置。
+ * @param value 未验证的设置值。
+ * @returns 支持的效果或默认关闭。
+ */
+export function normalizeThemeTransition(value: unknown): ThemeTransitionSetting {
+  return THEME_TRANSITION.options.find(option => option.value === value)?.value ?? THEME_TRANSITION.def
+}
+
 /**
  * @description 仅接受界面提供的数字字号档位。
  * @param value 原始字号。
