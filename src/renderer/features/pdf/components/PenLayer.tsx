@@ -330,7 +330,7 @@ export default function PenLayer({
 
     /**
      * @description 点击系事件拦截：涂写态下页面区不触发链接跳转、批注浮条与选择语义。
-     *  contextmenu 不拦（笔迹右键菜单可用）；目标为容器自身（滚动条/缝隙）时放行。
+     *  目标为容器自身（滚动条或缝隙）时放行。
      */
     const onBlock = (e: Event) => {
       if (e.target === container)

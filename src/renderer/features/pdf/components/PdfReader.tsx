@@ -1170,6 +1170,16 @@ export default function PdfReader() {
   return (
     <div
       className={cn('flex h-screen flex-col overflow-hidden', skin.divBgWin)}
+      onContextMenuCapture={(event) => {
+        if (readerToolMode === 'none' || event.button !== 2)
+          return
+        if (!(event.target instanceof Element) || !event.target.closest('.pdf-scroll, .pdf-toolbar'))
+          return
+        // 首次右键只退出当前工具，避免同时打开批注或应用菜单。
+        event.preventDefault()
+        event.stopPropagation()
+        setReaderToolMode('none')
+      }}
       onPointerDownCapture={() => {
         // 拖动结束事件可能先于 mouseup，按 Esc 取消时也可能尚未松手。
         if (cardDragPage === null)
